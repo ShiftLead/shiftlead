@@ -2,65 +2,21 @@
  "id": "TD-4503",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-4503",
  "pr": 7310,
- "entered_at": "2026-12-29T20:59:59Z",
+ "entered_at": "2026-12-29T21:28:54Z",
  "counts": {
-  "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 4
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Fix and read again": {
-   "blocked": true
-  },
-  "Build it now": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "f5f8137f1bf0-822cfbc14987fa4e",
-  "ask": "Should the design for warning you about a stalled team get one more round of fixes before it is built?",
-  "context": "TD-4503 design (#7310) read at d6e8e84c0. 8 findings, the first 2 build-changing. Checked by reading code; nothing was run. 1 (build-changing) The Sessions team header would still say running. \u00a74.9d says that once the fault stands no read says running, but a started switched team with no live session draws \"running \u00b7 no session now\" in its header (src/shiftlead/ui/templates/group_head.html:64, fed by the started mark; named in \u00a74.5a). A team at a standstill is likely to have none live. The design adds only a note under the header (\u00a74.5a \"team card: stopped by a fault note\") and TD-4597 step 4 does the same, so a builder leaves \"running\" above \"stopped by a fault\". Say what the header reads, in \u00a74.5a and TD-4597, with a test. 2 (build-changing) TD-4597 step 1 says \"Branches or pull requests not read (where facts answers None) are origin\". facts also answers None when the job records cannot be read (stage_tick.py, the stage_job.named_prs(store.jobs()) block, StateError or ValueError). \u00a74.9d's table makes a record that makes no sense \"fault\". As written, a corrupt job record is told as an unreachable code host that \"ends by itself if the host was down\". Give that None its own code. 3 (minor) A write that fails before the push is not counted. StageStore._commit raises StateError (disk full, objects unwritable) and no push is made, so by \"None was tried\" the pass ends the fault although nothing can be written, against \"or could write nothing for it\". An offer would still reach \"A refusal that stands\". 4 (minor) The flow copy's push that finds the branch moved: \"counts neither way\" (When nothing it writes lands), but open_sweep then answers read=False, and the passage under the table makes \"a state branch that another writer moved under the pass\" fault, a counted failure. Say which. 5 (minor) \"refused: a branch rule or a lost right stops it\": board._push_refusal matches only \"remote: error:\" and \"! [rejected]\"/\"[remote rejected]\" lines. A 403 over HTTPS or a read-only SSH key matches neither by those patterns, so a lost right reads as origin. 6 (minor) TD-4597 step 2 puts \"homes files never read\" in _stage_pass. Only _stage_repo sees it (_homes_step answers held=UNREAD there and the repo task returns). 7 (minor) \"Not covered\" leaves out an entry whose reading fails: _entry_step catches it, note_refusals skips a read=False step, and the team counts as read. If every entry fails so, the team reads running with a log line alone. 8 (minor) TD-4598's title still says \"the home can do nothing for a started team\"; the second first read established that only its entries stand still.",
-  "answers": {
-   "Fix and read again \u2014 A design session mends the two faults and the small ones, then the design is read again.": {
-    "blocked": true
-   },
-   "Build it now \u2014 A session builds the design as written; the two faults stay in it unless the builder or a later review catches them.": "build",
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A team can read as running while the home can start or merge none of its work. The design makes it read as stopped by a fault, with the reason, and alerts you once.",
-   "rounds": [
-    "First read, 29 December: A broken settings file and a missing ledger could not be shown as promised; a team started over an old fault was never told to your phone.",
-    "First read, 29 December: A team failing alone was described as wholly stopped, though its audits and answered questions carry on.",
-    "First read, 29 December: A code host refusing the home's writes left the team reading as running.",
-    "First read, 29 December: The Sessions page header still says running for a faulted team, and an unreadable job record would be blamed on the code host."
-   ],
-   "open": "Two faults, both in the design's wording and build instructions, plus six small ones. No code has been written yet.",
-   "links": [
-    "[Pull request #7310](https://github.com/ShiftLead/shiftlead/pull/7310)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/d6e8e84c0fcf97a190aad4dc58ced4543d746718/docs/synopses/TD-4503.md)"
-   ],
-   "full": "TD-4503 design (#7310) read at d6e8e84c0. 8 findings, the first 2 build-changing. Checked by reading code; nothing was run. 1 (build-changing) The Sessions team header would still say running. \u00a74.9d says that once the fault stands no read says running, but a started switched team with no live session draws \"running \u00b7 no session now\" in its header (src/shiftlead/ui/templates/group_head.html:64, fed by the started mark; named in \u00a74.5a). A team at a standstill is likely to have none live. The design adds only a note under the header (\u00a74.5a \"team card: stopped by a fault note\") and TD-4597 step 4 does the same, so a builder leaves \"running\" above \"stopped by a fault\". Say what the header reads, in \u00a74.5a and TD-4597, with a test. 2 (build-changing) TD-4597 step 1 says \"Branches or pull requests not read (where facts answers None) are origin\". facts also answers None when the job records cannot be read (stage_tick.py, the stage_job.named_prs(store.jobs()) block, StateError or ValueError). \u00a74.9d's table makes a record that makes no sense \"fault\". As written, a corrupt job record is told as an unreachable code host that \"ends by itself if the host was down\". Give that None its own code. 3 (minor) A write that fails before the push is not counted. StageStore._commit raises StateError (disk full, objects unwritable) and no push is made, so by \"None was tried\" the pass ends the fault although nothing can be written, against \"or could write nothing for it\". An offer would still reach \"A refusal that stands\". 4 (minor) The flow copy's push that finds the branch moved: \"counts neither way\" (When nothing it writes lands), but open_sweep then answers read=False, and the passage under the table makes \"a state branch that another writer moved under the pass\" fault, a counted failure. Say which. 5 (minor) \"refused: a branch rule or a lost right stops it\": board._push_refusal matches only \"remote: error:\" and \"! [rejected]\"/\"[remote rejected]\" lines. A 403 over HTTPS or a read-only SSH key matches neither by those patterns, so a lost right reads as origin. 6 (minor) TD-4597 step 2 puts \"homes files never read\" in _stage_pass. Only _stage_repo sees it (_homes_step answers held=UNREAD there and the repo task returns). 7 (minor) \"Not covered\" leaves out an entry whose reading fails: _entry_step catches it, note_refusals skips a read=False step, and the team counts as read. If every entry fails so, the team reads running with a log line alone. 8 (minor) TD-4598's title still says \"the home can do nothing for a started team\"; the second first read established that only its entries stand still.",
-   "recommend": "Fix and read again",
-   "because": "Both faults are small text fixes, and one would leave a stalled team still reading as running on the Sessions page.",
-   "by": "ao-shiftlead-first-read-td-4503"
-  },
-  "at": "2026-12-29T21:04:39Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Fix and read again \u2014 A design session mends the two faults and the small ones, then the design is read again.",
  "verdicts": {
   "first-read": {
    "head": "d6e8e84c0fcf97a190aad4dc58ced4543d746718",
@@ -456,6 +412,15 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T21:04:39Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Fix and read again \u2014 A design session mends the two faults and the small ones, then the design is read again.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-29T21:28:54Z"
   }
  ],
  "intent": null,
@@ -493,5 +458,7 @@
  },
  "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
