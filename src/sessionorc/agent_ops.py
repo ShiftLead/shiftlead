@@ -47,8 +47,9 @@ log = logging.getLogger(__name__)
 # question's answer — a Reply or a suggested answer (`msg`), or Go with it (`inbox_go_with_it`) — which opens one on
 # its mail entry alone (TD-3242): any other `msg` or Go with it opens none and is answered at its end, as before, as
 # is a **Not clear** (`inbox_not_clear`). The preferences row's Accept (a fetch and a commit) and the Director card's
-# Interview (a session's start) are two more (TD-663). A page's press of any is taken once for its `id`
-# (`presses`)
+# Interview (a session's start) are two more (TD-663), and a switched team's Start and Delete, which write the state
+# branch (TD-4309): a Wind down, and a Start of a started team, open none. A page's press of any is taken once for its
+# `id` (`presses`)
 PRESS_RPCS = frozenset(
     {
         "board_edit",
@@ -67,6 +68,8 @@ PRESS_RPCS = frozenset(
         "notice_dismiss",
         "prefs_accept",
         "prefs_interview",
+        "team_mark",
+        "team_delete",
     }
 )
 # kinds whose body carries the press's id and does nothing twice for it (a note keeps it, `intake_add`): one begun
@@ -346,10 +349,11 @@ class OpsMixin:
         return press, op
 
     def _op_start(self, kind: str, target: str, about: dict[str, Any] | None = None) -> None:
-        """A session's **Close** or start (§4.4 *A press is an operation*, TD-3195), on `target`, `session:<id>`:
-        opened for a page's press of that kind alone, once, by the RPC the press calls, so a call that names no wait
-        (`ao`, a session, the home's own creates and closes) keeps no operation. `about` is a start's
-        `{name, team, repo, lane}`, by which a page draws it under way (TD-3523)."""
+        """An operation with no mark (§4.4 *A press is an operation*): a session's **Close** or start (TD-3195), on
+        `session:<id>`, and a team's Start or Delete (TD-4309), on `team:<name>`. Opened for a page's press of that
+        `kind` alone, once, by the RPC the press calls, so a call that names no wait (`ao`, a session, the home's own
+        creates and closes) keeps no operation. `about` is a session start's `{name, team, repo, lane}`, by which a
+        page draws it under way (TD-3523)."""
         press = PRESS.get()
         if press is not None and press.kind == kind and press.page and press.op is None:
             self._op_open("", target, kind, "", about)

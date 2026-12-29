@@ -143,7 +143,7 @@ def test_a_member_start_on_a_team_not_running_is_refused(world, client):  # noqa
     assert not fleet.creates() and not [m for m, _ in fleet.calls if m == "set_settings"]
     # the page offers the team's Start in its place, and the kept start's locked note is the design's
     js = (UI / "static" / "app.js").read_text()
-    assert 'id="memberteamstart">Start ${esc(team)}</button>' in js
+    assert 'data-team="${esc(team)}">Start ${esc(team)}</button>' in js
     assert '"a kept member is the line\'s: change the line in the definition"' in js
 
 
