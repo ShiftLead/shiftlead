@@ -776,7 +776,7 @@ class StageMixin:
             if pool is None:
                 pool = self.__dict__["_stage_pool"] = ThreadPoolExecutor(STAGE_POOL, thread_name_prefix="stage-pass")
             got = await asyncio.get_running_loop().run_in_executor(
-                pool, functools.partial(_stage_thread, calls, root, args)
+                pool, functools.partial(stall.threaded("stage", _stage_thread), calls, root, args)
             )
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's pass
             log.exception("the stage pass of %s failed", root)

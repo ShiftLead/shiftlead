@@ -26,7 +26,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sessionorc import adapters, agent_common, link, logins, seats
+from sessionorc import adapters, agent_common, link, logins, seats, stall
 from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
 from sessionorc import work as work_mod
@@ -221,7 +221,7 @@ class SpendMixin:
         """The adapter's `spend` from `cursors`, or None with the reason kept for the chip's *spend
         unknown* (§4.3) and logged once per change."""
         try:
-            r = await asyncio.to_thread(ad.spend, prof, cursors)
+            r = await asyncio.to_thread(stall.threaded("transcripts", ad.spend), prof, cursors)
         except Exception as e:  # noqa: BLE001 — the adapter's failure is a reason, never the pass's
             r = {"reason": f"error: {type(e).__name__}"}
         if not isinstance(r, dict) or r.get("reason") != "ok":
@@ -489,7 +489,7 @@ class SpendMixin:
             self._seat_why[(name, prof)] = "no spend"
             return None
         try:
-            r = await asyncio.to_thread(ad.spend, prof, cursors)
+            r = await asyncio.to_thread(stall.threaded("transcripts", ad.spend), prof, cursors)
         except Exception as e:  # noqa: BLE001 — the adapter's failure is a reason, never the pass's
             r = {"reason": f"error: {type(e).__name__}"}
         if not isinstance(r, dict) or r.get("reason") != "ok":
@@ -633,7 +633,8 @@ class SpendMixin:
         (`seats.text_of`), so neither the serialising of the ledger nor its comparison runs on the loop (TD-3125: 11.7
         MB, 1–2 s late beats); the ledger's writers change it only under `_seats_lock`, which this holds throughout."""
         async with self._seats_lock:
-            job = asyncio.ensure_future(asyncio.to_thread(self.seat_store.save_changed, self._seats, self._seats_saved))
+            save = stall.threaded("seat file", self.seat_store.save_changed)
+            job = asyncio.ensure_future(asyncio.to_thread(save, self._seats, self._seats_saved))
             try:
                 text = await asyncio.shield(job)
             except asyncio.CancelledError:
