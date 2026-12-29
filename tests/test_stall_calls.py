@@ -204,7 +204,8 @@ def test_what_was_computed_leaves_the_account_after_the_hour_and_is_told_in_word
     spent.computed(30.0, 57.0)
     view = spent.view()
     assert view["computed"] == {"loop": {"busy": 30.0, "share": 0.3}, "others": {"busy": 57.0, "share": 0.57}}
-    assert stall.words(view) == "last 2 min: 0 late beats · computed: loop 30.0%, other threads 57.0%"
+    head = "last 2 min: 0 late beats · computed: loop 30.0%, other threads 57.0%"
+    assert stall.words(view).startswith(f"{head} · threads: ")
     assert "computed" not in stall.words({"window": 60, "late": {"n": 0}, "sections": {}})  # an older host agent
     now[0] = 100.0 + stall.WINDOW + stall.BUCKET
     assert "computed" not in spent.view()

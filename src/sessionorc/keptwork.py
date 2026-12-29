@@ -35,7 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Any
 
-from sessionorc import diskbook, scratch
+from sessionorc import diskbook, scratch, stall
 
 log = logging.getLogger(__name__)
 
@@ -547,10 +547,15 @@ def save(
             return scratch._store_holds(*store, merges=False)
 
         with ThreadPoolExecutor(WORK_SAVE_JOBS) as pool:
-            held = [s for s, holds in zip(found, pool.map(holding, found), strict=True) if holds]
+            # their time is not on this thread's clock: each is counted on its own (§4.4, TD-4489)
+            holds_of = pool.map(stall.threaded("sweep", holding), found)
+            held = [s for s, holds in zip(found, holds_of, strict=True) if holds]
             held.sort(key=lambda s: str(s[1]))
             stores = list(
-                pool.map(lambda got: _store(got[0], *got[1], path, tmp, deadline), list(enumerate(held, start=1)))
+                pool.map(
+                    stall.threaded("sweep", lambda got: _store(got[0], *got[1], path, tmp, deadline)),
+                    list(enumerate(held, start=1)),
+                )
             )
         # one after another: a store leaves out only what a bundle already made holds
         seen: dict[str, None] = {}
