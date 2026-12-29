@@ -2,22 +2,29 @@
  "id": "TD-4504",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4504",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4504",
  "pr": 7312,
- "entered_at": "2026-12-29T18:47:23Z",
+ "entered_at": "2026-12-29T18:51:49Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "182118f3cde123110fb54488ce2fd05548ab34b0",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T18:47:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 182118f3c. The design's shape holds; two things must change, four are minor. 1. BUILD-CHANGING: the existing end check will refuse some \"too long\" entries. `_together_problem` (src/shiftlead/stage_audit_filing.py:258) refuses a new `documents` entry when an open, addable `documents` entry names the same file and both fit the cap, and tells the run to add its line to that one. So with a wording entry open on README.md or AGENTS.md, no separate length entry can be filed. The finding lands in an entry whose Why does not open \"From the document figures:\", so the cap of two, the \"Not worth keeping if\" count, the plan in Fix and the three things in Done when are all lost. \u00a74.9c says a length entry stands as described, and TD-4601 Fix 3 says \"The end's check needs no change\". Settle it: either a length entry stands apart (and TD-4601 changes the check and tests it), or the text says what happens when it joins an open entry and how the cap counts it. 2. BUILD-CHANGING (false figure): \"430 of the 1,236 sections\" (\u00a74.9c, the synopsis, docs/history/TD-4504.md, with 33 over 3,000) was not counted by the design's own definition, \"one paragraph at the left margin that opens in bold\". 1,236/33 reproduces only if EVERY line starting with ** opens a section: on origin/main that gives 1,241/33, and 188 of those lines are mid-paragraph wraps (e.g. several in 4.10-messages.md). Counting paragraphs gives about 1,053 sections, 35 over 3,000. Re-measure all three figures, or change the definition. The choice the figure supports still stands. 3. minor: the audit will normally not check links. rumdl is found on PATH; here it is only to be a pdm dev dependency (TD-4602, run under `pdm run` in precheck), while TD-4601 has the session run plain `agent-cadence run doc_check.py`, and a session's PATH carries no venv. The same goes for the sweep and other repos without rumdl. The design says what to do when the script is missing, not when it reports \"links not checked\". 4. minor: a step on every review is not named. \"A reviewer names a document its pull request takes past the limit\" (and agent-cadence#TD-478 puts it in the reviewer guide) adds to every review. TD-4504's Worth keeping \"Stores or adds\" lists only the audit, the sweep and the precheck, the synopsis does not mention it, and nothing says how a reviewer learns the count. 5. minor: \"found ... a dead reference link\" holds only for a definition pointing at a missing file. Tried with rumdl 0.4.4, MD051+MD057: an undefined label `[x][nothing]` passes (that is MD052). Name MD052 or narrow the claim. The 17 dead links reproduce. 6. minor: nothing says what `(Cause: ...)` a length finding carries. Under `batch:` the end refuses a line without one, and a document long for months has no pull request in the range to name. TD-4601's brief text needs it.",
+   "by": "ao-shiftlead-first-read-td-4504",
+   "to": "design",
+   "head": "182118f3cde123110fb54488ce2fd05548ab34b0",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4504",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T18:48:24Z",
+    "ended": "2026-12-29T18:51:49Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1332199,
+      "cache_write": 124733,
+      "input": 26,
+      "output": 15952,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7917
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T18:51:49Z"
   }
  ],
  "intent": null,
