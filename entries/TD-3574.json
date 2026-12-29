@@ -2,17 +2,18 @@
  "id": "TD-3574",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3574",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3574",
  "pr": 7300,
- "entered_at": "2026-12-29T17:56:07Z",
+ "entered_at": "2026-12-29T17:59:03Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "99556287ae7be6da408945533427b5b44ad45e5d",
+   "head": "1b3dbea401da51c970f05967f41a0c0f3b443796",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T17:56:07Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 1b3dbea4: the figures reproduce from the recorded runs and the design's replay, and the code claims hold. Two minor findings. (1) minor: the synopsis says the fourth place is yours to give but not what it costs: the most the suites may load goes from 17.4 cores and 18 GB to 23.2 cores and 24 GB, on a unit limited to 28 GB that had already reached that limit (docs/history/TD-3574.md). (2) minor: on the entry, Not worth keeping if says at least 2000 runs waited more than 5 minutes at the 90th percentile, which can be read as 2000 long waits, a count the 5000-line file would hardly hold; design section 6 says 2000 such runs at least, with their 90th percentile over 5 minutes.",
+   "by": "ao-shiftlead-first-read-td-3574",
+   "to": "second-read",
+   "head": "1b3dbea401da51c970f05967f41a0c0f3b443796",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3574",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T17:57:09Z",
+    "ended": "2026-12-29T17:59:03Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 524620,
+      "cache_write": 86939,
+      "input": 16,
+      "output": 9402,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4943
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 14707,
+      "cache_read": 1045413,
+      "cache_write": 100386,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6532
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T17:59:03Z"
   }
  ],
  "intent": null,
