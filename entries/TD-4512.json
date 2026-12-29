@@ -2,22 +2,29 @@
  "id": "TD-4512",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4512",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4512",
  "pr": 7314,
- "entered_at": "2026-12-29T19:31:40Z",
+ "entered_at": "2026-12-29T19:43:30Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e8055de2e792cf2275d8a4df72e4f8367ddef1a8",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T19:31:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at e8055de2e. The three mended tests pass on today's clock and with it ten years ahead, and all three fail ten years ahead without the change. A ten-years-ahead run of 34 other non-browser test files holding near or future dates failed only the three test_promote tests the pull request names, where git stays on the real clock. Not rerun here: the whole suite on the shifted clock.",
+   "by": "ao-shiftlead-review-td-4512",
+   "to": "protected-read",
+   "head": "e8055de2e792cf2275d8a4df72e4f8367ddef1a8",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4512",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T19:33:49Z",
+    "ended": "2026-12-29T19:43:30Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 526844,
+      "cache_write": 69361,
+      "input": 16,
+      "output": 7248,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8053
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T19:43:30Z"
   }
  ],
  "intent": null,
