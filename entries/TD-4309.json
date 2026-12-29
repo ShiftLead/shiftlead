@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4309",
+ "holder": null,
  "branch": "build-td-4309",
  "pr": 7282,
  "entered_at": "2026-12-29T00:38:32Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "79bfecf30eaf0540c52a35489596458e1d72d25e",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "79bfecf30eaf0540c52a35489596458e1d72d25e",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T00:38:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 79bfecf30. Ready: the Done when is met; Start and Delete open their operation after the checks from memory and before the first code-host step. Run here: the changed test files, 225 passed, the five Chromium tests among them; cadence/precheck is green and the three screenshots match their lines. 1. minor: docs/history/TD-4309.md has no line for what the second review changed (the word kept across a save, Delete's included, and the form's Start). 2. minor: \u00a74.5a's New session member line row says only that the form offers the team's Start, not that it is sent as an operation, reads starting\u2026, and stays beside the home's words after a failure. 3. minor: the syncTeamPresses comment in app.js, tests/test_ui_team_press_browser.py and the PR text call that button Add entry's Start; it is on the New session page, and Add entry form is another control in \u00a74.5a.",
+   "by": "ao-shiftlead-protected-read-td-4309",
+   "to": "merge",
+   "head": "79bfecf30eaf0540c52a35489596458e1d72d25e",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4309",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T00:39:32Z",
+    "ended": "2026-12-29T00:53:31Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 549668,
+      "cache_write": 123587,
+      "input": 14,
+      "output": 7202,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2427
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T00:53:31Z"
   }
  ],
  "intent": null,
@@ -346,5 +392,10 @@
  },
  "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "79bfecf30eaf0540c52a35489596458e1d72d25e",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
