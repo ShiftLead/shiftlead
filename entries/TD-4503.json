@@ -2,17 +2,17 @@
  "id": "TD-4503",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4503",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4503",
  "pr": 7310,
- "entered_at": "2026-12-29T19:35:06Z",
+ "entered_at": "2026-12-29T19:38:38Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "48408a5c0a587d173586910a9455221be191f88b",
+   "head": "d1395b5e9dee8d40fcabd4fca1d5c93c24378e3b",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T19:35:06Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7310 at d1395b5e9. 3 findings, 1 blocking. 1. build-changing. A code host that refuses the home's writes to shiftlead/state mostly leaves the team reading Running. In design 4.9d, \"read\" means open records read and, only where the flow changed, the flow copy stored (src/shiftlead/stage_pass.py, open_sweep: put_flow is its only write). With an unchanged flow, every write is an entry's act: step() catches the StateRefused (stage_pass.py, the \"except Exception\" after _make) and the team pass stays read=True. So a branch rule or a lost right, the very cause the `refused` row and its cure name, raises no fault unless the flow happened to change: no entry starts or moves, the page says Running, and the person gets at most one \"refusal stands\" note per entry. TD-4597's Done when tests the flow-copy push alone. Either count a refused entry write as the team's failure (and say when a pass that wrote nothing ends it), or say in 4.9d and the synopsis that this case is told entry by entry while the team reads running, and reword the `refused` row to the one case that reaches it. 2. minor. TD-4597 Fix 1 says the exception's class picks the code (StateRefused, StateMoved, StateError, else fault). `person` and `person_unread` are both stage_end.Refused, raised in _person_of and caught in stage_tick.run, so by class alone the TD-4351 case would read `fault`; say how the two are told apart. Likewise \"the homes' files have not been read once\" (4.9d) has no row in the code table; name its code. 3. minor. Where git cannot read what the repo sets of its flow and there is no stored copy, flow_now answers stage_pass.UNREAD and the team is unread. Only the `flow` code fits, and its words and cure (\"cannot be used\", \"see the flow on Flows\") point at a flow that is not at fault.",
+   "by": "ao-shiftlead-first-read-td-4503",
+   "to": "design",
+   "head": "d1395b5e9dee8d40fcabd4fca1d5c93c24378e3b",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4503",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T19:35:47Z",
+    "ended": "2026-12-29T19:38:38Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 943551,
+      "cache_write": 131341,
+      "input": 20,
+      "output": 10079,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7205
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 60,
+      "output": 34848,
+      "cache_read": 3437226,
+      "cache_write": 324611,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9908
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T19:38:38Z"
   }
  ],
  "intent": null,
