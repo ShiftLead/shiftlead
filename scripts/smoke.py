@@ -240,7 +240,15 @@ def fetch(base: str, page: str, route: str, bound: float = PAGE_BOUND) -> dict[s
         why = f"{page} {route}: status {status}"
     elif why is None and not body.rstrip().lower().endswith(b"</html>"):
         why = f"{page} {route}: the body does not end its </html> ({len(body)} bytes)"
-    got = {"page": page, "route": route, "status": status, "first": first, "total": total, "bytes": wire, "decoded": len(body)}
+    got = {
+        "page": page,
+        "route": route,
+        "status": status,
+        "first": first,
+        "total": total,
+        "bytes": wire,
+        "decoded": len(body),
+    }
     return got | {"timing": timing, "why": why, "slow": slow}
 
 
@@ -262,12 +270,30 @@ def timed_fetch(base: str, page: str, route: str, bound: float = PAGE_BOUND) -> 
         return box["got"]
     if "error" in box:
         e = box["error"]
-        return {"page": page, "route": route, "status": None, "first": None, "total": 0.0, "bytes": 0, "decoded": 0, "timing": ""} | {
+        return {
+            "page": page,
+            "route": route,
+            "status": None,
+            "first": None,
+            "total": 0.0,
+            "bytes": 0,
+            "decoded": 0,
+            "timing": "",
+        } | {
             "why": f"{page} {route}: {e}",
             "slow": False,
         }
     why = f"{page} {route}: no answer within {bound:g} s"
-    return {"page": page, "route": route, "status": None, "first": None, "total": bound, "bytes": 0, "decoded": 0, "timing": ""} | {
+    return {
+        "page": page,
+        "route": route,
+        "status": None,
+        "first": None,
+        "total": bound,
+        "bytes": 0,
+        "decoded": 0,
+        "timing": "",
+    } | {
         "why": why,
         "slow": True,
     }

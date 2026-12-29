@@ -11710,6 +11710,46 @@
     const box = $("#repopage"); if (!box) return;
     const repo = box.dataset.repo, whoKey = "doingwho:" + repo, teamKey = "doingteam:" + repo;
     const lists = $("#repolists"), groups = $("#groups");
+    // The band of homes (§4.5a *Repo page: other homes*, TD-3960): **Take over…** reads what it would move into
+    // `#homespanel`, a second press moves it; **Do the shared work here** is one press
+    const panel = $("#homespanel"), homesUrl = `/api/repos/${encodeURIComponent(repo)}/homes`;
+    const say = (words, err) => {
+      panel.innerHTML = `<div class="${err ? "st err" : ""}" role="status">${esc(words)}</div>`;
+      panel.hidden = false;
+    };
+    const press = (button, body) => AO.timePress(button, async (clock) => {
+      button.disabled = true;
+      try {
+        const got = await AO.teamPost(homesUrl, body, { clock, op: true, running: () => say("writing…") });
+        say(got.change || "done");
+      } catch (e) { say(e.message, true); }
+      reread();
+    });
+    async function takeOver(source, to) {
+      say("reading what would move…");
+      try {
+        const res = await fetch(`${homesUrl}?${new URLSearchParams({ take_over: source, to: to || "" })}`);
+        const got = await res.json();
+        if (!res.ok) return say(got.detail || res.statusText, true);
+        const pick = got.candidates
+          ? `<label>Team here that takes the rest <select data-homesto>${["", ...got.candidates].map((t) => `<option value="${esc(t)}">${esc(t || "choose…")}</option>`).join("")}</select></label>`
+          : "";
+        const lines = (got.lines || [got.refused]).map((l) => `<div>${esc(l)}</div>`).join("");
+        panel.innerHTML = `${lines}${pick}<div class="row gap">${got.lines ? '<button class="btn sm primary" type="button" data-homesgo>Take over</button>' : ""}<button class="btn sm ghost" type="button" data-homescancel>Cancel</button></div>`;
+        panel.dataset.source = source; panel.dataset.to = got.to || to || "";
+      } catch (e) { say("could not reach the home", true); }
+    }
+    box.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-takeover], [data-sharedhere], [data-homesgo], [data-homescancel]");
+      if (!b || b.disabled) return;
+      if (b.dataset.takeover !== undefined) takeOver(b.dataset.takeover);
+      else if (b.dataset.sharedhere !== undefined) press(b, { act: "shared_here" });
+      else if (b.dataset.homesgo !== undefined) press(b, { act: "take_over", take_over: panel.dataset.source, to: panel.dataset.to });
+      else panel.hidden = true;
+    });
+    box.addEventListener("change", (ev) => {
+      if (ev.target.matches("[data-homesto]") && ev.target.value) takeOver(panel.dataset.source, ev.target.value);
+    });
     // the facet's *closed* block carries its window (`?win=week#completed`, TD-604): the page's one picker takes it
     const carried = new URLSearchParams(location.search).get("win");
     if (["day", "week", "month"].includes(carried)) store.set("win", carried);

@@ -17,4 +17,16 @@
 </div>
 {# missing seams (§4.5a, TD-591, TD-1011): one line per warning of the repo's seams, display only #}
 {% if seams and seams.lines %}<div class="seams meta" id="seams">{% for parts in seams.lines %}<div class="seamline">{% for text, code in parts %}{% if code %}<code>{{ text }}</code>{% else %}{{ text }}{% endif %}{% endfor %}</div>{% endfor %}</div>{% endif %}
+{# the homes that work the repo (§4.5a *Repo page: other homes*, §4.4c *On the pages*, TD-3960): one quiet band, drawn
+   only where there is another to say anything of; its presses' panel is `#homespanel`, outside the part's swap #}
+{% if homes_band %}<div class="homesband meta" id="homesband">
+  {% for h in homes_band.lines %}<div class="homeline">
+    <div class="row gap wrap"><span class="mono strong">{{ h.name }}</span>{% for f in h.facts %}<span>· {{ f }}</span>{% endfor %}<span class="grow"></span>
+      {% if h.share is defined %}<button class="btn sm" type="button" data-sharedhere{% if h.share %} disabled title="{{ h.share }}"{% endif %}>Do the shared work here</button>{% endif %}
+      {% if h.take %}<button class="btn sm" type="button" data-takeover="{{ h.take }}"{% if h.blocked %} disabled title="{{ h.blocked }}"{% endif %}>Take over…</button>{% endif %}
+    </div>
+    {% if h.share %}<div class="homewhy">{{ h.share }}</div>{% endif %}{% if h.blocked %}<div class="homewhy">{{ h.blocked }}</div>{% endif %}
+    {% for m in h.more %}<div class="homewhy">{{ m }}</div>{% endfor %}
+  </div>{% endfor %}
+</div>{% endif %}
 </div>

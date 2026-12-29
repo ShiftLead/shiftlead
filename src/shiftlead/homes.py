@@ -74,11 +74,39 @@ def unheard_words(repo: str, team: str) -> str:
     )
 
 
-def not_yet_words(repo: str, name: str) -> str:
+def account_words(repo: str, name: str, theirs: str, mine: str) -> str:
     return (
-        f"{repo} is worked from {name}: two homes on one repo is not built yet. If that machine is gone, run "
-        f"ao repo homes {repo} --take-over {name}"
+        f"{repo} is worked from {name} as {theirs}, and this machine is signed in to the code host as {mine}: sign "
+        "both in to one account"
     )
+
+
+def differ_words(repo: str, name: str, theirs: str, mine: str) -> str:
+    return (
+        f"{name} works {repo} as {theirs} and this machine as {mine}, so neither works the other's pull requests: "
+        "sign both in to one account"
+    )
+
+
+def quiet_words(repo: str, name: str, since: str, entries: int, prs: int, shared: bool) -> str:
+    holds = [f"{entries} {'entry' if entries == 1 else 'entries'}"] if entries else []
+    parts = [f"It holds {holds[0]}" if holds else ""]
+    if prs:
+        waiting = f"{prs} open pull request{'' if prs == 1 else 's'} wait{'s' if prs == 1 else ''} for its teams"
+        parts = [f"{parts[0]}, and {waiting}" if parts[0] else waiting[0].upper() + waiting[1:]]
+    if shared:
+        parts.append("It does the repo's shared work")
+    said = "".join(f" {x}." for x in parts if x)
+    return f"{name} has not been heard from on {repo} since {since}.{said} Take its work over if it is not coming back."
+
+
+def make_team_words(repo: str, team: str, name: str, may_start: bool) -> str:
+    start = f"start a team on {repo} here first, or " if may_start else ""
+    return f"{start}make one named {team}, as {name}'s is"
+
+
+def which_team_words(candidates: Collection[str]) -> str:
+    return f"name which of this home's teams takes what no team of the same name does: {', '.join(candidates)}"
 
 
 def stopped_words(repo: str, teams: Iterable[str], name: str) -> str:
@@ -251,6 +279,17 @@ def record_elsewhere(me: str, branch: Branch | None, now: datetime | None = None
         if team and (got := whose(str(team), me, branch, at).kind) != NOBODY:
             return got == OTHER
         return not does_shared(branch.shared, me)
+
+    return ask
+
+
+def listed_by_none(branch: Branch | None) -> Callable[[str | None], bool]:
+    """Whether no home's file lists `team`: one never started, deleted, or left by a take-over, whose audit filing
+    still to be merged holds nothing back (§4.4c *A home that is gone*). With no home's file read, none is."""
+    known = {t for d in branch.files.values() if not d.get("taken") for t in teams_of(d)} if branch else set()
+
+    def ask(team: str | None) -> bool:
+        return bool(team) and branch is not None and bool(branch.files) and str(team) not in known
 
     return ask
 
@@ -674,6 +713,8 @@ class StepResult:
     refused: dict[str, str] = field(default_factory=dict)  # why each team not started here may not be, for the pages
     newer: str | None = None
     lost: tuple[tuple[str, str, str], ...] = ()  # `(session, ref, words)`: claims here that another home holds
+    view: dict[str, Any] | None = None  # `view` of the reading, for the Repo page's band
+    marks: dict[str, dict[str, Any]] = field(default_factory=dict)  # `held_on`, by entry id
 
 
 def _start_wait(state: dict[str, Any], now: datetime, seen: Any = None) -> None:
@@ -804,10 +845,24 @@ def step(
     now: datetime | None = None,
     first: bool = False,
     live: Collection[Mapping[str, Any]] | None = None,
+    rows: Collection[Mapping[str, Any]] = (),
+    entries: Collection[Mapping[str, Any]] = (),
 ) -> StepResult:
     """`_step` and, for the pages, why each of `set_up`'s teams that is not started may not be, and a newer home's words
     (`newer`), which a started team's page says. A read that fails there leaves the step's result standing."""
     out = _step(store, me, state, save, repo=repo, marks=marks, set_up=set_up, now=now, first=first, live=live)
+    if out.branch is not None and not out.held:
+        try:
+            _tell(out, store, me, state, save, repo, now or datetime.now(UTC), live or (), rows, entries)
+        except StateError:  # told at a later pass; what the step decided stands
+            log.warning("what to tell of the other homes of %s could not be read", repo, exc_info=True)
+    if out.branch is not None:
+        try:
+            with store.reading():
+                out.view = view(store, me, state, repo=repo, set_up=set_up, now=now)
+                out.marks = held_on(store, me.id, out.branch, now or datetime.now(UTC))
+        except StateError:  # the pages keep their last reading
+            log.warning("what the other homes of %s hold could not be read", repo, exc_info=True)
     newer = higher_format(out.branch) if out.branch is not None else None
     out.newer = held_words(newer, repo) if newer else None
     try:
@@ -968,9 +1023,9 @@ def _settle(
     stopped: dict[str, str] = {}
     for team in sorted(set_up or ()):
         how = _marked(marks.get(team))
-        if how == "started" and (team in their_teams or (team not in mine and their_teams)):
-            stopped[team] = their_teams.get(team) or next(iter(their_teams.values()))
-        elif how and team not in mine and not their_teams:
+        if how == "started" and team in their_teams:
+            stopped[team] = their_teams[team]
+        elif how and team not in mine and team not in their_teams:
             mine[team] = _team_entry(marks.get(team), None, now)
     for team, kept in list(mine.items()):
         mark = marks.get(team) if set_up is None or team in set_up else None
@@ -1016,6 +1071,99 @@ def _settle(
         log.warning("the home file of %s was not written; tried again next pass", repo, exc_info=True)
 
 
+# -- what the person is told of another home (§4.4c *One account on the code host*, *A home that is gone*) ------
+
+QUIET_HOME = timedelta(hours=24)  # a home unheard from this long, with something waiting for it, is told of once
+
+
+def _tell(
+    out: StepResult,
+    store: StageStore,
+    me: Me,
+    state: dict[str, Any],
+    save: Callable[[], None],
+    repo: str,
+    now: datetime,
+    live: Collection[Mapping[str, Any]],
+    rows: Collection[Mapping[str, Any]],
+    entries: Collection[Mapping[str, Any]],
+) -> None:
+    """The notes of one step: an account that differs from this home's, once until it changes, which stops nothing;
+    and a quiet home with something waiting for it, once a spell. What was told is kept in `state`."""
+    branch = out.branch
+    assert branch is not None
+    theirs = others(branch, me.id, now)
+    told = dict(state.get("accounts") or {})
+    quiet = dict(state.get("quiet") or {})
+    mine_login = me.login
+    for hid, doc in sorted(theirs.items()):
+        name = name_of(hid, branch.files)
+        login = doc.get("login")
+        if mine_login and login and str(mine_login).casefold() == str(login).casefold():
+            told.pop(hid, None)
+        elif out.teams and teams_of(doc) and another_account({"login": mine_login}, doc):
+            pair = f"{str(mine_login).casefold()}|{str(login).casefold()}"
+            if told.get(hid) != pair:
+                out.notes.append((f"homes-account:{repo}:{hid}", differ_words(repo, name, str(login), str(mine_login))))
+                told[hid] = pair
+        seen = instant(doc.get("seen"))
+        if seen is None or now - seen < QUIET_HOME:
+            quiet.pop(hid, None)
+            continue
+        if quiet.get(hid):
+            continue
+        records = {**store.entries(), **{f"job:{k}": r for k, r in store.jobs().items()}}
+        open_records = {k: r for k, r in records.items() if not r.get("closed_at")}
+        held = sum(1 for r in open_records.values() if r.get("team") in teams_of(doc))
+        prs = _waiting_for(doc, repo, me, branch, now, open_records, live, rows, entries)
+        shared = (branch.shared or {}).get("home") == hid
+        if held or prs or shared:
+            since = seen.astimezone().strftime("%Y-%m-%d %H:%M")
+            out.notes.append((f"homes-quiet:{repo}:{hid}", quiet_words(repo, name, since, held, prs, shared)))
+            quiet[hid] = True
+    for key, got in (("accounts", told), ("quiet", quiet)):
+        if got != (state.get(key) or {}):
+            if got:
+                state[key] = got
+            else:
+                state.pop(key, None)
+            save()
+
+
+def _waiting_for(
+    doc: Mapping[str, Any],
+    repo: str,
+    me: Me,
+    branch: Branch,
+    now: datetime,
+    records: Mapping[str, Mapping[str, Any]],
+    live: Collection[Mapping[str, Any]],
+    rows: Collection[Mapping[str, Any]],
+    entries: Collection[Mapping[str, Any]],
+) -> int:
+    """How many open pull requests, no draft, that no record carries and nobody holds are the home `doc`'s to begin,
+    by the team their entry names (§4.4c *Stuck work another home has*, 4)."""
+    from shiftlead.stage_job_tick import pr_teams  # its module imports the stage pass, which imports this one
+
+    teams = pr_teams(entries, {k: r for k, r in records.items() if not k.startswith("job:")}, rows, repo)
+    carried = stage_job.carried_prs(records.values(), rows)
+    there = elsewhere(me.id, branch, now)
+    here = {s.get("branch") for s in live if s.get("branch")}
+    held = [str(c["ref"]) for s in live for c in s.get("claims") or ()]
+    n = 0
+    for row in rows:
+        number = row.get("number")
+        if row.get("state") != "open" or row.get("draft") or number in carried:
+            continue
+        if row.get("branch") in here or there.holds_pr(row, repo):
+            continue
+        if any(same_ref(f"pr:{number}", x, repo) for x in held):
+            continue
+        team, takes = teams.get(number, ("", False)) if isinstance(number, int) else ("", False)
+        n += bool(takes and team in teams_of(doc))
+    return n
+
+
 # -- a Start, a Delete and the person's acts --------------------------------------------------------------
 
 
@@ -1054,8 +1202,8 @@ def start_refusal(
             if team in teams_of(doc):
                 return listed_words(repo, team, name_of(hid, branch.files))
         for hid, doc in sorted(theirs.items()):
-            if teams_of(doc):
-                return not_yet_words(repo, name_of(hid, branch.files))
+            if teams_of(doc) and another_account({"login": me.login}, doc):
+                return account_words(repo, name_of(hid, branch.files), str(doc.get("login")), str(me.login))
         mine = team in teams_of(branch.files.get(me.id))
         known = any(team in teams_of(d) for d in branch.files.values() if not d.get("taken"))
         if not mine and not known and not _marked((marks or {}).get(team)) and _open_of(store, team):
@@ -1176,6 +1324,78 @@ def delete_team(
             save()
 
 
+@dataclass(frozen=True)
+class _Plan:
+    """What a take-over would move: from which home (`source`, None for `unlisted`), its teams, the ones gained under
+    their own names, the rest, and the team of this home the rest's open records go to ("" where they have none)."""
+
+    source: str | None
+    who: str
+    teams: tuple[str, ...]
+    gained: tuple[str, ...]
+    rest: tuple[str, ...]
+    to: str
+    candidates: tuple[str, ...]
+
+
+def _plan(
+    branch: Branch,
+    me: Me,
+    state: Mapping[str, Any],
+    records: Mapping[str, Mapping[str, Any]],
+    jobs: Mapping[str, Mapping[str, Any]],
+    *,
+    name: str,
+    repo: str,
+    set_up: Collection[str],
+    to: str,
+    now: datetime,
+) -> _Plan | dict[str, str]:
+    """The two ways a take-over goes (§4.4c *A home that is gone*), or `{refused}` in its words."""
+    if not branch.present:
+        return {"refused": f"{repo} has no shiftlead/state branch, so no other home works it"}
+    if reason := held_back(state, branch, repo, me.id):
+        return {"refused": reason}
+    open_records = [r for r in [*records.values(), *jobs.values()] if not r.get("closed_at")]
+    source: str | None = None
+    if name == UNLISTED:
+        known = {t for d in branch.files.values() if not d.get("taken") for t in teams_of(d)}
+        teams = sorted({str(r["team"]) for r in open_records if r.get("team") and r["team"] not in known})
+        if not teams:
+            return {"refused": f"{repo} holds no open record of a team no home lists"}
+        who = UNLISTED_WORDS
+    else:
+        theirs = others(branch, me.id, now)
+        found = [h for h in theirs if name in (name_of(h, branch.files), str(theirs[h].get("name")), h)]
+        if len(found) != 1:
+            have = ", ".join(sorted(name_of(h, branch.files) for h in theirs)) or "none"
+            return {"refused": f"{repo} has no one other home named {name}: it lists {have}"}
+        source = found[0]
+        teams = sorted(teams_of(theirs[source]))
+        who = name_of(source, branch.files)
+    doc = branch.files.get(me.id)
+    mine = {} if doc is None or doc.get("taken") else teams_of(doc)
+    gained = tuple(t for t in teams if t in set_up)
+    rest = tuple(t for t in teams if t not in set_up)
+    candidates = tuple(sorted({*mine, *gained}))
+    stranded = sorted({str(r["team"]) for r in open_records if r.get("team") in rest})
+    if to and to not in candidates:
+        have = ", ".join(candidates) or "none"
+        return {"refused": f"{to} is no team of this home's on {repo}: it has {have}"}
+    if stranded and not candidates:
+        may_start = not (source and another_account({"login": me.login}, branch.files[source]))
+        return {"refused": make_team_words(repo, stranded[0], who, may_start)}
+    if stranded and not to:
+        if len(candidates) > 1:
+            return {"refused": which_team_words(candidates)}
+        to = candidates[0]
+    return _Plan(source, who, tuple(teams), gained, rest, to if stranded else "", candidates)
+
+
+def _moving(plan: _Plan, record: Mapping[str, Any]) -> bool:
+    return not record.get("closed_at") and record.get("team") in plan.teams
+
+
 def take_over(
     store: StageStore,
     me: Me,
@@ -1185,59 +1405,38 @@ def take_over(
     name: str,
     repo: str,
     set_up: Collection[str],
+    to: str = "",
     now: datetime | None = None,
 ) -> dict[str, Any]:
-    """`ao repo homes <repo> --take-over <name>`, the first of its two ways (§4.4c *Until it is built*): each of the
-    other home's teams goes to this home's team of the same name. `name` is a listed home's, or `unlisted` for the open
-    records of teams no home lists. `{refused}` in its words where it cannot; else `{teams, entries, jobs}`."""
+    """`ao repo homes <repo> --take-over <name>` (§4.4c *A home that is gone*): each of the other home's teams goes to
+    this home's team of the same name, the rest to `to`. `name` is a listed home's, or `unlisted` for the open records
+    of teams no home lists. `{refused}` in its words where it cannot; else `{teams, entries, jobs, to, ...}`."""
     store.home = me.id
     now = now or datetime.now(UTC)
     store.ask()  # before the span, inside which origin is never asked
     with store.locked():
         branch = read(store)
-        if not branch.present:
-            return {"refused": f"{repo} has no shiftlead/state branch, so no other home works it"}
         confirm_writing(branch.files.get(me.id), state)
-        if reason := held_back(state, branch, repo, me.id):
-            return {"refused": reason}
-        records, jobs = store.entries(), store.jobs()
-        open_records = [r for r in [*records.values(), *jobs.values()] if not r.get("closed_at")]
-        source: str | None = None
-        if name == UNLISTED:
-            known = {t for d in branch.files.values() if not d.get("taken") for t in teams_of(d)}
-            teams = sorted({str(r["team"]) for r in open_records if r.get("team") and r["team"] not in known})
-            if not teams:
-                return {"refused": f"{repo} holds no open record of a team no home lists"}
-        else:
-            theirs = others(branch, me.id, now)
-            found = [h for h in theirs if name in (name_of(h, branch.files), str(theirs[h].get("name")), h)]
-            if len(found) != 1:
-                have = ", ".join(sorted(name_of(h, branch.files) for h in theirs)) or "none"
-                return {"refused": f"{repo} has no one other home named {name}: it lists {have}"}
-            source = found[0]
-            teams = sorted(teams_of(theirs[source]))
-        if missing := [t for t in teams if t not in set_up]:
-            return {
-                "refused": (
-                    f"this home has no team {', '.join(missing)} on {repo}: make "
-                    f"{'them' if len(missing) > 1 else 'it'} here under the same name first"
-                )
-            }
-        who = UNLISTED_WORDS if source is None else name_of(source, branch.files)
+        records, jobs = (store.entries(), store.jobs()) if branch.present else ({}, {})
+        plan = _plan(branch, me, state, records, jobs, name=name, repo=repo, set_up=set_up, to=to, now=now)
+        if isinstance(plan, dict):
+            return plan
         changes: dict[str, str | None] = {}
         moved: dict[str, int] = {"entries": 0, "jobs": 0}
         for kind, got, path in (("entries", records, store._entry_path), ("jobs", jobs, store._job_path)):
             for key, record in got.items():
-                if record.get("closed_at") or record.get("team") not in teams:
+                if not _moving(plan, record):
                     continue
                 new = {**record, "offers": 0}
                 new.pop("holder", None)
+                if record.get("team") in plan.rest:
+                    new["team"] = plan.to
                 row = {
                     "from": record.get("stage"),
                     "to": record.get("stage"),
                     "outcome": "ended",
                     "by": HOME,
-                    "reason": f"taken over from {who}",
+                    "reason": f"taken over from {plan.who}",
                     "at": _iso(now),
                 }
                 new["history"] = [*(record.get("history") or []), row]
@@ -1245,19 +1444,155 @@ def take_over(
                 moved[kind] += 1
         doc = branch.files.get(me.id)
         mine = {} if doc is None or doc.get("taken") else teams_of(doc)
-        for team in teams:
+        for team in plan.gained:
             mine.setdefault(team, {"stopped": _iso(now)})
-        shared = branch.shared
-        if source is not None:
-            if shared and shared.get("home") == source:
+        shared = False
+        if plan.source is not None:
+            if branch.shared and branch.shared.get("home") == plan.source:
                 _note_move(store, me.id, branch, now)
                 changes[SHARED] = shared_text(me.id, now, "take-over")
-            gone = {"name": branch.files[source].get("name"), "taken": {"by": me.id, "at": _iso(now)}}
-            changes[_path(source)] = json.dumps(gone, indent=1) + "\n"
+                shared = True
+            gone = {"name": branch.files[plan.source].get("name"), "taken": {"by": me.id, "at": _iso(now)}}
+            changes[_path(plan.source)] = json.dumps(gone, indent=1) + "\n"
         write_file(
-            store, me.id, _file(me, mine, _kept(doc)), state, save, now, f"shiftlead: taken over from {who}", changes
+            store, me.id, _file(me, mine, _kept(doc)), state, save, now, f"shiftlead: taken over from {plan.who}",
+            changes,
+        )  # fmt: skip
+        return {
+            "teams": list(plan.teams),
+            **moved,
+            "to": plan.to,
+            "rest": list(plan.rest),
+            "shared": shared,
+            "from": plan.who,
+        }
+
+
+RUNNING = timedelta(hours=2)  # a home seen this lately is said to be running before a take-over writes
+
+
+def take_over_preview(
+    store: StageStore,
+    me: Me,
+    state: Mapping[str, Any],
+    *,
+    name: str,
+    repo: str,
+    set_up: Collection[str],
+    to: str = "",
+    rows: Collection[Mapping[str, Any]] = (),
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """What a take-over's second press says before it writes (§4.4c *A home that is gone*): `{refused}`, with
+    `candidates` where a team is to be picked, else `{lines, entries, jobs, teams, to}`."""
+    store.home = me.id
+    now = now or datetime.now(UTC)
+    store.ask()
+    with store.reading():
+        branch = read(store)
+        records, jobs = (store.entries(), store.jobs()) if branch.present else ({}, {})
+        plan = _plan(branch, me, state, records, jobs, name=name, repo=repo, set_up=set_up, to=to, now=now)
+        if isinstance(plan, dict):
+            doc = branch.files.get(me.id) if branch.present else None
+            mine = {} if doc is None or doc.get("taken") else teams_of(doc)
+            theirs = others(branch, me.id, now) if branch.present else {}
+            got = [h for h in theirs if name in (name_of(h, branch.files), str(theirs[h].get("name")), h)]
+            gained = [t for h in got for t in teams_of(theirs[h]) if t in set_up]
+            asks = plan["refused"] == which_team_words(tuple(sorted({*mine, *gained})))
+            return {**plan, **({"candidates": sorted({*mine, *gained})} if asks else {})}
+        entries = sum(1 for r in records.values() if _moving(plan, r))
+        njobs = sum(1 for r in jobs.values() if _moving(plan, r))
+    lines = []
+    source = branch.files.get(plan.source) if plan.source else None
+    seen = instant(source.get("seen")) if source else None
+    if seen is not None and now - seen < RUNNING:
+        lines.append(f"{plan.who} is running: it was heard from {_ago(now - seen)} ago.")
+    count = f"{entries} {'entry' if entries == 1 else 'entries'} and {njobs} {'job' if njobs == 1 else 'jobs'}"
+    lines.append(f"{count} move to this home. Work {plan.who}'s sessions had not pushed is left behind.")
+    if plan.to:
+        lines.append(f"What no team of the same name takes ({', '.join(plan.rest)}) goes to {plan.to}.")
+    if source and another_account({"login": me.login}, source):
+        login = str(source.get("login")).casefold()
+        nums = sorted(
+            int(r["number"])
+            for r in rows
+            if r.get("state") == "open" and str(r.get("author") or "").casefold() == login
         )
-        return {"teams": teams, **moved, "from": who}
+        if nums:
+            listed_ = ", ".join(f"#{n}" for n in nums)
+            one = len(nums) == 1
+            lines.append(
+                f"{len(nums)} open pull request{'' if one else 's'} of {source.get('login')}, another account, "
+                f"({listed_}) {'waits' if one else 'wait'}, with {'its entry' if one else 'their entries'}, until you "
+                "hand each over."
+            )
+    return {"lines": lines, "entries": entries, "jobs": njobs, "teams": list(plan.teams), "to": plan.to}
+
+
+def _ago(gap: timedelta) -> str:
+    mins = max(0, int(gap.total_seconds() // 60))
+    return f"{mins} min" if mins < 60 else f"{mins // 60} h" if mins < 2880 else f"{mins // 1440} d"
+
+
+def held_on(store: StageStore, me: str, branch: Branch, now: datetime) -> dict[str, dict[str, Any]]:
+    """The entries another home holds, as the pages draw them in progress (§4.4c *On the pages*): one with an open
+    record of another listed home's team reads *at <stage> on <name>*, one a session there has claimed *claimed on
+    <name>*. No session is named: there is none here to open."""
+    out: dict[str, dict[str, Any]] = {}
+    for claim_ in elsewhere(me, branch, now).claims:
+        if not canon_ref(claim_.ref).startswith(("pr:", "board:")):
+            out[claim_.ref] = {"by": "home", "on": claim_.name, "why": f"claimed on {claim_.name}"}
+    for tid, record in store.entries().items():
+        if record.get("closed_at"):
+            continue
+        theirs = whose(str(record.get("team") or ""), me, branch, now)
+        if theirs.kind == OTHER:
+            stage = stage_words(str(record.get("stage") or ""))
+            out[tid] = {"by": "home", "on": theirs.name, "why": f"at {stage} on {theirs.name}"}
+    return out
+
+
+def share_blocked(branch: Branch, me: str, state: Mapping[str, Any], repo: str, now: datetime) -> str | None:
+    """Why **Do the shared work here** is refused on this home, or None (§4.4c *A home that is gone*): a home held back
+    from the repo, or with no started team there."""
+    if reason := held_back(state, branch, repo, me):
+        return reason
+    doc = branch.files.get(me)
+    teams = {} if doc is None or doc.get("taken") else teams_of(doc)
+    if not any(isinstance(e, Mapping) and "started" in e for e in teams.values()):
+        return f"start a team on {repo} here first"
+    return None
+
+
+def shared_here(
+    store: StageStore,
+    me: Me,
+    state: dict[str, Any],
+    save: Callable[[], None],
+    *,
+    repo: str,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """**Do the shared work here**, the person's: `shared.json` names this home. `{refused}` or `{change}`."""
+    store.home = me.id
+    now = now or datetime.now(UTC)
+    store.ask()
+    with store.locked():
+        branch = read(store)
+        if not branch.present:
+            return {"refused": f"{repo} has no shiftlead/state branch, so no other home works it"}
+        confirm_writing(branch.files.get(me.id), state)
+        if reason := share_blocked(branch, me.id, state, repo, now):
+            return {"refused": reason}
+        if (branch.shared or {}).get("home") == me.id:
+            return {"refused": f"this home does the shared work of {repo} already"}
+        _note_move(store, me.id, branch, now)
+        doc = branch.files[me.id]
+        write_file(
+            store, me.id, _bare(doc), state, save, now, f"shiftlead: {me.name} does the shared work",
+            {SHARED: shared_text(me.id, now, "press")},
+        )  # fmt: skip
+        return {"change": f"this home does the shared work of {repo} now"}
 
 
 def view(
@@ -1266,7 +1601,7 @@ def view(
     state: Mapping[str, Any],
     *,
     repo: str,
-    set_up: Collection[str],
+    set_up: Collection[str] | None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """`ao repo homes`: each home this one knows of, this one first, with its teams, the open entries it holds and its
@@ -1279,6 +1614,11 @@ def view(
     homes = []
     theirs = others(branch, me.id, now)
     ids = [me.id, *sorted(theirs, key=lambda h: name_of(h, branch.files))]
+    logins = {
+        str(d.get("login")).casefold()
+        for h, d in branch.files.items()
+        if (h == me.id or h in theirs) and teams_of(d) and d.get("login")
+    }
     for hid in ids:
         doc = branch.files.get(hid) or {}
         teams = {} if doc.get("taken") else teams_of(doc)
@@ -1293,12 +1633,33 @@ def view(
                 "entries": sum(1 for r in records if r.get("team") in teams),
                 "login": doc.get("login"),
                 "shared": (branch.shared or {}).get("home") == hid,
-                "not_set_up": sorted(t for t in teams if hid == me.id and t not in set_up),
+                "not_set_up": sorted(t for t in teams if hid == me.id and set_up is not None and t not in set_up),
+                **({"ago": _ago(now - at)} if hid != me.id and (at := instant(doc.get("seen"))) else {}),
+                **(
+                    {"not_set_up_entries": {t: sum(1 for r in records if r.get("team") == t) for t in missing}}
+                    if hid == me.id and set_up is not None and (missing := sorted(t for t in teams if t not in set_up))
+                    else {}
+                ),
             }
         )
     known = {t for d in branch.files.values() if not d.get("taken") for t in teams_of(d)}
     unlisted = sorted({str(r["team"]) for r in [*records, *jobs] if r.get("team") and r["team"] not in known})
     out: dict[str, Any] = {"repo": repo, "homes": homes, "unlisted": unlisted}
+    if unlisted:
+        out["unlisted_entries"] = sum(1 for r in records if r.get("team") in unlisted)
+    if len(logins) > 1:
+        out["accounts_differ"] = True
+    if branch.present and (branch.shared or {}).get("home") != me.id:
+        out["share_blocked"] = share_blocked(branch, me.id, state, repo, now) or ""
+    for name in [*(h["id"] for h in homes if not h["this"]), *([UNLISTED] if unlisted else [])]:
+        plan = _plan(
+            branch, me, state, {str(i): r for i, r in enumerate(records)},
+            {str(i): r for i, r in enumerate(jobs)}, name=name, repo=repo, set_up=set_up or (), to="", now=now,
+        )  # fmt: skip
+        if isinstance(plan, dict) and not plan["refused"].startswith("name which"):
+            out.setdefault("take_blocked", {})[name] = plan["refused"]
+    # the band is drawn only where there is something to say (§4.4c *On the pages*)
+    out["band"] = bool(len(homes) > 1 or unlisted or homes[0]["not_set_up"] or (state.get("aside") and branch.present))
     if reason := held_back(state, branch, repo, me.id):
         out["held"] = reason
         if aside := state.get("aside"):
@@ -1491,6 +1852,10 @@ def call(
         return delete_team(store, mine, state, save, **kw)
     if op == "take_over":
         return take_over(store, mine, state, save, **kw)
+    if op == "take_over_preview":
+        return take_over_preview(store, mine, state, **kw)
+    if op == "shared_here":
+        return shared_here(store, mine, state, save, **kw)
     if op == "view":
         return view(store, mine, state, **kw)
     if op == "whose":

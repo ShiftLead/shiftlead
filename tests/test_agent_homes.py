@@ -63,6 +63,9 @@ class _Home(HomesMixin):
     async def _push_changes(self):
         pass
 
+    def _op_start(self, _kind, _target):
+        pass
+
 
 @pytest.fixture
 def host(two, tmp_path, monkeypatch):  # noqa: F811
@@ -109,9 +112,10 @@ def test_a_team_another_home_lists_is_stopped_its_sessions_closed_and_the_person
     assert h.closed == [], "a listed name stops the mark; only a take-over or standing aside ends sessions"
     asyncio.run(h._homes_end(name, ["ao"]))
     assert h.closed == ["w1"], "a stage's session, closed as any close, so unpushed work is kept"
-    assert len(h.notes) == 1
+    listed = [f for f in h.notes if f.startswith("homes-listed")]
+    assert len(listed) == 1
     asyncio.run(h._homes_step(root))
-    assert len(h.notes) == 1
+    assert [f for f in h.notes if f.startswith("homes-listed")] == listed
 
 
 def test_the_step_runs_with_no_settings_and_with_no_team_on_the_repo(host, monkeypatch):

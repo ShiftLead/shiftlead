@@ -218,6 +218,11 @@ class HomesMixin:
             return None
         return sorted(teamstore.switched_by_repo(doc).get(repo) or ())
 
+    def _homes_prs(self, root: str) -> list[dict[str, Any]]:
+        """The open pull requests of the repo at `root` as its reading last had them; none while its read fails."""
+        prs = (getattr(self, "_repos", {}).get(root) or {}).get("prs") or {}
+        return [] if "error" in prs else copy.deepcopy(prs.get("open") or [])
+
     async def _homes_step(self, root: str) -> Any:
         """The homes' step of one registered checkout (§4.4c *The homes' files*), and what it leaves this home to do:
         the started marks it clears, the sessions it ends and what the person is told. Where the step fails, the last
@@ -232,7 +237,13 @@ class HomesMixin:
             nonlocal doc
             doc = await asyncio.to_thread(settings_mod.read)
             marks = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
-            return {"marks": marks, "set_up": self._homes_set_up(repo, doc), "live": self._homes_live(root)}
+            return {
+                "marks": marks,
+                "set_up": self._homes_set_up(repo, doc),
+                "live": self._homes_live(root),
+                "rows": self._homes_prs(root),
+                "entries": copy.deepcopy(((self._repos.get(root) or {}).get("ledger") or {}).get("entries") or []),
+            }
 
         try:
             got = await self._homes(root, "step", in_turn=own, repo=repo, first=first)
@@ -263,7 +274,7 @@ class HomesMixin:
         refused.update(got.refused)
         if got.branch is not None:
             self._homes_due_again(repo, got.branch)
-            await self._homes_stamp(root, got.branch)
+            await self._homes_stamp(root, got)
         await self._homes_stop(repo, got.stop)
         await self._homes_end(repo, got.end)
         await self._homes_lost(self._homes_claim_repo(root), got.lost)
@@ -274,18 +285,26 @@ class HomesMixin:
                 log.exception("the homes' step of %s could not tell the person", repo)
         return got
 
-    async def _homes_stamp(self, root: str, branch: Any) -> None:
+    async def _homes_stamp(self, root: str, step: Any) -> None:
         """What the pages read of the homes on the repo's reading (`homes`): `services`, where another home is listed,
         and `elsewhere_prs`, the stranger's pull requests another home asks about, each with that home's name (rule 13's
         reading, TD-3958)."""
         repos = getattr(self, "_repos", None)
         if repos is None or root not in repos:
             return
-        repo = PurePath(root).name
+        repo, branch = PurePath(root).name, step.branch
+        marks: dict[str, Any] = self.__dict__.setdefault("_homes_marks", {})
+        if marks.get(repo) != step.marks:
+            marks[repo] = step.marks
+            await self._retake(root)  # type: ignore[attr-defined]
         services = home_call(HOMES).services(branch, self._homes_id())
         waits = self.__dict__.get("_pr_waits", {}).get(repo) or {}
         elsewhere = {n: str(w.get("on") or "") for n, w in waits.items() if w.get("stranger")}
         got = {**({"services": services} if services is not None else {}), "elsewhere_prs": elsewhere}
+        if (view := step.view) is not None and view.get("band"):
+            rows = [{k: v for k, v in h.items() if k != "ago"} for h in view["homes"]]  # an age is the page's to say
+            stuck = repos[root].get("host_log_stuck")
+            got["band"] = {**view, "homes": rows, **({"stuck": stuck} if stuck else {})}
         had = repos[root].get("homes")
         if got == (had or {"elsewhere_prs": {}}):
             return
@@ -533,38 +552,69 @@ class HomesMixin:
                     lock.release()
 
     async def rpc_repo_homes_act(
-        self, repo: str = "", take_over: str = "", new_id: bool = False, caller: Any = None
+        self,
+        repo: str = "",
+        take_over: str = "",
+        new_id: bool = False,
+        to: str = "",
+        shared_here: bool = False,
+        caller: Any = None,
     ) -> dict[str, Any]:
-        """`ao repo homes`' two acts, the person's own (§4.4c *A home that is gone*, *Two machines with one id*):
-        `take_over` (the other home's name, or `unlisted`) of `repo`, or `new_id`."""
+        """`ao repo homes`' acts, the person's own (§4.4c *A home that is gone*, *Two machines with one id*):
+        `take_over` (the other home's name, or `unlisted`) of `repo`, with `to` this home's team that takes what no
+        namesake does; `shared_here`, this home does `repo`'s shared work; or `new_id`."""
         agent_common.person_only(
-            caller, "take another home's work over or give this home a new id", "§4.4c *A home that is gone*",
+            caller, "take another home's work over, move its shared work or give this home a new id",
+            "§4.4c *A home that is gone*",
             self._graph(),  # type: ignore[attr-defined]
         )  # fmt: skip
         if new_id:
             hid = await self._homes_new_id()
             return {"change": f"this home is now {hid}"}
-        if not take_over:
-            raise RpcError("name the act: take_over, or new_id")
+        if not take_over and not shared_here:
+            raise RpcError("name the act: take_over, shared_here or new_id")
         root = self._homes_root(repo)
         if root is None:
             raise RpcError(f"{repo} is not a registered checkout here")
-        set_up = self._homes_set_up(repo, settings_mod.load()) or []
-        got = await self._homes(root, "take_over", name=take_over, repo=repo, set_up=set_up)
+        self._op_start("repo_homes_act", f"homes:{repo}")  # type: ignore[attr-defined] — its write leaves memory
+        if shared_here:
+            got = await self._homes(root, "shared_here", repo=repo)
+        else:
+            set_up = self._homes_set_up(repo, settings_mod.load()) or []
+            got = await self._homes(root, "take_over", name=take_over, repo=repo, set_up=set_up, to=to)
         if "refused" in got:
             raise RpcError(got["refused"])
+        await self._homes_step(root)  # the pages' reading, and what is now due on this home
         await self._push_changes()  # type: ignore[attr-defined]
+        if shared_here:
+            return got
+        to_said = f", with what no team of the same name takes to {got['to']}" if got["to"] else ""
+        entries = f"{got['entries']} {'entry' if got['entries'] == 1 else 'entries'}"
+        jobs = f"{got['jobs']} {'job' if got['jobs'] == 1 else 'jobs'}"
+        what = f"{entries} and {jobs} of {', '.join(got['teams']) or 'no team'}"
+        shared = "; this home does the shared work now" if got["shared"] else ""
         return {
             **got,
             "change": (
-                f"took {got['entries']} entries and {got['jobs']} jobs of {', '.join(got['teams'])} over from "
-                f"{got['from']}; start the teams when you want them to go on"
+                f"took {what} over from {got['from']}{to_said}{shared}; start the teams when you want them to go on"
             ),
         }
 
-    async def rpc_repo_homes(self, repo: str = "", caller: Any = None) -> dict[str, Any]:
-        """`ao repo homes [<repo>]` (§4.4c): who else works each repo. A read."""
+    async def rpc_repo_homes(
+        self, repo: str = "", take_over: str = "", to: str = "", caller: Any = None
+    ) -> dict[str, Any]:
+        """`ao repo homes [<repo>]` (§4.4c): who else works each repo. With `take_over`, what that act on `repo` would
+        move, in `preview`. A read."""
         doc = settings_mod.load()
+        if take_over:
+            root = self._homes_root(repo)
+            if root is None:
+                raise RpcError(f"{repo} is not a registered checkout here")
+            preview = await self._homes(
+                root, "take_over_preview", name=take_over, repo=repo, set_up=self._homes_set_up(repo, doc) or [], to=to,
+                rows=self._homes_prs(root),
+            )  # fmt: skip
+            return {"repos": [], "preview": preview}
         names = [repo] if repo else sorted({PurePath(str(r)).name for r in hosts.local_host().repos()})
         rows = []
         for name in names:
