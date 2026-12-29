@@ -1,0 +1,20 @@
+{
+ "id": "pr-7250",
+ "kind": "filing",
+ "seat": "unheld-pull-requests",
+ "object": "7250",
+ "team": "ao-grind",
+ "flow": null,
+ "stage": null,
+ "holder": "ao-shiftlead-job-pr-7250",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-28T14:30:18Z",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null
+}
