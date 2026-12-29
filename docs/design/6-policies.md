@@ -3508,18 +3508,21 @@ is agent code and needs no grant; a session doing the same work does.
     read that finds the unit's directory gone when it ends keeps the last default whole, until the directory is back. A
     host whose unit never stood, such as a container, reads the machine's as it always has. A scratch home reads the
     limits too, for its page, and still writes no file.
-  - **Every suite counts as one** (TD-3574). A slot is a slot whatever takes it: a suite has no weight by the cores or the
-    memory it uses, though they differ about tenfold in cores and more in memory. `SUITE_GB` is the average suite and
-    not the largest: over the time the slots were held in the five days measured, a suite held 3.1 GB. The line is long because the runs ask for
-    more than the machine has, which weights do not change: replayed over those days, weights that commit no more than
-    three slots can at their worst cut the waiting by two fifths but let more runs wait past 20 minutes, since a large
-    suite waits for a larger gap, while one more slot, a number the person sets, cut it by five sixths. One more slot
-    commits more of a machine that was about three quarters busy, so that is the person's choice and no rule's. Weights
-    would also need a learned figure per command, a floor and a ceiling for it, and a guard against a crowded suite
-    reading as a small one, each to be kept right in two repos. The figures are TD-3574's history. What reopens it: over
-    any seven days of `use.jsonl`, *light* suites (a command whose passing runs use, at the 90th percentile, at most 1.5
-    cores and 2 GB) hold more than a third of the slots' time, against 18% in the days measured. The first thing to
-    weigh then is one place more that only a light suite may take, which did as well as weights in the same replay and needs no sum.
+  - **Every suite counts as one** (TD-3574). A slot is a slot whatever takes it: a suite has no weight by the cores or
+    the memory it uses, though they differ about tenfold in cores and more in memory. `SUITE_GB` is the average suite
+    and not the largest: the peaks of the runs measured, weighted by how long each ran, average 3.1 GB. Weights would
+    shorten the line, and are not built because the number of slots, which exists, does most of the same. Replayed over
+    five measured days with run times held still, three slots give 156 hours of waiting, a fourth 24, and weights 93 to
+    57 under the most three slots can commit and 8 under the most four can, the lower of each where small runs may pass
+    a large one that waits. Most of that gain is a fuller machine: weights of 20 cores and 20 GB, which keep about as
+    much running as four slots while runs wait, give 27 hours. What weights alone give is a lower ceiling for the same
+    wait, or, at four slots' ceiling, 16 hours less over 2826 runs, about 20 seconds a run. That does not pay for a
+    learned figure per command, a floor and a ceiling for it, a guard against a crowded suite reading as a small one,
+    and a rule for when a small run may pass a large one, each to be kept right in two repos. The figures are TD-3574's
+    history. Two things reopen it: the person wants the number held below the host's own because of what the suites
+    may load at worst, where weights are the better way to shorten the line under that ceiling; or, with the number at
+    4 or more, the runs in `use.jsonl` that took one of the host's own slots at that `limit`, 2000 of them at least,
+    waited more than 5 minutes at the 90th percentile. The file keeps the newest 5000 lines, under a week here.
   - **Memory, at the take.** `slot-0` is always taken, so one suite always runs. A higher slot is kept only if, at the
     take, the caller's own cgroup and each ancestor that sets a limit leave it `SUITE_GB` plus 1 GB, and the machine's
     available memory, and each limit the caller shares with another holder, leave it that plus `SUITE_GB` for each
