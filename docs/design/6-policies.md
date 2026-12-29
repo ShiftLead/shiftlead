@@ -3512,9 +3512,9 @@ is agent code and needs no grant; a session doing the same work does.
     the memory it uses, though they differ about tenfold in cores and more in memory. `SUITE_GB` is the average suite
     and not the largest: the peaks of the runs measured, weighted by how long each ran, average 3.1 GB. Weights would
     shorten the line, and are not built because the number of slots, which exists, does most of the same. Replayed over
-    five measured days with run times held still, three slots give 156 hours of waiting, a fourth 24, and weights 93 to
-    57 under the most three slots can commit and 8 under the most four can, the lower of each where small runs may pass
-    a large one that waits. Most of that gain is a fuller machine: weights of 20 cores and 20 GB, which keep about as
+    five measured days with run times held still, three slots give 156 hours of waiting and a fourth 24. Weights give 93
+    under the most three slots can commit, or 57 where small runs may pass a large one that waits, and 8 under the most
+    four can. Most of that gain is a fuller machine: weights of 20 cores and 20 GB, which keep about as
     much running as four slots while runs wait, give 27 hours. What weights alone give is a lower ceiling for the same
     wait, or, at four slots' ceiling, 16 hours less over 2826 runs, about 20 seconds a run. That does not pay for a
     learned figure per command, a floor and a ceiling for it, a guard against a crowded suite reading as a small one,
