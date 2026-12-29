@@ -2,17 +2,18 @@
  "id": "TD-4496",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4496",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4496",
  "pr": 7295,
- "entered_at": "2026-12-29T20:06:19Z",
+ "entered_at": "2026-12-29T20:12:11Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c3ee063825cbb40b73dca12e5c0dec5fbb4a5589",
+   "head": "57a05c058a1abf590a514c5e0fbede4ab2635fd9",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -200,6 +201,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T20:06:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 57a05c058. The three findings of the first read are fixed, each checked with a real Chromium: tasks of 120, 600 and 1500 ms that outlast a 1 s window now read 117, 596 and 1450 ms; one that outlasts the wait is said as not read; a closed browser gives a not-read row for each of the six reads and raises nothing; and design \u00a76 gives 765 s and says a cut or an exit in the reads fails nothing. tests/test_smoke.py and tests/test_smoke_tasks.py pass here (117), pdm run lint passes, and a one-read --tasks run against a scratch home gave both pages' figures. The entry's Done when is met; TD-4500 holds the live check. One finding. 1. minor: scripts/smoke_tasks.py:111, a line of read_once's docstring, is 133 characters, past this repo's 120; lint leaves scripts/ out, so nothing says so.",
+   "by": "ao-shiftlead-review-td-4496",
+   "to": "protected-read",
+   "head": "57a05c058a1abf590a514c5e0fbede4ab2635fd9",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4496",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T20:06:31Z",
+    "ended": "2026-12-29T20:12:11Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 324622,
+      "cache_write": 89333,
+      "input": 10,
+      "output": 5386,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8873
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 10330,
+      "cache_read": 890163,
+      "cache_write": 101868,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1997
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T20:12:11Z"
   }
  ],
  "intent": null,
