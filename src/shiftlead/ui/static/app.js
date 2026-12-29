@@ -5745,11 +5745,13 @@
     syncSummaries();
     syncLineFacets();  // a fold or a swap may show or hide a card's Repo facet (TD-1189)
   }
-  // Start, Wind down and Stop now as the presses under way leave them, on a card's header and the team page's head
-  // alike: one drawn again meanwhile must not re-arm a request in flight, and a Start's word goes on whichever button
-  // is on the page, and comes off it when the operation ends (§4.4 *A press is an operation*, TD-4309)
+  // Start, Wind down, Stop now and Delete as the presses under way leave them, on a card's header, the team page and
+  // Add entry's Start alike: one drawn again meanwhile must not re-arm a request in flight, and an operation's word
+  // goes on whichever button is on the page, and comes off it when the operation ends (§4.4 *A press is an
+  // operation*, TD-4309). Each in-place draw runs it too (`AO.drawInits`).
   function syncTeamPresses() {
-    $$("#groups .ghead [data-team-act], #teamhead [data-team-act]").forEach((b) => {
+    syncTeamDelete();
+    $$("#groups .ghead [data-team-act], #teamhead [data-team-act], #memberteamstart").forEach((b) => {
       b.disabled = pendingTeams.has(b.dataset.team);
       if (b.dataset.teamAct === "start" && startingTeams.has(b.dataset.team)) {
         if (b.textContent !== TEAM_STARTING) { b.dataset.startLabel = b.textContent; b.textContent = TEAM_STARTING; }
@@ -5757,6 +5759,18 @@
         b.textContent = b.dataset.startLabel; delete b.dataset.startLabel;
       }
     });
+  }
+  function syncTeamDelete() {
+    const b = $("#teamdelete"); if (!b) return;
+    const word = deletingTeams.get(b.dataset.team);
+    if (word !== undefined) {
+      if (b.dataset.idle === undefined) b.dataset.idle = b.disabled ? "off" : "on";  // as the server drew it
+      b.disabled = true;
+      if (word) b.textContent = word;
+    } else if (b.dataset.idle !== undefined) {
+      b.disabled = b.dataset.idle === "off"; delete b.dataset.idle;
+      b.textContent = `Delete ${b.dataset.team}`; b.dataset.armed = "";
+    }
   }
   // ---- a team's summary: its selectors (design §4.5a *team card: Repo facet*, *Answer needed /
   // Doing*, TD-176 slice 3). Every variant is in the markup; these pick which shows. The window
@@ -5868,6 +5882,12 @@
   // the teams whose Start was answered *running*: a header drawn again by a delta keeps the word
   const startingTeams = new Set();
   const TEAM_STARTING = "starting…";
+  // Delete's presses under way, by team: the button's word, "" until answered *running* (team.js sets it)
+  const deletingTeams = new Map();
+  AO.teamDelete = (team, word) => {
+    if (word === null) deletingTeams.delete(team); else deletingTeams.set(team, word);
+    syncTeamPresses();
+  };
   // design §4.5a team card **Start** (TD-262, built by TD-265; TD-563): what every lane the start creates —
   // the members', the manager's where it has one — holds is read on
   // the press. Every lane empty opens the Start anyway / Cancel dialog in place of starting — one
@@ -9471,7 +9491,7 @@
   // later save's read overtakes answers with that read, which draws both saves' fields as written. It answers the new
   // region, or null where the read failed, and draws nothing then: the caller says what was saved where the page
   // cannot show it.
-  AO.drawInits = [];
+  AO.drawInits = [syncTeamPresses];  // a region drawn again in place holds its presses under way (TD-4309)
   AO.teamRefused = new Map();  // a team's row values its last save had refused, by team (the settings' submit)
   AO.teamSaid = new Map();  // the home's words for that refusal, said again on the card each time it is drawn
   const DRAW_FIELDS = "input, select, textarea, form, details";
@@ -12241,14 +12261,17 @@
       if (onLogin) { loginLocked = !!(memberLines().length && !underMe); applyLogin(); }
       else if (profSel) profSel.disabled = on;
     }
+    const memberStart = (team) =>
+      ` <button type="button" class="btn sm" id="memberteamstart" data-team-act="start" data-team="${esc(team)}">Start ${esc(team)}</button>`;
     function memberNote() {
       if (!mnote) return;
       const team = teamSel.value, why = lineGot ? (lineGot.why || lineGot.not_running) : "";
       memberBlocked = !!why;
-      if (why) mnote.innerHTML = `⚠ <b>${esc(why)}</b>` + (lineGot.not_running && !lineGot.why ? ` <button type="button" class="btn sm" id="memberteamstart">Start ${esc(team)}</button>` : "");
+      if (why) mnote.innerHTML = `⚠ <b>${esc(why)}</b>` + (lineGot.not_running && !lineGot.why ? memberStart(team) : "");
       else if (keepIn && keepIn.checked) mnote.textContent = "a kept member is the line's: change the line in the definition";
       else if (lineGot) mnote.textContent = `the line's next member, for this run: it ends with ${team}'s run and is never replayed`;
       else mnote.textContent = "";
+      syncTeamPresses();  // drawn again under a Start still out: its word stays
       gate();
     }
     async function loadLine(team, line) {
@@ -12289,14 +12312,20 @@
     if (keepIn) keepIn.addEventListener("change", applyMember);
     if (mnote) mnote.addEventListener("click", async (e) => {
       const b = e.target.closest("#memberteamstart"); if (!b) return;
-      const team = teamSel.value; b.disabled = true;
+      const team = teamSel.value;
+      if (pendingTeams.has(team)) return;
+      pendingTeams.add(team); syncTeamPresses();
       await AO.timePress("team_start", async (clock) => {
       try {
         await AO.teamPost(`/api/teams/${encodeURIComponent(team)}/start`, {}, {
-          clock, op: true, running: () => { b.textContent = TEAM_STARTING; },
+          clock, op: true, running: () => { startingTeams.add(team); syncTeamPresses(); },
         });
         lineKey = ""; applyMember();  // the line read again: the team's run now holds the member
-      } catch (x) { mnote.innerHTML = `⚠ <b>${esc(x.message)}</b>`; }
+      } catch (x) {
+        // the button stays beside the home's words, to press again; another team picked meanwhile has its own note
+        if (teamSel.value === team) mnote.innerHTML = `⚠ <b>${esc(x.message)}</b>` + memberStart(team);
+        else AO.toast(`${team}: ${x.message}`);
+      } finally { pendingTeams.delete(team); startingTeams.delete(team); syncTeamPresses(); }
       });
     });
     if (rmode) rmode.addEventListener("click", (e) => {
