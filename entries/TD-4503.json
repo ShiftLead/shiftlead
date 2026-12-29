@@ -2,22 +2,29 @@
  "id": "TD-4503",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4503",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4503",
  "pr": 7310,
- "entered_at": "2026-12-29T18:45:41Z",
+ "entered_at": "2026-12-29T18:49:37Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "f1e9ed4ca7a17bcc26ff42096bd05661475e561b",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T18:45:41Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7310 at f1e9ed4ca. 4 findings, 3 build-changing. No code was run; each was checked by reading. 1. build-changing: the `settings` row of the \u00a74.9d code table cannot show on the team page, `ao team show` or `ao team list`. With settings.yml unreadable, `rpc_team_show` reads `settings_mod.load()`, which answers {}. `teamstore.switched` is then false and `_team_head` takes the first-shape branch (agent_settings.py): a team with a live session reads *running*. `rpc_settings` gives no `switched_teams`, so a team only settings.yml holds is not on the team page, and `_switched_rows` (cli.py, `read() or {}`) leaves it out of `ao team list`. The design and TD-4597's Done when (\"each code of the table from its own cause\") promise the fault there. Say where this one shows (the alert and the Sessions card alone, say), or how the reads know the team while the file is broken. Say also that the broken file does not count as \"no longer switched\", which drops the record. 2. build-changing: the `ledger` row contradicts the unserved drop. A ledger on origin's default branch that is missing or faulted is itself an unserved lack (`seams.serve` adds `ledger_lack`: \"no ledger at ...\", \"does not parse\"), and \u00a74.9d drops a team's part \"while its repo reads unserved\". So once the home's reading catches up, the `ledger` fault is never drawn or told, the head stays *Running* with only the unserved line, and TD-4597's test of that code cannot pass from its own cause. One builder will drop it, another will keep it. Either take `ledger` out of the table (the unserved line says it) or except it from the drop. 3. build-changing: a team that becomes started while its fault already stands is never told on the phone. The design keeps a not-started team's fault (\"a Start shows the fault at once\"), and TD-4598 begins the row at the earliest `stood`. `_notify_pass` never tells a row whose start is more than HOLD + LATE (six minutes) old. So after a Start, or a Wind down and a later Start, of a team faulted for longer, \u00a74.5a's \"told once per fault on Telegram and push\" is false. It is the defect TD-4599 files. Time the row from the later of `stood` and the started mark's `since`, and add that case to TD-4598's Done when. 4. minor: \u00a74.9d gives the team tab's dot a second cause and title, but \u00a74.5a's row *Team page: team tabs; + New team* still says \"a dot on one that cannot run its flow\" and is not changed.",
+   "by": "ao-shiftlead-first-read-td-4503",
+   "to": "design",
+   "head": "f1e9ed4ca7a17bcc26ff42096bd05661475e561b",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4503",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T18:46:24Z",
+    "ended": "2026-12-29T18:49:37Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1443596,
+      "cache_write": 164824,
+      "input": 28,
+      "output": 14792,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9516
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T18:49:37Z"
   }
  ],
  "intent": null,
