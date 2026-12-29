@@ -2,22 +2,29 @@
  "id": "TD-4496",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4496",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4496",
  "pr": 7295,
- "entered_at": "2026-12-29T00:22:03Z",
+ "entered_at": "2026-12-29T00:30:43Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c3ee063825cbb40b73dca12e5c0dec5fbb4a5589",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T00:22:03Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c3ee0638. The figure, the log and note lines, `--before`, and `--tasks`' silence do what the entry asks; tests/test_smoke.py and tests/test_smoke_tasks.py pass here (113). Three findings, all to fix. 1. build-changing: a browser that dies during the task reads fails the promote, and a failed smoke rolls it back. Design \u00a76 says the reading \"fails nothing\", and `read_once` says \"a browser's fault is never the build's\". `smoke_reads` (scripts/smoke_tasks.py) calls `_context(browser, init)` outside any guard, so when the first read loses the browser, the second page's `new_context` raises, the child exits 1, and `browser()` in scripts/smoke.py (`if why is None and not cut and code != 0`) makes that the smoke's failure. Reproduced with real Chromium: all five pages ok, Chromium killed as the first read began, and `browser()` returned why = \"the browser half exited 1: ... TargetClosedError: Browser.new_context\". A cut in the reads is already forgiven by the `reading_tasks` row; a nonzero exit after that row should be too, and the context made inside the guard, with a test for each. 2. build-changing: a long task still running when the window ends is dropped, and the read says 0 ms. Design \u00a74.5 rule 4 and `figure`'s docstring count a task that starts inside the window whole, but `read_once` stops the trace 100 ms past the window whether or not the main thread is still in a task, and the trace then has no event for it. Read with real Chromium and `read_once`, window 1 s, a busy task starting 900 ms after the paint: 120 ms long gives about 105 ms; 600 ms and 1500 ms long each give `ms: 0, largest: 0, clock: 0`, twice each. So the longest tasks are the ones lost, as a good figure; it matters most for `--tasks`, where a re-read can land late in the ten seconds. Waiting for the main thread before `stop_tracing` (an `evaluate` after the wait) should cure it. The made-trace test at 4990 ms cannot see this, since it hands `figure` an event the real trace lacks: add a browser test. 3. build-changing: design \u00a76, *The smoke's own deadline* (docs/design/6-policies.md, about line 3417), still gives the browser half's uncut timeout as \"every load it may make at its bound (... five pages, and a minute: 435 seconds ...)\" and says a child that outlasts it fails as *the browser half did not finish*. The build makes it 705 seconds with the task reads, and a child cut in those reads fails nothing. Say both there.",
+   "by": "ao-shiftlead-review-td-4496",
+   "to": "build",
+   "head": "c3ee063825cbb40b73dca12e5c0dec5fbb4a5589",
+   "findings": {
+    "all": 3,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4496",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T00:22:58Z",
+    "ended": "2026-12-29T00:30:43Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 421395,
+      "cache_write": 94950,
+      "input": 12,
+      "output": 7138,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9867
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T00:30:43Z"
   }
  ],
  "intent": null,
