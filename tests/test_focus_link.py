@@ -10,6 +10,7 @@ import shlex
 import signal
 import sys
 import termios
+import time
 from pathlib import Path
 
 import ptyprocess
@@ -49,6 +50,10 @@ class Terminal:
     def send(self, data: bytes):
         self.proc.write(data)
 
+    async def drawn(self, after=0):
+        """tmux's alternate screen is up: what is typed from here goes to the node, through a raw terminal."""
+        await self.saw(b"\x1b[?1049h", after=after)
+
     async def saw(self, needle: bytes, timeout=15.0, after=0):
         assert await wait_for(lambda: needle in self.seen[after:], timeout=timeout, step=0.02), bytes(self.seen[-2000:])
 
@@ -74,7 +79,13 @@ class Terminal:
         with contextlib.suppress(Exception):
             self.loop.remove_reader(self.proc.fd)
         with contextlib.suppress(Exception):
-            self.proc.terminate(force=True)
+            self.proc.close(force=True)  # the pty closed first: a child with output undrained cannot exit
+        # reaped here: a later test counts its process's children (`test_term_wire`)
+        with contextlib.suppress(ChildProcessError):
+            for _ in range(500):
+                if os.waitpid(self.proc.pid, os.WNOHANG) != (0, 0):
+                    break
+                time.sleep(0.01)
 
 
 @pytest.fixture
@@ -126,6 +137,7 @@ async def test_it_draws_takes_keys_follows_a_window_change_and_a_detach_ends_it(
     pinned = window()
     t = run(pair, terminals, "focus", s)
     assert await wait_for(lambda: "100x30" in clients(), timeout=15.0, step=0.05), clients()
+    await t.drawn()
     t.send(b"printf 'one-%s\\n' two\r")
     await t.saw(b"one-two")
     assert await wait_for(lambda: len(days(pair).get("laptop", [])) == 1, step=0.05), days(pair)
@@ -141,6 +153,7 @@ async def test_it_draws_takes_keys_follows_a_window_change_and_a_detach_ends_it(
 async def test_a_session_killed_while_attached_ends_it_with_exit_0(pair, terminals):
     s = await pair.session()
     t = run(pair, terminals, "focus", s)
+    await t.drawn()
     t.send(b"echo up-$((1+1))\r")
     await t.saw(b"up-2")
     pair.tmux("kill-session", "-t", f"={s.split('@')[0]}")
@@ -150,6 +163,7 @@ async def test_a_session_killed_while_attached_ends_it_with_exit_0(pair, termina
 async def test_the_home_agents_restart_is_waited_out_and_nothing_typed_meanwhile_arrives(pair, terminals):
     s = await pair.session()
     t = run(pair, terminals, "focus", s)
+    await t.drawn()
     t.send(b"echo before-$((1+1))\r")
     await t.saw(b"before-2")
     pair.home.stop()
@@ -179,6 +193,7 @@ async def test_the_home_agents_restart_is_waited_out_and_nothing_typed_meanwhile
 async def test_a_dropped_link_says_so_once_waits_and_ctrl_c_leaves(pair, terminals):
     s = await pair.session()
     t = run(pair, terminals, "focus", s)
+    await t.drawn()
     t.send(b"echo held-$((1+1))\r")
     await t.saw(b"held-2")
     pair.node.stop()
@@ -258,6 +273,7 @@ async def test_ctrl_c_before_the_node_answers_leaves_no_helper_and_unanswered_is
 async def test_a_signal_leaves_the_terminals_settings_as_they_were(pair, terminals, signum):
     s = await pair.session()
     t = run(pair, terminals, "focus", s)
+    await t.drawn()
     t.send(b"echo up-$((1+1))\r")
     await t.saw(b"up-2")
     os.kill(t.pid(), signum)
@@ -303,6 +319,7 @@ async def test_new_and_shell_attach_over_the_link_and_print_ao_focus(pair, termi
     e = pair.dir / "attached"
     e.mkdir()
     t = run(pair, terminals, "shell", "--host", "laptop", "-d", str(e), "--attach")
+    await t.drawn()
     t.send(b"echo mine-$((1+1))\r")
     await t.saw(b"mine-2")
     t.send(b"\x02d")
