@@ -2,17 +2,18 @@
  "id": "TD-4610",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4610",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4610",
  "pr": 7335,
- "entered_at": "2026-12-30T04:51:31Z",
+ "entered_at": "2026-12-30T04:55:46Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "109922fc8a80344378ebab63ab3a1c75528067e7",
+   "head": "e18b77c4b23651d2246172cf0b2592b1a4452c13",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T04:51:31Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #7335 at e18b77c4b: ready. Three minor findings. 1. minor: main has since merged #7331, so the PR now conflicts in docs/design/4.9d-teams.md (Not covered, When nothing it writes lands area). Resolve as the PR body says: keep main's words for the parts of a pass and drop the sentence naming TD-4610. 2. minor: TD-4610 Worth keeping says each pass named in the 'starts held back' line is one in which a session would have been started and ended. Not so for a first offer where another home is listed: the first write precedes the session (stage_make.offer), so no session was at stake, and the count reads high there. 3. minor: \u00a74.9c 'A second failure rests an hour' says the refusal is told once. stage_pass.step deletes the refusal when the hour is over even if the stage is then full (act None), and note_refusals then ends the spell, so a dismissed note is sent again after the next failed go. TD-4628 could keep the refusal while room alone hides the offer.",
+   "by": "ao-shiftlead-first-read-td-4610",
+   "to": "second-read",
+   "head": "e18b77c4b23651d2246172cf0b2592b1a4452c13",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4610",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T04:52:13Z",
+    "ended": "2026-12-30T04:55:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 834139,
+      "cache_write": 154294,
+      "input": 18,
+      "output": 12151,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8222
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 68,
+      "output": 50541,
+      "cache_read": 3275719,
+      "cache_write": 387725,
+      "turns": 34,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.384
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T04:55:46Z"
   }
  ],
  "intent": null,
