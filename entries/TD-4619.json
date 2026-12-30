@@ -2,17 +2,18 @@
  "id": "TD-4619",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4619",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4619",
  "pr": 7342,
- "entered_at": "2026-12-30T04:54:06Z",
+ "entered_at": "2026-12-30T04:59:32Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "4df69c50e1d7e69517c0cfccc99ee7020ae6bd9d",
+   "head": "420c671e1ed013a7cd125799b40dae0cbc53956d",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T04:54:06Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "TD-4619, #7342 read at 420c671e1. Ready. The three findings of the review at 4df69c50e are fixed, and each fix is held: with the loading check, the cookie reset, the failed-mail check, the single queue and list read, or card_view's only= undone in turn, a test fails each time. The card block is cut from the press's own reads. The 62 tests of the three files that hold the press and the card pass; the precheck on this head is green; it merges into main with no conflict. I did not measure the 178 ms again: it is the builder's figure on a seeded home, and TD-4638 reads the live copy. Three minor findings, none blocking. 1. minor: design section 4.5 screen 12 and the comment above _ROWS_AT.set(None) in src/shiftlead/ui/app.py give as the reason not to wait that the rows a press took away are held out already. That covers only the presses HOLDS names. A Decide on a ledger entry or a board line (person/ledger, person/board) is in WAITS and holds nothing, so Start session pressed before the next rows build can still list the question just answered under waits on me, in the walk and in the card. Before this change the press waited up to 2 s for that build, which on the live copy often takes longer. The text should say so. 2. minor: the same passage says the press reads nothing twice; a press on a kept card or on the grouped steps still reads list twice, once for its checks and again under the lock (on purpose, TD-1984). It is true of an open card's press only. 3. minor: the docstring of test_the_real_read_carries_the_card_ao_card_prints_and_never_a_mails_words in tests/test_queue_start_card.py still says the press goes through Readings.card, which it no longer does.",
+   "by": "ao-shiftlead-review-td-4619",
+   "to": "protected-read",
+   "head": "420c671e1ed013a7cd125799b40dae0cbc53956d",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4619",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T04:54:18Z",
+    "ended": "2026-12-30T04:59:32Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 569220,
+      "cache_write": 121523,
+      "input": 14,
+      "output": 8296,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.252
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 26,
+      "output": 10284,
+      "cache_read": 1431131,
+      "cache_write": 141861,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6269
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T04:59:32Z"
   }
  ],
  "intent": null,
