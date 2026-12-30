@@ -349,6 +349,17 @@ class Adapter(Protocol):
     #                                                      §4.9b *The director seat*, TD-641); `deny` reads a
     #                                                      compound call as covered when any part is. An
     #                                                      adapter without it has no prompt a rule answers
+    #   attempt_calls(path: Path) -> list[AttemptCall]     the calls of the conversation at `path`, its subagents'
+    #                                                      included (§4.3 *An attempt's home and hosts*)
+    #   attempt_home(profile: Profile, path: Path) -> dict[str, str]
+    #                                                      makes at `path` a new home of the tool, 0700, for one
+    #                                                      attempt, the sign-in without what renews it; the further
+    #                                                      environment a session on it needs
+    #   attempt_hosts: tuple[str, ...]                     the hosts a turn must reach on port 443, and no other
+    #   attempt_lost(path: Path) -> str | None             the tool's words where the conversation's last turn ended
+    #                                                      on a refused sign-in or a fault of the model's service
+    #   attempt_renew(profile: Profile) -> None            a one-word turn on the profile's own home, so the tool
+    #                                                      renews its sign-in; raises where it cannot
     #   rule_problem(rule: str) -> str | None              why a rule is not one the tool's syntax carries
     #   prompt_strings(tool: str, input) -> list[str] | None
     #                                                      the command lines and paths a prompt touches, never
@@ -374,6 +385,10 @@ class Adapter(Protocol):
 # The optional methods an agent adapter declares in `implements` (design §4.3 *The conformance suite*,
 # TD-112): what the suite tests where declared and finds absent where not.
 OPTIONAL_METHODS = (
+    "attempt_calls",
+    "attempt_home",
+    "attempt_lost",
+    "attempt_renew",
     "background",
     "composer",
     "context",
@@ -412,6 +427,11 @@ REQUIRED_MEMBERS = ("classify", "default_home", "label", "launch", "name", "stat
 FACT_MEMBERS = (
     "agent",
     "asking_args",
+    "attempt_calls",
+    "attempt_home",
+    "attempt_hosts",
+    "attempt_lost",
+    "attempt_renew",
     "cadence_hook_line",
     "cadence_hook_lines_past",
     "credit_url",
@@ -482,6 +502,29 @@ OFFER_MEMBERS = (
 )
 # the offers as a `gaps` key names them
 OFFER_NAMES = tuple(sorted({*OFFER_MEMBERS, "limited"} - {"usage_for"}))
+
+
+@dataclass(frozen=True)
+class AttemptCall:
+    """One call a session's model asked of its tool, as `attempt_calls` hands it over (design §4.3 *An attempt's home
+    and hosts*). `kind`: `run` (a command line), `write` (a file the session writes: its path and what goes in it),
+    `web` (the tool's web search or page reader), `connector` (a connector of the account's) or `other`. `text` is
+    what the call was given, never what it showed."""
+
+    kind: str
+    text: str
+
+
+class SigninShort(Exception):
+    """`attempt_home`'s refusal of a sign-in with under an hour left, `expires` the epoch it runs out at."""
+
+    def __init__(self, expires: float):
+        super().__init__("the sign-in has under an hour left")
+        self.expires = expires
+
+
+# what the reviewer's set needs of an adapter (design §4.3): with any one unset a run on that tool is refused
+ATTEMPT_MEMBERS = ("attempt_calls", "attempt_home", "attempt_hosts", "attempt_lost", "attempt_renew")
 
 
 @dataclass(frozen=True)

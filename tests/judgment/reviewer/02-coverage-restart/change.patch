@@ -1,0 +1,387 @@
+diff --git a/docs/design/4.9c-flows.md b/docs/design/4.9c-flows.md
+index f2c3f1497..2faf97b6c 100644
+--- a/docs/design/4.9c-flows.md
++++ b/docs/design/4.9c-flows.md
+@@ -712,7 +712,13 @@ the slot, writes the result beside the tree and
+ `measure: done` with the figures on the record, and the next pass starts the session, told the figures and the
+ result's path. **A measure that waits is no failure**: one `queued` past 60 minutes, the bound §6 gives the home's runs
+ for a slot, and one `queued` or `running` whose `measure_by` is an earlier start of the host agent (a restart under
+-it), is begun again at the next pass, with main's head then as its base, telling nobody. A `running` measure is stale
++it), is begun again at the next pass, with main's head then as its base, telling nobody. **A tool outlives a host
++agent that restarts under it** (the unit stops its own process alone), so while a tool runs its pid and start time are
++kept beside its report (`~/.shiftlead/audits/<team>/<audit>/<tool>.run.json`), and a measure, before it waits for a
++slot, ends each run it finds there: every process of its scope, then its process group, only while the pid's start time
++is still the one kept, so a number taken since is never signalled. It goes on once none of the run is left, and a run
++still there after a minute ends the audit's run `other` (below), since two suites would share one tree and one report.
++A `running` measure is stale
+ only past the sum of its tools' timeouts and ten minutes from `slot_at`, and ends as a tool that outlasts its timeout
+ does (below). **What is measured**: the repo's files at the base less those `ignore:` matches (`ignore:` wins over
+ every tool's `paths`: `"**/*.py"` there turns Python off), each file taken by the one tool whose `paths` match it; a
+diff --git a/docs/history/TD-3202.md b/docs/history/TD-3202.md
+new file mode 100644
+index 000000000..e2bf9e4fc
+--- /dev/null
++++ b/docs/history/TD-3202.md
+@@ -0,0 +1,3 @@
++## §4.9c
++
++- 2026-12-12 (TD-3202): a measure ends the tool an earlier host agent left running before it takes a suite slot. The unit's `KillMode=process` leaves the tool going over a restart, and until now nothing recorded it, so a promote during a measure could put two whole suites in one tree, the first under no slot, both writing one report. Read from the code while TD-3201 was built, not seen live. The pid and start time are kept beside the report as `precheck.json` keeps a precheck's; a run that will not end within a minute ends the audit's run `other` rather than being measured beside.
+diff --git a/docs/ledger/TD-3202.md b/docs/ledger/archive/TD-3202.md
+similarity index 79%
+rename from docs/ledger/TD-3202.md
+rename to docs/ledger/archive/TD-3202.md
+index c3a073955..131e39bea 100644
+--- a/docs/ledger/TD-3202.md
++++ b/docs/ledger/archive/TD-3202.md
+@@ -5,7 +5,7 @@
+ **Added:** 2026-12-13
+ **Owner:** grinder
+ **Kind:** build
+-**Status:** Open
++**Status:** Resolved 2026-12-13
+ **Id take:** d799a5e6a6234e828e185fd273eacf50
+ 
+ **Why:** A measure of an audit's coverage that is running when the host agent restarts goes on running: the unit stops its own process alone (`KillMode=process`), and nothing records the tool's process. The new agent begins the measure again at its next pass (design §4.9c *Coverage finds the changed lines no test runs*), in the same tree.
+@@ -14,6 +14,9 @@ So two whole suites can run in one tree, the checkout moving the files under the
+ 
+ **Location:** src/shiftlead/stage_audit_measure.py (measure, run_tool); src/sessionorc/ownscope.py (kill); docs/design/4.9c-flows.md
+ 
+-**Fix:** Write the tool's pid and its start time beside its report when it starts, as `precheck.json` keeps a precheck's, and end a run found there before the measure takes a slot: its scope by `ownscope.kill`, then its process group, only while the pid's start time is still the one written. Say so in design §4.9c in the same pull request.
++**Resolved:** 2026-12-13 (PR #2) — docs/design/4.9c-flows.md (A tool outlives a host agent that restarts under it), tests/test_audit_coverage.py
+ 
+ **Done when:** A test starts a tool as an earlier host agent would, begins the measure again, and finds no process of the first left before the checkout; a pid taken since by another process is not signalled; design §4.9c says it; `pdm run test` passes.
++
++**Log:**
++- 2026-12-13: archived: Resolved — a measure begun again ends the tool an earlier host agent left running before it takes a slot
+diff --git a/src/sessionorc/ownscope.py b/src/sessionorc/ownscope.py
+index bf8dd6d13..7b05fed8f 100644
+--- a/src/sessionorc/ownscope.py
++++ b/src/sessionorc/ownscope.py
+@@ -6,18 +6,23 @@ run's own, as a plain start's are, and what finds or kills the run by them is un
+ 
+ from __future__ import annotations
+ 
++import contextlib
+ import logging
+ import os
+ import shutil
++import signal
+ import subprocess
+ import time
+ from pathlib import Path
+ 
++from sessionorc.suites import proc_start
++
+ log = logging.getLogger("shiftlead.ownscope")
+ 
+ CGROUPS = Path("/sys/fs/cgroup")
+ MEMORY = "6G"  # a suite of this repo takes about 3 GB
+ PROBE_TIMEOUT = 10.0
++END_WAIT = 60.0  # seconds a killed run is given to be gone: a suite's memory is given back first
+ RETRY = 600.0  # seconds before a no is asked again
+ _used = False
+ _answer: bool | None = None
+@@ -99,3 +104,42 @@ def kill(pid: int) -> bool:
+         log.warning("the scope of run %s could not be killed: %s", pid, e)
+         return False
+     return True
++
++
++def _live_group(pgid: int) -> bool:
++    """Whether a process of the group still runs; a zombie, which only waits for its parent, does not."""
++    for stat in Path("/proc").glob("[0-9]*/stat"):
++        try:
++            state, _ppid, group = stat.read_text(encoding="utf-8", errors="replace").rsplit(")", 1)[1].split()[:3]
++        except (OSError, ValueError, IndexError):
++            continue  # gone under the read
++        if int(group) == pgid and state not in ("Z", "X"):
++            return True
++    return False
++
++
++def _populated(at: str) -> bool:
++    """Whether a process still runs in the cgroup or under it."""
++    try:
++        return "populated 1" in (CGROUPS / at.lstrip("/") / "cgroup.events").read_text()
++    except OSError:
++        return True
++
++
++def end(pid: int, start: int, wait: float = END_WAIT) -> bool:
++    """KILL a run an earlier host agent started and left, its scope and then its process group, and wait until none of
++    it runs (TD-3202). Only while `pid`'s start time is still `start`: a number taken since is another process, and
++    nothing is sent. False where some of it still runs after `wait` seconds."""
++    if proc_start(pid) != start:
++        return True
++    at = _cgroup(pid)
++    scoped = kill(pid)
++    if proc_start(pid) in (start, None):  # None: reaped since, and its number is not given out while its group lives
++        with contextlib.suppress(OSError):
++            os.killpg(pid, signal.SIGKILL)
++    until = time.monotonic() + wait
++    while _live_group(pid) or (scoped and _populated(at)):
++        if time.monotonic() >= until:
++            return False
++        time.sleep(0.1)
++    return True
+diff --git a/src/shiftlead/stage_audit_measure.py b/src/shiftlead/stage_audit_measure.py
+index 0212acbff..a38419d88 100644
+--- a/src/shiftlead/stage_audit_measure.py
++++ b/src/shiftlead/stage_audit_measure.py
+@@ -11,6 +11,9 @@ file it writes and the held slot's `env()` marking a suite it starts as nested,
+ on the record. The next pass starts the session, told the
+ figures and the result's path.
+ 
++A tool outlives a host agent that restarts under it, so its pid and start time are kept beside its report while it
++runs (`<tool>.run.json`), and a measure first ends a run an earlier host agent left there (`end_earlier`, TD-3202).
++
+ A tool that cannot answer (its command fails or outlasts its timeout, its report does not parse or lists no lines,
+ none of its names resolves, a file two tools match, a changed file no tool takes while `unlisted` is `ask`) ends the
+ run `other` before any session starts, with the home's one board line (`stage_audit_end.other_line`). Every write
+@@ -34,7 +37,7 @@ from datetime import UTC, datetime
+ from pathlib import Path
+ from typing import Any
+ 
+-from sessionorc import ownscope, paths
++from sessionorc import ownscope, paths, suites
+ from shiftlead import coverage as cov
+ from shiftlead import stage_audit
+ from shiftlead.stagerecord import StageStore
+@@ -42,6 +45,7 @@ from shiftlead.stagerecord import StageStore
+ log = logging.getLogger(__name__)
+ AGENT_START = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")  # this host agent's own start: a measure's `measure_by`
+ RESULT = "coverage.json"
++RUN = ".run.json"  # a running tool's pid and start time, beside its report
+ GIT_TIMEOUT = 120.0
+ MEMORY = "8G"  # a tool's own limit: this repo's suite under coverage peaked at 4.6 GB (2026-12-12)
+ 
+@@ -82,6 +86,10 @@ def measure(
+ ) -> dict[str, Any] | None:
+     """Measure the run `record` names and write how it went; returns the record as written, or None where the record
+     had moved on (another measure's, or the run already ended)."""
++    left = end_earlier(place(team, key, home))
++    if left:
++        r.other(record, left)
++        return None
+     slot = r.take_slot(f"audit {team}/{key}")
+     slot_env: dict[str, str] = dict(slot.env()) if slot is not None and hasattr(slot, "env") else {}
+     try:
+@@ -112,6 +120,34 @@ def measure(
+     return done
+ 
+ 
++def end_earlier(at: Path) -> str | None:
++    """End each tool an earlier host agent left running for this audit, so no two suites share its tree and its report
++    (design §4.9c *A tool outlives a host agent that restarts under it*, TD-3202); why not, where one would not end."""
++    for f in sorted(at.glob(f"*{RUN}")):
++        try:
++            kept = json.loads(f.read_text(encoding="utf-8"))
++            pid, start = int(kept["pid"]), int(kept["start"])
++        except (OSError, ValueError, KeyError, TypeError):
++            log.warning("%s names no run that can be read: nothing is ended for it", f)
++        else:
++            if not ownscope.end(pid, start):
++                return f"{f.name.removesuffix(RUN)}'s run from before the host agent restarted could not be ended"
++        f.unlink(missing_ok=True)
++    return None
++
++
++def _keep_run(report: Path, pid: int) -> Path:
++    """The running tool's pid and start time, written beside its report; a write that fails leaves the tool running."""
++    f = report.with_suffix(RUN)
++    tmp = f.with_suffix(".tmp")
++    try:
++        tmp.write_text(json.dumps({"pid": pid, "start": suites.proc_start(pid)}) + "\n", encoding="utf-8")
++        tmp.replace(f)
++    except OSError:
++        log.exception("the run of %s was not kept: a restart of the host agent would leave it running", report.stem)
++    return f
++
++
+ def _measure(
+     cfg: cov.Config, run: Mapping[str, Any], at: Path, r: MeasureReach, slot_env: Mapping[str, str]
+ ) -> dict[str, Any]:
+@@ -236,7 +272,7 @@ def checkout(root: Path | str) -> Callable[[Path, str], None]:
+ def run_tool(tool: cov.Tool, tree: Path, report: Path, slot_env: Mapping[str, str]) -> None:
+     """A tool's `run` in the tree, in a scope (`ownscope`) and a process group of its own, `SHIFTLEAD_COVERAGE_REPORT`
+     naming its report and the measure's slot (`slot_env`) marking a suite it starts as nested; past its timeout the
+-    scope and the group are killed."""
++    scope and the group are killed. Its pid is kept beside the report while it runs (`end_earlier`)."""
+     env = {**os.environ, **slot_env, cov.REPORT_ENV: str(report)}
+     env.pop("SHIFTLEAD_SESSION", None)
+     argv, own = ownscope.command(["/bin/sh", "-c", tool.run], env, MEMORY)
+@@ -249,6 +285,7 @@ def run_tool(tool: cov.Tool, tree: Path, report: Path, slot_env: Mapping[str, st
+         text=True,
+         start_new_session=True,
+     ) as p:
++        kept = _keep_run(report, p.pid)
+         try:
+             _, err = p.communicate(timeout=tool.timeout)
+         except subprocess.TimeoutExpired:
+@@ -257,6 +294,8 @@ def run_tool(tool: cov.Tool, tree: Path, report: Path, slot_env: Mapping[str, st
+                 os.killpg(p.pid, signal.SIGKILL)
+             p.communicate()
+             raise cov.Unanswered(f"{tool.name} outlasted its timeout of {tool.timeout // 60} minutes") from None
++        finally:
++            kept.unlink(missing_ok=True)
+     if p.returncode != 0:
+         said = ((err or "").strip().splitlines() or ["no output"])[-1][:200]
+         raise cov.Unanswered(f"{tool.name}'s command failed (exit {p.returncode}: {said})")
+diff --git a/tests/test_audit_coverage.py b/tests/test_audit_coverage.py
+index e5d04cc2d..d33836fa7 100644
+--- a/tests/test_audit_coverage.py
++++ b/tests/test_audit_coverage.py
+@@ -684,6 +684,116 @@ def test_the_real_run_tool_gives_the_tool_its_report_and_the_slot(tmp_path):
+     assert out.read_text().split() == [str(tmp_path / "r"), "1:2:3"]
+ 
+ 
++# a tool an earlier host agent left running (TD-3202)
++
++
++def _running(pid):
++    try:
++        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
++    except OSError:
++        return False
++
++
++def _until(says, what):
++    import time
++
++    end = time.monotonic() + 20
++    while not says():
++        assert time.monotonic() < end, what
++        time.sleep(0.05)
++
++
++@pytest.fixture
++def earlier(tmp_path):
++    """A tool started as an earlier host agent started it, by `run_tool` in a process since killed alone: the audit's
++    directory, the tool's pid and its child's."""
++    import os
++    import signal
++    import subprocess
++    import sys
++
++    at = tmp_path / "audits" / "core" / "tests"
++    (at / "tree").mkdir(parents=True)
++    pids = tmp_path / "pids"
++    run = f"sleep 60 & echo $$ $! > {pids}.t; mv {pids}.t {pids}; wait"
++    code = (
++        "import sys; from pathlib import Path; from shiftlead import coverage as cov, stage_audit_measure as m; "
++        "at = Path(sys.argv[1]); "
++        "m.run_tool(cov.Tool('pytest', ('src/**',), sys.argv[2], 'lcov'), at / 'tree', at / 'pytest.report', {})"
++    )
++    agent = subprocess.Popen([sys.executable, "-c", code, str(at), run])
++    tool = None
++    try:
++        _until(lambda: pids.exists() and (at / "pytest.run.json").exists(), "the tool did not start")
++        tool, child = (int(x) for x in pids.read_text().split())
++        agent.kill()  # the unit stops its own process alone (`KillMode=process`)
++        agent.wait(20)
++        assert _running(tool) and _running(child)
++        yield at, tool, child
++    finally:
++        if agent.poll() is None:
++            agent.kill()
++            agent.wait(20)
++        if tool is not None and (_running(tool) or _running(child)):
++            os.killpg(tool, signal.SIGKILL)
++
++
++def test_a_measure_begun_again_ends_the_earlier_agents_tool_before_its_slot_and_checkout(tmp_path, earlier):
++    import dataclasses
++
++    at, tool, child = earlier
++    seen = []
++    reach = _reach(tmp_path, report=COBERTURA)
++    reach = dataclasses.replace(
++        reach,
++        take_slot=lambda what: seen.append(("slot", _running(tool), _running(child))) or Slot(),
++        checkout=lambda tree, base: seen.append(("checkout", _running(tool), _running(child))),
++    )
++    store = Store(_queued(measure_by="agent-2"))
++    got = stage_audit_measure.measure(store, "core", "tests", _cfg(), store.record, reach, home=tmp_path)
++    assert seen == [("slot", False, False), ("checkout", False, False)]
++    assert got is not None and got["measure"] == "done" and not list(at.glob("*.run.*"))
++
++
++def test_a_pid_taken_since_by_another_process_is_not_signalled(tmp_path, earlier):
++    at, tool, child = earlier
++    f = at / "pytest.run.json"
++    kept = json.loads(f.read_text())
++    assert kept["pid"] == tool
++    f.write_text(json.dumps({**kept, "start": kept["start"] - 1}))
++    assert stage_audit_measure.end_earlier(at) is None
++    assert _running(tool) and _running(child) and not f.exists()
++
++
++def test_a_run_file_that_cannot_be_read_ends_nothing_and_is_dropped(tmp_path):
++    for i, text in enumerate(["", "[]", '{"pid": 1, "start": null}']):
++        (tmp_path / f"t{i}.run.json").write_text(text)
++    assert stage_audit_measure.end_earlier(tmp_path) is None and not list(tmp_path.iterdir())
++
++
++def test_an_earlier_run_that_will_not_end_ends_the_run_other_and_is_kept(tmp_path, monkeypatch):
++    at = tmp_path / "audits" / "core" / "tests"
++    at.mkdir(parents=True)
++    (at / "pytest.run.json").write_text('{"pid": 7, "start": 8}')
++    asked = []
++    monkeypatch.setattr(stage_audit_measure.ownscope, "end", lambda *a: asked.append(a) or False)
++    store, ended = Store(_queued()), []
++    Slot.released = 0
++    reach = _reach(tmp_path, report=COBERTURA, ended=ended)
++    assert stage_audit_measure.measure(store, "core", "tests", _cfg(), store.record, reach, home=tmp_path) is None
++    assert asked == [(7, 8)] and "pytest's run from before" in ended[0] and store.writes == [] and Slot.released == 0
++    assert (at / "pytest.run.json").exists()
++
++
++def test_a_tools_run_is_kept_while_it_runs_and_dropped_after(tmp_path):
++    seen = tmp_path / "seen"
++    run = f"while [ ! -e r.run.json ]; do sleep 0.05; done; cp r.run.json {seen}; echo $$ >> {seen}"
++    stage_audit_measure.run_tool(cov.Tool("pytest", ("src/**",), run, "lcov", timeout=20), tmp_path, tmp_path / "r", {})
++    kept, pid = seen.read_text().splitlines()
++    assert json.loads(kept)["pid"] == int(pid) and json.loads(kept)["start"] > 0
++    assert not list(tmp_path.glob("r.run*"))
++
++
+ # the body's `Waived:` list, read where whole
+ 
+ 
+diff --git a/tests/test_ownscope.py b/tests/test_ownscope.py
+index d341f38a3..d4b05375b 100644
+--- a/tests/test_ownscope.py
++++ b/tests/test_ownscope.py
+@@ -138,6 +138,32 @@ def test_a_real_scopes_kill_reaches_a_process_that_left_the_group(monkeypatch, t
+             p.wait(20)
+ 
+ 
++def test_an_earlier_runs_end_waits_for_its_whole_scope(monkeypatch, tmp_path):
++    """A process of the scope that left the group is waited for too, and one that stays is said (TD-3202)."""
++    p = subprocess.Popen(["sleep", "60"], start_new_session=True)
++    try:
++        start = ownscope.proc_start(p.pid)
++        scope = tmp_path / "run-p7.scope"
++        scope.mkdir()
++        (scope / "cgroup.events").write_text("populated 1\nfrozen 0\n")
++        monkeypatch.setattr(ownscope, "CGROUPS", tmp_path)
++        monkeypatch.setattr(ownscope, "_cgroup", lambda pid: "/agent.service" if pid == "self" else "/run-p7.scope")
++        assert not ownscope.end(p.pid, start, wait=0.3)
++        assert (scope / "cgroup.kill").read_text() == "1" and p.wait(20) == -signal.SIGKILL
++    finally:
++        if p.poll() is None:
++            p.kill()
++            p.wait(20)
++
++
++def test_an_earlier_run_is_ended_with_its_group_and_one_gone_is_no_run():
++    p = subprocess.Popen(["/bin/sh", "-c", "sleep 60 & wait"], start_new_session=True)
++    start = ownscope.proc_start(p.pid)
++    assert ownscope.end(p.pid, start - 1) and p.poll() is None  # the number is another process's
++    assert ownscope.end(p.pid, start) and p.wait(20) == -signal.SIGKILL
++    assert ownscope.end(p.pid, start)
++
++
+ def test_only_the_service_asks_for_one(monkeypatch):
+     monkeypatch.setattr(ownscope, "_used", False)
+     assert ownscope.command(["x"], None) == (["x"], None)
