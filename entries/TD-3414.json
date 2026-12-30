@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3414",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-30T22:07:27Z",
@@ -14,7 +14,7 @@
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Something else: wait until TD-4167 is built, then cut this down to what is still needed",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -62,9 +62,85 @@
    "to": "build",
    "head": null,
    "at": "2026-12-30T22:07:27Z"
+  },
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "Not built, on your own answer: wait until TD-4167 is built, then cut this down. TD-4167 is still Open with no branch or pull request and no explainer in the code. The entry on main already says Blocked by TD-4167, so there is nothing to change; no branch pushed.",
+   "by": "ao-shiftlead-build-td-3414",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-3414",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T23:54:43Z",
+    "ended": "2026-12-30T23:55:52Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 75192,
+      "cache_write": 56477,
+      "input": 4,
+      "output": 799,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2414
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 16,
+      "output": 3720,
+      "cache_read": 540207,
+      "cache_write": 65958,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3551
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T23:55:52Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Should rewriting an unclear question keep waiting until the question explainer is built, as you asked?",
+  "context": "Not built, on your own answer: wait until TD-4167 is built, then cut this down. TD-4167 is still Open with no branch or pull request and no explainer in the code. The entry on main already says Blocked by TD-4167, so there is nothing to change; no branch pushed.",
+  "answers": {
+   "Not yet \u2014 nobody works on it now, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Build it now without waiting \u2014 a session builds it as written today, and parts may be redone once the explainer exists": "build",
+   "Drop this work \u2014 the home archives it, and pressing Not clear on a stopped build's question still does nothing": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Pressing Not clear on a question a stopped build asked you does nothing today. This work would have a fresh session rewrite that question so you can follow it.",
+   "rounds": [],
+   "open": "The explainer, which adds a plain explanation under each question, is not started. Nothing was changed here. This work is already marked as waiting for it (TD-4167).",
+   "links": [],
+   "full": "Not built, on your own answer: wait until TD-4167 is built, then cut this down. TD-4167 is still Open with no branch or pull request and no explainer in the code. The entry on main already says Blocked by TD-4167, so there is nothing to change; no branch pushed.",
+   "recommend": "Not yet",
+   "because": "You said to wait for the explainer and then cut this down, and the explainer is not built yet.",
+   "by": "ao-shiftlead-build-td-3414"
+  },
+  "at": "2026-12-30T23:55:52Z",
+  "nonce": "5ebc25374c10-f29ab155c079f7f8",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3414": {
