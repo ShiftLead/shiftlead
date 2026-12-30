@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4713",
+ "holder": null,
  "branch": "design-td-4713",
  "pr": 7422,
  "entered_at": "2026-12-30T23:18:39Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T23:18:39Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ready, read at c63bcce3. One new finding, minor: design \u00a74.7 (the feedback review's known-entry classes) follows a Superseded entry to the one it names and classes it as that one. So after a divided entry, a return of the delivered part's symptom reads as 'known open' on the successor and is only noted, not filed as recurred. TD-4714 or a follow-up should say how a superseded entry with a What was done section is classed. The second read's two findings and four of the first read's still stand, all minor. The first read's fifth is wrong: at the pinned tree, ledger.py archive prints a line for each rewired waiter (ledger.py 2711-2712), so TD-4714 need not read --json for it. For the merge: #7422 now conflicts with main in docs/ledger/TD-4713.md, where main added a Log line about a fifth question on ledgerboard#TD-573 (#7425). Take main's copy, redo the branch's Design PR, Worth keeping and two Log lines with the helper, and count five questions in the synopsis if it is touched.",
+   "by": "ao-shiftlead-fact-check-td-4713",
+   "to": "merge",
+   "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4713",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T23:19:30Z",
+    "ended": "2026-12-30T23:21:45Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1251597,
+      "cache_write": 103116,
+      "input": 28,
+      "output": 10846,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6461
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T23:21:45Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
