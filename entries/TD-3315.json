@@ -3,10 +3,10 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
- "branch": "build-td-3315",
- "pr": 7275,
- "entered_at": "2026-12-28T19:15:00Z",
+ "holder": "ao-shiftlead-build-td-3315",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-30T11:27:47Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
@@ -16,103 +16,9 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "check-waits",
-   "reason": "Live at 76ba8b4 both Queue pages are within their size bounds, but tasks after the first paint were over 300 ms on ten of fifteen reads; filed TD-4492 and the check is blocked by it (#7275).",
-   "by": "ao-shiftlead-build-td-3315",
-   "to": "merge",
-   "head": "ca2e55ebacc05a7fafa1def3eece605f7f01a958",
-   "run": {
-    "session": "ao-shiftlead-build-td-3315",
-    "team": "ao-grind",
-    "flow": "design-wise",
-    "model": "claude-sonnet-5-6",
-    "tool": "claude-code",
-    "tool_version": "2.1.358 (Claude Code)",
-    "login": "claude-code:default",
-    "login_moves": [],
-    "started": "2026-12-28T19:14:57Z",
-    "ended": "2026-12-28T19:46:56Z",
-    "models": {
-     "claude-opus-5-5": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "input": 0,
-      "output": 0,
-      "turns": 0,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.0
-      }
-     },
-     "claude-sonnet-5-5": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "input": 0,
-      "output": 0,
-      "turns": 0,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.0
-      }
-     },
-     "claude-sonnet-5-6": {
-      "cache_read": 2626525,
-      "cache_write": 159410,
-      "input": 74,
-      "output": 23794,
-      "turns": 32,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.1384
-      }
-     }
-    },
-    "spent_before": {
-     "claude-opus-5-5": {
-      "input": 5969,
-      "output": 66066,
-      "cache_read": 11450277,
-      "cache_write": 393245,
-      "turns": 124,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 6.7812
-      }
-     },
-     "claude-sonnet-5-5": {
-      "input": 48,
-      "output": 18836,
-      "cache_read": 1005341,
-      "cache_write": 255737,
-      "turns": 24,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.4125
-      }
-     },
-     "claude-sonnet-5-6": {
-      "input": 94,
-      "output": 36041,
-      "cache_read": 4240747,
-      "cache_write": 223709,
-      "turns": 44,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.6795
-      }
-     }
-    },
-    "asks": 0,
-    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
-   },
-   "at": "2026-12-28T19:46:56Z"
-  }
- ],
+ "history": [],
  "intent": null,
- "closed_at": "2026-12-28T19:51:09Z",
+ "closed_at": null,
  "sent_back": 0,
  "live_check": true,
  "design_first": false,
@@ -141,22 +47,17 @@
     }
    },
    "claude-sonnet-5-6": {
-    "input": 94,
-    "output": 36041,
-    "cache_read": 4240747,
-    "cache_write": 223709,
-    "turns": 44,
+    "input": 172,
+    "output": 60453,
+    "cache_read": 7096385,
+    "cache_write": 383956,
+    "turns": 78,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 1.6795
+     "\u2248$": 2.8503
     }
    }
   }
  },
- "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
- "last_step": null,
- "check_waits": 7275,
- "merging": null,
- "clearing": null,
- "carried": null
+ "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
 }
