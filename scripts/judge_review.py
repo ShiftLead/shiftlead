@@ -948,7 +948,10 @@ def _run(args: argparse.Namespace, start_env: dict[str, str], host: Callable[...
         return 0
     if not partial and (why := counts_problem(everything)):
         raise Refused(why)
-    commit = default_commit(ROOT)
+    try:
+        commit = default_commit(ROOT)
+    except js.ScoreError as e:
+        raise Refused(f"no commit of origin's default branch is held, so the run could not be had again: {e}") from None
     if not partial and (why := frozen_problem(ROOT, commit)):
         raise Refused(why)
 

@@ -204,6 +204,7 @@ def test_a_whole_run_starts_from_a_commit_of_the_default_branch(tmp_path):
 def test_an_adapter_without_the_members_is_refused(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(jr, "counts_problem", lambda _c: None)
     monkeypatch.setattr(jr, "frozen_problem", lambda _a, _b: None)
+    monkeypatch.setattr(jr, "default_commit", lambda _c: "0" * 40)  # the precheck's tree may hold no origin branch
     adapters.load_all()
     ad = adapters.get("claude-code")
     from shiftlead import profiles
@@ -757,3 +758,14 @@ def test_no_sign_in_is_left_once_an_attempt_ends(tmp_path, monkeypatch, keep):
     assert a.dir.exists() is keep
     if keep:
         assert (a.dir / "conversation.jsonl").read_text() == "said\n"
+
+
+def test_a_checkout_with_no_default_branch_is_refused(monkeypatch, capsys):
+    monkeypatch.setattr(jr, "counts_problem", lambda _c: None)
+
+    def none(_checkout):
+        raise jr.js.ScoreError("git merge-base exited 128")
+
+    monkeypatch.setattr(jr, "default_commit", none)
+    assert jr.run(args(), {}, never) == 2
+    assert "default branch" in capsys.readouterr().err
