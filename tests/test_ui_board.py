@@ -853,7 +853,8 @@ def test_a_row_coming_up_snoozes_from_today_and_show_draws_forty_days_out(tmp_pa
         fold = page[page.index('<details class="fold boardfold"') :]
         fold = fold[: fold.index("</details>")]
         assert "forty days out" in fold and "next week's item" not in fold
-        assert "3 d" not in fold and 'data-board-act="snooze" data-when="1w"' in fold
+        # the button, not the words *3 d*: the row's age is by the real clock, and *53 days ago* holds them
+        assert 'data-when="3d"' not in fold and 'data-board-act="snooze" data-when="1w"' in fold
         assert "1 not shown, the next due Nov 7 — " in page and 'class="boardshow"' in page
         assert "set_settings" not in calls
     finally:
