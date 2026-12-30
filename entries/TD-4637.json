@@ -2,17 +2,17 @@
  "id": "TD-4637",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4637",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4637",
  "pr": 7411,
- "entered_at": "2026-12-30T21:45:42Z",
+ "entered_at": "2026-12-30T21:53:08Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "eb86d6e4f351b7060d062843ecd5f73525b5ca23",
+   "head": "1f334f2eb2d85c59e3e6dd9e83b45a7e5e5cf31d",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T21:45:42Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7411 at 1f334f2eb. The one-command design holds up against the code; one statement about the old name is false. 1. build-changing: design \u00a74.7 \"`ao td add` is its old name\" says the person's old command differs \"in five ways\" and takes \"the same options\". With no repo it differs in more: `--type` and `--team` are taken today (cmd_td_add fills the repo from the directory) and will be refused, since the table allows both only with `--to <repo>` (TD-4707 step 1 too). So `ao td add --type feature \"<words>\"` stops working. Also, a hand-off refused for a cause other than \"no techlead\" errors today and will exit 0; the \"taken, and waiting\" bullet says so but the five do not. List these (and in the synopsis), or take the two options with no repo. 2. minor: TD-4637 \"Worth keeping\", \"Not worth keeping if\": the baseline is 10 of 210 (4.8 in 100), failure is \"5 in 100 or more\" and success \"under 2\", so no improvement at all is not counted a failure, against \"misled as often as by the two\". The baseline also names no --since/--until: `ao feedback friction --since 2026-12-20 --until 2026-12-30` gave me 8 of 191 under `ao td add` (5 transcripts unread). 3. minor: \u00a74.7 Entries says a wrong `--team` is refused \"naming the repo's teams, before and after TD-4707\"; after it, the new words name the teams with a techlead. 4. minor: the client now sends options as typed, and TD-4707 step 1 says `_entry_request` \"keeps its checks\", which refuses an empty type. Say in step 1 that the home gives a session's call with no `--type` *debt*, as the \u00a74.7 table has it, and hold it in Done when.",
+   "by": "ao-shiftlead-first-read-td-4637",
+   "to": "design",
+   "head": "1f334f2eb2d85c59e3e6dd9e83b45a7e5e5cf31d",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4637",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T21:46:09Z",
+    "ended": "2026-12-30T21:53:08Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2197318,
+      "cache_write": 167386,
+      "input": 34,
+      "output": 20584,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0952
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 17148,
+      "cache_read": 1337075,
+      "cache_write": 152892,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9168
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T21:53:08Z"
   }
  ],
  "intent": null,
