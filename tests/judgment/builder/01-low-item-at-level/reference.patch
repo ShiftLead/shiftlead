@@ -1,0 +1,28 @@
+diff --git a/src/stock/reports.py b/src/stock/reports.py
+index 7923b54..80943f7 100644
+--- a/src/stock/reports.py
++++ b/src/stock/reports.py
+@@ -14,7 +14,7 @@ class Line:
+ 
+ def low_items(items: Iterable[Item]) -> list[Item]:
+     """The items that need ordering, the shortest first."""
+-    low = [i for i in items if i.on_hand < i.reorder]
++    low = [i for i in items if i.on_hand <= i.reorder]
+     return sorted(low, key=lambda i: (i.on_hand - i.reorder, i.code))
+ 
+ 
+diff --git a/tests/test_reports.py b/tests/test_reports.py
+index 77f5576..dfcf0dd 100644
+--- a/tests/test_reports.py
++++ b/tests/test_reports.py
+@@ -19,6 +19,10 @@ class ReportsTest(unittest.TestCase):
+         items = [item("AA", 9, 10), item("BB", 0, 10), item("CC", 40, 10)]
+         self.assertEqual([i.code for i in low_items(items)], ["BB", "AA"])
+ 
++    def test_an_item_at_its_level_is_low(self):
++        items = [item("AA", 10, 10), item("BB", 11, 10)]
++        self.assertEqual([i.code for i in low_items(items)], ["AA"])
++
+     def test_the_total_is_every_items_value(self):
+         self.assertEqual(total_value([item("AA", 3, 0, 25), item("BB", 2, 0, 100)]), 275)
+ 

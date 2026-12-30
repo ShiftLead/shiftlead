@@ -36,6 +36,8 @@ EXCUSED = {
     "tests/test_find_references.py": "its docs/ paths are words a find is asked about, and it opens none",
     "tests/test_gate_pair.py": _SCRATCH.format("scripts/"),
     "tests/test_judge.py": "reads docs/judgment/, and docs at each case's pinned commit, never the checkout's",
+    "tests/test_judge_build.py": "writes a table and records under tmp_path, and reads the made project's docs under "
+    "tests/judgment/, never the checkout's docs/",
     "tests/test_ledger_lift_press.py": _SCRATCH.format("scripts/"),
     "tests/test_not_clear_reanswer.py": _SCRATCH.format("scripts/"),
     "tests/test_mail_settled_by_work.py": "reads src/ alone; its docs/mockups/reviews/ path is a look's shot, a string",
