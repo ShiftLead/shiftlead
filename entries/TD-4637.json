@@ -2,18 +2,19 @@
  "id": "TD-4637",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4637",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4637",
  "pr": 7411,
- "entered_at": "2026-12-30T22:52:09Z",
+ "entered_at": "2026-12-30T22:57:59Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "5cbd119aaed68b51f9873bd1e14db9170b7113ac",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "5cbd119aaed68b51f9873bd1e14db9170b7113ac",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T22:52:09Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 5cbd119aa; all minor, and the first read's five still stand at this head. The design's claims about the two commands, the identity check at enforce, observe and off, the caps, the forwarded call and the 14-day note hold against the code. 1. TD-4637 Worth keeping: the baseline reproduces (8 of 191), but 191 counts only sessions that wrote a friction line, not sessions run, so the rate rises when other tools' friction falls and falls when TD-3819 lands; the pull request's body says 'misled 8 of 191 sessions'. Say what the 191 is, or use the plain count. 2. TD-3820 item 4 and TD-4707 item 6 both write the help's sentence that a session's own repo is refused until TD-3819; and TD-3820, whose help wording answers all eight baseline lines, now waits for TD-4707. 3. \u00a74.9f 'The calls' lists intake_add as the person's alone with fields {words, place, priority, team, draft, source}: the design gives it a session's branch, type and entries, and TD-4707 item 7 does not name that line.",
+   "by": "ao-shiftlead-second-read-td-4637",
+   "to": "fact-check",
+   "head": "5cbd119aaed68b51f9873bd1e14db9170b7113ac",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4637",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T22:52:47Z",
+    "ended": "2026-12-30T22:57:59Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1468343,
+      "cache_write": 116621,
+      "input": 30,
+      "output": 12491,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6595
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T22:57:59Z"
   }
  ],
  "intent": null,
