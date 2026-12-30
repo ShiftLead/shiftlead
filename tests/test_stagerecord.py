@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import subprocess
 import threading
 from pathlib import Path
@@ -1119,3 +1120,21 @@ def test_a_mark_with_no_digest_changes_nothing(tmp_path):
     text = _decided("Build ended as not needed, what next?", WRITTEN, "0123456789ab")
     got = _swept(text, tmp_path)
     assert got["item"] == got["plain"] and board.reasked(text) is None
+
+
+def test_a_missing_or_empty_record_reads_as_none_and_one_that_is_not_json_raises(repo, tmp_path):
+    """§4.4 *A stage record is copied by its text* (TD-4488): the text is parsed at each call, so a read that fails
+    fails every time."""
+    store = StageStore(repo)
+    store.ensure_branch()
+    assert store.entry("TD-1") is None
+    other = _clone(repo, tmp_path / "other")
+    _push_from(other, "entries/TD-1.json", "")
+    _push_from(other, "entries/TD-2.json", "{not json")
+    store.ask()
+    assert store.entry("TD-1") is None
+    for _ in range(2):
+        with pytest.raises(json.JSONDecodeError):
+            store.entry("TD-2")
+        with pytest.raises(json.JSONDecodeError):
+            store.entries()
