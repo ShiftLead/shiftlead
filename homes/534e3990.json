@@ -8,7 +8,14 @@
  },
  "login": "eyecantell",
  "claims": {},
- "branches": {},
- "seen": "2026-12-30T20:12:37Z",
- "mark": "1aca63b29867c272"
+ "branches": {
+  "lifts/2026-12-30T1934Z": {
+   "by": "ao-shiftlead-job-pr-7407"
+  },
+  "td-4138-answer": {
+   "by": "ao-shiftlead-pm"
+  }
+ },
+ "seen": "2026-12-30T20:43:34Z",
+ "mark": "2a66b71aa7d9fe71"
 }
