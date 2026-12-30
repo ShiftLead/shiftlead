@@ -452,7 +452,8 @@ def compared(pg):
     return pg.evaluate('''async () => { const make = (h) => { const d = document.createElement("div"); d.innerHTML = h; return d.firstElementChild; };
       const c = (cls, place) => make(`<div class="${cls}"><div class="qhead"><span class="qplace">${place}</span><b>t</b></div></div>`);
       const eq = (a, b) => AO.compared(a) === AO.compared(b), kept = c("qcard  g-x qoff", 3); AO.compared(kept);
-      const end = (t) => make(`<div><span class="endsin" data-deadline="2030-01-01T00:00:00Z" data-lead=": its reason ends in ">${t}</span></div>`);
+      const later = new Date(Date.now() + 30 * 86400000).toISOString();  // days ahead on any day, so it counts in days
+      const end = (t) => make(`<div><span class="endsin" data-deadline="${later}" data-lead=": its reason ends in ">${t}</span></div>`);
       const live = end("x").firstElementChild, gone = live.cloneNode(true); gone.dataset.deadline = "2020-01-01T00:00:00Z"; document.body.append(live, gone);
       await new Promise((r) => setTimeout(r, 1300));
       return { place: eq(c("qcard g-x", 3), c("qcard g-x", 4)), off: eq(c("qcard  g-x qoff", 3), c("qcard  g-x", 3)), other: eq(c("qcard g-x", 3), c("qcard g-y", 3)),

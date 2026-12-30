@@ -337,7 +337,9 @@ async def test_the_gate_pauses_a_grok_session_and_the_tools_page_draws_the_gauge
     Path(os.environ["SHIFTLEAD_HOME"], "profiles.yml").write_text(
         f"default: g\nprofiles:\n  g: {{adapter: grok, account: g, config_dir: {home}}}\n", encoding="utf-8"
     )
-    reply = _reply(currentPeriod=PERIOD, creditUsagePercent=75.0)
+    # the gate reads a week that has ended as over, so this one ends after now
+    period = {**PERIOD, "end": _iso(datetime.now(UTC) + timedelta(days=3))}
+    reply = _reply(currentPeriod=period, creditUsagePercent=75.0)
     grok = GrokAdapter(binary=_tool(tmp_path, f"REPLY = {json.dumps(reply)!r}\n{ANSWERS}"))
 
     class GrokPane(AgentShellStub):

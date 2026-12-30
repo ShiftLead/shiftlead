@@ -6,8 +6,9 @@ request and never through a checkout: the commit is built with git's plumbing on
 is touched. A push the forge refuses raises `StateRefused`, whose reason makes the team's flow *not usable*.
 
 **The records are read once** (§4.9c, TD-2585): every `StageStore` of one origin shares one `_Shared` — the repo's
-lock and the files of the branch's tip kept parsed by their blob ids, read with one `ls-tree` and one
-`git cat-file --batch` for whatever it does not hold yet. A caller is handed a copy of its own. The store starts empty
+lock and the text of the files of the branch's tip kept by their blob ids, read with one `ls-tree` and one
+`git cat-file --batch` for whatever it does not hold yet. A caller is handed a copy of its own, parsed from that text
+(§4.4 *A stage record is copied by its text*, TD-4488). The store starts empty
 with the host agent: a restarted or reset home reads its records back from the branch.
 
 **The held tip** (§4.9c, TD-2586) is the branch's commit as origin last gave it or as the home's own push made it;
@@ -32,7 +33,6 @@ nothing twice.
 
 from __future__ import annotations
 
-import copy
 import functools
 import hashlib
 import json
@@ -94,10 +94,9 @@ class _Shared:
         self.here: dict[str, str] = {}  # a checkout's path -> the commit last seen to be in it
         self.tree_tip: str | None = None
         self.tree: dict[str, str] = {}  # path -> blob id, of `tree_tip`
-        self.blobs: dict[str, list[Any]] = {}  # blob id -> [text, its parsed JSON or _UNPARSED]
+        self.blobs: dict[str, str] = {}  # blob id -> its text
 
 
-_UNPARSED = object()
 ANY = object()  # `put_flow`'s `over` not given: the copy is written over whatever its span reads
 _SHARED: dict[str, _Shared] = {}  # an origin's key -> its store
 _KEYS: dict[str, str] = {}  # a checkout's resolved path -> its origin's key, found once and kept
@@ -600,8 +599,8 @@ class StageStore:
             sh.blobs = {b: v for b, v in sh.blobs.items() if b in held}
         return tree
 
-    def _load(self, tip: str | None, paths: list[str]) -> dict[str, list[Any]]:
-        """The store's slots of `paths` (those the tip has), the contents it lacks read in one `cat-file --batch`."""
+    def _load(self, tip: str | None, paths: list[str]) -> dict[str, str]:
+        """The texts of `paths` (those the tip has), the contents it lacks read in one `cat-file --batch`."""
         tree = self._tree(tip)
         want = {p: tree[p] for p in paths if p in tree}
         sh = self._shared
@@ -610,7 +609,7 @@ class StageStore:
         missing = sorted(set(want.values()) - set(got))
         if missing:
             for blob, raw in self._cat(missing).items():
-                got[blob] = [_universal(raw), _UNPARSED]
+                got[blob] = _universal(raw)
             with sh.guard:
                 if sh.tree_tip == tip:
                     for blob in missing:
@@ -649,18 +648,13 @@ class StageStore:
 
     def _read(self, tip: str | None, path: str) -> str | None:
         """The file's text at the tip, None where the tip has none."""
-        slot = self._load(tip, [path]).get(path)
-        return slot[0] if slot else None
+        return self._load(tip, [path]).get(path)
 
-    def _json(self, tip: str | None, path: str, slot: list[Any] | None = None) -> Any:
-        """The file's JSON at the tip, kept parsed in the store and handed out as the caller's own copy; None where
-        the tip has no such file or it is empty."""
-        slot = slot if slot is not None else self._load(tip, [path]).get(path)
-        if not slot or not slot[0]:
-            return None
-        if slot[1] is _UNPARSED:
-            slot[1] = json.loads(slot[0])  # a race parses twice, to the same value
-        return copy.deepcopy(slot[1])
+    def _json(self, tip: str | None, path: str, text: str | None = None) -> Any:
+        """The file's JSON at the tip, parsed from the held text at each call, so what is handed out is the caller's
+        own; None where the tip has no such file or it is empty."""
+        text = text if text is not None else self._read(tip, path)
+        return json.loads(text) if text else None
 
     def _list(self, tip: str | None, under: str) -> list[str]:
         return [p for p in self._tree(tip) if p.startswith(f"{under}/")]
@@ -712,10 +706,7 @@ class StageStore:
         was, now = self._tree(old), self._tree(new)
         paths = sorted(p for p in {*was, *now} if was.get(p) != now.get(p))
         before_text, after_text = self._load(old, paths), self._load(new, paths)
-        changed = {
-            p: (before_text[p][0] if p in before_text else None, after_text[p][0] if p in after_text else None)
-            for p in paths
-        }
+        changed = {p: (before_text.get(p), after_text.get(p)) for p in paths}
         if not statebranch.may_remake(changed, writes, self.home, self._home_files(old), self._home_files(new)):
             raise StateMoved()
         loc = self._shared.local
@@ -769,8 +760,8 @@ class StageStore:
         """Every record on the branch, read back whole, by entry id."""
         tip = self.tip()
         out: dict[str, dict[str, Any]] = {}
-        for path, slot in self._load(tip, self._list(tip, "entries")).items():
-            if (got := self._json(tip, path, slot)) is not None:
+        for path, text in self._load(tip, self._list(tip, "entries")).items():
+            if (got := self._json(tip, path, text)) is not None:
                 out[Path(path).stem] = got
         return out
 
@@ -862,8 +853,8 @@ class StageStore:
         closed in one second), from the branch's head."""
         tip = self.tip()
         got = []
-        for path, slot in self._load(tip, self._copies(tip, tid)).items():
-            if (kept := self._json(tip, path, slot)) is not None:
+        for path, text in self._load(tip, self._copies(tip, tid)).items():
+            if (kept := self._json(tip, path, text)) is not None:
                 got.append((str(kept.get("closed_at") or ""), int(_COPY.fullmatch(path)["n"] or 1), kept))
         return [kept for _at, _n, kept in sorted(got, key=lambda g: g[:2])]
 
@@ -895,8 +886,8 @@ class StageStore:
         tip = self.tip()
         out: dict[str, dict[str, Any]] = {}
         paths = [p for p in self._list(tip, "jobs") if JOB_KEY.fullmatch(Path(p).stem)]
-        for path, slot in self._load(tip, paths).items():
-            if (got := self._json(tip, path, slot)) is not None:
+        for path, text in self._load(tip, paths).items():
+            if (got := self._json(tip, path, text)) is not None:
                 out[Path(path).stem] = got
         return out
 
@@ -925,8 +916,8 @@ class StageStore:
         tip = self.tip()
         out: dict[tuple[str, str], dict[str, Any]] = {}
         paths = [p for p in self._list(tip, "audits") if p.count("/") == 2 and p.endswith(".json")]
-        for path, slot in self._load(tip, paths).items():
-            if (got := self._json(tip, path, slot)) is not None:
+        for path, text in self._load(tip, paths).items():
+            if (got := self._json(tip, path, text)) is not None:
                 _, team, name = path.split("/")
                 out[(team, name.removesuffix(".json"))] = got
         return out
