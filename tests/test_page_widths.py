@@ -169,6 +169,31 @@ def test_one_page_of_each_kind_is_found_from_the_links():
 
 
 @pytest.mark.unit
+def test_a_page_never_laid_out_whole_is_told_as_not_read(tmp_path):
+    """TD-4495: the wait for the Queue's mark running out is no reading of the page."""
+    closed = []
+
+    class Page:
+        def goto(self, *a, **kw):
+            return None
+
+        def wait_for_load_state(self, *a, **kw):
+            pass
+
+        def wait_for_function(self, *a, **kw):
+            raise RuntimeError("Timeout 30000ms exceeded.")
+
+        def close(self):
+            closed.append(True)
+
+    reader = pw.Reader(None, "http://x", tmp_path)
+    reader.context = lambda window, theme: type("Ctx", (), {"new_page": lambda self: Page()})()
+    with pytest.raises(OSError, match="not read whole"):
+        reader.open("/queue", pw.WINDOWS[0], "light")
+    assert closed == [True]
+
+
+@pytest.mark.unit
 def test_with_no_playwright_it_says_how_to_get_one_and_exits_2(monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "playwright", None)
     monkeypatch.setitem(sys.modules, "playwright.sync_api", None)
@@ -208,6 +233,10 @@ BROKEN = {
     "<script>fetch('/api/x', { method: 'POST' }).catch(() => 0); new WebSocket(`ws://${location.host}/events?at=/`);"
     "if (document.visibilityState === 'visible') fetch('/api/person/inbox?counts=1&watching=1').catch(() => 0);"
     "</script>",
+    # marked `data-soon` as the Queue is (TD-4495), and wide only once the mark is gone, well after the network is idle
+    "/late": HEAD % ".wide { width: 2000px; height: 9px; }"
+    + "<script>const d = document.documentElement.dataset; d.soon = '1'; setTimeout(() => { delete d.soon;"
+    " document.body.insertAdjacentHTML('beforeend', '<div class=wide></div>'); }, 1500);</script>",
     # forty-two of a class: two are passed over, and that is no fault
     "/many": HEAD % ".b { display: block; height: 44px; }" + "<button class=b>One of many</button>" * 42,
 }  # fmt: skip
@@ -241,11 +270,23 @@ def broken():
 
 
 @pytest.mark.integration
+def test_a_page_is_read_once_its_mark_is_gone(broken, tmp_path, monkeypatch, browser_python):
+    """TD-4495: the Queue at load has not laid out what is out of the window, so a reading then would pass."""
+    url, _ = broken
+    monkeypatch.setenv("SHIFTLEAD_SCRATCH", str(tmp_path))
+    p = subprocess.run(
+        [browser_python, str(SCRIPT), url, "--page", "/late"], capture_output=True, text=True, timeout=110
+    )
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "wider than its window: by 1610 px (div.wide) at 390x844" in p.stdout
+
+
+@pytest.mark.integration
 def test_pages_broken_on_purpose_are_found_in_a_real_browser(broken, tmp_path, monkeypatch, browser_python):
     url, asked = broken
     python = browser_python
     monkeypatch.setenv("SHIFTLEAD_SCRATCH", str(tmp_path))
-    pages = [a for p in BROKEN for a in ("--page", p)]
+    pages = [a for p in BROKEN if p != "/late" for a in ("--page", p)]  # `/late` has a case of its own
     p = subprocess.run([python, str(SCRIPT), url, *pages], capture_output=True, text=True, timeout=240)
     assert p.returncode == 1, p.stdout + p.stderr
     got: dict[str, list[str]] = {}
@@ -277,7 +318,7 @@ def test_pages_broken_on_purpose_are_found_in_a_real_browser(broken, tmp_path, m
     assert not [a for a in asked if not a.startswith("GET ") or "/events" in a or "watching" in a]
     assert asked.count("GET /api/person/inbox?counts=1") == 11  # the page did ask, at each of its loads
     (shots,) = (tmp_path / "shots").iterdir()
-    assert len(list(shots.iterdir())) == len(BROKEN) * 11  # four windows in two themes, and three narrow ones
+    assert len(list(shots.iterdir())) == (len(BROKEN) - 1) * 11  # four windows in two themes, and three narrow ones
     # a page that does not load: exit 2, named
     p = subprocess.run([python, str(SCRIPT), url, "--page", "/gone"], capture_output=True, text=True, timeout=60)
     assert p.returncode == 2 and "/gone: could not be read: status 404" in p.stdout

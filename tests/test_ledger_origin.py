@@ -15,7 +15,7 @@ from typing import Any
 from conftest import with_origin
 from test_queue import NOW, archives
 
-from sessionorc import ledger, queue, workorders
+from sessionorc import ledger, ledgerreader, queue, workorders
 from sessionorc import ledgerboard as lb
 
 
@@ -284,7 +284,7 @@ def test_a_failed_fetch_a_failed_compare_and_no_origin_ref(tmp_path, monkeypatch
         return ledger.Compare(ledger.fs_io(root), {}, error="git could not compare the ledger with origin/main")
 
     monkeypatch.setattr(ledger, "compare", broken)
-    led, arch = TickMixin._read_ledger(str(root), good, False, NOW)
+    led, arch = TickMixin._read_ledger(str(root), good, False, NOW, ledgerreader.LocalReader({}, [str(root)]))
     assert arch is None and led["error"].startswith("git could not compare") and led["entries"] == good["entries"]
     monkeypatch.undo()
     git(root, "update-ref", "-d", "refs/remotes/origin/main")

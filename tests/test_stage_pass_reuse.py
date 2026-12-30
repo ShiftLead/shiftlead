@@ -13,7 +13,7 @@ import pytest
 from test_stage_job_tick import a_run
 from test_stage_tick import ENTRY, a_pass, git, quiet, root  # noqa: F401 — the last two are fixtures
 
-from sessionorc import board, paths, reports
+from sessionorc import board, ledger, paths, reports
 from shiftlead import stage_fetch, stage_job_tick, stage_pass, stage_tick, stage_work
 from shiftlead.stage_fetch import entry_on, facts_on, kept_ledger, ledger_read, sessions_read
 from shiftlead.stage_read import EntryForge, forge_on
@@ -208,6 +208,39 @@ def test_a_read_that_failed_is_tried_again(
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("rel", ["docs/technical_debt.md", "debt.md"])  # in a directory, and at the top level
+def test_a_single_files_archive_that_could_not_be_read_is_no_read(
+    root: Path, monkeypatch: pytest.MonkeyPatch, rel: str
+) -> None:
+    ledger_file, archive = root / rel, root / ledger.archive_path(rel)
+    ledger_file.parent.mkdir(parents=True, exist_ok=True)
+    ledger_file.write_text("# Debt\n", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "no archive")
+    alone = ledger_read(root, rel, "HEAD")
+    assert alone is not None and alone.archive is None, "a ledger with no archive reads"
+    archive.write_text(ENTRY, encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "an archive")
+    real, lost = ledger.git_io, ledger.archive_path(rel)
+
+    def failing(*a: Any, **k: Any) -> Any:
+        io = real(*a, **k)
+        return io and (io[0], lambda path: None if path == lost else io[1](path))
+
+    monkeypatch.setattr(ledger, "git_io", failing)
+    assert kept_ledger(root, rel, "HEAD", None) is None
+    monkeypatch.setattr(ledger, "git_io", real)
+    got = kept_ledger(root, rel, "HEAD", None)
+    assert got is not None and facts_on_index(got, "TD-7") == "archived"
+
+
+def facts_on_index(at: stage_fetch.KeptLedger, tid: str) -> str | None:
+    standing = entry_on(".", at.commit, at.read, tid, at.index).ledger
+    return standing and standing.entry
+
+
+@pytest.mark.integration
 def test_an_entrys_file_is_the_one_of_the_commit_the_ledger_was_read_at(root: Path, tmp_path: Path) -> None:
     at = kept_ledger(root, "docs/ledger", "origin/main", None)
     assert at is not None
@@ -281,9 +314,17 @@ def test_the_pass_that_reads_a_merge_reads_the_ledger_with_it_in(
     push_from_elsewhere(root, tmp_path, ARCHIVE_7)  # the merge: origin moves, and `root` has not fetched it
     row["state"] = "merged"
     made.clear()
-    a_pass(root, kept, prs=prs)
+    started = lambda *a, **k: real(*a, **{**k, "started": True, "within_size": True, "limits": None})  # noqa: E731
+    monkeypatch.setattr(stage_pass, "repo_facts", lambda *a, **k: made.append(started(*a, **k)) or made[-1])
+    got = a_pass(root, kept, prs=prs)
+
+    def acts(of: Any) -> list[tuple[str, str]]:
+        return [(st.act.name, st.act.case) for t in of.teams.values() for st in t.steps if st.act]
+
+    assert acts(got) == [("reconcile", "close")], "read archived: closed, not held as merged with its entry open"
     assert kept.ledger.commit != before.commit
     assert facts_on(made[0], "TD-7", None).ledger.entry == "archived"
+    assert acts(a_pass(root, kept, prs=prs)) == [], "not offered"
 
 
 @pytest.mark.integration

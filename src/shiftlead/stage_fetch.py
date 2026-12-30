@@ -18,7 +18,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import cached_property
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Any, NamedTuple
 
@@ -71,7 +71,7 @@ class EntryOn(NamedTuple):
 
 def ledger_read(root: Path | str, rel: str, ref: str) -> LedgerRead | None:
     """The ledger named `rel` and its archive at `ref`, either layout. None: the tree cannot be read, the ledger is not
-    there, or it is faulted, whose files may not be read as they say."""
+    there, its archive is there and could not be read, or it is faulted, whose files may not be read as they say."""
     got = _read_listed(root, rel, ref)
     return got[0] if got is not None else None
 
@@ -82,7 +82,18 @@ def _read_listed(root: Path | str, rel: str, ref: str) -> tuple[LedgerRead, ledg
     if io is None:
         return None
     path, text, archive, faults = ledger.read_pair(rel, io)
-    return None if faults or text is None else (LedgerRead(path, text, archive, io[1]), io[0])
+    if faults or text is None or (archive is None and _archive_unread(path, io[0])):
+        return None
+    return LedgerRead(path, text, archive, io[1]), io[0]
+
+
+def _archive_unread(path: str, ls: ledgerboard.Ls) -> bool:
+    """Whether the ledger at `path`, read with no archive, has one in the tree, so it is the read that failed. A
+    directory's failed read is a fault instead, and is refused as one."""
+    if not path.endswith(".md"):
+        return False
+    archive = ledger.archive_path(path)
+    return PurePosixPath(archive).name in (ls(ledger.common_parent(archive)) or ())
 
 
 def kept_ledger(root: Path | str, rel: str, ref: str, kept: KeptLedger | None) -> KeptLedger | None:

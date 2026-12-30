@@ -22,7 +22,7 @@ from test_queue import NOW, _entry, _rec, _repo, archives
 from test_queue_disk_wait import HOST, OPEN
 
 from sessionorc import agent_steps as steps
-from sessionorc import build, entryid, hosts, ledger, queue, queuereader, stall
+from sessionorc import build, entryid, hosts, ledger, ledgerreader, queue, queuereader, stall
 from sessionorc.agent_tick import TickMixin
 from sessionorc.client import LocalClient
 from sessionorc.models import MailEntry
@@ -554,7 +554,7 @@ def test_a_failed_ledger_read_marks_copies_of_the_stored_entries(tmp_path, monke
     old["seams"] = {"serve": {"ok": True}}
     was = copy.deepcopy(old)
     monkeypatch.setattr(ledger, "read", lambda *a, **kw: ({"error": "no"}, None))
-    got, _arch, _fetched = TickMixin._read_repo(root, old, False, NOW, {})
+    got, _arch, _fetched = TickMixin._read_repo(root, old, False, NOW, {}, ledgerreader.LocalReader({}, [root]))
     assert old == was
     assert "settling" not in got["ledger"]["entries"][0] and got["ledger"]["error"] == "no"
 
