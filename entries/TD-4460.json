@@ -2,22 +2,29 @@
  "id": "TD-4460",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4460",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4460",
  "pr": 7352,
- "entered_at": "2026-12-30T05:32:12Z",
+ "entered_at": "2026-12-30T05:37:19Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9756956de23158e2391446389b301a1757663a28",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T05:32:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 9756956de. Done when is met: with a second home's session on the branch or claiming the number, the sync pull request is not merged, and it is merged once that lapses. I ran the new tests with each half of the change taken out (the held test, the fresh reading) and the matching ones fail; the lifts, sync-pass, step-5 and claims-across-homes suites pass. Three minor findings: 1. minor: docs/design/4.4c-several-homes.md, \"Nor is it merged under that session\", says the home that does the shared work merges the gate sweep's lifts (docs/history/TD-4460.md says the same). The same file says \"The home that wrote a lift lands it\", whoever does the shared work, and _lifts_repo never asks _does_shared_work. The code guards every home; the text should say the home that wrote them. It also leaves out that a lifts pull request's close reads the other homes too (_lift_rewrite, _lift_rewritten). 2. minor: in _sync_merge_in (src/sessionorc/agent_sync.py) the other homes are read before sync_mod.compose; the held test after compose uses that same reading, so a claim another home makes while the squash is composed is missed. A second _homes_look there would close it. 3. minor: no test drives _homes_look's own failure path. The unreadable case replaces the whole method with one that returns False, so an origin that cannot be asked is not shown to return False and leave the kept reading.",
+   "by": "ao-shiftlead-review-td-4460",
+   "to": "protected-read",
+   "head": "9756956de23158e2391446389b301a1757663a28",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4460",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T05:32:48Z",
+    "ended": "2026-12-30T05:37:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 414313,
+      "cache_write": 108501,
+      "input": 12,
+      "output": 5456,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.06
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T05:37:19Z"
   }
  ],
  "intent": null,
