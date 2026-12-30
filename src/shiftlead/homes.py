@@ -4,11 +4,13 @@ Each home keeps one file on the repo's `shiftlead/state` branch, `homes/<id>.jso
 *Take over*). The rule is one line: a team belongs to one home, and what a team holds is its home's alone. This module
 holds the homes' step, the person's acts over the files and the shared work; `homes_files` has the files' reading and
 writing, and `homes_claims` what live sessions hold and a new claim's push. It never changes the host agent's records
-itself: the step's caller applies what it returns (`StepResult`).
+itself: the step's caller applies what it returns (`StepResult`), and what a take-over or standing aside leaves to do is
+kept in the home's `state` (`owed`) until the caller says it is done (`done`).
 """
 
 from __future__ import annotations
 
+import copy
 import functools
 import hashlib
 import json
@@ -367,7 +369,8 @@ def shared_work(store: StageStore, me: Me, state: Mapping[str, Any], *, repo: st
 class StepResult:
     """What one step leaves its caller to do. `held`: why no pass is taken on the repo (None: passes run); `stop`: the
     teams whose started mark to clear (`teamstore` `taken`); `end`: the teams whose stage, job and audit sessions to
-    end; `notes`: `(fold, text)` to tell the person once; `branch` the reading taken, None where origin has none or it
+    end; `notes`: `(fold, text)` to tell the person once; `owed`: the kept record (`_owe`) those three hold, to be
+    handed to `done` once carried out; `branch` the reading taken, None where origin has none or it
     was not read; `teams`: the teams this home lists; `newer`: the words where another home's `format` is higher than
     this build knows, which a started team's page says too."""
 
@@ -375,6 +378,7 @@ class StepResult:
     stop: list[str] = field(default_factory=list)
     end: list[str] = field(default_factory=list)
     notes: list[tuple[str, str]] = field(default_factory=list)
+    owed: dict[str, Any] = field(default_factory=dict)
     branch: Branch | None = None
     teams: tuple[str, ...] = ()
     refused: dict[str, str] = field(default_factory=dict)  # why each team not started here may not be, for the pages
@@ -457,6 +461,70 @@ def _marked(mark: Any) -> str:
     return "stopped" if isinstance(mark.get("stopped"), Mapping) else ""
 
 
+# -- what a take-over or standing aside leaves to do (§4.4c *A home that is gone*) --------------------------
+
+
+def _owe(
+    state: dict[str, Any],
+    now: datetime,
+    teams_stopped: Iterable[str],
+    teams_ended: Iterable[str],
+    notes: Mapping[str, str],
+) -> None:
+    """Add to the home's `owed` record, saved with the mark that says the reading was handled: `{at, stop, end, notes}`,
+    the teams whose started mark to clear, those whose sessions to end and `{fold: text}` to tell. `at` is when it was
+    last added to: a session or a started mark made after it is not the old work, and is left."""
+    had = state.get("owed") or {}
+    state["owed"] = {
+        "at": iso(now),
+        "stop": sorted({*had.get("stop", ()), *teams_stopped}),
+        "end": sorted({*had.get("end", ()), *teams_ended}),
+        "notes": {**had.get("notes", {}), **notes},
+    }
+
+
+def made_since(made: Any, owed: Mapping[str, Any]) -> bool:
+    """Whether `made`, a session's `created` or a started mark's `since`, is later than what `owed` is owed for."""
+    at, then = instant(made), instant(owed.get("at"))
+    return at is not None and then is not None and at > then
+
+
+def owed_stops(marks: Mapping[str, Any], teams: Iterable[str], owed: Mapping[str, Any]) -> list[str]:
+    """Those of `teams` whose started mark to clear: all but one `owed` lists that the person has started since."""
+
+    def since(team: str) -> Any:
+        return ((marks.get(team) or {}).get("started") or {}).get("since")
+
+    return [t for t in teams if t not in owed.get("stop", ()) or not made_since(since(t), owed)]
+
+
+def done(
+    state: dict[str, Any],
+    save: Callable[[], None],
+    *,
+    at: str,
+    ended: Collection[str],
+    told: Collection[str],
+) -> None:
+    """The caller has carried out the `owed` record of `at`: its started marks are cleared, the sessions of `ended`
+    closed and the notes of the folds in `told` filed. What is left stays for the next step. A record added to since
+    (`at` differs) is left whole."""
+    owed = state.get("owed")
+    if not owed or owed.get("at") != at:
+        return
+    left = {
+        "at": at,
+        "stop": [],
+        "end": [t for t in owed.get("end", ()) if t not in ended],
+        "notes": {k: v for k, v in owed.get("notes", {}).items() if k not in told},
+    }
+    if left["end"] or left["notes"]:
+        state["owed"] = left
+    else:
+        state.pop("owed")
+    save()
+
+
 def step(
     store: StageStore,
     me: Me,
@@ -475,6 +543,11 @@ def step(
     """`_step` and, for the pages, why each of `set_up`'s teams that is not started may not be, and a newer home's words
     (`newer`), which a started team's page says. A read that fails there leaves the step's result standing."""
     out = _step(store, me, state, save, repo=repo, marks=marks, set_up=set_up, now=now, first=first, live=live)
+    if owed := state.get("owed"):  # this step's and what an earlier one did not get done
+        out.owed = copy.deepcopy(owed)
+        out.stop = sorted({*out.stop, *owed["stop"]})
+        out.end = list(owed["end"])
+        out.notes = [*owed["notes"].items(), *(n for n in out.notes if n[0] not in owed["notes"])]
     if out.branch is not None and not out.held:
         try:
             _tell(out, store, me, state, save, repo, now or datetime.now(UTC), live or (), rows, entries)
@@ -544,10 +617,12 @@ def _step(
                 # which teams to stop is in the settings: no act, and the file left as it is, until they can be read
                 out.held = taken_words(repo, name_of(str(taken.get("by") or ""), branch.files))
                 return out
-            doc = _taken(out, state, branch, repo, taken, marks, set_up, doc)
-            save()  # told before the push, so a push that fails tells and ends nothing a second time
-            # the caller clears these marks: settled as stopped, so the person is not told a second time
-            marks = {**(marks or {}), **{t: {"stopped": {}} for t in out.stop}}
+            doc = _taken(state, branch, repo, taken, marks, set_up, doc, now)
+            save()  # what is owed is kept before anything that can fail, and before the push takes `taken` off
+        if owed := state.get("owed"):
+            # the caller clears these marks: settled as stopped, so no second note says another home lists them
+            marks = dict(marks or {})
+            marks.update({t: {"stopped": {}} for t in owed_stops(marks, owed["stop"], owed)})
         if name := higher_format(branch):
             out.held = held_words(name, repo)
             out.teams = tuple(teams_of(doc))
@@ -557,9 +632,8 @@ def _step(
         if read_as == "stands":
             out.held = aside_words(repo)
             on_repo = set(set_up or ()) | set(teams_of(doc))
-            out.stop = sorted(t for t in on_repo if _marked((marks or {}).get(t)) == "started")
-            out.end = sorted(on_repo)
-            out.notes.append((f"homes-aside:{repo}", aside_words(repo)))
+            started = (t for t in on_repo if _marked((marks or {}).get(t)) == "started")
+            _owe(state, now, started, on_repo, {f"homes-aside:{repo}": aside_words(repo)})
             save()
             return out
         if read_as == "aside":
@@ -597,7 +671,6 @@ def _step(
 
 
 def _taken(
-    out: StepResult,
     state: dict[str, Any],
     branch: Branch,
     repo: str,
@@ -605,17 +678,19 @@ def _taken(
     marks: Mapping[str, Any] | None,
     set_up: Collection[str] | None,
     doc: Mapping[str, Any],
+    now: datetime,
 ) -> Mapping[str, Any]:
-    """The home finds its own file taken: it stops the teams it is set up with, ends their sessions and tells its
-    person once. The file returned is read as holding no team, so its next write takes `taken` off."""
+    """The home finds its own file taken: it owes stopping the teams it is set up with, ending their sessions and
+    telling its person once (`_owe`). The file returned is read as holding no team, so its next write takes `taken`
+    off."""
     key = taken_key(taken)
     if state.get("told_taken") != key:
         teams = sorted(set(set_up or ()))
-        out.stop = [t for t in teams if _marked((marks or {}).get(t)) == "started"]
-        out.end = teams
         by = str(taken.get("by") or "")
         if teams:
-            out.notes.append((f"homes-taken:{repo}", taken_words(repo, name_of(by, branch.files))))
+            started = (t for t in teams if _marked((marks or {}).get(t)) == "started")
+            note = {f"homes-taken:{repo}": taken_words(repo, name_of(by, branch.files))}
+            _owe(state, now, started, teams, note)
         state["told_taken"] = key
     state.pop("mark", None)
     state.pop("writing", None)
@@ -1303,9 +1378,11 @@ def view(
 
 def new_id(rec: dict[str, Any], save: Callable[[], None]) -> str:
     """`ao repo homes --new-id`: a random id kept on the `host` record in place of the worked-out one, for every repo,
-    and every repo's marks and standing aside forgotten."""
+    and every repo's marks and standing aside forgotten. What a repo's sessions are still `owed` is kept."""
     rec["id"] = secrets.token_hex(4)
-    rec.pop("repos", None)
+    owed = {r: {"owed": s["owed"]} for r, s in (rec.pop("repos", None) or {}).items() if s.get("owed")}
+    if owed:
+        rec["repos"] = owed
     save()
     return str(rec["id"])
 
@@ -1478,6 +1555,8 @@ def call(
         return promoter(each_home=False, branch=branch, repo=kw["repo"], me=mine.id, held=held)
     if op == "step":
         return step(store, mine, state, save, **kw)
+    if op == "done":
+        return done(state, save, **kw)
     if op == "start":
         return start(store, mine, state, save, **kw)
     if op == "claim":
