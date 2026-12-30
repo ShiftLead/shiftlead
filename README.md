@@ -231,8 +231,8 @@ UI and `ao` list and act on the node's sessions as `<id>@<name>`, gated at the h
 and what a node cannot answer alone (mail, `inbox`, `wait`, `progress`, the home-owned edits, and a
 session's create and its acts on another session) is forwarded to the home. While the link is down the
 node serves only its own host's sessions, labelled *offline*. A node's own `list` and UI stay its host's sessions even with the link up,
-and a machine node's session has no terminal from the home yet: the Focus terminal and `ao focus` say so
-(§4.4a, §7 phase 2):
+and a machine node's session opens in its Focus terminal from the home, over the link, while `ao focus` of it says
+no terminal reaches it (§4.4a, §4.6, §7 phase 2):
 
 ```bash
 # on the node (say `laptop`): a key used for nothing else

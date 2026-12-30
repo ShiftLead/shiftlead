@@ -227,7 +227,8 @@ PERSON_NODE_BOUND = (HOME_EDITS | NODE_ACTS | frozenset({"inbox", "inbox_delete"
 # home holds for every host. `team_node_cannot` (§4.9d *A team on a node*, TD-2068): the home's stage pass marks a team
 # on a node *cannot run* on the home's host record, and `builtins_node_cannot` a built-in set's seat on a node.
 # `stage_nudge` (§4.9c act 4 *Nudged before it is replaced*, TD-3459): the home's stage pass alone asks it, and routes
-# it to a node as an act of its own; a node never forwards one.
+# it to a node as an act of its own; a node never forwards one. `term_open` (§4.6, TD-4447): a terminal is opened from
+# the home outward, never by a node, so a node gains no way into another host's sessions.
 HOME_ONLY = frozenset(
     {
         "host_branch",
@@ -240,6 +241,7 @@ HOME_ONLY = frozenset(
         "team_node_cannot",
         "builtins_node_cannot",
         "stage_nudge",
+        "term_open",
     }
 )
 # What a node serves of its own and asks the home for the rest (§4.4 *A press is an operation*, TD-3496): `ops` by ids
