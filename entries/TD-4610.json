@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4610",
+ "holder": null,
  "branch": "design-td-4610",
  "pr": 7335,
  "entered_at": "2026-12-30T06:02:49Z",
@@ -16,7 +16,7 @@
  },
  "moves": 13,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "e18b77c4b23651d2246172cf0b2592b1a4452c13",
+   "head": "f00acd30426b27089524a5f209b5fed975e9931b",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -668,6 +668,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T06:02:49Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at f00acd30: ready. Merges cleanly with main at 447adfc01; main's newer changes to these sections do not contradict it; the five findings of the earlier fact-check are answered. Checked against the code by reading, nothing run. Three minor findings, the same as the last two reads', each confirmed, for TD-4628 to carry: (1) a refusal kept past its hour is dropped by nothing while no offer is chosen for a reason other than room (stopped team, blocked entry), so the card keeps saying start refused; (2) a go held by the gate answers other words than the refusal, so note_refusals starts a new spell and a dismissed note can come again; (3) TD-4610's Why says nothing is started with a second home, true only of a first offer.",
+   "by": "ao-shiftlead-fact-check-td-4610",
+   "to": "merge",
+   "head": "f00acd30426b27089524a5f209b5fed975e9931b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4610",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T06:03:38Z",
+    "ended": "2026-12-30T06:05:12Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 309567,
+      "cache_write": 77805,
+      "input": 10,
+      "output": 1997,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3622
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 18,
+      "output": 7826,
+      "cache_read": 749728,
+      "cache_write": 103720,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5681
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T06:05:12Z"
   }
  ],
  "intent": null,
@@ -732,5 +785,9 @@
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "f00acd30426b27089524a5f209b5fed975e9931b",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
