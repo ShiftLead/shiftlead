@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-3640",
  "branch": "build-td-3640",
  "pr": 7392,
  "entered_at": "2026-12-30T19:00:51Z",
@@ -12,7 +12,7 @@
   "review:changes-wanted": 1
  },
  "moves": 3,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -173,7 +173,19 @@
     }
    }
   },
-  "ao-shiftlead-review-td-3640": {}
+  "ao-shiftlead-review-td-3640": {
+   "claude-opus-5-6": {
+    "input": 18,
+    "output": 13797,
+    "cache_read": 974929,
+    "cache_write": 153027,
+    "turns": 9,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 1.6952
+    }
+   }
+  }
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
