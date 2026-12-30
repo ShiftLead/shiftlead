@@ -2,18 +2,19 @@
  "id": "TD-3640",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3640",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3640",
  "pr": 7392,
- "entered_at": "2026-12-30T21:42:45Z",
+ "entered_at": "2026-12-30T22:06:36Z",
  "counts": {
   "build:work-pushed": 4,
   "review:changes-wanted": 3,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "55020259a74e945c47115c879d62a3708cb8f766",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "55020259a74e945c47115c879d62a3708cb8f766",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -410,6 +416,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T21:42:45Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 55020259a7. Two findings block, three are minor. The earlier rounds' findings are fixed apart from the last review's two minors (4 and 5 below). tests/test_personal.py and the neighbouring test files I ran pass here, lint passes, the precheck on this head is green, and the four screenshots match their lines. 1. build-changing: with a Personal repo set, `ao doctor` is lacking for good and tells the person to adopt agent-cadence on it. Only the Repo page and the New team form know of Personal (ui/repo.py `missing_seams`, settings_page.py). `doctor.repos` (src/shiftlead/doctor.py:548) and `ao repo`'s line (src/shiftlead/cli.py, `seams_mod.unserved(r)`) do not look at the reading's `personal`. Run here on a repo made by Make one for me: \"lacking: repo errands \u2014 unserved: no agent-cadence ... `ao repo add .../errands --adopt` \u00b7 unserved: no gate ...\", and the summary is not ok, so `ao doctor` exits 1. That cure is what \u00a74.9f rules out: a repo that pins agent-cadence is refused as Personal. Design \u00a74.7 **repos** says the page and the line \"cannot disagree\"; with this change they do. Wanted: both leave out the seams of a reading marked `personal` (its ledger still read), \u00a74.7 says so, and a test. 2. build-changing: Make one for me succeeds where git has no identity, and then nothing can ever be filed. `make` commits with `_who`, which gives a default author; `_land` (src/sessionorc/personal.py) commits with `board._identity`, which gives none. Run here through the agent with an empty global git config: `personal_set` answers with the repo, then approve and Try again both answer `failed`, \"the commit failed: git commit: fatal: unable to auto-detect email address\", and the clock would go on retrying it. Wanted: the same default author in `_land`, and a test with no identity set. 3. minor: no test reaches the rank flush's Personal road. test_no_team_is_made_on_it_and_a_rank_move_opens_no_pull_request calls `personal.land_rank` itself, so it passes with the `_is_personal` branch of `_rank_flush` (src/sessionorc/agent_rank.py) taken out. A spy on that call was never reached in test_personal.py or the rank tests. The code is right: a flush I drove by hand landed the line on origin with no pull request. Drive `_rank_flush` in the test, with `board.land_rank` made to fail. 4. minor, from the last review, still so: docs/ledger/TD-4682.md's Done when names `gh auth status`; the page asks `gh auth token`. 5. minor, from the last review, still so: docs/glossary.md, Personal, still says \"designed, not built, TD-3640\".",
+   "by": "ao-shiftlead-protected-read-td-3640",
+   "to": "build",
+   "head": "55020259a74e945c47115c879d62a3708cb8f766",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3640",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T21:43:00Z",
+    "ended": "2026-12-30T22:06:36Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2196300,
+      "cache_write": 186454,
+      "input": 30,
+      "output": 17355,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2781
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T22:06:36Z"
   }
  ],
  "intent": null,
