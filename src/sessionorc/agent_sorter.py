@@ -364,6 +364,7 @@ class SorterMixin:
         kept = w.part
         first = make(int(kept["id"].rsplit(".", 1)[1]), fields[0])
         first["added"] = kept["added"]
+        first |= {k: kept[k] for k in ("take", "pushed", "big") if k in kept}  # an entry may be there already
         kept.clear()
         kept.update(first)
         top = max(int(p["id"].rsplit(".", 1)[1]) for p in note["parts"])

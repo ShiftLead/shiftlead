@@ -115,7 +115,7 @@ def test_a_part_that_is_no_repos_is_asked_where_it_is_kept_while_no_personal_rep
     none = view(note(mine))["groups"]
     (card,) = none["clarify"]
     assert card["question"]["text"] == entries_review.NO_PERSONAL_Q and card["block"]["word"] == "Not sure"
-    assert "Approve" not in labels(card) and filled(card) == []
+    assert "Approve" not in labels(card) and filled(card) == ["Set up Personal…"]
     (card,) = view(note(mine), personal=True)["groups"]["ready"]
     assert card["block"]["word"] == "Personal" and filled(card) == ["Approve"]
 

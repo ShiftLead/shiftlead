@@ -1,0 +1,480 @@
+"""The Personal repo (design §4.9f *The Personal repo*, TD-3640): the setting and its refusals, **Make one for me**,
+the writer that files into a bare origin, its retries and its take, and the large files kept on the home."""
+
+from __future__ import annotations
+
+import random
+import shutil
+import stat
+import subprocess
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from conftest import park_ticks
+
+from sessionorc import accounts, agent_common, hosts, intake, paths, personal
+from sessionorc import ledgerboard as lb
+from sessionorc import settings as settings_mod
+from sessionorc.client import AgentError, LocalClient
+from sessionorc.ledgerboard import ledger as lb_ledger
+
+
+def git(at: Path, *args: str) -> str:
+    cp = subprocess.run(["git", "-C", str(at), *args], capture_output=True, text=True, check=False)
+    assert cp.returncode == 0, cp.stderr
+    return cp.stdout
+
+
+@pytest.fixture(autouse=True)
+def _quiet(monkeypatch, tmp_path, request):
+    if "agent" not in request.fixturenames:  # a home of its own for each, as the agent tests have
+        monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    who = tmp_path / "gitconfig"
+    who.write_text("[user]\n\tname = Person\n\temail = person@example.com\n[init]\n\tdefaultBranch = main\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(who))
+
+
+def _make(tmp_path: Path, name: str = "personal") -> Path:
+    """**Make one for me** on this machine: the checkout, its origin `~/.shiftlead/personal.git`."""
+    return personal.make(str(tmp_path / name), "local")
+
+
+def _origin_file(rel: str) -> str:
+    return git(personal.bare_origin(), "show", f"main:{rel}")
+
+
+def _origin_names() -> list[str]:
+    return git(personal.bare_origin(), "ls-tree", "-r", "--name-only", "main").split()
+
+
+def _entry_names() -> list[str]:
+    return [n for n in _origin_names() if lb.ENTRY_FILE_RE.match(Path(n).name)]
+
+
+def _file(root: Path, words: str, take: str, title: str = "Buy milk", **kw) -> str:
+    return personal.file_part(root, take=take, title=title, priority="medium", words=words, **kw)
+
+
+def _second_home(tmp_path: Path, monkeypatch) -> Path:
+    """Another home's checkout of the same origin, its tree under a home of its own."""
+    other = tmp_path / "home-b" / "errands"
+    other.parent.mkdir()
+    subprocess.run(["git", "clone", "-q", str(personal.bare_origin()), str(other)], check=True)
+    return other
+
+
+def test_make_one_for_me_on_this_machine(tmp_path):
+    root = _make(tmp_path)
+    assert git(root, "remote", "get-url", "origin").strip() == str(personal.bare_origin())
+    readme = _origin_file("docs/ledger/README.md")
+    assert "Ledgerboard: 4" in readme and f"Prefix: {personal.PREFIX}" in readme
+    with pytest.raises(personal.Refused, match="there already"):
+        personal.make(str(root), "local")
+
+
+def test_make_one_for_me_on_github_asks_gh_for_a_private_repo(tmp_path, monkeypatch):
+    said = tmp_path / "gh.log"
+    bare = tmp_path / "hub.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
+    gh = tmp_path / "bin" / "gh"
+    gh.parent.mkdir()
+    gh.write_text(
+        f'#!/bin/sh\necho "$@" >> {said}\n[ "$1" = repo ] && git -C "$PWD" remote add origin {bare}\nexit 0\n'
+    )
+    gh.chmod(gh.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{gh.parent}:{__import__('os').environ['PATH']}")
+    root = personal.make(str(tmp_path / "mine"), "github")
+    assert "repo create mine --private" in said.read_text()
+    assert "Ledgerboard: 4" in git(bare, "show", "main:docs/ledger/README.md")
+    assert git(root, "rev-parse", "HEAD") == git(bare, "rev-parse", "main")
+
+
+def test_use_a_repo_i_have_refuses_in_the_designs_words(tmp_path, monkeypatch):
+    def repo(name: str, origin: bool = True) -> Path:
+        d = tmp_path / name
+        subprocess.run(["git", "init", "-q", "-b", "main", str(d)], check=True)
+        git(d, "commit", "-q", "--allow-empty", "-m", "start")
+        if origin:
+            bare = tmp_path / f"{name}.git"
+            subprocess.run(["git", "clone", "-q", "--bare", str(d), str(bare)], check=True)
+            git(d, "remote", "add", "origin", str(bare))
+        return d
+
+    none = lambda _root: ""  # noqa: E731
+    with pytest.raises(personal.Refused, match="not in a git checkout"):
+        personal.check(str(tmp_path), none)
+    with pytest.raises(personal.Refused, match="no origin"):
+        personal.check(str(repo("alone", origin=False)), none)
+    pinned = repo("pinned")
+    (pinned / "docs").mkdir()
+    (pinned / "docs" / "cadence.toml").write_text('[agent-cadence]\ncommit = "abc1234"\n')
+    with pytest.raises(personal.Refused, match="it takes its changes by pull request: pick a plain one"):
+        personal.check(str(pinned), none)
+    with pytest.raises(personal.Refused, match="the team grind services it"):
+        personal.check(str(repo("worked")), lambda _root: "grind")
+    monkeypatch.setattr(personal.gatesweep, "forge_visibility", lambda *_: "public")
+    with pytest.raises(personal.Refused, match="public"):
+        personal.check(str(repo("shown")), none)
+    monkeypatch.setattr(personal.gatesweep, "forge_visibility", lambda *_: "private")
+    plain = repo("plain")
+    assert personal.check(str(plain), none) == plain.resolve()
+    personal.ensure_ledger(plain)  # one with no ledger gets one in the home's first commit, on origin
+    assert "Ledgerboard: 4" in git(tmp_path / "plain.git", "show", "main:docs/ledger/README.md")
+    assert not (plain / "docs").exists()  # the person's checkout is never written
+
+
+def test_two_homes_filing_at_once_get_two_numbers(tmp_path, monkeypatch):
+    root = _make(tmp_path)
+    other = _second_home(tmp_path, monkeypatch)
+    first = _file(root, "one", "t1")
+    real = personal._land
+    raced: list[str] = []
+
+    def land(r, at, subject, add):  # the other home files between this one's plan and its push
+        if not raced:
+            raced.append("")
+            monkeypatch.setattr(personal, "_land", real)
+            monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home-b"))
+            raced[0] = _file(other, "two", "t2")
+            monkeypatch.setenv("SHIFTLEAD_HOME", home)
+        return real(r, at, subject, add)
+
+    home = str(paths.home())
+    monkeypatch.setattr(personal, "_land", land)
+    third = _file(root, "three", "t3")
+    assert len({first, raced[0], third}) == 3
+    assert len(_entry_names()) == 3
+
+
+def test_a_push_origin_took_and_nobody_heard_is_one_entry(tmp_path, monkeypatch):
+    root = _make(tmp_path)
+    other = _second_home(tmp_path, monkeypatch)
+    real = personal._land
+
+    def deaf(r, at, subject, add):
+        assert real(r, at, subject, add)
+        raise personal.Refused("origin could not be reached (the answer was lost)")
+
+    monkeypatch.setattr(personal, "_land", deaf)
+    with pytest.raises(personal.Refused):
+        _file(root, "buy milk", "take-1")
+    monkeypatch.setattr(personal, "_land", real)
+    home = str(paths.home())
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home-b"))
+    between = _file(other, "bread", "take-2")  # another home's entry in between
+    monkeypatch.setenv("SHIFTLEAD_HOME", home)
+    tid = personal.find(root, "take-1")
+    assert tid and tid != between
+    personal.close(root, tid, "done")  # and found archived meanwhile
+    assert _file(root, "buy milk", "take-1") == tid
+    assert len(_entry_names()) == 2
+
+
+def test_the_earlier_push_landing_between_the_look_and_the_next_push_is_one_entry(tmp_path, monkeypatch):
+    root = _make(tmp_path)
+    real = personal._land
+    held: list[str] = []
+
+    def late(r, at, subject, add):  # the first try's commit is kept back, and lands only during the second's push
+        if not held:
+            git(at.tree, "add", "-A", "--", *add)
+            git(at.tree, "commit", "-q", "-m", subject)
+            held.append(git(at.tree, "rev-parse", "HEAD").strip())
+            git(at.tree, "branch", "-f", "late", held[0])
+            git(at.tree, "reset", "-q", "--hard", "origin/main")
+            raise personal.Refused("timed out")
+        if len(held) == 1:
+            held.append("")
+            git(at.tree, "push", "-q", "origin", "late:main")
+        return real(r, at, subject, add)
+
+    monkeypatch.setattr(personal, "_land", late)
+    with pytest.raises(personal.Refused):
+        _file(root, "buy milk", "take-1")
+    assert _file(root, "buy milk", "take-1")
+    assert len(_entry_names()) == 1
+
+
+PASTED = [
+    "buy milk\n\n**Important:** before Friday",
+    "## TD-9: a pasted entry\n\n**Priority:** High\n**Status:** Open\n**Blocked by:** decision (paul)\n\n"
+    "**Log:**\n- 2026-01-01: something",
+    "look at this\n```\nan open fence",
+    "a comment <!-- opened and never closed",
+    "lines\r\nended\rby carriage returns\r## TD-3: x",
+    "prose <!-- one --> and `<!-- two -->`\n\n```\n<!-- three -->\n```",
+]
+
+
+def _why(entry: str) -> str:
+    return entry.split("**Why:**", 1)[1]
+
+
+@pytest.mark.parametrize("words", PASTED)
+def test_pasted_words_are_filed_at_the_first_try_as_one_entry(tmp_path, words):
+    root = _make(tmp_path)
+    tid = _file(root, words, "t", title="<!-- a title that opens a comment")
+    text = _origin_file(f"docs/ledger/{tid}.md")
+    assert len(lb.entries(text)) == 1
+    body = _why(text).replace("\u200b", "")
+    for line in words.splitlines():
+        assert line.strip() in body
+    personal.set_priority(root, tid, "high")
+    assert "**Priority:** High" in _origin_file(f"docs/ledger/{tid}.md")
+    personal.close(root, tid, "no longer wanted", dropped=True)
+    assert f"docs/ledger/archive/{tid}.md" in _origin_names()
+
+
+def test_thousands_of_random_mixes_are_one_entry_each(tmp_path):
+    """Planned in memory, as the writer plans them: ledgerboard takes every mix, as one entry."""
+    root = _make(tmp_path)
+    led = lb_ledger.Ledger.open(str(root / "docs" / "ledger"))
+    bits = [
+        "## ", "TD-9: ", "ME-001", "**Important:** ", "**Status:** Open", "```", "~~~", "<!--", "-->", "> ", "- ", "|",
+        "\n", "\n\n", "\r", "\r\n", "\x0c", "\u2028", "`", "# ", "---", "word ", "    ", "\t", "<", "=",
+    ]  # fmt: skip
+    rng = random.Random(3640)
+    for _ in range(3000):
+        words = "x " + "".join(rng.choice(bits) for _ in range(rng.randint(1, 14)))
+        plan = lb_ledger.plan_new(
+            led, "ME-001", personal.unread("t <!-- "), [("Priority", "Medium"), ("Type", "feature")],
+            [("Why", personal.quoted(words))], take="t",
+        )  # fmt: skip
+        (text,) = plan.changes.values()
+        assert len(lb.entries(text)) == 1, repr(words)
+
+
+def test_the_quote_is_drawn_as_typed_and_escapes_html():
+    from shiftlead.ui.render import render
+
+    words = "say <!-- hi --> and `<!-- code -->`\n\n```\n<!-- fenced -->\n```\n<b>bold</b>"
+    html = render(personal.quoted(words))
+    assert "<blockquote>" in html and "<b>bold</b>" not in html and "&lt;b&gt;bold" in html
+    assert html.replace("\u200b", "").count("&lt;!--") == 3
+    assert "&amp;lt;" not in html and "&gt; say" not in html
+
+
+# -- the intake -----------------------------------------------------------------------------------------
+
+
+async def _set(person, tmp_path: Path, agent) -> Path:
+    await park_ticks(agent)
+    got = await person.call("personal_set", make="local", folder=str(tmp_path / "errands"))
+    return Path(got["repo"])
+
+
+def _seed(nid: str, words: str, **part) -> str:
+    p = intake.new_part(nid, 1, words, state="ready", place=intake.PERSONAL, **part)
+    intake.write_note(
+        {"id": nid, "words": words, "at": datetime.now(UTC).isoformat(), "place": "", "priority": "medium",
+         "team": "", "draft": "", "files": [], "source": "page", "state": "sorted", "why": "", "parts": [p]}
+    )  # fmt: skip
+    return p["id"]
+
+
+async def _part(person, pid: str) -> dict:
+    return next(p for n in (await person.call("intake"))["notes"] for p in n["parts"] if p["id"] == pid)
+
+
+async def test_with_none_set_a_personal_part_is_refused_and_ready_once_one_is(agent, tmp_path):
+    pid = _seed("n-00000001", "buy milk")
+    async with LocalClient() as me:
+        assert (await me.call("intake"))["personal"] is False
+        with pytest.raises(AgentError, match="No project fits this"):
+            await me.call("intake_act", part=pid, act="approve")
+        (got,) = (await me.call("intake_approve", parts=[pid]))["results"]
+        assert not got["sent"]
+        with pytest.raises(AgentError, match="no Personal repo"):
+            await me.call("intake_add", words="x", place="personal")
+        root = await _set(me, tmp_path, agent)
+        assert str(root) in hosts.local_host().repos()
+        assert (await me.call("intake"))["personal"] is True
+        assert root.name not in (await me.call("intake"))["repos"]
+        got = await me.call("intake_act", part=pid, act="approve")
+        assert got["state"] == "filed" and got["sent"] and got["entry"] == "ME-001"
+        assert "> buy milk" in _origin_file("docs/ledger/ME-001.md")
+        assert (await _part(me, pid))["entry"] == "ME-001"
+        # the writer never writes the person's checkout, dirty or clean; the pull brings it up
+        (root / "scratch.txt").write_text("mine")
+        assert not (root / "docs" / "ledger" / "ME-001.md").exists()
+        git(root, "pull", "-q", "--ff-only")
+        assert (root / "docs" / "ledger" / "ME-001.md").exists()
+        await me.call("personal_set", clear=True)
+        assert (await me.call("intake"))["personal"] is False
+        assert (root / "docs" / "ledger" / "ME-001.md").exists()  # Clear deletes nothing
+
+
+async def test_a_note_that_named_personal_is_filed_with_no_approval(agent, tmp_path):
+    async with LocalClient() as me:
+        await _set(me, tmp_path, agent)
+        nid = (await me.call("intake_add", words="buy a lamp", place="personal"))["id"]
+        note = intake.read_note(nid)
+        assert intake.apply_answer(note, [intake.new_part(nid, 1, "buy a lamp", state="ready", place=intake.PERSONAL)])
+        intake.write_note(note)
+        await agent._personal_pass(datetime.now(UTC))
+        await agent._personal_wait(f"{nid}.1")
+        assert (await _part(me, f"{nid}.1"))["state"] == "filed"
+
+
+@pytest.mark.parametrize("dead", ["refused", "network"])
+async def test_a_push_that_does_not_land_keeps_the_part_and_files_it_once_later(agent, tmp_path, dead):
+    pid = _seed("n-00000002", "buy milk")
+    async with LocalClient() as me:
+        await _set(me, tmp_path, agent)
+        bare = personal.bare_origin()
+        if dead == "refused":
+            hook = bare / "hooks" / "pre-receive"
+            hook.write_text("#!/bin/sh\necho 'no thanks' >&2\nexit 1\n")
+            hook.chmod(0o755)
+        else:
+            away = bare.with_name("away.git")
+            bare.rename(away)
+        got = await me.call("intake_act", part=pid, act="approve")
+        assert got["state"] == "failed" and got["why"]
+        part = await _part(me, pid)
+        assert part["tries"] == 1 and not part["refused"]
+        now = datetime.now(UTC)
+        await agent._personal_pass(now)  # not due yet
+        assert (await _part(me, pid))["tries"] == 1
+        await agent._personal_pass(now + timedelta(minutes=2))
+        await agent._personal_wait(pid)
+        assert (await _part(me, pid))["tries"] == 2
+        if dead == "refused":
+            # a push was sent: Drop it looks first, finds nothing, and drops
+            (bare / "hooks" / "pre-receive").unlink()
+        else:
+            away.rename(bare)
+        got = await me.call("intake_act", part=pid, act="try_again")
+        assert got["state"] == "filed"
+        assert len(_entry_names()) == 1
+
+
+@pytest.mark.parametrize("act", ["drop", "fix"])
+async def test_drop_and_fix_are_refused_where_it_is_found_or_cannot_be_looked_for(agent, tmp_path, monkeypatch, act):
+    pid = _seed("n-00000003", "buy milk")
+    real = personal._land
+
+    def deaf(r, at, subject, add):
+        assert real(r, at, subject, add)
+        raise personal.Refused("the answer was lost")
+
+    async with LocalClient() as me:
+        await _set(me, tmp_path, agent)
+        monkeypatch.setattr(personal, "_land", deaf)
+        assert (await me.call("intake_act", part=pid, act="approve"))["state"] == "failed"
+        monkeypatch.setattr(personal, "_land", real)
+        bare = personal.bare_origin()
+        away = bare.with_name("away.git")
+        bare.rename(away)
+        more = {"place": "personal"} if act == "fix" else {}
+        with pytest.raises(AgentError, match="cannot be reached to look"):
+            await me.call("intake_act", part=pid, act=act, **more)
+        away.rename(bare)
+        with pytest.raises(AgentError, match="filed in Personal after all"):
+            await me.call("intake_act", part=pid, act=act, **more)
+        part = await _part(me, pid)
+        assert part["state"] == "filed" and part["entry"] == "ME-001"
+
+
+async def test_drop_acts_at_once_where_nothing_was_pushed(agent, tmp_path):
+    pid = _seed("n-00000004", "buy milk")
+    async with LocalClient() as me:
+        await _set(me, tmp_path, agent)
+        bare = personal.bare_origin()
+        bare.rename(bare.with_name("away.git"))
+        assert (await me.call("intake_act", part=pid, act="approve"))["state"] == "failed"
+        assert (await me.call("intake_act", part=pid, act="drop"))["state"] == "dropped"
+
+
+async def test_an_entry_ledgerboard_refuses_is_not_tried_by_the_clock(agent, tmp_path, monkeypatch):
+    pid = _seed("n-00000005", "buy milk")
+
+    def refuse(*a, **k):
+        raise lb.Refused("no")
+
+    async with LocalClient() as me:
+        await _set(me, tmp_path, agent)
+        monkeypatch.setattr(personal.lb_ledger, "plan_new", refuse)
+        assert (await me.call("intake_act", part=pid, act="approve"))["state"] == "failed"
+        part = await _part(me, pid)
+        assert part["refused"] and not part["next_try"]
+        await agent._personal_pass(datetime.now(UTC) + timedelta(days=2))
+        assert (await _part(me, pid))["tries"] == 1
+
+
+async def test_a_home_stopped_after_the_push_ends_with_one_entry(agent, tmp_path):
+    pid = _seed("n-00000006", "buy milk", take="t-6", pushed=True)
+    async with LocalClient() as me:
+        root = await _set(me, tmp_path, agent)
+        _file(root, "buy milk", "t-6")
+        note = intake.read_note("n-00000006")
+        note["parts"][0]["state"] = "sending"  # left so by the home that stopped
+        intake.write_note(note)
+        await agent._intake_resume()
+        await agent._personal_pass(datetime.now(UTC))
+        await agent._personal_wait(pid)
+        part = await _part(me, pid)
+        assert part["state"] == "filed" and part["entry"] == "ME-001" and len(_entry_names()) == 1
+
+
+async def test_a_large_file_stays_on_the_home_and_is_kept_while_the_entry_is_open(agent, tmp_path, monkeypatch):
+    monkeypatch.setattr(personal, "FILE_MAX", 100)
+    draft = paths.attachments_dir() / "draft-0000000a"
+    draft.mkdir(parents=True)
+    (draft / "small.txt").write_text("small")
+    (draft / "big.bin").write_bytes(b"x" * 500)
+    words = f"see {intake.mark('small.txt')} and {intake.mark('big.bin')}"
+    pid = _seed("n-00000007", words)
+    note = intake.read_note("n-00000007")
+    note["draft"] = draft.name
+    intake.write_note(note)
+    async with LocalClient() as me:
+        root = await _set(me, tmp_path, agent)
+        assert (await me.call("intake_act", part=pid, act="approve"))["state"] == "filed"
+        text = _origin_file("docs/ledger/ME-001.md")
+        part = await _part(me, pid)
+        kept = paths.attachments_dir() / part["big"] / "big.bin"
+        assert "[small.txt](files/ME-001/small.txt)" in text and str(kept) in text
+        assert "docs/ledger/files/ME-001/small.txt" in _origin_names()
+        assert "docs/ledger/files/ME-001/big.bin" not in _origin_names()
+        claim = agent_common.read_draft_claim(kept.parent)
+        assert claim["entries"] == ["ME-001"] and claim["repo"] == root.name
+        # a home stopped between the push and the claim claims at its next start
+        agent_common.write_draft_claim(kept.parent, {"by": claim["by"], "at": claim["at"]})
+        await agent._intake_resume()
+        assert agent_common.read_draft_claim(kept.parent)["entries"] == ["ME-001"]
+        from sessionorc.agent_tick import _prune_drafts
+
+        git(root, "pull", "-q", "--ff-only")
+        shutil.rmtree(draft)
+        intake.delete_note("n-00000007")
+        later = datetime.now(UTC) + timedelta(days=40)
+        _prune_drafts(later, 14, set())
+        assert kept.is_file()
+        personal.close(root, "ME-001", "done")
+        git(root, "pull", "-q", "--ff-only")
+        _prune_drafts(later, 14, set())
+        assert kept.is_file()
+        _prune_drafts(later + timedelta(days=15), 14, set())
+        assert not kept.exists()
+
+
+async def test_the_accounts_call_it_personal_with_its_titles(agent, tmp_path):
+    async with LocalClient() as me:
+        root = await _set(me, tmp_path, agent)
+    readings = {str(root): {"ledger": {"entries": [{"id": "ME-001", "title": "Buy milk"}]}}}
+    got = accounts.repo_accounts([str(root)], readings, settings_mod.load())
+    assert [(a["repo"], a["entries"]) for a in got] == [("Personal", [{"id": "ME-001", "title": "Buy milk"}])]
+
+
+async def test_no_team_is_made_on_it_and_a_rank_move_opens_no_pull_request(agent, tmp_path, monkeypatch):
+    async with LocalClient() as me:
+        root = await _set(me, tmp_path, agent)
+        settings_mod.save({**settings_mod.load(), "cut_over": "2026-12-01"})
+        with pytest.raises(AgentError, match="no team works it"):
+            await me.call("team_new", name="errands", repo=root.name, flow="build")
+    _file(root, "one", "a")
+
+    got = personal.land_rank(root, "docs/ledger/rank.yml", {"ME-001": "m"}, "queue: rank ME-001 (shiftlead)")
+    assert got and "ME-001" in _origin_file("docs/ledger/rank.yml")

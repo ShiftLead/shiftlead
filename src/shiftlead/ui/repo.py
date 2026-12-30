@@ -235,6 +235,8 @@ def missing_seams(r: Mapping[str, Any]) -> dict[str, Any]:
     `(text, code)` parts, a back-quoted cure drawn as code. Both empty when the repo is served and nothing
     warns, or the seams are not read yet."""
     seams = r.get("seams") if isinstance(r.get("seams"), dict) else None
+    if r.get("personal"):  # the Personal repo asks for no seam: it takes no pin, pull request or board (§4.9f)
+        seams = None
     return {
         "lines": [_parts(w) for w in doctor.missing_seams(seams, r.get("root") or "<checkout>")],
         "unserved": [_parts(w) for w in doctor.lacks(seams, r.get("root") or "")],

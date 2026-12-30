@@ -2288,6 +2288,7 @@ WAITS = frozenset(
                 "max_age",
                 "teams",
                 "repos",
+                "personal",
                 "you",
                 "notify",
                 "notify_test",
@@ -8167,6 +8168,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 read("repos", omit=[*REPOS_OMIT_PAGE, "completed"]),  # numbers alone (TD-746)
                 read("gate"),  # the usage chip's lines, handed to it below
                 read("tools"),  # a switched home's accounts, whose reserves are the Tools page's (TD-1975)
+                read("personal_read"),  # the *Personal repo* card (§4.9f, TD-3640), the home's alone
             ),
             asyncio.to_thread(settings_files),
         )
@@ -8257,6 +8259,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     None if node else (info or {}).get("prefs"),
                 ),
                 "you": term,
+                # not drawn on a node, or where the read was refused (an older home knows no such call)
+                "personal": None if node or isinstance(first[7], HTTPException) else first[7],
                 # **Telegram** (§4.5a **You**, §4.10; TD-319 slice 3): the last send is the home's alone
                 "telegram": setmod.telegram(
                     got.get("notify"), None if node else (info or {}).get("notify"), reach=got.get("reach")
@@ -8585,6 +8589,18 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if keys == ["sync"]:
             return answer(await call("set_settings", repos={repo: {"sync": {"auto": sync}}}))
         return answer(await call("set_settings", repos={repo: {"promote": {"auto": auto}}}))
+
+    @app.post("/api/settings/personal")
+    async def settings_personal(request: Request):
+        """§4.5a *Settings page: You, Personal repo* (§4.9f *The Personal repo*, TD-3640): `{repo}` (**Use a repo I
+        have**), `{make, folder?}` (**Make one for me**) or `{clear: true}`, to `personal_set`, an operation where
+        the page names one; a refusal is said in place in the RPC's words."""
+        body = await body_of(request)
+        keys = ("repo", "make", "folder", "clear")
+        if not isinstance(body, dict) or not set(body) <= {*keys, "op", "wait", "was"}:
+            raise HTTPException(400, "personal: send {repo}, {make, folder} or {clear: true}")
+        got = await call("personal_set", **{k: body[k] for k in keys if k in body}, **_press_args(body))
+        return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
 
     @app.post("/api/settings/you")
     async def settings_you(request: Request):

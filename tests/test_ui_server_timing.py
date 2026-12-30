@@ -170,8 +170,16 @@ def test_settings_reads_each_rpc_once_all_at_once_and_times_its_files(tmp_path, 
     # each once (an empty fleet is the one read the usage chip makes again: no session to name an account)
     # and `whoami` before the route, as before every page (§4.8a, TD-2456)
     assert calls[0] == "whoami"
-    assert sorted(m for m in calls[1:] if m != "list") == ["gate", "host", "repos", "settings", "tools", "usage"]
-    assert live["most"] == 7  # the seven the route makes, all in flight at once
+    assert sorted(m for m in calls[1:] if m != "list") == [
+        "gate",
+        "host",
+        "personal_read",
+        "repos",
+        "settings",
+        "tools",
+        "usage",
+    ]
+    assert live["most"] == 8  # the eight the route makes, all in flight at once
     steps = _steps(r.headers["server-timing"])
     assert "files" in steps and "flows" in steps
 

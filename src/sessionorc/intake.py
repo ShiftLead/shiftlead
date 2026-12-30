@@ -114,9 +114,13 @@ def to_marks(words: str, folder: Path, names: Iterable[str]) -> tuple[str, list[
     for name in sorted(names, key=len, reverse=True):  # `shot.png.bak` before `shot.png`
         # whatever follows it: a path left as typed would hand over the note's folder, with every part's files
         if (path := str(folder / name)) in words:
-            words = words.replace(path, f"{_OPEN}{name}{_CLOSE}")
+            words = words.replace(path, mark(name))
             marked.append(name)
     return words, sorted(marked)
+
+
+def mark(name: str) -> str:
+    return f"{_OPEN}{name}{_CLOSE}"
 
 
 def to_paths(text: str, folder: Path) -> str:
@@ -180,7 +184,8 @@ def new_part(
         "state": state,
         "why": "",
     }
-    if unknown := set(more) - set(part) - {"still_open"}:
+    # a Personal part's: its take, the mark that a push was sent, the entry it became, a large file's folder
+    if unknown := set(more) - set(part) - {"still_open", "take", "pushed", "entry", "big"}:
         raise ValueError(f"not a part's field: {', '.join(sorted(unknown))}")
     part.update(more)
     return part

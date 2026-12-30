@@ -10171,11 +10171,15 @@
         all.removeAttribute("data-asking");
         tag = "";
         press(b, "intake_approve", async (clock) => { await approveAll(clock, parts); all.textContent = ""; });
-      } else if (rv === "sort_again" || rv === "bring_back") {
+      } else if (rv === "setup-personal") location.href = "/settings#sec-you";
+      else if (rv === "sort_again" || rv === "bring_back" || rv === "try_again") {
         const part = b.dataset.part;
         tag = "";
         press(b, rv, async (clock) => {
-          await send(clock, "/api/intake/act", { part, act: rv }, `intake:${part}`);
+          const res = await send(clock, "/api/intake/act", { part, act: rv }, `intake:${part}`);
+          // a **Try again** that filed it leaves its line, as **Approve** does; anything else is a card again
+          const said = rv === "try_again" && AO.reviewSaid(res);
+          if (said) { done(part, said); return; }
           const line = root.querySelector(`[data-done="${CSS.escape(`intake:${part}`)}"]`);
           if (line) line.remove();
         });
@@ -16118,6 +16122,37 @@
         $$(".setweight", wrows).at(-1).querySelector("input").focus(); settle(wf);
       });
       wf.addEventListener("click", (e) => { const x = e.target.closest(".setwx"); if (x) { x.closest(".setweight").remove(); settle(wf); } });
+    }
+    // **Personal repo** (§4.5a *Settings page: You*, §4.9f; TD-3640): each button an operation, its refusal in place
+    const pers = $("#setpersonal", page);
+    if (pers) {
+      const told = $(".setpersaid", pers);
+      const personal = async (b, body) => {
+        b.disabled = true; told.textContent = "working…"; told.classList.remove("warn");
+        try {
+          await AO.timePress("settings_personal", async (clock) => {
+            const r = await clock.fetch("/api/settings/personal", { method: "POST", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ ...body, op: AO.mintKey(), wait: AO.OP_WAIT }) });
+            if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) { /* the status says it */ } throw new Error(t); }
+            const res = await r.json();
+            if (res && res.state === "running" && res.op) await AO.opWait(res.op, res.started, "personal");
+          });
+          const at = await AO.drawAgain(pers, null);  // the card as it now reads (§4.5 *Responsiveness*, rule 3)
+          if (!at) told.textContent = "saved · reload to see it drawn";
+        } catch (err) { told.textContent = err.message || String(err); told.classList.add("warn"); b.disabled = false; }
+      };
+      $(".setpersuse", pers).addEventListener("submit", (e) => {
+        e.preventDefault();
+        const repo = e.target.elements.repo.value.trim();
+        if (repo) personal($("button", e.target), { repo });
+      });
+      $(".setpersmake", pers).addEventListener("submit", (e) => {
+        e.preventDefault();
+        const f = e.target.elements;
+        personal($("button", e.target), { make: f.make.value, folder: f.folder.value.trim() });
+      });
+      const clear = $(".setpersclear", pers);
+      if (clear) clear.addEventListener("click", () => personal(clear, { clear: true }));
     }
     $$("form.setcard", page).forEach((f) => {
       f.dataset.drawn = state(f); settle(f);

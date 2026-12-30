@@ -1922,6 +1922,10 @@ class TickMixin:
             return
         records = [*self.sessions.values(), *(r for recs in self.remote.values() for r in recs.values())]
         try:
+            await self._personal_pass(now)  # parts not filed yet, and notes that named Personal (§4.9f, TD-3640)
+        except Exception:  # noqa: BLE001 — a note that cannot be read never costs the seats theirs
+            log.exception("the Personal pass failed")
+        try:
             await self._join_orders()  # a design's answer routed against the records as they are now (TD-1705)
         except Exception:  # noqa: BLE001 — the join's surprise is a log line; the rules run on the stored orders
             log.exception("joining the work orders failed")
@@ -7148,6 +7152,8 @@ class TickMixin:
         # the person's line over the repo's own, read now, so a press shows at once (§4.9f *The accounts*, TD-3634)
         own = accounts.person_about(settings_mod.load(), str(v.get("name") or ""))
         v = {**v, "about": own or str(v.get("about_repo") or ""), "about_own": own}
+        if self._is_personal(root):  # type: ignore[attr-defined]  # it is asked for no seam (§4.9f, TD-3640)
+            v["personal"] = True
         if notices := (self.__dict__.get("_notices") or {}).get(root):
             v["notices"] = [dict(x) for x in notices]  # derived, never stored (§4.4b)
         marks = {

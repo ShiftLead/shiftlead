@@ -408,6 +408,7 @@ details.fold.snoozedbox > summary .meta { color: var(--muted); }
 .body.md code { font-family: "JetBrains Mono", monospace; font-size: .92em; background: var(--line2); border-radius: 3px; padding: 0 3px; }
 .body.md pre { white-space: pre-wrap; background: var(--line2); border-radius: 3px; padding: 6px 8px; }
 .body.md pre code { background: none; padding: 0; }
+.body.md blockquote, .md blockquote { margin: 6px 0; padding: 0 0 0 10px; border-left: 3px solid var(--line); }
 .body.md .lhost { color: var(--muted); font-size: .85em; }
 /* a reference the renderer reads (design §4.10 *A reference is drawn as a link*, TD-2428): the body's link colour,
    a dotted underline, no chrome, in the body's font wherever it stands */
@@ -1391,6 +1392,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .setpage .setpullcol { display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; align-items: baseline; min-width: 0; }  /* the pull row's note and its reading, one column (TD-296 #17) */
 .setpage .setage { grid-column: 3; margin-top: -8px; }  /* the reading's age under its line (TD-233) */
 .setpage .setpicks { display: flex; flex-direction: column; gap: 4px; } .setpage .setpicks label { white-space: nowrap; max-width: 100%; } .setpage .setpicks label .note { white-space: normal; }
+.setpage .setpersnow { min-width: 0; overflow-wrap: anywhere; }  /* a long path wraps, never widens the page */
 .setpage .setlabel { font-size: var(--t-body); font-weight: 500; color: var(--fg); padding-top: 2px; }
 .setpage .setin { width: auto; max-width: 100%; }  /* as wide as its content, never the column (§4.5 screen 16) */
 .setpage .setrow.setschedule { grid-template-columns: 160px auto minmax(0, 1fr); } .setpage .setschedule .setpicks { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 16px; } .setpage .setschedule .setin { width: auto; display: inline-block; } /* **schedule**: switch, profile and window in a line, as the mockup (TD-1346) */
@@ -2318,7 +2320,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .setpage .setcard[data-section="teams"] > .note:has(> a) { margin-block: 3px; }  /* *its team page*: clear of **Open file** over it and the **flow** pick under it (TD-3400) */
   .setarea .page .sechead .imark { margin-block: 0; }  /* centred on its head's name, which has the room */
   .setarea .page .imark::after { content: ""; position: absolute; inset: -13px; }
-  .setpage .setboard .setpicks label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35em; min-height: 40px; }  /* a radio's press is its label's */
+  .setpage :is(.setboard, .setperscopy) .setpicks label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35em; min-height: 40px; }  /* a radio's press is its label's */
 }
 
 /* ---- design §4.5 screen 16 *A team and the built-in seats* (TD-2894, built by TD-2902) ----

@@ -1170,6 +1170,9 @@ class SettingsMixin:
                 raise RpcError(str(e)) from None
 
         write(copy.deepcopy(settings_mod.load()))  # its refusals first, on a copy nothing saves
+        mine = settings_mod.personal(settings_mod.load())
+        if mine and Path(str(repo or "")).name == Path(mine).name:
+            raise RpcError("that is your Personal repo: no team works it (design §4.9f *The Personal repo*)")
         if where != here and where not in (getattr(self, "links", None) or {}):
             raise RpcError(f"{where} is neither this home nor a linked node")
         why = await asyncio.to_thread(

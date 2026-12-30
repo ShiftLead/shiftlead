@@ -60,12 +60,14 @@ class IntakeMixin:
     # -- what a repo is ---------------------------------------------------------------------------
 
     def _intake_repos(self) -> dict[str, str]:
-        """The repos the home reads, name → main checkout, in the registry's order."""
-        return {Path(r).name: r for r in hosts.local_host().repos()}
+        """The repos the home reads, name → main checkout, in the registry's order; Personal's is none of them, since
+        it is a place of its own, called Personal."""
+        mine = self._personal_root()  # type: ignore[attr-defined]
+        return {Path(r).name: r for r in hosts.local_host().repos() if mine is None or Path(r).expanduser() != mine}
 
     def _personal_set(self) -> bool:
-        """Whether a Personal repo is set. The setting is TD-3640's, so there is none yet (§4.9f *With none set*)."""
-        return False
+        """Whether a Personal repo is set, read each time (§4.9f *With none set*)."""
+        return bool(settings_mod.personal(settings_mod.load()))
 
     def _no_techlead(self, repo: str) -> str:
         """The line a part for a repo with no techlead is refused with (*A place with no techlead*)."""
@@ -79,6 +81,10 @@ class IntakeMixin:
 
     def _can_hand(self, place: str) -> bool:
         return place not in ("", intake.PERSONAL) and self._has_techlead(place)  # type: ignore[attr-defined]
+
+    def _sendable(self, place: str) -> bool:
+        """Whether a part for `place` can leave the intake: a repo's techlead, or Personal where one is set."""
+        return self._personal_set() if place == intake.PERSONAL else self._can_hand(place)
 
     def _place(self, raw: Any) -> str:
         """A place a person picked: a repo the home reads, or `personal`; refused otherwise."""
@@ -161,7 +167,8 @@ class IntakeMixin:
             self._op_start("intake_add", f"intake:{nid}")  # type: ignore[attr-defined]
             await self._intake_save(note)
             await self._intake_claim(note)
-            # a repo with no techlead takes nothing: its one part waits, to be given to a session
+            # a repo with no techlead takes nothing: its one part waits, to be given to a session; a note that named
+            # Personal is filed once the sorting has split it
             if self._can_hand(where):
                 await self._intake_send(note, note["parts"][0])
             return self._intake_added(note)
@@ -288,10 +295,22 @@ class IntakeMixin:
         agent_common.person_only(caller, "act on an entry", SECTION, self._graph())  # type: ignore[attr-defined]
         if act not in ACTS:
             raise RpcError(f"an act is one of {', '.join(ACTS)}, not {act!r} (design {SECTION})")
+        if act in ("fix", "drop"):
+            await self._personal_look(part)  # type: ignore[attr-defined]  # outside the lock: it asks origin
         async with self._intake_lock():
             note, p = await self._intake_read(part)
             self._op_start("intake_act", f"intake:{p['id']}")  # type: ignore[attr-defined]
-            return await self._intake_act(note, p, act, choice, pick, words, place, owner, priority)
+            got = await self._intake_act(note, p, act, choice, pick, words, place, owner, priority)
+        return await self._intake_landed(got)
+
+    async def _intake_landed(self, got: dict[str, Any]) -> dict[str, Any]:
+        """A press's answer once the filing it started, where it did, has ended."""
+        pid = str(got.get("part") or "")
+        if got.get("state") != "sending" or not pid:
+            return got
+        await self._personal_wait(pid)  # type: ignore[attr-defined]
+        _, p = await self._intake_read(pid)
+        return {**got, **self._intake_said(p)}
 
     async def _intake_act(
         self,
@@ -328,8 +347,9 @@ class IntakeMixin:
         if act == "try_again":
             if p["state"] != "failed":
                 raise RpcError("only a part that could not be filed is tried again")
-            p["state"], p["why"] = "ready", ""
-            await self._intake_save(note)
+            if not self._sendable(p["place"]):
+                raise RpcError(NO_PERSONAL)
+            await self._intake_send(note, p)
             return self._intake_said(p)
         if p["state"] in intake.DONE or p["state"] == "sending":
             raise RpcError(f"this one is {'being sent' if p['state'] == 'sending' else p['state']}: nothing to do")
@@ -374,14 +394,14 @@ class IntakeMixin:
             raise RpcError(f"this one is {p['state']}: there is nothing to approve")
         if not p["place"]:
             raise RpcError("it has no place yet: Fix it names one (design §4.9f)")
-        if p["place"] == intake.PERSONAL:
-            raise RpcError(NO_PERSONAL)
-        if not self._can_hand(p["place"]):
-            raise RpcError(self._no_techlead(p["place"]))
+        if not self._sendable(p["place"]):
+            raise RpcError(NO_PERSONAL if p["place"] == intake.PERSONAL else self._no_techlead(p["place"]))
 
     def _intake_said(self, p: dict[str, Any]) -> dict[str, Any]:
-        got = {"part": p["id"], "state": p["state"], "sent": p["state"] == "sent", "why": p.get("why", "")}
+        got = {"part": p["id"], "state": p["state"], "sent": p["state"] in ("sent", "filed"), "why": p.get("why", "")}
         got["place"] = p["place"]
+        if p.get("entry"):
+            got["entry"] = p["entry"]
         if p.get("ask"):
             got["ask"] = p["ask"]
         return got
@@ -428,7 +448,7 @@ class IntakeMixin:
             p["question"], p["answers"], p["seen"] = "", [], ""
             p["state"], p["why"] = "ready", ""
         await self._intake_save(note)
-        if self._can_hand(p["place"]):
+        if self._sendable(p["place"]):
             await self._intake_send(note, p)
         return self._intake_said(p)
 
@@ -447,7 +467,7 @@ class IntakeMixin:
                 self._approvable(p)  # *No, send it* is the approval, the part saved as it now stands
                 await self._intake_send(note, p)
                 return self._intake_said(p)
-            elif choice == "new" and (p["question"] or not self._can_hand(p["place"])):
+            elif choice == "new" and (p["question"] or not self._sendable(p["place"])):
                 p["seen"] = ""
                 p["state"] = intake.waits_on_person(p)
             else:
@@ -473,14 +493,14 @@ class IntakeMixin:
         if kind == "place":
             p["place"], p["maybe"] = self._place(got.get("place")), ""
         elif kind == "as_is":
-            if not p["place"] or not self._can_hand(p["place"]):
+            if not p["place"] or not self._sendable(p["place"]):
                 raise RpcError("there is no place that would take it as it is: answer where it goes, or Fix it")
             p["still_open"] = p["question"]
         else:
             raise RpcError("that answer takes your words: say it in the box")
         p["question"], p["answers"], p["state"], p["why"] = "", [], "ready", ""
         await self._intake_save(note)
-        if self._can_hand(p["place"]):
+        if self._sendable(p["place"]):
             await self._intake_send(note, p)
         return self._intake_said(p)
 
@@ -499,7 +519,7 @@ class IntakeMixin:
                     results.append(await self._intake_act(note, p, "approve", "", None, "", "", "", ""))
                 except RpcError as e:
                     results.append({"part": pid, "sent": False, "why": str(e)})
-        return {"results": results}
+        return {"results": [await self._intake_landed(r) for r in results]}
 
     # -- sent back ---------------------------------------------------------------------------------
 
@@ -605,7 +625,10 @@ class IntakeMixin:
 
     async def _intake_send(self, note: dict[str, Any], p: dict[str, Any]) -> None:
         """One part handed to its repo's techlead: written `sending` first, then `sent` with the ask's id, or put back
-        in the state it had with the refusal as its why."""
+        in the state it had with the refusal as its why. A Personal part is filed instead, by a task of its own."""
+        if p["place"] == intake.PERSONAL:
+            await self._personal_start(note, p)  # type: ignore[attr-defined]
+            return
         was = p["state"] if p["state"] != "sending" else p.get("was", "ready")
         p["was"], p["state"], p["why"] = was, "sending", ""
         await self._intake_save(note)
@@ -726,6 +749,8 @@ class IntakeMixin:
             for note in (await asyncio.to_thread(intake.read_notes))[0]:
                 await self._intake_claim(note)
                 for p in note["parts"]:
+                    if await self._personal_resume(note, p):  # type: ignore[attr-defined]
+                        continue
                     if p["state"] == "sending":
                         try:
                             await self._intake_send(note, p)

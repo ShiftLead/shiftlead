@@ -200,8 +200,12 @@ def repo_accounts(
     if doc is None:
         doc = settings_mod.load()
     teams = service_teams(doc, defined)
+    mine = settings_mod.personal(dict(doc))
+    mine = str(Path(mine).expanduser()) if mine else ""
     out: list[dict[str, Any]] = []
     for root in roots:
+        if mine and str(Path(root).expanduser()) == mine:
+            continue  # it is called Personal, below, whatever its folder is called
         name = Path(root).name
         reading = readings.get(root) or {}
         entries = _entries(reading)
@@ -215,6 +219,16 @@ def repo_accounts(
                 "more": max(len(entries) - TITLES_MAX, 0),
             }
         )
-    # Personal, set or not (§4.9f *The accounts*). Its repo, and so its entries, come with TD-3640.
-    out.append({"repo": PERSONAL, "root": "", "about": PERSONAL_ABOUT, "teams": [], "entries": [], "more": 0})
+    # Personal, set or not (§4.9f *The accounts*), with its entries' titles where one is
+    entries = _entries(next((v for r, v in readings.items() if mine and str(Path(r).expanduser()) == mine), {}))
+    out.append(
+        {
+            "repo": PERSONAL,
+            "root": mine,
+            "about": PERSONAL_ABOUT,
+            "teams": [],
+            "entries": entries[:TITLES_MAX],
+            "more": max(len(entries) - TITLES_MAX, 0),
+        }
+    )
     return out

@@ -203,8 +203,11 @@ def _part(
         r["notes"].append({"text": line, "href": "", "bad": False})
     fix_place = {"place": "" if no_personal else place, "whose": p.get("whose") or "team", "words": "", "full": True}
     why = str(p.get("why") or "")
-    if why and state != "rereading":  # on a part being read again it is why it still waits, below
-        text = why if why.startswith("Your change could not be read") else f"Not handed over: {why}"
+    unfiled = state == "failed" and not no_personal  # a Personal entry whose push has not landed (§4.9f)
+    if why and state != "rereading" and not (state == "failed" and no_personal):
+        # on a part being read again it is why it still waits, below
+        lead = "Not filed yet" if unfiled else "Not handed over"
+        text = why if why.startswith("Your change could not be read") else f"{lead}: {why}"
         r["notes"].append({"text": _sentence(text), "href": "", "bad": True})
         if text == why and p.get("added"):
             fix_place["words"] = p["added"][-1]  # **Fix it** opens with what the person had written
@@ -233,7 +236,10 @@ def _part(
         r["controls"] = rest
     elif no_personal:
         r["question"] = {"text": NO_PERSONAL_Q, "href": "", "link": ""}
-        r["controls"] = rest
+        r["controls"] = [_control("Set up Personal…", "setup-personal", filled=True, held=False), *rest]
+    elif unfiled:  # ledgerboard's own refusal would be met again by the same words: Fix it is the way on
+        again = _control("Try again", "try_again", filled=not p.get("refused"), held=False)
+        r["controls"] = [again, _fix(filled=bool(p.get("refused"))), _drop(), _start()]
     elif no_techlead:
         r["controls"] = [_start(filled=True), _fix(), _drop()]
     elif place:

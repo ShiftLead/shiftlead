@@ -321,6 +321,7 @@ from sessionorc.agent_nodetools import NodeToolsMixin
 from sessionorc.agent_notify import NotifyMixin
 from sessionorc.agent_numbers import NumbersMixin
 from sessionorc.agent_panes import PaneEndMixin, pane_ends
+from sessionorc.agent_personal import PersonalMixin
 from sessionorc.agent_promote import PromoteMixin
 from sessionorc.agent_rank import RankMixin
 from sessionorc.agent_remote import RemoteMixin
@@ -706,6 +707,7 @@ class HostAgent(
     ServeMixin,
     TickMixin,
     IntakeMixin,
+    PersonalMixin,
     SorterMixin,
     PromoteMixin,
     SyncMixin,
