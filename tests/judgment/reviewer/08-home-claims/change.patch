@@ -129,8 +129,8 @@ index 0000000000000000000000000000000000000000..b58711941e2e64c551d82d6a09ce06f7
 +## §4.4c
 +
 +- 2026-12-27 (TD-3959): *A claim no team made* is built. A home's file lists its live sessions' claims and branches that no record of its own says, `statebranch.elsewhere` reads the others', and `ao progress claim` is granted by its push. Added to the design in the build: the file's shapes, the words for a refusal by a claim, that the step leaves a `--force` claim alone, that a renewal waits for no push, and that a branch stays listed while origin cannot be asked for its branches. A file with no team now reads as absent past twelve hours whatever it claims, as *The homes' files* already said.
-+- 2026-12-27 (TD-3959, review of #9): a session of another repo that claims `<repo>#TD-n` adds its claim to that repo's file and no branch; a session here that holds a pull request held on another home is still told of it, and it is no order while the other home holds it.
-+- 2026-12-28 (TD-3959, second review of #9): a claim made before the homes' step has seen a take-over writes nothing and stands untold, so the `taken` mark is left for the step; a pull request for an entry claimed on another home is held there too, so no order or job takes it.
++- 2026-12-27 (TD-3959, review of #8): a session of another repo that claims `<repo>#TD-n` adds its claim to that repo's file and no branch; a session here that holds a pull request held on another home is still told of it, and it is no order while the other home holds it.
++- 2026-12-28 (TD-3959, second review of #8): a claim made before the homes' step has seen a take-over writes nothing and stands untold, so the `taken` mark is left for the step; a pull request for an entry claimed on another home is held there too, so no order or job takes it.
 diff --git a/docs/ledger/TD-3866.md b/docs/ledger/TD-3866.md
 index 1eaab67dae274fdb5f027cc07cb35b525b151c92..852151733aab464bcc87e752872c9a6baae6aa19 100644
 --- a/docs/ledger/TD-3866.md
@@ -139,7 +139,7 @@ index 1eaab67dae274fdb5f027cc07cb35b525b151c92..852151733aab464bcc87e752872c9a6b
  - 2026-12-26: Failed once more in #7058's precheck (aa6bee796), with test_ui_reread_browser's first_decide timing out in the same run; both passed run alone on the same head.
  - 2026-12-26: failed once more in #7079's precheck (0b34386ff); the file's three tests passed run alone on the same head
  - 2026-12-26: Seen again 2026-12-26 in PR #7098's precheck on 25f2113 (1 failed, 17336 passed): the same test, the same two pairs around Recently completed.
-+- 2026-12-28: Failed once again in PR #9's precheck on aa3254f34 (1 failed, 17835 passed); that pull request changes nothing under src/shiftlead/ui/.
++- 2026-12-28: Failed once again in PR #8's precheck on aa3254f34 (1 failed, 17835 passed); that pull request changes nothing under src/shiftlead/ui/.
 diff --git a/docs/ledger/TD-3959.md b/docs/ledger/TD-3959.md
 deleted file mode 100644
 index 9bae2cc781f97d33085dd8b9428bab175fbf3133..0000000000000000000000000000000000000000
@@ -182,7 +182,7 @@ index 876ffd7f8bb312d918561f868912168a894c4d3a..9fee65fe9ebbdfc64b4f8eaa70545e1a
  **Done when:** The test waits on a condition it can name, and passes in a full run on a loaded machine.
 +
 +**Log:**
-+- 2026-12-28: #9's precheck of 220ac987 (2026-12-28, suite worker) also saw its neighbour test_an_add_whose_answer_is_lost_is_one_note_when_pressed_again fail once; it passed run alone
++- 2026-12-28: #8's precheck of 220ac987 (2026-12-28, suite worker) also saw its neighbour test_an_add_whose_answer_is_lost_is_one_note_when_pressed_again fail once; it passed run alone
 diff --git a/docs/ledger/TD-4457.md b/docs/ledger/TD-4457.md
 new file mode 100644
 index 0000000000000000000000000000000000000000..45a3e40d320a170d5dab1ed6dd5888ee028976e7
@@ -247,7 +247,7 @@ index 0000000000000000000000000000000000000000..24f9bdc8aa6b4f6d5a851dd9403677b4
 +**Status:** Open
 +**Id take:** dc3a1a33cba54be7818dd2bfbe1b3c18
 +
-+**Why:** `tests/test_queue_reader.py::test_each_pass_is_counted_as_queue_and_not_in_the_ticks_section` failed once in #9's precheck of 2c119a90 (1 of 18027): `assert 0.0056 < 0.0022`, and passed three times with its file run alone. It compares the busy time the tick's section and the queue's section took, a few milliseconds each, so a loaded machine can turn the order round. #9 does not touch the queue's pass.
++**Why:** `tests/test_queue_reader.py::test_each_pass_is_counted_as_queue_and_not_in_the_ticks_section` failed once in #8's precheck of 2c119a90 (1 of 18027): `assert 0.0056 < 0.0022`, and passed three times with its file run alone. It compares the busy time the tick's section and the queue's section took, a few milliseconds each, so a loaded machine can turn the order round. #8 does not touch the queue's pass.
 +
 +**Location:** tests/test_queue_reader.py
 +
@@ -276,7 +276,7 @@ index 0000000000000000000000000000000000000000..1e99b8c8a464cf8c0c1e6e53330023a4
 +
 +**Location:** src/sessionorc/agent.py, workorders.py; src/shiftlead/stagerecord.py, stage_work.py, stage_read.py, skill.md
 +
-+**Resolved:** 2026-12-28 (PR #9)
++**Resolved:** 2026-12-28 (PR #8)
 +
 +**Done when:** Tests with two scratch homes hold: an entry claimed on one offered by neither team of the other; two claims at one moment giving one grant, the other refused with the design's words; a red pull request on a branch a session of the other home stands on being no order; the same, on the home that does the shared work, for one that a stage's session of the other home opened in a first build whose record names no pull request, red for over an hour before `ao stage end`, its session working and then stopped at a usage limit, on a branch that names no entry, on one that names two, and for one of ledger files alone past its day, with no job offered and no stuck entry; for one a board answer's job session opened before the shared work moved here, its job not ended; and for one on a second branch, and an entry offered to nobody, that a stage's session claimed beside its own; a branch leaving the file once its record names it with its pull request, that pull request still no order here at any pass between; a stage's session whose record says all it holds making no write of the file; that pull request, and one whose entry is claimed there, having no stuck entry on this home while they count and a whole wait after, but read as today where a session here holds it too; a decided line claimed there given no job and no stuck entry; a claim and a branch counting for nothing past twelve hours; a claim released gone at the next pass; the refusal's words for a record and for a claim, and what `--force` does to each; a push that fails leaving the claim and its warning, and that claim ended with one note where the other home claimed the entry meanwhile; with no other home listed, the command making no push; a home with no team on the repo listing its claim and its session's branch at the next pass, so its red pull request is no order on the other home, and taking both off once they end; two homes with no team there, one claim on each, listing each other, and one entry claimed on both ended on the second to write; neither stopping the other home's teams or refusing their Start. The design's marks for this entry are taken off.
 +

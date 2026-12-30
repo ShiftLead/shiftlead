@@ -128,9 +128,11 @@ stopped. `pdm run judge reviewer --profile <login> --model <full id>` says what 
 The set holds 28 cases, seven escaped, seven caught, six planted and eight clean; a whole run is refused on any
 other count.
 
-**How each group was picked** (TD-4135). Pull request numbers here are the real ones; a case shows its model only its
-place in the set. Every defect and every clean diff was read by hand against the code at the head, and no model was run
-on a case.
+**How each group was picked** (TD-4135). Pull request numbers here are the real ones; a case's files and its prompt give
+its model only its place in the set. The pinned trees of `04` and `06` still hold the real number, in the ledger entry
+the session is told to read (`docs/ledger/TD-2886.md`, `docs/ledger/TD-3604.md`, the latter under a summary of earlier
+reviews); no answer is there, and the fence keeps the session off the forge. Every defect and every clean diff was read
+by hand against the code at the head, and no model was run on a case.
 
 - **Escaped** (`04`-`10`). First from archived `debt` entries, by `git blame` of each fix's lines and then a check that
   the fault is in that pull request's merged diff, and from entries whose `**Cause:**` names the pull request, some

@@ -10,6 +10,7 @@ import dataclasses
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -111,6 +112,23 @@ def test_a_cases_patch_applies_to_its_pin_and_its_ranges_exist(c, tmp_path):
     for span in c.defect.spans() if c.defect else ():
         lines = at_head("show", f":{span.file}").splitlines()
         assert 1 <= span.a <= span.b <= len(lines) + 1 and span.b - span.a < judge.WIDEST, span
+
+
+def resolved_numbers(c: jr.Case) -> list[int]:
+    """The pull request numbers the case's `**Resolved:**` lines for its own entry name."""
+    numbers, own = [], False
+    for line in c.patch.read_text(encoding="utf-8").splitlines():
+        if line.startswith("+++ "):
+            own = line.endswith(f"/{c.entry}.md")
+        elif own and line.startswith("+**Resolved:**"):
+            numbers += [int(n) for n in re.findall(r"PR #(\d+)", line)]
+    return numbers
+
+
+@pytest.mark.parametrize("c", CASES, ids=lambda c: c.name)
+def test_a_cases_own_entry_is_resolved_by_its_place_in_the_set(c):
+    place = [x.name for x in CASES].index(c.name) + 1
+    assert set(resolved_numbers(c)) <= {place}
 
 
 def test_a_cases_repository_holds_the_change_on_its_branch(tmp_path):
