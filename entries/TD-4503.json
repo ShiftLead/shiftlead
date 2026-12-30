@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4503",
+ "holder": null,
  "branch": "design-td-4503",
  "pr": 7310,
  "entered_at": "2026-12-30T00:29:20Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "3c9da1347a80ec4a36bca543015632ee3f10ae2a",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "3c9da1347a80ec4a36bca543015632ee3f10ae2a",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T00:29:20Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 3c9da1347: ready, with 3 minor findings to carry into TD-4597. Checked by reading the design, the build entries and the code they name; nothing was run. 1 (minor) \u00a74.9d and TD-4597 step 1 say a board file that cannot be read gets person_unread and that today's code raises one kind of refusal for both causes. For a board that is not so: fs_io's read (sessionorc/ledger.py) answers None on OSError and load_board never raises, so _person_of says the board names no person to ask. A builder who only splits Refused tells the person to add a People line to a file that cannot be read. Have TD-4597 say how the unread board is told apart, or keep person_unread to the ledger. 2 (minor) \u00a74.9d says the settings-file fault is said in two places alone (the alert, and the Sessions card of a team with a live session), then that a team org.yml still defines reads as stopped by it too, which puts it on that team's page and in ao team list and show, sessions or not. \u00a74.5a's card note likewise says 'with a live session alone, since only it names the others', which is untrue of an org-defined team. Say what an org-defined team with no live session draws. 3 (minor) Worth keeping's third answer counts spells that 'ended by themselves' within half an hour, but the two log lines carry team, code, since and started, so nothing shows whether a mend or a press ended one. Count spells that ended within half an hour.",
+   "by": "ao-shiftlead-fact-check-td-4503",
+   "to": "merge",
+   "head": "3c9da1347a80ec4a36bca543015632ee3f10ae2a",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4503",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T00:29:40Z",
+    "ended": "2026-12-30T00:32:58Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1022274,
+      "cache_write": 147978,
+      "input": 22,
+      "output": 12173,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8159
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T00:32:58Z"
   }
  ],
  "intent": null,
@@ -611,6 +657,10 @@
  "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "3c9da1347a80ec4a36bca543015632ee3f10ae2a",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
