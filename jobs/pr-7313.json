@@ -5,17 +5,17 @@
  "object": "7313",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-7313",
+ "stage": "review",
+ "holder": null,
  "branch": "td4604-tests-audit-findings",
  "pr": 7313,
- "entered_at": "2026-12-30T17:19:21Z",
+ "entered_at": "2026-12-30T17:35:33Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "verdicts": {
   "review": {
@@ -42,6 +42,15 @@
    "to": "build",
    "head": "9f9dfc6617c1e8747daf3634f6ba44a7e2585554",
    "at": "2026-12-30T17:19:21Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-7313",
+   "to": "review",
+   "head": "b7f081286380a324460a1aabe7e2ea719e3e68b6",
+   "at": "2026-12-30T17:35:33Z"
   }
  ],
  "closed_at": null
