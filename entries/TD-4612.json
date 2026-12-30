@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4612",
+ "holder": null,
  "branch": "design-td-4612",
  "pr": 7324,
  "entered_at": "2026-12-30T01:20:47Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "229a9bcaf79bb3455a37f09e8f5b8b73d07969e4",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "229a9bcaf79bb3455a37f09e8f5b8b73d07969e4",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T01:20:47Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 229a9bcaf. The claims I checked against spend.py, agent_spend.py, seats.py and the usage gate hold, and Worth keeping has its three answers. Eight minor findings, none blocking; carry them into TD-4615 and TD-4616. 1) A newer model of a known family (a future claude-opus-6 under the claude-opus key) is counted at the family's price, never \"about\", and never recounted, so a dearer one passes the amount. \u00a74.2a's limits and the synopsis do not say it (\u00a75 says the key covers newer models). 2) \u00a74.5a \"Settings page: Usage: weights\" keeps the old sentence \"A help line says the figure is API-equivalent and a change weighs only turns read from then on\" beside the new foot words, with no \"until TD-4616\". A builder could keep both; on a metered login the old note is wrong. 3) \u00a74.5a usage chip row still gives the rate in \"tokens on a priceless profile\"; with a dollar amount that rate is now in dollars. 4) The estimate is reckoned from the rows as they stand, so changing the dearest row moves it and can pause or lift. \u00a76 says only a price found for estimated tokens moves a spent window back. 5) \u00a74.4's gauges line carries unpriced and not before, though \u00a74.2a says a window holding before says so. 6) \u00a74.4 says an older node \"only leaves out the word about\"; with no amount it draws the estimate as plain spend, where the design draws cost less about. 7) The synopsis leaves out the dearest-of-all-rows fallback and the assumption that an unlisted model costs no more than the dearest listed. 8) TD-4615's Location omits src/shiftlead/ui/app.py, which its Fix changes (tools_add).",
+   "by": "ao-shiftlead-fact-check-td-4612",
+   "to": "merge",
+   "head": "229a9bcaf79bb3455a37f09e8f5b8b73d07969e4",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4612",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T01:21:24Z",
+    "ended": "2026-12-30T01:25:35Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1310022,
+      "cache_write": 151140,
+      "input": 24,
+      "output": 15054,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8862
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T01:25:35Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "229a9bcaf79bb3455a37f09e8f5b8b73d07969e4",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
