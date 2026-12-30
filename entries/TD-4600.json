@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4600",
+ "holder": null,
  "branch": "design-td-4600",
  "pr": 7331,
  "entered_at": "2026-12-30T04:34:53Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "475249248a4c9387aa756f0f8b188ab42f3e101f",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "475249248a4c9387aa756f0f8b188ab42f3e101f",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T04:34:53Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 47524924: ready, five minor findings, none blocking. Worth keeping: all three lines are there; stage_parts and stage_told store nothing already stored; no step is added to a change or a session; stage_told can be looked up in host.json. Checked against the code and true: reading_on's three None answers, new_targets and the checkout-only entry, a seat answered None, the kept rule 13 reading where the sweep raises, pull requests unread reaching teams and jobs alike, a missing org.yml reading empty, the synopsis at 38 lines. 1 minor (from the earlier read, confirmed): where the board-answers seat's turn alone raises, merges() still runs and the rule 13 reading is fresh, yet 'the home has failed at answered questions' hides 'waits on the home's merge' or 'cannot run board answers'. 2 minor (confirmed): Worth keeping's third line judges parts and brief only; stage_told.entries has no such value and recounts an entry after each restart. 3 minor (confirmed): 'the team's room could not be read' cannot fail the audits' part alone, since open_sweep recomputes a missing room and a StateError leaves the team unread, which counts neither way. 4 minor (confirmed): TD-4621 and docs/history/TD-4600.md say _jobs returns as if there were nothing to do on an unreadable org.yml; it goes on into stage_job_tick.run with may_start false. 5 minor (new): stage_told.brief counts any part ended within half an hour of since, one the person cured because of the note included, so 'ended by themselves' cannot be read from it and useful notes could count against keeping them.",
+   "by": "ao-shiftlead-fact-check-td-4600",
+   "to": "merge",
+   "head": "475249248a4c9387aa756f0f8b188ab42f3e101f",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T04:38:02Z",
+    "ended": "2026-12-30T04:39:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1317800,
+      "cache_write": 144792,
+      "input": 24,
+      "output": 7951,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7905
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T04:39:55Z"
   }
  ],
  "intent": null,
@@ -496,5 +542,10 @@
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "475249248a4c9387aa756f0f8b188ab42f3e101f",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
