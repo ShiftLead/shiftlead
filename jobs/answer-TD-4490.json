@@ -1,0 +1,64 @@
+{
+ "id": "answer-TD-4490",
+ "seat": "board-answers",
+ "object": "TD-4490",
+ "team": "ao-grind",
+ "flow": null,
+ "stage": null,
+ "holder": "ao-shiftlead-job-answer-td-4490",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-30",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null,
+ "asked": {
+  "id": "TD-4490",
+  "person": "paul",
+  "kind": "decision",
+  "state": "answered",
+  "sentence": "Is the shape of the decision index settled, so that a design session may start on it?",
+  "last": false,
+  "answers": [
+   {
+    "label": "Go",
+    "consequence": "a design session takes it up as it stands",
+    "lifts": true,
+    "recommended": false
+   },
+   {
+    "label": "Not yet",
+    "consequence": "nobody works on it, and you are asked again in 30 days",
+    "lifts": false,
+    "recommended": true
+   },
+   {
+    "label": "Change it: <what>",
+    "consequence": "a session changes the entry to your words and asks you again",
+    "lifts": false,
+    "recommended": false
+   }
+  ],
+  "recommended": "Not yet: your own labels should come first.",
+  "caveats": null,
+  "context": "A record of your decisions, with the reasons, that any agent can ask before it asks you. The shape was talked through on 28 December and is still open.\n\n- Two models labelled 50 of your decisions. They agreed well on when a decision came up, and poorly on whose reasoning it was.\n- Still to come: you label about 20 of the same ones, so that we see whether the models are right and not only alike.",
+  "asks_again": null,
+  "answered": {
+   "date": "2026-12-30",
+   "words": "Change it: close it as overtaken, with a note of what was tested and what would reopen it",
+   "by": "paul",
+   "delegate": null,
+   "scope": null
+  },
+  "due": null,
+  "overdue": false,
+  "doer": null,
+  "scope": null,
+  "covers": [],
+  "title": "Why the person decided something, and how far it was meant to go, is often not written down, so agents ask again or guess"
+ }
+}
