@@ -29,7 +29,9 @@ class Terminal:
     """A person's terminal: a pty running `stty -g; ao …; echo rc=$?; stty -g`, read on as it draws. So the
     command's exit code and the settings before and after it are all on the screen."""
 
-    def __init__(self, env: dict[str, str], argv: list[str], cols=100, rows=30):
+    def __init__(self, env: dict[str, str], argv: list[str], cols=250, rows=30):
+        # wider than any pane's window: a client narrower than it is shown a part that follows the cursor, so a long
+        # prompt (a precheck's temp directory is deep) would put a command's output out of sight
         line = shlex.join(argv)
         script = f'trap : INT; echo "before=$(stty -g)"; {line}; echo "rc=$?"; echo "after=$(stty -g)"'
         self.proc = ptyprocess.PtyProcess.spawn(["sh", "-c", script], env=env, dimensions=(rows, cols))
@@ -138,7 +140,7 @@ async def test_it_draws_takes_keys_follows_a_window_change_and_a_detach_ends_it(
     clients = lambda: pair.tmux("list-clients", "-t", f"={sid}:", "-F", "#{client_width}x#{client_height}")  # noqa: E731
     pinned = window()
     t = run(pair, terminals, "focus", s)
-    assert await wait_for(lambda: "100x30" in clients(), timeout=15.0, step=0.05), clients()
+    assert await wait_for(lambda: "250x30" in clients(), timeout=15.0, step=0.05), clients()
     await t.drawn()
     t.send(b"printf 'one-%s\\n' two\r")
     await t.saw(b"one-two")
@@ -322,11 +324,7 @@ async def test_new_and_shell_attach_over_the_link_and_print_ao_focus(pair, termi
     e.mkdir()
     t = run(pair, terminals, "shell", "--host", "laptop", "-d", str(e), "--attach")
     await t.drawn()
-    # the shell was made just now and may still be starting, where what is typed can be lost: typed until it answers
-    for _ in range(15):
-        t.send(b"echo mine-$((1+1))\r")
-        if await wait_for(lambda: b"mine-2" in t.seen, timeout=2.0, step=0.05):
-            break
+    t.send(b"echo mine-$((1+1))\r")
     await t.saw(b"mine-2")
     t.send(b"\x02d")
     assert await t.rc() == 0
