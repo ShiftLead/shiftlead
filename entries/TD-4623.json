@@ -2,17 +2,18 @@
  "id": "TD-4623",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4623",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4623",
  "pr": 7356,
- "entered_at": "2026-12-30T19:18:17Z",
+ "entered_at": "2026-12-30T19:23:24Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "a40c2bfd23bd7583df7df53d47bc1c5c395f929d",
+   "head": "4649275c6b606aa7da8969bdac7d270bd72ec7c3",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T19:18:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 4649275c6b. Ready: 2 minor findings, neither changes what a builder would ship in a way I would hold it for. 1. minor: design 4.9d-teams.md line 792 (A part of the home's pass that keeps failing is said, What is kept) still says stage_told keeps three counts, {parts, brief, entries}; the new passage adds a fourth, audits, only as a note further down. 2. minor: 4.9c's cause table and TD-4655's tests treat 'not signed in' and 'account is not named' as causes of a login that offers the model. Today only an expired sign-in (sign_in_again) does: tools.py:335 makes no account entry, so no models, for a not_signed_in login or one in name_account (unless another login shares the account), and pick answers none, which is 'cannot run', not a wait. The person still gets one note with the team page's Sign in / Name its account cure, but 'account is not named, alone' cannot give a wait, a plainly signed-out node login has no refusal data, and the history's 'a signed-out login still offers its models' holds only for an expired one.",
+   "by": "ao-shiftlead-first-read-td-4623",
+   "to": "second-read",
+   "head": "4649275c6b606aa7da8969bdac7d270bd72ec7c3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4623",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T19:19:38Z",
+    "ended": "2026-12-30T19:23:24Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1150772,
+      "cache_write": 158471,
+      "input": 22,
+      "output": 9649,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8455
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 68,
+      "output": 34942,
+      "cache_read": 4510848,
+      "cache_write": 348413,
+      "turns": 34,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1943
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T19:23:24Z"
   }
  ],
  "intent": null,
