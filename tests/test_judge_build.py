@@ -445,6 +445,11 @@ def world(tmp_path, monkeypatch):
         "permission_prompts: all}\n"
     )
     monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    # `tests/conformance/` is a package of the same name, which the suite imports first: the runner's is the script
+    spec = importlib.util.spec_from_file_location("conformance", ROOT / "scripts" / "conformance.py")
+    walk = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "conformance", walk)
+    spec.loader.exec_module(walk)
     monkeypatch.setattr(jb, "SETS", sets)
     monkeypatch.setattr(jb, "ROWS", rows)
     monkeypatch.setattr(jb, "read_version", lambda adapter: "9.9")
