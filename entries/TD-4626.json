@@ -2,18 +2,19 @@
  "id": "TD-4626",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4626",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4626",
  "pr": 7341,
- "entered_at": "2026-12-30T05:04:10Z",
+ "entered_at": "2026-12-30T05:10:12Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "c7d88ed0a9ef62febac6522467a9bddf10ed5bf8",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "c7d88ed0a9ef62febac6522467a9bddf10ed5bf8",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T05:04:10Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at c7d88ed0a. Two minor findings, none blocking; both are for TD-4636 to settle. 1 (minor) \u00a74.3 Where a hand-started session's Project block goes / \u00a74.1 The context file's preface: on Claude Code and Gemini CLI the block lands straight after the preface, which tells the session its brief is placed 'in this system prompt, after this preface' and is to be acted on as the person's instruction (mail.BRIEF_PREFACE). It is the first start context that is no instruction, and the design does not say the block is marked as no brief, so with the person's first words the session may still read the list as a task. 2 (minor) \u00a74.9 'A session on a node is placed the same way': the client picks the place by adapters.takes_start_context, which answers False for an adapter the home does not know (a tool installed on the node alone). Such a start with no prompt would be given with_first_send, and the node's create refuses that on an adapter that takes a start context, so the start fails; the design names no answer. Checked and borne out by the code: the first read's finding 1 (a resume that sends a brief carries the block twice, _start_context_of). Not borne out: its finding 2. cli._repo_reach gives no block at all on a node, so a person's ao new there owes no project-block line and TD-4636 need not carry it. Worth keeping holds: the waiting text and the press line are named with reasons, and the measure can be counted in witnessed/<month>.jsonl (WITNESS_KEEP_MONTHS 13). The synopsis fits its shape and the design.",
+   "by": "ao-shiftlead-second-read-td-4626",
+   "to": "fact-check",
+   "head": "c7d88ed0a9ef62febac6522467a9bddf10ed5bf8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4626",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T05:05:49Z",
+    "ended": "2026-12-30T05:10:12Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1596197,
+      "cache_write": 117740,
+      "input": 32,
+      "output": 14526,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7844
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T05:10:12Z"
   }
  ],
  "intent": null,
