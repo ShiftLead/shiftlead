@@ -460,3 +460,48 @@ def test_the_repo_pages_for_you_row_carries_its_signature_and_a_failed_press_lin
     html = client(monkeypatch, tmp_path, base).get("/repo/samscrape").text
     foryou = html[html.index('id="col-foryou"') : html.index('id="col-design"')]
     assert 'data-sig="' in foryou and "data-op=" not in foryou
+
+
+def test_the_band_of_other_homes_says_each_home_and_why_a_press_is_off():
+    """§4.5a *Repo page: other homes*, TD-3960."""
+    from shiftlead.ui.repo import homes_band
+
+    band = {
+        "homes": [
+            {"id": "b", "name": "beta", "this": True, "teams": {"bo": "stopped"}, "entries": 1, "login": "heather"},
+            {"id": "a", "name": "alpha", "teams": {"ao": "started"}, "entries": 2, "shared": True, "login": "paul",
+             "seen": _iso(NOW - timedelta(minutes=12))},
+        ],
+        "accounts_differ": True,
+        "share_blocked": "start a team on x here first",
+        "take_blocked": {"a": "no team here"},
+        "unlisted": ["ghost"],
+        "unlisted_entries": 1,
+    }  # fmt: skip
+    this, other, unlisted = homes_band({"homes": {"band": band}}, NOW)["lines"]
+    assert this["facts"] == ["this home", "bo (stopped)", "1 entry", "account heather"]
+    assert this["share"] == "start a team on x here first" and "take" not in this
+    assert other["facts"] == ["seen 12 min ago", "ao", "2 entries", "account paul", "does the shared work"]
+    assert other["take"] == "a" and other["blocked"] == "no team here"
+    assert unlisted["take"] == "unlisted" and unlisted["facts"] == ["ghost", "1 entry"]
+    assert homes_band({"homes": {}}, NOW) is None
+
+
+def test_the_homes_routes_ask_the_agent_for_the_preview_and_the_act(tmp_path, monkeypatch):
+    calls: list[tuple[str, dict]] = []
+
+    class Fake(fake({}, [])):
+        async def call(self, method, **kw):
+            calls.append((method, kw))
+            return {"preview": {"lines": ["x"]}} if method == "repo_homes" else {"change": "done"}
+
+    c = client(monkeypatch, tmp_path, Fake)
+    assert c.get("/api/repos/samscrape/homes", params={"take_over": "a", "to": "bo"}).json() == {"lines": ["x"]}
+    assert calls[-1] == ("repo_homes", {"repo": "samscrape", "take_over": "a", "to": "bo"})
+    for body, act in (
+        ({"act": "shared_here"}, {"shared_here": True}),
+        ({"act": "take_over", "take_over": "a", "to": "bo"}, {"take_over": "a", "to": "bo"}),
+    ):
+        assert c.post("/api/repos/samscrape/homes", json=body).status_code == 200
+        method, kw = calls[-1]
+        assert method == "repo_homes_act" and {k: kw[k] for k in act} == act and kw["repo"] == "samscrape"

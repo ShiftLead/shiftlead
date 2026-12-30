@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Collection, Iterable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +18,7 @@ from sessionorc.instants import instant
 from sessionorc.models import has_control, is_ended, stop_note
 from shiftlead import doctor, repoconfig, review, teamrun, teams
 from shiftlead import org as orgmod
+from shiftlead.homes import age_words
 
 from . import uiconf
 from .cards import (
@@ -1298,7 +1299,7 @@ def homes_band(r: Mapping[str, Any], now: datetime) -> dict[str, Any] | None:
     for h in band.get("homes") or ():
         this = bool(h.get("this"))
         seen = instant(h.get("seen"))
-        who = "this home" if this else f"seen {_gap(now - seen)} ago" if seen else "not heard from"
+        who = "this home" if this else f"seen {age_words(now - seen)} ago" if seen else "not heard from"
         teams = [t if how == "started" else f"{t} (stopped)" for t, how in (h.get("teams") or {}).items()]
         n = int(h.get("entries") or 0)
         facts = [who, ", ".join(teams) or "no team", f"{n} {'entry' if n == 1 else 'entries'}"]
@@ -1345,8 +1346,3 @@ def homes_band(r: Mapping[str, Any], now: datetime) -> dict[str, Any] | None:
             }
         )
     return {"lines": lines}
-
-
-def _gap(gap: timedelta) -> str:
-    mins = max(0, int(gap.total_seconds() // 60))
-    return f"{mins} min" if mins < 60 else f"{mins // 60} h" if mins < 2880 else f"{mins // 1440} d"

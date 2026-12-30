@@ -9,6 +9,7 @@ caller applies what it returns (`StepResult`).
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import logging
@@ -715,6 +716,7 @@ class StepResult:
     lost: tuple[tuple[str, str, str], ...] = ()  # `(session, ref, words)`: claims here that another home holds
     view: dict[str, Any] | None = None  # `view` of the reading, for the Repo page's band
     marks: dict[str, dict[str, Any]] = field(default_factory=dict)  # `held_on`, by entry id
+    unread: bool = False  # `view` or `marks` could not be read, which says nothing: the pages keep their last reading
 
 
 def _start_wait(state: dict[str, Any], now: datetime, seen: Any = None) -> None:
@@ -861,7 +863,8 @@ def step(
             with store.reading():
                 out.view = view(store, me, state, repo=repo, set_up=set_up, now=now)
                 out.marks = held_on(store, me.id, out.branch, now or datetime.now(UTC))
-        except StateError:  # the pages keep their last reading
+        except StateError:
+            out.view, out.unread = None, True
             log.warning("what the other homes of %s hold could not be read", repo, exc_info=True)
     newer = higher_format(out.branch) if out.branch is not None else None
     out.newer = held_words(newer, repo) if newer else None
@@ -1112,12 +1115,13 @@ def _tell(
             continue
         if quiet.get(hid):
             continue
-        records = {**store.entries(), **{f"job:{k}": r for k, r in store.jobs().items()}}
-        open_records = {k: r for k, r in records.items() if not r.get("closed_at")}
-        held = sum(1 for r in open_records.values() if r.get("team") in teams_of(doc))
-        prs = _waiting_for(doc, repo, me, branch, now, open_records, live, rows, entries)
+        open_entries = {k: r for k, r in store.entries().items() if not r.get("closed_at")}
+        open_jobs = [r for r in store.jobs().values() if not r.get("closed_at")]
+        held = sum(1 for r in open_entries.values() if r.get("team") in teams_of(doc))
+        jobs = any(r.get("team") in teams_of(doc) for r in open_jobs)  # a reason to tell, and no entry
+        prs = _waiting_for(doc, repo, me, branch, now, open_entries, open_jobs, live, rows, entries)
         shared = (branch.shared or {}).get("home") == hid
-        if held or prs or shared:
+        if held or jobs or prs or shared:
             since = seen.astimezone().strftime("%Y-%m-%d %H:%M")
             out.notes.append((f"homes-quiet:{repo}:{hid}", quiet_words(repo, name, since, held, prs, shared)))
             quiet[hid] = True
@@ -1137,16 +1141,22 @@ def _waiting_for(
     branch: Branch,
     now: datetime,
     records: Mapping[str, Mapping[str, Any]],
+    jobs: Collection[Mapping[str, Any]],
     live: Collection[Mapping[str, Any]],
     rows: Collection[Mapping[str, Any]],
     entries: Collection[Mapping[str, Any]],
 ) -> int:
     """How many open pull requests, no draft, that no record carries and nobody holds are the home `doc`'s to begin,
-    by the team their entry names (§4.4c *Stuck work another home has*, 4)."""
-    from shiftlead.stage_job_tick import pr_teams  # its module imports the stage pass, which imports this one
+    by the team their entry names, as rule 13 gives it away from this home (§4.4c *Stuck work another home has*, 4)."""
+    from shiftlead.stage_job_tick import (  # its module imports the stage pass, which imports this one
+        begins_pr,
+        pr_teams,
+    )
 
-    teams = pr_teams(entries, {k: r for k, r in records.items() if not k.startswith("job:")}, rows, repo)
-    carried = stage_job.carried_prs(records.values(), rows)
+    teams = pr_teams(entries, records, rows, repo)
+    begins = functools.partial(begins_here, me.id, branch, now=now)
+    theirs = {t.casefold() for t in teams_of(doc)}
+    carried = stage_job.carried_prs([*records.values(), *jobs], rows)
     there = elsewhere(me.id, branch, now)
     here = {s.get("branch") for s in live if s.get("branch")}
     held = [str(c["ref"]) for s in live for c in s.get("claims") or ()]
@@ -1160,7 +1170,7 @@ def _waiting_for(
         if any(same_ref(f"pr:{number}", x, repo) for x in held):
             continue
         team, takes = teams.get(number, ("", False)) if isinstance(number, int) else ("", False)
-        n += bool(takes and team in teams_of(doc))
+        n += bool(takes and team.casefold() in theirs and not begins_pr(int(number), begins, teams, rows))
     return n
 
 
@@ -1506,9 +1516,9 @@ def take_over_preview(
     source = branch.files.get(plan.source) if plan.source else None
     seen = instant(source.get("seen")) if source else None
     if seen is not None and now - seen < RUNNING:
-        lines.append(f"{plan.who} is running: it was heard from {_ago(now - seen)} ago.")
+        lines.append(f"{plan.who} is running: it was heard from {age_words(now - seen)} ago.")
     count = f"{entries} {'entry' if entries == 1 else 'entries'} and {njobs} {'job' if njobs == 1 else 'jobs'}"
-    lines.append(f"{count} move to this home. Work {plan.who}'s sessions had not pushed is left behind.")
+    lines.append(f"{count} move to this home. Work not pushed by the sessions of {plan.who} is left behind.")
     if plan.to:
         lines.append(f"What no team of the same name takes ({', '.join(plan.rest)}) goes to {plan.to}.")
     if source and another_account({"login": me.login}, source):
@@ -1529,7 +1539,8 @@ def take_over_preview(
     return {"lines": lines, "entries": entries, "jobs": njobs, "teams": list(plan.teams), "to": plan.to}
 
 
-def _ago(gap: timedelta) -> str:
+def age_words(gap: timedelta) -> str:
+    """A short age: *30 min*, *5 h*, *3 d*."""
     mins = max(0, int(gap.total_seconds() // 60))
     return f"{mins} min" if mins < 60 else f"{mins // 60} h" if mins < 2880 else f"{mins // 1440} d"
 
@@ -1634,7 +1645,7 @@ def view(
                 "login": doc.get("login"),
                 "shared": (branch.shared or {}).get("home") == hid,
                 "not_set_up": sorted(t for t in teams if hid == me.id and set_up is not None and t not in set_up),
-                **({"ago": _ago(now - at)} if hid != me.id and (at := instant(doc.get("seen"))) else {}),
+                **({"ago": age_words(now - at)} if hid != me.id and (at := instant(doc.get("seen"))) else {}),
                 **(
                     {"not_set_up_entries": {t: sum(1 for r in records if r.get("team") == t) for t in missing}}
                     if hid == me.id and set_up is not None and (missing := sorted(t for t in teams if t not in set_up))

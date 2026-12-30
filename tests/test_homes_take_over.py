@@ -10,13 +10,19 @@ from datetime import timedelta
 import pytest
 from test_claims_across_homes import live, z
 from test_homes import NOW, Home, _job, _open_pr, two  # noqa: F401 — the fixture
+from test_stage_audit_filing import HEAD
+from test_stage_audit_filing import reach as gate_reach
+from test_stage_job_tick import FLOW as SEAT_FLOW
+from test_stage_job_tick import a_run
 from test_stage_make import FLOW, READY
+from test_stage_read import ONE_STAGE, facts
 from test_stagerecord import git, repo  # noqa: F401 — the fixture `two` takes
 
-from sessionorc import workorders
-from shiftlead import homes, stage_audit, stage_job_pass, stage_job_tick, stage_read
+from sessionorc import reports, workorders
+from shiftlead import homes, stage_audit, stage_audit_pass, stage_job_pass, stage_job_tick, stage_read
 from shiftlead.stage_acts import choose, switch_case
 from shiftlead.stage_make import offer
+from shiftlead.stage_read import reading_on
 from shiftlead.stagerecord import StageStore, new_record
 
 pytestmark = pytest.mark.unit
@@ -123,7 +129,7 @@ def test_the_second_press_says_what_moves_that_the_home_runs_and_which_prs_wait(
     got = preview(b, rows=rows, at=NOW + timedelta(minutes=30))
     said = " ".join(got["lines"])
     assert "alpha is running: it was heard from 30 min ago." in said
-    assert "1 entry and 0 jobs move to this home. Work alpha's sessions had not pushed is left behind." in said
+    assert "1 entry and 0 jobs move to this home. Work not pushed by the sessions of alpha is left behind." in said
     assert "2 open pull requests of paul, another account, (#9, #12) wait, with their entries" in said
     assert "running" not in " ".join(preview(b, at=NOW + timedelta(hours=3))["lines"])
     assert a.file()["teams"], "a preview writes nothing"
@@ -199,6 +205,133 @@ def test_a_quiet_home_that_holds_a_record_and_the_shared_work_says_both(two):
     got = tell(b, LATER)
     assert len(got) == 1
     assert "It holds 1 entry. It does the repo's shared work. Take its work over if it is not coming back." in got[0][1]
+
+
+def test_a_quiet_homes_count_is_of_its_entries_and_a_job_alone_is_still_told(two):
+    a, b = two
+    a.start("ao")
+    a.store.put_job(_job("ao"), "t")
+    b.start("day")
+    got = tell(b, LATER)
+    assert len(got) == 1 and "It holds" not in got[0][1], "a job is no entry"
+    assert "It does the repo's shared work." in got[0][1]
+
+
+def test_a_job_is_reason_enough_for_the_note_of_a_home_that_does_no_shared_work(two):
+    a, b = two
+    b.start("day")
+    a.start("ao")
+    a.store.put_job(_job("ao"), "t")
+    assert len(tell(b, LATER)) == 1
+
+
+def test_a_pull_request_this_homes_own_account_opened_does_not_wait_for_a_home_on_another(two):
+    a, b = two
+    b.start("day")
+    a.start("ao")
+    a.me = homes.Me(a.me.id, a.me.name, "heather")
+    a.step()
+
+    def quiet(**row) -> list[str]:
+        got = tell(b, LATER, rows=[{**ROW, **row}], entries=[ENTRY])
+        return [text for fold, text in got if fold.startswith("homes-quiet")]
+
+    assert not quiet(author="paul", outside=False), "read here (§4.4c *A home on another account*)"
+    assert len(quiet(author="heather", outside=True)) == 1
+
+
+def test_an_entry_names_its_team_in_any_case(two):
+    a, b = two
+    b.start("day")
+    a.start("ao")
+    got = tell(b, LATER, rows=[ROW], entries=[{**ENTRY, "team": "AO"}])
+    assert len(got) == 1 and "1 open pull request waits" in got[0][1]
+
+
+def test_after_a_take_over_across_accounts_an_entry_is_offered_once_its_pull_request_is_handed_over(two):
+    a, b = two
+    a.start("ao")
+    record = {**rec("TD-9", "ao", pr=7), "flow": ONE_STAGE["name"]}
+    a.store.put_entry(record, "t")
+    b.set_up = ["ao"]
+    b.me = homes.Me(b.me.id, b.me.name, "heather")
+    take(b)
+    record = b.store.entry("TD-9")
+    row = {"number": 7, "state": "open", "head": "abc", "author": "paul"}
+
+    def act(handed: dict[int, str]):
+        rows = tuple(reports.stamp_outside([row], lambda: "heather", handed))
+        got = reading_on(record, facts(team="ao", rows=rows, may_start=True, within_size=True))
+        return choose(record, got)
+
+    assert act({}) is None, "it waits, with its entry"
+    assert act({7: "2026-12-26T13:00:00Z"}).name == "offer"
+
+
+# -- a gone team's filing, through the seat's pass and the gate -------------------------------------------
+
+
+def filing_run() -> dict:
+    return {
+        "started_at": "2026-12-26T11:00:00Z",
+        "filing": 3,
+        "filing_head": HEAD,
+        stage_audit.FILING_MERGE: {"since": "2026-12-26T11:30:00Z"},
+    }
+
+
+def seat_takes(h: Home, team: str) -> list[str]:
+    started: list[str] = []
+    order = {"id": "pr:3", "pr": 3, "pr_order": True, "red_since": "2026-12-26T11:00:00Z"}
+    h.store.ask()
+    a_run(
+        h.store,
+        started,
+        now=NOW,
+        orders=[],
+        pr_orders=[order],
+        rows=[{"number": 3, "state": "open"}],
+        started=[team],
+        docs={team: SEAT_FLOW},
+        gone=homes.listed_by_none(homes.read(h.store)),
+    )
+    return started
+
+
+def test_a_filing_left_to_merge_goes_to_the_seat_after_a_delete(two):
+    a, _b = two
+    a.start("ao")
+    a.start("day")
+    a.store.put_audit("ao", "docs", filing_run())
+    assert seat_takes(a, "day") == [], "the gate's while the team is listed"
+    homes.delete_team(a.store, a.me, a.state, a.save, team="ao", now=NOW)
+    assert seat_takes(a, "day") == ["pr-3"]
+    assert a.store.audit("ao", "docs") == filing_run(), "the run is not rewritten"
+
+
+def test_a_filing_left_to_merge_goes_to_the_seat_after_a_take_over_that_gains_no_namesake(two):
+    a, b = two
+    a.start("ao")
+    a.store.put_audit("ao", "docs", filing_run())
+    b.start("day")
+    assert seat_takes(b, "day") == []
+    take(b)
+    assert seat_takes(b, "day") == ["pr-3"]
+
+
+def test_a_filing_of_a_team_gained_under_its_name_is_merged_by_the_gate(two):
+    a, b = two
+    a.start("ao")
+    a.store.put_audit("ao", "docs", filing_run())
+    b.set_up = ["ao"]
+    take(b)
+    b.store.ask()
+    assert not homes.not_mine(b.me.id, homes.read(b.store), NOW)("ao")
+    assert not homes.listed_by_none(homes.read(b.store))("ao") and seat_takes(b, "ao") == []
+    landed: list[int] = []
+    r = gate_reach(gate=lambda _n, _h: {"verdict": "pass", "failed": []}, land=lambda n, _h: landed.append(n))
+    got = stage_audit_pass.land_filing(b.store, "ao", "docs", b.store.audit("ao", "docs"), r, NOW)
+    assert landed == [3] and got is not None and stage_audit.filing_merging(got) is None
 
 
 def test_after_a_take_over_the_quiet_homes_pull_request_is_the_shared_work_homes(two):
@@ -293,13 +426,12 @@ def test_two_homes_through_a_day(two):
     b.store.ask()
     assert homes.held_on(b.store, b.me.id, homes.read(b.store), NOW)["TD-190"]["why"].endswith("on alpha")
     assert b.store.entry("TD-190")["stage"] == a.store.entry("TD-190")["stage"] == "review"
-    # an act chosen on an older reading is refused
-    stale = b.store
-    with stale.locked():
-        record = stale.entry("TD-191")
-        a.store.ask()
-        a.store.put_entry(rec("TD-192", "ao"), "another")
-        b.store.put_entry({**record, "stage": "review"}, "its own, on the new tip")
+    # an act chosen on an older reading is refused: beta read TD-192 as free, and alpha takes it first
+    chosen = choose(None, READY)
+    assert offered(a, "TD-192", "ao") == "made"
+    b.store.ask()
+    late = offer(b.store, "TD-192", chosen, READY, FLOW, lambda *_a: "late", lambda *_a: None, team="bo")
+    assert not late.made and b.store.entry("TD-192")["team"] == "ao"
     # a builder of alpha's leaves a pull request red for two hours, on its entry's branch and on one that is not
     for branch in ("build-td-190", "work"):
         git(a.root, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")

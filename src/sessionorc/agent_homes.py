@@ -294,18 +294,21 @@ class HomesMixin:
             return
         repo, branch = PurePath(root).name, step.branch
         marks: dict[str, Any] = self.__dict__.setdefault("_homes_marks", {})
-        if marks.get(repo) != step.marks:
+        if not step.unread and marks.get(repo) != step.marks:
             marks[repo] = step.marks
             await self._retake(root)  # type: ignore[attr-defined]
         services = home_call(HOMES).services(branch, self._homes_id())
         waits = self.__dict__.get("_pr_waits", {}).get(repo) or {}
         elsewhere = {n: str(w.get("on") or "") for n, w in waits.items() if w.get("stranger")}
         got = {**({"services": services} if services is not None else {}), "elsewhere_prs": elsewhere}
-        if (view := step.view) is not None and view.get("band"):
+        had = repos[root].get("homes")
+        if step.unread:  # nothing was read: the last band stands, as the last marks do
+            if had and "band" in had:
+                got["band"] = had["band"]
+        elif (view := step.view) is not None and view.get("band"):
             rows = [{k: v for k, v in h.items() if k != "ago"} for h in view["homes"]]  # an age is the page's to say
             stuck = repos[root].get("host_log_stuck")
             got["band"] = {**view, "homes": rows, **({"stuck": stuck} if stuck else {})}
-        had = repos[root].get("homes")
         if got == (had or {"elsewhere_prs": {}}):
             return
         repos[root] = {**repos[root], "homes": got}
