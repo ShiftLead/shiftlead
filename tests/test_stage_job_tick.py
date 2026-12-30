@@ -102,7 +102,7 @@ def test_unread_records_run_neither_seat(store, monkeypatch):
     def boom():
         raise ValueError("bad")
 
-    monkeypatch.setattr(store, "entries", boom)
+    monkeypatch.setattr(store, "seen", boom)
     assert a_run(store, []) == dict.fromkeys(stage_job.SEATS)
 
 
@@ -353,7 +353,7 @@ def test_a_run_that_cannot_read_the_job_records_gives_no_reading_never_an_empty_
     from shiftlead.stagerecord import StateError
 
     reads: list[int] = []
-    jobs = store.jobs
+    jobs = store.seen_jobs
 
     def flaky() -> Any:
         reads.append(1)
@@ -361,7 +361,7 @@ def test_a_run_that_cannot_read_the_job_records_gives_no_reading_never_an_empty_
             raise StateError("origin could not be read")
         return jobs()
 
-    monkeypatch.setattr(store, "jobs", flaky)
+    monkeypatch.setattr(store, "seen_jobs", flaky)
     out: list[Any] = []
     a_run(store, [], waits=out, started=[], may_start=False)
     assert out == [None]

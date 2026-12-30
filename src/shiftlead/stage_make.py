@@ -1205,7 +1205,7 @@ def sweep_closed(store: StageStore, now: datetime | None = None, ours: Callable[
     closed record is kept thirty days*). Every team's, a deleted team's among them, by the home that does the repo's
     shared work alone: `ours` is read in this write's span (§4.4c *Work that belongs to no team*)."""
     with store.locked():
-        gone = sorted(tid for tid, r in store.entries().items() if closed_expired(r, now))
+        gone = sorted(tid for tid, r in store.seen().items() if closed_expired(r, now))
         if gone and ours is not None and not ours():
             return []
         if gone:

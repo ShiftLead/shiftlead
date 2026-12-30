@@ -7,9 +7,11 @@ is touched. A push the forge refuses raises `StateRefused`, whose reason makes t
 
 **The records are read once** (§4.9c, TD-2585): every `StageStore` of one origin shares one `_Shared` — the repo's
 lock and the text of the files of the branch's tip kept by their blob ids, read with one `ls-tree` and one
-`git cat-file --batch` for whatever it does not hold yet. A caller is handed a copy of its own, parsed from that text
-(§4.4 *A stage record is copied by its text*, TD-4488). The store starts empty
-with the host agent: a restarted or reset home reads its records back from the branch.
+`git cat-file --batch` for whatever it does not hold yet. `entries`, `jobs` and `entry` hand each caller a copy of
+its own, parsed from that text (§4.4 *A stage record is copied by its text*, TD-4488); `seen` and `seen_jobs` hand a
+caller that only reads the one record parsed from each text and kept as long as it, which nobody changes (§4.4 *A
+stage pass uses again what has not moved*, TD-4630). The store starts empty with the host agent: a restarted or reset
+home reads its records back from the branch.
 
 **The held tip** (§4.9c, TD-2586) is the branch's commit as origin last gave it or as the home's own push made it;
 origin is asked for it at a repo's pass's start (`ask`), where none is held, and where the one held was given over
@@ -79,7 +81,8 @@ _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 class _Shared:
     """One repo's store, shared by every `StageStore` of its origin (§4.9c *The records are read once*): the repo's
     lock (re-entrant: a caller holds it from a record's read to its write) and, under `guard`, a short lock never
-    held over git, the held tip, the tree of the last tip read and each file of it by its blob id. `local` is each
+    held over git, the held tip, the tree of the last tip read, each file of it by its blob id and, by the same id,
+    the record `seen` parsed from it. `local` is each
     thread's span or reading: how deep, and the tip it pinned."""
 
     def __init__(self) -> None:
@@ -95,6 +98,7 @@ class _Shared:
         self.tree_tip: str | None = None
         self.tree: dict[str, str] = {}  # path -> blob id, of `tree_tip`
         self.blobs: dict[str, str] = {}  # blob id -> its text
+        self.parsed: dict[str, Any] = {}  # blob id -> the record parsed from that text, for reading alone
 
 
 ANY = object()  # `put_flow`'s `over` not given: the copy is written over whatever its span reads
@@ -597,6 +601,7 @@ class StageStore:
             sh.tree_tip, sh.tree = tip, tree
             held = set(tree.values())
             sh.blobs = {b: v for b, v in sh.blobs.items() if b in held}
+            sh.parsed = {b: v for b, v in sh.parsed.items() if b in sh.blobs}
         return tree
 
     def _load(self, tip: str | None, paths: list[str]) -> dict[str, str]:
@@ -655,6 +660,23 @@ class StageStore:
         own; None where the tip has no such file or it is empty."""
         text = text if text is not None else self._read(tip, path)
         return json.loads(text) if text else None
+
+    def _seen(self, tip: str | None, paths: list[str]) -> dict[str, dict[str, Any]]:
+        """The record of each of `paths` the tip has, by the file's stem: the one kept for its blob, parsed only where
+        none is. A record is kept only beside its text, so both are dropped together; a file that is empty or is no
+        JSON is read as `_json` reads it."""
+        tree, sh, out = self._tree(tip), self._shared, {}
+        for path, text in self._load(tip, paths).items():
+            blob = tree[path]
+            with sh.guard:
+                got = sh.parsed.get(blob)
+            if got is None and (got := self._json(tip, path, text)) is not None:
+                with sh.guard:
+                    if blob in sh.blobs:
+                        got = sh.parsed.setdefault(blob, got)
+            if got is not None:
+                out[Path(path).stem] = got
+        return out
 
     def _list(self, tip: str | None, under: str) -> list[str]:
         return [p for p in self._tree(tip) if p.startswith(f"{under}/")]
@@ -764,6 +786,13 @@ class StageStore:
             if (got := self._json(tip, path, text)) is not None:
                 out[Path(path).stem] = got
         return out
+
+    def seen(self) -> dict[str, dict[str, Any]]:
+        """`entries`, **for reading alone**: a new mapping of the records the store keeps, each parsed once for as
+        long as its text stands and shared by every caller, so none may change one or hand it to what does. A caller
+        that does takes its own from `entry` or `entries`."""
+        tip = self.tip()
+        return self._seen(tip, self._list(tip, "entries"))
 
     def put_entry(
         self, record: Mapping[str, Any], why: str, *, also: Mapping[str, str] | None = None, again: bool = False
@@ -885,11 +914,18 @@ class StageStore:
         """Every job record on the branch, read back whole, by key."""
         tip = self.tip()
         out: dict[str, dict[str, Any]] = {}
-        paths = [p for p in self._list(tip, "jobs") if JOB_KEY.fullmatch(Path(p).stem)]
-        for path, text in self._load(tip, paths).items():
+        for path, text in self._load(tip, self._job_paths(tip)).items():
             if (got := self._json(tip, path, text)) is not None:
                 out[Path(path).stem] = got
         return out
+
+    def seen_jobs(self) -> dict[str, dict[str, Any]]:
+        """`jobs`, for reading alone, as `seen` gives the entries'."""
+        tip = self.tip()
+        return self._seen(tip, self._job_paths(tip))
+
+    def _job_paths(self, tip: str | None) -> list[str]:
+        return [p for p in self._list(tip, "jobs") if JOB_KEY.fullmatch(Path(p).stem)]
 
     def put_job(self, record: Mapping[str, Any], why: str, *, again: bool = False) -> str:
         """A job's record, written over a closed one of the same key (an object that came back is a new job)."""
