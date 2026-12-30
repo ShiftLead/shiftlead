@@ -2,17 +2,18 @@
  "id": "TD-4713",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4713",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4713",
  "pr": 7422,
- "entered_at": "2026-12-30T23:08:18Z",
+ "entered_at": "2026-12-30T23:14:47Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3046094ee01b2411e1b108e3bfb91ff238559893",
+   "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T23:08:18Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready: the design's central claims hold against the code (a superseded archive rewires this ledger's waiters and writes no live gate while the successor is open; a cross-repo chain keeps the block until its end is Resolved). Read at c63bcce3. Five findings, all minor. 1. minor: an event gate that reads the old entry's own archive file is not covered by \"what waited goes on waiting\". TD-3919 waits on `file-contains ... archive/TD-3918.md \"**Resolved:**\"`; a superseded archive writes no Resolved line, and the archive rewires only Blocked by, so that gate would never pass, even after the successor is done. TD-4132 reads the heading alone and would pass at the first merge (its Blocked by still holds it). 2. minor: TD-3987 and TD-4032 got a Log note but their Done when still says flatly that a superseded entry is set apart / set aside, so neither asks for a test of the new case (superseded with a What was done section). Only TD-4038's Done when was rewritten. 3. minor: 4.5g says an entry only overtaken has no summary and reads \"Replaced by\", but 4.9c takes a build's work-pushed on such an archive \"as today\", and 4.5g's stage-end check asks every such archive for the section. A build that archives an overtaken entry must write one, and it then reads as finished work (4.5e, 4.5f). 4. minor: the new entry's copied fields are Kind, Priority, Owner, Team and Part of. Type and Due are not named: without Type the remainder of a feature can count as a newly found issue in a brief (4.5f Found), and a Due day is lost. A Kind of design-first copied from a built entry would send the rest to design again. 5. minor: \"the archive command ... prints each\" waiter. In text mode ledger.py archive prints only the paths it wrote, which include files whose links merely moved; the waiters are listed only in --json as `rewired`. TD-4714's prompt words should use --json.",
+   "by": "ao-shiftlead-first-read-td-4713",
+   "to": "second-read",
+   "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4713",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T23:09:30Z",
+    "ended": "2026-12-30T23:14:47Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1385004,
+      "cache_write": 115969,
+      "input": 30,
+      "output": 12135,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7238
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 26,
+      "output": 13468,
+      "cache_read": 1326088,
+      "cache_write": 143418,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.841
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T23:14:47Z"
   }
  ],
  "intent": null,
