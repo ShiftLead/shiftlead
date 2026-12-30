@@ -2,20 +2,20 @@
  "id": "TD-4634",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4634",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4634",
  "pr": 7355,
- "entered_at": "2026-12-30T21:13:56Z",
+ "entered_at": "2026-12-30T21:17:49Z",
  "counts": {
   "design:work-pushed": 5,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 11,
- "offers": 1,
+ "moves": 12,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "34f3753820ebaae6df9e4b7c4d922eb5506aa7ae",
+   "head": "ab475a80a0e4a642a6f69b173193022ee2526704",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
@@ -661,6 +661,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T21:13:56Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at ab475a80. One minor: the design says what was copied or left out 'is shown with the add's words' (\u00a74.5a + Add login), but a successful add that makes a folder sends the page straight to the tools shell's Focus showing none (app.js shows only billing_error and shell_error), and 'ao login add --attach' prints none either. TD-4653 should say the page shows it before it goes, as it does billing_error, and that --attach prints it first, with a test for a left-out plugin marketplace.",
+   "by": "ao-shiftlead-first-read-td-4634",
+   "to": "second-read",
+   "head": "ab475a80a0e4a642a6f69b173193022ee2526704",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4634",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T21:14:37Z",
+    "ended": "2026-12-30T21:17:49Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1364621,
+      "cache_write": 133144,
+      "input": 26,
+      "output": 14652,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8156
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 98,
+      "output": 68562,
+      "cache_read": 4694518,
+      "cache_write": 486735,
+      "turns": 49,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1022
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T21:17:49Z"
   }
  ],
  "intent": null,
