@@ -1,0 +1,42 @@
+diff --git a/src/stock/service.py b/src/stock/service.py
+index a2a2ce8..68b299b 100644
+--- a/src/stock/service.py
++++ b/src/stock/service.py
+@@ -55,7 +55,8 @@ def change_item(
+ 
+ 
+ def deliver(store: Store, path: Path, day: date) -> list[Item]:
+-    """Receive every line of a delivery file, `code,quantity` with no heading."""
++    """Receive every line of a delivery file, `code,quantity` with no heading. A bad line refuses
++    the file: the caller saves only where this returns."""
+     try:
+         with path.open(encoding="utf-8", newline="") as lines:
+             rows = list(csv.reader(lines))
+@@ -70,5 +71,4 @@ def deliver(store: Store, path: Path, day: date) -> list[Item]:
+             booked.append(receive(store, code, quantity, day, f"delivery {path.name}"))
+         except StockError as e:
+             raise StockError(f"line {number}: {e}") from None
+-        store.save()
+     return booked
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 1624028..bd49ba6 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -51,6 +51,17 @@ class CliTest(unittest.TestCase):
+         code, out, _ = self.run_stock("deliver", str(delivery))
+         self.assertEqual((code, out.split()[:2]), (0, ["NUT-M6", "25"]))
+ 
++    def test_a_delivery_with_a_bad_line_books_nothing(self):
++        self.run_stock("add", "NUT-M6", "M6 nut")
++        before = self.file_bytes()
++        delivery = Path(self.dir.name) / "delivery.csv"
++        delivery.write_text("NUT-M6,25\nNUT-M8,5\n", encoding="utf-8")
++        code, _, _ = self.run_stock("deliver", str(delivery))
++        self.assertEqual((code, self.file_bytes()), (1, before))
++
++    def file_bytes(self) -> bytes:
++        return Path(self.file).read_bytes()
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

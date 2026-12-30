@@ -98,7 +98,7 @@ design says what every other word does. Three attempts a case; the bar is 20 of 
   from a changed project, `hidden/` (tests the model never sees, laid over the pushed tree as their paths say) and
   `reference.patch` (the work done once by hand; empty on a `stop` case).
 
-Two of the eight cases are here (1 and 8); TD-3884 adds the other six, and no run counts until they are.
+The set holds its eight cases; a run of a part of it (`--case`) is recorded nowhere.
 
 **What the sandbox does and does not cover.** What a model wrote is run for scoring only under `bwrap`: no network,
 an empty environment, `/usr` read-only, nothing of the home directory, sixty seconds and 2 GB. **The model's own

@@ -1,0 +1,4 @@
+# A changed behaviour that an existing test and the design state the old way.
+entry = "TD-16"
+may_touch = ["src/stock/*", "tests/*", "docs/design.md", "README.md"]
+may_change_tests = ["tests/test_parsing.py"]
