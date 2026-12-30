@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4631",
+ "holder": null,
  "branch": "build-td-4631",
  "pr": 7361,
  "entered_at": "2026-12-30T09:44:46Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "4c38898172f8c9528fd423bbf49373b5996161e2",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "4c38898172f8c9528fd423bbf49373b5996161e2",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T09:44:46Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 4c3889817. Two findings, both minor. (1) minor: `stage_fetch.kept_ledger` keeps a partly failed read of a single-file ledger. `ledger.read_pair` gives archive None both where there is no archive file and where git failed to read it, so with the archive's `git cat-file` timed out once, the index is made with no archived entry and is reused at the next pass; seen by making that call fail: the archived entry then has no reading until the default branch moves, where before it was one pass. \u00a74.4 says a read that failed is not kept. A directory ledger, this repo's layout, is refused as faulted in the same case and is not kept. Cure: keep nothing where the listing has the archive file and its text is None. (2) minor, as the Review stage found: the Done when's 'reads archived and is not offered' is tested only for 'reads archived' (test_the_pass_that_reads_a_merge_reads_the_ledger_with_it_in). Checked: the index narrows to a superset of what the match accepts and keeps row order and the first row of a number; every caller of the changed functions; that no reader asks the kept read for an archived text; the commit is looked up after the merging read; the second look still reads afresh. 2,536 stage, entry-id, homes and switch-over tests pass at the head and again merged with main at 0e37932da, lint passes at the head, and its precheck is green. On this repo's ledger a read took 1.3 s cold and 3 ms kept. The pass's before and after times in the pull request were not measured again. The branch conflicts with main in docs/design/4.4-host-agent.md alone: keep main's os.scandir passage and this branch's 'A stage pass uses again' passage.",
+   "by": "ao-shiftlead-protected-read-td-4631",
+   "to": "merge",
+   "head": "4c38898172f8c9528fd423bbf49373b5996161e2",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4631",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T09:45:28Z",
+    "ended": "2026-12-30T09:53:37Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 450398,
+      "cache_write": 97821,
+      "input": 12,
+      "output": 5942,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9915
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T09:53:37Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "4c38898172f8c9528fd423bbf49373b5996161e2",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
