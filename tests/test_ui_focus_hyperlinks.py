@@ -41,8 +41,10 @@ def test_only_the_bridge_asks_for_hyperlinks():
     assert terminal.attach_argv("ao-x", features=("hyperlinks",))[:3] == ["tmux", "-T", "hyperlinks"]
     # without features, no `-T`: `ao focus` and every other caller keep their argv
     assert "-T" not in tmux_attach_argv("ao-x") and "-T" not in terminal.attach_argv("ao-x", socket_name="s")
-    assert "-T" not in containers.attach_argv_in("c", "u", "ao-x")
-    inside = containers.attach_argv_in("c", "u", "ao-x", features=("hyperlinks",))
+    assert "-T" not in containers.attach_argv_in(containers.terminal_road({"container": "c", "user": "u"}), "ao-x")
+    inside = containers.attach_argv_in(
+        containers.terminal_road({"container": "c", "user": "u"}), "ao-x", features=("hyperlinks",)
+    )
     # the flag goes after the binary, so the websocket's `inside` still splits at "tmux"
     assert inside[: inside.index("tmux")] == ["docker", "exec", "-u", "u", "-it", "c"]
     assert inside[inside.index("tmux") :] == ["tmux", "-T", "hyperlinks", "attach", "-t", "=ao-x:"]

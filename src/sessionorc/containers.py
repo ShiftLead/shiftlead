@@ -43,10 +43,10 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import yaml
 
@@ -1002,11 +1002,31 @@ def observe_reach(n: ContainerNode, r: Runner) -> dict[str, str] | None:
     return reach(n, cid, _remote_user(n), container_name(r, cid))
 
 
-def attach_argv_in(cid: str, user: str, session: str, *, features: tuple[str, ...] = ()) -> list[str]:
-    """The Focus terminal's and `ao focus`'s command for a session inside a container node (§4.4a
-    "Reach"): `docker exec -it` into the container as the node's user, then the very `tmux attach`
-    a local session gets — the node's tmux server is the default one of that user inside."""
-    return ["docker", "exec", "-u", user, "-it", cid, *tmux_attach_argv(session, features=features)]
+def attach_argv_in(road: TerminalRoad, session: str, *, features: tuple[str, ...] = ()) -> list[str]:
+    """`ao focus`'s command for a session inside a container node (§4.4a "Reach"): the node's road into it
+    (`terminal_road`), then the very `tmux attach` a local session gets — the node's tmux server is the default one
+    of that user inside."""
+    return [*road.attach, *tmux_attach_argv(session, features=features)]
+
+
+class TerminalRoad(NamedTuple):
+    """The command that goes before `tmux` for a container node's session (design §4.6 *Which node is a machine
+    node*): `attach` with a terminal and `run` without one, and the environment both run in (None: the caller's)."""
+
+    attach: list[str]
+    run: list[str]
+    env: dict[str, str] | None
+
+
+def terminal_road(reach: Mapping[str, Any]) -> TerminalRoad | None:
+    """How a container node's terminal and the commands beside it are run, from the node's reach: the one place that
+    reads `reach.container` (design §4.6). None for a reach that gives no road. `docker exec` today; a sandbox's
+    `sbx exec` is TD-3878's to add here."""
+    cid = reach.get("container")
+    if not cid:
+        return None
+    user = reach.get("user") or "root"
+    return TerminalRoad(["docker", "exec", "-u", user, "-it", cid], ["docker", "exec", "-u", user, cid], None)
 
 
 def _remote_user(n: ContainerNode) -> str:

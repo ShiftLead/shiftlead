@@ -10,6 +10,7 @@ import contextlib
 import inspect
 import json
 import time
+from datetime import datetime
 from typing import Any
 
 from sessionorc import (
@@ -22,6 +23,8 @@ from sessionorc import (
     mail,
     naming,
     shots,
+    termhome,
+    termwire,
 )
 from sessionorc import settings as settings_mod
 from sessionorc import usage as usage_mod
@@ -50,6 +53,8 @@ from sessionorc.models import (
     apply_home,
     now_iso,
 )
+
+TERMINAL_DAYS = 180  # the days of a node's terminal use `host.json` keeps (§4.6, TD-4438)
 
 
 class LinkMixin:
@@ -177,6 +182,62 @@ class LinkMixin:
         await self._push_changes()
         return {"host": host, "closed": closed, "kept": len(self.remote.get(host, {}))}
 
+    # -- a terminal over a node's link (design §4.6, TD-4447) --------------------------------------
+
+    async def rpc_term_open(self, id: str, kind: str, cols: int, rows: int, caller: Any = None) -> dict[str, Any]:
+        """A terminal on a machine node's session (§4.6 *At the home*): asked on a connection of its own, which on
+        success carries that terminal's messages and nothing else. The person's alone, and the home's alone: a node
+        neither serves nor forwards it, so a node gains no way into another host's sessions."""
+        agent_common.person_only(caller, "open a terminal", "§4.6", self._graph())
+        if self.mode != "home":
+            raise RpcError(f"term_open is not served on a node: a terminal is opened from the home ({self.home})")
+        conn = termhome.TERM_CONN.get()
+        if conn is None:
+            raise RpcError("term_open is asked on a connection of its own, which becomes the terminal")
+        if kind not in termwire.KINDS or termwire.size([cols, rows]) is None:
+            raise RpcError("term_open takes a kind of page or tty, and a cols and rows from 1 to 1000")
+        s = self._find(id)
+        host = s.host
+        if host == self.host:
+            raise RpcError(f"{id} runs on this host: its terminal is attached here, not over a link")
+        if host in containers.container_nodes():
+            raise RpcError(f"{host} is a container node: its terminal is reached by docker exec, never over the link")
+        if s.state == "closed" or not s.pane:
+            raise RpcError("this session's pane is gone")
+        mux = self._link_muxes.get(host)
+        if mux is None:
+            raise RpcError(self._not_linked(host), waits=True)
+        try:
+            conn.terminal = await self.terminals.open(
+                mux, s.id, host, kind, kind == "page" and bool(s.unattended), cols, rows
+            )
+        except TimeoutError:
+            raise RpcError(f"{host} did not answer in ten seconds", waits=True) from None
+        except link.LinkClosed:
+            raise RpcError(self._not_linked(host), waits=True) from None
+        except link.LinkError as e:
+            if "unknown link method" in str(e):
+                raise RpcError(
+                    f"{host} runs a ShiftLead from before terminals crossed the link: update it there"
+                ) from None
+            raise RpcError(str(e)) from None
+        return {"term": conn.terminal.term}
+
+    def _not_linked(self, host: str) -> str:
+        why = (self.links.get(host) or {}).get("why") or "not connected since the home started"
+        return f"{host} is not linked: {why}"
+
+    def _term_seen(self, host: str) -> None:
+        """Today is a day on which the person looked at or used one of `host`'s terminals (§4.6 *Whether it is used
+        is kept*): `terminal_days` in `host.json`, the last `TERMINAL_DAYS`, written at most once a node a day."""
+        today = datetime.now().astimezone().date().isoformat()
+        days = self._host_rec.setdefault("terminal_days", {}).setdefault(host, [])
+        if today in days:
+            return
+        days.append(today)
+        del days[:-TERMINAL_DAYS]
+        self.host_store.save(self._host_rec)
+
     def home_reachable(self) -> bool:
         """The home is always in reach of itself; a node reaches it while its link is up (§4.4a)."""
         return self.mode == "home" or bool(self.home_link["up"])
@@ -198,6 +259,8 @@ class LinkMixin:
             self._node_relinked()  # and the first tools report is the whole read (§4.2b *The report*)
             if up and mux is not None:  # whether the home is cut over, as its greeting said (§4.9e *The window*)
                 self._home_greeting = dict(mux.greeting)
+            if not up:
+                self.node_terminals.close_all()  # every helper of the link that went (§4.6 *When the link drops*)
             if up:
                 task = asyncio.ensure_future(self._send_snapshot(mux))
                 self._bg.add(task)
@@ -293,9 +356,20 @@ class LinkMixin:
         from it (the home's `host_shot`, TD-300); `branch`, whether a checkout here has a local branch
         (the home's `host_branch`, Add entry's name test, TD-1064); `stage_worktree`, a stage session's
         branch, heads and origin (the home's `stage_end`, TD-2085). Beside them what the
-        home hands down: `read`, `intent`, `settings`, `repo_ids`, `usage` and `usage_reading`."""
+        home hands down: `read`, `intent`, `settings`, `repo_ids`, `usage` and `usage_reading`; and a terminal's
+        `term_open`, `term` and `term_end` (§4.6, TD-4447)."""
         if method == "ping":
             return "pong"
+        if method == "term_open":  # a terminal on one of this node's sessions (§4.6, TD-4447)
+            if self._home_mux is None:
+                raise link.LinkError(f"{self.host} is not linked yet")
+            return await self.node_terminals.open(self._home_mux, params)
+        if method == "term":
+            self.node_terminals.message(params)  # before any await, so they are taken in the order they came
+            return None
+        if method == "term_end":
+            self.node_terminals.end(params)
+            return None
         if method == "act":
             return await self._act(params)
         if method == "read":

@@ -46,6 +46,7 @@ from sessionorc import (
     roomwait,
     teamstore,
     terminal,
+    termwire,
     workorders,
 )
 from sessionorc import board as board_mod
@@ -59,7 +60,7 @@ from sessionorc import settle as settle_mod
 from sessionorc import spend as spend_mod
 from sessionorc.agent_common import PATHS_RUN_CHARS, PATHS_RUNS_MAX
 from sessionorc.client import AgentError, AgentUnavailable, LocalClient
-from sessionorc.containers import attach_argv_in, container_nodes
+from sessionorc.containers import container_nodes, terminal_road
 from sessionorc.instants import instant
 from sessionorc.models import (
     GRANTS,
@@ -76,6 +77,7 @@ from sessionorc.models import (
 from sessionorc.queue import ITEM_REF, card_entries, lift_ask_target, qid, repo_roots
 from sessionorc.queue import refs as _refs_of
 from sessionorc.store import kept as doing_kept
+from sessionorc.termclient import TermClient
 from shiftlead import cardtext, feedback, flow3, layers, repoconfig, saved_prompts, teamrun, teams
 from shiftlead import org as orgmod
 from shiftlead import prefs as prefs_mod
@@ -10004,6 +10006,110 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     # -- terminal --------------------------------------------------------------------------------
 
+    async def _term_line(ws: WebSocket, words: str, code: int) -> None:
+        await ws.send_bytes(f"\r\n[shiftlead] {words}\r\n".encode())
+        await ws.close(code=code)
+
+    async def _term_waits(ws: WebSocket, words: str) -> None:
+        # trying again helps (design §4.6 *A refusal says whether waiting helps*): the page writes the reason's line
+        await ws.close(code=4503, reason=termwire.close_reason(words))
+
+    def _term_message(msg: dict[str, Any]) -> Any:
+        """A websocket message as the bridge takes it: keys (bytes or str), or a control message's dict."""
+        if msg.get("bytes") is not None:
+            return msg["bytes"]
+        text = msg.get("text") or ""
+        if text.startswith("{"):
+            with contextlib.suppress(ValueError):
+                return json.loads(text)
+        return text
+
+    async def _term_over_link(ws: WebSocket, sid: str, grid: tuple[int, int]) -> None:
+        """A machine node's terminal (design §4.6 *The terminal to a machine node travels over the node's link*): the
+        home's agent asks the node for it, and this relays between it and the page's websocket."""
+        opening = asyncio.ensure_future(TermClient.open(sid, "page", *grid))
+        early: list[Any] = []  # what the page sent while the node was asked
+        receiving: asyncio.Future[Any] | None = None
+        term: TermClient | None = None
+        try:
+            while not opening.done():
+                receiving = receiving or asyncio.ensure_future(ws.receive())
+                done, _ = await asyncio.wait({opening, receiving}, return_when=asyncio.FIRST_COMPLETED)
+                if receiving in done:
+                    msg, receiving = receiving.result(), None
+                    if msg.get("type") == "websocket.disconnect":
+                        return  # the browser went: the `finally` closes the agent's connection
+                    early.append(_term_message(msg))
+            try:
+                term = opening.result()
+            except AgentUnavailable:
+                await _term_waits(ws, "the host agent is not answering")
+                return
+            except AgentError as e:
+                if e.data.get("waits"):
+                    await _term_waits(ws, str(e))
+                else:
+                    await _term_line(ws, str(e), 4404)
+                return
+        finally:
+            if receiving is not None:
+                receiving.cancel()
+            if term is None:  # the browser went, or the open was refused: nothing of it is left at the home
+                opening.cancel()
+                with contextlib.suppress(BaseException):
+                    await (await opening).close()
+
+        async def to_page() -> Any:
+            while True:
+                event = await term.receive()
+                if event.kind == "b":
+                    await ws.send_bytes(event.data)
+                    await term.ack(len(event.data))
+                elif event.kind == "t":
+                    await ws.send_text(event.data)
+                else:
+                    return event
+
+        async def from_page() -> None:
+            while True:
+                if early:
+                    got = early.pop(0)
+                else:
+                    msg = await ws.receive()
+                    if msg.get("type") == "websocket.disconnect":
+                        return
+                    got = _term_message(msg)
+                if isinstance(got, dict):
+                    if "seen" in got:
+                        await term.seen()
+                    else:
+                        await term.text(json.dumps(got))
+                else:
+                    await term.keys(got.encode() if isinstance(got, str) else got)
+
+        tasks = [asyncio.ensure_future(to_page()), asyncio.ensure_future(from_page())]
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            first = tasks[0] if tasks[0] in done else tasks[1]
+            failed = first.exception()
+            if isinstance(failed, AgentUnavailable):
+                await _term_waits(ws, "the host agent is not answering")
+                return
+            if failed is not None or first is tasks[1]:
+                return  # the browser went
+            ended = first.result()
+            if ended.data == "left":
+                await ws.close()
+            elif ended.data == "lost":
+                await _term_waits(ws, ended.why)
+            else:
+                await _term_line(ws, f"this session's pane is gone ({ended.why}).", 4404)
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            await term.close()
+
     @app.websocket("/term/{sid}")
     async def term(ws: WebSocket, sid: str):
         # No size comes from the query: the pty opens at the window's grid, read below (design §4.6, TD-1919),
@@ -10012,47 +10118,57 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
         try:
             s = await call("get", id=sid)
         except HTTPException as e:
-            await ws.send_bytes(f"\r\n[shiftlead] {e.detail}\r\n".encode())
-            await ws.close(code=4404)  # final: the client must not retry
+            if e.status_code == 503:  # the host agent does not answer: trying again helps, for every session
+                await _term_waits(ws, "the host agent is not answering")
+            else:
+                await _term_line(ws, str(e.detail), 4404)  # final: the client must not retry
             return
         sid = sid.removesuffix(f"@{host_name()}")  # a self-addressed id is this host's tmux session
         sock = os.environ.get("SHIFTLEAD_TMUX_SOCKET")
         inside: list[str] = []  # the `docker exec` prefix every tmux command takes for a container node's session
-        if s.get("host") and s["host"] != host_name():
-            # Another host's session (design §4.4a "Reach"): a container node on this machine is
-            # reached by `docker exec` into it, from what the home derived when it dialed in; a
-            # machine node's pane has nothing here that reaches it yet.
-            reach = (s.get("host_link") or {}).get("reach") or {}
-            if not reach.get("container"):
-                await ws.send_bytes(
-                    f"\r\n[shiftlead] runs on {s['host']}: no terminal reaches it from here "
-                    "(a container node's reach comes with its link; a machine node's waits for the terminal "
-                    "over the link, which nothing tracks yet).\r\n".encode()
-                )
-                await ws.close(code=4404)
+        inside_run: list[str] | None = None
+        env = None
+        host = s.get("host") or ""
+        away = bool(host) and host != host_name()
+        gone = s.get("state") == "closed" or not s.get("pane", True)  # no pane to attach (TD-023)
+        if away and not gone:
+            # Another host's session (design §4.6 *Which node is a machine node*, read from the home's `hosts.yml`):
+            # a container node on this machine is reached by the command its reach gives, and any other over its link.
+            if host not in await asyncio.to_thread(container_nodes):
+                grid = settings_mod.terminal_grid(await asyncio.to_thread(settings_mod.load))
+                await _term_over_link(ws, str(s["id"]), grid)
+                return
+            link_state = s.get("host_link") or {}
+            if not link_state.get("up"):
+                await _term_waits(ws, f"{host} is not linked: {link_state.get('why') or 'no reason given'}")
+                return
+            reach = link_state.get("reach") or {}
+            if not reach:
+                runtime = (await asyncio.to_thread(hosts.nodes)).get(host, {}).get("runtime")
+                box = "sandbox" if runtime == "sbx" else "container"
+                await _term_waits(ws, f"the home has not found {host}'s {box} yet")
+                return
+            road = terminal_road(reach)
+            if road is None:
+                await _term_line(ws, f"runs on {host}: its reach gives no command for a terminal.", 4404)
                 return
             sid, sock = naming.split_address(sid)[0], None  # the bare id, on the user's default server inside
-            argv = attach_argv_in(reach["container"], reach.get("user") or "root", sid)
-            inside = argv[: argv.index("tmux")]
-        if s.get("state") == "closed" or not s.get("pane", True):  # no pane to attach (TD-023)
-            await ws.send_bytes(b"\r\n[shiftlead] this session's pane is gone (see the banner).\r\n")
-            await ws.close(code=4404)
+            inside, inside_run, env = road.attach, road.run, road.env
+        if gone:
+            await _term_line(ws, "this session's pane is gone (see the banner).", 4404)
             return
         # design §4.6 *A read-only attach* (TD-096): the mode is read once, here, and a read-only attach
         # tells the page so in its first frame. A mode change re-attaches.
         read_only = bool(s.get("unattended"))
 
         async def recv() -> Any:
-            msg = await ws.receive()  # a disconnect arrives as a message, never as an exception here
-            if msg.get("type") == "websocket.disconnect":
-                return None
-            if msg.get("bytes") is not None:
-                return msg["bytes"]
-            text = msg.get("text") or ""
-            if text.startswith("{"):
-                with contextlib.suppress(ValueError):
-                    return json.loads(text)
-            return text
+            while True:
+                msg = await ws.receive()  # a disconnect arrives as a message, never as an exception here
+                if msg.get("type") == "websocket.disconnect":
+                    return None
+                got = _term_message(msg)
+                if not (isinstance(got, dict) and "seen" in got):  # a machine node's alone: never a pane's
+                    return got
 
         # the pty opens at the window's grid; this is what it opens at when the window cannot be read
         grid = settings_mod.terminal_grid(await asyncio.to_thread(settings_mod.load))
@@ -10065,6 +10181,8 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             grid=grid,
             socket_name=sock,
             inside=inside,
+            inside_run=inside_run,
+            env=env,
             read_only=read_only,
         )
         with contextlib.suppress(Exception):
@@ -10073,8 +10191,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # and an attach that never painted a screen attached to nothing. Either way the record is
                 # behind — retrying twice a second would print tmux's "can't find session" forever, which is
                 # what Paul saw on 2026-09-10.
-                await ws.send_bytes(b"\r\n[shiftlead] this session's pane is gone (the attach ended immediately).\r\n")
-                await ws.close(code=4404)
+                await _term_line(ws, "this session's pane is gone (the attach ended immediately).", 4404)
             else:
                 await ws.close()
 

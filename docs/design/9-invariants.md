@@ -6,7 +6,7 @@
    copy mode and its moves for scrollback and a jump, reads of the window and the pane, and `resize-window`
    for **Fit to window**. It creates and kills nothing, and sets no option. For a machine node's session that process is
    a helper the node's agent starts on the node, held to the same list (§4.6 *The terminal to a machine node travels
-   over the node's link*; *designed, not built*, TD-4447).
+   over the node's link*).
 2. A directory has at most one agent session (`kind: interactive`, adapter other than `shell`;
    main checkout, worktree, or plain directory). Shells and command sessions are exempt. No seat runs in a main checkout (§4.9b *No anchor seat*): the one agent there is the person's own session, the anchor session.
 3. Every session has a run log. One shiftlead starts has it from its first byte; one the tick

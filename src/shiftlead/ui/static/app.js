@@ -6471,8 +6471,46 @@
   // ...and whether it is drawn: where the terminal takes keys — neither ended nor unattended, the page
   // with a terminal (`paneGone` false). Its own state: never read from `readOnly`, which an attach resets
   AO.softShown = (v, paneGone) => !!v && !v.unattended && !AO.ended(v) && !paneGone;
+  // A close of 4503 (design §4.6 *When the link drops*): the road went, not the session, so it is retried on the same
+  // backoff, and `reason` says what is waited for: `down`, which the page writes once until the terminal opens again
+  AO.termDown = function (reason) {
+    const tail = /has not found/.test(reason) ? "the terminal opens when it has"
+      : /host agent is not answering/.test(reason) ? "the terminal opens again when it does" : "the terminal opens again when it is";
+    return `${reason} — ${tail}`;
+  };
+  // the disconnect card's heading (§4.5a): a host that is not linked is named, and any other drop asks about Tailscale
+  AO.dropHead = function (down) {
+    const host = /^(\S+) is not linked/.exec(down || "");
+    return host ? `${host[1]} is not linked — reconnecting` : "Is Tailscale on? Disconnected — reconnecting";
+  };
+  // **Whether the terminal is used** (design §4.6 *Whether it is used is kept*, TD-4447): when the page sends `seen`.
+  // `act` is something only a person does; `drew` the first pane byte of an attach; `attached` a new attach, or one
+  // that ended. Each answers whether to send now: only while the page is in view and the terminal has drawn since its
+  // attach, one that came sooner kept for the first pane byte, ten minutes at most, and once in ten minutes at most.
+  AO.SEEN_EVERY = 600000;
+  AO.termSeen = function () {
+    let drawn = false, kept = null, said = null;
+    const say = (now, visible) => {
+      if (said != null && now - said < AO.SEEN_EVERY) { kept = null; return false; }
+      if (!visible || !drawn) { kept = now; return false; }
+      said = now; kept = null;
+      return true;
+    };
+    return {
+      act: say,
+      attached() { drawn = false; },
+      drew(now, visible) {
+        if (drawn) return false;
+        drawn = true;
+        if (kept != null && now - kept < AO.SEEN_EVERY) return say(now, visible);
+        kept = null;
+        return false;
+      },
+    };
+  };
   AO.termClose = function (code, opened, delay, reason) {
     if (code === 4404) return { retry: false, final: true, delay, why: "no terminal for this session" };
+    if (code === 4503 && reason) return { retry: true, final: false, delay: Math.min(delay * 2, 10000), why: AO.termDown(reason), down: reason };
     if (code === 1006 && !opened) {
       const why = "websocket handshake failed (code 1006) — does your route to the UI pass websockets? ssh -L does";
       return { retry: true, final: false, delay: Math.min(delay * 2, 10000), why };
@@ -6506,7 +6544,8 @@
   AO.TERM_SILENT = 30000;
   AO.termMark = function (st, now) {
     if (st.retryAt != null && now - st.retryAt >= AO.TERM_GRACE) {
-      return { kind: "reconnecting", text: "reconnecting…", title: "the terminal socket dropped and retries on its own — reload if it stays" };
+      const title = st.down ? AO.termDown(st.down) : "the terminal socket dropped and retries on its own — reload if it stays";
+      return { kind: "reconnecting", text: "reconnecting…", title };
     }
     if (st.fitting) {
       return { kind: "fitting", text: "fitting when idle…", title: "Fit to window waits for the pane to be quiet, so the tool is not made to repaint while it draws — press it again to cancel" };
@@ -13908,7 +13947,13 @@
     term.onWriteParsed(schedule);
     let ws, delay = 500, paneGone = false, retry = null;
     // The terminal mark's state (`AO.termMark`, above), redrawn each second and on each change
-    const mk = { retryAt: null, open: false, state: s.state, lastByte: null };
+    const mk = { retryAt: null, open: false, state: s.state, lastByte: null, down: null };
+    let downSaid = false;  // the line for a 4503 is written once until the terminal opens again
+    // `seen` (§4.6, `AO.termSeen`): what only a person does says the terminal is looked at or used
+    const seen = AO.termSeen();
+    const inView = () => document.visibilityState !== "hidden";
+    const saySeen = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ seen: true })); };
+    const person = () => { if (seen.act(Date.now(), inView())) saySeen(); };
     const markEl = $("#ftermmark");
     // the soft-key row (§4.5a, TD-990): dimmed while the attach cannot take its keys — cosmetic, since a
     // press reads the same two things itself
@@ -13917,7 +13962,7 @@
     // The disconnect card (`AO.dropCard`, above): drawn with the mark while it reads *reconnecting…*,
     // gone with it on the first pane byte; never over the pane, and the retry line is the terminal's.
     const dropEl = $("#fdrop");
-    let dropShown = false;
+    let dropShown = false, dropDown = null;
     // The ending card (`AO.endCard`, §4.5a **ending card**, TD-1406): read once when the page draws the ending (and so
     // on a reload), drawn between the banner and the pane, in the pane's place when the pane is gone; where it stands
     // the disconnect card is never drawn.
@@ -13979,14 +14024,14 @@
     const drawDrop = (on) => {
       if (on && endShown) on = false;  // the ending card stands: the disconnect card is never drawn
       if (!dropEl || (!on && !dropShown)) return;
-      dropShown = on;
+      dropShown = on; dropDown = mk.down;
       dropEl.classList.toggle("hidden", !on);
       if (!on) return;
       const c = AO.dropCard(AO.dropHeld(id), id, s.team || "", Date.now());
       const node = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
       const head = node("div", "dchead");
       // §4.5 *On the home screen* (TD-1299): a phone's first suspect, said first
-      head.append(node("b", "", "Is Tailscale on? Disconnected — reconnecting"), node("span", "dim", "the spend this page last held"));
+      head.append(node("b", "", AO.dropHead(mk.down)), node("span", "dim", "the spend this page last held"));
       const kids = [head];
       const fig = (says, word) => {
         const span = node("span", "dcfig");
@@ -14012,7 +14057,8 @@
       const m = AO.termMark(mk, Date.now());
       markEl.classList.toggle("hidden", !m);
       if (m && (markEl.textContent !== m.text || markEl.title !== m.title)) { markEl.textContent = m.text; markEl.title = m.title; }
-      if (!!(m && m.kind === "reconnecting") !== dropShown) drawDrop(!!(m && m.kind === "reconnecting"));
+      const down = !!(m && m.kind === "reconnecting");
+      if (down !== dropShown || (dropShown && dropDown !== mk.down)) drawDrop(down);
     };
     AO.focusUsage = () => AO.dropUsage(id);
     setInterval(drawMark, 1000);
@@ -14038,6 +14084,7 @@
     function openTerm() {
       if (paneGone) return;
       readOnly = false;  // until this attach says otherwise, in its first frame
+      seen.attached();
       if (roLine) roLine.classList.add("hidden");
       // no grid on the address: the bridge opens at the window's and says so in its `grid` frame (§4.6, TD-1919)
       ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/term/${encodeURIComponent(id)}`);
@@ -14087,6 +14134,8 @@
         const t = Date.now();
         if (mk.lastByte != null && t - mk.lastByte >= AO.TERM_SILENT) tlog(`output after ${Math.floor((t - mk.lastByte) / 1000)}s`);
         mk.lastByte = t; bytesSince = true;
+        downSaid = false; mk.down = null;
+        if (seen.drew(t, inView())) saySeen();
         if (mk.retryAt != null) { mk.retryAt = null; drawMark(); }
         delay = 500; term.write(typeof m.data === "string" ? m.data : new Uint8Array(m.data));
       };
@@ -14098,12 +14147,15 @@
         if (paneGone) return;  // the push already ended it
         // …and a pane the page's latest view knows is gone writes no retry line (TD-964, TD-1405): the banner says it
         if (AO.paneIsGone(lastV)) { endTerm(""); return; }
-        mk.open = false; drawMark();
+        seen.attached();
         tlog("closed", e.code, e.reason || "");
         // The rule is `AO.termClose` (above), so a test can reach it; this is what acts on it.
         const v = AO.termClose(e.code, opened, delay, e.reason);
+        mk.down = v.down || null;
+        mk.open = false; drawMark();
         if (v.final) { endTerm(v.why); return; }
-        term.write(`\r\n\x1b[90m[shiftlead] terminal ${v.why} — retrying in ${Math.round(delay / 1000) || 1}s\x1b[0m\r\n`);
+        if (!v.down) term.write(`\r\n\x1b[90m[shiftlead] terminal ${v.why} — retrying in ${Math.round(delay / 1000) || 1}s\x1b[0m\r\n`);
+        else if (!downSaid) { downSaid = true; term.write(`\r\n\x1b[90m[shiftlead] ${v.why}\x1b[0m\r\n`); }
         if (mk.retryAt == null) mk.retryAt = Date.now();  // held across retries until a pane byte
         retry = setTimeout(openTerm, delay); delay = v.delay;
       };
@@ -14116,6 +14168,11 @@
     };
     document.addEventListener("visibilitychange", revive);
     window.addEventListener("online", revive);
+    document.addEventListener("visibilitychange", () => { if (inView()) person(); });
+    for (const kind of ["pointerdown", "keydown", "wheel", "touchstart"]) document.addEventListener(kind, person, { capture: true, passive: true });
+    // the page the person opened: not the reload a dropped stream gives the page by itself
+    const nav = window.performance && performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
+    if (!nav || nav.type !== "reload") person();
     // A mode change seen in the feed: end this attach without the retry path and open a new one,
     // which reads the mode afresh (§4.6).
     function reattach() {
@@ -15456,6 +15513,8 @@
         render(ev.session);
         AO.remarkPresses(document);  // a press out on this page marked again, ended where it draws the effect (TD-1997)
         phone.render(ev.session);  // after the re-mark, so the sheet's proxies read it
+        // the record left `unreachable`: dial now, rather than wait out the backoff (§4.6 *When the link drops*)
+        if (mk.state === "unreachable" && ev.session.state && ev.session.state !== "unreachable") revive();
         if (ev.session.state && ev.session.state !== mk.state) {
           // silence is counted from when the session began working, not from a quiet idle before it
           if (ev.session.state === "working" && mk.lastByte != null) mk.lastByte = Date.now();
