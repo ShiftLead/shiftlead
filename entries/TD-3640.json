@@ -2,17 +2,18 @@
  "id": "TD-3640",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3640",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3640",
  "pr": 7392,
- "entered_at": "2026-12-30T21:34:36Z",
+ "entered_at": "2026-12-30T21:42:45Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "ef5577577030da34c4c3c00ade70d7cf5b8c9b7a",
+   "head": "55020259a74e945c47115c879d62a3708cb8f766",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T21:34:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 55020259a7. Nothing blocks; two minor findings. The four findings of the last review are fixed: the three new tests pass here and fail with the source of ef55775770 put back. tests/test_personal.py (47), the neighbouring test files I ran (245) and lint pass, the precheck on this head is green, and the four screenshots match their lines. 1. minor: docs/ledger/TD-4682.md is stale after this round. Its Done when says a private repo on GitHub is offered \"if and only if `gh auth status` succeeds\", but the page now asks `gh auth token` (personal.gh_holds_sign_in). With a sign-in that GitHub no longer takes, or with GitHub out of reach, the page rightly offers it and the live check would call that a fault. Name `gh auth token` there. 2. minor: docs/glossary.md, the word Personal, still says \"designed, not built, TD-3640\". This pull request builds it: say built by TD-3640, as the entries beside it do.",
+   "by": "ao-shiftlead-review-td-3640",
+   "to": "protected-read",
+   "head": "55020259a74e945c47115c879d62a3708cb8f766",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3640",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T21:35:55Z",
+    "ended": "2026-12-30T21:42:45Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 545196,
+      "cache_write": 112311,
+      "input": 14,
+      "output": 6449,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1365
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 58,
+      "output": 40604,
+      "cache_read": 3194007,
+      "cache_write": 450744,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0571
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T21:42:45Z"
   }
  ],
  "intent": null,
