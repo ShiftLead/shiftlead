@@ -11,8 +11,9 @@ time (TD-042): the same file starts the session every time.
 |---|---|---|
 | `builder.md` | `roles.grinder.brief` | a build stage's session, and a job's for board answers or a pull request nobody holds |
 | `reviewer.md` | `roles.reviewer.brief` | a review stage's session, and a job's review |
-| `auditor.md` | `roles.auditor.brief` | every audit run of the flow; one part each for the docs, tests, code and waste audits, the run telling which by its lane (`audit:<team>/<audit>`) |
+| `auditor.md` | `roles.auditor.brief` | every audit run of the flow; one part each for the docs, tests, code, waste, friction and tools audits, the run telling which by its lane (`audit:<team>/<audit>`) |
 | `friction-audit.md` | `flows.design-wise.audits.friction-audit.brief` | the run of the Friction audit, the repo's own added audit, as its brief; `auditor.md` is given beside it |
+| `tools-audit.md` | `flows.design-wise.audits.tools-audit.brief` | the run of the Tools audit, the repo's second added audit, as its brief; `auditor.md` is given beside it |
 | `designer-ao-1.md` | `roles.designer.brief` | a design stage's session, and a designer started with no stage (`ao new --role designer`) |
 | `techlead-context.md` | `roles.techlead.primer` | the tech lead, as its primer (below); a designer reads it because `designer-ao-1.md` names it |
 

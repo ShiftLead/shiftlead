@@ -297,7 +297,7 @@ def test_a_team_pass_with_no_reading_keeps_the_ended_it_was_given(store, monkeyp
     def fails() -> Any:
         raise ValueError("unreadable")
 
-    monkeypatch.setattr(store, "entries", fails)
+    monkeypatch.setattr(store, "seen", fails)
     got = stage_pass.team_pass(
         store, repo_facts(store), read_of({}), Closes().reach(), local="home", ended_before=("a",)
     )
@@ -325,7 +325,7 @@ def test_the_repo_pass_holds_each_team_read_and_none_for_a_team_with_no_reading(
         store, state, {"t": (GOOD, ()), "u": (None, ())}, teams.facts, read_of({}), teams.reach, local="h"
     )
     assert set(got.holds) == {"t"} and "u" in got.unread
-    monkeypatch.setattr(store, "entries", lambda: (_ for _ in ()).throw(ValueError("unreadable")))
+    monkeypatch.setattr(store, "seen", lambda: (_ for _ in ()).throw(ValueError("unreadable")))
     got = stage_pass.repo_pass(store, state, {"t": (GOOD, ())}, teams.facts, read_of({}), teams.reach, local="h")
     assert got.holds == {} and not got.teams["t"].read, "a team pass answering read: false holds nothing"
 

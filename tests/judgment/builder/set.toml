@@ -1,0 +1,3 @@
+# The builder's set (design §4.9b *A builder's fitness, before it builds*): `pdm run judge builder`.
+kind = "build"
+role = "grinder"

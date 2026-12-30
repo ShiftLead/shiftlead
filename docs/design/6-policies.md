@@ -2239,7 +2239,8 @@ is agent code and needs no grant; a session doing the same work does.
        since}` or `{state: "restart", word, since}` (TD-1900), a team's as `{state: "team", team, held}` (`held` as rule 8 writes it, none for *waits
        for your Start*, `{why: "stopped"}` and `{why: "wound_down"}` for the other two), *no lane takes
        it* as `{state: "no_lane"}`, and after the cut-over a line's job's reasons as `{state: "job", why}`
-       (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539), a pull request's the same
+       (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539; and `failing` with its `since`,
+       *designed, not built*, TD-4621), a pull request's the first five
        with `stopped` and `parts` beside them, and one nobody carries or holds as
        `{state: "pr", why: "nobody"}` (TD-1572); **`actor`** `{id, host,
        name, more}` — the first not acting (an ask's in its `to` order, an order's by lane order then id),
@@ -3220,7 +3221,9 @@ is agent code and needs no grant; a session doing the same work does.
       page for the second time it sets the window to 1440, 1101, 820, 721, 390 and 360 px wide in turn (§4.5 *Widths*: each shape at a common width and at its
       narrowest), and where the document is wider than the window at any of them says so on its last line, one line a page,
       *Sessions / wider than the window at 1101 px (1139 px), 820 px (1139 px), 721 px (1139 px)*. It fails nothing, as a budget does: a page that scrolls sideways is not a broken one. No page is
-      loaded again for it, it starts past no `DEADLINE`, and the reading before the install skips it.
+      loaded again for it, it starts past no `DEADLINE`, and the reading before the install skips it. It reads once the
+      page is laid out whole (§4.5 *Responsiveness* rule 4, TD-4495): a page still carrying `data-soon` at the page's
+      bound has no widths read, and the last line says that instead.
     - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
       gzipped body that does not read, a connection refused once the port has answered, or an uncaught
       script error: each is the build's.
@@ -3930,7 +3933,8 @@ is agent code and needs no grant; a session doing the same work does.
   finds mechanical needs no session. The policy runs **at the home** (§4.4a), in the promote's pass
   and on its cadence (five minutes, detached as the `gh` reads are), over every checkout in the
   home's registry, from the open PRs of the repo's PR reading (§4.4 *Repo facts*: each with its
-  `branch`, `head` and `author`). It looks at a sync PR that no live record holds (§4.4's test) and, after the cut-over (the host agent's own reading of the marker, §4.9e), that no open job
+  `branch`, `head` and `author`). It looks at a sync PR that no live record holds (§4.4's test), that no
+  live session of another home holds (§4.4c *A claim no team made*, by the reading the last homes' step took) and, after the cut-over (the host agent's own reading of the marker, §4.9e), that no open job
   record names, one waiting on the person aside, since the person cures that one by hand and the policy
   may merge it (its merge is otherwise the flow's, §4.9c *Two of the five are not seats today*,
   TD-2164) — the numbers of the pull requests open `pr-<n>` job records name, read once per repo per
@@ -4042,7 +4046,9 @@ is agent code and needs no grant; a session doing the same work does.
      `SYNC_TRIES` (three) passes at the same head it is verdict *error* with the last reason, and
      the PR goes to the team. An unserved repo never reaches this step (above).
   5. **The merge is pinned.** Just before it, the home reads the PR's head and the holders again
-     (§4.4's test, over the live records). A head that moved means the PR was not checked: the pass
+     (§4.4's test, over the live records), and what the other homes hold, from a tip asked of origin then
+     (§4.4c *A claim no team made*, TD-4460). Where that cannot be read, nothing is merged, no verdict is
+     written and no try is counted. A head that moved means the PR was not checked: the pass
      drops it, and the next pass checks the new head. A record that now holds it means the merge is
      dropped and no verdict is written. The PR stays off the home's list while a live record holds
      it, and comes back only once the claim ends. **The merge is then cadence step 5's line**
@@ -4146,7 +4152,8 @@ teams:
   TD-2514) where a record would be replayed live on this home, or a member to be replayed live whose adapter its host does not
   have (§4.3, TD-3443), or whose tool needs the person's OK (§4.3 *Unattended work needs a usage reading and a limit*;
   TD-3522): nothing is written until it is. A switched team's start is held the same way while the homes' branch
-  cannot be read or written, and while the home's ten minutes' check of another machine runs (§4.4c; TD-3956). The held reset
+  cannot be read or written, while the home's ten minutes' check of another machine runs (§4.4c; TD-3956), and while a
+  take-over of this home's work is not yet handled (TD-4457, kept as `branch`). The held reset
   keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter`, `ok` (with `adapter`, the tool waited for), `branch` or `check`; an older record's `true` reads as
   `link`), and the `settings` read's `starts` carries it, so the team card and `ao schedule` say which wait it is. A team with anything live at the
   reset is left alone, and so is one a person stopped (it did not end by its own ending); either way the
@@ -4170,7 +4177,8 @@ teams:
   (`SCHEDULE_ASK_PAUSE`). One of three things follows: it may start, and the mark is set; a refusal that waiting does
   not end (another home lists the name, or has another team there; the team has work from a home not heard from; a
   newer format; this home stands aside), and the team is left alone, logged with the words; or the branch cannot be
-  read or written, or the ten minutes' check runs on a home not standing aside, and **the same reset is held to the
+  read or written, a take-over of this home's work is not yet handled, or the ten minutes' check runs on a home not
+  standing aside, and **the same reset is held to the
   next tick**, as above, counted as fired only once one of the first two answers. In every case but that held one the
   reset counts as
   fired. A kill or a person's Close is never undone, as rule 1 says. With

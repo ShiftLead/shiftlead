@@ -42,6 +42,7 @@ from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_pass import JobFacts, JobStep
 from shiftlead.stage_merge import Gate, Head, Land
 from shiftlead.stage_read import pickable_on
+from shiftlead.stage_work import RowIndex
 from shiftlead.stagerecord import StageStore, StateError
 from shiftlead.statebranch import NOWHERE, Elsewhere
 
@@ -151,7 +152,7 @@ Begins = Callable[..., bool]  # `homes.begins_here` with this home and its readi
 def pr_teams(
     entries: Iterable[Mapping[str, Any]],
     records: Mapping[str, Mapping[str, Any]],
-    rows: Iterable[Mapping[str, Any]],
+    rows: Iterable[Mapping[str, Any]] | RowIndex,
     repo: str,
 ) -> dict[int, tuple[str, bool]]:
     """Each open pull request that is the work of an entry naming a team, with that team and whether a session of it
@@ -371,7 +372,7 @@ def pr_waits(
                 }
     first = f.first_started
     pickable = [str(e.get("id")) for e in entries if first and pickable_on(dict(e), first)]
-    for n, tid in stage_job.entry_prs(pickable, records, f.rows, repo=repo).items():
+    for n, tid in stage_job.entry_prs(pickable, records, f.index, repo=repo).items():
         if str(n) not in out and first:
             key = stage_pass.way_in(f.docs.get(first), kinds.get(tid) == "design-first")
             wait = {"why": "room"} if tid in refused else places.wait(first, key)
@@ -382,7 +383,7 @@ def pr_waits(
             out[n] = seat.wait(int(n), {})
     if begins is None:
         return out
-    teams = pr_teams(entries, records, f.rows, repo)
+    teams = pr_teams(entries, records, f.index, repo)
     theirs = {str(login).casefold() for login in logins}
     carried = {n for n, got in out.items() if "by" in got or got.get("why") in ("board", "elsewhere")}
     for row in f.rows:
@@ -596,8 +597,8 @@ def run(
     orders, pr_orders = list(orders), list(pr_orders)
     try:
         with store.reading():  # the entries and the jobs over one tip (§4.9c *The records are read once*)
-            records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
-            jobs = {k: r for k, r in store.jobs().items() if isinstance(r, Mapping)}
+            records = {k: r for k, r in store.seen().items() if isinstance(r, Mapping)}
+            jobs = {k: r for k, r in store.seen_jobs().items() if isinstance(r, Mapping)}
             # an audit's filing pull request the home is still to merge by the gate is skipped until the gate ends
             # one of a team no home lists holds nothing back: nobody will merge it (§4.4c *A home that is gone*)
             filings = {
@@ -613,7 +614,8 @@ def run(
     held = held_read(rows, sessions, checkouts, local=local, there=there, repo=repo)
     first = min(started) if started else None
     pickable = [str(e.get("id")) for e in entries if first and pickable_on(dict(e), first)]
-    work = stage_job.entries_work(pickable, records, rows, held=held or (), repo=Path(root).name if root else "")
+    index = RowIndex(rows)  # once, for every walk of the pass over all the entries
+    work = stage_job.entries_work(pickable, records, index, held=held or (), repo=repo)
     objects = {
         "board-answers": stage_job.board_objects(orders, records),
         "unheld-pull-requests": stage_job.pr_objects(
@@ -628,7 +630,7 @@ def run(
         objects["unheld-pull-requests"].pop(f"pr-{n}", None)  # another home's record's pull request, named or not yet
     repo = Path(root).name if root else ""
     if begins is not None:  # a job is offered for none another home would begin (§4.4c *Stuck work*, 4)
-        teams = pr_teams(entries, records, rows, repo)
+        teams = pr_teams(entries, records, index, repo)
         for key in list(objects["unheld-pull-requests"]):
             if not begins_pr(int(key.removeprefix("pr-")), begins, teams, rows):
                 objects["unheld-pull-requests"].pop(key)
@@ -664,7 +666,7 @@ def run(
         try:
             waits.append(
                 board_waits(
-                    store.jobs(),
+                    store.seen_jobs(),
                     orders,
                     f,
                     local=local,
@@ -736,7 +738,7 @@ def merges(
     try:
         with store.reading():
             keys = stage_job_merge.merging(store)
-            records = store.jobs()
+            records = store.seen_jobs()
     except (StateError, ValueError):
         log.exception("the job records could not be read for their merges")
         return {}

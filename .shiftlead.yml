@@ -121,6 +121,14 @@ flows:
         every: 7 days
         batch: {findings: 15, files: 3}
         brief: docs/briefs/friction-audit.md
+      # shiftlead's own too (design §4.3 *A tool no team runs on is tried every week*): it runs the live walk and the
+      # seat smoke on the test logins of the tools no team runs on, and files what fails twice.
+      tools-audit:
+        name: Tools audit
+        model: sonnet
+        every: 7 days
+        batch: {findings: 15, files: 3}
+        brief: docs/briefs/tools-audit.md
 
 # The repo's part of each role's brief (design §4.8 `{repo}`, §4.9d *Where a switched team's repo rules are named*):
 # a session's *This repo's rules*, by the role it runs in. The designer's reaches a design stage's session and a

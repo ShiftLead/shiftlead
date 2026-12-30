@@ -172,10 +172,14 @@ class SyncMixin:
 
     def _sync_held_by(self, root: str, pr: dict[str, Any], jobs: frozenset[int] = frozenset()) -> bool:
         """Whether a live record of the repo holds the PR (§4.4's test), read now, or after the cut-over an open job
-        record names it (`jobs`, `_sync_jobs`' reading for the pass)."""
+        record names it (`jobs`, `_sync_jobs`' reading for the pass), or another home's live session does, by the
+        homes' reading last taken (§4.4c *A claim no team made*)."""
         if isinstance(pr.get("number"), int) and pr["number"] in jobs:
             return True
-        return any(workorders.holds_pr(r, pr) for r in self._graph().values() if r.repo == root)
+        if any(workorders.holds_pr(r, pr) for r in self._graph().values() if r.repo == root):
+            return True
+        repo = Path(root).name
+        return self._homes_elsewhere(repo).holds_pr(pr, repo)  # type: ignore[attr-defined]
 
     async def _sync_jobs(self, root: str) -> frozenset[int] | None:
         """After the cut-over, the numbers of the pull requests the repo's open `pr-<n>` job records name, one waiting
@@ -344,6 +348,8 @@ class SyncMixin:
         n, head = int(pr["number"]), str(pr["head"])
         if not (await asyncio.to_thread(self._sync_on)).get(Path(root).name, True):
             return e  # turned off while the pass ran: nothing merged
+        if not await self._homes_look(root):  # type: ignore[attr-defined] — what another home holds, read now
+            return e  # no reading of it: no verdict, and the next pass tries again
         if self._sync_held_by(root, pr, jobs):
             return e  # no verdict: back on the list once the claim ends
         subject = body = None

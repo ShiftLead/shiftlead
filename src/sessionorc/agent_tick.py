@@ -44,6 +44,7 @@ from sessionorc import (
     intake,
     keptwork,
     ledgerboard,
+    ledgerreader,
     link,
     logins,
     mail,
@@ -62,6 +63,7 @@ from sessionorc import (
 from sessionorc import agent_steps as steps
 from sessionorc import balance as balance_mod
 from sessionorc import brief as brief_mod
+from sessionorc import build as build_mod
 from sessionorc import cadence as cadence_mod
 from sessionorc import conventions as conventions_mod
 from sessionorc import gatesweep as gatesweep_mod
@@ -6525,6 +6527,7 @@ class TickMixin:
             side: dict[str, Any] = {"archived": {}, "branches": dict(self._ledger_branch), "moved": set()}
             closed: list[tuple[str, dict[str, Any]]] = []  # the hand-overs whose PR the pass reads closed (TD-3150)
             side["stamp"] = self._outside_stamp(closed)
+            side["ledgers"] = ledgerreader.READER(self.build, roots)  # begins no child until a ledger is asked
             if todo:
                 read = stall.threaded("repos", read)
                 got = await asyncio.to_thread(read, todo, prev, full, roots, live, ledgers, boards, keys, emit, side)
@@ -7393,42 +7396,46 @@ class TickMixin:
         stamp = now.isoformat()
         by_remote: dict[str, dict[str, Any]] = {}
         out: dict[str, dict[str, Any]] = {}
-        # `<repo>#TD-NNN` blockers resolve among every checkout the registry lists, not only the ones
-        # re-read this pass (the techlead's read of #793); each repo read once per pass (TD-228)
-        resolve = ledger_mod.Registry(registry if registry is not None else roots)
-        for root in roots:
-            old = prev.get(root) or {}
-            try:
-                reader = ledger_mod.LiveReader(root, (live or {}).get(Path(root).name))
-                led = ledgers is None or root in ledgers or "ledger" not in old
-                with ledgerboard.prefixed(entryid.prefixes_of(Path(root).name)):  # a board's prose (§4.4)
-                    out[root], arch, fetched = TickMixin._read_repo(
-                        root, old, root in full, now, by_remote, resolve, reader, ledger=led, boards=boards,
-                        held=(keys or {}).get(root), roster=registry if registry is not None else roots, emit=emit,
-                        branch=((side or {}).get("branches") or {}).get(root), stamp=(side or {}).get("stamp"),
-                    )  # fmt: skip
-                if side is not None:
-                    if arch is not None:
-                        side.setdefault("archived", {})[root] = arch
-                    if fetched is not None and fetched.moved:
-                        side.setdefault("moved", set()).add(root)
-                if live is None:  # no promote reading yet since the start: unknown is not *not live* (TD-516)
-                    _carry_live(out[root], old)
-            except Exception as e:  # noqa: BLE001 — one checkout's surprise is its reading's error, not the batch's
-                log.exception("reading the repo facts of %s failed", root)
-                why = f"the read failed: {type(e).__name__}"
-                out[root] = {
-                    "name": Path(root).name,
-                    "root": root,
-                    "remote": str(old.get("remote") or ""),
-                    "ledger": {**(old.get("ledger") or {}), "error": why, "failed_at": stamp},
-                    "prs": {**(old.get("prs") or {}), "error": why, "failed_at": stamp},
-                    **({"seams": old["seams"]} if old.get("seams") is not None else {}),
-                    **({"synopses": old["synopses"]} if old.get("synopses") is not None else {}),
-                    **({"pdm_live": old["pdm_live"]} if old.get("pdm_live") is not None else {}),
-                    **({"about_repo": old["about_repo"]} if old.get("about_repo") is not None else {}),
-                    "at": str(old.get("at") or stamp),
-                }
+        # the pass's ledgers' reader (§4.4 *A ledger is read in a process of its own*): the host agent's, from
+        # `side`, else one of this call's own. `<repo>#TD-NNN` blockers resolve among every checkout the registry
+        # lists, not only the ones re-read this pass (the techlead's read of #793); each repo read once (TD-228)
+        readings = (side or {}).get("ledgers") or ledgerreader.READER(
+            build_mod.info(), registry if registry is not None else roots
+        )
+        with readings:  # its child ends with the pass
+            for root in roots:
+                old = prev.get(root) or {}
+                try:
+                    led = ledgers is None or root in ledgers or "ledger" not in old
+                    with ledgerboard.prefixed(entryid.prefixes_of(Path(root).name)):  # a board's prose (§4.4)
+                        out[root], arch, fetched = TickMixin._read_repo(
+                            root, old, root in full, now, by_remote, readings,
+                            (live or {}).get(Path(root).name), ledger=led, boards=boards,
+                            held=(keys or {}).get(root), roster=registry if registry is not None else roots, emit=emit,
+                            branch=((side or {}).get("branches") or {}).get(root), stamp=(side or {}).get("stamp"),
+                        )  # fmt: skip
+                    if side is not None:
+                        if arch is not None:
+                            side.setdefault("archived", {})[root] = arch
+                        if fetched is not None and fetched.moved:
+                            side.setdefault("moved", set()).add(root)
+                    if live is None:  # no promote reading yet since the start: unknown is not *not live* (TD-516)
+                        _carry_live(out[root], old)
+                except Exception as e:  # noqa: BLE001 — one checkout's surprise is its reading's error, not the batch's
+                    log.exception("reading the repo facts of %s failed", root)
+                    why = f"the read failed: {getattr(e, 'kind', type(e).__name__)}"  # `ReadRaised` names the raise's
+                    out[root] = {
+                        "name": Path(root).name,
+                        "root": root,
+                        "remote": str(old.get("remote") or ""),
+                        "ledger": {**(old.get("ledger") or {}), "error": why, "failed_at": stamp},
+                        "prs": {**(old.get("prs") or {}), "error": why, "failed_at": stamp},
+                        **({"seams": old["seams"]} if old.get("seams") is not None else {}),
+                        **({"synopses": old["synopses"]} if old.get("synopses") is not None else {}),
+                        **({"pdm_live": old["pdm_live"]} if old.get("pdm_live") is not None else {}),
+                        **({"about_repo": old["about_repo"]} if old.get("about_repo") is not None else {}),
+                        "at": str(old.get("at") or stamp),
+                    }
         return out
 
     @staticmethod
@@ -7474,8 +7481,8 @@ class TickMixin:
         due: bool,
         now: datetime,
         by_remote: dict[str, dict[str, Any]],
-        resolve: ledger_mod.Resolve | None = None,
-        live: ledger_mod.Live | None = None,
+        readings: ledgerreader.Reader,
+        live: str | None = None,
         *,
         ledger: bool = True,
         boards: bool = False,
@@ -7502,7 +7509,7 @@ class TickMixin:
         old_led = old.get("ledger") or {}
         archived: list[dict[str, Any]] | None = None
         if ledger:
-            led, archived = TickMixin._read_ledger(root, old_led, due, now, resolve, live, branch=branch)
+            led, archived = TickMixin._read_ledger(root, old_led, due, now, readings, live, branch=branch)
         else:
             led = dict(old_led)  # a pass for the board alone
         prs = old.get("prs")
@@ -7574,19 +7581,20 @@ class TickMixin:
         old_led: dict[str, Any],
         due: bool,
         now: datetime,
-        resolve: ledger_mod.Resolve | None = None,
-        live: ledger_mod.Live | None = None,
+        readings: ledgerreader.Reader,
+        live: str | None = None,
         *,
         branch: str | None = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]] | None]:
         """The repo reading's ledger step (`_read_repo`, and a press's re-read, `_reread_board`): the ledger read
-        against origin as last fetched (`ledger.read`, §4.4 *The ledger is read against origin*, TD-1471), and the
+        against origin as last fetched (`ledger.read` through `readings`, §4.4 *The ledger is read against origin*,
+        TD-1471), and the
         archive's entries it was read with. `due` reads the history; a pass that is not due carries `windows`,
         `recent` and `history_error` from `old_led`, and a history that failed carries the last good one. A read
         that fails — the file, or the compare's own git — keeps the last reading with its error beside it, and
         no archive (None: the last one stands)."""
         stamp = now.isoformat()
-        led, archived = ledger_mod.read(root, now, with_history=due, resolve=resolve, live=live, branch=branch)
+        led, archived = readings.read(root, now, with_history=due, live=live, branch=branch)
         if "error" in led:
             return {**old_led, "error": led["error"], "failed_at": stamp}, None
         if not due:
@@ -7614,10 +7622,10 @@ class TickMixin:
         read against origin reuses rather than fetching again."""
         now = datetime.now(UTC)
         bds, wos = self._read_boards(root, old, tree is None, False, now.isoformat(), tree=tree, fetched=fetched)
-        reader = ledger_mod.LiveReader(root, (live or {}).get(Path(root).name))
-        resolve = ledger_mod.Registry(hosts.local_host().repos())
         branch = self._ledger_branch.get(root)
-        led, arch = self._read_ledger(root, old.get("ledger") or {}, False, now, resolve, reader, branch=branch)
+        commit = (live or {}).get(Path(root).name)
+        with ledgerreader.READER(self.build, hosts.local_host().repos()) as readings:  # the press's own child
+            led, arch = self._read_ledger(root, old.get("ledger") or {}, False, now, readings, commit, branch=branch)
         if arch is None:
             return bds, wos, None, None
         if live is None:

@@ -141,7 +141,7 @@ def test_read_rooms_counts_each_teams_open_records_and_reads_none_where_the_reco
     def boom():
         raise ValueError("bad json")
 
-    monkeypatch.setattr(store, "entries", boom)
+    monkeypatch.setattr(store, "seen", boom)
     assert stage_pass.read_rooms(store, flows, limits) == {}
 
 

@@ -1,8 +1,9 @@
 """TD-1903, design §4.5 screen 12 *Three verbs: Start session*, §4.5a *Inbox row: ledger entry*, §4.7 *`ao card`*: a
 **Start session** prompt carries the card as `ao card` prints it under a pane — no mail's words — between the id
 lists and the closing sentence, marked as data by a sentence of its own and *— end of the card —*, bounded at
-`CARD_PROMPT_CAP` and cut at a row's or an item's boundary. It is read last and left out where no open card holds
-the entry, on a kept card's press, where the read fails or answers anything but a card, and on the form road."""
+`CARD_PROMPT_CAP` and cut at a row's or an item's boundary. It is cut from the readings the press already made
+(TD-4619), and left out where no open card holds the entry, on a kept card's press, where the mail read fails or finds
+no rows built, or the cut answers anything but a card, and on the form road."""
 
 from __future__ import annotations
 
@@ -32,21 +33,22 @@ def _got(words: bool = False) -> dict:
 
 
 def _reads(monkeypatch, got: Any = None, exc: Exception | None = None) -> list[tuple[str, bool]]:
-    """`Readings.card` answering `got` (or raising `exc`), each read recorded; set before the world's client."""
+    """`card_view`, the press's cut, answering `got` (or raising `exc`), each cut recorded; set before the world's
+    client."""
     asked: list[tuple[str, bool]] = []
 
-    async def card(self, id, words):
+    def cut(queue, mail, id, now, fleet, *, words):
         asked.append((id, words))
         if exc is not None:
             raise exc
         return got
 
-    monkeypatch.setattr(ui.Readings, "card", card)
+    monkeypatch.setattr(ui, "card_view", cut)
     return asked
 
 
 def _press(tmp_path, monkeypatch, body: dict, **world) -> str:
-    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], **world)
+    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], **{"inbox": [], **world})
     r = c.post("/api/ledger/start", json={"repo": "samscrape", **body})
     assert r.status_code == 200 and r.json().get("ok"), r.text
     (kw,) = created
@@ -127,7 +129,7 @@ def test_a_card_press_carries_the_card_between_the_id_lists_and_the_closing_sent
     assert asked == [(CID, False)], "the read `/api/queue/card` serves: no mail's words"
     assert prompt == repoconfig.work_text(
         "TD-9", "samscrape", "docs/technical_debt.md", "yours", "Queue",
-        ["samscrape#TD-012", "samscrape#TD-009"], ["samscrape#TD-020"], card=cardtext.card_block(got, CID),
+        ["samscrape#TD-012", "samscrape#TD-009"], ["samscrape#TD-020"], card=cardtext.card_block(got, CID), walk=True,
     )  # fmt: skip
     assert f"{IDS}\n\n{DATA}\n\n" in prompt and prompt.endswith(f"\n\n{cardtext.CARD_END}\n\n{TAIL}")
     assert "SECRET" not in prompt and "I drive this one" not in prompt
@@ -146,6 +148,58 @@ def test_the_real_read_carries_the_card_ao_card_prints_and_never_a_mails_words(t
     block = "\n".join(cardtext.card_block(got, CID))
     assert f".\n\n{block}\n\n{TAIL}" in kw["prompt"]
     assert "  m-41 · ask · from " in block and "SECRET" not in kw["prompt"]
+
+
+def test_a_failed_mail_read_leaves_the_card_out_and_never_refuses(tmp_path, monkeypatch):
+    """A card cut with no mail read would say the card holds no item."""
+    asked = _reads(monkeypatch, _got())
+    prompt = _press(tmp_path, monkeypatch, CARD_PRESS, queue=_q(), inbox=None)
+    assert asked == [] and prompt.endswith(f"the rest — samscrape#TD-020. {TAIL}"), prompt
+
+
+def test_rows_still_loading_are_unread_and_leave_the_card_out(tmp_path, monkeypatch):
+    """Before a first build the kept rows answer no row, and a card cut from that would say the card holds no item."""
+
+    async def loading(self):
+        return ui._rows_loading()
+
+    monkeypatch.setattr(ui.Readings, "kept", loading)
+    asked = _reads(monkeypatch, _got())
+    prompt = _press(tmp_path, monkeypatch, CARD_PRESS, queue=_q())
+    assert asked == [] and prompt.endswith(f"{IDS} {TAIL}"), prompt
+
+
+def test_the_press_waits_for_the_kept_rows_at_no_counts(tmp_path, monkeypatch):
+    """Another press's counts (the `rows_at` cookie) or the reading's would hold this one `rows.WAIT` for a build."""
+    named: list[Any] = []  # the counts each read named (a read that derives asks more than once)
+
+    async def kept(self):
+        named.append(ui._ROWS_AT.get())
+
+    monkeypatch.setattr(ui.Readings, "kept", kept)
+    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], queue=_q(), inbox=[])
+    c.cookies.set(ui.rows_mod.COOKIE, ui._pack({"n": {"samscrape": 9}}))
+    r = c.post("/api/ledger/start", json={"repo": "samscrape", **CARD_PRESS})
+    assert r.status_code == 200 and r.json().get("ok"), r.text
+    assert named and set(named) == {None} and DATA in created[0]["prompt"], named
+
+
+def test_the_press_reads_the_queue_and_the_sessions_once_each(tmp_path, monkeypatch):
+    """What stands before the answer (TD-4619; §4.5 *Responsiveness* rule 2): the card block is cut from the press's
+    own `queue`, `list` and mail reads, never by a second round of them."""
+    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], queue=_q(), inbox=[])
+    calls: list[str] = []
+
+    class Counting(ui.LocalClient):
+        async def call(self, method, **kw):
+            calls.append(method)
+            return await super().call(method, **kw)
+
+    monkeypatch.setattr(ui, "LocalClient", Counting)
+    r = c.post("/api/ledger/start", json={"repo": "samscrape", **CARD_PRESS})
+    assert r.status_code == 200 and r.json().get("ok"), r.text
+    assert [calls.count(m) for m in ("queue", "list", "create")] == [1] * 3, calls
+    assert DATA in created[0]["prompt"]
 
 
 def test_an_inbox_row_press_reads_the_card_that_holds_its_entry(tmp_path, monkeypatch):
@@ -169,15 +223,13 @@ def test_an_inbox_entry_on_no_card_carries_none_and_reads_none(tmp_path, monkeyp
         ({"ambiguous": ["a", "b"]}, None),
         ({"completed": {"closed": "2026-11-16"}}, None),
         ({"card": "not a card"}, None),
-        (None, ui.CardRefused("down", "no socket")),
         (None, RuntimeError("anything at all")),
     ],
 )
-def test_a_read_that_is_no_card_or_fails_leaves_the_card_out_and_never_refuses(tmp_path, monkeypatch, answer, exc):
+def test_a_cut_that_is_no_card_or_fails_leaves_the_card_out_and_never_refuses(tmp_path, monkeypatch, answer, exc):
     asked = _reads(monkeypatch, answer, exc)
     prompt = _press(tmp_path, monkeypatch, CARD_PRESS, queue=_q())
-    assert asked == [(CID, False)] and prompt == f"I opened this session from the Queue to work TD-9 of samscrape's " \
-        f"ledger (docs/technical_debt.md) myself: it waits on me (its owner is me). {IDS} {TAIL}"  # fmt: skip
+    assert asked == [(CID, False)] and prompt.endswith(f"{IDS} {TAIL}") and "end of the card" not in prompt, prompt
 
 
 def test_a_kept_cards_press_reads_no_card(tmp_path, monkeypatch):
@@ -190,7 +242,7 @@ def test_a_kept_cards_press_reads_no_card(tmp_path, monkeypatch):
 def test_the_form_roads_url_carries_the_prompt_without_the_card(tmp_path, monkeypatch):
     """A create the host agent refuses comes after the card's read: the form still carries the card-less prompt."""
     asked = _reads(monkeypatch, _got())
-    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], queue=_q(), refuse="no room")
+    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], queue=_q(), inbox=[], refuse="no room")
     r = c.post("/api/ledger/start", json={"repo": "samscrape", **CARD_PRESS})
     got = r.json()
     assert r.status_code == 200 and got["ok"] is False and "no room" in got["why"], r.text

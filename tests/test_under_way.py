@@ -35,6 +35,12 @@ class Store:
     def jobs(self):
         return self._got[1]
 
+    def seen(self):
+        return self._got[0]
+
+    def seen_jobs(self):
+        return self._got[1]
+
     def audits(self):
         return {}
 
