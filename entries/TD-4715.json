@@ -2,22 +2,29 @@
  "id": "TD-4715",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4715",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4715",
  "pr": 7429,
- "entered_at": "2026-12-30T23:19:35Z",
+ "entered_at": "2026-12-30T23:22:42Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "75de2c00d7f600013db0997ce574eb537339ec4a",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T23:19:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 75de2c00d7. 4 findings, 2 build-changing. 1. build-changing: the design contradicts Paul's rule on TD-4715. #7427 (on main at 818a8fd2d3, after this branch's base) rewrote Fix 4 and Done when: \"the window picker follows the find and Needs you as well as the picks\"; \"The find and Needs you narrow the window picker's counts in the same way. Tests hold each.\" The PR says the opposite in \u00a74.5 screen 12 *What each count and line follows* (table row and first point), \u00a74.5a row *4 h \u00b7 day \u00b7 week \u00b7 month*, TD-4717 Done when (\"change none of the picker's counts\"), the TD-4715 Log, docs/history (\"not taken\") and the synopsis (*What it assumes*). Rebase (the PR conflicts in docs/ledger/TD-4715.md) and redo these. Settle and say what the promote line does under the find and the switch, given Paul's \"reflect the current filters\". The stated reason against the find, \"a month not read would count wrong\", does not hold for the server: GET /api/queue/find already matches against every completed line (cardfind.py find_index / match), and apply_picks counts every window on a load with find=. 2. build-changing: the same Fix 4 says to ask Paul whether alerts are the one exception \"before the design is changed either way\". The new table states \"Alerts ... never hide one\" (and the synopsis \"No pick hides those\"), and no question is asked on the entry. Ask it (ledger.py ask), or cite Paul's answer. 3. minor: \u00a74.5d *The filters*: the inserted passage leaves \"**Needs you** keeps it.\" right after \"While the Queue is not served no chip is drawn, and none applies\", so \"it\" no longer reads as an Also for you row. Move that sentence back before the insertion. 4. minor: TD-4715 *Worth keeping*, *Not worth keeping if*: nothing records that a promote waited \"unseen because a pick hid it\", so a later reader cannot look that half up.",
+   "by": "ao-shiftlead-first-read-td-4715",
+   "to": "design",
+   "head": "75de2c00d7f600013db0997ce574eb537339ec4a",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4715",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T23:20:33Z",
+    "ended": "2026-12-30T23:22:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1145726,
+      "cache_write": 143465,
+      "input": 22,
+      "output": 9913,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7876
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T23:22:42Z"
   }
  ],
  "intent": null,
