@@ -8,7 +8,11 @@
  },
  "login": "eyecantell",
  "claims": {},
- "branches": {},
- "seen": "2026-12-30T22:17:37Z",
- "mark": "49ab11ba5af149cb"
+ "branches": {
+  "pin-rollout": {
+   "by": "ao-shiftlead-pm"
+  }
+ },
+ "seen": "2026-12-30T22:33:01Z",
+ "mark": "049a02231256bcc8"
 }
