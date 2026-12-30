@@ -7,10 +7,12 @@
   "reason": "TD-4687, TD-4688, TD-4689, TD-4690, TD-4691, TD-4692, TD-4693, TD-4694, TD-4695, TD-4696, TD-4697, TD-4698 filed; TD-4596 added to"
  },
  "filing": 7401,
- "filing_head": "79a5b6638c9e53831c448c4feb80d182ab4cf28a",
- "filing_merge": {
-  "since": "2026-12-30T18:41:42Z"
+ "filing_gate": {
+  "at": "2026-12-30T19:42:57Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "79a5b6638c9e53831c448c4feb80d182ab4cf28a",
  "handed": [
   {
    "pr": 7401,
