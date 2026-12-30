@@ -84,6 +84,19 @@ def skipped(pg):
     return out
 
 @case
+def scrolled(pg):
+    # the person scrolls before the steps end: what they are looking at stays while the cards above are laid out
+    load(pg)
+    scroll_to(pg, 12)
+    was = pg.evaluate(TOP)
+    moved = []
+    while pg.evaluate("qIdle.length"):
+        pg.evaluate("() => { qIdle.shift()(); }")
+        frames(pg)
+        moved.append(pg.evaluate(AT, was[0])[0] - was[1])
+    return {"soon": pg.evaluate(SOON), "moved": max(map(abs, moved)), "steps": len(moved)}
+
+@case
 def part_run(pg):
     # a few cards a step, in the page's order, none of them in a reading
     load(pg)
@@ -277,6 +290,11 @@ def test_a_card_past_the_window_is_skipped_until_the_steps_lay_the_page_out_as_a
     assert got["skipped"] == got["whole"]["skipped"]
     assert (got["whole"]["soon"], got["whole"]["far"]) == (False, True)
     assert got["places"] == got["whole"]["places"]
+
+
+def test_what_a_person_scrolled_to_stays_where_it_is_while_the_steps_run(served, browser_python):
+    got = _run(browser_python, served, "scrolled")
+    assert not got["soon"] and got["steps"] > 3 and got["moved"] <= 1, got
 
 
 def test_a_step_lays_a_few_cards_and_no_reading_holds_a_mark(served, browser_python):

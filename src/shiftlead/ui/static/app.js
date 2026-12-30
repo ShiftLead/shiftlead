@@ -10278,6 +10278,7 @@
     delete document.documentElement.dataset.soon;
     $$("#queuelists [data-laid]").forEach((el) => { delete el.dataset.laid; });
   };
+  // (what a step lays above the window moves nothing a person sees: the browser's scroll anchoring holds it)
   AO.qLayStep = () => {
     if (!soon()) return false;
     let room = 12;  // a card takes three, a line one; a line the window holds back draws nothing and takes none
@@ -10291,7 +10292,7 @@
     return false;
   };
   // all that is left, at once, before anything reads a card's place, moves a card, scrolls to one or keeps the page's
-  // offset: the topmost card or line in the window stays where it stands on the screen. Nothing on a page not `data-soon`
+  // offset: the topmost card or line in the window stays where it stands. Nothing on a page not `data-soon`
   AO.qLayRest = () => {
     if (!soon()) return;
     const edge = AO.qbarEdge($("#qbar"));
