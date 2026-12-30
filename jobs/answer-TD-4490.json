@@ -4,17 +4,27 @@
  "object": "TD-4490",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-answer-td-4490",
+ "stage": "build",
+ "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-30",
+ "entered_at": "2026-12-30T21:16:34Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "person",
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "Nothing is left to do: #7416, from your decisions session, merged on 2026-12-30 and closed TD-4490 as you answered, with what was tested and what would reopen it. This job opened no pull request. Please just close it.",
+   "by": "ao-shiftlead-job-answer-td-4490",
+   "to": "person",
+   "head": null,
+   "at": "2026-12-30T21:16:34Z"
+  }
+ ],
  "closed_at": null,
  "asked": {
   "id": "TD-4490",
@@ -60,5 +70,8 @@
   "scope": null,
   "covers": [],
   "title": "Why the person decided something, and how far it was meant to go, is often not written down, so agents ask again or guess"
- }
+ },
+ "person_reason": "Nothing is left to do: #7416, from your decisions session, merged on 2026-12-30 and closed TD-4490 as you answered, with what was tested and what would reopen it. This job opened no pull request. Please just close it.",
+ "person_since": "2026-12-30T21:16:34Z",
+ "stops": 1
 }
