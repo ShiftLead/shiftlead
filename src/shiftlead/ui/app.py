@@ -677,6 +677,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     entry_teams,
     flow_head,  # noqa: F401
     fork_title,  # noqa: F401
+    homes_band,
     ledger_kept,  # noqa: F401
     ledger_lists,  # noqa: F401
     ledger_pass,
@@ -2271,6 +2272,7 @@ WAITS = frozenset(
         "/api/teams/new",
         "/api/teams/{name}/delete",
         "/api/director/brief",
+        "/api/repos/{name}/homes",
         "/api/repos/{name}/about",
         "/api/settings/person",
         *(
@@ -4294,6 +4296,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # the seams the repo leaves unset, and a ledger that is not there (§4.5a, TD-591)
             "seams": missing_seams(r),
             "size_line": size_line(sized),
+            "homes_band": homes_band(r, now),
             "host": host_name(),
             "active": "Repos",
             "part": bool(part),  # the re-read carries the title line and the seams, swapped in place
@@ -7928,6 +7931,24 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         """§4.5a *Built-in seats page: + New set* (TD-2066): `{name, label?}`, the person's own act."""
         body = await body_of(request)
         return await call("builtins_new", **{k: body[k] for k in ("name", "label") if k in body})
+
+    @app.get("/api/repos/{name}/homes")
+    async def repo_homes_preview(name: str, take_over: str, to: str = ""):
+        """What a **Take over…**'s second press says (§4.5a *Repo page: other homes*, §4.4c *A home that is gone*)."""
+        return (await call("repo_homes", repo=name, take_over=take_over, to=to))["preview"]
+
+    @app.post("/api/repos/{name}/homes")
+    async def repo_homes_act(name: str, request: Request):
+        """§4.5a *Repo page: other homes*: `{act: take_over | shared_here, take_over, to}`, the person's own act, sent
+        as an operation (§4.4 *A press is an operation*)."""
+        body = await body_of(request)
+        act = (
+            {"shared_here": True}
+            if body.get("act") == "shared_here"
+            else {"take_over": str(body.get("take_over") or ""), "to": str(body.get("to") or "")}
+        )
+        got = await call("repo_homes_act", repo=name, **act, **_press_args(body))
+        return _still_running(got) or got
 
     @app.post("/api/repos/{name}/about")
     async def repo_about(name: str, request: Request):

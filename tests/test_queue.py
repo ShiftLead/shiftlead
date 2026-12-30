@@ -12,6 +12,7 @@ from typing import Any
 
 from sessionorc import ledger, queue
 from sessionorc.models import MailEntry, ProgressEntry, Session
+from shiftlead.ui import ticket
 
 NOW = datetime(2026, 10, 16, 12, 0, tzinfo=UTC)
 TODAY = NOW.date().isoformat()
@@ -535,3 +536,23 @@ def test_a_design_first_entrys_card_says_so_beside_its_priority(tmp_path):
     drawn = queue_view(cards, NOW)
     got = {c["id"]: view(c)["design_first"] for c in drawn["up_next"]}
     assert got == {"alpha#TD-001": True, "alpha#TD-002": False}
+
+
+def test_an_entry_another_home_holds_is_in_progress_on_its_name(tmp_path):
+    """§4.4c *On the pages*, TD-3960: no record of this home's holds it, so the mark alone puts its card In progress."""
+    root, r = _repo(tmp_path, "r", [_entry(1, "held there", Priority="High"), _entry(2, "free", Priority="High")])
+    r["ledger"] = ledger.mark_taken(
+        r["ledger"], {"TD-001": {"by": "home", "on": "laptop", "why": "at Build on laptop"}}
+    )
+    cards = _by_id(_cards({root: r}))
+    assert (cards["r#TD-001"]["group"], cards["r#TD-001"]["top"]["state"]) == ("in_progress", "at Build on laptop")
+    assert (cards["r#TD-002"]["group"], cards["r#TD-002"]["top"]["state"]) == ("up_next", "ready")
+
+
+def test_a_row_that_needs_the_person_still_says_which_home_holds_it(tmp_path):
+    root, r = _repo(tmp_path, "r", [_entry(1, "held there", Priority="High", Blocked_by="decision (paul)")])
+    r["ledger"] = ledger.mark_taken(r["ledger"], {"TD-001": {"by": "home", "why": "claimed on laptop"}})
+    top = _by_id(_cards({root: r}))["r#TD-001"]["top"]
+    assert top["needs"] and top["elsewhere"] == "claimed on laptop"
+    got = ticket.under_way({"top": top, "rows": []})  # the ticket card's *Under way* line
+    assert got and got["one"] == {"show": "r#TD-001", "word": "claimed on laptop"}

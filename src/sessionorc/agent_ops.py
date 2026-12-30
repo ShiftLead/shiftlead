@@ -70,6 +70,7 @@ PRESS_RPCS = frozenset(
         "prefs_interview",
         "team_mark",
         "team_delete",
+        "repo_homes_act",
     }
 )
 # kinds whose body carries the press's id and does nothing twice for it (a note keeps it, `intake_add`): one begun

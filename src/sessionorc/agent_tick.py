@@ -6614,12 +6614,19 @@ class TickMixin:
         pass's answer for the repo (`_taken`), and on an entry it does not name a live session's claim
         (`_live_claims`), worked out from the records as they stand. Until the first answer since the home's start the
         `stage` and `pr` marks of the stored reading are carried. A repo no switched team names has none, and before the
-        cut-over no pass runs, so nothing is marked."""
+        cut-over no pass runs, so nothing is marked. An entry another home holds is marked from the homes' step
+        (`_homes_marks`)."""
         led = reading.get("ledger")
         if not isinstance(led, dict) or not isinstance(led.get("entries"), list):
             return
         name = PurePath(root).name
         taken: dict[str, dict[str, Any]] = {}
+        ids = {str(e.get("id")) for e in led["entries"] if isinstance(e, dict)}
+        listed = entryid.prefixes_of(name)
+
+        def entry_of(ref: str) -> str:  # by number: claimed before the merge
+            return next((i for i in ids if entryid.same(i, ref, listed)), ref)
+
         if self._first_shape_off and name in self._switched_repos():
             if (answer := self._taken.get(name)) is None:
                 was = ((self._repos.get(root) or {}).get("ledger") or {}).get("entries") or []
@@ -6628,13 +6635,15 @@ class TickMixin:
                     for e in was
                     if isinstance(e, dict) and (e.get("taken") or {}).get("by") in ("stage", "pr")
                 }
-            ids = {str(e.get("id")) for e in led["entries"] if isinstance(e, dict)}
             for o, ref, _at in self._live_claims(repo=str(reading.get("name") or name)):
-                listed = entryid.prefixes_of(name)
-                tid = next((i for i in ids if entryid.same(i, ref, listed)), ref)  # by number: claimed before the merge
-                if tid in ids:
+                if (tid := entry_of(ref)) in ids:
                     taken.setdefault(tid, {"by": "claim", "session": o.id, "why": f"claimed by {o.name or o.id}"})
             taken.update(answer)
+        if self._first_shape_off:
+            # another home's, over the pass's own mark and with no team of this home's on the repo too: there is no
+            # session of its to name here (§4.4c *On the pages*)
+            for ref, mark in (self.__dict__.get("_homes_marks", {}).get(name) or {}).items():
+                taken[entry_of(ref)] = mark
         reading["ledger"] = ledger_mod.mark_taken(led, taken, self._claims_refused.get(name))
 
     def _switched_repos(self) -> set[str]:
