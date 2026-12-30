@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4640",
+ "holder": null,
  "branch": "build-td-4640",
  "pr": 7349,
  "entered_at": "2026-12-30T07:02:23Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "1ae832f6532eaa1730ef87a25db3f96df3d9e525",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1ae832f6532eaa1730ef87a25db3f96df3d9e525",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T07:02:23Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 1ae832f65. The account does what the entry asks: the queue section tells the most processor seconds one pass took, inner sections subtracted, and design \u00a74.4 says which lines the one-second bound leaves out (computing under 0.2 s) and why that figure; TD-4316 judges by the same one. The design's claims on the hosts.yml stat and read, the reader's start and the late beats match _queue_once, _graph, hosts._top and stall.Watch. Run at the head: the 4 new tests pass, and all 4 fail against main's stall.py. The stall and queue-reader tests gave 48 passed, 1 failed: the filed flake TD-4480, which then passed 6 of 6 at the head and failed 1 of 6 on main. The full suite was not run here; cadence/precheck is green on this head after one failed run on two tests, both already in the ledger as flaky (TD-3921, TD-4468). 1. minor: docs/ledger/archive/TD-4640.md, the last Log line, still says design \u00a74.4 leaves out a line under 1.0 s of computing; the rule is under 0.2 s. A ledger.py note would correct it (the earlier read raised the same).",
+   "by": "ao-shiftlead-protected-read-td-4640",
+   "to": "merge",
+   "head": "1ae832f6532eaa1730ef87a25db3f96df3d9e525",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4640",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T07:03:18Z",
+    "ended": "2026-12-30T07:07:01Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 238046,
+      "cache_write": 83706,
+      "input": 8,
+      "output": 3478,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7868
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T07:07:01Z"
   }
  ],
  "intent": null,
@@ -244,5 +290,10 @@
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "1ae832f6532eaa1730ef87a25db3f96df3d9e525",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
