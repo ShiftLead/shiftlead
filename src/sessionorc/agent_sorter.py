@@ -364,9 +364,9 @@ class SorterMixin:
         kept = w.part
         first = make(int(kept["id"].rsplit(".", 1)[1]), fields[0])
         first["added"] = kept["added"]
-        # a Personal part's take stays its own, so a push that lands late is still found (§4.9f *Its take*)
-        first.update({k: kept[k] for k in ("take", "pushed", "big") if k in kept})
-        first |= {k: kept[k] for k in ("take", "pushed", "big") if k in kept}  # an entry may be there already
+        # a Personal part's take stays its own, so a push that lands late, or landed already, is still found
+        # (§4.9f *Its take*)
+        first |= {k: kept[k] for k in ("take", "pushed", "big") if k in kept}
         kept.clear()
         kept.update(first)
         top = max(int(p["id"].rsplit(".", 1)[1]) for p in note["parts"])

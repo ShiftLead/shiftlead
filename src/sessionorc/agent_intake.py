@@ -63,7 +63,11 @@ class IntakeMixin:
         """The repos the home reads, name → main checkout, in the registry's order; Personal's is none of them, since
         it is a place of its own, called Personal."""
         mine = self._personal_root()  # type: ignore[attr-defined]
-        return {Path(r).name: r for r in hosts.local_host().repos() if mine is None or Path(r).expanduser() != mine}
+        return {
+            Path(r).name: r
+            for r in hosts.local_host().repos()
+            if mine is None or not settings_mod.same_checkout(r, mine)
+        }
 
     def _personal_set(self) -> bool:
         """Whether a Personal repo is set, read each time (§4.9f *With none set*)."""

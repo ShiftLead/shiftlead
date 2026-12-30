@@ -1171,7 +1171,9 @@ class SettingsMixin:
 
         write(copy.deepcopy(settings_mod.load()))  # its refusals first, on a copy nothing saves
         mine = settings_mod.personal(settings_mod.load())
-        if mine and Path(str(repo or "")).name == Path(mine).name:
+        name_of = Path(str(repo or "")).name
+        theirs = [r for r in hosts.local_host().repos() if Path(r).name == name_of]
+        if mine and (name_of == Path(mine).name or any(settings_mod.same_checkout(r, mine) for r in theirs)):
             raise RpcError("that is your Personal repo: no team works it (design §4.9f *The Personal repo*)")
         if where != here and where not in (getattr(self, "links", None) or {}):
             raise RpcError(f"{where} is neither this home nor a linked node")

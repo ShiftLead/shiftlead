@@ -202,9 +202,13 @@ def repo_accounts(
     teams = service_teams(doc, defined)
     mine = settings_mod.personal(dict(doc))
     mine = str(Path(mine).expanduser()) if mine else ""
+
+    def is_mine(root: str) -> bool:
+        return bool(mine) and settings_mod.same_checkout(root, mine)
+
     out: list[dict[str, Any]] = []
     for root in roots:
-        if mine and str(Path(root).expanduser()) == mine:
+        if is_mine(root):
             continue  # it is called Personal, below, whatever its folder is called
         name = Path(root).name
         reading = readings.get(root) or {}
@@ -220,7 +224,7 @@ def repo_accounts(
             }
         )
     # Personal, set or not (§4.9f *The accounts*), with its entries' titles where one is
-    entries = _entries(next((v for r, v in readings.items() if mine and str(Path(r).expanduser()) == mine), {}))
+    entries = _entries(next((v for r, v in readings.items() if is_mine(r)), {}))
     out.append(
         {
             "repo": PERSONAL,

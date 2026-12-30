@@ -41,7 +41,7 @@ class PersonalMixin:
 
     def _is_personal(self, root: Path | str) -> bool:
         mine = self._personal_root()
-        return mine is not None and Path(root).expanduser() == mine
+        return mine is not None and settings_mod.same_checkout(root, mine)
 
     def _personal_filing(self) -> dict[str, asyncio.Task[None]]:
         return self.__dict__.setdefault("_personal_tasks", {})
@@ -54,7 +54,7 @@ class PersonalMixin:
         root = self._personal_root()
         return {
             "repo": str(root or ""),
-            "gh": await asyncio.to_thread(personal.gh_signed_in),
+            "gh": await asyncio.to_thread(personal.gh_holds_sign_in),
             "folder": personal.FOLDER,
         }
 
@@ -94,8 +94,11 @@ class PersonalMixin:
         return {"repo": str(root), "name": root.name}
 
     def _serviced_by(self, root: Path) -> str:
-        """The team whose `repo:` is `root`'s, "" where none is."""
-        return next(iter(teamstore.switched_by_repo(settings_mod.load()).get(root.name) or ()), "")
+        """The team whose `repo:` is `root`'s, "" where none is. A team names its repo as the roster does, which
+        may be by a symlink's name."""
+        names = {root.name} | {Path(r).name for r in hosts.local_host().repos() if settings_mod.same_checkout(r, root)}
+        by_repo = teamstore.switched_by_repo(settings_mod.load())
+        return next((team for n in sorted(names) for team in by_repo.get(n) or ()), "")
 
     async def _personal_write(self, path: str) -> None:
         """The setting written, its checkout on the roster; one the home added for an earlier setting leaves it."""
@@ -104,7 +107,7 @@ class PersonalMixin:
         roster = hosts.local_host().repos()
         same = bool(path) and was.get("repo") == path
         added = bool(was.get("added")) if same else False
-        if path and not any(Path(r).expanduser() == Path(path) for r in roster):
+        if path and not any(settings_mod.same_checkout(r, path) for r in roster):
             await asyncio.to_thread(_roster_add, path)
             added = True
         if not same and was.get("added") and was.get("repo"):

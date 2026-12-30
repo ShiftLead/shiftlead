@@ -4,6 +4,7 @@ the writer that files into a bare origin, its retries and its take, and the larg
 from __future__ import annotations
 
 import asyncio
+import os
 import random
 import shutil
 import stat
@@ -86,7 +87,7 @@ def test_make_one_for_me_on_github_asks_gh_for_a_private_repo(tmp_path, monkeypa
         f'#!/bin/sh\necho "$@" >> {said}\n[ "$1" = repo ] && git -C "$PWD" remote add origin {bare}\nexit 0\n'
     )
     gh.chmod(gh.stat().st_mode | stat.S_IEXEC)
-    monkeypatch.setenv("PATH", f"{gh.parent}:{__import__('os').environ['PATH']}")
+    monkeypatch.setenv("PATH", f"{gh.parent}:{os.environ['PATH']}")
     root = personal.make(str(tmp_path / "mine"), "github")
     assert "repo create mine --private" in said.read_text()
     assert "Ledgerboard: 4" in git(bare, "show", "main:docs/ledger/README.md")
@@ -709,3 +710,53 @@ async def test_no_team_is_made_on_it_and_a_rank_move_opens_no_pull_request(agent
 
     got = personal.land_rank(root, "docs/ledger/rank.yml", {"ME-001": "m"}, "queue: rank ME-001 (shiftlead)")
     assert got and "ME-001" in _origin_file("docs/ledger/rank.yml")
+
+
+async def test_a_slow_gh_does_not_hold_the_settings_page(agent, tmp_path, monkeypatch):
+    said = tmp_path / "gh.log"
+    gh = tmp_path / "bin" / "gh"
+    gh.parent.mkdir()
+    # GitHub is slow to answer `auth status`; what `gh` holds on this machine is read at once
+    gh.write_text(f'#!/bin/sh\necho "$@" >> {said}\n[ "$2" = status ] && exec sleep 8\necho not-a-real-token\n')
+    gh.chmod(gh.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{gh.parent}:{os.environ['PATH']}")
+    async with LocalClient() as me:
+        await park_ticks(agent)
+        got = await asyncio.wait_for(me.call("personal_read"), 4)
+    assert got["gh"] is True and "not-a-real-token" not in str(got)
+    assert said.read_text().splitlines() == ["auth token"]
+
+
+async def test_a_roster_line_by_a_symlink_is_the_same_checkout(agent, tmp_path):
+    root = _make(tmp_path)
+    link = tmp_path / "notes"
+    link.symlink_to(root)
+    registry = hosts.local_host().repos_registry
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    registry.write_text(f"{link}\n")
+    async with LocalClient() as me:
+        await park_ticks(agent)
+        await me.call("personal_set", repo=str(link))
+        assert hosts.local_host().repos() == [str(link)]  # no second line for the one checkout
+        assert agent._intake_repos() == {} and agent._is_personal(link)
+        got = accounts.repo_accounts([str(link)], {}, settings_mod.load())
+        assert [a["repo"] for a in got] == ["Personal"]
+        settings_mod.save({**settings_mod.load(), "cut_over": "2026-12-01"})
+        with pytest.raises(AgentError, match="no team works it"):
+            await me.call("team_new", name="errands", repo="notes", flow="build")
+
+
+async def test_a_team_that_names_the_link_services_the_checkout(agent, tmp_path):
+    root = _make(tmp_path)
+    link = tmp_path / "notes"
+    link.symlink_to(root)
+    registry = hosts.local_host().repos_registry
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    registry.write_text(f"{link}\n")
+    doc = {**settings_mod.load(), "cut_over": "2026-12-01"}
+    teamstore.new(doc, "grind", label=None, repo="notes", host="h", flow="build")
+    settings_mod.save(doc)
+    async with LocalClient() as me:
+        await park_ticks(agent)
+        with pytest.raises(AgentError, match="the team grind services it"):
+            await me.call("personal_set", repo=str(root))

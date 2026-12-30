@@ -400,15 +400,28 @@ def _run(argv: Sequence[str], cwd: Path | None = None) -> None:
         raise Refused(_why(cp, " ".join(argv[:3])))
 
 
+def gh_holds_sign_in() -> bool:
+    """Whether the Settings page offers a private repo on GitHub: `gh` holds a sign-in on this machine. No network is
+    asked, since the page waits on this answer (§4.5 *Page loads*); the press asks GitHub (`gh_signed_in`)."""
+    return _gh_says("token", timeout=2)
+
+
 def gh_signed_in() -> bool:
-    """Whether **Make one for me** may offer a private repo on GitHub."""
+    """Whether GitHub takes `gh`'s sign-in, asked at the press of **Make one for me**."""
+    return _gh_says("status", timeout=10)
+
+
+def _gh_says(what: str, timeout: float) -> bool:
+    """Whether `gh auth <what>` succeeds. What it prints is thrown away unread: `token`'s is the secret itself."""
     gh = shutil.which("gh")
     if gh is None:
         return False
+    null = subprocess.DEVNULL
     try:
-        return subprocess.run([gh, "auth", "status"], capture_output=True, timeout=10, check=False).returncode == 0
+        cp = subprocess.run([gh, "auth", what], stdout=null, stderr=null, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return False
+    return cp.returncode == 0
 
 
 def make(folder: str, where: str) -> Path:
