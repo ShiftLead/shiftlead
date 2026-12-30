@@ -464,3 +464,26 @@ def test_two_homes_through_a_day(two):
     b.store.ask()
     assert b.store.entries() == before
     assert homes.not_mine(a.me.id, homes.read(StageStore(a.root)), NOW)("bo")
+
+
+# -- a press on the taken home before its step runs (TD-4457) ------------------------------------------------
+
+
+@pytest.mark.parametrize("press", ["start", "take_over", "schedule"])
+def test_a_press_before_a_taken_homes_step_writes_nothing_and_the_step_still_ends_its_sessions(two, press):
+    a, b = two
+    assert a.start("ao") is None
+    b.set_up, b.marks = ["ao"], {"ao": {"stopped": {"at": "x"}}}
+    assert take(b)["teams"] == ["ao"]
+    before = a.file()
+    if press == "take_over":
+        assert preview(a, "beta") == {"refused": homes.UNTOLD_WORDS}
+        assert take(a, "beta") == {"refused": homes.UNTOLD_WORDS}
+    else:
+        assert a.start("night", person=press == "start") == homes.UNTOLD_WORDS
+    assert a.file() == before and before["taken"]
+    out = a.step()
+    assert out.stop == ["ao"] and out.end == ["ao"] and [n[0] for n in out.notes] == ["homes-taken:repo"]
+    again = a.step()
+    assert not again.stop and not again.end and not again.notes, "told once"
+    assert a.start("night") is None, "the press goes through once the step has run"

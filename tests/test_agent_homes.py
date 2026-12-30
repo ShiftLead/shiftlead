@@ -188,6 +188,17 @@ def test_the_schedules_start_waits_for_a_branch_it_could_not_write_and_for_the_c
     monkeypatch.setattr(homes, "start", real)
 
 
+def test_the_schedules_start_waits_for_a_take_over_the_step_has_not_handled(host, monkeypatch):
+    _, make, root = host
+    h, name = make(), root.rsplit("/", 1)[-1]
+
+    def untold(*_args, **_kw):
+        return homes.UNTOLD_WORDS
+
+    monkeypatch.setattr(homes, "start", untold)
+    assert asyncio.run(h._schedule_homes("ao", name)) == ("wait-branch", homes.UNTOLD_WORDS)
+
+
 def test_the_schedules_start_writes_nothing_on_a_home_that_stands_aside(host):
     _a, make, root = host
     name = root.rsplit("/", 1)[-1]
