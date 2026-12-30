@@ -34,7 +34,7 @@ from sessionorc import agent_homes, hosts, workorders
 from sessionorc import models as sessions
 from sessionorc import sync as sync_mod
 from sessionorc.client import AgentError, LocalClient
-from shiftlead import homes, stage_job, stage_job_tick, stage_tick, stagerecord, statebranch
+from shiftlead import homes, homes_claims, stage_job, stage_job_tick, stage_tick, stagerecord, statebranch
 from shiftlead.stage_fetch import SessionsRead, held_read
 from shiftlead.stage_read import reading_on
 from shiftlead.stagerecord import StageStore, new_record
@@ -67,7 +67,7 @@ def step(h: Home, sessions_: list[dict], at: datetime = NOW, **kw) -> homes.Step
 
 
 def claim(h: Home, ref: str, sessions_: list[dict], at: datetime = NOW, **kw) -> dict:
-    return homes.claim(h.store, h.me, h.state, h.save, repo="repo", ref=ref, live=sessions_, now=at, **kw)
+    return homes_claims.claim(h.store, h.me, h.state, h.save, repo="repo", ref=ref, live=sessions_, now=at, **kw)
 
 
 def pushed(h: Home, branch: str) -> None:
@@ -92,7 +92,7 @@ def test_what_a_record_says_already_is_left_out():
     jobs = {"pr-7": {"team": "ao", "seat": "unheld-pull-requests", "object": "7", "branch": "j", "pr": 7}}
     audits = {("ao", "docs"): {}}
     refs = ("TD-1", "TD-3", "pr:7", "pr:8", f"board:{LINE}", "audit:ao/docs")
-    got = homes.live_holds(
+    got = homes_claims.live_holds(
         [live("s1", "td1", *refs), live("s2", "td2"), live("s3", "j"), live("s4", "main"), live("s5", "gone")],
         repo="repo",
         records=records,
@@ -108,7 +108,7 @@ def test_what_a_record_says_already_is_left_out():
 
 
 def test_with_origins_branches_unread_a_listed_branch_stays_and_none_is_added():
-    got = homes.live_holds(
+    got = homes_claims.live_holds(
         [live("a", "had"), live("b", "new")],
         repo="repo",
         records={},
@@ -288,7 +288,9 @@ def test_a_claim_refused_at_every_push_is_untold_after_six(both, monkeypatch):
         raise StateMoved()
 
     monkeypatch.setattr(StageStore, "write", moved)
-    assert claim(b, "TD-190", [live("t", "main", "TD-190")]) == {"untold": homes.UNTOLD_MOVED} and len(tries) == 6
+    assert (
+        claim(b, "TD-190", [live("t", "main", "TD-190")]) == {"untold": homes_claims.UNTOLD_MOVED} and len(tries) == 6
+    )
 
 
 def test_a_claim_its_record_says_already_is_pushed_nowhere(both):
@@ -477,7 +479,7 @@ async def test_with_no_other_home_listed_the_command_makes_no_push(agent, two, m
     a.start("ao")
     await agent._homes_step(root)
     calls: list[str] = []
-    monkeypatch.setattr(homes, "claim", lambda *_a, **_kw: calls.append("claim") or {})
+    monkeypatch.setattr(homes_claims, "claim", lambda *_a, **_kw: calls.append("claim") or {})
     agent.sessions["ao-w"] = sessions.Session(
         id="ao-w", name="w", kind="interactive", adapter="shell", dir=root, repo=root, state="idle", host=agent.host
     )
