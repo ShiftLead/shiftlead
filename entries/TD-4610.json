@@ -2,17 +2,17 @@
  "id": "TD-4610",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4610",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4610",
  "pr": 7335,
- "entered_at": "2026-12-30T03:33:16Z",
+ "entered_at": "2026-12-30T03:37:11Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e584a1927980f4a349cb827987d713eae458e1bd",
+   "head": "109922fc8a80344378ebab63ab3a1c75528067e7",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T03:33:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7335 at 109922fc8. The one-home, whole-branch case holds against stage_make.py, stage_pass.py and StageStore.write. Four findings, one blocking. 1. build-changing: the cost is not bounded as the design and *Worth keeping* say, where a write other than a failed offer keeps being refused while an offer keeps reaching the gate. Case: two homes, and the code host refuses one new entry's record. Its first write comes before the session (stage_make.offer: put_entry raises StateRefused out to step), so no session is created, it is no \"failure\" by *A second failure rests an hour*, and it never rests. Each pass: the newest write did not land, so the branch is tried; the empty commit lands; the claim write is refused. That is one empty commit and one refused push a minute for as long as it stands (the home's own file is written only on a change or hourly), and the team has no fault, since the try landed. *Worth keeping* says one push a minute only while the branch is closed, \"Otherwise nothing is added\", and \u00a74.9c says nothing is tried while writes land. The same follows where a start answers NotStarted or NoRoom each pass while another write is refused each pass. Say how such a write rests, or when a try is not repeated, and test it; if the cost is accepted, say it in the passage and in Worth keeping. Worth keeping also leaves out the try after one entry's failed write and at its hourly retry, on an open branch. 2. minor: after this pass's one try has landed, a later offer's write fails: is the next offer held? \"Where the newest did not land ... tries the branch before it starts a session\" with \"one try a pass\" says held; \"Landed, the offer goes on at once, and so do those after it\" says not. TD-4628 step 3 (\"opens it again\") reads either way. If not held, a rule applied mid-pass starts more than the \"one session at most\". 3. minor: \"what the second look reads could not be read\" is a failure, but the look in stage_tick.py answers a moved string, raising nothing, for a ledger it cannot read (ledger_read returns None) and for a flow read as unread. TD-4628 step 4 marks only what the span raised, so those two start a session each pass with no rest. Name them as moved, or count them. 4. minor: \u00a74.5 (the new closer) and \u00a74.5a (the start refused row) change, and docs/history/TD-4610.md has no section for either (AGENTS.md: the dated fact goes under the same section).",
+   "by": "ao-shiftlead-first-read-td-4610",
+   "to": "design",
+   "head": "109922fc8a80344378ebab63ab3a1c75528067e7",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4610",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T03:34:20Z",
+    "ended": "2026-12-30T03:37:11Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 908008,
+      "cache_write": 119922,
+      "input": 20,
+      "output": 14140,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.712
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 44,
+      "output": 34540,
+      "cache_read": 2065757,
+      "cache_write": 258895,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5876
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T03:37:11Z"
   }
  ],
  "intent": null,
