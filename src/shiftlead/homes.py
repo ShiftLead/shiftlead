@@ -1891,6 +1891,8 @@ def call(
         got = whose(str(kw["team"]), mine.id, branch, datetime.now(UTC))
         return {"kind": got.kind, "name": got.name}
     if op == "read":
+        if store.has_origin() and kw.get("ask"):
+            store.ask()  # a tip of now, for a caller about to act on it (`HomesMixin._homes_look`)
         branch = read(store) if store.has_origin() else Branch(present=False)
         held = held_back(state, branch, str(kw.get("repo") or ""), mine.id)
         return {"branch": branch, "held": held, "listed": listed_teams(branch)}

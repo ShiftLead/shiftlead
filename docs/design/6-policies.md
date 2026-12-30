@@ -3931,7 +3931,8 @@ is agent code and needs no grant; a session doing the same work does.
   finds mechanical needs no session. The policy runs **at the home** (§4.4a), in the promote's pass
   and on its cadence (five minutes, detached as the `gh` reads are), over every checkout in the
   home's registry, from the open PRs of the repo's PR reading (§4.4 *Repo facts*: each with its
-  `branch`, `head` and `author`). It looks at a sync PR that no live record holds (§4.4's test) and, after the cut-over (the host agent's own reading of the marker, §4.9e), that no open job
+  `branch`, `head` and `author`). It looks at a sync PR that no live record holds (§4.4's test), that no
+  live session of another home holds (§4.4c *A claim no team made*, by the reading the last homes' step took) and, after the cut-over (the host agent's own reading of the marker, §4.9e), that no open job
   record names, one waiting on the person aside, since the person cures that one by hand and the policy
   may merge it (its merge is otherwise the flow's, §4.9c *Two of the five are not seats today*,
   TD-2164) — the numbers of the pull requests open `pr-<n>` job records name, read once per repo per
@@ -4043,7 +4044,9 @@ is agent code and needs no grant; a session doing the same work does.
      `SYNC_TRIES` (three) passes at the same head it is verdict *error* with the last reason, and
      the PR goes to the team. An unserved repo never reaches this step (above).
   5. **The merge is pinned.** Just before it, the home reads the PR's head and the holders again
-     (§4.4's test, over the live records). A head that moved means the PR was not checked: the pass
+     (§4.4's test, over the live records), and what the other homes hold, from a tip asked of origin then
+     (§4.4c *A claim no team made*, TD-4460). Where that cannot be read, nothing is merged, no verdict is
+     written and no try is counted. A head that moved means the PR was not checked: the pass
      drops it, and the next pass checks the new head. A record that now holds it means the merge is
      dropped and no verdict is written. The PR stays off the home's list while a live record holds
      it, and comes back only once the claim ends. **The merge is then cadence step 5's line**

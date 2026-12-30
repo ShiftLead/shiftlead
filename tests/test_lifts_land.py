@@ -480,7 +480,9 @@ async def test_a_pass_that_ended_drops_the_rewritten_one_it_followed(agent):
 async def test_the_pass_runs_with_sync_off(agent, out, monkeypatch):
     _set(agent, _pr())
     monkeypatch.setattr(agent, "_sync_on", lambda: {"shiftlead": False})
-    monkeypatch.setattr(agent_lifts.hosts, "local_host", lambda: type("H", (), {"repos": staticmethod(list)})())
+    monkeypatch.setattr(
+        agent_lifts.hosts, "local_host", lambda: type("H", (), {"name": "here", "repos": staticmethod(list)})()
+    )
     monkeypatch.setattr(cadence, "gate", lambda root: None)
     await agent._sync_pass()
     assert "land" in _names(out)
