@@ -213,6 +213,8 @@ with sync_playwright() as p:
             pg.goto(url + "/queue?find=" + quote(Q), wait_until="load")
             pg.wait_for_selector(LINE, state="attached")
             pg.wait_for_timeout(800)
+            # the place is read once the page is laid out whole (§4.5 *Responsiveness* rule 4, TD-4495)
+            pg.wait_for_function("document.documentElement.dataset.soon === undefined")
             pg.locator(f".qgroup .qcard[data-card='{target}']").first.scroll_into_view_if_needed()
             pg.wait_for_timeout(300)
             was = pg.evaluate("window.scrollY")
