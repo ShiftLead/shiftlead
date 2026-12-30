@@ -2222,7 +2222,7 @@ def test_a_decide_carries_its_hand_off_and_a_cut_short_press_says_it_may_have_wr
         r = c.post("/api/person/board", json=body)
         assert r.status_code == 200
         hand = calls[0]["hand"]
-        assert hand["head"] == "The keys" and hand["type"] == "debt" and "team" in hand and "to" in hand, hand
+        assert hand == {"head": "The keys", "type": "debt", "teams": []}, hand  # no team picked: the home chooses
         assert c.post("/api/person/board", json={**body, "hand": {"head": "h", "repo": "nowhere"}}).status_code == 200
         assert "nowhere" in calls[1]["hand"]["error"]
         refuse.append({"sent": True, "repeat": True})

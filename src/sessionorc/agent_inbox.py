@@ -472,16 +472,17 @@ class InboxMixin(OpsMixin):
     async def _hand_on(self, root: Path, key: str, hand: dict[str, Any], answer: str) -> dict[str, Any]:
         """A live look's *Not right* hands its entry on, in the press that decided the line (§4.5 screen 12 *After an
         answer*, *What follows an answer*; TD-3496): `hand` is what the page's route would send `entry_add` —
-        `{head, type, teams, team, priority, to, name}`, the entry's words the head and the decided `answer`, or
-        `{error}` where the repo's teams could not be read — filed under the line's own hand-off key, so a line is
-        handed on once. A node sends it to the home. `{ok, words}`, never raised: the decision stands."""
+        `{head, type, teams}`, each team `{team, seat, name}` and none picked, the entry's words the head and the
+        decided `answer`, or `{error}` where the repo's teams could not be read — filed under the line's own hand-off
+        key, so a line is handed on once. A node sends it to the home. `{ok, words}`, never raised: the decision
+        stands."""
 
         def no(why: str) -> dict[str, Any]:
             return {"ok": False, "words": f"no entry was handed on: {why}"}
 
         if why := str(hand.get("error") or ""):
             return no(why)
-        params = {k: hand[k] for k in ("type", "teams", "team", "priority") if hand.get(k) is not None}
+        params = {k: hand[k] for k in ("type", "teams") if hand.get(k) is not None}
         params["repo"] = root.name
         params["text"] = f"{hand.get('head') or ''} — {answer}".strip(" —")
         stored = f"{root.name}:{key if key.startswith('board:') else f'board:{key}'}"
@@ -503,7 +504,8 @@ class InboxMixin(OpsMixin):
             log.exception("the hand-off of %s failed", stored)
             return no(f"{type(e).__name__}: {e}")
         to = str(got.get("to") or "")
-        name = str(hand.get("name") or "") if to == str(hand.get("to") or "") else ""
+        # named for the seat the home chose, never one the page expected
+        name = next((str(t.get("name") or "") for t in hand.get("teams") or [] if t.get("seat") == to), "")
         return {"ok": True, "words": f"handed to {name or to} · {got.get('id')}"}
 
     def _board_holders(self) -> dict[str, dict[str, str]]:

@@ -672,3 +672,26 @@ async def test_a_read_of_one_entry_answers_that_entry_alone(agent, tmp_path):
         got = await person.call("inbox", id=PERSON, only=handed.id)
         assert got["entries"] == [] and [e["id"] for e in got["handed"]] == [handed.id]
         assert len((await person.call("inbox", id=PERSON))["entries"]) == 2
+
+
+@pytest.mark.integration
+async def test_a_looks_hand_off_passes_an_unable_first_tech_lead_and_names_the_seat_that_took_it(agent, tmp_path):
+    """A live look's hand-off carries no team (§4.5 screen 12 *What follows an answer*), so the home chooses as for
+    any blank pick (§4.9b *A handed entry*, TD-4095): past the first team's `limited` techlead to the next, `picked`
+    false with both teams kept, and the press's words name the seat that took it."""
+    repo = tmp_path / "shiftlead"
+    repo.mkdir()
+    _registry(tmp_path, repo)
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        first = await _seat_session(person, tmp_path / "a")
+        second = await _seat_session(person, tmp_path / "b")
+        agent.sessions[first].state, agent.sessions[first].limited_reset = "limited", None
+        teams = [{"team": "db", "seat": first, "name": "techlead-db"}, {"team": "ao", "seat": second, "name": "tl-ao"}]
+        hand = {"head": "The ring", "type": "debt", "teams": teams}
+        said = await agent._hand_on(repo, "board:0a1b2c3d", hand, "Not right: amber")
+        got = next(e for e in agent.sessions[second].inbox if e.kind == "ask")
+        assert said == {"ok": True, "words": f"handed to tl-ao · {got.id}"}
+        assert got.entry["picked"] is False and [t["team"] for t in got.entry["teams"]] == ["db", "ao"]
+        await person.call("kill", id=first)
+        await person.call("kill", id=second)
