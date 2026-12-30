@@ -14,9 +14,11 @@ from typing import Any
 
 from sessionorc import entryid, ledger, reports, teamstore
 from sessionorc import settle as settle_mod
+from sessionorc.instants import instant
 from sessionorc.models import has_control, is_ended, stop_note
 from shiftlead import doctor, repoconfig, review, teamrun, teams
 from shiftlead import org as orgmod
+from shiftlead.homes import age_words
 
 from . import uiconf
 from .cards import (
@@ -1284,3 +1286,63 @@ def org_layout(
     if nowhere := [m for ms in strays.values() for m in ms]:
         out.append(strip_group(NO_REPO, "No repo", nowhere, "", ""))
     return out
+
+
+def homes_band(r: Mapping[str, Any], now: datetime) -> dict[str, Any] | None:
+    """The **Repo** page's band of homes (design §4.4c *On the pages*, §4.5a *Repo page: other homes*, TD-3960), from
+    the homes' step's last reading on the repo (`homes.band`); None where there is nothing to draw."""
+    band = (r.get("homes") or {}).get("band")
+    if not isinstance(band, Mapping):
+        return None
+    refused = band.get("take_blocked") or {}
+    lines = []
+    for h in band.get("homes") or ():
+        this = bool(h.get("this"))
+        seen = instant(h.get("seen"))
+        who = "this home" if this else f"seen {age_words(now - seen)} ago" if seen else "not heard from"
+        teams = [t if how == "started" else f"{t} (stopped)" for t, how in (h.get("teams") or {}).items()]
+        n = int(h.get("entries") or 0)
+        facts = [who, ", ".join(teams) or "no team", f"{n} {'entry' if n == 1 else 'entries'}"]
+        if band.get("accounts_differ") and h.get("login"):
+            facts.append(f"account {h['login']}")
+        if h.get("shared"):
+            facts.append("does the shared work")
+        more: list[str] = []
+        if this:
+            if aside := instant(band.get("aside")):
+                more.append(
+                    f"stands aside: another machine runs as this home, since {aside.astimezone():%H:%M}. A Start here "
+                    "whose ten minutes pass ends it, or ao repo homes --new-id"
+                )
+            elif band.get("held"):
+                more.append(str(band["held"]))
+            for team, held in (h.get("not_set_up_entries") or {}).items():
+                more.append(
+                    f"{team} holds {held} {'entry' if held == 1 else 'entries'} here and is not set up on this home: "
+                    "make a team of that name to go on"
+                )
+            more += [
+                f"{x['id']} waits on something this machine saw, and could not be lifted: {x.get('why') or 'no reason'}"
+                for x in band.get("stuck") or ()
+            ]
+        lines.append(
+            {
+                "name": h.get("name"),
+                "facts": facts,
+                "more": more,
+                **({"share": str(band["share_blocked"])} if this and "share_blocked" in band else {}),
+                **({} if this else {"take": str(h.get("id")), "blocked": str(refused.get(h.get("id")) or "")}),
+            }
+        )
+    if unlisted := band.get("unlisted"):
+        n = int(band.get("unlisted_entries") or 0)
+        lines.append(
+            {
+                "name": "a home that has not said it is there",
+                "facts": [", ".join(unlisted), f"{n} {'entry' if n == 1 else 'entries'}"],
+                "more": [],
+                "take": "unlisted",
+                "blocked": str(refused.get("unlisted") or ""),
+            }
+        )
+    return {"lines": lines}
