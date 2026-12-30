@@ -2,17 +2,17 @@
  "id": "TD-3640",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3640",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3640",
  "pr": 7392,
- "entered_at": "2026-12-30T20:07:51Z",
+ "entered_at": "2026-12-30T20:18:32Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "4aaedc9e8b17a453f74d16ac1c4d1f1df03c8b3d",
+   "head": "ef5577577030da34c4c3c00ade70d7cf5b8c9b7a",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T20:07:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at ef55775770. One finding blocks, three are minor. The findings of the last two reviews are fixed; the new tests pass here, the head's precheck is green, and the four screenshots match their lines. 1. build-changing: every load of the Settings page now waits on GitHub. `settings_view` (src/shiftlead/ui/app.py) awaits `personal_read` with its other reads, and `rpc_personal_read` (src/sessionorc/agent_personal.py) runs `gh auth status` each time, with nothing kept. That command asks the network: it takes about 0.6 s on this machine, and `gh_signed_in` lets it run 10 s. With a stand-in `gh` that sleeps 6 s, `personal_read` answered after 6.0 s, and the page can send nothing before that. Design \u00a74.5 *Page loads* gives Settings a first byte under 200 ms, so the page is over it on every load, and near 10 s where GitHub is slow, for one radio button. test_ui_server_timing only counts the new read. Wanted: the page never waits on it, by an answer kept and refreshed off the request, a check that needs no network, or the choice read after the page is drawn; `make` still checks at the press. And a test that a slow `gh` does not hold the page. 2. minor: a duplicated statement in `_sorter_put` (src/sessionorc/agent_sorter.py): `first.update({... \"take\", \"pushed\", \"big\" ...})` is followed by `first |= {...}` with the same keys. Keep one. 3. minor: a roster line that reaches the repo by a symlink is not known as the same checkout. `check` resolves the path, while `_personal_write`, `_is_personal` and `_intake_repos` compare it with the roster's line only `~`-expanded. Run here with the roster holding `notes`, a link to the repo: the roster gained a second line for it, and the intake still offered `notes` as a project of its own beside Personal. `rpc_add_repo` compares resolved paths; do the same. 4. minor: \u00a74.9f says that after Clear \"the repo is read no more, and its entries leave the Queue\". For a repo that was on the roster before it was set, Clear leaves it there (seen here), so it is read on as an ordinary repo. The new `added` sentence just above says as much; make the Clear sentence say which case it means.",
+   "by": "ao-shiftlead-review-td-3640",
+   "to": "build",
+   "head": "ef5577577030da34c4c3c00ade70d7cf5b8c9b7a",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3640",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T20:09:10Z",
+    "ended": "2026-12-30T20:18:32Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 764768,
+      "cache_write": 154420,
+      "input": 16,
+      "output": 11374,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6158
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 34,
+      "output": 26686,
+      "cache_read": 1714242,
+      "cache_write": 284786,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.155
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T20:18:32Z"
   }
  ],
  "intent": null,
