@@ -2,20 +2,20 @@
  "id": "TD-4634",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4634",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4634",
  "pr": 7355,
- "entered_at": "2026-12-30T19:45:41Z",
+ "entered_at": "2026-12-30T19:51:27Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 2,
+  "first-read:changes-wanted": 3,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
+   "head": "34f3753820ebaae6df9e4b7c4d922eb5506aa7ae",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
@@ -537,6 +537,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T19:45:41Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7355 at 34f3753820. One thing to change, three minor. 1. build-changing. The settings copy can carry a key, though the design says it never does. docs/design/4.2b-tools.md, \"Settings are copied only where the person ticks it\", copies `extraKnownMarketplaces` whole, then says \"Never copied either: env, apiKeyHelper and anything else that can hold a key\". The synopsis rules out \"copying anything that can hold a key or change who pays\". A marketplace source can hold one: Claude Code 2.1.358's settings schema has `headers` on a marketplace source, \"Custom HTTP headers (e.g., for authentication)\", and a git URL can carry a token. A builder following TD-4653 copies the value as it is. Say which parts of an entry are copied (for example, leave out an entry with `headers` or with a user or token in its URL, and say so in the reply), or drop the claim in both places and let the tick's words name it; TD-4653's Done when holds whichever. 2. minor. Same section: \"Never copied ... hooks ... MCP servers\", and skills are left out because \"a skill can allow itself tools\". `enabledPlugins` installs plugins at first start, and a plugin can bring hooks, MCP servers and skills. So the tick carries all three through its plugins. Say so, and in the synopsis, which names only the permission and auto mode rules as widening what a session may do. 3. minor. 4.3, \"Every session draws where tmux keeps its history\": the tools shell goes without the variable because \"with no billing set its sign-in is the tool itself\" and \"a sign-in leaves nothing to scroll back to\". The shell also types the tool itself for every login already signed in, whatever its billing (src/sessionorc/agent_logins.py:503, billing None where signed in; 4.2b \"The tools shell\"). Open a shell here then Enter is a full tool session, which on a new folder draws full screen and does not scroll. Either give the shell the variable or give the true reason. 4. minor. TD-4652's Fix says of opencode \"whichever of the two lands second gives it carried and is_made\". TD-4442's item 8 has TD-4442 add both itself where TD-4652 has not landed, that is, when it lands first. Make the two say one thing. Checked and holding: theme and effortLevel are settings.json keys; the three adapters' make_home, default_home and home_env are as the design reads them; the is_made rule keeps a repo's .claude/ refused.",
+   "by": "ao-shiftlead-first-read-td-4634",
+   "to": "design",
+   "head": "34f3753820ebaae6df9e4b7c4d922eb5506aa7ae",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4634",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T19:46:22Z",
+    "ended": "2026-12-30T19:51:27Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1456404,
+      "cache_write": 124085,
+      "input": 28,
+      "output": 17770,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8198
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 66,
+      "output": 47861,
+      "cache_read": 2934200,
+      "cache_write": 359042,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2083
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T19:51:27Z"
   }
  ],
  "intent": null,
