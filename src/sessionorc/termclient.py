@@ -83,11 +83,11 @@ class TermClient:
         while True:
             try:
                 raw = await reader.readline()
+                if not raw:
+                    raise AgentUnavailable("the host agent closed the terminal's connection")
+                got = json.loads(raw)  # an agent that dies part way through a line leaves half of it
             except (ConnectionError, ValueError) as e:
                 raise AgentUnavailable(f"the terminal's connection failed: {e}") from e
-            if not raw:
-                raise AgentUnavailable("the host agent closed the terminal's connection")
-            got = json.loads(raw)
             if "ack" in got:
                 self._unacked = max(0, self._unacked - termwire.count(got["ack"]))
                 self._acked.set()

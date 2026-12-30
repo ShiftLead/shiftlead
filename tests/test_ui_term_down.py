@@ -34,6 +34,8 @@ console.log(JSON.stringify({
   close: AO.termClose(4503, true, 500, down),
   plain: AO.termClose(1000, true, 500, ""),
   lines: [AO.termDown(down), AO.termDown(box), AO.termDown(agent)],
+  others: ["host1 did not answer in ten seconds", "the terminal's helper ended without saying how",
+    "the attach was ended by a signal"].map((r) => AO.termDown(r)),
   heads: [AO.dropHead(down), AO.dropHead(box), AO.dropHead(null)],
   mark: AO.termMark({ ...base, retryAt: 0, open: false, down }, 40000),
   steps,
@@ -59,6 +61,11 @@ def test_a_4503_names_what_is_waited_for_and_the_page_says_seen_for_a_persons_ac
     assert "down" not in got["plain"]
     assert got["lines"][1].endswith("— the terminal opens when it has")
     assert got["lines"][2] == "the host agent is not answering — the terminal opens again when it does"
+    assert got["others"] == [
+        "host1 did not answer in ten seconds — the page tries again",
+        "the terminal's helper ended without saying how — the page tries again",
+        "the attach was ended by a signal — the page tries again",
+    ]
     assert got["heads"] == [
         "host1 is not linked — reconnecting",
         "Is Tailscale on? Disconnected — reconnecting",

@@ -306,6 +306,11 @@ async def test_a_client_that_does_not_read_holds_only_its_own_terminal(pair):
         assert len(stuck.seen) - before <= termwire.CUT  # one message already in hand, nothing more taken
         stuck.hold.set()
         await stuck.saw(b"flood-of-output")
+        # held, never ended: the pane draws what is typed after the hold
+        await stuck.client.keys(b"\x03")
+        await stuck.client.keys(b"echo drawn-$((6*7))\r")
+        await stuck.saw(b"drawn-42", timeout=20.0)
+        assert stuck.ended is None and stuck.failed is None, (stuck.ended, stuck.failed)
     finally:
         stuck.hold.set()
         await stuck.close()

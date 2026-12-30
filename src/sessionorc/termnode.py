@@ -63,35 +63,44 @@ class NodeTerminals:
             )
         sender = self.senders.get(mux) or self.senders.setdefault(mux, link.TermSender(mux))
         t = self.held[term] = _Terminal(term, sid, kind, mux, sender)
+        proc: asyncio.subprocess.Process | None = None
+        served = False  # `_serve` owns the helper and the place from then on
         try:
-            proc = await asyncio.create_subprocess_exec(
-                sys.executable,
-                "-m",
-                "sessionorc.terminal",
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                limit=HELPER_LIMIT,
-            )
-        except OSError as e:
-            del self.held[term]
-            raise link.LinkError(f"could not start a terminal on {self.host}: {e}") from None
-        if t.given_up.is_set():  # no `open` line: the helper ends on its closed stdin without attaching
-            await self._end_helper(proc)
-            self.held.pop(term, None)
-            raise link.LinkError("the terminal was given up before it opened")
-        opening = {
-            "session": sid,
-            "socket": self.socket_name(),
-            "kind": kind,
-            "read_only": bool(params.get("read_only")),
-            "cols": grid[0],
-            "rows": grid[1],
-        }
-        assert proc.stdin is not None
-        proc.stdin.write((json.dumps({"open": opening}) + "\n").encode())
-        task = asyncio.ensure_future(self._serve(t, proc))
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    sys.executable,
+                    "-m",
+                    "sessionorc.terminal",
+                    stdin=asyncio.subprocess.PIPE,
+                    stdout=asyncio.subprocess.PIPE,
+                    limit=HELPER_LIMIT,
+                )
+            except OSError as e:
+                raise link.LinkError(f"could not start a terminal on {self.host}: {e}") from None
+            if t.given_up.is_set():  # no `open` line: the helper ends on its closed stdin without attaching
+                await self._end_helper(proc)
+                raise link.LinkError("the terminal was given up before it opened")
+            opening = {
+                "session": sid,
+                "socket": self.socket_name(),
+                "kind": kind,
+                "read_only": bool(params.get("read_only")),
+                "cols": grid[0],
+                "rows": grid[1],
+            }
+            assert proc.stdin is not None
+            proc.stdin.write((json.dumps({"open": opening}) + "\n").encode())
+            task = asyncio.ensure_future(self._serve(t, proc))
+            self.tasks.add(task)
+            task.add_done_callback(self.tasks.discard)
+            served = True
+        finally:
+            # whatever stopped the open, the link going while it waited among them (`Mux.close` cancels it)
+            if not served:
+                if proc is not None and proc.returncode is None:
+                    with contextlib.suppress(ProcessLookupError):
+                        proc.kill()
+                self.held.pop(term, None)
         log.info("term open %s@%s %s", sid, self.host, kind)
         return {}
 

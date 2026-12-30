@@ -3,8 +3,11 @@ waiting (design §4.6 *The terminal to a machine node travels over the node's li
 pair or a stand-in for one."""
 
 import asyncio
+import contextlib
 import json
+import os
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -14,8 +17,10 @@ from test_link import pair as mux_pair
 from sessionorc import link, modes, termhome, termnode, termwire
 from sessionorc.agent_common import RpcError
 from sessionorc.agent_link import TERMINAL_DAYS
+from sessionorc.client import AgentUnavailable
 from sessionorc.models import Session
 from sessionorc.store import HostStore
+from sessionorc.termclient import TermClient
 from sessionorc.tmux import Tmux
 
 
@@ -161,6 +166,95 @@ async def test_an_open_given_up_leaves_no_helper_and_no_place_taken(tmp_path, mo
         kill_private_server(tmux)
 
 
+def _helpers() -> list[int]:
+    """The terminal helpers this process has running, or not yet reaped."""
+    out = []
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        with contextlib.suppress(OSError, IndexError, ValueError):
+            state, ppid = stat.read_text().rsplit(")", 1)[1].split()[:2]
+            if int(ppid) == os.getpid() and (state == "Z" or b"sessionorc.terminal" in _cmdline(stat.parent)):
+                out.append(int(stat.parent.name))
+    return out
+
+
+def _cmdline(proc: Path) -> bytes:
+    return (proc / "cmdline").read_bytes()
+
+
+_OPEN = {"term": "t1", "id": "ao-w", "kind": "page", "cols": 80, "rows": 24}
+
+
+@pytest.mark.parametrize("turns", range(1, 9))
+async def test_a_link_dropped_while_a_helper_starts_takes_no_place(turns):
+    """§4.6 *An open that is given up leaves nothing on the node*: the link going cancels the handler in flight,
+    wherever in the start it is, and the place is free once the helper has gone."""
+    node = termnode.NodeTerminals("laptop", lambda: {"ao-w": _record()}, lambda: "no-such-server")
+    mux = link.Mux(None, None, lambda method, params: node.open(mux, params))
+    mux._take({"id": 1, "method": "term_open", "params": _OPEN})
+    for _ in range(turns):
+        await asyncio.sleep(0)
+    mux.close("gone")
+    node.close_all(mux)
+    assert await wait_for(lambda: not node.held, timeout=10.0, step=0.05), node.held
+    assert await wait_for(lambda: _helpers() == [], timeout=10.0, step=0.05), _helpers()
+
+
+async def test_a_link_dropped_while_a_given_up_helper_ends_takes_no_place(monkeypatch):
+    """The `term_end` came while the helper started, and the link went before that helper had gone."""
+    node = termnode.NodeTerminals("laptop", lambda: {"ao-w": _record()}, lambda: "no-such-server")
+    ending = asyncio.Event()
+
+    async def stuck(proc):
+        ending.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(node, "_end_helper", stuck)
+    mux = link.Mux(None, None, lambda method, params: node.open(mux, params))
+    mux._take({"id": 1, "method": "term_open", "params": _OPEN})
+    assert await wait_for(lambda: "t1" in node.held, step=0)
+    node.end({"term": "t1"})
+    await asyncio.wait_for(ending.wait(), 10)
+    mux.close("gone")
+    assert await wait_for(lambda: not node.held, timeout=10.0, step=0.05), node.held
+    assert await wait_for(lambda: _helpers() == [], timeout=10.0, step=0.05), _helpers()
+
+
+async def test_the_node_reads_its_helper_only_as_far_as_the_window():
+    """§4.6: past 16 KiB unacknowledged the node stops reading the helper, and reads on as the home acks."""
+    node = termnode.NodeTerminals("laptop", dict, lambda: None)
+    mux = Mux()
+    t = node.held["t1"] = termnode._Terminal("t1", "ao-w", "page", mux, link.TermSender(mux))
+    helper = asyncio.StreamReader()
+    pieces = 4 * termwire.WINDOW // termwire.CUT
+    for _ in range(pieces):
+        helper.feed_data((json.dumps({"b": termwire.pieces(b"x" * termwire.CUT)[0]}) + "\n").encode())
+    helper.feed_eof()
+    reading = asyncio.ensure_future(node._from_helper(t, SimpleNamespace(stdout=helper)))
+    try:
+        await asyncio.sleep(0.3)
+        assert t.unacked_out == t.sent == termwire.WINDOW and not reading.done()
+        assert len(mux.sent) == termwire.WINDOW // termwire.CUT
+        node.message({"term": "t1", "ack": termwire.CUT})
+        await asyncio.sleep(0.1)
+        assert t.unacked_out == termwire.WINDOW and t.sent == termwire.WINDOW + termwire.CUT
+        while not reading.done():
+            node.message({"term": "t1", "ack": termwire.CUT})
+            await asyncio.sleep(0.001)
+            assert t.unacked_out <= termwire.WINDOW
+        assert t.sent == pieces * termwire.CUT and not t.fault
+    finally:
+        reading.cancel()
+
+
+@pytest.mark.parametrize("said", [b'{"b": "eHh', b""])
+async def test_an_agent_that_goes_part_way_through_a_line_is_an_agent_that_does_not_answer(said):
+    reader = asyncio.StreamReader()
+    reader.feed_data(said)
+    reader.feed_eof()
+    with pytest.raises(AgentUnavailable):
+        await TermClient(SimpleNamespace(_reader=reader)).receive()
+
+
 async def _open_at(agent, monkeypatch, mux) -> None:
     agent.links["laptop"] = {"up": True, "why": "linked"}
     agent._link_muxes["laptop"] = mux
@@ -178,7 +272,7 @@ async def _open_at(agent, monkeypatch, mux) -> None:
     [
         (link.LinkError("unknown link method 'term_open'"), "runs a ShiftLead from before terminals", False),
         (TimeoutError(), "laptop did not answer in ten seconds", True),
-        (link.LinkClosed("gone"), "laptop is not linked: linked", True),
+        (link.LinkClosed("gone"), "laptop is not linked: gone", True),
         (link.LinkError("no such session ao-w"), "no such session", False),
     ],
 )

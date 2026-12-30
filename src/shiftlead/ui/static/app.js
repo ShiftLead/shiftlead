@@ -6475,7 +6475,8 @@
   // backoff, and `reason` says what is waited for: `down`, which the page writes once until the terminal opens again
   AO.termDown = function (reason) {
     const tail = /has not found/.test(reason) ? "the terminal opens when it has"
-      : /host agent is not answering/.test(reason) ? "the terminal opens again when it does" : "the terminal opens again when it is";
+      : /host agent is not answering/.test(reason) ? "the terminal opens again when it does"
+      : /is not linked/.test(reason) ? "the terminal opens again when it is" : "the page tries again";
     return `${reason} — ${tail}`;
   };
   // the disconnect card's heading (§4.5a): a host that is not linked is named, and any other drop asks about Tailscale

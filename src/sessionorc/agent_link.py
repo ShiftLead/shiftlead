@@ -213,8 +213,9 @@ class LinkMixin:
             )
         except TimeoutError:
             raise RpcError(f"{host} did not answer in ten seconds", waits=True) from None
-        except link.LinkClosed:
-            raise RpcError(self._not_linked(host), waits=True) from None
+        except link.LinkClosed as e:
+            # its own reason: a write fails before the link's reader ends, while `links` still says *linked*
+            raise RpcError(f"{host} is not linked: {e}", waits=True) from None
         except link.LinkError as e:
             if "unknown link method" in str(e):
                 raise RpcError(
