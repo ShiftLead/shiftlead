@@ -88,6 +88,14 @@ def load_set(role: str, sets: Path = SETS) -> list[Case]:
     return [load_case(d) for d in sorted(root.iterdir()) if (d / "case.toml").is_file()]
 
 
+def set_kind(role: str, sets: Path | None = None) -> str:
+    """The set's `set.toml` `kind`; a set with none is a planted-defect one (design §4.9b)."""
+    path = (sets or SETS) / role / "set.toml"
+    if not path.is_file():
+        return "defect"
+    return str(tomllib.loads(path.read_text(encoding="utf-8")).get("kind", "defect"))
+
+
 # --- a case's repository --------------------------------------------------------------------------------------------
 
 
@@ -480,7 +488,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seat", help="the seat line whose brief and name the seats take, by name")
     ap.add_argument("--brief", help="a template in place of the role's (an older brief)")
     ap.add_argument("--keep", action="store_true", help="keep the scratch home and each case's repository")
+    build = ap.add_argument_group("a set of kind `build` (the builder's)")
+    build.add_argument("--model", help="the model's full id, as a session's record reports it")
+    build.add_argument("--go", action="store_true", help="start the sessions; without it, only say what they cost")
+    build.add_argument("--continue", dest="continue_", metavar="FILE", help="take up a stopped run's record")
+    build.add_argument("--case", help="one case alone: recorded nowhere")
+    build.add_argument("--attempts", type=int, help="attempts a case, in place of 3: recorded nowhere")
+    build.add_argument("--at-once", type=int, default=3, help="sessions at once (3)")
+    build.add_argument("--again", action="store_true", help="a second complete run: the person's word alone")
     args = ap.parse_args(argv)
+    if set_kind(args.role) == "build":
+        import judge_build
+
+        return judge_build.run(args, start_env)
+    if args.model or args.go or args.continue_ or args.case or args.attempts is not None or args.again:
+        print(f"judge: refused — the {args.role} set takes none of the builder's set's words", file=sys.stderr)
+        return 2
     import conformance
 
     if why := conformance.refusal(start_env, args.profile):

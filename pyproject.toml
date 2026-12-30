@@ -168,6 +168,9 @@ judge = "python scripts/judge.py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# the builder's set holds a made project with tests of its own, and each case's hidden tests (design §4.9b *A builder's
+# fitness, before it builds*): neither is this suite's. The first six are pytest's own defaults, which this replaces.
+norecursedirs = ["*.egg", ".*", "_darcs", "build", "dist", "node_modules", "venv", "judgment"]
 asyncio_mode = "auto"
 # TD-1890: keep one run's `tmp_path` directories, not pytest's default three. A run of this suite leaves 97k–148k
 # inodes there, and kmaster's `/tmp` is a tmpfs of 1M inodes every session shares: three runs filled it on
@@ -215,8 +218,9 @@ target-version = "py312"
 # the vendored ledgerboard is read, never formatted: its release header hashes its
 # body and a test holds it byte-equal to the pinned agent-cadence tree's scripts/ledgerboard/ (ADR
 # 2026-10-12, TD-585); agent-cadence's launcher is vendored frozen, its hash held by a test (§5 *How the
-# readers find agent-cadence*, TD-1014)
-extend-exclude = ["scripts", "docs", "src/sessionorc/ledgerboard", "src/sessionorc/agent_cadence.py"]
+# readers find agent-cadence*, TD-1014); the builder's set's made project has its own ruff settings, and is
+# linted by a run under them (design §4.9b *A builder's fitness, before it builds*)
+extend-exclude = ["scripts", "docs", "src/sessionorc/ledgerboard", "src/sessionorc/agent_cadence.py", "tests/judgment"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

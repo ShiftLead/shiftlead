@@ -486,10 +486,14 @@ def launch(
     files: teams.Files | None = None,
     name: str | None = None,
     extra: str | None = None,
+    person: list[dict[str, Any]] | None = None,
+    template: Path | None = None,
 ) -> StageLaunch:
     """The session for `key` on `work`, nothing created: the role of the stage's kind, its lane the one entry (or a
     job's work order, `name` then the session's name, `stage_job_start.review_launch`). `extra` is a section told after
-    the stage's brief: a fix job's words, in place of an entry's (§4.9c *What the review stage reads*, TD-3039)."""
+    the stage's brief: a fix job's words, in place of an entry's (§4.9c *What the review stage reads*, TD-3039).
+    `person` given is taken as the person's own additions in place of the layers' (`[]`: none), and `template` in place
+    of the stage template: the builder's set composes a stage's prompt with both (§4.9b *A builder's fitness*)."""
     stage = stage_of(doc, key)
     kind, name = stage["does"], name or f"{key}-{work.entry.lower()}"
     where = f"team {team.name}: {name}"
@@ -501,7 +505,7 @@ def launch(
     except (KeyError, ValueError, OSError) as e:
         raise teams.TeamError(f"{where}: {str(e).strip(chr(34))}") from None
     line = next((m for m in team.members if m.role == role.name), None)
-    person, unlisted = teams._person(org, team.repo, role, here, where)
+    person, unlisted = teams._person(org, team.repo, role, here, where) if person is None else (person, False)
     brief = brief_for(stage, place, flow_dir, read)
     under = repoconfig.UnderFlow(
         told(
@@ -519,7 +523,7 @@ def launch(
             read=read,
             supplement=line.brief if line is not None and line.brief else None,
             flow=under,
-            template_file=None if kind == "review" else STAGE_TEMPLATE,
+            template_file=template or (None if kind == "review" else STAGE_TEMPLATE),
             person=person,
         )
     except ValueError as e:

@@ -52,7 +52,9 @@ def test_no_test_makes_a_temp_directory_that_nothing_removes():
     bad = [
         f"{path.relative_to(TESTS)}:{line}: {what}"
         for path in sorted(TESTS.rglob("*.py"))
-        if path not in EXEMPT
+        # the builder's set's made project is not run by this suite: its tests run in the judge's sandbox, on a `/tmp`
+        # that ends with each run (design §4.9b *A builder's fitness, before it builds*)
+        if path not in EXEMPT and not path.is_relative_to(TESTS / "judgment")
         for line, what in leaks(path.read_text())
     ]
     assert not bad, "take tmp_path, or conftest.scratch_dir() in a helper (TD-1053):\n" + "\n".join(bad)
