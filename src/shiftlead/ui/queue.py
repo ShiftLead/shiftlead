@@ -1591,7 +1591,7 @@ def card_view(
         return None
     cid = index[key][0]
     m = mail or {}
-    view = queue_view(q, now, m, None, fleet)
+    view = queue_view(q, now, m, None, fleet, only=cid)
     shaped = next((c for g in ("in_progress", "waiting", "up_next") for c in view[g] if str(c["id"]) == cid), None)
     if shaped is None:  # a card in no group the page draws: the page shows none, so neither does this
         return None
@@ -2039,6 +2039,7 @@ def queue_view(
     mail: Mapping[str, Any] | None = None,
     promotes: Any = None,
     fleet: Iterable[Mapping[str, Any]] | None = None,
+    only: str = "",
 ) -> dict[str, Any]:
     """The page's groups from the `queue` reading (§4.5 screen 12 *Groups*):
 
@@ -2063,7 +2064,8 @@ def queue_view(
     drawn on its pill, Read in the body, raising the card's status to *needs you* or *steer*. `promotes` is the `host`
     reading's: each completed line's `live` is its close's promote state, *not yet live* or *live* by the
     newest close it holds, "" where its repo promotes nothing or live is unknown (§4.5 screen 12, TD-904). `fleet`
-    is the live records: each open card's `session` (`card_session`) is what its **Start session** reads (TD-912)."""
+    is the live records: each open card's `session` (`card_session`) is what its **Start session** reads (TD-912).
+    With `only` the groups hold that card alone, shaped as among them all, and no completed card is read."""
     fleet = list(fleet or ())
     q = queue or {}
     cards = [c for c in q.get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
@@ -2072,6 +2074,9 @@ def queue_view(
         str(e.get("qid") or "").partition("#")[0] for c in q.get("completed") or [] for e in c.get("entries") or ()
     }
     one_repo = len(repos - {""}) <= 1
+    if only:  # one card for `card_view`: every other card shaped beside it was most of what that read cost (TD-4619)
+        cards = [c for c in cards if str(c.get("id")) == only]
+        q = {**q, "completed": []}
 
     mentioned = (mail or {}).get("mentioned") or {}
     shaped: list[dict[str, Any]] = []
