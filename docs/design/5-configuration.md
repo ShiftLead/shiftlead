@@ -30,7 +30,7 @@
   below rewrites it whole, comments dropped; the switch-over window's marker step and its undo do not (each says
   what it keeps). Its writers, and the keys each writes:
   - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
-    `settle`, `unattended_keep` (TD-3025), `unattended_ok` (TD-3522), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
+    `settle`, `unattended_keep` (TD-3025), `unattended_ok` (TD-3522), `credits` (TD-4633, *designed, not built*, TD-4662), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
     `scale.suites` (TD-2591), `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
     settings under `teams.<team>` (`schedule`, `until`, `balance`, and before the cut-over `on_work`,
     `flow`, `size` and `max`). `ao gate`, `ao schedule`,
@@ -58,7 +58,7 @@
     (§6 *A reserve is the account's*, TD-1581).
   - **`login_account`**, and a `tools` read whose pass joins a login, when an account's last login joins another
     account (§4.2b *A login changes account*): the account it left's `usage_gate` reserve, moved to the account
-    joined, kept or dropped.
+    joined, kept or dropped, and its `credits` day with it (TD-4633, *designed, not built*, TD-4662).
   - **The person's hand**: `scale.live`, and `director`'s fields but `level` and
     `groom` (`work` and `watch`, TD-1934; `delegate`, `merge_paths`, `review`, `digest_at`, TD-1936, `delegate`'s `direct`
     TD-1938), which no call writes; `director.answers` (§4.9j; *designed, not built*, TD-4179), which `prefs_kind` writes, one
@@ -122,6 +122,8 @@ spend:                                        # §4.4 *Spend per seat* (TD-818):
             grok-4.3: {input: 1.25, output: 2.5, cache_read: 0.2},
             grok-4.20: {input: 1.25, output: 2.5, cache_read: 0.2}}                     # $ per million tokens per kind, by model prefix (longest wins; a key ending in a version number is that version's alone); a model none matches is drawn unweighed
 usage: {max_age: 1h}                          # §6 *A reading the gate can no longer trust* (read by the gate, set by set_settings, ao gate --max-age and the Settings page's field before the switch, the Tools page's head after it): past it the gate projects; `off` never. A key of its own: every key under usage_gate is an account's usage key, `<adapter>:<account>`
+credits:                                      # §4.2b *A credit that refreshes each month* (TD-4633, *designed, not built*, TD-4662): per account, by its usage key, the day of the month its vendor's credit refreshes
+  "claude-code:console": {day: 5}
 teams:                                        # per team, by the name org.yml or a repo's teams: defines
   ao-grind:
     schedule: {start: reset, profile: grind, window: week}   # §6 *Schedule* (TD-133)
