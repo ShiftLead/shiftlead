@@ -1905,7 +1905,8 @@ is agent code and needs no grant; a session doing the same work does.
              the same way over the seat's records, worded for this seat (*no team of <repo> is started*, *its
              review has not started*, *`<set>` cannot run unheld pull requests: …*, the seat's one place taken,
              which is *it waits for a place* again, and *unheld pull requests has not started on it*). One whose act is
-             refused pass after pass, or whose start waits for a login, says that instead (`refused`, `login`; §4.9d *An
+             refused pass after pass, or whose start waits for a login, or whose review stage's model no login of its team's
+             list offers, says that instead (`refused`, `login`, `cannot_run`; §4.9d *An
              audit's or a job's act that is refused pass after pass is said*; *designed, not built*, TD-4657).
 
            Each reason is `{state: "job", why, …}`, but a session's, which is that session's own reading.
