@@ -2,17 +2,18 @@
  "id": "TD-4626",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4626",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4626",
  "pr": 7341,
- "entered_at": "2026-12-30T04:59:38Z",
+ "entered_at": "2026-12-30T05:04:10Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b620302eeb32a355ad6403e5284314bec43eada8",
+   "head": "c7d88ed0a9ef62febac6522467a9bddf10ed5bf8",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T04:59:38Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at c7d88ed0a. Three minor findings, none blocking; carry 1 and 2 into TD-4636. 1 (minor) \u00a74.9 table / \u00a74.3: on Claude Code or Gemini CLI, a resume that sends a role's brief gets the Project block twice: in front of the brief, and in the start context the host agent carries over because the create gives none (_start_context_of). The design removes the double only for the waiting block on Grok. 2 (minor) \u00a74.3 / \u00a74.4 / TD-4636 item 5: a person's 'ao new' run on a node writes no project-block line, since witness_press is refused at a node and the CLI swallows it. 'A node's session is recorded too' holds only for starts made from the home, and Not worth keeping if undercounts the rest. 3 (minor) synopsis, What it rules out: 'Sessions of a team ... are unchanged' reads as covering a session you open with a team picked and no brief, which does change. It means members a team starts.",
+   "by": "ao-shiftlead-first-read-td-4626",
+   "to": "second-read",
+   "head": "c7d88ed0a9ef62febac6522467a9bddf10ed5bf8",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4626",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T05:00:50Z",
+    "ended": "2026-12-30T05:04:10Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1359377,
+      "cache_write": 152907,
+      "input": 26,
+      "output": 14383,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8914
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 16591,
+      "cache_read": 1632485,
+      "cache_write": 158959,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9651
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T05:04:10Z"
   }
  ],
  "intent": null,
