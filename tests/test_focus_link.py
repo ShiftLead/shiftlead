@@ -55,7 +55,9 @@ class Terminal:
         await self.saw(b"\x1b[?1049h", after=after)
 
     async def saw(self, needle: bytes, timeout=15.0, after=0):
-        assert await wait_for(lambda: needle in self.seen[after:], timeout=timeout, step=0.02), bytes(self.seen[-2000:])
+        found = await wait_for(lambda: needle in self.seen[after:], timeout=timeout, step=0.02)
+        # a str, shown whole on failure, without the blank rows of a redraw
+        assert found, repr(bytes(self.seen[-3000:])).replace("\\x1b[K\\r\\n", "")
 
     def pid(self) -> int:
         """The `ao` under the shell."""
@@ -320,7 +322,11 @@ async def test_new_and_shell_attach_over_the_link_and_print_ao_focus(pair, termi
     e.mkdir()
     t = run(pair, terminals, "shell", "--host", "laptop", "-d", str(e), "--attach")
     await t.drawn()
-    t.send(b"echo mine-$((1+1))\r")
+    # the shell was made just now and may still be starting, where what is typed can be lost: typed until it answers
+    for _ in range(15):
+        t.send(b"echo mine-$((1+1))\r")
+        if await wait_for(lambda: b"mine-2" in t.seen, timeout=2.0, step=0.05):
+            break
     await t.saw(b"mine-2")
     t.send(b"\x02d")
     assert await t.rc() == 0
