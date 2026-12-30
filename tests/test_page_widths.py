@@ -235,7 +235,7 @@ BROKEN = {
     "</script>",
     # marked `data-soon` as the Queue is (TD-4495), and wide only once the mark is gone, well after the network is idle
     "/late": HEAD % ".wide { width: 2000px; height: 9px; }"
-    + "<script>document.documentElement.dataset.soon = '1'; setTimeout(() => { delete document.documentElement.dataset.soon;"
+    + "<script>const d = document.documentElement.dataset; d.soon = '1'; setTimeout(() => { delete d.soon;"
     " document.body.insertAdjacentHTML('beforeend', '<div class=wide></div>'); }, 1500);</script>",
     # forty-two of a class: two are passed over, and that is no fault
     "/many": HEAD % ".b { display: block; height: 44px; }" + "<button class=b>One of many</button>" * 42,
