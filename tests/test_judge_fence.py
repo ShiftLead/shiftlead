@@ -255,3 +255,32 @@ def test_each_python_in_the_fence_imports_its_own_checkout(tmp_path):
     assert fence.probe_problem((attempt / "probe.out").read_text()) is None
     who = (attempt / "who.out").read_text().split()
     assert who == ["base"] * 4 + ["head"] * 4 + ["none", "[unset][unset]", "install", head, head]
+
+
+def test_the_cadences_commands_answer_in_the_fence_at_the_runs_pin(tmp_path):
+    jr = _load("judge_review")
+    from sessionorc import cadence
+
+    payload, why = cadence.tree(ROOT)
+    if payload is None:
+        pytest.skip(f"agent-cadence's pinned tree cannot be read here: {why}")
+    attempt = tmp_path / "a"
+    repo = attempt / "clone"
+    (repo / "docs").mkdir(parents=True)
+    old = '[agent-cadence]\nsource = "https://github.com/ShiftLead/agent-cadence"\nref = "' + "0" * 40 + '"\n'
+    (repo / "docs" / "cadence.toml").write_text(jr.repin(old, jr.run_pin(ROOT)))
+    git("init", "-q", cwd=repo)
+    probe = tmp_path / "probe"
+    probe.mkdir()
+    (probe / "agent_cadence.py").write_bytes(Path(cadence.LAUNCHER).read_bytes())
+    ref = jr.run_pin(ROOT)
+    binds = [
+        (attempt, "/j", True),
+        (probe, "/probe", False),
+        (Path(payload).parent, f"{fence.HOME}/.cache/agent-cadence/trees/{ref}", False),
+    ]
+    run = "cd /j/clone && /usr/bin/python3 /probe/agent_cadence.py"
+    script = f"set -e\n{run} rule 4.8.2\n{run} path guides/reviewer.md\n{run} hook session-start"
+    cp = subprocess.run(fence.argv({}, binds, ["/bin/sh", "-c", script]), capture_output=True, text=True, timeout=120)
+    assert cp.returncode == 0, cp.stdout + cp.stderr
+    assert "4.8.2" in cp.stdout and "reviewer.md" in cp.stdout

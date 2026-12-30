@@ -740,3 +740,20 @@ def test_the_claude_adapter_gives_all_five_members():
     assert all(getattr(ad, m) for m in adapters.ATTEMPT_MEMBERS)
     assert ad.attempt_hosts == ("api.anthropic.com",)
     assert dataclasses.is_dataclass(adapters.AttemptCall)
+
+
+@pytest.mark.parametrize("keep", [False, True])
+def test_no_sign_in_is_left_once_an_attempt_ends(tmp_path, monkeypatch, keep):
+    a = attempt_(dir=tmp_path / "a")
+    (a.dir / "tool" / "projects").mkdir(parents=True)
+    (a.dir / "tool" / ".credentials.json").write_text("A-TOKEN")
+    conversation = a.dir / "tool" / "projects" / "c.jsonl"
+    conversation.write_text("said\n")
+    fences = jr.Fences.__new__(jr.Fences)
+    fences.live, fences.keep = {}, keep
+    monkeypatch.setattr(fences, "transcript", lambda _a: conversation)
+    fences.finish(a)
+    assert not (a.dir / "tool").exists()
+    assert a.dir.exists() is keep
+    if keep:
+        assert (a.dir / "conversation.jsonl").read_text() == "said\n"
