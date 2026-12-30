@@ -2,17 +2,18 @@
  "id": "TD-4633",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4633",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4633",
  "pr": 7359,
- "entered_at": "2026-12-30T18:49:13Z",
+ "entered_at": "2026-12-30T18:52:52Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "240efa4258414961be20645970e3ed5d9d29337b",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "240efa4258414961be20645970e3ed5d9d29337b",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T18:49:13Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "TD-4633 design (#7359) read at 240efa42: ready. It meets the entry's Done when: \u00a74.2b and \u00a74.4b say how the reminder comes back, TD-4662 is filed with its steps, and the three Worth keeping answers hold against the repo (the day and the done date are stored nowhere else; the third can be looked up in settings.yml). No session is started, so no work is given to a model. The code names the design cites exist (credit_url on the adapter contract and Claude Code's adapter, the Tools page's link, the attention store's snoozed map, attention_snooze, move_reserve, set_settings as the person's alone), and the dates work out (day 5: Jan 29 to Feb 4, Fri Feb 5). The first read's 5 minor findings stand as it gave them; I checked each. 3 more, all minor, for the TD-4662 build or the next synopsis rewrite: 1. Synopsis, What you will see: 'Until the Inbox page goes, the row is there'. The design moves the row to the Queue's Also for you once TD-3902 is built; the Inbox page goes later, at TD-3904. 2. Synopsis, What it assumes: it leaves out that what is unused is lost on the refresh day. TD-4632 says this is inferred for Paul's credit and not confirmed; if it rolls over, the reminder's words are wrong. 3. \u00a74.2b / \u00a74.5a / TD-4662 step 4: credit_done is the person's alone, but the design does not say it is the home's (modes.HOME_EDITS), as it says for killed_dismiss and pr_hand, whose store is also the home's; a press from a node's page is undefined.",
+   "by": "ao-shiftlead-second-read-td-4633",
+   "to": "fact-check",
+   "head": "240efa4258414961be20645970e3ed5d9d29337b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4633",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T18:50:57Z",
+    "ended": "2026-12-30T18:52:52Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 606322,
+      "cache_write": 78123,
+      "input": 18,
+      "output": 6638,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6369
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T18:52:52Z"
   }
  ],
  "intent": null,
