@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4623",
+ "holder": null,
  "branch": "design-td-4623",
  "pr": 7356,
  "entered_at": "2026-12-30T19:26:22Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "4649275c6b606aa7da8969bdac7d270bd72ec7c3",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "4649275c6b606aa7da8969bdac7d270bd72ec7c3",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T19:26:22Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 4649275c6b. Ready: 3 minor findings, none changes what a builder ships. Checked against stage_start.start, on_login, on_node, on_set_node, _node_refused, teamstore.pick/unusable, tools.py, _pick_here, note_refusals and the three offers. 1. minor: 4.9d-teams.md 'stage_told keeps three counts, {parts, brief, entries}' is unchanged; the fourth, audits, appears only in the later new passage. 2. minor: the cause table's 'account is not named' and the history's 'a signed-out login still offers its models' hold only for an expired sign-in. A not_signed_in or name_account login gets no account entry from tools.py, so unless another login shares its account the start is cannot-run, not a wait, and unusable() words name_account as 'not signed in'. The one note and its cure still follow. 3. minor: the entry's Worth keeping names the runs in the home's memory but not the hour's memory of a job's or audit's refused claim, nor the answer a node's refusal now carries.",
+   "by": "ao-shiftlead-fact-check-td-4623",
+   "to": "merge",
+   "head": "4649275c6b606aa7da8969bdac7d270bd72ec7c3",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4623",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T19:27:48Z",
+    "ended": "2026-12-30T19:29:45Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1121477,
+      "cache_write": 140783,
+      "input": 22,
+      "output": 10212,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7774
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T19:29:45Z"
   }
  ],
  "intent": null,
@@ -394,5 +440,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "4649275c6b606aa7da8969bdac7d270bd72ec7c3",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
