@@ -2,17 +2,17 @@
  "id": "TD-4700",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4700",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4700",
  "pr": 7412,
- "entered_at": "2026-12-30T22:08:27Z",
+ "entered_at": "2026-12-30T22:11:32Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "680b9df5aaea490f231c1fadb267f36738fec402",
+   "head": "a8b37e1e6b2c8c50df9ddf394ef934f6e441198a",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T22:08:27Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at a8b37e1e. One change before this ships; five minor. 1 (build-changing). \u00a74.5 screen 16 'One way to save', 'Undo never writes over a newer change', says a login_set write carries the entry's version 'as every one does, the page keeping the one its last write left'. A login_set write leaves none: agent_logins._login_write returns {change} only (team_set and the builtins writes do return version), and today's settings route sends the read version on the first key and none on the rest (ui/app.py, verb 'settings'; 4.2b says the same). TD-4711 names no host-agent change. A builder would either send no version (Undo writes over a newer change) or re-read the version (which takes in that newer change, so the same). Say that login_set replies with the entry's new version, through the home for a node too, and put it in TD-4711. 'Billing off metered, and its Undo puts both back' is two login_set writes and needs that version between them. 2 (minor). 'keep ended sessions' cannot be cleared as written: set_settings reads unattended_keep=None as not passed, and settings_page.keep_body turns an empty field into the built-in 30 and writes it. 'Undo clears the key where it was not set' and TD-4709's done-when need a way to clear it; TD-4709 should name it. 3 (minor). For builtins_set and repo_builtins the version is not the entry's: builtinstore.version hashes every set and every repo's pick. An Undo is refused after a change to any other set or pick, and the row then says this setting 'was changed elsewhere' when it was not. 4 (minor). The new 4.5a row and TD-4711 list the other pages' rows but not the team page's approvals pick (team_set, designed TD-4109) or the team limit's Remove, which the rule's own list of presses with no Undo does not cover ('Remove on a window or a stage no longer there'). Say whether each gets Saved and Undo. 5 (minor). TD-4700 Worth keeping, 'Stores or adds', counts only a change made and undone. The added step is larger: each field changed is now its own settings record, commit and push to nodes, where one card Save made one. Section 4.5 and the history already give the reason. 6 (minor). The synopsis says every setting saves and 'the row says it is saved and offers Undo'. The design gives no Undo to a minus or plus, a login list's arrows and remove, this-device, Reset this browser, or a Remove of a leftover. Checked and fine: the three mockups agree with the text apart from what the history says they leave out; the first read's six answers are in the text.",
+   "by": "ao-shiftlead-first-read-td-4700",
+   "to": "design",
+   "head": "a8b37e1e6b2c8c50df9ddf394ef934f6e441198a",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4700",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T22:08:39Z",
+    "ended": "2026-12-30T22:11:32Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1765612,
+      "cache_write": 152034,
+      "input": 34,
+      "output": 16286,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9476
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 26,
+      "output": 16849,
+      "cache_read": 1574997,
+      "cache_write": 183269,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0591
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T22:11:32Z"
   }
  ],
  "intent": null,
