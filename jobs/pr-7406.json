@@ -6,16 +6,32 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7406",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261230T192939Z",
  "pr": 7406,
- "entered_at": "2026-12-30T19:59:00Z",
+ "entered_at": "2026-12-30T20:00:39Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
- "verdicts": {},
- "history": [],
+ "offers": 0,
+ "waits": "merging",
+ "verdicts": {
+  "fact-check": {
+   "head": "748a4327df36a049153461d8685864656c073e46",
+   "stage": "fact-check",
+   "outcome": "ship"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-fact-check-job-pr-7406",
+   "to": "merge",
+   "head": "748a4327df36a049153461d8685864656c073e46",
+   "at": "2026-12-30T20:00:39Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
@@ -23,5 +39,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-30T19:59:00Z"
+ "opened_at": "2026-12-30T19:59:00Z",
+ "merging": {
+  "head": "748a4327df36a049153461d8685864656c073e46",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
