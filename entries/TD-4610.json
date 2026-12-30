@@ -2,22 +2,29 @@
  "id": "TD-4610",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4610",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4610",
  "pr": 7335,
- "entered_at": "2026-12-30T02:01:33Z",
+ "entered_at": "2026-12-30T02:05:31Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "9bdbbf0d55949c199da340ce35751ddd771099ed",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T02:01:33Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7335 at 9bdbbf0d5, against TD-4610 and the stage pass code; nothing was run. The design answers the entry's Done when and its code claims hold, but 4 findings, 2 build-changing. 1 (build-changing) The third \"Worth keeping\" line cannot be looked up. It reads the home's log and `shiftlead/state` three months after TD-4628 goes live for any write refused or lost. The home's journal here begins 2026-12-24, about five days back (TD-4503 says the same), and a refused or lost write leaves nothing on the branch. Name something that is still there to be counted then, or a window the log holds. 2 (build-changing) Jobs and audit runs: \u00a74.9c \"A second failure rests an hour\" says the resting refusal \"comes to be told (A refusal that stands)\", then \"A job's start and an audit run's go by both rules\". A refusal that stands is told for entries only: `note_refusals` (stage_pass.py) reads the entries' stage steps, nothing does so for job or audit steps, their refused claim has no rest today, they have no card line, and their writes count toward no team fault. TD-4628 step 4 says only that they keep the hour and have no card line, with no telling and no test. One builder adds a note for them, another leaves a job whose record is refused starting a session every hour with no page saying so. Say which, in \u00a74.9c and TD-4628. 3 (minor) The person would be told of one entry's refusal again each hour. `note_refusals` keys a spell on the act and its words. A refused claim answers the same words on the attempt and during the rest; here the failed attempt answers \"the offer did not finish: <error>\" (stage_make.py) and the rest answers the new words, so every hour starts a new spell (folded only while the last note is not dismissed). TD-4628 step 4 names the words for the rest alone: have the failed attempt answer the same words. 4 (minor) The first \"Worth keeping\" line leaves out a step: \u00a74.9c also tries the branch where no write has been tried since the host agent started, so an empty commit and push precede the first session after each restart with writes landing all along. \"Nothing is added to a change or a session while writes land\" is not so there; the synopsis does say \"or a restart\".",
+   "by": "ao-shiftlead-first-read-td-4610",
+   "to": "design",
+   "head": "9bdbbf0d55949c199da340ce35751ddd771099ed",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4610",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T02:02:32Z",
+    "ended": "2026-12-30T02:05:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 670600,
+      "cache_write": 119578,
+      "input": 18,
+      "output": 18773,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7331
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T02:05:31Z"
   }
  ],
  "intent": null,
