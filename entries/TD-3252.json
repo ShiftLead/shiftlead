@@ -2,22 +2,29 @@
  "id": "TD-3252",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3252",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3252",
  "pr": 7405,
- "entered_at": "2026-12-30T19:46:14Z",
+ "entered_at": "2026-12-30T19:50:19Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "0b9d9dc79648dfe0c5eee454a8bd770e70d8cef8",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T19:46:14Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3252, #7405 read at 0b9d9dc79648. The cuts in TD-4703 match the code. TD-4704's kept pair needs two fixes in the design (\u00a74.5 The Queue's own time, item 2, with TD-4704 and the synopsis). 1. build-changing: \"a press is never drawn back\" is false once the cards come from the kept reading. A press's re-read waits 2 s at most (RowsKeeper._wait, ui/rows.py) and then returns the old pickle and the old queue answer. \u00a74.4 Why two seconds already says so: past it the page may draw the rows from before the press. TD-4620 read a median told_ms of 2,037 ms, with 95 of 181 builds over two seconds. Today the Queue asks the queue RPC fresh, which lays the rank intents and the press marks at serve time (rpc_queue), so only the mail can lag. Under the design a rank move's re-read can draw the old order over the moved one (app.js lastMove drops only reads sent before the move), and HOLDS holds mail and state rows, not a card's order or state. Say what a load does when the kept pair is behind the press it names (for example, read the RPC then, as the fallback does), and give TD-4704 a test where the build takes over 2 s. The synopsis line \"After a press of your own the page still waits for its result\" changes with it. 2. build-changing: a failing build with a pair kept draws a frozen Queue with no notice. The fallback covers no pair ever kept, and the notice covers only the keeper marked down, which build_once does only for agent_gone. Any other failure (for one, _rows_derive's RuntimeError when the board cannot be read) keeps the old pair, so every load shows the same old cards, order and states for as long as it lasts. Today the cards are read fresh. Say what is drawn while the last build failed (the RPC road, or words on the page), with its test. 3. minor: item 1 and TD-4703 index the names td-<n> and with-td-<n>; beside_td also takes with-td-<n>-<k>. 4. minor: TD-4703 Fix 5 adds the step view, but \u00a74.5 Measured on every load and item 2 date view from TD-4704, and item 1 names no step.",
+   "by": "ao-shiftlead-first-read-td-3252",
+   "to": "design",
+   "head": "0b9d9dc79648dfe0c5eee454a8bd770e70d8cef8",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3252",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T19:47:17Z",
+    "ended": "2026-12-30T19:50:19Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2308994,
+      "cache_write": 190477,
+      "input": 34,
+      "output": 21133,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2042
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T19:50:19Z"
   }
  ],
  "intent": null,
