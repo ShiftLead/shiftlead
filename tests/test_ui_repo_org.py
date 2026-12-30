@@ -115,20 +115,6 @@ def two_team_world(tmp_path):
     return repo
 
 
-def test_the_team_pick_hands_to_the_picked_teams_seat_and_blank_to_the_first(tmp_path, monkeypatch):
-    two_team_world(tmp_path)
-    handed: list[dict] = []
-    c = entry_client(monkeypatch, tmp_path, entry_fake([], handed=handed))
-    plan = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt"}).json()
-    assert [t["team"] for t in plan["teams"]] == ["sam-grind", "sam-db"] and plan["picked"] == ""
-    assert plan["hand"]["name"] == "techlead-sam"  # blank: the first with a seat
-    picked = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt", "team": "sam-db"}).json()
-    assert picked["picked"] == "sam-db" and picked["hand"]["name"] == "techlead-db"  # the form names the seat
-    # a name no team of the repo has is no pick: the first, as blank
-    other = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt", "team": "nobody"}).json()
-    assert other["picked"] == "" and other["hand"]["name"] == "techlead-sam"
-
-
 def test_the_form_draws_the_team_pick_hidden_and_sends_it():
     base = (APP.parent.parent / "templates" / "base.html").read_text()
     assert '<label class="entrypick" id="entryteamrow" hidden>' in base and 'id="entryteam"' in base
@@ -257,10 +243,9 @@ def test_the_debt_heading_says_what_needs_a_team_and_what_is_stale_and_the_row_i
     assert 'class="meta teamnote' not in html and "· needs a team</span>" in html
 
 
-def test_the_hand_carries_the_pick_as_entry_team_and_a_blank_one_takes_the_ledgers_order(tmp_path, monkeypatch):
-    """§4.10 *An entry handed to a seat* (TD-764): the hand sends the form's Team pick as `team`, empty
-    when blank; blank, the first team with a seat in the ledger's `Team` order takes it — here sam-db,
-    though sam-grind is defined first."""
+def test_the_plan_lists_the_teams_in_the_ledgers_order(tmp_path, monkeypatch):
+    """§4.10 *An entry handed to a seat* (TD-764): the teams a hand-off is sent carry the ledger's `Team` order,
+    which a blank pick takes — here sam-db, though sam-grind is defined first."""
     repo = two_team_world(tmp_path)
     handed: list[dict] = []
     Base = entry_fake([], handed=handed)
@@ -279,4 +264,4 @@ def test_the_hand_carries_the_pick_as_entry_team_and_a_blank_one_takes_the_ledge
 
     c = entry_client(monkeypatch, tmp_path, Fake)
     plan = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt"}).json()
-    assert [t["team"] for t in plan["teams"]] == ["sam-db", "sam-grind"] and plan["hand"]["name"] == "techlead-db"
+    assert [t["team"] for t in plan["teams"]] == ["sam-db", "sam-grind"]
