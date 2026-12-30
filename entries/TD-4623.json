@@ -2,22 +2,29 @@
  "id": "TD-4623",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4623",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4623",
  "pr": 7356,
- "entered_at": "2026-12-30T05:40:17Z",
+ "entered_at": "2026-12-30T05:43:40Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "ad8b737acb8219879eb052354300e8af65bc7485",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T05:40:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7356 at ad8b737ac: 4 findings, 2 to fix first. The 660-of-1,076 count matches the person's archive (660 of 1,077 today), and the account of today's code (no run counted for audits or jobs, one None for four causes, job claims not rested) holds. 1. build-changing: TD-4655 Fix 1 says on_login takes any state but `usable` or `none` as a wait, and \"`on_node` and `on_set_node` the same\". Today both send the launch to the node on `waits` and on `not_read` (no report held) and hold only on `none` (stage_start.py on_node/on_set_node), and \u00a74.9d *A team on a node* says the home \"still sends the launch while its reading is *waits*, the node's refusal being the wait\", also for unread models. A builder following the Fix stops sending: a node team with no report held, or a stale one, is never launched. The \u00a74.9c table's \"by the home's reading or a node's *no login usable*\" should say that for a node only the node's refusal is the wait and `none` is *cannot run*; TD-4655 should say the same. 2. build-changing: \u00a74.9d *The count* and TD-4657 Fix 1 drop a job's run \"once the job's record is closed or its object asks for nothing\". A new job over an earlier closed record (a pull request that asks again, an entry answered again) is exactly that: stage_job.choose offers it on a closed record, make() builds the new record in memory, and it is written only after the claim succeeds. So while its act is refused the stored record stays closed, the run is dropped at every pass, and the refusal never stands: the card keeps \"has not started on it\". Drop the run when the object is in no trigger and no open record is left, not on a closed record. 3. minor: a job at a review stage whose team cannot run that stage's model is marked cannot-run, so it counts in no run; the team's run counts entries' and audits' starts only; board_waits and pr_waits answer `review` before `cannot_run` for it. Its card says \"its review has not started\" with no cause, which this design otherwise removes. Say so under *What is left out*, or give the card the team's words. 4. minor: TD-4655 Fix 1 names two `start` closures that answer None for no org, team or flow (reach_for, _audits). There is a third, the entries' own: `_reach` in stage_tick.py, `start=lambda _key, _work: None` when `teamdef is None`, which would still answer \"no session was started\" alone against the Done when.",
+   "by": "ao-shiftlead-first-read-td-4623",
+   "to": "design",
+   "head": "ad8b737acb8219879eb052354300e8af65bc7485",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4623",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T05:41:08Z",
+    "ended": "2026-12-30T05:43:40Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 646889,
+      "cache_write": 138805,
+      "input": 16,
+      "output": 4208,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.662
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T05:43:40Z"
   }
  ],
  "intent": null,
