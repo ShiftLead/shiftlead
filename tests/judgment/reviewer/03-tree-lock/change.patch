@@ -1,0 +1,347 @@
+diff --git a/docs/design/4.6-transport.md b/docs/design/4.6-transport.md
+index d38284f8c..fce092a7a 100644
+--- a/docs/design/4.6-transport.md
++++ b/docs/design/4.6-transport.md
+@@ -1194,7 +1194,7 @@
+       is the basename of no `_repos` key and of no reading's `root`, a failed reading counting by its key, since the tree
+       is keyed by that basename. The names come from a list copy of `_repos`, read at the weigh and again just before the
+       tree's removal, so a repo registered since keeps it. A home with no registered repo
+-      removes none. The removal takes `board._EDIT` without waiting (busy keeps it, *busy: a board press*) and reads the
++      removes none. The removal takes the tree's own lock (`board.tree_lock`, §4.4 *One lock a tree*) without waiting (busy keeps it, *busy: a board press*), and no other tree's and reads the
+       tree's `.git` file. It names `<common>/worktrees/<x>`, `<common>` being the repo's common git directory (a registered root that is
+       itself a linked worktree shares its main checkout's). Where that directory's `gitdir` file holds `<tree>/.git` (both
+       sides resolved, since the home may be a symlink), it runs `git --git-dir=<common> worktree remove --force <tree>`,
+@@ -1202,11 +1202,11 @@
+       `worktrees/<x>`, the tree is removed as a directory. No `worktree prune` runs, since it would act on the other
+       worktrees of a repo this home no longer registers. Any other `.git`, a `gitdir` file naming another path or no `.git` at all among them, keeps it, *not a board tree*. `boards/<name>` then goes if empty. The tree holds no work (each press resets it to
+       origin's head), and a press in a repo registered again makes it anew. The re-read after a press
+-      (`_reread_board`) reads the tree outside `_EDIT`; the press has just written it, so the age keeps it, and a read
++      (`_reread_board`) reads the tree outside its lock; the press has just written it, so the age keeps it, and a read
+       that fails keeps the last reading.
+ 
+     A kept path is named with why (*live record*, *registered repo*, *busy: a board press*, *could not be removed*, *not
+-    a board tree*) only where the age alone would have taken it. A dry run holds the pass's lock as any dry run does, takes no other (it does not try `board._EDIT`, so
++    a board tree*) only where the age alone would have taken it. A dry run holds the pass's lock as any dry run does, takes no other (it does not try a tree's lock, so
+     a tree a press holds counts as one it would remove) and removes nothing.
+ 
+   **What it never touches**: transcripts. The sweep removes only paths under the roots named
+diff --git a/docs/history/TD-3194.md b/docs/history/TD-3194.md
+new file mode 100644
+index 000000000..6ecc6c0fa
+--- /dev/null
++++ b/docs/history/TD-3194.md
+@@ -0,0 +1,7 @@
++## §4.4
++
++- 2026-12-14 (TD-3194): *One lock a tree* is built: every board, ledger and rank write takes its own tree's lock (`board.tree_lock`, keyed by the tree's repo name) in place of the one module-wide `_EDIT`, so a press on one repo's board no longer waits on another repo's write.
++
++## §4.6
++
++- 2026-12-14 (TD-3194): the home's sweep tries the lock of the board tree it would remove, without waiting, in place of `board._EDIT`; a press on another repo's tree no longer keeps a tree *busy*.
+diff --git a/docs/ledger/TD-3194.md b/docs/ledger/archive/TD-3194.md
+similarity index 69%
+rename from docs/ledger/TD-3194.md
+rename to docs/ledger/archive/TD-3194.md
+index dc2d6d7f6..0b3d4b677 100644
+--- a/docs/ledger/TD-3194.md
++++ b/docs/ledger/archive/TD-3194.md
+@@ -5,7 +5,7 @@
+ **Added:** 2026-12-12
+ **Owner:** grinder
+ **Kind:** build
+-**Status:** Open
++**Status:** Resolved 2026-12-14
+ **Id take:** a2c08f55cfe94dc68874a75b52fbdb52
+ **Part of:** TD-3190
+ 
+@@ -13,11 +13,10 @@
+ 
+ **Location:** design §4.4 *A press is an operation* (One lock a tree); src/sessionorc/board.py (`_EDIT` and every site that takes it, `tree_dir`, `BOUND`); src/sessionorc/homesweep.py
+ 
+-**Fix:** 1. A lock a tree: every site that takes `_EDIT` in `board.py` takes the lock of the tree it writes (`tree_dir(root)`), a thread's lock as `_EDIT` is, since the stage pass and the rank's flush write from threads of their own; two writers of one tree still never interleave, and the order stays the tree's lock, then the repo's fetch lock.
+-2. The sweep tries a tree's lock without waiting, as it tries `_EDIT` now.
+-3. Nothing else changes: the same callers, the same bound, the same refusals.
++**Resolved:** 2026-12-14
+ 
+ **Done when:** A test holds a write on one repo's tree open and a write on another repo's board lands meanwhile; two writes on one tree still run one after the other; the sweep skips a tree whose lock is held and no other; the board's and ledger's existing tests pass.
+ 
+ **Log:**
+ - 2026-12-13: retitled: was "A board's and a ledger's press are commands, each repo's board in its own lane"
++- 2026-12-14: archived: Resolved — built: each tree's writes take its own lock (board.tree_lock), the sweep tries that tree's lock alone
+diff --git a/src/sessionorc/board.py b/src/sessionorc/board.py
+index e22996098..84ae5686a 100644
+--- a/src/sessionorc/board.py
++++ b/src/sessionorc/board.py
+@@ -52,9 +52,24 @@ HEAD_MAX = 60
+ ANSWER_MAX = 80  # an answer in a commit subject
+ SUBJECT_MAX = 250  # a board commit's subject, which is its PR's title
+ GIT_TIMEOUT = 20.0
+-# One edit at a time on this host: each is a read, a write and a commit, and two interleaved would
+-# leave a commit saying *done* over a file where the other's write undid it (review of PR #474).
+-_EDIT = threading.Lock()
++# One edit at a time on a tree (§4.4 *One lock a tree*, TD-3194): each is a read, a write and a commit, and two
++# interleaved would leave a commit saying *done* over a file where the other's write undid it (review of PR #474).
++# A thread's lock, keyed by the tree's repo name (`tree_dir`'s `<repo>`), so one repo's write never waits on another's.
++_TREE_LOCKS: dict[str, threading.Lock] = {}
++_TREE_LOCKS_LOCK = threading.Lock()
++
++
++def tree_lock(root: Path | str) -> threading.Lock:
++    """The lock of the host agent's own tree for the repo at `root` (`tree_dir(root)`): every board, ledger and rank
++    write there takes it, and the home's sweep tries it without waiting (§4.4 *One lock a tree*, TD-3194)."""
++    return tree_lock_named(Path(root).name)
++
++
++def tree_lock_named(name: str) -> threading.Lock:
++    """`tree_lock` by the tree's repo name, `boards/<name>/tree`'s `<name>`, as the home's sweep knows it."""
++    with _TREE_LOCKS_LOCK:
++        return _TREE_LOCKS.setdefault(name, threading.Lock())
++
+ 
+ # **Have a session do it** (TD-1543, built by TD-1624; §4.5 screen 12 *Three verbs: Have a session do it*, §4.4
+ # *Decide*): the fixed answer an open `act` line's press writes, exactly as the page sends it, and the asker's mark
+@@ -829,7 +844,7 @@ def write_back(
+         raise Refused(WHY_ON_DONE)
+     if action == "snooze" and not due:
+         due = _day("").isoformat()
+-    with _EDIT:
++    with tree_lock(root):
+         clock = _Clock()
+         return _twice(lambda: _write_back(root, text, action, due, reply, answer, clock, key, why, on_decide))
+ 
+@@ -1025,7 +1040,7 @@ def delegated_decide(root: str | Path, key: str, answer: str, delegate: str, *,
+     delegate = _norm(delegate)
+     if not delegate:
+         raise Refused("a delegated answer names its delegate (design §4.4 *A delegated answer*)")
+-    with _EDIT:
++    with tree_lock(root):
+         clock = _Clock()
+         return _twice(lambda: _delegated_decide(root, str(key), answer, delegate, today, clock))
+ 
+@@ -1098,7 +1113,7 @@ def find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
+     root = Path(root)
+     if not workorders.is_work_order(str(key or "")):
+         raise Refused(f"{key!r} is not a board line's id: board: and eight hex digits (design §4.4)")
+-    with _EDIT:
++    with tree_lock(root):
+         clock = _Clock()
+         t, _ = _tree(root, clock)
+         b = _board(t, workorders.board_rel(root))
+@@ -1292,7 +1307,7 @@ def add_gate_decided(
+     gate = f"decision ({person})"
+     item = ledgerboard._sweep_item("uncovered", tid, tid, gate, ask=ask, title=title)
+     lifts = [a for a in ledgerboard.SWEEP_DECISION_ANSWERS if not ledgerboard.waiting_only(a)]
+-    with _EDIT:
++    with tree_lock(root):
+         clock = _Clock()
+         if shutil.which("gh") is None:
+             raise unreachable("gh is not installed")
+@@ -1335,7 +1350,7 @@ def _insert(root: Path, plan: Any, msg: Callable[[lb_board.Plan], str]) -> dict[
+     """An add's press: `plan(stub)` — ledgerboard's `plan_add` on the board whose stub is `stub` in the host
+     agent's own tree, reset to origin's head — written there, committed under `msg(plan)` (the subject carries
+     the drawn id, TD-1881) and landed by its own PR as an edit is."""
+-    with _EDIT:
++    with tree_lock(root):
+         clock = _Clock()
+         if shutil.which("gh") is None:
+             raise unreachable("gh is not installed")
+@@ -1445,7 +1460,7 @@ def lift_on_press(
+     bids = [b for b in dict.fromkeys(bids) if b != tid]
+     if shutil.which("gh") is None:
+         raise unreachable("gh is not installed")
+-    with _EDIT:
++    with tree_lock(root):
+         clock = _Clock()
+         return _twice(lambda: _lift_on_press(root, tid, answer, dict(held or {}), entry_holder, clock, bids))
+ 
+@@ -1609,7 +1624,7 @@ def ask_on_entry(
+     decision on the entry, a sweep that would file other than one item, and the writer refusing the text raise
+     `QuestionRefused`; every other refusal is a plain `Refused` (§4.9c *A refused landing is said once*)."""
+     root = Path(root)
+-    with _EDIT:
++    with tree_lock(root):
+         clock = _Clock()
+         if shutil.which("gh") is None:
+             raise unreachable("gh is not installed")
+@@ -1758,7 +1773,7 @@ def archive_entry(root: str | Path, tid: str, why: str) -> dict[str, Any]:
+     as it stands, landed as one pull request of the host agent's own. Returns the landing's `{commit, message, pr}`, or
+     `{"gone": True}` for an entry already archived or missing, so a second call after a crash writes nothing."""
+     root = Path(root)
+-    with _EDIT:
++    with tree_lock(root):
+         clock = _Clock()
+         if shutil.which("gh") is None:
+             raise unreachable("gh is not installed")
+@@ -1814,7 +1829,7 @@ def clear_question(root: str | Path, tid: str, person: str, nonce: str, why: str
+     `closed`, or `{"nothing": True}` where there is nothing of that question to clear (already cleared, answered, or
+     the entry gone)."""
+     root = Path(root)
+-    with _EDIT:
++    with tree_lock(root):
+         clock = _Clock()
+         if shutil.which("gh") is None:
+             raise unreachable("gh is not installed")
+@@ -1882,7 +1897,7 @@ def note_unapplied(root: str | Path, tid: str, label: str, mark: str) -> dict[st
+     landing's `{commit, message, pr}`, or `{"nothing": True}` where the Log already says so or the entry is archived
+     or missing, so a second call after a crash writes nothing."""
+     root = Path(root)
+-    with _EDIT:
++    with tree_lock(root):
+         clock = _Clock()
+         if shutil.which("gh") is None:
+             raise unreachable("gh is not installed")
+@@ -2068,7 +2083,7 @@ def land_rank(root: str | Path, rel: str, lines: dict[str, str | None], msg: str
+     the later is made once more on origin's new head. Returns `{commit, message, pr}`, or None when origin's
+     file already says every line; raises `Refused` with nothing changed on origin."""
+     root = Path(root)
+-    with _EDIT:
++    with tree_lock(root):
+         clock = _Clock()
+         return _twice(lambda: _land_rank(root, rel, lines, msg, clock))
+ 
+diff --git a/src/sessionorc/homesweep.py b/src/sessionorc/homesweep.py
+index 55a413ad6..aaf76a8dd 100644
+--- a/src/sessionorc/homesweep.py
++++ b/src/sessionorc/homesweep.py
+@@ -201,7 +201,8 @@ def _remove_tree(
+         else:
+             tally.keep(path, NOT_BOARD)
+         return
+-    if not board_mod._EDIT.acquire(blocking=False):
++    lock = board_mod.tree_lock_named(tree.parent.name)
++    if not lock.acquire(blocking=False):
+         tally.keep(path, BUSY)
+         return
+     try:
+@@ -230,7 +231,7 @@ def _remove_tree(
+             os.rmdir(tree.parent)  # only if empty
+         tally.gone(path)
+     finally:
+-        board_mod._EDIT.release()
++        lock.release()
+ 
+ 
+ def _sweep_boards(
+diff --git a/tests/test_board_tree_lock.py b/tests/test_board_tree_lock.py
+new file mode 100644
+index 000000000..db30d90db
+--- /dev/null
++++ b/tests/test_board_tree_lock.py
+@@ -0,0 +1,82 @@
++"""One lock a tree (design §4.4 *A press is an operation*, TD-3194): a board's, a ledger's and the rank's writes take
++the lock of the tree they write, so one repo's write never waits on another's, and two on one tree never interleave."""
++
++from __future__ import annotations
++
++import threading
++import time
++
++import pytest
++
++from sessionorc import board
++
++HOLD = 2.0  # seconds a held write keeps its tree
++
++
++def _held(monkeypatch) -> tuple[threading.Event, threading.Event, list[str]]:
++    """Every write-back's work (`_write_back`) records its repo and blocks on `go` when the repo is `slow`;
++    every rank flush's (`_land_rank`) records and returns at once."""
++    entered, go, log = threading.Event(), threading.Event(), []
++
++    def write(root, *_a, **_k):
++        log.append(f"in {root.name}")
++        if root.name == "slow":
++            entered.set()
++            go.wait(HOLD)
++        log.append(f"out {root.name}")
++        return {"commit": root.name}
++
++    def rank(root, *_a, **_k):
++        log.append(f"in rank {root.name}")
++        log.append(f"out rank {root.name}")
++        return {"commit": root.name}
++
++    monkeypatch.setattr(board, "_write_back", write)
++    monkeypatch.setattr(board, "_land_rank", rank)
++    return entered, go, log
++
++
++def _press(root: str, out: list) -> threading.Thread:
++    t = threading.Thread(target=lambda: out.append(board.write_back(root, None, "x", "done")), daemon=True)
++    t.start()
++    return t
++
++
++@pytest.mark.unit
++def test_a_write_on_another_repo_s_board_lands_while_one_tree_s_write_is_held(tmp_path, monkeypatch):
++    entered, go, log = _held(monkeypatch)
++    out: list = []
++    slow = _press(str(tmp_path / "slow"), out)
++    assert entered.wait(HOLD)
++    t0 = time.monotonic()
++    assert board.write_back(str(tmp_path / "quick"), None, "x", "done") == {"commit": "quick"}
++    assert board.land_rank(str(tmp_path / "other"), "docs/queue.md", {}, "m") == {"commit": "other"}
++    assert time.monotonic() - t0 < HOLD / 2  # neither waited on the held tree
++    assert log[-4:] == ["in quick", "out quick", "in rank other", "out rank other"] and "out slow" not in log
++    go.set()
++    slow.join(HOLD)
++    assert out == [{"commit": "slow"}]
++
++
++@pytest.mark.unit
++def test_two_writes_on_one_tree_run_one_after_the_other(tmp_path, monkeypatch):
++    entered, go, log = _held(monkeypatch)
++    out: list = []
++    first = _press(str(tmp_path / "slow"), out)
++    assert entered.wait(HOLD)
++    rank = threading.Thread(
++        target=lambda: out.append(board.land_rank(str(tmp_path / "slow"), "docs/queue.md", {}, "m")), daemon=True
++    )
++    rank.start()
++    rank.join(0.3)
++    assert rank.is_alive() and "in rank slow" not in log  # waits on the tree's lock
++    go.set()
++    first.join(HOLD)
++    rank.join(HOLD)
++    assert log == ["in slow", "out slow", "in rank slow", "out rank slow"]
++
++
++@pytest.mark.unit
++def test_a_tree_s_lock_is_one_lock_by_its_repo_name(tmp_path):
++    assert board.tree_lock(tmp_path / "a" / "r") is board.tree_lock(tmp_path / "b" / "r") is board.tree_lock_named("r")
++    assert board.tree_lock(tmp_path / "r") is not board.tree_lock(tmp_path / "s")
+diff --git a/tests/test_home_sweep.py b/tests/test_home_sweep.py
+index e9704217d..8b41232f6 100644
+--- a/tests/test_home_sweep.py
++++ b/tests/test_home_sweep.py
+@@ -262,11 +262,20 @@ def test_a_home_with_no_registered_repo_removes_no_board_tree(tmp_path):
+ @pytest.mark.unit
+ def test_a_board_tree_mid_press_is_kept_busy(tmp_path):
+     home, _repo, tree = board_tree(tmp_path)
+-    with board_mod._EDIT:
++    with board_mod.tree_lock_named(tree.parent.name):
+         t = boards(home, ["other"])
+     assert tree.exists() and (str(tree), homesweep.BUSY) in t.kept
+ 
+ 
++@pytest.mark.unit
++def test_a_press_on_another_repo_s_tree_keeps_no_board_tree_busy(tmp_path):
++    """§4.4 *One lock a tree* (TD-3194): the sweep skips only the tree whose lock is held."""
++    home, _repo, tree = board_tree(tmp_path)
++    with board_mod.tree_lock_named("other"):
++        t = boards(home, ["other"])
++    assert not tree.exists() and str(tree) in t.gone_paths
++
++
+ @pytest.mark.unit
+ def test_a_repo_registered_since_the_weigh_keeps_its_board_tree(tmp_path):
+     home, _repo, tree = board_tree(tmp_path)
+@@ -326,7 +335,7 @@ def test_a_young_board_tree_stays_and_keeps_no_reason(tmp_path):
+ @pytest.mark.unit
+ def test_a_dry_run_counts_a_board_tree_and_removes_nothing_even_mid_press(tmp_path):
+     home, _repo, tree = board_tree(tmp_path)
+-    with board_mod._EDIT:
++    with board_mod.tree_lock_named(tree.parent.name):
+         t = boards(home, ["other"], dry=True)
+     assert tree.exists() and str(tree) in t.gone_paths
+ 
