@@ -2,22 +2,29 @@
  "id": "TD-4135",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4135",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4135",
  "pr": 7408,
- "entered_at": "2026-12-30T20:31:32Z",
+ "entered_at": "2026-12-30T20:43:30Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9937f42151c92ef3196d03ccaf56d1c279a8491d",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T20:31:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9937f42151c92ef3196d03ccaf56d1c279a8491d. Two findings, one blocking. 1. build-changing: case 08 names its pull request by the wrong number. The design (\u00a74.9b) says a case's number is its place in the set, and the runner gives it so (scripts/judge_review.py, ordinal), so the session is told it reads #8. But tests/judgment/reviewer/08-home-claims/change.patch writes the real number as #9 in six added lines: 132, 133 (history, \"review of #9\"), 142, 185, 250 (ledger notes) and 279 (\"Resolved: 2026-12-28 (PR #9)\"). Every other case that names itself uses its own place. A reviewing model can rightly report that the entry is archived under another pull request, a fault this set put there and does not list. It should be mended before the merge, since TD-4136 runs on the merged set and says a case found at fault is mended only after its decision. Fix: #9 to #8 on those six lines, not in the test code's `pr:fx#9` (lines 2056-2061). A shape test that a `Resolved: ... (PR #n)` line added for the case's own entry names the case's place would have caught it. 2. minor: tests/judgment/README.md says \"a case shows its model only its place in the set\". That is untrue of 04 and 06, whose pinned trees hold the real number in the entry the session is told to read: docs/ledger/TD-2886.md:21 (\"gh pr checkout 5438\") and docs/ledger/TD-3604.md:28 (a link to #7049, under a summary of four earlier reviews). The case files are clean and the fence blocks the forge, so no answer leaks. Say so in the README. Checked and sound: the counts, the balance and the opened dates. Each escaped, planted and clean patch is its merged pull request, on the merge's parent, but for ledger, history, board and number edits and, in the planted ones, the one fault (09 also has a number changed in a test's docstring). Each caught patch is the head its blocking review read, on its merge base, but for numbers. Each caught defect is that review's blocking finding; each escaped one has a later entry (TD-3161, TD-4666, TD-4423, TD-3368, TD-4497, TD-3621, TD-4419). The ranges of cases 04-21 point at the code they describe. No ledger entry on main lays a fault to a clean case's pull request, and nearly all their added lines still stand. Run here: tests/test_judge_review.py (100 passed), and the test files each planted pull request changed, with its fault in (91, 47, 147, 89 and 132 passed). The full suite was not run by this review; the precheck is green on this head.",
+   "by": "ao-shiftlead-review-td-4135",
+   "to": "build",
+   "head": "9937f42151c92ef3196d03ccaf56d1c279a8491d",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4135",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T20:32:22Z",
+    "ended": "2026-12-30T20:43:30Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1385131,
+      "cache_write": 191995,
+      "input": 24,
+      "output": 13845,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.09
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T20:43:30Z"
   }
  ],
  "intent": null,
