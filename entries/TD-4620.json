@@ -2,22 +2,29 @@
  "id": "TD-4620",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4620",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4620",
  "pr": 7336,
- "entered_at": "2026-12-30T01:57:33Z",
+ "entered_at": "2026-12-30T02:01:47Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "9e0899b2fb012a432ad36ceb0639a77d2876031c",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T01:57:33Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9e0899b2f. Fix 1 and 2; the rest are minor. 1. build-changing: docs/design/4.9c-flows.md \u00a74.9c \"The records are read once\" still says each caller's copy is parsed from the held text. This design gives `seen`/`seen_jobs` callers one kept parsed record and no copy (\u00a74.4 \"A stage pass uses again what has not moved\"). Only \u00a74.4's TD-4482 paragraph was updated. Say it in \u00a74.9c too. 2. build-changing: \u00a74.4 and TD-4631 key the kept ledger by the commit origin/<default> names \"looked up once at the pass's start\". `stage_tick.run` calls `_merging_read` before `ledger_read`, and that fetches the default branch after a merge \"so the ledger is read with that merge in it, never as an entry its merge left open\" (`stage_fetch.with_merging`). A lookup at the top of the pass reads the ledger from before the merge. Say the commit is named after that fetch, and give TD-4631 a test for it. 3. minor: TD-4631 makes the index \"once in RepoFacts and once for the jobs' pass\". `stage_tick._taken` also runs every pass, outside both, and calls `entry_work` over all rows for every entry with no open record (rule 13's `entry_prs` calls in stage_job_tick are another path). Name them, or say they stay as walks. 4. minor: the primer docs/briefs/techlead-context.md names the Queue's reader as the home's child process and is not updated for the ledgers' reader (repo rule: an architecture change updates it in the same pull request). 5. minor: \u00a74.4 puts the kept ledger at some 25 MB. A kept `LedgerRead.file` is `git_io`'s closure, whose cache holds every entry file's text besides the joined `text` and `archive`: about twice that (docs/ledger is 12.1 M characters, about 24 MB as Python strings, held in both), unless the kept read drops the cache. 6. minor: \u00a74.4's `ops` bands, 91 + 139 + 108 = 338 builds, exceed the 312 the paragraph is over. Say which set they are of. 7. minor: TD-4620 \"Not worth keeping if ... stage still has 10% of an hour\". The trial saves 4.24 s a minute, 7.1 points of an hour, from a live share of 17.9%, leaving 10.8% unless the live share scales down with the copy's. The design does not say what the rest of the 17.9% is (this repo's 5.55 s a minute is 9.3%). 8. minor: the new TD-3218 Log line says TD-4620 \"archives at a merge\"; TD-4620's Done when says it archives with the last of its builds. 9. minor: the synopsis leaves out a choice the person would weigh: when the ledger reader cannot start or fails, there is no fallback into the home, so the last reading stands with its error. Not re-run: the design's timing figures.",
+   "by": "ao-shiftlead-first-read-td-4620",
+   "to": "design",
+   "head": "9e0899b2fb012a432ad36ceb0639a77d2876031c",
+   "findings": {
+    "all": 9,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4620",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T01:59:02Z",
+    "ended": "2026-12-30T02:01:47Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1037216,
+      "cache_write": 178235,
+      "input": 20,
+      "output": 11850,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9352
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T02:01:47Z"
   }
  ],
  "intent": null,
