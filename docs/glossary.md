@@ -330,7 +330,7 @@ not mix:
   origin (design §4.4c, TD-2033; each home's file and a team belonging to one home are built, TD-3956, and two
   writers on one branch, TD-3957, and one home doing the shared work, TD-3958; what live sessions hold is told across
   homes, TD-3959; one home promotes a live copy that is one for all, TD-3971; an entry waiting on a press is freed by the
-  home the press was made on, TD-4141; the rest designed, not built).
+  home the press was made on, TD-4141; the homes on the Repo page, the take-over and a second home's Start, TD-3960).
 - **shared work** — what a repo needs done once whatever its teams: board answers, pull requests nobody holds, the
   sweeper (until TD-4413, from which each home fills its own, design §4.4d *The chores, one by one*), sync merges, the
   daily gate sweep (but for waits another home's own log answers), a rank place for an entry that has none, untagged
