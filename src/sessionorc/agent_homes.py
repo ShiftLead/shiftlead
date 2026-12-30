@@ -99,7 +99,7 @@ class HomesMixin:
         """One call on the homes' files of the repo at `root` (`shiftlead.homes.call`), in a thread, in its turn.
         `in_turn` gives the arguments read from this home's own state, once the turn is taken: a call that waited behind
         a **Delete** reads them as the Delete left them."""
-        me = await self._homes_me(root, login=op not in ("shared", "promoter"))
+        me = await self._homes_me(root, login=op not in ("shared", "promoter", "read"))
         async with self._homes_lock(PurePath(root).name):
             if in_turn is not None:
                 kw.update(await in_turn())
@@ -457,6 +457,19 @@ class HomesMixin:
     def _homes_predicate(self, repo: str) -> tuple[Any, str]:
         """`(branch, home id)` as the last homes' step read them for `repo`; `(None, "")` before one has."""
         return self.__dict__.get("_homes_read", {}).get(repo) or (None, "")
+
+    async def _homes_look(self, root: str) -> bool:
+        """The other homes' reading of `root` taken anew from a tip asked of origin now, and kept where the last step's
+        is: what a merge asks before it is made (§4.4c *A claim no team made*). False where it could not be read, and
+        the reading kept is left."""
+        repo = PurePath(root).name
+        try:
+            got = await self._homes(root, "read", repo=repo, ask=True)
+        except Exception:  # noqa: BLE001 — a branch not read is no leave to merge; said and tried again
+            log.warning("what the other machines hold on %s could not be read", root, exc_info=True)
+            return False
+        self.__dict__.setdefault("_homes_read", {})[repo] = (got["branch"], self._homes_id())
+        return True
 
     async def _homes_start(self, team: str, repo: str, *, person: bool = False) -> None:
         """A Start's part of the homes' files (§4.4c *A team belongs to one home*), before the started mark is set:

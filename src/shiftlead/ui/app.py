@@ -5889,23 +5889,24 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             None,
         )
         ref = str(entry["id"]) if entry is not None else ref  # the ledger's own spelling: a card's is `TD-009`
+        queued: dict[str, Any] = {}  # the `queue` reading, which the prompt's card block is cut from too
         cards: list[dict[str, Any]] = []
         completed: list[dict[str, Any]] = []  # their ids and `types`: a kept card's item's road (TD-1618)
         origins: dict[str, str] = {}
         pr_refs: dict[str, str] = {}  # the entry each PR names, for a PR-only item (TD-1468)
         holds: list[Any] = []  # the live claims, for a stopped holder's row (TD-1468): the index the page drew
         with contextlib.suppress(HTTPException):  # an older home serves no `queue`: the prompt names the entry
-            got = (await call("queue", omit=["completed.entries", "completed.titles"])) or {}
-            cards = [c for c in got.get("cards") or [] if isinstance(c, dict)]
-            completed = [c for c in got.get("completed") or [] if isinstance(c, dict)]
-            origins = got.get("origins") or {}
-            pr_refs = got.get("pr_refs") or {}
-            holds = got.get("holds") or []
-        records = await call("list")
+            queued = (await call("queue", omit=["completed.entries", "completed.titles"])) or {}
+            cards = [c for c in queued.get("cards") or [] if isinstance(c, dict)]
+            completed = [c for c in queued.get("completed") or [] if isinstance(c, dict)]
+            origins = queued.get("origins") or {}
+            pr_refs = queued.get("pr_refs") or {}
+            holds = queued.get("holds") or []
         reading = {"cards": cards, "completed": completed, "origins": origins, "pr_refs": pr_refs, "holds": holds}
         kept = None  # a kept card's press (§4.5 screen 12 *Three verbs: An item on a kept card*, TD-1618)
         steps: list[str] = []  # the grouped steps' surviving lines, in order (TD-3497)
         if "items" in body:
+            records = await call("list")
             listed = [e for e in (facts.get("ledger") or {}).get("entries") or () if isinstance(e, dict)]
             ref, type_, steps, ids = await steps_start(h, records, reading, pairs, repo, listed)
             # one card of every listed entry, so the person's own session on any of them is opened, never a second
@@ -5919,6 +5920,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if steps:
             pass
         elif kept is not None:
+            records = await call("list")
             ref, type_, waits = await kept_start(h, records, reading, kept, card_id, item, repo, ref)
             card, entry = kept, {"id": ref, "type": type_}
         elif card_id:  # a Queue card: the entry is the card's `start` now, not *for you*
@@ -5954,6 +5956,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     return {"ok": True, "focus": met["own"]}
                 held_by = dict(met["other"])
             mine, rest = card_entries(card) if card is not None and kept is None else ([qid(repo, ref)], [])
+            mail: dict[str, Any] | None = None  # what is attached to the card, for its ids and its block
             walk = False  # the header's press on a card where two or more items count (TD-1340)
             if steps:  # the lines, in their order (TD-3497)
                 mine, rest = steps, []
@@ -5962,14 +5965,19 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             elif card is not None:  # every Decide and Do item, by its id (§4.5 screen 12 *Started from an item*)
                 with contextlib.suppress(Exception):  # unread, *waits on me* is the card's ledger entries
                     index = card_index(reading)
+                    # the kept rows as they stand: a wait for another press's counts would take this one past its
+                    # second (TD-4619), and the rows a press took away are held out of them whatever their counts
+                    _ROWS_AT.set(None)
                     # with the card, so an *answered — waiting on <asker>* item counts as the page drew it (TD-1843)
-                    got = (await card_mail(h, records, index, None, [card]))[1]
-                    wants = card_wants((got.get("cards") or {}).get(str(card.get("id"))), "", False)
-                    mine = waits_on_me(mine, wants)
-                    # counted afresh at the press, whatever the page drew: with two or more the walk sentence, and
-                    # *waits on me* leaves out an entry *answered — waiting on <asker>*, which waits on its asker
-                    if card_id and not item and items_n(wants) >= 2:
-                        walk, mine = True, walk_mine(mine, wants)
+                    read = (await card_mail(h, records, index, None, [card], raw=True))[1]
+                    if not read.get("loading"):  # no rows built yet is unread too: never a card with no item
+                        mail = read
+                        wants = card_wants((mail.get("cards") or {}).get(str(card.get("id"))), "", False)
+                        mine = waits_on_me(mine, wants)
+                        # counted afresh at the press, whatever the page drew: with two or more the walk sentence, and
+                        # *waits on me* leaves out an entry *answered — waiting on <asker>*, which waits on its asker
+                        if card_id and not item and items_n(wants) >= 2:
+                            walk, mine = True, walk_mine(mine, wants)
                 if item and not ITEM_REF.fullmatch(item) and item not in mine:  # the item pressed, read or not
                     mine.append(item)
             name = ref.lower()  # cadence's work-branch shape: the tick derives the claim from it (§4.8)
@@ -6090,15 +6098,19 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 review = got["review"]
             # the `project` badge, as New session's (§4.9, TD-1043): the badge alone, not the Project block
             project, _block = await asyncio.to_thread(teams.reach_block, org, root, host_name())
-            # the card as `ao card` prints it under a pane, read last and never on a kept card (§4.5 screen 12,
-            # TD-1903): what the card read answers but a card, or a failed read, leaves it out and never refuses the
-            # press — `sent`, never `prompt`, which `form()` reads when the create is refused below
+            # the card as `ao card` prints it under a pane, never on a kept card (§4.5 screen 12, TD-1903), cut from
+            # the readings this press already made: a second `queue`, `list` and `card_mail` for it took the press
+            # past its second (TD-4619). No card cut, or a mail read that failed or found no rows built yet, leaves
+            # it out and never refuses the press — `sent`, never `prompt`, which `form()` reads when the create is
+            # refused below
             card_ref = str(card.get("id") or "") if card is not None and kept is None else ""
             sent = prompt
             with contextlib.suppress(Exception):
-                got = json.loads(json.dumps(await h.card(card_ref, words=False), default=str)) if card_ref else None
-                if isinstance(got, dict) and isinstance(got.get("card"), dict):
-                    block = cardtext.card_block(got, card_ref)
+                cut = None
+                if card_ref and mail is not None:
+                    cut = card_view(queued, mail, card_ref, datetime.now(UTC), records, words=False)
+                if isinstance(cut, dict) and isinstance(cut.get("card"), dict):
+                    block = cardtext.card_block(json.loads(json.dumps(cut, default=str)), card_ref)
                     sent = repoconfig.work_text(ref, repo, ledger, why_key, card=block, **work)
             try:
                 s = await call(
@@ -6881,6 +6893,8 @@ async def card_mail(
     with timing.step("render"):  # each attached row drawn by the Inbox's own renderer
         row = (lambda e, sec: drawn(e, sec, choices)) if drawn else (lambda e, sec: "")
         mail = attach_cards(sections, later, fleet, cards, row, raw=raw, starts=starts)
+    if mine is not None and mine.get("loading"):  # `_rows_loading()`'s: no row, which is not *no item* (TD-4619)
+        mail["loading"] = True
     return sections, mail
 
 

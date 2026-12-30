@@ -160,10 +160,11 @@ class LiftsMixin:
             await self._lift_land(root, pr, command, unread, str(pr.get("number")) == counted)
 
     async def _lift_hands(self, root: str, pr: dict[str, Any]) -> bool | None:
-        """Whether a session or a reader has this PR (§4.4 *In nobody's hands*): a live record holds it, an open job
-        record names it, or it carries a `cadence-review:` comment, read from the forge. None: no reading."""
+        """Whether a session or a reader has this PR (§4.4 *In nobody's hands*): a live record holds it, this home's
+        or another's (read now), an open job record names it, or it carries a `cadence-review:` comment, read from the
+        forge. None: no reading."""
         jobs = await self._sync_jobs(root)
-        if jobs is None:
+        if jobs is None or not await self._homes_look(root):  # type: ignore[attr-defined]
             return None
         if self._sync_held_by(root, pr, jobs):
             return True
