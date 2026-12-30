@@ -2,20 +2,20 @@
  "id": "TD-4610",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4610",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4610",
  "pr": 7335,
- "entered_at": "2026-12-30T05:55:10Z",
+ "entered_at": "2026-12-30T05:58:46Z",
  "counts": {
   "design:work-pushed": 5,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 11,
- "offers": 1,
+ "moves": 12,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e18b77c4b23651d2246172cf0b2592b1a4452c13",
+   "head": "f00acd30426b27089524a5f209b5fed975e9931b",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -562,6 +562,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T05:55:10Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at f00acd30: ready, three minor findings for TD-4628 to carry. 1. minor: design \u00a74.9c act 5 and TD-4628 step 4 keep a refusal past its hour and take off the hour filter, but name only a full stage. A stopped team, or an entry blocked or on another login's pull request, gives no act (stage_acts.choose), so nothing drops it and the card says 'start refused' until a restart or another act; \u00a74.5a's row speaks only of the hour and a full stage. 2. minor: a go held by the gate is a refused act with other words, so note_refusals starts a new spell; where the team is not skipped as failed (a write failed after the pass's try landed, another team's) a dismissed note comes again, against 'told to the person once'. TD-4628's test covers only a go held for room. 3. minor: TD-4610's Why still says that with a second home listed nothing is started, which the history says holds for a first offer alone.",
+   "by": "ao-shiftlead-first-read-td-4610",
+   "to": "second-read",
+   "head": "f00acd30426b27089524a5f209b5fed975e9931b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4610",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T05:55:26Z",
+    "ended": "2026-12-30T05:58:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1020033,
+      "cache_write": 131456,
+      "input": 22,
+      "output": 18199,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8098
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 96,
+      "output": 76147,
+      "cache_read": 5045212,
+      "cache_write": 567699,
+      "turns": 48,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.537
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T05:58:46Z"
   }
  ],
  "intent": null,
