@@ -2,18 +2,19 @@
  "id": "TD-4713",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4713",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4713",
  "pr": 7422,
- "entered_at": "2026-12-30T23:14:47Z",
+ "entered_at": "2026-12-30T23:18:39Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T23:14:47Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready. Read at c63bcce3. The design holds against the code: ledgerboard's archive rewires this ledger's waiters to the successor and writes no live gate while the successor is open or in another repo (plan_archive, _gate_live); a blocker Superseded by a chain that ends open keeps the block, across repos too (design 4.4 Pickable is derived); a hand-written event gate passes once the merge is live, as the archive's own does; stage_end._check_pushed takes any archived file today, so the new check is an addition; the four entries whose sections change (TD-3987, TD-4032, TD-4037, TD-4038) are all unbuilt and noted; history, review record, synopsis (31 lines, in shape) and the Worth keeping answers are in order. Two findings of mine, both minor, beside the first read's five, which still stand at this head and should be carried into TD-4714. 1. minor: the section adds work to the build stage (file the rest, archive, read each waiter, write a gate) and to every review stage (read both entries and each waiter), and does not write the four answers of A design that gives work to a model (where it runs, what it needs of the tool, on a smaller model, with no login). The passage on a finished pull request that waits writes them in one paragraph. Nothing here needs one tool alone and no model is called directly, so it does not block. 2. minor: the first point says the new entry's Blocked by is what it waits for, another entry among them. ledgerboard's archive_plan refuses a successor that waits, through its own blockers, on an entry that was Blocked by the old one (they would block on each other), and one that is itself such a waiter. So a rest that waits for a check or a follow-up of the first part, named by id, cannot be archived this way, and the session is told nothing of that refusal. Say to gate such a rest on the event, or to take the old id off that waiter before the archive.",
+   "by": "ao-shiftlead-second-read-td-4713",
+   "to": "fact-check",
+   "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4713",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T23:15:23Z",
+    "ended": "2026-12-30T23:18:39Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1287920,
+      "cache_write": 109627,
+      "input": 28,
+      "output": 12558,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5142
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T23:18:39Z"
   }
  ],
  "intent": null,
