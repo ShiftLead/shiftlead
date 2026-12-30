@@ -2,17 +2,17 @@
  "id": "TD-3640",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3640",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3640",
  "pr": 7392,
- "entered_at": "2026-12-30T19:00:51Z",
+ "entered_at": "2026-12-30T19:07:29Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "d661337a399a4920d2cb66cfaa13eea876dace33",
+   "head": "4aaedc9e8b17a453f74d16ac1c4d1f1df03c8b3d",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T19:00:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4aaedc9e8b. One finding blocks, two are minor. The six findings of the last review are fixed. tests/test_personal.py and seven neighbouring test files pass here, and the four screenshots match their lines. 1. build-changing: an attached file that git ignores is lost while the part reads \"Filed in Personal\". `_land` (src/sessionorc/personal.py) stages with `git add -A -- docs/ledger`, which skips an ignored file without a word. Shown through the agent, on a repo I have whose `.gitignore` holds `*.png`: approving a part with shot.png answers `filed`, `sent: true`; TD-001.md at origin links `files/TD-001/shot.png`, and origin holds no such file. The person's own global ignore file (`core.excludesFile`) does the same to a repo made by Make one for me. The only copy left is in the note's draft folder, which goes with the note, so the picture is gone and nothing said so. The Done when asks for \"a link to the file committed beside the entry\". Wanted: the part's files staged whatever the ignore rules say (`git add -f` on them), and a test with an ignored name. 2. minor: Use a repo I have accepts a ledger that the writer then always refuses. `ensure_ledger` says \"one that cannot be read refuses here, not at the first entry\", but it does not check `v2`: a repo with a one-file `docs/technical_debt.md` is set, and every approve then fails with \"is one file: it takes a directory\", tried by the clock for ever. A repo whose `.shiftlead.yml` names a missing `ledger:` is also accepted: the ledger is started at docs/ledger while `_open` reads the named path. And where the ledger cannot be read, ledgerboard's `Refused` is not turned into `personal.Refused`, so the card says \"Unusable: /\u2026/boards/mine/tree/docs/ledger: not read \u2026\". Refuse all three when the repo is set, in plain words. 3. minor, from reading the code, not run: a part that the person changed can be filed with no approval. `_personal_pass` files any `ready` part of a note that named Personal and has no `take`. When Fix it with words on a *Not filed yet* part of such a note is read again as two things, `_sorter_put` keeps `take` on the first alone, so the first waits for Approve and the second is filed at the next tick. Design \u00a74.9f says of Fix it with words that the part \"returns to the section to be approved\".",
+   "by": "ao-shiftlead-review-td-3640",
+   "to": "build",
+   "head": "4aaedc9e8b17a453f74d16ac1c4d1f1df03c8b3d",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3640",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T19:02:26Z",
+    "ended": "2026-12-30T19:07:29Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 447105,
+      "cache_write": 123852,
+      "input": 12,
+      "output": 10974,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2998
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 13797,
+      "cache_read": 974929,
+      "cache_write": 153027,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6952
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T19:07:29Z"
   }
  ],
  "intent": null,
