@@ -2,20 +2,20 @@
  "id": "TD-4626",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4626",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4626",
  "pr": 7341,
- "entered_at": "2026-12-30T06:13:25Z",
+ "entered_at": "2026-12-30T06:16:45Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "c7d88ed0a9ef62febac6522467a9bddf10ed5bf8",
+   "head": "8768e430dce2b29827556c86a535f7309e8ff6ab",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -402,6 +402,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T06:13:25Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 8768e430d. Ready: 6 minor findings, none blocking; the design's named members (start_context on each adapter, adapters.find and takes_start_context, _start_context_of, the press words, the first-line match of sends) are as the code has them, and Worth keeping answers all three with a count that can be looked up. (1) \u00a74.5 'The short form' says 'with one it starts on that prompt', but that form draws no opening prompt, so TD-4636's with-prompt cases for the form cannot be posted once TD-3577 is built. (2) docs/synopses/TD-4626.md says 'Resuming a session does not repeat the list'; \u00a74.3 accepts that a resume sending a role's brief has it twice on Claude Code and Gemini CLI. (3) \u00a74.9's resume row says 'the conversation keeps what it has', but a conversation no record holds a block for (begun in the tool itself, or its record gone) has none and now gets none, where today a resume gives it; the design does not name that. (4) The synopsis's heading is not the entry's title: it drops 'on the list of repos'. (5) TD-4626's Done when still says the block is in what the session reads by its first prompt on a tool without a system prompt; the design accepts that words typed in Grok Build's terminal do not carry it, and the Done when was not narrowed. (6) A scheduled start writes no project-block line though its session is given the block when it starts, so Not worth keeping if's count of fewer than five leaves those starts out and nothing says so.",
+   "by": "ao-shiftlead-second-read-td-4626",
+   "to": "fact-check",
+   "head": "8768e430dce2b29827556c86a535f7309e8ff6ab",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4626",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T06:13:50Z",
+    "ended": "2026-12-30T06:16:45Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1562873,
+      "cache_write": 113091,
+      "input": 32,
+      "output": 11551,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5843
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 40,
+      "output": 18841,
+      "cache_read": 2166874,
+      "cache_write": 128096,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2369
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T06:16:45Z"
   }
  ],
  "intent": null,
