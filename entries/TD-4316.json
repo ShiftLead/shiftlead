@@ -3,10 +3,10 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
- "branch": "build-td-4316",
- "pr": 7216,
- "entered_at": "2026-12-28T03:23:04Z",
+ "holder": "ao-shiftlead-build-td-4316",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-30T02:50:07Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
@@ -16,57 +16,26 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "check-waits",
-   "reason": "TD-4314 went live at 19:10 local on 2026-12-27, so the day of live data the check needs does not exist yet; the first hour is noted on the entry and it waits until 2026-12-30",
-   "by": "ao-shiftlead-build-td-4316",
-   "to": "merge",
-   "head": "b598dbae7de2e2afd65a713b2b11ec6cb4261a24",
-   "run": {
-    "session": "ao-shiftlead-build-td-4316",
-    "team": "ao-grind",
-    "flow": "design-wise",
-    "model": "claude-sonnet-5-6",
-    "tool": "claude-code",
-    "tool_version": "2.1.358 (Claude Code)",
-    "login": "claude-code:default",
-    "login_moves": [],
-    "started": "2026-12-28T03:23:02Z",
-    "ended": "2026-12-28T03:43:03Z",
-    "models": {
-     "claude-sonnet-5-6": {
-      "cache_read": 2664405,
-      "cache_write": 201426,
-      "input": 76,
-      "output": 22090,
-      "turns": 35,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.2932
-      }
-     }
-    },
-    "spent_before": {},
-    "asks": 0,
-    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
-   },
-   "at": "2026-12-28T03:43:03Z"
-  }
- ],
+ "history": [],
  "intent": null,
- "closed_at": "2026-12-28T03:45:44Z",
+ "closed_at": null,
  "sent_back": 0,
  "live_check": true,
  "design_first": false,
  "spent_before": {
-  "ao-shiftlead-build-td-4316": {}
+  "ao-shiftlead-build-td-4316": {
+   "claude-sonnet-5-6": {
+    "input": 82,
+    "output": 22757,
+    "cache_read": 2905978,
+    "cache_write": 202588,
+    "turns": 37,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 1.3287
+    }
+   }
+  }
  },
- "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
- "last_step": null,
- "check_waits": 7216,
- "merging": null,
- "clearing": null,
- "carried": null
+ "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
 }
