@@ -2,17 +2,17 @@
  "id": "TD-4600",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4600",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4600",
  "pr": 7331,
- "entered_at": "2026-12-30T03:29:38Z",
+ "entered_at": "2026-12-30T03:32:55Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "edaf4f29850035a34fd5a58a99189a0b14b02118",
+   "head": "9d1dadf29965b9341aace5a1bebe0ab824ff6d2e",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T03:29:38Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9d1dadf29965b9341aace5a1bebe0ab824ff6d2e. 4 findings, 2 to fix before it ships. 1. build-changing: `entry_gone` fires for an entry that was never on main, with false words. New targets come from the home's repo reading, which holds the checkout's own uncommitted, untracked and unpushed entries (`ledger.compare`: \"every other file is the checkout's\"; `new_targets` over `repo.entries`; `pickable_on` asks nothing about main). The pass reads the ledger at `origin/<default>` (`stage_tick.run`, `ledger_read(root, ..., ref)`), so `entry_on` finds neither file and `reading_on` answers None, silent today. As designed (\u00a74.9d table, TD-4622 \"no ledger and not renumbered\"), a settled entry not yet merged sends a note saying \"its work is under way, and main's ledger no longer holds it ... put its entry back on main, archived if it is done\". None of that is true of it. Say what a new entry with no record and absent from main gets (no code, or words of its own), and add it to TD-4622's Done when. 2. build-changing (false statement): docs/synopses/TD-4600.md says \"A team whose entries all stand still has the red alert (TD-4503)\". The design says the opposite for `entry_gone`, `entry_text` and `entry_pr`: they never fail the team, even where no entry of it was read (\u00a74.9d, both passages; TD-4622 Done when: \"with it as the team's only entry the team does not fail\"). Such a team gets a note alone. A team whose entries are all refused gets no alert either. The person weighs note against alert on this sentence: narrow it to what the design says. 3. minor: \u00a74.9d \"An answered question is said on its own card too\" says rule 13 reads what the jobs' sweep last left, so an answer given since is in no reading and would get no word. That holds where the whole sweep raises or the records cannot be read. Where one seat's `seat_pass` raises, `stage_job_tick.run` still computes `board_waits` afterwards from the records and orders (the block after the seat loop), so the reading is fresh and says `next`. The override stands; narrow the reason given. 4. minor: TD-4600 *Worth keeping*, *Stores or adds*, says the record is written at a part's first three failed passes, when its reason changes and when it ends, \"and at no other pass\". `stood` is also written, at the pass ten minutes on where the part comes to stand (the passage's own `stage_parts` shape), and so is `stage_told`.",
+   "by": "ao-shiftlead-first-read-td-4600",
+   "to": "design",
+   "head": "9d1dadf29965b9341aace5a1bebe0ab824ff6d2e",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T03:30:01Z",
+    "ended": "2026-12-30T03:32:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2356872,
+      "cache_write": 160910,
+      "input": 36,
+      "output": 9081,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9702
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 78,
+      "output": 36895,
+      "cache_read": 5005983,
+      "cache_write": 334823,
+      "turns": 39,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.209
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T03:32:55Z"
   }
  ],
  "intent": null,
