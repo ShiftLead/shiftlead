@@ -2,22 +2,29 @@
  "id": "TD-3640",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3640",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3640",
  "pr": 7392,
- "entered_at": "2026-12-30T17:10:53Z",
+ "entered_at": "2026-12-30T17:15:58Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "d661337a399a4920d2cb66cfaa13eea876dace33",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T17:10:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at d661337a39. One finding blocks, five are minor. tests/test_personal.py passes here, and the four screenshots match their lines. 1. build-changing: the large-file step writes a stale copy of the whole note, outside the intake lock. `_personal_file` reads the note under the lock and releases it; `_personal_files` (src/sessionorc/agent_personal.py) then copies any file over 10 MB in a worker thread and calls `intake.write_note(note)` with that old copy. Anything written to the note's other parts during the copy is undone. Two throwaway tests, with the copy held open, show it on a note of two Personal parts whose first has a large file: - Drop it on part 2 answers `dropped`, then part 2 is `ready` again. - Approve on part 2 while its push lands and the answer is lost: part 2's `take` and `pushed` are wiped and it reads `ready`. Approved again, it is filed a second time: three entries at origin for two parts. The Done when asks for one, and design \u00a74.9f says a part is filed once. Wanted: `big` recorded under the intake lock on a freshly read note (as `_personal_mark` does for `pushed`), before the copy, and a test where another part of the note is pressed during the copy. 2. minor: Make one for me leaves its folder behind when a later step fails. With a `gh repo create` that fails (a name already taken, say), the second press on the same folder says it \"is there already: name a new folder, or use Use a repo I have\", and Use a repo I have says it \"has no origin ... or use Make one for me\". `rpc_personal_set`'s docstring says a refusal leaves nothing written. Take back what this press made, or carry on from it. 3. minor: `_personal_write` loads settings.yml, awaits the roster's writes in a thread, then saves the document it loaded, so another setting saved in between is lost. Do the roster first, then load and save with no await between. 4. minor: `_serviced_by` reads `teams` by hand, a second copy of `teamstore.switched_by_repo`, which already answers which teams a repo has. Use that. 5. minor: the PR body says the tests cover the Done when, and two cases have none: a push refused because origin moved five times running (the `TRIES` end of `_write`; the test's hook refusal is another path), and the card of an entry ledgerboard refused having Fix it filled (the `unfiled` branch of entries_review.py; only the stored `refused` flag is tested). 6. minor: \u00a74.9f now opens \"Built by TD-3640; its cards are designed, not built (TD-3641)\" and still says \"On every page it is called Personal\". That naming is in TD-3641's Fix and Done when and is not built here: mark that sentence designed, not built, TD-3641.",
+   "by": "ao-shiftlead-review-td-3640",
+   "to": "build",
+   "head": "d661337a399a4920d2cb66cfaa13eea876dace33",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3640",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T17:11:28Z",
+    "ended": "2026-12-30T17:15:58Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 640624,
+      "cache_write": 144830,
+      "input": 14,
+      "output": 11782,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5225
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T17:15:58Z"
   }
  ],
  "intent": null,
