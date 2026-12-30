@@ -3,20 +3,58 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-4322",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-4322",
+ "pr": 7389,
  "entered_at": "2026-12-30T15:28:24Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "No entry has been sent back to design from Build or Review since #7136 merged, so there is nothing to read yet; #7389 sets Blocked by: until 2027-01-13.",
+   "by": "ao-shiftlead-build-td-4322",
+   "to": "merge",
+   "head": "68d4c6c25697d288f0556cb25c5cffbb4bc2bdf4",
+   "run": {
+    "session": "ao-shiftlead-build-td-4322",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T15:28:23Z",
+    "ended": "2026-12-30T15:46:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3259869,
+      "cache_write": 235773,
+      "input": 90,
+      "output": 22440,
+      "turns": 42,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4937
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T15:46:51Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "sent_back": 0,
@@ -25,5 +63,12 @@
  "spent_before": {
   "ao-shiftlead-build-td-4322": {}
  },
- "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+ "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
+ "last_step": null,
+ "check_waits": 7389,
+ "merging": {
+  "head": "68d4c6c25697d288f0556cb25c5cffbb4bc2bdf4",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
