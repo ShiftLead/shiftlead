@@ -72,6 +72,9 @@ class Store:
     def jobs(self):
         return copy.deepcopy(self.records)
 
+    def seen_jobs(self):
+        return self.jobs()
+
     def put_job(self, record, why, **_kw):
         self.records[record["id"]] = copy.deepcopy(dict(record))
         self.writes.append(why)

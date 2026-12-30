@@ -50,7 +50,7 @@ def merging(store: StageStore) -> list[str]:
     """The keys of the open job records that wait on the home's merge, in key order."""
     return sorted(
         str(k)
-        for k, r in store.jobs().items()
+        for k, r in store.seen_jobs().items()
         if isinstance(r, Mapping) and not r.get("closed_at") and r.get("waits") == "merging"
     )
 

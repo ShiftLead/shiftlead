@@ -1138,3 +1138,57 @@ def test_a_missing_or_empty_record_reads_as_none_and_one_that_is_not_json_raises
             store.entry("TD-2")
         with pytest.raises(json.JSONDecodeError):
             store.entries()
+
+
+def test_a_record_a_caller_of_entries_or_entry_changes_is_unchanged_in_seen(repo):
+    """TD-4630: `seen` and `seen_jobs` keep one record for each text, and `entries`, `jobs` and `entry` go on
+    handing each caller a copy, so what a caller changes is its own."""
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-190", "build", "build", team="t"), "test")
+    store.put_job({**new_record("board-1a2b3c4d", "build", "build", team="t"), "seat": "board-answers"}, "test")
+    first, jobs = store.seen(), store.seen_jobs()
+    for own in (store.entry("TD-190"), store.entries()["TD-190"], store.jobs()["board-1a2b3c4d"]):
+        own["counts"]["build:failed"] = 3
+        own["history"].append({"by": "test"})
+    again = StageStore(repo)
+    assert again.seen()["TD-190"] is first["TD-190"], "one record for one text, shared by every store of the origin"
+    assert again.seen_jobs()["board-1a2b3c4d"] is jobs["board-1a2b3c4d"]
+    assert again.seen() == again.entries() and again.seen_jobs() == again.jobs()
+    assert first["TD-190"]["counts"] == {} and jobs["board-1a2b3c4d"]["history"] == []
+    mine = store.seen()
+    del mine["TD-190"]  # the mapping is the caller's own
+    assert "TD-190" in store.seen()
+
+
+def test_a_record_the_tip_dropped_is_dropped_from_what_is_kept(repo):
+    """TD-4630: the parsed record goes with its text."""
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-190", "build", "build"), "test")
+    store.put_entry(new_record("TD-191", "build", "build"), "test")
+    store.seen()
+    kept = store._shared.parsed
+    assert sorted(r["id"] for r in kept.values()) == ["TD-190", "TD-191"]
+    store.drop_entry("TD-191", "gone")
+    assert list(store.seen()) == ["TD-190"]
+    kept = store._shared.parsed
+    assert [r["id"] for r in kept.values()] == ["TD-190"] and set(kept) <= set(store._shared.blobs)
+
+
+@pytest.mark.parametrize("text", ["", "{not json", "[1, 2]\n"])
+def test_a_file_that_is_empty_or_no_json_reads_through_seen_as_through_entries(repo, text):
+    """TD-4630: the same answer, or the same failure, at each call."""
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.write({"entries/TD-190.json": text, "jobs/board-1a2b3c4d.json": text}, "test")
+
+    def read(call):
+        try:
+            return call()
+        except ValueError as e:
+            return type(e)
+
+    for _ in range(2):
+        assert read(store.seen) == read(store.entries)
+        assert read(store.seen_jobs) == read(store.jobs)
