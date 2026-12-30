@@ -5,18 +5,25 @@
  "object": "7313",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7313",
+ "stage": "build",
+ "holder": null,
  "branch": "td4604-tests-audit-findings",
  "pr": 7313,
- "entered_at": "2026-12-30T17:10:16Z",
+ "entered_at": "2026-12-30T17:19:21Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9f9dfc6617c1e8747daf3634f6ba44a7e2585554",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "9f9dfc6617c1e8747daf3634f6ba44a7e2585554",
    "at": "2026-12-30T17:10:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9f9dfc6617. 52 of the 58 findings are already held by open entries on main, and 3 of the other 6 are no longer true. Only 3 lines should be filed. 1. BLOCKING: 52 findings repeat lines #7380 filed (TD-4668 to TD-4678, all Open). docs/briefs/auditor.md: a finding an open entry already carries is not filed again. I mapped each line from ac85db978 to 822a8bf88 and looked it up in main's ledger. As filed, two builders would do the same work. The body's claim that repeats were matched and only the other 58 are here is therefore false. Repeats by entry in this PR: - TD-4604: all but friction.py:178 are in TD-4674 (same lines: agent_friction.py:34, 49-50, 62, 69-72, 96-97; friction.py:48, 53-56, 75-76, 232, 240-242). - TD-4605: agent_homes.py:154, 168, 171-172, 193-194, 201, 205-207, 356 (now 411), 367-369 (now 422-424) are in TD-4672; agent_stage.py:328 in TD-4669; statebranch.py:55 in TD-4676 and 199-200 in TD-4671. - TD-4606: queuereader.py:81, 160, 235, 296-298, 300-313, 317-323, 327 are in TD-4669; stall.py:151 (now 164) in TD-4668. - TD-4607: all 8. homes.py:604, 619 (now 312, 327) in TD-4670; 1353, 1356-1358, 1440-1441 (now 1425, 1428-1430, 1512-1513) in TD-4671; findings.py:131, 140 in TD-4674; flow_added.py:56-57 in TD-4678. - TD-4608: all 9, in TD-4675. - TD-4609: stage_audit_add.py:100, 162 and stage_audit_filing.py:410 are in TD-4677. - Lines added to open entries: TD-4515's agent_tick.py:6555 (now 6560) is in TD-4676; TD-4565's stage_job_merge.py:225 in TD-4677; TD-4567's stage_start.py:382 in TD-4678. 2. BLOCKING: TD-4605's agent_homes.py:291 and 294 (now 339 and 342 at the head) say no test runs them. Tests do: with a marker on each line, each ran twice in a run of the homes and reader test modules (195 passed). 3. BLOCKING: TD-4606's queuereader.py:285-290 says the lines run only in the reader's child process. At the head they are read_message, which ledgerreader.py:187 calls in the agent's own process, and tests/test_ledger_reader.py runs them there (seen in the pytest process). What holds and is new: friction.py:178 and stage_audit_add.py:122 (I removed each behaviour at the head; test_friction.py and the audit test modules that name it still pass, 259 passed) and tests/test_stall_calls.py:87 with 146 (wall-clock bounds under 0.05 s). To fix: keep those 3 lines, in the fewest entries (or added to open ones that can take them), drop the other 55 and the entries left empty, take back the additions to TD-4515, TD-4565 and TD-4567, and correct the title and body. The Whys and Location lines of what stays need narrowing to match.",
+   "by": "ao-shiftlead-review-job-pr-7313",
+   "to": "build",
+   "head": "9f9dfc6617c1e8747daf3634f6ba44a7e2585554",
+   "at": "2026-12-30T17:19:21Z"
   }
  ],
  "closed_at": null
