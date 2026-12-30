@@ -182,7 +182,8 @@ def _key(repo: str | None) -> str:
 def named_repos() -> dict[str, dict[str, list[str]]]:
     """`{name: {prefixes, ids}}` of each known repo with a name of its own: what the home tells a node, which reads no
     repo facts and reads its own sessions' branches (§4.4)."""
-    return {n: {"prefixes": list(p), "ids": list(_REPO_IDS.get(n, ()))} for n, p in _REPO_PREFIXES.items()}
+    # `list` first: a thread asks this while the loop may `learn`
+    return {n: {"prefixes": list(p), "ids": list(_REPO_IDS.get(n, ()))} for n, p in list(_REPO_PREFIXES.items())}
 
 
 def take_named(repos: Mapping[Any, Any]) -> None:
