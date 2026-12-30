@@ -585,3 +585,19 @@ async def test_no_hop_logs_a_byte_of_a_pane_or_a_key(pair):
     said = "".join((d / "stderr.log").read_text(errors="replace") for d in (pair.node.dir, pair.home.dir))
     assert "term open" in said and "term end" in said, said[-2000:]
     assert "MARKER" not in said and "SECRET" not in said
+
+
+async def test_a_person_false_nodes_session_opens(_homes_root, tmp_path, monkeypatch):
+    """§4.6 (TD-4447): a `person: false` node holds no person of its own, and the person still opens its terminals."""
+    monkeypatch.setattr(
+        LoggedHome,
+        "write_hosts",
+        lambda self, nodes: (self.dir / "hosts.yml").write_text(
+            "local:\n  name: kmaster\nnodes:\n  laptop: {person: false}\n"
+        ),
+    )
+    async with a_pair(_homes_root, tmp_path) as pair:
+        t = await pair.open(await pair.session())
+        await t.client.keys(b"echo open-anyway\r")
+        await t.saw(b"open-anyway")
+        await t.close()
