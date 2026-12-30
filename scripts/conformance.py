@@ -186,8 +186,10 @@ def profile_entry(prof: Any) -> dict[str, Any]:
 
 def write_profiles(home: Path, name: str, entry: dict[str, Any]) -> None:
     """The scratch home's `profiles.yml`: the one profile, its default; and in its `settings.yml` the person's OK for
-    unattended work on the profile's tool, whatever it lacks, since the run is watched and ends in minutes (design §4.3
-    *Unattended work needs a usage reading and a limit*)."""
+    unattended work on the profile's tool, whatever it lacks. Run by hand, the run is watched and ends in minutes. The
+    Tools audit (`docs/briefs/tools-audit.md`) runs it with nobody watching: what bounds it then is a login set aside for
+    tests, a fixed few short prompts, at most one second try of each command, and 45 minutes after which the command is
+    stopped (design §4.3 *Unattended work needs a usage reading and a limit*)."""
     import yaml
 
     (home / "profiles.yml").write_text(yaml.safe_dump({"default": name, "profiles": {name: entry}}), encoding="utf-8")
