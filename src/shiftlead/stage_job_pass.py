@@ -16,6 +16,7 @@ import logging
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,7 @@ from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_start import job_stage, lane_of
 from shiftlead.stage_make import Made
 from shiftlead.stage_read import holder_on, nothing_to_read_on
+from shiftlead.stage_work import RowIndex
 from shiftlead.stagerecord import StageStore, StateError, StateMoved
 
 log = logging.getLogger(__name__)
@@ -59,6 +61,11 @@ class JobFacts:
     root: Path | str | None = None
     protected: Collection[str] | None = None
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None  # the hosts' full disk spells (§4.6, TD-3461)
+
+    @cached_property
+    def index(self) -> RowIndex:
+        """`rows`, indexed once for every walk over all the entries."""
+        return RowIndex(self.rows)
 
     @property
     def first_started(self) -> str | None:

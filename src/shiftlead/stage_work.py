@@ -4,6 +4,9 @@ The one function the Offer act, the seat for pull requests nobody holds (TD-2053
 all call, so the three can never disagree. It reads the rows `sessionorc.reports` keeps of a repo's pull requests and
 changes nothing.
 
+A caller that asks of many entries makes a `RowIndex` of its rows once and passes that in their place (§4.4 *A stage
+pass uses again what has not moved*).
+
 The match is the **branch name** holding the entry's id as a whole token, whatever its case; the title is not read. A
 fork's pull request, a filing pull request (the gate sweep's and a sync's among them, which only touch records) and a
 branch holding two entries' ids are never an entry's work. Of several matches the newest is taken. Where that one is
@@ -84,6 +87,42 @@ def may_be_work(row: Mapping[str, Any]) -> bool:
     )
 
 
+class RowIndex:
+    """One list of pull request rows, indexed once for every entry asked of them: the open rows that may be some
+    entry's work by each number their branch writes (`candidates`), each row by its number, the first where two share
+    one (`row`), and the titles of the open ones (`titled`), by which the home's archive pull requests are found. What
+    matches an entry is still `entry_work`'s own test, asked of the candidates alone."""
+
+    def __init__(self, rows: Iterable[Mapping[str, Any]]) -> None:
+        work: dict[int, list[Mapping[str, Any]]] = {}
+        numbered: dict[Any, Mapping[str, Any]] = {}
+        titles: set[str] = set()
+        for row in rows:
+            numbered.setdefault(row.get("number"), row)
+            if row.get("state") == "open" and isinstance(title := row.get("title"), str):
+                titles.add(title)
+            if may_be_work(row):
+                for n in entryid.branch_numbers(row.get("branch")):
+                    work.setdefault(n, []).append(row)
+        self._work, self._numbered, self._titles = work, numbered, frozenset(titles)
+
+    @classmethod
+    def of(cls, rows: Iterable[Mapping[str, Any]] | RowIndex) -> RowIndex:
+        """`rows` as an index: itself where it is one."""
+        return rows if isinstance(rows, RowIndex) else cls(rows)
+
+    def candidates(self, tid: str) -> Sequence[Mapping[str, Any]]:
+        """The rows, in their order, that may be `tid`'s work: none for what is no entry's id."""
+        return self._work.get(entryid.number(tid), ()) if entryid.is_id(tid) else ()
+
+    def row(self, number: int) -> Mapping[str, Any] | None:
+        return self._numbered.get(number)
+
+    def titled(self, title: str) -> bool:
+        """Whether an open pull request has this title."""
+        return title in self._titles
+
+
 @dataclass(frozen=True)
 class Aside:
     """One open pull request of an entry whose build is being set aside (§4.9c *How the act finds them*). `standing`
@@ -136,17 +175,22 @@ def aside_work(
 
 def entry_work(
     tid: str,
-    prs: Iterable[Mapping[str, Any]],
+    prs: Iterable[Mapping[str, Any]] | RowIndex,
     *,
     held: Collection[int] = (),
     jobs: Collection[int] = (),
+    passed: Collection[int] = (),
     repo: str | None = None,
 ) -> EntryWork:
-    """What `tid`'s open pull requests mean for its offer. `prs` are the repo's rows and `held` the numbers of those a
-    live session holds, which the caller reads with its own view of who is live (the switch-over's check passes the
+    """What `tid`'s open pull requests mean for its offer. `prs` are the repo's rows, or their `RowIndex`, `passed` the
+    numbers of those that are no match here (set aside, or left as another's) and `held` the numbers of those a live
+    session holds, which the caller reads with its own view of who is live (the switch-over's check passes the
     view with every session it will have ended taken as gone). `jobs` are the numbers an open job record names
     (`stage_job.named_prs`). `repo`, the entry's, says whose prefixes a branch is read by."""
-    matches = [row for row in prs if may_be_work(row) and named_ids(row.get("branch"), tid, repo) == {tid}]
+    rows = prs.candidates(tid) if isinstance(prs, RowIndex) else (row for row in prs if may_be_work(row))
+    matches = [
+        row for row in rows if row.get("number") not in passed and named_ids(row.get("branch"), tid, repo) == {tid}
+    ]
     if not matches:
         return EntryWork("none")
     row = max(matches, key=_newest)

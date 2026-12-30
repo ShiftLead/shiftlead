@@ -33,6 +33,7 @@ where any part is no reading of it this pass. None of these writes anything.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping
@@ -69,7 +70,7 @@ from sessionorc.models import Session, is_ended, winding
 from shiftlead import findings
 from shiftlead.flow3 import key_of, sets_aside, way_in
 from shiftlead.stage_acts import Holder, Reading
-from shiftlead.stage_work import EntryWork, entry_work
+from shiftlead.stage_work import EntryWork, RowIndex, entry_work
 
 _ASKED = re.compile(r"asked by the stage record: (\S+)")
 _ENTRY_FILE = entryid.FILE_RE
@@ -196,16 +197,15 @@ class EntryForge(NamedTuple):
     archive_open: bool = False
 
 
-def forge_on(tid: str, pr: int | None, rows: Iterable[Mapping[str, Any]]) -> EntryForge | None:
+def forge_on(tid: str, pr: int | None, rows: Iterable[Mapping[str, Any]] | RowIndex) -> EntryForge | None:
     """`Reading.pr_state`, `.head` and `.archive_open` of `tid`, whose record carries pull request `pr`, from the repo's
-    rows. None: the rows do not hold `pr`, or hold it in a state this cannot read, so the caller has no reading of the
-    entry this pass and acts on nothing. Only an open pull request has a head a move can carry."""
-    rows = list(rows)
-    subject = board.archive_subject(tid)
-    archive_open = any(r.get("state") == "open" and r.get("title") == subject for r in rows)
+    rows or their index. None: the rows do not hold `pr`, or hold it in a state this cannot read, so the caller has no
+    reading of the entry this pass and acts on nothing. Only an open pull request has a head a move can carry."""
+    index = RowIndex.of(rows)
+    archive_open = index.titled(board.archive_subject(tid))
     if pr is None:
         return EntryForge(archive_open=archive_open)
-    row = next((r for r in rows if r.get("number") == pr), None)
+    row = index.row(pr)
     state = row.get("state") if row else None
     if state not in ("open", "merged", "closed"):
         return None
@@ -477,7 +477,8 @@ class EntryFacts:
 
     `ledger` is `ledger_on`'s answer and `renumbered_to` `renumbered_on`'s. `text` is the entry's own file, `entry` its
     row in the repo's reading, `named` its `Team:` line and `teams` the repo's teams. `doc` is the team's copy of the
-    flow and `was` the flow the record was written under. `rows` are the repo's pull requests, `held` is `held_on`'s
+    flow and `was` the flow the record was written under. `rows` are the repo's pull requests and `index` theirs, made
+    once by a caller that asks of many entries, `held` is `held_on`'s
     answer and `session` the holder's record. `may_start` is whether the team may start a session, `within_size`
     whether the offer's stage and the team have room, and `holds_new` whether the team is over a Balance line, so only
     an entry already in a stage is offered (§4.9d *Holds new work*). `flow_text` is `doc`'s own text, as the team's turn
@@ -499,6 +500,7 @@ class EntryFacts:
     named: str | None = None
     teams: Collection[str] = ()
     rows: tuple[Mapping[str, Any], ...] = ()
+    index: RowIndex | None = dataclasses.field(default=None, compare=False)
     held: Collection[int] = ()
     jobs: Collection[int] = ()
     branches: Collection[str] = ()
@@ -540,7 +542,8 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
     except ledgerboard.Refused:
         return None
     live = record if record is not None and not record.get("closed_at") else None
-    forge = forge_on(f.tid, live.get("pr") if live else None, f.rows)
+    prs = f.rows if f.index is None else f.index
+    forge = forge_on(f.tid, live.get("pr") if live else None, prs)
     if forge is None:
         return None
     common = {
@@ -568,15 +571,12 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         passed = {x.get("pr") for x in handed.get("set_aside") or [] if isinstance(x, Mapping)}
         return Reading(
             pickable=f.entry is not None and not f.claimed_elsewhere and pickable_on(f.entry, f.team),
-            work=entry_work(
-                f.tid, [r for r in f.rows if r.get("number") not in passed], held=f.held, jobs=f.jobs, repo=f.repo
-            ),
+            work=entry_work(f.tid, prs, held=f.held, jobs=f.jobs, passed=passed, repo=f.repo),
             carried_open=record is not None and carried_on(record, f.text, f.rows, f.branches),
             **common,
         )
     flow = flow_on(live, f.doc, f.was)
     aside = {x.get("pr") for x in live.get("set_aside") or [] if isinstance(x, Mapping)}
-    rows = [r for r in f.rows if r.get("number") not in aside]  # set aside, or left as another's: never the entry's
     to = way_in(f.doc, True)
     # the press rewrote the entry's `Kind:`, so the record's own word is read; one that keeps none leaves a stage
     # its flow lacks as a design, which closes nothing
@@ -600,6 +600,9 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         if live.get("holder")
         else None,
         # a record naming no pull request reads the forge's find, which reconcile writes on it (TD-2643)
-        work=EntryWork("none") if live.get("pr") else entry_work(f.tid, rows, held=f.held, jobs=f.jobs, repo=f.repo),
+        work=EntryWork("none")
+        if live.get("pr")
+        # one set aside, or left as another's, is never the entry's
+        else entry_work(f.tid, prs, held=f.held, jobs=f.jobs, passed=aside, repo=f.repo),
         **common,
     )
