@@ -2,20 +2,20 @@
  "id": "TD-4634",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4634",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4634",
  "pr": 7355,
- "entered_at": "2026-12-30T21:17:49Z",
+ "entered_at": "2026-12-30T21:25:19Z",
  "counts": {
   "design:work-pushed": 5,
   "first-read:changes-wanted": 3,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:refused": 1
  },
- "moves": 12,
- "offers": 1,
+ "moves": 13,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
+   "head": "ab475a80a0e4a642a6f69b173193022ee2526704",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -714,6 +714,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T21:17:49Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at ab475a80, against the adapters, the add's handler, the page and the installed tools. Three findings, all minor, to carry into the builds. (1) minor, TD-4653: \u00a74.5a's + Add login row and \u00a74.2b say what was copied or left out is shown with the add's words, but an add that makes a folder sends the page straight to the tools shell's Focus (app.js shows billing_error alone before it goes) and 'ao login add --attach' attaches before it prints anything; TD-4653 should show the reply before leaving, with a test for a left-out marketplace. (2) minor, TD-4652: Gemini CLI's make_home links GEMINI.md alone and carried names it alone, but the machine layer's context.fileName loads AGENTS.md from the home's .gemini/ too (gemini/__init__.py:109, \u00a74.3 'A Gemini brief goes in the system prompt'), so a person's ~/.gemini/AGENTS.md loads on the default login and not on a new one, and the note would not say so; link it as well or say why not. (3) minor, TD-4653: Add on a found row opens the same form with its folder a home, where the tick is drawn and can only be refused; leave the tick out where the folder given is a home, or say the refusal is meant. Checked and holding: the Worth keeping answers (the logins: commit's words can carry ', settings copied'; the three ends can each be looked up), CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN in Claude Code 2.1.358 and --no-alt-screen in Grok Build's help, the copied keys all lying in settings.json, the tools shell's command and environment, make_home's one caller, the synopsis against its rules. No model is given work. Not checked: the full list of marketplace source kinds against the tool's schema.",
+   "by": "ao-shiftlead-second-read-td-4634",
+   "to": "fact-check",
+   "head": "ab475a80a0e4a642a6f69b173193022ee2526704",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4634",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T21:18:59Z",
+    "ended": "2026-12-30T21:25:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2479446,
+      "cache_write": 106176,
+      "input": 50,
+      "output": 16901,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8711
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 30,
+      "output": 16997,
+      "cache_read": 1513576,
+      "cache_write": 114960,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8222
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T21:25:19Z"
   }
  ],
  "intent": null,
