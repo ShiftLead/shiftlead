@@ -2,17 +2,18 @@
  "id": "TD-4126",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4126",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4126",
  "pr": 7374,
- "entered_at": "2026-12-30T13:50:01Z",
+ "entered_at": "2026-12-30T13:54:03Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "21c9018fa5c9e38d094d6d472aeeffc25532e12f",
+   "head": "50bd533adc60299f82a0ad3075d31691deba041e",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T13:50:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 50bd533a. The earlier read's three findings are answered: both arguable groups are decided in the Log, TD-4665 and TD-4666 are filed and match the code (stage_audit_filing.py:135; said's directory.iterdir() at line 1058 is outside the guard), two sessions did write of TD-4665's message, TD-4331's date stands once, and the phrases named in TD-4642 are reworded on #7344 at 688dafb26. The run's record matches the Log, builds TD-4123 to TD-4125 are Resolved, and the publish check passes over TD-4641, TD-4642, TD-4665 and TD-4666. I did not redo the 19-group comparison: it was checked in the first read, and the gather lost the host agent when I tried it, so I read the lines from this machine's transcripts instead. Two minor findings. 1. minor: docs/ledger/TD-4665.md, Findings: \"that a cause's path must be one of this repository's\" is close to a line's own clause, which opens with the same words and ends \"a file in this repo\". Nothing private is in it, but the Done when asks for none of a line's words; for example, \"does not say that only this repository's files are read for a cause\". 2. minor: docs/ledger/archive/TD-4126.md, the Published text line, says every run of seven words or more shared with a line is a tool's own message as its source has it. TD-4645 on #7344 shares \"ao pr wait --help in the foreground\", seven words, and that is no tool's message. It is a plain description of the command and harmless, so the claim is only too wide.",
+   "by": "ao-shiftlead-review-td-4126",
+   "to": "protected-read",
+   "head": "50bd533adc60299f82a0ad3075d31691deba041e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4126",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T13:50:10Z",
+    "ended": "2026-12-30T13:54:03Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 492720,
+      "cache_write": 77111,
+      "input": 14,
+      "output": 5239,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8202
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 24,
+      "output": 11794,
+      "cache_read": 1063997,
+      "cache_write": 105550,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2932
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T13:54:03Z"
   }
  ],
  "intent": null,
