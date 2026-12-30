@@ -2,17 +2,18 @@
  "id": "TD-3960",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3960",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3960",
  "pr": 7321,
- "entered_at": "2026-12-30T02:47:55Z",
+ "entered_at": "2026-12-30T02:57:19Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "de48e2db7795d706453cafe039933ce3597e254b",
+   "head": "5ead37635320f02d8901d3b00e08e616bae18e5f",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T02:47:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 5ead37635. The four blocking findings of the last read are fixed, each with a test: a failed read keeps the marks and the band, the quiet home's note asks rule 13's own function and counts entries alone, and the missing Done-when tests are there. 598 tests in the 11 test files I ran pass here; the three screenshots match their lines, but for the second press's wording, which the pull request says has changed since. Three minor findings, none blocking. 1. minor: on the Repo page, \"Take over\u2026\" on the unlisted line can ask which team takes the rest and offer no pick. `homes.take_over_preview` works the candidates out a second time, from the named home's teams alone, so for `unlisted` it leaves out a team set up here that is gained by name, and its comparison with the refusal's words fails. Run here: this home lists `day` and is set up with `eve`, never started; open records of `eve` and `ghost` are unlisted. The preview is refused with \"name which of this home's teams takes ...: day, eve\" and no `candidates`, so the page draws the words with no select. `ao repo homes <repo> --take-over unlisted --team day` works. Have `_plan` return the candidates with that refusal; `view` then need not match on the words \"name which\" either. 2. minor: docs/briefs/techlead-context.md loses its sentence on several people, each with a home and an account (\u00a74.4d, TD-4163, designed, not built). That design still stands, and the primer names it nowhere else now. Put the sentence back. 3. minor: `repo_homes_act` joined `PRESS_RPCS`, but `presses.target_of` has no case for it, so the press is filed under `session:new` while its operation is on `homes:<repo>`. Add the case beside `team_mark`'s.",
+   "by": "ao-shiftlead-review-td-3960",
+   "to": "protected-read",
+   "head": "5ead37635320f02d8901d3b00e08e616bae18e5f",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3960",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T02:49:52Z",
+    "ended": "2026-12-30T02:57:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 626836,
+      "cache_write": 146412,
+      "input": 14,
+      "output": 8096,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4587
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 28,
+      "output": 20244,
+      "cache_read": 1798689,
+      "cache_write": 193639,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3138
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T02:57:19Z"
   }
  ],
  "intent": null,
