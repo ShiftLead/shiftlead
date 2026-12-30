@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4620",
+ "holder": null,
  "branch": "design-td-4620",
  "pr": 7336,
  "entered_at": "2026-12-30T04:26:54Z",
@@ -16,7 +16,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "7a8b26565e6a5c0e2e98b2bec9462d232370ef23",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "7a8b26565e6a5c0e2e98b2bec9462d232370ef23",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -409,6 +414,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T04:26:54Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read #7336 at 7a8b26565 against the code: ready, no blocking finding. The order of the merging read and the ledger read, what the ledger step takes and returns, the loop line's words, the functions TD-4630 and TD-4631 name and the figures' sums hold. Four minor. (1) The synopsis rules out reading the ledgers or passing over the stages less often, 'new work would start later'; the design never weighs that choice: add it to \u00a74.4 as not taken, or drop the bullet. (2) \u00a74.4 and TD-4631 say an entry's pull requests are found by an index, but it lists only the may_be_work rows, and entry_work (stage_work.py:149) still matches each entry's id against each such row's branch: say whether it is keyed by the ids a branch names. (3) The primer's line and \u00a74.4's opening say a host reads its ledgers in a child, but the stage pass's ledger_read and the second look stay in the host agent's thread. (4) The memory the kept parsed records add is not sized, in \u00a74.4 or in Worth keeping's Stores or adds: parsing this repo's 1,407 entry and job records (11 MB of text) allocated about 29 MB here, beside the 10 MB given for the ledger. Carry these into TD-4629, TD-4630 and TD-4631.",
+   "by": "ao-shiftlead-fact-check-td-4620",
+   "to": "merge",
+   "head": "7a8b26565e6a5c0e2e98b2bec9462d232370ef23",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4620",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T04:29:38Z",
+    "ended": "2026-12-30T04:31:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 947071,
+      "cache_write": 126939,
+      "input": 20,
+      "output": 10589,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7084
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T04:31:42Z"
   }
  ],
  "intent": null,
@@ -460,5 +506,10 @@
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "7a8b26565e6a5c0e2e98b2bec9462d232370ef23",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
