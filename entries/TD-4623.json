@@ -2,18 +2,19 @@
  "id": "TD-4623",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4623",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4623",
  "pr": 7356,
- "entered_at": "2026-12-30T19:23:24Z",
+ "entered_at": "2026-12-30T19:26:22Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "4649275c6b606aa7da8969bdac7d270bd72ec7c3",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "4649275c6b606aa7da8969bdac7d270bd72ec7c3",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T19:23:24Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 4649275c6b. Ready: 3 minor findings, none of which changes what a builder would ship. The design's tables match stage_start.start, on_login, on_node, on_set_node, _node_refused and teamstore.pick; the archive holds the 660 notes with no reason; the synopsis keeps its shape and says nothing the design does not. 1. minor: design 4.9d-teams.md line 792 still says stage_told keeps three counts, {parts, brief, entries}; the new passage adds a fourth, audits, only at line 915. 2. minor (the first read's, confirmed): the cause table of 4.9c and the history's 'a signed-out login still offers its models' hold only for an expired sign-in (sign_in_again). tools.py makes no account entry for a not_signed_in login or one in name_account, so it offers no model, teamstore.pick answers none, and the start is 'cannot run', not a wait; unusable() also words name_account as 'not signed in', so 'its account is not named' is not reached from a tools read. The person is still told once with the right cure, since cure.py gives sign_in and name_account for a model no login offers; TD-4655's tests of the pick hold on hand-made rows. 3. minor: the entry's Worth keeping names the runs in the home's memory but not the second memory act 5 adds, the hour of a job's and an audit's refused claim (TD-4655 item 5), nor the answer a node's refusal now carries in its data.",
+   "by": "ao-shiftlead-second-read-td-4623",
+   "to": "fact-check",
+   "head": "4649275c6b606aa7da8969bdac7d270bd72ec7c3",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4623",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T19:23:58Z",
+    "ended": "2026-12-30T19:26:22Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 931473,
+      "cache_write": 99520,
+      "input": 22,
+      "output": 6087,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0223
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T19:26:22Z"
   }
  ],
  "intent": null,
