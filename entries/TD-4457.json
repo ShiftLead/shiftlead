@@ -2,22 +2,29 @@
  "id": "TD-4457",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4457",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4457",
  "pr": 7348,
- "entered_at": "2026-12-30T04:24:26Z",
+ "entered_at": "2026-12-30T04:30:36Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5bfca579630467d650fd060d5ee7d9b64230f5d2",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T04:24:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 5bfca579630467d650fd060d5ee7d9b64230f5d2. On a home whose file is `taken` and not yet handled, Start, Take over and its preview return before any write, and the schedule's start is held as `branch` and asked again. Delete and \"Do the shared work here\" cannot drop the mark either: a taken file lists no team, so both stop before writing the file. The Done when is met by tests/test_homes_take_over.py: its three cases fail with the new check switched off, and pass with it. The five test files on homes, claims and the schedule pass (190 tests), and ruff is clean on the changed files. Findings, both minor: 1. minor: docs/design/4.4c-several-homes.md:210 still says Start is refused \"in five cases\" and explains why standing aside \"is no sixth\". The new refusal (homes.py `start`, UNTOLD_WORDS) is in neither list. Say there that it is one more refusal, given at the press and not drawn disabled. 2. minor: the `branch` hold now also means a take-over not yet handled, as \u00a76 says, but docs/design/4.5a-controls.md:431 (the starts note) and the docstrings of `team_starts` (src/shiftlead/ui/uiconf.py:189) and `_schedule_fired` (src/sessionorc/agent_tick.py:3827) still give only \"not read or written\" as its meaning.",
+   "by": "ao-shiftlead-review-td-4457",
+   "to": "protected-read",
+   "head": "5bfca579630467d650fd060d5ee7d9b64230f5d2",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4457",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T04:26:35Z",
+    "ended": "2026-12-30T04:30:36Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 512551,
+      "cache_write": 111173,
+      "input": 14,
+      "output": 5176,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0955
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T04:30:36Z"
   }
  ],
  "intent": null,
