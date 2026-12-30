@@ -120,6 +120,8 @@ with sync_playwright() as p:
     reads = {w: pg.evaluate(f"fetch('/api/queue/find?q={w}').then((r) => r.json())") for w in words}
     for cid in ids:
         pg.goto(url + "/queue", wait_until="load")
+        # a skipped card has no inner text: read once the page is laid out whole (§4.5 rule 4, TD-4495)
+        pg.wait_for_function("document.documentElement.dataset.soon === undefined")
         sel = f".qcard[data-card='{cid}']"
         on_card = pg.evaluate(text.replace("SEL", json.dumps(sel)))
         pg.goto(url + "/card/" + quote(cid, safe=""), wait_until="load")
@@ -129,6 +131,8 @@ with sync_playwright() as p:
         out["found"][cid] = {w: reads[w]["cards"][cid] for w in words if cid in reads[w]["cards"]}
     # the completed line, opened
     pg.goto(url + "/queue", wait_until="load")
+    # a skipped card has no inner text: read once the page is laid out whole (§4.5 rule 4, TD-4495)
+    pg.wait_for_function("document.documentElement.dataset.soon === undefined")
     pg.evaluate("document.querySelectorAll('.qdline .qdhead').forEach((h) => h.click())")
     pg.wait_for_timeout(800)
     pg.evaluate("document.querySelectorAll('.qdline .qdbody').forEach((d) => { d.hidden = false; })")
@@ -330,6 +334,8 @@ with sync_playwright() as p:
 
     for cid in [i for i in ids if "#TD-400" in i]:
         pg.goto(url + "/queue", wait_until="load")
+        # a skipped card has no inner text: read once the page is laid out whole (§4.5 rule 4, TD-4495)
+        pg.wait_for_function("document.documentElement.dataset.soon === undefined")
         sel = f".qcard[data-card='{cid}']"
         shown = pg.evaluate(text.replace("SEL", json.dumps(sel)))
         find = pg.evaluate(f"document.querySelector({json.dumps(sel)}).dataset.find || ''")
@@ -340,6 +346,8 @@ with sync_playwright() as p:
             if n not in find and cid not in read(n)["cards"]:
                 out["lost"].append([cid, n])
     pg.goto(url + "/queue", wait_until="load")
+    # a skipped card has no inner text: read once the page is laid out whole (§4.5 rule 4, TD-4495)
+    pg.wait_for_function("document.documentElement.dataset.soon === undefined")
     pg.evaluate("document.querySelectorAll('.qdline .qdhead').forEach((h) => h.click())")
     pg.wait_for_timeout(800)
     pg.evaluate("document.querySelectorAll('.qdline .qdbody').forEach((d) => { d.hidden = false; })")

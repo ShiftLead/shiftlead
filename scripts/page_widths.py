@@ -464,7 +464,8 @@ class Reader:
         return self.contexts[(*window, theme)]
 
     def open(self, route: str, window: tuple[int, int, bool], theme: str) -> Any:
-        """The page loaded and at rest; raises `OSError` on a status that is not 200."""
+        """The page loaded, at rest and laid out whole; raises `OSError` on a status that is not 200, or where the page
+        is not laid out whole."""
         pg = self.context(window, theme).new_page()
         try:
             got = pg.goto(self.base + route, wait_until="load", timeout=LOAD_BOUND * 1000)
@@ -472,6 +473,10 @@ class Reader:
                 raise OSError(f"status {got.status}")
             with contextlib.suppress(Exception):  # a page that keeps asking is read as it stands
                 pg.wait_for_load_state("networkidle", timeout=3000)
+            try:
+                pg.wait_for_function(smoke.WHOLE, timeout=LOAD_BOUND * 1000)
+            except Exception as e:
+                raise OSError(f"not read whole, `data-soon` still on the page after {LOAD_BOUND:g} s: {why_of(e)}") from e
             pg.evaluate("() => document.fonts.ready.then(() => null)")
         except Exception:
             pg.close()
