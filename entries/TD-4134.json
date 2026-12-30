@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4134",
+ "holder": null,
  "branch": "build-td-4134",
  "pr": 7377,
  "entered_at": "2026-12-30T17:09:59Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "832dc07700b5045f0807494e5137cd866562876c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "832dc07700b5045f0807494e5137cd866562876c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T17:09:59Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "TD-4134, #7377 read at 832dc0770: ready. The protected part, src/sessionorc/adapters.py, adds five optional members, AttemptCall and SigninShort as design 4.3 writes them, and imports nothing of shiftlead. Checked by running: the 169 tests of the judge files and the docs list pass, none skipped, and lint passes. I also ran what the last review did not: the real Fences on case 3 with a made-up sign-in. The attempt's directory was made in its thread while the loop went on turning (132 s), the tool home held three files and no refresh token, the attempt's host agent came up in the fence, both checkouts' Pythons imported their own src in its pane, and the attempt's and the run's directories were gone at the end. I started no model session, so the pull request's own --case run is the only evidence for that. Case 1's defect and places hold at its head, and case 3 merged sixteen days before it was picked with nothing blocking. Three findings, all minor. 1. minor, new: --compare takes two records that were never on one sheet. compare() (scripts/judge_compare.py:287-288) falls back to each record's own reading, and prints nothing about it; design 4.9b says it takes the reading from the sheet that holds both. With two made-up records read on sheets s1 and s2 it printed \"claude-opus-5-6 takes the Review stage.\" No test covers the road. Refuse it, or have the design allow it and the output say it, before TD-4136 compares real runs. 2. minor, still open from the last review: outside() (scripts/judge_review.py:355-384) misses `cd ../.. && cat rc/scripts/judge.py`, `cd \"/\" && ls rc` and `ls //rc/scripts`; I ran all three. 3. minor, still open from the last review: on SigninShort the filled attempt directory stays on disk until the run ends (prepare, judge_review.py:687-693).",
+   "by": "ao-shiftlead-protected-read-td-4134",
+   "to": "merge",
+   "head": "832dc07700b5045f0807494e5137cd866562876c",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4134",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T17:10:36Z",
+    "ended": "2026-12-30T17:17:27Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1322762,
+      "cache_write": 148202,
+      "input": 24,
+      "output": 11582,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6819
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T17:17:27Z"
   }
  ],
  "intent": null,
@@ -244,5 +290,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "832dc07700b5045f0807494e5137cd866562876c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
