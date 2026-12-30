@@ -2,19 +2,20 @@
  "id": "TD-4626",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4626",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4626",
  "pr": 7341,
- "entered_at": "2026-12-30T05:10:12Z",
+ "entered_at": "2026-12-30T05:13:30Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "c7d88ed0a9ef62febac6522467a9bddf10ed5bf8",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "c7d88ed0a9ef62febac6522467a9bddf10ed5bf8",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -253,6 +259,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T05:10:12Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at c7d88ed0a. One fix of a clause or two, then ready; the design's table, \u00a74.3 and TD-4636 agree with the code where checked. 1 (build-changing) docs/design/4.7-cli.md, the hand-started block sentence: it says the block leaves a typed `--prompt` as it was written, with no qualification. That is false on Grok Build: \u00a74.9's table and TD-4636 send the prompt, a blank line, then the block. docs/history/TD-4626.md \u00a74.7 already has the true form ('where the tool can hold the block itself'): put that in \u00a74.7 and say the block follows the prompt elsewhere. \u00a74.5 screen 3's 'the session opens quiet' wants the same care: it holds only with no opening prompt. 2 (minor) synopsis, What it rules out: 'Sessions of a team ... are unchanged' is untrue for a session a person opens with a team picked and no brief, which does change. It means the members a team starts. 3 (minor, TD-4636; raised before) a resume that sends a role's brief on Claude Code or Gemini CLI has the block twice: in front of the brief, and in the start context carried by _start_context_of because the create gives none. 4 (minor, TD-4636; raised before) the block follows mail.BRIEF_PREFACE, which says a brief placed after it is the person's instruction, and the design does not mark the block as no brief. 5 (minor, TD-4636; raised before) adapters.takes_start_context is False for a tool the home does not know, so a start on a node of a tool installed there alone would be given with_first_send, which the design has the node refuse if that tool takes a start context.",
+   "by": "ao-shiftlead-fact-check-td-4626",
+   "to": "design",
+   "head": "c7d88ed0a9ef62febac6522467a9bddf10ed5bf8",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4626",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T05:10:51Z",
+    "ended": "2026-12-30T05:13:30Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1092237,
+      "cache_write": 151304,
+      "input": 22,
+      "output": 8909,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8036
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T05:13:30Z"
   }
  ],
  "intent": null,
