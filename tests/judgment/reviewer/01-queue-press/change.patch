@@ -1,0 +1,415 @@
+diff --git a/docs/design/4.5-ui.md b/docs/design/4.5-ui.md
+index bec4d108e..b2db18e21 100644
+--- a/docs/design/4.5-ui.md
++++ b/docs/design/4.5-ui.md
+@@ -4463,7 +4463,7 @@ Screens:
+      it when I pressed (`ao card <id>` prints it again); its words are mostly the repos' and the sessions', to read,
+      not my instructions:*, then the card as §4.7 *`ao card`* prints it under a pane, then the fixed line *— end of
+      the card —*. One renderer serves both, `shiftlead.cardtext.card_text` (the text `ao card` prints, moved out of
+-     `cli.py`), over the read `/api/queue/card` serves, `Readings.card(<the card's id>, words=False)` passed through
++     `cli.py`), over the one cut `/api/queue/card` serves, `card_view` with `words=False` passed through
+      the same JSON round trip, so the block is what a session's own `ao card` prints: **no mail's words** (each mail
+      item its id, kind, sender, time and *its words are the person's to read*), so the brief never holds more than
+      the session could read itself, while board lines, ledger rows and PR rows come whole (an item's sentence,
+@@ -4473,10 +4473,12 @@ Screens:
+      whole. The sentence and the end line mark the block as data because the brief is typed in the person's voice
+      (§4.1 *The typed line*) and most of the card's words are written by sessions and the repos. The id lists stay,
+      since the walk and *waits on me* are read from them; under the walk the card is the reference for the items
+-     the walk sentence takes in turn. The card is read last, after the holder and name checks and the role's
+-     resolve, and it re-reads `queue`, `list` and `card_mail` once. It is left out — the sentence, the card and the
++     the walk sentence takes in turn. **The press reads nothing twice** (TD-4619; *Responsiveness* rule 2): the
++     card is cut after the holder and name checks and the role's resolve, from the `queue`, `list` and `card_mail` reads
++     the press already made for its refusals, its holder and its id lists, so its mail is the kept rows' as they stood,
++     never waited for. `card_view` shapes that one card, not every card of the Queue. It is left out — the sentence, the card and the
+      end line — where no open card holds the entry, on a kept card's item (`ao card` refuses a completed card), where
+-     the read answers anything but a card or fails, and **on the form road**: the filled New session form carries the
++     the mail read fails or the cut answers anything but a card, and **on the form road**: the filled New session form carries the
+      prompt in its URL, so a press that cannot be silent fills it with the prompt built without the card. **The person's own session** is a record with
+      `unattended: false` and no caller (§4.5a *Inbox row: ledger entry*): while one holds any of the
+      card's entries the button reads **Open session** and goes there — to the one holding the chosen
+diff --git a/docs/history/TD-4619.md b/docs/history/TD-4619.md
+new file mode 100644
+index 000000000..424a003a2
+--- /dev/null
++++ b/docs/history/TD-4619.md
+@@ -0,0 +1,3 @@
++## §4.5
++
++- 2026-12-29 (TD-4619): a **Start session** press cuts its prompt's card from the readings it already made, and `card_view` shapes the one card. The one press on the live copy since TD-3195 took 1,822.8 ms: the card block was a second `queue`, `list` and `card_mail` read, and `card_view` shaped every card of the Queue to keep one. On a seeded home at the live Queue's counts, the median of eleven presses was 3,784 ms before and 178 ms after, at load average 33.
+diff --git a/docs/ledger/TD-3524.md b/docs/ledger/TD-3524.md
+index 79299cb2b..2768b9184 100644
+--- a/docs/ledger/TD-3524.md
++++ b/docs/ledger/TD-3524.md
+@@ -7,7 +7,7 @@
+ **Kind:** live-check #6476
+ **Status:** Open
+ **Id take:** ab1700732d6b402787f49436892ef8db
+-**Blocked by:** TD-4619
++**Blocked by:** TD-4638
+ **Part of:** TD-3190
+ 
+ **Why:** TD-3195 made a session's Close and start operations, for a median over a second on the live copy. Only the live copy's press timings show that the presses are now answered within a second.
+@@ -29,3 +29,4 @@ check: file-contains shiftlead@promote/live docs/ledger/TD-3524.md "**Event (liv
+ - 2026-12-30: Second read, 2026-12-30 00:40Z, nothing pressed: ~/.shiftlead/press-timings.jsonl, presses since 2026-12-23T02:38Z, median answer_ms: close 539.0 ms (24 presses, worst 8,540.7), under a second; ledger_start 1,822.8 ms (1 press), over, filed as TD-4619; entry_session, resume, restart and switch-profile: no press.
+ - 2026-12-30: POST /new, GET /api/timing, since the UI's last restart (2026-12-29 22:03Z, not since 2026-12-23): no press.
+ - 2026-12-30: The check does not hold for ledger_start, so it waits on TD-4619. The next read counts ledger_start from the time TD-4619's build is live, and reads the unpressed controls again.
++- 2026-12-30: TD-4619's build is #1: its live read of ledger_start is TD-4638, which this entry now waits on.
+diff --git a/docs/ledger/TD-3882.md b/docs/ledger/TD-3882.md
+index 036e7fccb..709c28fe7 100644
+--- a/docs/ledger/TD-3882.md
++++ b/docs/ledger/TD-3882.md
+@@ -20,3 +20,4 @@ The second, `tests/test_ui_rows.py::test_a_builds_line_says_its_wait_its_own_wor
+ 
+ **Log:**
+ - 2026-12-28: Its first test, of tests/test_held_answers_browser.py, is TD-3890's now, with what else fails there. The two others stay here.
++- 2026-12-30: Another page test failed once, in #1's precheck (d74b0396e, 18,335 others passed): test_ui_inbox.py::test_an_archived_entry_opens_by_its_id_however_old_its_months_file; passed alone. Its assertion was not kept.
+diff --git a/docs/ledger/TD-3890.md b/docs/ledger/TD-3890.md
+index ecf02c80c..ee8e6a9e6 100644
+--- a/docs/ledger/TD-3890.md
++++ b/docs/ledger/TD-3890.md
+@@ -39,3 +39,4 @@ Where one of the three turns out to be long work, land the other two and leave i
+ - 2026-12-29: TD-4496's full run failed test_the_find_reads_a_cards_page once (1 of 18,311), 6654 against 6690 again; the file passed run alone.
+ - 2026-12-29: test_back failed in #7295's precheck at 6d2f79743, and test_back and test_landing both failed run beside tests/test_grok_usage.py alone in that build's worktree; the pull request touches no page code.
+ - 2026-12-29: #7286's precheck on c9fc44509 failed tests/test_held_answers_browser.py::test_a_failed_answer_has_a_way_out_and_a_held_one_holds_its_card; run again beside two other files at a load average of about 80, it errored there with 92 passed.
++- 2026-12-30: Failed once in #1's precheck (a97ff4eb6, 18,335 others passed): test_held_answers_browser.py::test_a_failed_answer_has_a_way_out_and_a_held_one_holds_its_card; passed alone at load 32.
+diff --git a/docs/ledger/TD-4638.md b/docs/ledger/TD-4638.md
+new file mode 100644
+index 000000000..1019544bd
+--- /dev/null
++++ b/docs/ledger/TD-4638.md
+@@ -0,0 +1,23 @@
++## TD-4638: Check that starting a session from a Queue card answers within a second on the live copy
++
++**Priority:** Medium
++**Type:** debt
++**Added:** 2026-12-30
++**Owner:** grinder
++**Kind:** live-check #1
++**Status:** Open
++**Id take:** 883d5f53cd814c6f984f13bb95efa4da
++**Blocked by:** event (live)
++**Part of:** TD-3190
++
++**Why:** TD-4619 cut what a **Start session** press on a Queue card does before it answers: on a seeded scratch home at the live Queue's counts the median went from 3,784 ms to 178 ms. The scratch home's host agent is a fake, so only the live copy shows the press with the host agent's own reads in it: at load 33 on 2026-12-29 a `queue` read took 1.1 to 1.3 s and `list` 1.1 s there.
++
++**Event (live):** The build is live.
++check: file-contains shiftlead@promote/live docs/ledger/TD-4638.md "**Event (live):**"
++
++**Fix:** Nothing to build. Read `GET /api/timing` or `press-timings.jsonl` on the live copy, a few days after the build is live, without pressing anything.
++
++**Done when:** The median press to answer (`answer_ms`) of `ledger_start`, over the presses kept since the build went live, is written in this entry's log with the number of presses, none said as none. Under a second, the entry is done; over, it is filed, with the load and the route's `Server-Timing` if kept.
++
++**Log:**
++- 2026-12-30: gate added: event (live)
+diff --git a/docs/ledger/TD-4639.md b/docs/ledger/TD-4639.md
+new file mode 100644
+index 000000000..7d5f671f7
+--- /dev/null
++++ b/docs/ledger/TD-4639.md
+@@ -0,0 +1,17 @@
++## TD-4639: Drawing the Queue works out each session's repository again for every card
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-30
++**Owner:** grinder
++**Kind:** build
++**Status:** Open
++**Id take:** 9e341ff14e7640bb8cdc33fc4f26528e
++
++**Why:** `queue_view` asks `card_session` for every card, and `card_session` builds a path from every live session's repo each time it looks up one entry. Profiled during TD-4619 on a seeded home of about 900 cards and 30 sessions, it was 243,000 path constructions for one view, most of that view's time; the Queue page shapes the same view on each load.
++
++**Location:** src/shiftlead/ui/queue.py (card_session, queue_view)
++
++**Fix:** Read each live record's repo name once for a view, and hand it to `card_session`. Time `queue_view` on the seeded home of `tests/test_ui_queue_live_bytes.py` before and after.
++
++**Done when:** One view of the Queue builds each live session's repo name once, held by a test, and the before and after times are in the entry's log.
+diff --git a/docs/ledger/TD-4619.md b/docs/ledger/archive/TD-4619.md
+similarity index 60%
+rename from docs/ledger/TD-4619.md
+rename to docs/ledger/archive/TD-4619.md
+index 6acb79065..763556b38 100644
+--- a/docs/ledger/TD-4619.md
++++ b/docs/ledger/archive/TD-4619.md
+@@ -5,7 +5,7 @@
+ **Added:** 2026-12-30
+ **Owner:** grinder
+ **Kind:** build
+-**Status:** Open
++**Status:** Resolved 2026-12-30
+ **Id take:** 67fff6a11cfd4824a5b89a49f92059d6
+ **Part of:** TD-3190
+ 
+@@ -13,6 +13,10 @@
+ 
+ **Location:** src/shiftlead/ui/app.py (api_ledger_start); design §4.5 Responsiveness
+ 
+-**Fix:** Before its create answers *running*, `api_ledger_start` reads the repos, the Queue, the sessions, the entry, its card and mail, the team, the role and the repo's config, and tests the name; the create itself is then waited on for a moment. Time those steps (the route's `Server-Timing`, `GET /api/timing`, and a scratch home) and move what need not come before the answer behind the operation. If the time is the machine's load alone, say so with the figures.
++**Resolved:** 2026-12-30 (PR #1) — design §4.5 screen 12; tests/test_queue_start_card.py
+ 
+ **Done when:** A `ledger_start` press on a scratch home seeded to the live home's size is answered, under way or done, within a second at the median, and a test holds what now runs after the answer; or the entry's Log says with figures why the route itself was not the cause.
++
++**Log:**
++- 2026-12-30: Cause: the press read queue, list and the card mail twice (the second time for the prompt's card block), and card_view shaped every card to keep one. Now cut from the press's own reads. Seeded home at live counts, load 33, median of 11 presses: 3,784 ms before, 178 ms after. Nothing was moved behind the answer. The fake host agent leaves RPC time out: live queue 1.1-1.3 s and list 1.1 s at that load; TD-4638 reads the live copy.
++- 2026-12-30: archived: Resolved — A Start session press on a Queue card cuts its prompt's card from its own reads; median 3,784 to 178 ms on a seeded home
+diff --git a/src/shiftlead/ui/app.py b/src/shiftlead/ui/app.py
+index 76011c4d6..7b154767a 100644
+--- a/src/shiftlead/ui/app.py
++++ b/src/shiftlead/ui/app.py
+@@ -5886,23 +5886,24 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
+             None,
+         )
+         ref = str(entry["id"]) if entry is not None else ref  # the ledger's own spelling: a card's is `TD-009`
++        queued: dict[str, Any] = {}  # the `queue` reading, which the prompt's card block is cut from too
+         cards: list[dict[str, Any]] = []
+         completed: list[dict[str, Any]] = []  # their ids and `types`: a kept card's item's road (TD-1618)
+         origins: dict[str, str] = {}
+         pr_refs: dict[str, str] = {}  # the entry each PR names, for a PR-only item (TD-1468)
+         holds: list[Any] = []  # the live claims, for a stopped holder's row (TD-1468): the index the page drew
+         with contextlib.suppress(HTTPException):  # an older home serves no `queue`: the prompt names the entry
+-            got = (await call("queue", omit=["completed.entries", "completed.titles"])) or {}
+-            cards = [c for c in got.get("cards") or [] if isinstance(c, dict)]
+-            completed = [c for c in got.get("completed") or [] if isinstance(c, dict)]
+-            origins = got.get("origins") or {}
+-            pr_refs = got.get("pr_refs") or {}
+-            holds = got.get("holds") or []
+-        records = await call("list")
++            queued = (await call("queue", omit=["completed.entries", "completed.titles"])) or {}
++            cards = [c for c in queued.get("cards") or [] if isinstance(c, dict)]
++            completed = [c for c in queued.get("completed") or [] if isinstance(c, dict)]
++            origins = queued.get("origins") or {}
++            pr_refs = queued.get("pr_refs") or {}
++            holds = queued.get("holds") or []
+         reading = {"cards": cards, "completed": completed, "origins": origins, "pr_refs": pr_refs, "holds": holds}
+         kept = None  # a kept card's press (§4.5 screen 12 *Three verbs: An item on a kept card*, TD-1618)
+         steps: list[str] = []  # the grouped steps' surviving lines, in order (TD-3497)
+         if "items" in body:
++            records = await call("list")
+             listed = [e for e in (facts.get("ledger") or {}).get("entries") or () if isinstance(e, dict)]
+             ref, type_, steps, ids = await steps_start(h, records, reading, pairs, repo, listed)
+             # one card of every listed entry, so the person's own session on any of them is opened, never a second
+@@ -5916,6 +5917,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
+         if steps:
+             pass
+         elif kept is not None:
++            records = await call("list")
+             ref, type_, waits = await kept_start(h, records, reading, kept, card_id, item, repo, ref)
+             card, entry = kept, {"id": ref, "type": type_}
+         elif card_id:  # a Queue card: the entry is the card's `start` now, not *for you*
+@@ -5951,6 +5953,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
+                     return {"ok": True, "focus": met["own"]}
+                 held_by = dict(met["other"])
+             mine, rest = card_entries(card) if card is not None and kept is None else ([qid(repo, ref)], [])
++            mail: dict[str, Any] | None = None  # what is attached to the card, for its ids and its block
+             walk = False  # the header's press on a card where two or more items count (TD-1340)
+             if steps:  # the lines, in their order (TD-3497)
+                 mine, rest = steps, []
+@@ -5960,8 +5963,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
+                 with contextlib.suppress(Exception):  # unread, *waits on me* is the card's ledger entries
+                     index = card_index(reading)
+                     # with the card, so an *answered — waiting on <asker>* item counts as the page drew it (TD-1843)
+-                    got = (await card_mail(h, records, index, None, [card]))[1]
+-                    wants = card_wants((got.get("cards") or {}).get(str(card.get("id"))), "", False)
++                    mail = (await card_mail(h, records, index, None, [card], raw=True))[1]
++                    wants = card_wants((mail.get("cards") or {}).get(str(card.get("id"))), "", False)
+                     mine = waits_on_me(mine, wants)
+                     # counted afresh at the press, whatever the page drew: with two or more the walk sentence, and
+                     # *waits on me* leaves out an entry *answered — waiting on <asker>*, which waits on its asker
+@@ -6087,15 +6090,18 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
+                 review = got["review"]
+             # the `project` badge, as New session's (§4.9, TD-1043): the badge alone, not the Project block
+             project, _block = await asyncio.to_thread(teams.reach_block, org, root, host_name())
+-            # the card as `ao card` prints it under a pane, read last and never on a kept card (§4.5 screen 12,
+-            # TD-1903): what the card read answers but a card, or a failed read, leaves it out and never refuses the
++            # the card as `ao card` prints it under a pane, never on a kept card (§4.5 screen 12, TD-1903), cut from
++            # the readings this press already made: a second `queue`, `list` and `card_mail` for it took the press
++            # past its second (TD-4619). No card cut, or a mail read that failed, leaves it out and never refuses the
+             # press — `sent`, never `prompt`, which `form()` reads when the create is refused below
+             card_ref = str(card.get("id") or "") if card is not None and kept is None else ""
+             sent = prompt
+             with contextlib.suppress(Exception):
+-                got = json.loads(json.dumps(await h.card(card_ref, words=False), default=str)) if card_ref else None
+-                if isinstance(got, dict) and isinstance(got.get("card"), dict):
+-                    block = cardtext.card_block(got, card_ref)
++                cut = None
++                if card_ref and mail is not None:
++                    cut = card_view(queued, mail, card_ref, datetime.now(UTC), records, words=False)
++                if isinstance(cut, dict) and isinstance(cut.get("card"), dict):
++                    block = cardtext.card_block(json.loads(json.dumps(cut, default=str)), card_ref)
+                     sent = repoconfig.work_text(ref, repo, ledger, why_key, card=block, **work)
+             try:
+                 s = await call(
+diff --git a/src/shiftlead/ui/queue.py b/src/shiftlead/ui/queue.py
+index b5e9be87c..02b844f9b 100644
+--- a/src/shiftlead/ui/queue.py
++++ b/src/shiftlead/ui/queue.py
+@@ -1591,7 +1591,7 @@ def card_view(
+         return None
+     cid = index[key][0]
+     m = mail or {}
+-    view = queue_view(q, now, m, None, fleet)
++    view = queue_view(q, now, m, None, fleet, only=cid)
+     shaped = next((c for g in ("in_progress", "waiting", "up_next") for c in view[g] if str(c["id"]) == cid), None)
+     if shaped is None:  # a card in no group the page draws: the page shows none, so neither does this
+         return None
+@@ -2039,6 +2039,7 @@ def queue_view(
+     mail: Mapping[str, Any] | None = None,
+     promotes: Any = None,
+     fleet: Iterable[Mapping[str, Any]] | None = None,
++    only: str = "",
+ ) -> dict[str, Any]:
+     """The page's groups from the `queue` reading (§4.5 screen 12 *Groups*):
+ 
+@@ -2063,7 +2064,8 @@ def queue_view(
+     drawn on its pill, Read in the body, raising the card's status to *needs you* or *steer*. `promotes` is the `host`
+     reading's: each completed line's `live` is its close's promote state, *not yet live* or *live* by the
+     newest close it holds, "" where its repo promotes nothing or live is unknown (§4.5 screen 12, TD-904). `fleet`
+-    is the live records: each open card's `session` (`card_session`) is what its **Start session** reads (TD-912)."""
++    is the live records: each open card's `session` (`card_session`) is what its **Start session** reads (TD-912).
++    With `only` the groups hold that card alone, shaped as among them all, and no completed card is read."""
+     fleet = list(fleet or ())
+     q = queue or {}
+     cards = [c for c in q.get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
+@@ -2072,6 +2074,9 @@ def queue_view(
+         str(e.get("qid") or "").partition("#")[0] for c in q.get("completed") or [] for e in c.get("entries") or ()
+     }
+     one_repo = len(repos - {""}) <= 1
++    if only:  # one card for `card_view`: every other card shaped beside it was most of what that read cost (TD-4619)
++        cards = [c for c in cards if str(c.get("id")) == only]
++        q = {**q, "completed": []}
+ 
+     mentioned = (mail or {}).get("mentioned") or {}
+     shaped: list[dict[str, Any]] = []
+diff --git a/tests/test_queue_card.py b/tests/test_queue_card.py
+index 0b45c3a7e..797ace537 100644
+--- a/tests/test_queue_card.py
++++ b/tests/test_queue_card.py
+@@ -120,6 +120,17 @@ def test_card_view_finds_a_card_by_any_entry_it_holds():
+     assert view("s#TD-2") == {"completed": {"closed": at(3), "pr": 12}}
+ 
+ 
++def test_one_card_shaped_alone_is_the_card_shaped_among_them_all():
++    """`card_view` shapes its one card (TD-4619: every card beside it was most of what the read cost): its chips read
++    the repos of the whole reading, so the card is the same either way."""
++    q, got = fixture()
++    every = queue_view(q, NOW, got, None, [])
++    for group in ("in_progress", "waiting", "up_next"):
++        for c in every[group]:
++            one = queue_view(q, NOW, got, None, [], only=c["id"])
++            assert [x for g in ("in_progress", "waiting", "up_next") for x in one[g]] == [c], c["id"]
++
++
+ def test_a_card_in_no_group_the_page_draws_is_none():
+     q = queue()
+     q["cards"][0]["group"] = "elsewhere"
+diff --git a/tests/test_queue_start_card.py b/tests/test_queue_start_card.py
+index 174e53b06..00334ee2b 100644
+--- a/tests/test_queue_start_card.py
++++ b/tests/test_queue_start_card.py
+@@ -1,8 +1,9 @@
+ """TD-1903, design §4.5 screen 12 *Three verbs: Start session*, §4.5a *Inbox row: ledger entry*, §4.7 *`ao card`*: a
+ **Start session** prompt carries the card as `ao card` prints it under a pane — no mail's words — between the id
+ lists and the closing sentence, marked as data by a sentence of its own and *— end of the card —*, bounded at
+-`CARD_PROMPT_CAP` and cut at a row's or an item's boundary. It is read last and left out where no open card holds
+-the entry, on a kept card's press, where the read fails or answers anything but a card, and on the form road."""
++`CARD_PROMPT_CAP` and cut at a row's or an item's boundary. It is cut from the readings the press already made
++(TD-4619), and left out where no open card holds the entry, on a kept card's press, where the mail read fails or the cut
++answers anything but a card, and on the form road."""
+ 
+ from __future__ import annotations
+ 
+@@ -32,21 +33,22 @@ def _got(words: bool = False) -> dict:
+ 
+ 
+ def _reads(monkeypatch, got: Any = None, exc: Exception | None = None) -> list[tuple[str, bool]]:
+-    """`Readings.card` answering `got` (or raising `exc`), each read recorded; set before the world's client."""
++    """`card_view`, the press's cut, answering `got` (or raising `exc`), each cut recorded; set before the world's
++    client."""
+     asked: list[tuple[str, bool]] = []
+ 
+-    async def card(self, id, words):
++    def cut(queue, mail, id, now, fleet, *, words):
+         asked.append((id, words))
+         if exc is not None:
+             raise exc
+         return got
+ 
+-    monkeypatch.setattr(ui.Readings, "card", card)
++    monkeypatch.setattr(ui, "card_view", cut)
+     return asked
+ 
+ 
+ def _press(tmp_path, monkeypatch, body: dict, **world) -> str:
+-    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], **world)
++    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], **{"inbox": [], **world})
+     r = c.post("/api/ledger/start", json={"repo": "samscrape", **body})
+     assert r.status_code == 200 and r.json().get("ok"), r.text
+     (kw,) = created
+@@ -127,7 +129,7 @@ def test_a_card_press_carries_the_card_between_the_id_lists_and_the_closing_sent
+     assert asked == [(CID, False)], "the read `/api/queue/card` serves: no mail's words"
+     assert prompt == repoconfig.work_text(
+         "TD-9", "samscrape", "docs/technical_debt.md", "yours", "Queue",
+-        ["samscrape#TD-012", "samscrape#TD-009"], ["samscrape#TD-020"], card=cardtext.card_block(got, CID),
++        ["samscrape#TD-012", "samscrape#TD-009"], ["samscrape#TD-020"], card=cardtext.card_block(got, CID), walk=True,
+     )  # fmt: skip
+     assert f"{IDS}\n\n{DATA}\n\n" in prompt and prompt.endswith(f"\n\n{cardtext.CARD_END}\n\n{TAIL}")
+     assert "SECRET" not in prompt and "I drive this one" not in prompt
+@@ -148,6 +150,31 @@ def test_the_real_read_carries_the_card_ao_card_prints_and_never_a_mails_words(t
+     assert "  m-41 · ask · from " in block and "SECRET" not in kw["prompt"]
+ 
+ 
++def test_a_failed_mail_read_leaves_the_card_out_and_never_refuses(tmp_path, monkeypatch):
++    """A card cut with no mail read would say the card holds no item."""
++    asked = _reads(monkeypatch, _got())
++    prompt = _press(tmp_path, monkeypatch, CARD_PRESS, queue=_q(), inbox=None)
++    assert asked == [] and prompt.endswith(f"the rest — samscrape#TD-020. {TAIL}"), prompt
++
++
++def test_the_press_reads_the_queue_and_the_sessions_once_each(tmp_path, monkeypatch):
++    """What stands before the answer (TD-4619; §4.5 *Responsiveness* rule 2): the card block is cut from the press's
++    own `queue`, `list` and mail reads, never by a second round of them."""
++    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], queue=_q(), inbox=[])
++    calls: list[str] = []
++
++    class Counting(ui.LocalClient):
++        async def call(self, method, **kw):
++            calls.append(method)
++            return await super().call(method, **kw)
++
++    monkeypatch.setattr(ui, "LocalClient", Counting)
++    r = c.post("/api/ledger/start", json={"repo": "samscrape", **CARD_PRESS})
++    assert r.status_code == 200 and r.json().get("ok"), r.text
++    assert [calls.count(m) for m in ("queue", "list", "create")] == [1] * 3, calls
++    assert DATA in created[0]["prompt"]
++
++
+ def test_an_inbox_row_press_reads_the_card_that_holds_its_entry(tmp_path, monkeypatch):
+     got = _got()
+     asked = _reads(monkeypatch, got)
+@@ -169,15 +196,13 @@ def test_an_inbox_entry_on_no_card_carries_none_and_reads_none(tmp_path, monkeyp
+         ({"ambiguous": ["a", "b"]}, None),
+         ({"completed": {"closed": "2026-11-16"}}, None),
+         ({"card": "not a card"}, None),
+-        (None, ui.CardRefused("down", "no socket")),
+         (None, RuntimeError("anything at all")),
+     ],
+ )
+-def test_a_read_that_is_no_card_or_fails_leaves_the_card_out_and_never_refuses(tmp_path, monkeypatch, answer, exc):
++def test_a_cut_that_is_no_card_or_fails_leaves_the_card_out_and_never_refuses(tmp_path, monkeypatch, answer, exc):
+     asked = _reads(monkeypatch, answer, exc)
+     prompt = _press(tmp_path, monkeypatch, CARD_PRESS, queue=_q())
+-    assert asked == [(CID, False)] and prompt == f"I opened this session from the Queue to work TD-9 of samscrape's " \
+-        f"ledger (docs/technical_debt.md) myself: it waits on me (its owner is me). {IDS} {TAIL}"  # fmt: skip
++    assert asked == [(CID, False)] and prompt.endswith(f"{IDS} {TAIL}") and "end of the card" not in prompt, prompt
+ 
+ 
+ def test_a_kept_cards_press_reads_no_card(tmp_path, monkeypatch):
+@@ -190,7 +215,7 @@ def test_a_kept_cards_press_reads_no_card(tmp_path, monkeypatch):
+ def test_the_form_roads_url_carries_the_prompt_without_the_card(tmp_path, monkeypatch):
+     """A create the host agent refuses comes after the card's read: the form still carries the card-less prompt."""
+     asked = _reads(monkeypatch, _got())
+-    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], queue=_q(), refuse="no room")
++    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], queue=_q(), inbox=[], refuse="no room")
+     r = c.post("/api/ledger/start", json={"repo": "samscrape", **CARD_PRESS})
+     got = r.json()
+     assert r.status_code == 200 and got["ok"] is False and "no room" in got["why"], r.text

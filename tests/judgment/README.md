@@ -1,10 +1,12 @@
 # The judgment sets
 
 A model's fitness for a role, measured before it takes the role. One directory per set, each run by hand with `pdm
-run judge <set> --profile <p>`, never in CI, its row in `docs/judgment/<set>.md`. A set is one of two kinds: a
+run judge <set> --profile <p>`, never in CI, its row in `docs/judgment/<set>.md`. A set is one of three kinds: a
 **planted-defect set** (design §4.9b *A model's fitness, before the role*, TD-1649; the fact-checker's is the first),
 which has no `set.toml`, and **the builder's set** (*A builder's fitness, before it builds*, TD-3454), whose
-`set.toml` says `kind = "build"`. `tests/test_judge.py` and `tests/test_judge_build.py` hold each set's shape.
+`set.toml` says `kind = "build"`, and **the reviewer's set** (*A build reviewer's fitness, on faults we know*,
+TD-3964), whose `set.toml` says `kind = "review"`. `tests/test_judge.py`, `tests/test_judge_build.py` and
+`tests/test_judge_review.py` hold each set's shape.
 
 # The planted-defect sets
 
@@ -106,3 +108,22 @@ session is not sandboxed**: it has all of a live builder's reach, asks no permis
 account can. Its clone's one remote is a local bare repository, and `GH_CONFIG_DIR` names an empty directory, which
 hides `gh`'s stored login from a plain `gh` and is no fence. Run a model here only where you would let it run a
 session at all.
+
+# The reviewer's set
+
+`reviewer/` shows a model past pull requests of this repo whose faults are known, and counts the ones it would have
+stopped. `pdm run judge reviewer --profile <login> --model <full id>` says what a run would cost and starts nothing;
+`--go` runs it, inside a `bwrap` fence (`scripts/judge_fence.py`); the design says what every other word does.
+
+- `set.toml`: `kind = "review"` and `role = "reviewer"`.
+- `<nn>-<what>/`: `change.patch`, against the commit `case.toml` pins; `pull-request.md`, the title and body as they
+  stood at that head, with nothing a review wrote; and `case.toml` with `pinned`, `entry`, `origin` (`escaped`,
+  `caught`, `planted` or `clean`), `reviewed_by`, `opened` (the day the pull request was opened), and on a defect case
+  one `[[defect]]`: `id`, `file`, `lines`, `says`, and any number of `[[defect.also]]`. A range is at most 20 lines at
+  the pushed head. No line of a case tells its answer or names the pull request's real number: the number is the
+  case's place in the set. A case's name is never shown to the model under review.
+- A case is checked by hand before it is added: the patch applies to its pin, a planted case's own tests still pass,
+  and a clean case merged at least fourteen days before it was picked with nothing blocking.
+
+Three of the 28 cases are here; TD-4135 adds the rest, and no run counts until the set holds seven escaped, seven
+caught, six planted and eight clean.

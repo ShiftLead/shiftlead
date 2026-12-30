@@ -101,30 +101,6 @@ entry_servicing = teams.entry_servicing
 entry_teams = teams.entry_teams
 
 
-def entry_hand(servicing: list[dict[str, str]], records: Mapping[str, dict[str, Any]]) -> dict[str, str]:
-    """The hand-off's state for a repo (§4.5a, the Inbox's live-look hand): `{team, to, name, why, line}`.
-    `why` is the reason the button is disabled — *no team services this repo*, *this team has no
-    techlead seat*, *<seat>: the techlead seat has no checkout on its host* — else empty; `line` is
-    §4.10's *When it is read* for an `ask` with no bound in the form's voice (TD-1190): a seat on call —
-    no record, or one `exited` or `closed`, `read_when`'s test — *No techlead is running: …*; else the
-    record's own sentence (`refill`), a capital first and a full stop at its end."""
-    if not servicing:
-        return {"team": "", "to": "", "name": "", "why": "no team services this repo", "line": ""}
-    first = servicing[0]
-    if not first.get("seat"):
-        lead = first.get("techlead") or ""
-        why = f"{lead}: the techlead seat has no checkout on its host" if lead else "this team has no techlead seat"
-        return {"team": first["team"], "to": "", "name": "", "why": why, "line": ""}
-    rec = records.get(first["seat"])
-    if not rec or is_ended(rec):
-        line = "No techlead is running: one starts on the next tick and reads it first."
-    else:
-        rw = rec.get("read_when")
-        line = str(rw.get("refill") or "") if isinstance(rw, dict) else ""
-        line = line[:1].upper() + line[1:] + ("" if not line or line.endswith((".", "!", "?")) else ".")
-    return {"team": first["team"], "to": first["seat"], "name": first["name"], "why": "", "line": line}
-
-
 # -- the Repo page (design §4.5 screen 11, TD-176 slice 5) -------------------------------------------
 
 # the page's seven kinds and *no lane*, each a list with its `#debt-<key>` anchor (§4.5 screen 11, §4.4, TD-418): an

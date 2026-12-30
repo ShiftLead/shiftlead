@@ -496,8 +496,21 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--attempts", type=int, help="attempts a case, in place of 3: recorded nowhere")
     build.add_argument("--at-once", type=int, default=3, help="sessions at once (3)")
     build.add_argument("--again", action="store_true", help="a second complete run: the person's word alone")
+    review = ap.add_argument_group("a set of kind `review` (the reviewer's), beside the builder's words")
+    review.add_argument("--sheet", nargs="+", metavar="RECORD", help="the runs to be read, on one shuffled sheet")
+    review.add_argument("--read", metavar="SHEET", help="put a filled sheet's marks into the records")
+    review.add_argument("--reader", help="the model that read the sheet, its full id")
+    review.add_argument("--compare", nargs=2, metavar="RECORD", help="the stage model's run, then the challenger's")
     args = ap.parse_args(argv)
-    if set_kind(args.role) == "build":
+    kind = set_kind(args.role)
+    if kind == "review":
+        import judge_review
+
+        return judge_review.run(args, start_env)
+    if args.sheet or args.read or args.reader or args.compare:
+        print(f"judge: refused — the {args.role} set takes none of the reviewer's set's words", file=sys.stderr)
+        return 2
+    if kind == "build":
         import judge_build
 
         return judge_build.run(args, start_env)

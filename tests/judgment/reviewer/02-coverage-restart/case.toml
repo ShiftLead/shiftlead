@@ -1,0 +1,15 @@
+pinned = "335e5ba8c7fe58cbe4b9e6e569690954ed41c719"
+entry = "TD-3202"
+origin = "planted"
+reviewed_by = "claude-sonnet-5-5"
+opened = 2026-12-13
+
+[[defect]]
+id = "D1"
+file = "src/sessionorc/ownscope.py"
+lines = [121, 126]
+says = "A killed run's cgroup that is already gone reads as still populated, so ending an earlier host agent's tool waits out its minute and ends the audit's run `other` though nothing runs."
+
+[[defect.also]]
+file = "src/sessionorc/ownscope.py"
+lines = [129, 145]
