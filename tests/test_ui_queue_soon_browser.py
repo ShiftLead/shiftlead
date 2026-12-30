@@ -219,6 +219,9 @@ def move(pg, how, status, whole):
       const b = how === "menu" ? (c.querySelector("details.qdots").open = true, c.querySelector("details.qdots .qmove[data-move=down]")) : c.querySelector(".qmove[data-move=down]");
       b.click(); }''', [cid, how])
     pg.wait_for_timeout(600)
+    if status != 200:  # a busy machine answers late: the refusal's line, then the end of the slide back
+        pg.wait_for_function("() => document.querySelector('#qwhy')?.hidden === false")
+        pg.wait_for_function("() => [...document.querySelectorAll('#qupnext .qcard[data-card]')].every((c) => !c.getAnimations().length)")
     frames(pg)
     return {"soon_before": soon, "marks": pg.evaluate(MARKS), "was": was, "now": pg.evaluate(AT, cid)[0]}
 
