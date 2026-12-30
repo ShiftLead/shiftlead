@@ -34,7 +34,9 @@
     `scale.suites` (TD-2591), `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
     settings under `teams.<team>` (`schedule`, `until`, `balance`, and before the cut-over `on_work`,
     `flow`, `size` and `max`). `ao gate`, `ao schedule`,
-    `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all write through it.
+    `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all write through it. An **Undo** on a page sends `was`
+    beside the change, and the write is refused where the key no longer holds it (*designed, not built*, TD-4709; §4.5
+    screen 16 *One way to save*).
   - **`personal_set`** (*designed, not built*, TD-3640), the Settings page's *Personal repo* row, a person's own: `personal`,
     after the checks of §4.9f *The Personal repo*. **`repo_about`** (TD-3634), the Repo page's **✎**, the
     same: `repos.<repo>.about`, a line of at most 300 characters, emptied to remove the key; `set_settings` refuses it.
