@@ -2,17 +2,18 @@
  "id": "TD-4447",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4447",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4447",
  "pr": 7386,
- "entered_at": "2026-12-30T17:38:24Z",
+ "entered_at": "2026-12-30T17:57:33Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "42734a9835450a8cd5fa1e755ca2d1717e6d02a7",
+   "head": "afc4345ecbba582cecfc8ef93c51aa3652cdd427",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T17:38:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at afc4345ecb. All five findings of the last review are fixed, the two build-changing ones with tests that cover them. The new tests pass here (term link, term wire, term down, the changed page and container tests), the precheck is green on this head, it merges cleanly with main, and the four screenshots match their lines. Two minor findings. 1. minor: src/shiftlead/ui/app.py, _term_over_link writes \"this session's pane is gone (<why>)\" for every dead ending. A terminal ended for a fault (\"the node sent past twice the limit\", termhome._fault and termnode's t.fault) is also dead, and its pane is still there, so the line is false in that case; the why alone would do. 2. minor: tests/test_term_link.py, test_eight_busy_terminals_never_cost_the_link never asserts that its eight terminals are still open and moving, so it would pass with all of them ended early and no load on the link. A probe here at 15 KB/s found all eight open after 17 s, printing and pasting, and the printing ones still drawing, so the behaviour holds; asserting ended is None for each at the end would keep it so.",
+   "by": "ao-shiftlead-review-td-4447",
+   "to": "protected-read",
+   "head": "afc4345ecbba582cecfc8ef93c51aa3652cdd427",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4447",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T17:39:11Z",
+    "ended": "2026-12-30T17:57:33Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 847489,
+      "cache_write": 143637,
+      "input": 16,
+      "output": 11681,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5523
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 17145,
+      "cache_read": 1073983,
+      "cache_write": 160870,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8447
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T17:57:33Z"
   }
  ],
  "intent": null,
