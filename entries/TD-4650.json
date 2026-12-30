@@ -2,21 +2,61 @@
  "id": "TD-4650",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-4650",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-4650",
  "pr": 7365,
- "entered_at": "2026-12-30T09:16:00Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-30T10:11:01Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-4650",
+   "to": "review",
+   "head": "42f4f2cf147f076147aaa3bb1cd3630d9930ee14",
+   "run": {
+    "session": "ao-shiftlead-build-td-4650",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T09:15:58Z",
+    "ended": "2026-12-30T10:11:01Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3235943,
+      "cache_write": 142785,
+      "input": 54,
+      "output": 25738,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1522
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T10:11:01Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "sent_back": 0,
@@ -25,5 +65,7 @@
  "spent_before": {
   "ao-shiftlead-build-td-4650": {}
  },
- "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+ "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
+ "last_step": null,
+ "check_waits": null
 }
