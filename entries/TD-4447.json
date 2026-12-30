@@ -2,22 +2,29 @@
  "id": "TD-4447",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4447",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4447",
  "pr": 7386,
- "entered_at": "2026-12-30T16:31:39Z",
+ "entered_at": "2026-12-30T16:42:05Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "42734a9835450a8cd5fa1e755ca2d1717e6d02a7",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T16:31:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 42734a9835. The road itself works as \u00a74.6 has it: the new tests pass here and the precheck is green on this head. Two things must change; three are minor. 1. build-changing: a link that drops while a helper is starting takes one of the node's eight places for good. `Mux.close` cancels every handler in flight (`link.py`, `for task in list(self._serving): task.cancel()`), and `NodeTerminals.open` (`termnode.py`) has already put the terminal in `self.held` and is awaiting `create_subprocess_exec`, where only `OSError` removes it. The CancelledError leaves the entry behind; `close_all` then only sets `given_up`, which nobody is left to act on. Reproduced with a real `Mux` and a real helper: with the end of the stream coming 1 to 6 loop turns after `term_open`, the entry was still held three seconds after `close_all`, each time. The window is short, but nothing gives the place back until the node's agent restarts, and after eight every open is refused as \"has 8 terminals open\", which closes 4404. \u00a74.6 says an open given up leaves nothing on the node and that the place is free once the helper has gone. Free the place on any exception (and end the helper if it was made), with a test that drops the link during the start. 2. build-changing: the 16 KiB window on the node is not tested. With `while t.unacked_out + len(data) > termwire.WINDOW` in `termnode._from_helper` replaced by `while False`, both `test_a_client_that_does_not_read_holds_only_its_own_terminal` and `test_one_busy_pane_on_a_100_kb_line_holds_an_act_up_by_under_a_second` still pass. The first measures `stuck.seen`, which cannot grow because the test's own client has stopped reading; neither asserts that the terminal is still open, so one ended as `dead` past twice the limit would pass too. The entry's Done when asks that \"the node stops reading the helper at the limit\". Assert that the terminal has not ended after the hold and draws fresh output once released, and that the node's unacknowledged bytes stay within the window. 3. minor: `AO.termDown` (`app.js`) puts \"the terminal opens again when it is\" after every reason it does not know, so the page writes \"laptop did not answer in ten seconds \u2014 the terminal opens again when it is\", and the same after \"the terminal's helper ended without saying how\" and \"the attach was ended by a signal\". Those need a tail that reads. 4. minor: `_not_linked` (`agent_link.py`) reads `links[host].why`, which is still \"linked\" when a write fails before the link's reader has ended, so the reason can read \"laptop is not linked: linked\". `tests/test_term_wire.py` expects those words. Use the LinkClosed's own reason there. 5. minor: `TermClient.receive` parses the line outside its `try`. If the home's agent dies part way through a line, `readline` returns the part, `json.loads` raises ValueError, and the route takes that as the browser having gone: it returns without closing 4503 \"the host agent is not answering\".",
+   "by": "ao-shiftlead-review-td-4447",
+   "to": "build",
+   "head": "42734a9835450a8cd5fa1e755ca2d1717e6d02a7",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4447",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T16:32:31Z",
+    "ended": "2026-12-30T16:42:05Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 720428,
+      "cache_write": 156340,
+      "input": 14,
+      "output": 15046,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6958
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T16:42:05Z"
   }
  ],
  "intent": null,
