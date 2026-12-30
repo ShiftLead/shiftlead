@@ -76,6 +76,11 @@ audits:
   every: 7 days
   batch: {findings: 15, files: 3}
   brief: docs/briefs/friction-audit.md
+- name: Tools audit
+  model: sonnet
+  every: 7 days
+  batch: {findings: 15, files: 3}
+  brief: docs/briefs/tools-audit.md
 repo-set:
   docs-audit:
   - touching
@@ -87,6 +92,12 @@ repo-set:
   - touching
   - size
   friction-audit:
+  - name
+  - model
+  - every
+  - batch
+  - brief
+  tools-audit:
   - name
   - model
   - every
