@@ -2,17 +2,18 @@
  "id": "TD-4495",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4495",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4495",
  "pr": 7325,
- "entered_at": "2026-12-30T03:28:17Z",
+ "entered_at": "2026-12-30T05:17:43Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "638963820e746a3102e6863b4a5af6a3ded61609",
+   "head": "d428f50f07c203cbf158675c5754e68f1d0994ee",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T03:28:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d428f50f0. The change does what TD-4495 asks, and the four findings of the review at 638963820 are fixed: page_widths.py and the smoke wait for `data-soon` to go and tell a page that keeps it, a step holds the topmost card itself, the blank line in design 4.5 is back, and the call in moveCard's catch that did nothing is gone. Both screenshots match their lines. Two minor findings, neither blocking. 1. minor: docs/history/TD-4495.md has a dated line for rule 4 alone. The pull request also changes design 4.5 Widths (a page is read once it is laid out whole) and design 6 (the smoke's width read waits, and says when it could not read), and neither has its dated line; 6 has no section in the file. 2. minor: test_ui_queue_soon_browser.py's move_refused case failed once in my first run (8 test files together, load about 14 to 29), then passed 6 of 6 (five alone, one in the whole file, 18 of 18). I did not keep that failure's values, so the cause is not known; the case reads the card's place after a fixed 600 ms wait, which a busy machine may outlast. Waiting for the refusal's line and the slide's end would be steadier. Not counted: test_back failed 3 of 4 at this head and 2 of 3 on main at 38dc7798b (offset 0 after the return), which TD-3890 records; test_landing failed once in that first run, then passed 3 of 3 here and 3 of 3 on main, and TD-3890 records it too.",
+   "by": "ao-shiftlead-review-td-4495",
+   "to": "protected-read",
+   "head": "d428f50f07c203cbf158675c5754e68f1d0994ee",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4495",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T03:28:50Z",
+    "ended": "2026-12-30T05:17:43Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2066040,
+      "cache_write": 247926,
+      "input": 48,
+      "output": 9111,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.579
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 52,
+      "output": 20458,
+      "cache_read": 3031096,
+      "cache_write": 157290,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2739
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T05:17:43Z"
   }
  ],
  "intent": null,
