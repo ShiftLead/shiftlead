@@ -2,18 +2,18 @@
  "id": "TD-4631",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4631",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4631",
  "pr": 7361,
- "entered_at": "2026-12-30T12:31:51Z",
+ "entered_at": "2026-12-30T12:36:18Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "4c38898172f8c9528fd423bbf49373b5996161e2",
+   "head": "45a544027740b64e5fa362c5315d40b6a52b754d",
    "stage": "review",
    "outcome": "ship"
   },
@@ -208,6 +208,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T12:31:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 45a544027. The index narrows the rows and the match itself is unchanged; the ledger is looked up after the merging read, read at that commit, and a failed read is not kept. The 130 tests of the new file, test_stage_tick, test_stage_job_tick and test_entryid_one_place pass, and the new tests fail when the commit is looked up before the merging read, when nothing is kept, and when each entry walks all the rows. The processor times in the body were not measured again. 1. minor: `stage_fetch._read_listed` now refuses a single-file ledger whose archive is in the tree but could not be read (`_archive_unread`). `ledger_read` shares it, so an offer's second look refuses there too. It is right and tested, but neither design \u00a74.4 *A stage pass uses again what has not moved* nor docs/history/TD-4631.md says it; one clause beside \"A read that failed is not kept\" would. 2. minor, there before this change: the docstring of `src/shiftlead/stage_fetch.py`, whose paragraph this edits, still ends \"Nothing calls this yet\", though `stage_tick` and `stage_pass` do.",
+   "by": "ao-shiftlead-review-td-4631",
+   "to": "protected-read",
+   "head": "45a544027740b64e5fa362c5315d40b6a52b754d",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4631",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T12:32:48Z",
+    "ended": "2026-12-30T12:36:18Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 438568,
+      "cache_write": 112609,
+      "input": 12,
+      "output": 5683,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1023
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 8466,
+      "cache_read": 675090,
+      "cache_write": 114255,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2184
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T12:36:18Z"
   }
  ],
  "intent": null,
