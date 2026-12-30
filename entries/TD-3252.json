@@ -2,18 +2,19 @@
  "id": "TD-3252",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3252",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3252",
  "pr": 7405,
- "entered_at": "2026-12-30T21:37:02Z",
+ "entered_at": "2026-12-30T21:44:02Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "09860a9145eb83ec2b15aa5a348a83dd6c4fc79e",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "09860a9145eb83ec2b15aa5a348a83dd6c4fc79e",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T21:37:02Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 09860a914. The design's answers hold against the code: the keeper already holds the queue reading, its press serial, its down mark and its counts (rows.py RowsKeeper); a load today unpickles the kept reading twice and waits for a build in no named step (app.py queue_read); card_session searches every record for each card and item, and all three callers are named; a stub's key is read back off drawn markup (_item_tag); an item's want needs no session, so the first step can stand without one; freeing an old reading writes nothing, so sharing it with a worker thread is safe; the timing beacon takes no press serial; the build figures (median 2,037 ms, 95 of 181 over two seconds) match TD-4620. Worth keeping: nothing stored again, and its test can be looked up in /api/timing. No control, no page change, no work given to a model. Two minors, neither changes a build. (1) docs/design/4.5-ui.md Responsiveness rule 4, the revision passage: it says that from TD-4704 on the Queue draws 'host alone at each request', but it asks 'list' at each load and each part=1 too (item 2, TD-4704 Fix 3), and the part's Open session marks are drawn from it; TD-4704's builder should correct the sentence. (2) docs/synopses/TD-3252.md What it assumes leaves out that builds go on ending in about two seconds: 'about two seconds behind' and how often a load falls back to asking the home both rest on it, and the median was 4 to 5 s two days before the read.",
+   "by": "ao-shiftlead-second-read-td-3252",
+   "to": "fact-check",
+   "head": "09860a9145eb83ec2b15aa5a348a83dd6c4fc79e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3252",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T21:37:47Z",
+    "ended": "2026-12-30T21:44:02Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3408510,
+      "cache_write": 160071,
+      "input": 56,
+      "output": 26145,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2891
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T21:44:02Z"
   }
  ],
  "intent": null,
