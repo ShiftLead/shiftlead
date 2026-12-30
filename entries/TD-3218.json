@@ -2,22 +2,29 @@
  "id": "TD-3218",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3218",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "check-td-3218-rows-4",
  "pr": 7382,
- "entered_at": "2026-12-30T14:49:27Z",
+ "entered_at": "2026-12-30T14:52:23Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "3fd77f6ffe60b554b79a7a049ec93558c2fabb78",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -111,6 +118,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T14:49:27Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 3fd77f6. Recomputed from the live rows file: 273 builds, median told_ms 1944.4 (129 over two seconds; 1901.8 over 168 since 13:52:30), the read, work, keep and ops medians, reads by call, the split by load, and 14 of 40 and 68 of 107 followed within 1.5 s (counted from a build's end to the next one's start): all match. Two fresh loads of each page name no derivation. The median stayed under two seconds when the window was extended to 14:59 UTC (1881.6 over 332). ledger.py --check gives 0 errors. Minor 1: the last read's Log line gives the stage pass as 6.1% in the pasted loop line and 6.2% in its closing comparison; both are under the 10% line. Minor 2: design 4.4 (What a build costs) still says what meets the budget is not yet known whole and that TD-3218 reads the wait once the builds are live; the Resolved line points there, but the passing result is only in the entry's Log.",
+   "by": "ao-shiftlead-review-td-3218",
+   "to": "protected-read",
+   "head": "3fd77f6ffe60b554b79a7a049ec93558c2fabb78",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3218",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T14:49:49Z",
+    "ended": "2026-12-30T14:52:23Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 265547,
+      "cache_write": 60917,
+      "input": 10,
+      "output": 3574,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.612
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T14:52:23Z"
   }
  ],
  "intent": null,
