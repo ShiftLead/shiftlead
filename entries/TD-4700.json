@@ -2,65 +2,21 @@
  "id": "TD-4700",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-4700",
  "pr": 7412,
- "entered_at": "2026-12-30T23:35:39Z",
+ "entered_at": "2026-12-30T23:46:21Z",
  "counts": {
-  "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 4
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Fix it first": {
-   "blocked": true
-  },
-  "Move on": "second-read",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "1067ce3353eb-178842603330e75e",
-  "ask": "The settings design wrongly promises a separate history record for every change; fix that now, or move on?",
-  "context": "First read of #7412 at b258366e. 1 finding, build-changing. build-changing: \u00a74.5 screen 16 'One way to save', 'The history', says every change is one record of its own, a commit, and that changes are not gathered. The code does not guarantee this, and TD-4709 does not change it. rpc_set_settings (src/sessionorc/agent_settings.py) saves settings.yml and then makes the commit in a detached task (asyncio.create_task(self._commit_defs(...))); _team_store_saved does the same for team and set writes. defs.commit (src/sessionorc/defs.py, _commit) commits the file as it stands when git runs, under the message it was given. So if a second write saves before the first write's commit has read the file (the page sends its next queued write as soon as the reply arrives, and a commit can also be waiting on _defs_lock), both changes land in one commit under the first message; the second commit finds nothing changed and its message is dropped. Today a card's Save is one write, so this is rare; the design makes quick successive writes the normal case, and its 'Worth keeping' counts these records. TD-4709's Done when tests only that two quick changes land in order. Needed: either the design and TD-4709 say how each write gets its own commit (for instance the commit takes the text that write saved, or the next write is not applied until the earlier commit is made), with a test that two back-to-back writes leave two records, each holding its own key; or the history passage says quick changes may share a record, and 'Worth keeping' allows for that. Otherwise checked and found to hold: the settings on the page against the Common/Advanced table, keep_body writing 30 for an empty field, the routes that need 'on' and 'level', the three version hashes (team, login, built-in sets with repo picks), and the cross-field rules of notify and director writes.",
-  "answers": {
-   "Fix it first \u2014 A designer session makes the design either give each change its own record or say quick changes may share one, and it is read again.": {
-    "blocked": true
-   },
-   "Move on \u2014 The design goes to its second read with this still open; you accept that two very quick changes may land in one history record unless that read changes it.": "second-read",
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A design that makes every setting save as soon as it is changed, with an Undo, and splits the Settings page into Common and Advanced tabs. You approved its mockups.",
-   "rounds": [
-    "First read, 30 December: A removed price row lost its values, an Undo could overwrite a newer change, and some control rules were missing; six points, all answered.",
-    "First read, 30 December: An Undo had nothing to check against for login settings, and some settings could not be cleared; six points, all answered.",
-    "First read, 30 December: Several control descriptions still promised the old behaviour, and two pages could drop each other's price rows; four points, all answered.",
-    "First read, 30 December: The design says each change gets its own history record, but the program can put two quick changes into one."
-   ],
-   "open": "Only the history-record promise. The program saves the file, then records it a moment later, so a second quick change can be swept into the first record and lose its own description.",
-   "links": [
-    "[Pull request #7412](https://github.com/ShiftLead/shiftlead/pull/7412)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/b258366e468f86fa890dbfc0c0b57eda12d53207/docs/synopses/TD-4700.md)"
-   ],
-   "full": "First read of #7412 at b258366e. 1 finding, build-changing. build-changing: \u00a74.5 screen 16 'One way to save', 'The history', says every change is one record of its own, a commit, and that changes are not gathered. The code does not guarantee this, and TD-4709 does not change it. rpc_set_settings (src/sessionorc/agent_settings.py) saves settings.yml and then makes the commit in a detached task (asyncio.create_task(self._commit_defs(...))); _team_store_saved does the same for team and set writes. defs.commit (src/sessionorc/defs.py, _commit) commits the file as it stands when git runs, under the message it was given. So if a second write saves before the first write's commit has read the file (the page sends its next queued write as soon as the reply arrives, and a commit can also be waiting on _defs_lock), both changes land in one commit under the first message; the second commit finds nothing changed and its message is dropped. Today a card's Save is one write, so this is rare; the design makes quick successive writes the normal case, and its 'Worth keeping' counts these records. TD-4709's Done when tests only that two quick changes land in order. Needed: either the design and TD-4709 say how each write gets its own commit (for instance the commit takes the text that write saved, or the next write is not applied until the earlier commit is made), with a test that two back-to-back writes leave two records, each holding its own key; or the history passage says quick changes may share a record, and 'Worth keeping' allows for that. Otherwise checked and found to hold: the settings on the page against the Common/Advanced table, keep_body writing 30 for an empty field, the routes that need 'on' and 'level', the three version hashes (team, login, built-in sets with repo picks), and the cross-field rules of notify and director writes.",
-   "recommend": "Fix it first",
-   "because": "The fix is small, and your own test of whether this design was worth keeping counts these history records.",
-   "by": "ao-shiftlead-first-read-td-4700"
-  },
-  "at": "2026-12-30T23:39:10Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Fix it first \u2014 A designer session makes the design either give each change its own record or say quick changes may share one, and it is read again.",
  "verdicts": {
   "first-read": {
    "head": "b258366e468f86fa890dbfc0c0b57eda12d53207",
@@ -456,6 +412,15 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T23:39:10Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Fix it first \u2014 A designer session makes the design either give each change its own record or say quick changes may share one, and it is read again.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-30T23:46:21Z"
   }
  ],
  "intent": null,
@@ -493,5 +458,7 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
