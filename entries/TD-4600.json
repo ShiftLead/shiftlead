@@ -2,18 +2,19 @@
  "id": "TD-4600",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4600",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4600",
  "pr": 7331,
- "entered_at": "2026-12-30T04:29:32Z",
+ "entered_at": "2026-12-30T04:34:53Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "475249248a4c9387aa756f0f8b188ab42f3e101f",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "475249248a4c9387aa756f0f8b188ab42f3e101f",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T04:29:32Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 47524924: ready; four minor findings, none blocking. The Worth keeping answers hold against the repo: stage_parts and stage_told store nothing already stored, and the third answer can be looked up in host.json. The design starts no session, so it gives no work to a model. 1. minor: where the board-answers seat's turn alone raises, the reading is fresh (stage_job_tick.run takes board_waits afterwards) and merges() still runs, so a line whose job waits on the home's merge, or whose set cannot run board answers, would read 'the home has failed at answered questions' though its true wait is the merge, which goes on, or a cause the person can cure. \u00a74.9d and \u00a74.9e put the new word ahead of all but person, held and elsewhere; merging and cannot_run from a fresh reading belong with those. 2. minor: Worth keeping's third answer judges parts and brief only. stage_told.entries, TD-4622's half, has no value that would show the one-entry note not worth keeping, and it counts an entry again at each restart of the home, its run being in memory alone. 3. minor, confirming the first read: 'the team's room could not be read' never counts as a cause of the audits' part. open_sweep computes a missing room itself (stage_pass.py, repo.team not in rooms) and a StateError there leaves the team unread, which counts neither way, so TD-4621's test of each part from each cause cannot be written for it. 4. minor, confirming the first read: TD-4621 and docs/history/TD-4600.md say _jobs returns as if there were nothing to do on an unreadable org.yml; it goes on into stage_job_tick.run with no team started and may_start false. Asking org() first still holds. The first read's other two (a job record with no reading told to nobody; an unreadable entry told again after a restart) stand as it gave them. Checked and found true: reading_on's three None answers and TD-4622's codes; new_targets reading what the checkout alone holds; a seat answered None and the kept reading where the sweep raises; rule 13's hour; the two \u00a74.5a rows; the synopsis at 38 lines, within its shape and saying nothing the design does not.",
+   "by": "ao-shiftlead-second-read-td-4600",
+   "to": "fact-check",
+   "head": "475249248a4c9387aa756f0f8b188ab42f3e101f",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T04:31:57Z",
+    "ended": "2026-12-30T04:34:53Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1907364,
+      "cache_write": 121148,
+      "input": 38,
+      "output": 10161,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7266
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T04:34:53Z"
   }
  ],
  "intent": null,
