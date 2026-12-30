@@ -364,11 +364,16 @@ class SorterMixin:
         kept = w.part
         first = make(int(kept["id"].rsplit(".", 1)[1]), fields[0])
         first["added"] = kept["added"]
+        # a Personal part's take stays its own, so a push that lands late is still found (§4.9f *Its take*)
+        first.update({k: kept[k] for k in ("take", "pushed", "big") if k in kept})
         first |= {k: kept[k] for k in ("take", "pushed", "big") if k in kept}  # an entry may be there already
         kept.clear()
         kept.update(first)
         top = max(int(p["id"].rsplit(".", 1)[1]) for p in note["parts"])
-        note["parts"] += [make(top + i, f) for i, f in enumerate(fields[1:], 1)]
+        rest = [make(top + i, f) for i, f in enumerate(fields[1:], 1)]
+        for p in (kept, *rest):  # read again because the person said more, so each waits for their Approve
+            p["changed"] = True
+        note["parts"] += rest
 
     async def _sorter_release(self, s: Session, state: dict[str, Any], *, why: str = "", tried: bool = False) -> None:
         """Every item of the fill back to wait, a failed try of each where `tried`; the session closed."""

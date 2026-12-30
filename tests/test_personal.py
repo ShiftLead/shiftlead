@@ -18,6 +18,7 @@ from conftest import park_ticks
 from sessionorc import accounts, agent_common, agent_personal, hosts, intake, paths, personal, teamstore
 from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
+from sessionorc.agent_sorter import Waiting
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.ledgerboard import ledger as lb_ledger
 
@@ -148,6 +149,80 @@ def test_origin_moving_under_every_try_is_refused(tmp_path, monkeypatch):
     with pytest.raises(personal.Refused, match="origin moved under 5 tries in a row"):
         _file(root, "buy milk", "take-1")
     assert len(tries) == personal.TRIES == 5 and not _entry_names()
+
+
+def _ignoring(tmp_path: Path, whose: str, root: Path, *patterns: str) -> None:
+    """Ignore rules for `patterns`: the repo's own `.gitignore`, on origin, or the person's `core.excludesFile`."""
+    text = "".join(f"{x}\n" for x in patterns)
+    if whose == "repo":
+        (root / ".gitignore").write_text(text)
+        git(root, "add", "-f", ".gitignore")
+        git(root, "commit", "-q", "-m", "ignore")
+        git(root, "push", "-q", "origin", "main")
+    else:
+        (tmp_path / "excludes").write_text(text)
+        with (tmp_path / "gitconfig").open("a") as f:
+            f.write(f"[core]\n\texcludesFile = {tmp_path / 'excludes'}\n")
+
+
+@pytest.mark.parametrize("whose", ["repo", "person"])
+def test_what_git_ignores_is_committed_all_the_same(tmp_path, whose):
+    root = _make(tmp_path)
+    _ignoring(tmp_path, whose, root, "*.png", "*.md", "*.yml")
+    shot = tmp_path / "shot.png"
+    shot.write_bytes(b"png")
+    tid = _file(root, f"see {intake.mark('shot.png')}", "t1", files=[personal.File("shot.png", shot)])
+    assert {f"docs/ledger/{tid}.md", f"docs/ledger/files/{tid}/shot.png"} <= set(_origin_names())
+    personal.set_priority(root, tid, "high")
+    assert "High" in _origin_file(f"docs/ledger/{tid}.md")
+    assert personal.land_rank(root, "docs/ledger/rank.yml", {tid: "m"}, "queue: rank (shiftlead)")
+    assert tid in _origin_file("docs/ledger/rank.yml")
+    personal.close(root, tid, "done")
+    assert f"docs/ledger/archive/{tid}.md" in _origin_names()
+    assert f"docs/ledger/{tid}.md" not in _origin_names()
+
+
+def test_make_one_for_me_under_the_persons_ignore_file(tmp_path):
+    _ignoring(tmp_path, "person", tmp_path, "*.md")
+    _make(tmp_path)
+    assert "Ledgerboard: 4" in _origin_file("docs/ledger/README.md")
+
+
+def test_an_ignored_entry_left_by_a_try_that_failed_is_not_taken_for_one_at_origin(tmp_path):
+    root = _make(tmp_path)
+    _ignoring(tmp_path, "person", root, "*.md")
+
+    def stops() -> None:
+        raise personal.Refused("stopped before the push")
+
+    with pytest.raises(personal.Refused, match="stopped"):
+        _file(root, "buy milk", "t1", before_push=stops)
+    assert not _entry_names()
+    assert _file(root, "buy milk", "t1") == "ME-001" and _entry_names() == ["docs/ledger/ME-001.md"]
+
+
+@pytest.mark.parametrize(
+    "path, text, says",
+    [
+        ("docs/technical_debt.md", "# Technical debt\n", "is one file: it takes a directory"),
+        (".shiftlead.yml", "ledger: notes/todo\n", "names a ledger at notes/todo, which is not there"),
+        ("docs/ledger/README.md", "# L\n\nLedgerboard: 99\n", r"docs/ledger\) cannot be read: docs/ledger/README"),
+    ],
+)
+def test_a_ledger_no_entry_could_be_filed_in_is_refused_when_the_repo_is_set(tmp_path, path, text, says):
+    d, bare = tmp_path / "theirs", tmp_path / "theirs.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(d)], check=True)
+    (d / path).parent.mkdir(parents=True, exist_ok=True)
+    (d / path).write_text(text)
+    git(d, "add", "-A")
+    git(d, "commit", "-q", "-m", "start")
+    git(d, "remote", "add", "origin", str(bare))
+    git(d, "push", "-q", "-u", "origin", "main")
+    with pytest.raises(personal.Refused, match=says) as e:
+        personal.ensure_ledger(d)
+    assert "boards" not in str(e.value)  # the home's own tree is not the person's to read about
+    assert git(bare, "rev-parse", "main") == git(d, "rev-parse", "HEAD")
 
 
 def test_use_a_repo_i_have_refuses_in_the_designs_words(tmp_path, monkeypatch):
@@ -375,6 +450,31 @@ async def test_a_note_that_named_personal_is_filed_with_no_approval(agent, tmp_p
         await agent._personal_pass(datetime.now(UTC))
         await agent._personal_wait(f"{nid}.1")
         assert (await _part(me, f"{nid}.1"))["state"] == "filed"
+
+
+async def test_a_part_the_person_put_words_to_waits_for_approve_and_so_does_all_read_from_it(agent, tmp_path):
+    async with LocalClient() as me:
+        await _set(me, tmp_path, agent)
+        pid = _seed("n-00000007", "buy a lamp", take="t-7", pushed=True)
+        note = intake.read_note("n-00000007")
+        note["place"] = intake.PERSONAL
+        note["parts"][0].update(state="failed", why="offline", next_try="")
+        intake.write_note(note)
+        await me.call("intake_act", part=pid, act="fix", words="and a bulb")
+        note = intake.read_note("n-00000007")
+        again = [
+            {"words": w, "title": w, "place": intake.PERSONAL, "priority": "medium", "question": "", "files": []}
+            for w in ("buy a lamp", "buy a bulb")
+        ]
+        agent._sorter_put(Waiting(note, note["parts"][0], reread=True), again)
+        intake.write_note(note)
+        await agent._personal_pass(datetime.now(UTC))
+        parts = intake.read_note("n-00000007")["parts"]
+        assert [p["state"] for p in parts] == ["ready", "ready"] and not _entry_names()
+        assert (parts[0]["take"], parts[0]["pushed"]) == ("t-7", True)
+        for p in parts:
+            assert (await me.call("intake_act", part=p["id"], act="approve"))["state"] == "filed"
+        assert len(_entry_names()) == 2
 
 
 @pytest.mark.parametrize("dead", ["refused", "network"])

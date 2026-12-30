@@ -87,28 +87,45 @@ class _At:
     rel: str  # the ledger's directory, relative to the tree
 
 
-def _open(root: Path) -> _At:
+def _tree(root: Path) -> tuple[Path, str]:
+    """The home's tree at origin's head, holding nothing of an earlier try: a file that the repo or the person ignores
+    outlives `board`'s clean, and an ignored entry left there would be read as one already at origin."""
     try:
         t, want = board._tree(root, board._Clock())  # a fetch that fails plans nothing
     except board.Refused as e:
         raise Refused(str(e)) from None
-    rel = ledger_mod.ledger_path(t)
+    cp = _git(t, "clean", "-fdxq")
+    if cp.returncode != 0:
+        raise Refused(f"the home's tree could not be cleaned: {_why(cp, 'git clean')}")
+    return t, want
+
+
+def _ledger(t: Path, rel: str) -> lb_ledger.Ledger:
+    """The ledger at `rel` in the home's tree; `Refused` where it cannot be read or is not one entry a file."""
     try:
         led = lb_ledger.Ledger.open(str(t / rel))
-    except ledgerboard.Refused as e:
-        raise Refused(f"Personal's ledger cannot be read: {e}") from None
+    except (ledgerboard.Refused, OSError, UnicodeError) as e:
+        why = str(e).replace(f"{t}{os.sep}", "")
+        raise Refused(f"Personal's ledger ({rel}) cannot be read: {why}") from None
     if not led.v2:
         raise Refused(f"Personal's ledger ({rel}) is one file: it takes a directory of one entry a file")
-    return _At(t, want, led, rel)
+    return led
+
+
+def _open(root: Path) -> _At:
+    t, want = _tree(root)
+    rel = ledger_mod.ledger_path(t)
+    return _At(t, want, _ledger(t, rel), rel)
 
 
 def _land(root: Path, at: _At, subject: str, add: Sequence[str]) -> bool:
-    """The tree's changes under `add` committed and pushed as a fast-forward of origin's head, never forced. False
+    """The changed paths `add` committed, whatever the ignore rules say of them, and pushed as a fast-forward of
+    origin's head, never forced. False
     where origin moved, so the caller plans again; `Refused` for any other failure, the tree reset either way."""
     t, want = at.tree, at.want
     base = _git(t, "rev-parse", "HEAD").stdout.strip()
     try:
-        cp = _git(t, "add", "-A", "--", *add)
+        cp = _git(t, "add", "-A", "-f", "--", *add)  # an ignored file is skipped in silence without -f
         if cp.returncode == 0:
             cp = _git(t, *board._identity(root), "commit", "--quiet", "-m", subject, "--", *add)
         if cp.returncode != 0:
@@ -242,12 +259,13 @@ def file_part(
             take=take,
         )
         tid = str(plan_.info["id"])
-        add = [at.rel]
+        add = list(plan_.changes)
         for f in files:
             if f.kept is None:
                 dst = at.tree / at.rel / "files" / tid / f.name
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(f.src, dst)
+                add.append(str(dst))
         lb_ledger.write(plan_.changes)
         before_push()
         said.append(tid)
@@ -266,7 +284,7 @@ def close(root: Path, tid: str, why: str, *, dropped: bool = False) -> None:
             return None
         got = lb_ledger.plan_archive(at.led, tid, why, as_is=not dropped, dropped=dropped)
         lb_ledger.write(got.changes)
-        return f"shiftlead: {'drop' if dropped else 'done'} {tid}", [at.rel]
+        return f"shiftlead: {'drop' if dropped else 'done'} {tid}", list(got.changes)
 
     _write(root, plan)
 
@@ -279,7 +297,7 @@ def set_priority(root: Path, tid: str, priority: str) -> None:
         if not got.changes:
             return None
         lb_ledger.write(got.changes)
-        return f"shiftlead: priority {tid}", [at.rel]
+        return f"shiftlead: priority {tid}", list(got.changes)
 
     _write(root, plan)
 
@@ -355,19 +373,21 @@ def _start_ledger(top: Path, prefix: str) -> None:
 
 
 def ensure_ledger(root: Path, prefix: str = "") -> None:
-    """A repo with no ledger is given one in its first commit of the home's, on origin."""
+    """A repo with no ledger is given one in its first commit of the home's, on origin. One the writer would refuse
+    at every entry is `Refused` here: unreadable, one file, or named by `.shiftlead.yml` and not there."""
     with board.tree_lock(root):
-        try:
-            t, want = board._tree(root, board._Clock())
-        except board.Refused as e:
-            raise Refused(str(e)) from None
+        t, want = _tree(root)
         rel = ledger_mod.ledger_path(t)
         if (t / rel).exists():
-            lb_ledger.Ledger.open(str(t / rel))  # one that cannot be read refuses here, not at the first entry
+            _ledger(t, rel)
             return
+        named = ledger_mod.ledger_set(t)
+        if named not in (None, ledger_mod.LEDGER_DIR_REL):
+            raise Refused(f"its .shiftlead.yml names a ledger at {named}, which is not there")
         rel = ledger_mod.LEDGER_DIR_REL
         _start_ledger(t, prefix)
-        if not _land(root, _At(t, want, None, rel), "shiftlead: add the ledger", [rel]):  # type: ignore[arg-type]
+        add = [f"{rel}/README.md"]
+        if not _land(root, _At(t, want, None, rel), "shiftlead: add the ledger", add):  # type: ignore[arg-type]
             raise Refused("origin moved while its ledger was added: try again")
 
 
@@ -413,7 +433,7 @@ def make(folder: str, where: str) -> Path:
         git = shutil.which("git") or "git"
         _run([git, "init", "-q", "-b", "main", str(here)])
         _start_ledger(here, PREFIX if ledgerboard.MOVED_MAJOR >= 4 else "")
-        _run([git, "-C", str(here), "add", "-A"])
+        _run([git, "-C", str(here), "add", "-A", "-f"])  # whatever their own ignore file says
         _run([git, "-C", str(here), *_who(here), "commit", "-q", "-m", "shiftlead: add the ledger"])
         if where == "local":
             _run([git, "init", "-q", "--bare", "-b", "main", str(bare)])

@@ -440,6 +440,7 @@ class IntakeMixin:
             p["whose"] = whose
         if said:
             p["added"].append(said)
+            p["changed"] = True  # it returns to be approved, a note that named Personal among them
             p["was"], p["state"], p["why"] = p["state"], "rereading", ""
             p["asked_at"] = datetime.now(UTC).isoformat()
             await self._intake_save(note)
@@ -477,6 +478,7 @@ class IntakeMixin:
         if str(words or "").strip():
             said = self._added(note, p, words)
             p["added"].append(said)
+            p["changed"] = True
             p["was"], p["state"], p["why"] = p["state"], "rereading", ""
             p["asked_at"] = datetime.now(UTC).isoformat()
             await self._intake_save(note)

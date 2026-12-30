@@ -285,7 +285,8 @@ class PersonalMixin:
 
     async def _personal_pass(self, now: datetime) -> None:
         """Each tick at the home, with a repo set: a part *Not filed yet* whose time has come is tried again, and a
-        part of a note that named Personal is filed, with nothing to approve (§4.9f *The road, whole*)."""
+        part of a note that named Personal, and that the person has put no more words to, is filed with nothing to
+        approve (§4.9f *The road, whole*)."""
         if self._personal_root() is None:
             return
         async with self._intake_lock():  # type: ignore[attr-defined]
@@ -294,7 +295,8 @@ class PersonalMixin:
                     if p["place"] != intake.PERSONAL:
                         continue
                     due = p["state"] == "failed" and not p.get("refused") and (at := instant(p.get("next_try")))
-                    named = p["state"] == "ready" and note.get("place") == intake.PERSONAL and not p.get("take")
+                    named = p["state"] == "ready" and note.get("place") == intake.PERSONAL
+                    named = named and not p.get("take") and not p.get("changed")
                     if (due and at <= now) or named:
                         await self._personal_start(note, p)
 
