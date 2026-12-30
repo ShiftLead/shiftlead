@@ -71,6 +71,11 @@ audits:
   every: 60 days
   list: 5
   brief: waste
+- name: Friction audit
+  model: sonnet
+  every: 7 days
+  batch: {findings: 15, files: 3}
+  brief: docs/briefs/friction-audit.md
 repo-set:
   docs-audit:
   - touching
@@ -81,3 +86,9 @@ repo-set:
   code-audit:
   - touching
   - size
+  friction-audit:
+  - name
+  - model
+  - every
+  - batch
+  - brief
