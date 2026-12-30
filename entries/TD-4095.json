@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4095",
+ "holder": null,
  "branch": "build-td-4095",
  "pr": 7391,
  "entered_at": "2026-12-30T16:48:39Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "1b7ba90703247c58aa28ee3333d8e03a4a1c06c8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1b7ba90703247c58aa28ee3333d8e03a4a1c06c8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T16:48:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 1b7ba90703. Ready. Both hand_of and doer_target send no team for a blank pick. After the switch-over the home's _first_entry_seat then picks the first able, unheld tech lead, entry.picked is false and both teams are kept, and _hand_on names the seat from the home's answer. A Doer: that names a team still sends that team. Nothing in src or tests still uses hand_team, entry_hand or the plan's hand, picked and team=. \u00a74.5, \u00a74.9, \u00a74.9b and \u00a74.10 agree. The branch merges cleanly with main, and six test files around the change pass (95 tests). Three minor findings, all also raised at Review and still open. (1) minor: the new test in tests/test_handed_entry.py runs the home before the switch-over, so no test covers an unable first built-in tech lead after it, which is where the bug was; I read that path and did not run it. (2) minor: src/shiftlead/teams.py entry_teams, in its docstring and the comment above order, still says a blank pick goes to the first team with a techlead seat. (3) minor: the UI check has no page_widths result and no screenshots; no template, script or style changed and app.js reads none of the removed fields, so no layout can differ.",
+   "by": "ao-shiftlead-protected-read-td-4095",
+   "to": "merge",
+   "head": "1b7ba90703247c58aa28ee3333d8e03a4a1c06c8",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4095",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T16:48:53Z",
+    "ended": "2026-12-30T16:51:55Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 455327,
+      "cache_write": 120574,
+      "input": 12,
+      "output": 3617,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.128
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T16:51:55Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "1b7ba90703247c58aa28ee3333d8e03a4a1c06c8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
