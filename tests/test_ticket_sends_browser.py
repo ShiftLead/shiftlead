@@ -157,6 +157,8 @@ with sync_playwright() as p:
         status=503, content_type="application/json", body=json.dumps({"detail": "the home is down"})))
     pg.goto(url + "/queue", wait_until="load")
     row = pg.locator('.qcard.tkt .mailrow[data-msg$="board:f0000001"]')
+    # a skipped card has no inner text: read once the page is laid out whole (§4.5 rule 4, TD-4495)
+    pg.wait_for_function("document.documentElement.dataset.soon === undefined")
     out["buttons"] = row.locator(".qabar button:visible").all_inner_texts()
 
     def send(words):
