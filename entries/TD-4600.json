@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "second-read",
- "holder": null,
+ "holder": "ao-shiftlead-second-read-td-4600",
  "branch": "design-td-4600",
  "pr": 7331,
  "entered_at": "2026-12-30T04:29:32Z",
@@ -13,7 +13,7 @@
   "first-read:ship": 1
  },
  "moves": 8,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -443,7 +443,8 @@
      "\u2248$": 3.3531
     }
    }
-  }
+  },
+  "ao-shiftlead-second-read-td-4600": {}
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
