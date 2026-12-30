@@ -2,22 +2,29 @@
  "id": "TD-4633",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4633",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4633",
  "pr": 7359,
- "entered_at": "2026-12-30T18:44:58Z",
+ "entered_at": "2026-12-30T18:49:13Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "240efa4258414961be20645970e3ed5d9d29337b",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T18:44:58Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "TD-4633 design (#7359) read at 240efa42: ready. It meets the entry's Done when, TD-4662 is filed, and Worth keeping is answered. 5 minor findings, for the TD-4662 build to carry: 1. \u00a74.2b / \u00a74.5a, the Tools field: it reads \"reminds you on the Queue from <date>\" / \"on the Queue now\", but until TD-3902 (open) the row is in the Inbox's Needs you. TD-4662 allows either build order, so the words can be false. 2. \u00a74.2b / TD-4662 step 1: set_settings refuses only a day out of range and a tool with no credit_url, so a mistyped key (ao account credit claude-code:consle 5) is accepted and draws a monthly counted row for no account. Account reserves refuse an account the home has not seen. 3. \u00a74.2b: `ao account credit` is refused on a node, yet set_settings from a node is forwarded to the home (modes.HOME_EDITS). The design does not say whether a node's own Tools page draws the field. 4. \u00a74.5a, the Inbox row: \"A press on a row whose date has passed is refused\". Only credit_done carries a date check; Stop reminding me (set_settings) and Snooze (attention_snooze) have none designed. 5. \u00a74.2b / TD-4662 step 7: a login's join moves the day but not the done date, so a month already marked Done is drawn again under the joined account.",
+   "by": "ao-shiftlead-first-read-td-4633",
+   "to": "second-read",
+   "head": "240efa4258414961be20645970e3ed5d9d29337b",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4633",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T18:46:55Z",
+    "ended": "2026-12-30T18:49:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 623080,
+      "cache_write": 126896,
+      "input": 16,
+      "output": 9339,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6633
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T18:49:13Z"
   }
  ],
  "intent": null,
