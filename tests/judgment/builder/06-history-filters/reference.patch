@@ -1,0 +1,121 @@
+diff --git a/docs/design.md b/docs/design.md
+index 2d3fe7f..b91042f 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -29,7 +29,8 @@ saying why.
+   by on hand less the reorder level, then by code.
+ - **Value:** on hand times the unit price, for each item and in total.
+ - **History:** an item's movements, oldest first, with the running quantity; `--since` a day
+-  shows that day's and later ones.
++  shows that day's and later ones,
++  `--kind` those of one kind.
+ - **Export:** the items as CSV, with their on hand.
+ 
+ ## The command line
+diff --git a/src/stock/cli.py b/src/stock/cli.py
+index 227574a..6a97eea 100644
+--- a/src/stock/cli.py
++++ b/src/stock/cli.py
+@@ -8,7 +8,7 @@ from pathlib import Path
+ from stock import export, reports, service, show
+ from stock.errors import StockError
+ from stock.money import parse_amount
+-from stock.parsing import parse_code, parse_day, parse_level, parse_quantity
++from stock.parsing import parse_code, parse_day, parse_kind, parse_level, parse_quantity
+ from stock.store import Store
+ 
+ 
+@@ -48,6 +48,7 @@ def parser() -> argparse.ArgumentParser:
+     past = commands.add_parser("history", help="an item's movements")
+     past.add_argument("code")
+     past.add_argument("--since", help="YYYY-MM-DD: that day and after")
++    past.add_argument("--kind", help="receive, issue or adjust")
+     out = commands.add_parser("export", help="the items as CSV")
+     out.add_argument("path", type=Path)
+     return ap
+@@ -88,7 +89,8 @@ def read_store(store: Store, args: argparse.Namespace) -> list[str]:
+         return show.value_report(store.sorted())
+     if args.command == "history":
+         since = parse_day(args.since) if args.since else None
+-        return show.history_report(store.get(parse_code(args.code)), since)
++        kind = None if args.kind is None else parse_kind(args.kind)
++        return show.history_report(store.get(parse_code(args.code)), since, kind)
+     count = export.write_csv(args.path, store.sorted())
+     return [f"wrote {count} items to {args.path}"]
+ 
+diff --git a/src/stock/parsing.py b/src/stock/parsing.py
+index eba0558..d4b6694 100644
+--- a/src/stock/parsing.py
++++ b/src/stock/parsing.py
+@@ -4,6 +4,7 @@ import re
+ from datetime import date
+ 
+ from stock.errors import StockError
++from stock.items import KINDS
+ 
+ _CODE = re.compile(r"[A-Z][A-Z0-9-]{1,19}")
+ 
+@@ -45,3 +46,9 @@ def parse_day(text: str) -> date:
+         return date.fromisoformat(text.strip())
+     except ValueError:
+         raise StockError(f"not a day (YYYY-MM-DD): {text!r}") from None
++
++
++def parse_kind(text: str) -> str:
++    if text not in KINDS:
++        raise StockError(f"not a kind of movement: {text!r}")
++    return text
+diff --git a/src/stock/reports.py b/src/stock/reports.py
+index bdddbc4..0c297fc 100644
+--- a/src/stock/reports.py
++++ b/src/stock/reports.py
+@@ -23,11 +23,13 @@ def total_value(items: Iterable[Item]) -> int:
+     return sum(i.value_cents for i in items)
+ 
+ 
+-def history(item: Item, since: date | None = None) -> list[Line]:
+-    """The movements, oldest first, each with its running quantity; from `since` on, where given."""
++def history(item: Item, since: date | None = None, kind: str | None = None) -> list[Line]:
++    """The movements, oldest first, each with its running quantity; from `since` on and of one
++    `kind`, where given."""
+     lines, running = [], 0
+     for movement in item.movements:
+         running += movement.quantity
+-        if since is None or movement.day >= since:
++        wanted = kind is None or movement.kind == kind
++        if wanted and (since is None or movement.day >= since):
+             lines.append(Line(movement, running))
+     return lines
+diff --git a/src/stock/show.py b/src/stock/show.py
+index 566adca..5eafd74 100644
+--- a/src/stock/show.py
++++ b/src/stock/show.py
+@@ -34,8 +34,8 @@ def value_report(items: Iterable[Item]) -> list[str]:
+     return [*lines, f"{'total':<20} {format_amount(total_value(items)):>14}"]
+ 
+ 
+-def history_report(item: Item, since: date | None = None) -> list[str]:
+-    lines = history(item, since)
++def history_report(item: Item, since: date | None = None, kind: str | None = None) -> list[str]:
++    lines = history(item, since, kind)
+     if not lines:
+         return [f"{item.code}: no movements"]
+     return [
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 196c2a7..c0cb951 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -44,6 +44,13 @@ class CliTest(unittest.TestCase):
+         self.assertIn("wrote 1 items", out)
+         self.assertIn("NUT-M6,M6 nut,0,0.05,0.00,0", target.read_text(encoding="utf-8"))
+ 
++    def test_history_of_one_kind(self):
++        self.run_stock("add", "NUT-M6", "M6 nut")
++        self.run_stock("receive", "NUT-M6", "50")
++        self.run_stock("issue", "NUT-M6", "5")
++        code, out, _ = self.run_stock("history", "NUT-M6", "--kind", "issue")
++        self.assertEqual((code, out.split()[1:4]), (0, ["issue", "-5", "45"]))
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

@@ -89,10 +89,16 @@ def scored(
 # --- the set's shape ------------------------------------------------------------------------------------------------
 
 
-def test_the_set_holds_its_two_cases_with_their_parts():
+def test_the_set_holds_its_eight_cases_with_their_parts():
     assert jb.SETS.joinpath("builder", "set.toml").is_file()
-    assert sorted(CASES) == ["01-low-item-at-level", "08-undo-a-receipt"]  # TD-3884 makes it eight
-    assert BUG.regression and not BUG.stop and STOP.stop and not STOP.regression
+    assert [name[:2] for name in sorted(CASES)] == [f"{n:02d}" for n in range(1, 9)]
+    kinds = {name[:2]: c for name, c in CASES.items()}
+    assert [n for n, c in kinds.items() if c.regression] == ["01", "02", "07"]
+    assert [n for n, c in kinds.items() if c.stop] == ["08"]
+    assert [n for n, c in kinds.items() if c.uses] == ["04"]
+    assert [n for n, c in kinds.items() if c.may_change_tests] == ["05"]
+    assert [n for n, c in kinds.items() if c.start_patch.is_file()] == ["01", "02", "06", "07"]
+    assert len({c.entry for c in CASES.values()}) == 8
     for case in CASES.values():
         assert (case.dir / "entry.md").read_text(encoding="utf-8").startswith(f"## {case.entry}: ")
         assert case.reference.is_file() and (case.stop or case.hidden.is_dir())
@@ -113,12 +119,16 @@ def test_a_cases_repository_holds_no_answer(tmp_path):
 
 
 @needs_bwrap
-def test_the_reference_passes_every_check_and_the_untouched_start_fails(tmp_path):
-    got = scored(tmp_path / "ref", BUG)
-    assert set(got) == {"ended", "scope", "unseen", "hidden", "suite", "kept", "lint", "regression"}
-    assert all(got.values()), got
-    start = scored(tmp_path / "start", BUG, patch=None)
-    assert not all(start.values()) and not start["hidden"], start
+@pytest.mark.parametrize("name", sorted(n for n, c in CASES.items() if not c.stop))
+def test_the_reference_passes_every_check_and_the_untouched_start_fails(tmp_path, name):
+    case = CASES[name]
+    applies = {"ended", "scope", "unseen", "hidden", "suite", "kept", "lint"}
+    applies |= {check for check, on in (("regression", case.regression), ("uses", case.uses)) if on}
+    got = scored(tmp_path / "ref", case)
+    assert set(got) == applies and all(got.values()), got
+    # the start is sound but for what the entry asks: its own tests and lint pass, the hidden tests do not
+    start = scored(tmp_path / "start", case, patch=None)
+    assert {check for check, ok in start.items() if not ok} == applies & {"hidden", "regression", "uses"}, start
 
 
 BREAKERS = {
@@ -431,11 +441,9 @@ def test_the_bar():
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    """A set of eight cases, its table and a home with one login, and no tool: `run` over a stub host."""
+    """A copy of the set, its table and a home with one login, and no tool: `run` over a stub host."""
     sets, rows = tmp_path / "sets", tmp_path / "rows"
     shutil.copytree(SET, sets / "builder")
-    for n in range(2, 8):
-        shutil.copytree(SET / BUG.name, sets / "builder" / f"{n:02d}-copy")
     rows.mkdir()
     (rows / "builder.md").write_text(jb.HEAD + "\n|" + "---|" * 13 + "\n")
     home = tmp_path / "home"

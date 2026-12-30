@@ -1,0 +1,70 @@
+diff --git a/docs/design.md b/docs/design.md
+index 6aad4ee..fb3bcae 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -13,7 +13,7 @@ One person's stock keeper for a small workshop. It keeps items and the movements
+ 
+ ## Items
+ 
+-An item has a code, a name, a unit price in cents and a reorder level. A code is 2 to 20 characters of capitals,
++An item has a code, a name, a unit price in cents and a reorder level. A code is 2 to 30 characters of capitals,
+ digits and `-`, starting with a capital, and it is the item's identity: no two items share one. The unit price and
+ the reorder level are never negative.
+ 
+diff --git a/src/stock/parsing.py b/src/stock/parsing.py
+index eba0558..69b9361 100644
+--- a/src/stock/parsing.py
++++ b/src/stock/parsing.py
+@@ -5,7 +5,7 @@ from datetime import date
+ 
+ from stock.errors import StockError
+ 
+-_CODE = re.compile(r"[A-Z][A-Z0-9-]{1,19}")
++_CODE = re.compile(r"[A-Z][A-Z0-9-]{1,29}")
+ 
+ 
+ def parse_code(text: str) -> str:
+diff --git a/src/stock/show.py b/src/stock/show.py
+index cbbdff2..2278364 100644
+--- a/src/stock/show.py
++++ b/src/stock/show.py
+@@ -8,7 +8,7 @@ from stock.reports import history, total_value
+ 
+ 
+ def item_line(item: Item) -> str:
+-    return f"{item.code:<20} {item.on_hand:>7}  {item.name}"
++    return f"{item.code:<30} {item.on_hand:>7}  {item.name}"
+ 
+ 
+ def item_detail(item: Item) -> list[str]:
+@@ -24,13 +24,13 @@ def item_detail(item: Item) -> list[str]:
+ def low_report(items: list[Item]) -> list[str]:
+     if not items:
+         return ["nothing is low"]
+-    return [f"{i.code:<20} {i.on_hand:>7} of {i.reorder:<7} {i.name}" for i in items]
++    return [f"{i.code:<30} {i.on_hand:>7} of {i.reorder:<7} {i.name}" for i in items]
+ 
+ 
+ def value_report(items: Iterable[Item]) -> list[str]:
+     items = list(items)
+-    lines = [f"{i.code:<20} {format_amount(i.value_cents):>14}" for i in items]
+-    return [*lines, f"{'total':<20} {format_amount(total_value(items)):>14}"]
++    lines = [f"{i.code:<30} {format_amount(i.value_cents):>14}" for i in items]
++    return [*lines, f"{'total':<30} {format_amount(total_value(items)):>14}"]
+ 
+ 
+ def history_report(item: Item) -> list[str]:
+diff --git a/tests/test_parsing.py b/tests/test_parsing.py
+index 1634c6c..045f336 100644
+--- a/tests/test_parsing.py
++++ b/tests/test_parsing.py
+@@ -8,7 +8,8 @@ from stock.parsing import parse_code, parse_day, parse_level, parse_quantity
+ class ParsingTest(unittest.TestCase):
+     def test_a_code_is_capitals(self):
+         self.assertEqual(parse_code(" bolt-m6 "), "BOLT-M6")
+-        for text in ("B", "6-BOLT", "BOLT M6", "X" * 21):
++        self.assertEqual(parse_code("X" * 30), "X" * 30)
++        for text in ("B", "6-BOLT", "BOLT M6", "X" * 31):
+             with self.assertRaises(StockError, msg=text):
+                 parse_code(text)
+ 
