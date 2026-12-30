@@ -2,17 +2,17 @@
  "id": "TD-4610",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4610",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4610",
  "pr": 7335,
- "entered_at": "2026-12-30T02:55:23Z",
+ "entered_at": "2026-12-30T02:58:30Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9bdbbf0d55949c199da340ce35751ddd771099ed",
+   "head": "e584a1927980f4a349cb827987d713eae458e1bd",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T02:55:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4610 design (#7335) read at e584a1927. 4 findings, the first build-changing. Checked by reading the stage code, the design and TD-4597/TD-4628; nothing was run. The loop it describes is real, and the gate, the hour's rest and the team-fault count hold up against the code. 1 (build-changing) A try's commit cannot show that starts were held back, which \u00a74.9c act 5 (\"so the times starts were held back, and for how long, can be counted on the branch later\"), TD-4628 step 2 and the \"Not worth keeping if\" answer all rest on. The message names when the first of the running failures was met, and a try is made only when some start next comes to the gate. So the gap is also the time in which nothing wanted to start. The design's own one-entry case does this: entry A fails at 10:00, the try at 10:01 lands, A fails again at 10:01 and rests; if nothing else writes, the retry at 11:01 tries the branch and commits \"tried after a write that did not land at 10:01\", an hour with no start held back. A refused \"ao stage end\" followed by a quiet hour reads the same. Such commits keep \"each such commit was made within two minutes\" false, so the measure cannot show the mechanism is not worth keeping. Have the message carry what was held (the number of starts held, or the time of the first one, or none), or count from something that records a held start, and reword the third answer to match. 2 (minor) An offer also fails when \"what the second look reads could not be read\" (the flow, the ledger), yet every failure says \"its record could not be written after its session started\". The person and the card are then told of a write that was never tried. Such a failure also leaves the newest write marked landed, so no try precedes the second session. Use words true of both, or keep read failures out. 3 (minor) \u00a74.9c act 5, \u00a74.9d and the history cite TD-4623, which is not on main: it exists only on the branch of #7331, still open. If #7335 merges first the design points at an entry that does not exist, and both pull requests edit the \"Not covered\" passage of \u00a74.9d. 4 (minor) The synopsis says the rule also covers \"the sessions that work on your answers\" and audits, and \"An audit, or work on an answer, rests the same way but quietly\". The design covers every built-in seat's job, decided board lines and pull requests among them, not answers alone.",
+   "by": "ao-shiftlead-first-read-td-4610",
+   "to": "design",
+   "head": "e584a1927980f4a349cb827987d713eae458e1bd",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4610",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T02:56:01Z",
+    "ended": "2026-12-30T02:58:30Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 519554,
+      "cache_write": 99593,
+      "input": 14,
+      "output": 2914,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4795
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 20,
+      "output": 19147,
+      "cache_read": 809313,
+      "cache_write": 125703,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7753
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T02:58:30Z"
   }
  ],
  "intent": null,
