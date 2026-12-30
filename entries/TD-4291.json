@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4291",
+ "holder": null,
  "branch": "build-td-4291",
  "pr": 7366,
  "entered_at": "2026-12-30T13:23:50Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "6a0df06caa13ddc0470a158517e7c1494caadc34",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "6a0df06caa13ddc0470a158517e7c1494caadc34",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T13:23:50Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 6a0df06ca: the brief, its audit block, the design and the filing check agree; the changed tests (28 passed), the flow check and the past-reasons command were run again and hold. No blocking finding. The four minor findings of Review stand, none new: (1) docs/briefs/tools-audit.md, 'A failure is run once more': the second try uses run() and $S, which a new background shell does not have; say to repeat those lines without the one that empties the status file. (2) docs/briefs/auditor.md line 1: a comma is missing between the waste-audit and friction-audit lanes. (3) docs/briefs/tools-audit.md, Priority: High also where lists.sets names a set, which design \u00a74.3 does not say. (4) tests/test_ui_inbox.py: 'over 90 days' is exactly 90 when the day 90 days back is a 1st; the test still holds.",
+   "by": "ao-shiftlead-protected-read-td-4291",
+   "to": "merge",
+   "head": "6a0df06caa13ddc0470a158517e7c1494caadc34",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4291",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T13:24:33Z",
+    "ended": "2026-12-30T13:27:21Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 424230,
+      "cache_write": 109047,
+      "input": 12,
+      "output": 4874,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0548
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T13:27:21Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "6a0df06caa13ddc0470a158517e7c1494caadc34",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
