@@ -2,20 +2,20 @@
  "id": "TD-4626",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4626",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4626",
  "pr": 7341,
- "entered_at": "2026-12-30T06:09:16Z",
+ "entered_at": "2026-12-30T06:13:25Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c7d88ed0a9ef62febac6522467a9bddf10ed5bf8",
+   "head": "8768e430dce2b29827556c86a535f7309e8ff6ab",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -349,6 +349,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T06:09:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready: 3 minor findings, none blocking. (1) \u00a74.5 'The short form' now says 'with one it starts on that prompt', but that form draws no opening prompt (same section); TD-4636's Done when asks for the form's with-prompt cases, which cannot be posted once TD-3577 is built. (2) docs/synopses/TD-4626.md says 'Resuming a session does not repeat the list'; \u00a74.3 accepts that a resume sending a role's brief has it twice on Claude Code and Gemini CLI. (3) Not named by the design: on those two tools the list now lives only in the record and context file, so a resume of a conversation whose record was forgotten gets none, where before it was in the conversation.",
+   "by": "ao-shiftlead-first-read-td-4626",
+   "to": "second-read",
+   "head": "8768e430dce2b29827556c86a535f7309e8ff6ab",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4626",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T06:09:49Z",
+    "ended": "2026-12-30T06:13:25Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1563835,
+      "cache_write": 161317,
+      "input": 28,
+      "output": 13100,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9327
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 60,
+      "output": 38881,
+      "cache_read": 3525877,
+      "cache_write": 329311,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0588
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T06:13:25Z"
   }
  ],
  "intent": null,
