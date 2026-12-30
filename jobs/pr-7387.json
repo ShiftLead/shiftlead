@@ -5,18 +5,25 @@
  "object": "7387",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7387",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3619",
  "pr": 7387,
- "entered_at": "2026-12-30T17:18:37Z",
+ "entered_at": "2026-12-30T17:20:06Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "3f9e8ebc859fa66e3ba6a00c81ff012979838251",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "3f9e8ebc859fa66e3ba6a00c81ff012979838251",
    "at": "2026-12-30T17:18:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 3f9e8ebc85. Ledger only; the home and contractmatch builds, the ancestor test and TD-4679's account of link.py and ao doctor nodes check out; ledger check has 0 errors. Minor 1: TD-3619.md:20 (from #7388) still says #7387 puts a step for Paul on the entry, but the head's merge dropped that step. Minor 2: TD-4679's Fix sends a commit in hello's build field, where a container node sends a wheel-content id (design 4.4a, containers.home_build); the entry should say the two are different kinds of value so they are never compared.",
+   "by": "ao-shiftlead-review-job-pr-7387",
+   "to": "protected-read",
+   "head": "3f9e8ebc859fa66e3ba6a00c81ff012979838251",
+   "at": "2026-12-30T17:20:06Z"
   }
  ],
  "closed_at": null
