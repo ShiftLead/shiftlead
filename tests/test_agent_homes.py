@@ -22,9 +22,10 @@ from sessionorc.agent_common import RpcError
 from sessionorc.agent_homes import LOGIN_EVERY, HomesMixin
 from sessionorc.agent_settings import SettingsMixin
 from sessionorc.agent_stage import StageMixin
+from sessionorc.agent_tick import TickMixin
 from sessionorc.store import HostStore
 from shiftlead import cli, homes
-from shiftlead.stagerecord import StateError
+from shiftlead.stagerecord import StageStore, StateError, new_record
 
 pytestmark = pytest.mark.unit
 
@@ -61,6 +62,19 @@ class _Home(HomesMixin):
         self.notes.append(fold)
 
     async def _push_changes(self):
+        pass
+
+    async def _retake(self, _root):
+        pass
+
+    # what `TickMixin._mark_taken` reads beside the homes' marks: no stage pass, no claim
+    _first_shape_off = True
+    _claims_refused: dict[str, Any] = {}
+
+    def _switched_repos(self):
+        return set()
+
+    def _op_start(self, _kind, _target):
         pass
 
 
@@ -109,9 +123,10 @@ def test_a_team_another_home_lists_is_stopped_its_sessions_closed_and_the_person
     assert h.closed == [], "a listed name stops the mark; only a take-over or standing aside ends sessions"
     asyncio.run(h._homes_end(name, ["ao"]))
     assert h.closed == ["w1"], "a stage's session, closed as any close, so unpushed work is kept"
-    assert len(h.notes) == 1
+    listed = [f for f in h.notes if f.startswith("homes-listed")]
+    assert len(listed) == 1
     asyncio.run(h._homes_step(root))
-    assert len(h.notes) == 1
+    assert [f for f in h.notes if f.startswith("homes-listed")] == listed
 
 
 def test_the_step_runs_with_no_settings_and_with_no_team_on_the_repo(host, monkeypatch):
@@ -171,6 +186,17 @@ def test_the_schedules_start_waits_for_a_branch_it_could_not_write_and_for_the_c
     h._host_rec["homes"] = {"repos": {name: {"aside": {"since": "2026-12-26T12:00:00Z"}}}}
     assert asyncio.run(h._schedule_homes("ao", name)) == ("left", homes.WAIT_WORDS), "a person's to settle"
     monkeypatch.setattr(homes, "start", real)
+
+
+def test_the_schedules_start_waits_for_a_take_over_the_step_has_not_handled(host, monkeypatch):
+    _, make, root = host
+    h, name = make(), root.rsplit("/", 1)[-1]
+
+    def untold(*_args, **_kw):
+        return homes.UNTOLD_WORDS
+
+    monkeypatch.setattr(homes, "start", untold)
+    assert asyncio.run(h._schedule_homes("ao", name)) == ("wait-branch", homes.UNTOLD_WORDS)
 
 
 def test_the_schedules_start_writes_nothing_on_a_home_that_stands_aside(host):
@@ -532,3 +558,54 @@ def test_the_repos_homes_read_carries_what_this_homes_log_answered_and_could_not
     h._repos[root] = {"host_log_stuck": stuck}
     [row] = asyncio.run(h.rpc_repo_homes(root.rsplit("/", 1)[-1]))["repos"]
     assert row["stuck"] == stuck
+
+
+def test_another_homes_entry_reaches_the_pages_and_a_failed_read_keeps_it(host, monkeypatch):
+    """§4.4c *On the pages*: the step's marks are laid on the repo's ledger, and a read that fails is not a reading of
+    nothing held."""
+    a, make, root = host
+    a.start("ao")
+    a.store.put_entry(new_record("TD-190", "f", "build", team="ao"), "t")
+    h = make()
+    name = root.rsplit("/", 1)[-1]
+    h._repos[root] = {"ledger": {"entries": [{"id": "TD-190"}]}}
+
+    def drawn() -> tuple[Any, Any]:
+        reading = copy.deepcopy(h._repos[root])
+        TickMixin._mark_taken(h, root, reading)
+        got = reading["ledger"]["entries"][0].get("taken") or {}
+        return got.get("why"), (h._repos[root]["homes"].get("band") or {}).get("homes")
+
+    asyncio.run(h._homes_step(root))
+    why, band = drawn()
+    assert why == "at Build on alpha" and [x["name"] for x in band] == ["beta", "alpha"]
+    assert name in h._homes_marks
+
+    def fail(*_a, **_kw):
+        raise StateError("origin is away")
+
+    for broken in ("held_on", "view"):
+        with monkeypatch.context() as m:
+            m.setattr(homes, broken, fail)
+            asyncio.run(h._homes_step(root))
+        assert drawn() == (why, band), f"{broken} failed: the last reading stands"
+
+
+def test_the_shared_work_and_a_take_over_to_a_team_through_the_rpc(host):
+    a, make, root = host
+    a.start("ao")
+    a.start("night")
+    a.store.put_entry(new_record("TD-190", "f", "build", team="night"), "t")
+    h = make()
+    name = root.rsplit("/", 1)[-1]
+    with pytest.raises(RpcError, match=f"start a team on {name} here first"):
+        asyncio.run(h.rpc_repo_homes_act(name, shared_here=True))
+    state = h._homes_rec().setdefault("repos", {}).setdefault(name, {})
+    me = homes.Me(h._homes_id(), "beta", "paul")
+    store = StageStore(root)
+    assert homes.start(store, me, state, lambda: None, team="day", repo=name, marks={}, person=True) is None
+    assert "does the shared work of" in asyncio.run(h.rpc_repo_homes_act(name, shared_here=True))["change"]
+    with pytest.raises(RpcError, match="nobody is no team of this home's"):
+        asyncio.run(h.rpc_repo_homes_act(name, take_over="alpha", to="nobody"))
+    got = asyncio.run(h.rpc_repo_homes_act(name, take_over="alpha", to="day"))
+    assert got["to"] == "day" and store.entry("TD-190")["team"] == "day"

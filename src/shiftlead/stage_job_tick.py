@@ -256,6 +256,7 @@ def pr_waits(
     held_prs: Collection[int] = (),
     logins: Collection[str] = (),
     given: Callable[..., str] | None = None,
+    gone: Callable[[str | None], bool] = lambda _team: False,
 ) -> dict[str, dict[str, Any]]:
     """What each open pull request's work waits on, for rule 13 after the cut-over (design §6 rule 13 *An open pull
     request, after the cut-over*, TD-3152), by its number as text. Read once every sweep of the pass is done: `records`,
@@ -345,7 +346,8 @@ def pr_waits(
             out[str(n)] = {"by": "job", "at": _instants(r), **seat.wait(n, r)}
     for (team, name), run in sorted(audits.items()):
         at = [run.get("started_at")]
-        n = stage_audit.filing_merging(run)
+        # a gone team's filing is read as any pull request is (§4.4c *A home that is gone*)
+        n = None if gone(team) else stage_audit.filing_merging(run)
         if elsewhere(team):  # its filing and its fix branch's, whoever holds the run or nobody
             branch = stage_audit.fix_branch(team, name, run.get("started_at"))
             fixes = [r["number"] for r in f.rows if branch and r.get("state") == "open" and r.get("branch") == branch]
@@ -582,6 +584,7 @@ def run(
     ours: Callable[[], bool] | None = None,
     begins: Begins | None = None,
     begun: Callable[[int], str | None] = lambda _number: None,
+    gone: Callable[[str | None], bool] = lambda _team: False,
 ) -> dict[str, tuple[JobStep, ...] | None]:
     """Both seats' passes, then the merges (`merges`, with `gate_land`). `entries` are the ledger's rows, for which
     pull requests are a pickable entry's work; `started` the repo's started teams and `docs` their flows. A seat whose
@@ -596,7 +599,12 @@ def run(
             records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
             jobs = {k: r for k, r in store.jobs().items() if isinstance(r, Mapping)}
             # an audit's filing pull request the home is still to merge by the gate is skipped until the gate ends
-            filings = {n for a in store.audits().values() if (n := stage_audit.filing_merging(a)) is not None}
+            # one of a team no home lists holds nothing back: nobody will merge it (§4.4c *A home that is gone*)
+            filings = {
+                n
+                for (team, _), a in store.audits().items()
+                if not gone(team) and (n := stage_audit.filing_merging(a)) is not None
+            }
     except (StateError, ValueError):
         log.exception("the stage records could not be read for the jobs' triggers")
         return dict.fromkeys(stage_job.SEATS)

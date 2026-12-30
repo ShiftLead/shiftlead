@@ -174,6 +174,8 @@ class Reading:
     holds_new: bool = False  # the team is over a Balance line, so no entry without a stage record is offered (§4.9d)
     pickable: bool = False
     work: EntryWork = EntryWork("none")
+    # the record's pull request is another login's the person has not handed over (§4.4c *One account on the code host*)
+    pr_theirs: bool = False
     carried_open: bool = False  # a moved entry's carried work is still live, and it was not archived since the move
     # a record marked `set_aside_from`: a live session of a build stage of this entry remains, or a node that may hold
     # one is unread (§4.9c *The build's session has gone first*)
@@ -380,9 +382,9 @@ def choose(record: Mapping[str, Any] | None, s: Reading) -> Act | None:
     if holder is None and not record.get("holder") and waits is None:
         if s.nothing_to_read:
             return Act("pass")
-        return Act("offer") if s.may_start and s.within_size else None
+        return Act("offer") if s.may_start and s.within_size and not s.pr_theirs else None
     if holder is not None and (holder.lost or holder.silent or holder.ended_by_stop or holder.stuck):
-        return _offer_again(record, holder, s)
+        return None if s.pr_theirs else _offer_again(record, holder, s)
     return NUDGE if holder is not None and holder.nudge_due and s.may_start else None
 
 

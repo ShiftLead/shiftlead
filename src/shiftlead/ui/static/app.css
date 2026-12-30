@@ -1189,6 +1189,10 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 /* the repo's description and its ✎ (§4.5a *Repo page*, TD-3634) */
 .repopage #repoabout { margin-bottom: 14px; }
 @media (pointer: coarse) { .repopage #repoabout .btn { min-width: 40px; min-height: 40px; } }
+/* the band of homes (§4.5a *Repo page: other homes*, TD-3960): quiet, under the repo's line */
+.repopage .homesband { border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; margin: -6px 0 12px; display: grid; gap: 6px; }
+.repopage .homesband[hidden] { display: none; } .repopage .homesband .homeline { min-width: 0; overflow-wrap: anywhere; }
+.repopage .homesband .row { align-items: baseline; }
 .repopage .seams { margin: -8px 0 12px; display: grid; gap: 2px; }  /* missing seams (§4.5a, TD-591) */
 .repopage .rsec { margin-top: 22px; }
 .repopage .rsh { align-items: center; margin-bottom: 8px; }
