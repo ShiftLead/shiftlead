@@ -2,21 +2,61 @@
  "id": "TD-4291",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-4291",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-4291",
  "pr": 7366,
- "entered_at": "2026-12-30T09:38:39Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-30T13:20:27Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "PR #7366 adds the weekly Tools audit; precheck green on 6a0df06ca. It also fixes a date-dependent test in tests/test_ui_inbox.py that fails other pull requests' prechecks from 2026-12-30 until this merges.",
+   "by": "ao-shiftlead-build-td-4291",
+   "to": "review",
+   "head": "6a0df06caa13ddc0470a158517e7c1494caadc34",
+   "run": {
+    "session": "ao-shiftlead-build-td-4291",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T09:38:37Z",
+    "ended": "2026-12-30T13:20:27Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 10600312,
+      "cache_write": 190147,
+      "input": 148,
+      "output": 35929,
+      "turns": 64,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1802
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T13:20:27Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "sent_back": 0,
@@ -25,5 +65,7 @@
  "spent_before": {
   "ao-shiftlead-build-td-4291": {}
  },
- "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+ "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
+ "last_step": null,
+ "check_waits": null
 }
