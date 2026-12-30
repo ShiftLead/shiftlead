@@ -2,17 +2,17 @@
  "id": "TD-4623",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4623",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4623",
  "pr": 7356,
- "entered_at": "2026-12-30T06:26:13Z",
+ "entered_at": "2026-12-30T06:30:03Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ad8b737acb8219879eb052354300e8af65bc7485",
+   "head": "a40c2bfd23bd7583df7df53d47bc1c5c395f929d",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T06:26:13Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4623, #7356, read at a40c2bfd. Two findings, one blocking. 1. build-changing. A wait for a login is silent for causes that no reset ends. \u00a74.9c \"A start that waits for a login is a wait\" (table, and \"it ends at the account's reset\") and TD-4655 step 1 make every `now.state` of `waits` a wait with no note. `waits` is not only a usage limit: `teamstore.unusable`/`reasons` also give it for \"not signed in\", \"its account is not named\", \"its account's logins read different accounts\" and a login sharing an account with such a one (`offers` still reads the stored models, so the pick says `waits`, not `none`). Only the person cures those. Today each entry so held gets a note after three passes (uninformative, but it arrives); as designed none ever does, for entries or audits, and I found no other note for a signed-out login. A team whose only login is signed out stops silently unless the person opens the page, which is the failure this entry exists to end. Change: split the wait, e.g. a limit, a reserve or a server that does not answer stays silent, while a cause the person must cure is told once for the team (naming the login and the cure), or say why silence is right there; correct \"ends at the account's reset\", TD-4655's tests (which cover only the limit) and the synopsis, which reads as though only a login's limit is silent. 2. minor. The `cannot-run:<team>` run ends \"when the team page no longer says it cannot run\" (TD-4655 step 3, `team_cannot_run`), a different reading from the one that refuses the start. The page says nothing where the flow copy is not read (`team_show` computes it only for a readable flow_doc), for a node team with no report held and no mark (an empty list: `on_node` refuses, the page makes no check), and `team_cannot_run` answers None when the read itself fails. In those passes the run ends, and since these refusals count toward no entry's or audit's run, nobody is told. Better: end the run when a pass makes such a start or finds none refused so, or when the page reads cleanly and says it can run.",
+   "by": "ao-shiftlead-first-read-td-4623",
+   "to": "design",
+   "head": "a40c2bfd23bd7583df7df53d47bc1c5c395f929d",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4623",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T06:26:32Z",
+    "ended": "2026-12-30T06:30:03Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1267339,
+      "cache_write": 149826,
+      "input": 24,
+      "output": 9571,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8218
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 16542,
+      "cache_read": 1912756,
+      "cache_write": 173695,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0515
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T06:30:03Z"
   }
  ],
  "intent": null,
