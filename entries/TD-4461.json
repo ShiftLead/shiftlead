@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4461",
+ "holder": null,
  "branch": "build-td-4461",
  "pr": 7358,
  "entered_at": "2026-12-30T08:09:14Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "b7807cc4182b5fd0405cd4c83010b5f5b492d217",
+   "head": "ece476fd1899594e439b735a8905ffa351e88f56",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -261,6 +261,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T08:09:14Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at ece476fd1. The move is faithful: compared by syntax tree with main, every definition is the same but for the public names, a few local variables and docstring wording. The names callers ask of homes are still there, and the tests that patch homes still reach the code they patch. The new commit's board test change is sound: 'in 3 d' still matches the page's 'due in 3 days' and no longer matches an overdue row. The homes, claims, stage-record, board, shared-work and sync-across-homes tests pass at this head (453) and lint is clean. The earlier conflict in docs/ledger/TD-3890.md is gone; the branch merges cleanly with main.",
+   "by": "ao-shiftlead-protected-read-td-4461",
+   "to": "merge",
+   "head": "ece476fd1899594e439b735a8905ffa351e88f56",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4461",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T08:10:22Z",
+    "ended": "2026-12-30T08:18:00Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 292689,
+      "cache_write": 69714,
+      "input": 10,
+      "output": 3850,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6933
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 12,
+      "output": 5604,
+      "cache_read": 433647,
+      "cache_write": 86267,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.889
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T08:18:00Z"
   }
  ],
  "intent": null,
@@ -312,5 +365,9 @@
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "ece476fd1899594e439b735a8905ffa351e88f56",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
