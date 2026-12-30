@@ -2088,6 +2088,8 @@ def reading(
             e = open_[q]
             st, needs, hold, restart = _state(e, held.get(q, []), prs.get(q), recs, now, waits, disk_full or {})
             word = st
+            if (on := _elsewhere(e)) and st == "ready":
+                st = on  # *at <stage> on <name>*: no session of this home's to name (§4.4c *On the pages*)
             # a moved repo's (§4.4b): the record says it, so no board or mail hold is read for it
             moved = bool(e.get("moved"))
             off = ledger_mod.put_off(e) if needs else ""
@@ -2177,6 +2179,8 @@ def reading(
             return {
                 # the row field, where the held word stands alone: a row that yields carries none (TD-2026)
                 **({"held_by": design} if held_word else {}),
+                # another home's words, kept where the row's state says something else of the entry (TD-3960)
+                **({"elsewhere": on} if on else {}),
                 **({"put_off": off} if off else {}),
                 **({"moved": True} if moved else {}),  # its presses write the entry, and say so (§4.4b)
                 **({"answer_line": said} if said else {}),
@@ -2260,7 +2264,7 @@ def reading(
     for members in comps.values():
         cards.append(_card(members, open_, blockers, parts, up, touch, row))
     for c in cards:
-        if any(q in held or q in prs for q in c["members"]):
+        if any(q in held or q in prs or _elsewhere(open_[q]) for q in c["members"]):
             c["group"], c["wait"] = "in_progress", None  # In progress whatever `waits` says (§4.4 *Waiting*)
         else:
             c["group"] = "waiting" if c["wait"] else "up_next"
@@ -2737,6 +2741,12 @@ def _state_word(
     if opened or e.get("parts_open"):  # an open blocker or an open part; the row's `after` names the blockers
         return "waiting"
     return "ready"
+
+
+def _elsewhere(entry: Mapping[str, Any]) -> str:
+    """The words of another home's mark on an entry (§4.4c *On the pages*, TD-3960), '' where it has none."""
+    mark = entry.get("taken")
+    return str(mark.get("why") or "") if isinstance(mark, Mapping) and mark.get("by") == "home" else ""
 
 
 def _card(
