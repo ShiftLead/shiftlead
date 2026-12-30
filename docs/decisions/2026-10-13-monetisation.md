@@ -117,7 +117,8 @@ They are ordered by the session's view of their promise. *Size* is a guess, as i
 ### 7. A hosted decision index
 
 **Set aside, 2026-12-30:** Paul closed the idea under it (TD-4490) until a better way is found. Labels were not reliable
-enough to build on, and a list of principles in the prompt changed nothing. The rest is as written on 2026-12-28.
+enough to build on, and a list of eight principles in the prompt changed nothing. The rest, but for **Open**, is as
+written on 2026-12-28.
 
 - **What:** a record of the decisions a person has made, with the reasons and how far each one reaches, that any agent
   on any tool can ask. TD-4490 holds the idea itself. The format and the local tool would be open source, like the rest.
