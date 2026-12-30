@@ -2,17 +2,18 @@
  "id": "TD-3252",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3252",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3252",
  "pr": 7405,
- "entered_at": "2026-12-30T21:30:26Z",
+ "entered_at": "2026-12-30T21:37:02Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3a161c3272c5012da06d18ad6b087770e9cb1f4b",
+   "head": "09860a9145eb83ec2b15aa5a348a83dd6c4fc79e",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T21:30:26Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 09860a914. The design's answers hold against the code checked (queue_read, RowsKeeper, card_session, _item_tag, part_etag, press marks), and the second read's three findings are fixed. One minor: docs/design/4.5-ui.md \u00a74.5 Responsiveness rule 4 (the revision passage) now says that from TD-4704 on the Queue draws the kept queue reading and 'host alone at each request'; it also asks 'list' at each load and each part=1 (The Queue's own time item 2, TD-4704 Fix 3), and the part draws from it. TD-4704's builder should correct that sentence.",
+   "by": "ao-shiftlead-first-read-td-3252",
+   "to": "second-read",
+   "head": "09860a9145eb83ec2b15aa5a348a83dd6c4fc79e",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3252",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T21:31:35Z",
+    "ended": "2026-12-30T21:37:02Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2375752,
+      "cache_write": 188958,
+      "input": 36,
+      "output": 21294,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2064
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 82,
+      "output": 49734,
+      "cache_read": 5695644,
+      "cache_write": 387785,
+      "turns": 41,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6182
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T21:37:02Z"
   }
  ],
  "intent": null,
