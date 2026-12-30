@@ -2,19 +2,20 @@
  "id": "TD-4620",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4620",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4620",
  "pr": 7336,
- "entered_at": "2026-12-30T04:23:35Z",
+ "entered_at": "2026-12-30T04:26:54Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "ee81dbebdfed151e1e7c7249df41ef977559eb8e",
+   "head": "7a8b26565e6a5c0e2e98b2bec9462d232370ef23",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -355,6 +356,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T04:23:35Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #7336 at 7a8b26565 against the code. No blocking finding; the design's named functions, the order of the merging read and the ledger read, the store's parsing, the loop line's words and the figures' sums all hold. Three minor. (1) The synopsis rules out reading the ledgers or passing over the stages less often, 'new work would start later'; \u00a74.4's new points never weigh that choice, so the synopsis says what the design does not: add it to the design as not taken, or drop the bullet. (2) Still open from the first read: \u00a74.4 and TD-4631 call it an index that finds an entry's pull requests, but it lists the may_be_work rows and entry_work still matches each entry's id against each row's branch; say whether it is keyed by the ids a branch names. (3) Still open from the first read: the primer's line and \u00a74.4's opening say a host reads its ledgers in the child, while the stage pass's own ledger_read and the second look stay in the host agent's thread, as the design says further down. The first read's note on the unsized parsed stage records also stands; carry all into TD-4629, TD-4630 and TD-4631.",
+   "by": "ao-shiftlead-second-read-td-4620",
+   "to": "fact-check",
+   "head": "7a8b26565e6a5c0e2e98b2bec9462d232370ef23",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4620",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T04:24:26Z",
+    "ended": "2026-12-30T04:26:54Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1256771,
+      "cache_write": 103710,
+      "input": 28,
+      "output": 7322,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2038
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 42,
+      "output": 16540,
+      "cache_read": 2222785,
+      "cache_write": 121426,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0493
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T04:26:54Z"
   }
  ],
  "intent": null,
