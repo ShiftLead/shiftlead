@@ -1,9 +1,15 @@
-"""TD-2531 (design §4.9d *Where a switched team's repo rules are named*, *What this repo names*): every live file under
-`docs/briefs/` is given to a session — named by `.shiftlead.yml`'s `roles:` — or read because a named brief says to
-read it, or it is archived; and each file `roles:` names exists. TD-2532: the tech lead's primer is named too, by
-`roles.techlead.primer`, and the loader reads it as named (design §4.9d *The tech lead's primer*)."""
+"""TD-2531 (design §4.9d *Where a switched team's repo rules are named*, *What this repo names*): every live file
+under `docs/briefs/` is given to a session — named by `.shiftlead.yml`'s `roles:` or by an audit its `flows:` adds
+— or read because a named brief says to read it, or it is archived; and each file `roles:` names exists. TD-2532:
+the tech lead's primer is named too, by `roles.techlead.primer`, and the loader reads it as named (design §4.9d
+*The tech lead's primer*)."""
 
+import json
+import os
 import pathlib
+import re
+import subprocess
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import yaml
@@ -30,6 +36,18 @@ def _primer() -> str | None:
     return (roles.get("techlead") or {}).get("primer")
 
 
+def _audit_briefs() -> dict[str, str]:
+    """Each audit `.shiftlead.yml`'s `flows:` adds (a block with a `name:`, TD-4124) that names its brief by a path,
+    by `<flow>.<audit>`."""
+    flows = (yaml.safe_load((ROOT / ".shiftlead.yml").read_text(encoding="utf-8")) or {}).get("flows") or {}
+    return {
+        f"{flow}.{key}": a["brief"]
+        for flow, block in flows.items()
+        for key, a in ((block or {}).get("audits") or {}).items()
+        if isinstance(a, dict) and a.get("name") and str(a.get("brief", "")).endswith(".md")
+    }
+
+
 def _first_reads(brief: str) -> set[str]:
     """The files under `docs/briefs/` that `brief` tells its session to read: the paths in its *First reads*
     paragraph, not any mention (a brief that names a file to update sends nobody to read it)."""
@@ -52,8 +70,17 @@ def test_each_role_this_repo_runs_names_its_file_and_each_named_file_exists():
 
 
 @pytest.mark.unit
+def test_the_added_audits_name_their_briefs_and_each_exists():
+    named = _audit_briefs()
+    assert named == {"design-wise.friction-audit": "docs/briefs/friction-audit.md"}
+    for audit, rel in named.items():
+        assert (ROOT / rel).is_file(), f"flows.{audit}.brief names {rel}, which is not in the repo"
+
+
+@pytest.mark.unit
 def test_every_live_brief_is_named_or_read_because_a_named_one_says_so():
-    named = {pathlib.Path(rel).name for rel in [*_named().values(), _primer()] if rel}
+    rels = [*_named().values(), _primer(), *_audit_briefs().values()]
+    named = {pathlib.Path(rel).name for rel in rels if rel}
     sent = {name for n in named for name in _first_reads(n)}
     live = {p.name for p in BRIEFS.glob("*.md")} - {"README.md"}
     loose = live - named - sent - NOT_YET_GONE
@@ -91,3 +118,76 @@ def test_both_briefs_name_the_check_and_its_widths():
         line = next((ln for ln in text.splitlines() if "scripts/page_widths.py" in ln), "")
         assert "UI check" in line and "360, 721 and 1101 px" in line, name
         assert all(w in line for w in ("a phone", "the middle", "a desk")), name
+
+
+def _snippet(holding: str) -> str:
+    """The one `sh` block of the Friction audit's brief that holds `holding`, its indentation as written."""
+    text = (BRIEFS / "friction-audit.md").read_text(encoding="utf-8")
+    [block] = [b for b in re.findall(r"^```sh\n(.*?)^```$", text, re.M | re.S) if holding in b]
+    return block
+
+
+def _state_repo(tmp_path: pathlib.Path, versions: list[tuple[str, dict]]) -> pathlib.Path:
+    """A clone whose origin's `shiftlead/state` holds each (record, content) of `versions`, a commit each."""
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t"}
+    env["GIT_COMMITTER_EMAIL"] = "t@t"
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+
+    def git(*args: str, cwd: pathlib.Path = origin) -> None:
+        subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True)
+
+    origin.mkdir()
+    git("init", "-q", "-b", "shiftlead/state")
+    for rel, content in versions:
+        (origin / rel).parent.mkdir(parents=True, exist_ok=True)
+        (origin / rel).write_text(json.dumps(content), encoding="utf-8")
+        git("add", rel)
+        git("commit", "-q", "--allow-empty", "-m", rel)
+    git("clone", "-q", str(origin), str(clone), cwd=tmp_path)
+    return clone
+
+
+def _sh(script: str, cwd: pathlib.Path) -> str:
+    return subprocess.run(["bash", "-c", script], cwd=cwd, capture_output=True, text=True, check=False).stdout
+
+
+@pytest.mark.unit
+def test_the_friction_briefs_first_window_command_gives_the_oldest_read_from(tmp_path):
+    # TD-4125: the record's oldest `read_from`, not the one it holds now; a version with none is passed over
+    rec = "audits/ao-grind/friction-audit.json"
+    clone = _state_repo(
+        tmp_path, [(rec, {"holder": "x"}), (rec, {"read_from": "first"}), (rec, {"read_from": "later"})]
+    )
+    script = _snippet(".read_from").replace("<team>", "ao-grind")
+    assert _sh(script, clone) == "first\n"
+    assert _sh(script.replace("ao-grind", "no-such-team"), clone) == ""
+
+
+@pytest.mark.unit
+def test_the_friction_briefs_reasons_command_lists_every_teams_ends_of_30_days_and_says_when_it_failed(tmp_path):
+    def ended(days: int, reason: str) -> dict:
+        at = (datetime.now(UTC) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return {"ended": {"at": at, "by": "s", "outcome": "nothing-found", "reason": reason}}
+
+    a, b = "audits/ao-grind/friction-audit.json", "audits/gone-team/friction-audit.json"
+    old, first = ended(31, "too old"), ended(20, "first")
+    versions = [(a, old), (a, first), (a, {"holder": "x"}), (b, ended(10, "second")), (b, first)]
+    clone = _state_repo(tmp_path, [*versions, ("audits/ao-grind/code-audit.json", ended(1, "another audit"))])
+    script = _snippet("PIPESTATUS")
+    lines = _sh(script, clone).splitlines()
+    assert [ln.split(": ", 1)[1] for ln in lines[:-1]] == ["first", "second"]
+    assert lines[-1] == "status: 0 0 0 0"
+    subprocess.run(["git", "remote", "set-url", "origin", str(tmp_path / "nowhere")], cwd=clone, check=True)
+    failed = _sh(script, clone).splitlines()
+    assert len(failed) == 1 and failed[0] != "status: 0 0 0 0"
+
+
+@pytest.mark.unit
+def test_the_friction_reasons_form_is_the_designs_and_counts_the_entries_added_to():
+    # TD-4125: the home refuses an end that adds to an open entry and does not name it, so the form has a part for it
+    forms = []
+    for path in (BRIEFS / "friction-audit.md", ROOT / "docs" / "design" / "4.7-cli.md"):
+        [form] = re.findall(r"`(filed <n>: <ids>;[^`]*)`", path.read_text(encoding="utf-8"))
+        forms.append(" ".join(form.split()))
+    assert forms[0] == forms[1]
+    assert forms[0].startswith("filed <n>: <ids>; added <n>: <ids>; sent <n>:")

@@ -3054,8 +3054,8 @@ def _home_lines(got: Mapping[str, Any]) -> list[str]:
         extra = [f"account {h['login']}"] if h.get("login") else []
         if h.get("shared"):
             extra.append("does the shared work")
-        if h.get("not_set_up"):
-            extra.append(f"not set up here: {', '.join(h['not_set_up'])}")
+        for team, n in (h.get("not_set_up_entries") or {}).items():
+            extra.append(f"not set up here: {team}, which holds {n} entries (make a team of that name to go on)")
         lines.append(
             f"  {h['name']}: {who}; teams {teams or 'none'}; {h['entries']} entries"
             + ("".join(f"; {x}" for x in extra))
@@ -3074,25 +3074,37 @@ def _home_lines(got: Mapping[str, Any]) -> list[str]:
 
 
 def cmd_repo_homes(args: argparse.Namespace) -> int:
-    """`ao repo homes [<repo>]` (design §4.7, §4.4c): who else works each repo; `--take-over` and `--new-id` are the
-    person's."""
+    """`ao repo homes [<repo>]` (design §4.7, §4.4c): who else works each repo; `--take-over`, `--shared-work-here` and
+    `--new-id` are the person's."""
     repo = args.path or ""
+    if args.team and not args.take_over:
+        raise AgentError("--team goes with --take-over")
     if args.new_id:
-        if repo or args.take_over:
-            raise AgentError("--new-id takes no repo and no --take-over: it gives the home a new id for every repo")
+        if repo or args.take_over or args.shared_work_here:
+            raise AgentError("--new-id takes no repo and no other act: it gives the home a new id for every repo")
         got = call_sync("repo_homes_act", new_id=True)
+    elif args.shared_work_here:
+        if not repo or args.take_over:
+            raise AgentError("name the repo alone: ao repo homes <repo> --shared-work-here")
+        got = call_sync("repo_homes_act", repo=repo, shared_here=True)
     elif args.take_over:
         if not repo:
             raise AgentError("name the repo: ao repo homes <repo> --take-over <name>")
+        to = args.team or ""
         if not args.yes:
             seen = call_sync("repo_homes", repo=repo)["repos"]
             for line in _home_lines(seen[0]) if seen else []:
                 print(line)
-            print(f"Take over from {args.take_over}: work its sessions have not pushed is left behind.")
+            preview = call_sync("repo_homes", repo=repo, take_over=args.take_over, to=to)["preview"]
+            if "refused" in preview:
+                raise AgentError(preview["refused"] + (" (--team)" if preview.get("candidates") else ""))
+            print(f"Take over from {args.take_over}:")
+            for line in preview["lines"]:
+                print(f"  {line}")
             if input("Type yes to write: ").strip().lower() != "yes":
                 print("nothing written")
                 return 1
-        got = call_sync("repo_homes_act", repo=repo, take_over=args.take_over)
+        got = call_sync("repo_homes_act", repo=repo, take_over=args.take_over, to=to)
     else:
         got = call_sync("repo_homes", repo=repo)
     if args.json:
@@ -3114,8 +3126,8 @@ def cmd_repo(args: argparse.Namespace) -> int:
 
     if args.name == "homes":
         return cmd_repo_homes(args)
-    if args.take_over or args.new_id or args.yes:
-        raise AgentError("--take-over and --new-id go with `ao repo homes`")
+    if args.take_over or args.new_id or args.yes or args.team or args.shared_work_here:
+        raise AgentError("--take-over, --team, --shared-work-here and --new-id go with `ao repo homes`")
     if args.name == "add":
         return cmd_repo_add(args)
     if args.path:
@@ -8341,6 +8353,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("path", nargs="?", help="after `add`: the checkout to register with the home; after `homes`: a repo")
     p.add_argument(
         "--take-over", metavar="NAME", help="with `homes <repo>`: take another home's work over (`unlisted`)"
+    )
+    p.add_argument("--team", help="with `--take-over`: the team here that takes what no team of the same name does")
+    p.add_argument(
+        "--shared-work-here", action="store_true", help="with `homes <repo>`: do the repo's shared work on this home"
     )
     p.add_argument("--new-id", action="store_true", help="with `homes`: give this home, a copy of another, its own id")
     p.add_argument("--yes", action="store_true", help="with `homes`: do not ask before the take-over writes")

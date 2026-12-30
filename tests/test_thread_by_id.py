@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from sessionorc.client import AgentError, LocalClient
+from sessionorc.mail import PERSON_ARCHIVE_DAYS
 from sessionorc.models import PERSON, SYSTEM, MailEntry, Session
 from sessionorc.store import PersonArchive
 
@@ -60,7 +61,8 @@ async def test_a_nodes_entries_join_a_person_inbox_entrys_thread(agent):
 async def test_the_archive_is_read_last_and_for_no_id_a_mailbox_holds(agent, monkeypatch):
     now = datetime.now(UTC)
     old = entry("m-4", from_=SYSTEM, to=[PERSON])
-    agent.person_archive.append([old], "age", now - timedelta(days=100))
+    # as old as a file is sure to be kept: the tick prunes a month that ended longer ago than this (TD-4624)
+    agent.person_archive.append([old], "age", now - timedelta(days=PERSON_ARCHIVE_DAYS))
     reads: list[str] = []
     real = PersonArchive.find
     monkeypatch.setattr(PersonArchive, "find", lambda self, mid: reads.append(mid) or real(self, mid))

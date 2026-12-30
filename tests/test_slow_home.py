@@ -10,6 +10,7 @@ no case here fails `test_every_operation_kind_has_a_case`."""
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -185,6 +186,17 @@ async def _team_delete(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any
     return {"team": team, "version": (await me.call("team_show", team=team))["version"]}
 
 
+async def _repo_homes_act(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    """A take-over of a home that lists a team and holds nothing: one write on the state branch."""
+    await _team(agent, tmp_path, monkeypatch, forge)
+    repo = next(iter(settings_mod.load()["teams"].values()))["repo"]
+    store = StageStore(agent._homes_root(repo))
+    store.ensure_branch()
+    other = {"format": 1, "name": "other", "teams": {"night": {"stopped": "2026-12-01T00:00:00Z"}}}
+    store.write({"homes/aaaaaaaa.json": json.dumps(other)}, "another home")
+    return {"repo": repo, "take_over": "other"}
+
+
 # an intake's press waits in its write of the note
 INTAKE = ("intake_add", "intake_act", "intake_approve")
 
@@ -202,7 +214,11 @@ def _held(agent, kind: str) -> tuple[tuple[Any, str], ...]:
         return ((prefs_groom, "commit_to_layer"),)
     if kind in NOTICES:
         return ((stage_tick, "notice_press"),)
-    if kind in ("team_mark", "team_delete"):  # the state branch's reads and writes, in a worker thread
+    if kind in (
+        "team_mark",
+        "team_delete",
+        "repo_homes_act",
+    ):  # the state branch's reads and writes, in a worker thread
         return ((homes, "call"),)
     if kind not in HOLDS:
         return ()
@@ -228,6 +244,7 @@ CASES: dict[str, Case] = {
     "prefs_interview": _prefs_interview,
     "team_mark": _team_mark,
     "team_delete": _team_delete,
+    "repo_homes_act": _repo_homes_act,
 }
 
 

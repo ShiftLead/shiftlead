@@ -146,7 +146,9 @@ def main(argv: list[str] | None = None) -> int:
             print("focus_drop skipped: run scripts/smoke.py --setup")
             return UNAVAILABLE
         os.environ["AO_FOCUS_DROP_CHILD"] = "1"
-        os.execv(str(python), [str(python), str(Path(__file__).resolve()), *(argv if argv is not None else sys.argv[1:])])
+        os.execv(
+            str(python), [str(python), str(Path(__file__).resolve()), *(argv if argv is not None else sys.argv[1:])]
+        )
     if args.url:
         base = args.url.rstrip("/")
     else:

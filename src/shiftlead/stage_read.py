@@ -41,7 +41,19 @@ from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, NamedTuple
 
-from sessionorc import adapters, board, entryid, gatesweep, held, ledger, ledgerboard, scratch, work, workorders
+from sessionorc import (
+    adapters,
+    board,
+    entryid,
+    gatesweep,
+    held,
+    ledger,
+    ledgerboard,
+    reports,
+    scratch,
+    work,
+    workorders,
+)
 from sessionorc.agent_common import (
     OPEN_TOOL_CEILING,
     STAGE_NUDGES,
@@ -573,7 +585,9 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         bool(live.get("set_aside_from"))
         or (to is not None and sets_aside(live, f.doc, to, design=was_design, live_check=bool(live.get("live_check"))))
     )
+    carried = next((r for r in f.rows if live.get("pr") and r.get("number") == live["pr"]), None)
     return Reading(
+        pr_theirs=carried is not None and carried.get("state") == "open" and reports.another_login(carried),
         back_aside=back_aside,
         build_live=f.build_live,
         pr_state=forge.pr_state,

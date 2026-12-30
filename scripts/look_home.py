@@ -73,6 +73,8 @@ LONG_LEDGER = """# Technical debt
 
 **Done when:** never.
 """
+
+
 def moved_ledger(today: date) -> str:
     """`--moved` (TD-3595, design §4.4b): the long repo's ledger declares `Ledgerboard: 4` — a question, a step, one
     the person put off, one answered four days ago that nobody acted on (and one so answered, then put off), a
@@ -80,6 +82,7 @@ def moved_ledger(today: date) -> str:
     three steps, the Queue's grouped box (TD-4092), and a look, which is no line of it."""
 
     look = "**Last step:** Look at the new page.\n\n**Answers:** Works | Not right: <what>\n\n**Lifts:** Works\n"
+
     def entry(n: int, title: str, blocked: str, body: str, extra: str = "") -> str:
         return (
             f"## TD-{n:03d}: {title}\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-12-01\n"
@@ -575,6 +578,52 @@ def write_fixtures(
     return repo
 
 
+def write_homes(home: Path, repo: Path) -> None:
+    """`--homes` (§4.4c *On the pages*, TD-3960): the fixture repo gets a bare origin whose `shiftlead/state` names two
+    other homes, one heard from 12 minutes ago and one silent for two days that does the shared work, each with a team
+    and an entry it holds, and this home a team on the repo, not started, so the Repo page draws its band of homes."""
+    import json
+
+    from sessionorc import settings as settings_mod
+    from shiftlead.stagerecord import StageStore, new_record
+
+    origin = home / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", str(origin)], check=True)
+    subprocess.run(["git", "-C", str(repo), "push", "-q", "origin", "main"], check=True)
+    store = StageStore(repo)
+    store.ensure_branch()
+    now = datetime.now(UTC)
+
+    def at(ago: timedelta) -> str:
+        return (now - ago).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def file(name: str, team: str, seen: timedelta) -> str:
+        teams = {team: {"started": at(timedelta(days=3))}}
+        return json.dumps({"format": 1, "name": name, "teams": teams, "login": "look", "seen": at(seen)})
+
+    store.write(
+        {
+            "homes/aaaaaaaa.json": file("laptop", "night", timedelta(minutes=12)),
+            "homes/bbbbbbbb.json": file("old-desktop", "docs", timedelta(days=2)),
+            "shared.json": json.dumps({"home": "bbbbbbbb", "at": at(timedelta(days=3)), "by": "start"}),
+        },
+        "look: two other homes",
+    )
+    store.put_entry({**new_record("TD-001", "build", "build", team="night"), "holder": "x"}, "look")
+    store.put_entry(new_record("TD-003", "build", "build", team="docs"), "look")
+    team = {"repo": repo.name, "flow": "build", "logins": ["claude:a"]}
+    was = os.environ.get("SHIFTLEAD_HOME")
+    os.environ["SHIFTLEAD_HOME"] = str(home)
+    try:
+        settings_mod.save({**settings_mod.load(), "cut_over": "2026-12-01", "teams": {"docs": team}})
+    finally:
+        if was is None:
+            del os.environ["SHIFTLEAD_HOME"]
+        else:
+            os.environ["SHIFTLEAD_HOME"] = was
+
+
 def write_room_wait(home: Path) -> None:
     """`--room-wait` (§4.9 *What waits is said*, TD-2887): `scale.live` 2 on the look host, so the fixture sessions
     fill it and the New session form says so, and a wait for room 20 minutes old in the home's `host` record, two
@@ -917,6 +966,7 @@ def main(argv: list[str] | None = None) -> int:
         help="two stages' questions on the board whose Context nests In full: a session's, on TD-001's card, and the "
         "home's fallback, on TD-002's (TD-3415)",
     )
+    ap.add_argument("--homes", action="store_true", help="two other homes work the fixture repo (TD-3960)")
     ap.add_argument(
         "--long-card",
         action="store_true",
@@ -970,6 +1020,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         if args.team_claims:
             write_claim_prs(home, repo)
+        if args.homes:
+            write_homes(home, Path(repo))
         if args.room_wait:
             write_room_wait(home)
         if args.folded_note:

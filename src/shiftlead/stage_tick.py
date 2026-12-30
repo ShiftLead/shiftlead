@@ -517,6 +517,7 @@ def run(
                 there=there,
                 ours=ours,
                 begins=begins,
+                gone=homes.listed_by_none(branch_of_homes),
             )
         except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
             log.exception("the job pass of %s failed", root)
@@ -581,6 +582,7 @@ def run(
         checkouts=checkouts,
         branch_of_homes=branch_of_homes,
         given=_given(home, branch_of_homes, now),
+        gone=homes.listed_by_none(branch_of_homes),
     )
     return dataclasses.replace(got, pr_waits=waits_on)
 
@@ -835,6 +837,7 @@ def _pr_waits(
     checkouts: Mapping[str, Collection[str]] | None = None,
     branch_of_homes: homes.Branch | None = None,
     given: Callable[..., str] | None = None,
+    gone: Callable[[str | None], bool] = lambda _team: False,
 ) -> dict[str, dict[str, Any]] | None:
     """What each open pull request's work waits on, for rule 13 (`stage_job_tick.pr_waits`, §6 rule 13 *An open pull
     request, after the cut-over*, TD-3152): read once every sweep is done, over the records as they left them and the
@@ -872,6 +875,7 @@ def _pr_waits(
             cannot=lambda: seat_cannot_run(call, repo, stage_job_tick.PR_SEAT, host, local),
             team_cannot=lambda team: team_cannot_run(call, team),
             elsewhere=elsewhere,
+            gone=gone,
             begins=begins,
             held_prs=held_read(rows, sessions, checkouts or {}, local=local) or (),
             logins=_logins(branch_of_homes),
@@ -1013,6 +1017,7 @@ def _jobs(
     there: Elsewhere | None = None,
     ours: Callable[[], bool] | None = None,
     begins: stage_job_tick.Begins | None = None,
+    gone: Callable[[str | None], bool] = lambda _team: False,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
@@ -1072,6 +1077,7 @@ def _jobs(
         there=there,
         ours=ours,
         begins=begins,
+        gone=gone,
     )
 
 
@@ -1173,6 +1179,7 @@ def unteamed_pr_waits(
         cannot=lambda: None,
         team_cannot=lambda _team: None,
         elsewhere=homes.record_elsewhere(home, branch_of_homes, now),
+        gone=homes.listed_by_none(branch_of_homes),
         begins=None
         if branch_of_homes is None
         else functools.partial(homes.begins_here, home, branch_of_homes, now=now),
