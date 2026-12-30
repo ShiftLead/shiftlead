@@ -2,22 +2,29 @@
  "id": "TD-4637",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4637",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4637",
  "pr": 7411,
- "entered_at": "2026-12-30T20:23:19Z",
+ "entered_at": "2026-12-30T20:26:52Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "eb86d6e4f351b7060d062843ecd5f73525b5ca23",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T20:23:19Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at eb86d6e4f. The merge itself holds up against the code: the home can tell the two callers apart, the --to/--repo split and the builds' order are consistent. Two things to change before building, two minor. 1. build-changing: TD-4707's Done when says \"No packaged text but the alias's own names `ao td add`\". The packaged, synced ledgerboard copy names it: src/sessionorc/ledgerboard/__init__.py:13374 (\"hand it there with `ao td add --repo`\"). TD-4708 step 3 says that file is changed in ledgerboard, never here, and waits for the sync. So TD-4707 cannot meet its Done when. Except the synced copy there, or order the upstream change. 2. build-changing: the person's `ao td add --repo X` changes by more than the design says, and \u00a74.7 contradicts itself. As intake_add, a repo with no techlead, or a --team that does not serve the repo, is no longer refused: the note is written first, _intake_send catches the refusal (agent_intake.py:612-617), and the command exits 0 with \"added, not handed to X; it waits in the Queue\". \u00a74.7 Entries, unchanged, still says such a team name \"is refused, naming the repo's teams\" and that the call is \"refused in words where the form's button is disabled\". TD-4707 step 1 does not say whether intake_add checks the team (or the techlead) before writing, so two builders would differ. Also unsaid for the old name: with no --type the words decide, where it was debt; --json's id is a note's (n-) where it was the message's (m-); and a note is now stored for each such call, against Worth keeping's \"nothing is stored\". The synopsis says \"From you it does what it does today\" and the old name \"does exactly what the new one does\"; say what changes for a named repo, and decide the refusal. 3. minor: \u00a74.7 Entries still says the person's \"repo defaults to the one the command is run in\", which the new paragraph reverses. Four other places define a default or a resolution by `ao td add` (4.7-cli.md:1428, 1467, 1484: \"The repo defaults as `ao td add`'s does\"; 1943). TD-4707 step 7 only renames, which would make them false, since `ao entry add` has no default repo. Have step 7 state the default in its own words. 4. minor: Worth keeping's \"Not worth keeping if\" cannot really be looked up. Entries do not record that a session was refused or misled as a matter of course, and \"as many as `ao td add` and `ao entry add` had together before\" names no count and no place to read one. Give a number and a source.",
+   "by": "ao-shiftlead-first-read-td-4637",
+   "to": "design",
+   "head": "eb86d6e4f351b7060d062843ecd5f73525b5ca23",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4637",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T20:24:27Z",
+    "ended": "2026-12-30T20:26:52Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 687282,
+      "cache_write": 132727,
+      "input": 16,
+      "output": 8182,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6815
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T20:26:52Z"
   }
  ],
  "intent": null,
