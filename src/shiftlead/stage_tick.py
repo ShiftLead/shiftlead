@@ -61,11 +61,13 @@ from shiftlead import (
 )
 from shiftlead import org as orgmod
 from shiftlead.stage_fetch import (
+    KeptLedger,
     TeamFlow,
     carries_branch,
     entry_on,
     flow_doc_of,
     held_read,
+    kept_ledger,
     ledger_read,
     protected_at,
     pushed_branches,
@@ -92,6 +94,7 @@ class Kept:
     # the pull requests of `merging` records read merged or closed by their number, by number, kept while the repo's
     # pull request reading still shows them open (`with_merging`, TD-2579)
     shut: dict[int, dict[str, Any]] = field(default_factory=dict)
+    ledger: KeptLedger | None = None  # the ledger at the default branch's commit, while neither it nor the path moves
 
 
 def flow_file(root: Path | str, name: str) -> tuple[Path, str, Path | None] | None:
@@ -366,8 +369,10 @@ def run(
         prs, kept.shut = _merging_read(root, branch, prs, kept.shut)
         if pr_orders is not None and kept.shut:  # a pull request read merged or closed asks for no job
             pr_orders = [o for o in pr_orders if o.get("pr") not in kept.shut]
-        read = ledger_read(root, ledger.ledger_path(root), ref)
-        if read is None:
+        # after `_merging_read`, which fetches the branch where a pull request has merged (§4.4 *A stage pass uses
+        # again what has not moved*)
+        at = kept.ledger = kept_ledger(root, ledger.ledger_path(root), ref, kept.ledger)
+        if at is None:
             log.warning("the stage pass of %s: its ledger could not be read at %s", root, ref)
             return None
         person = stage_end._person_of(root)
@@ -415,8 +420,9 @@ def run(
             return None
         return stage_pass.repo_facts(
             root,
-            ref,
-            read,
+            at.commit,
+            at.read,
+            index=at.index,
             person=person,
             team=team,
             now=now,
@@ -683,6 +689,7 @@ def _taken(
     rows = rows_of(prs, (), lambda _n: None)
     if rows is None:
         return None
+    index = stage_work.RowIndex(rows)
     try:
         records, jobs, _audits_ = _records(store)
         out: dict[str, dict[str, Any]] = {}
@@ -695,7 +702,7 @@ def _taken(
             tid = str(entry.get("id") or "")
             if not tid or tid in out:
                 continue
-            work = stage_work.entry_work(tid, rows, held=held, jobs=named, repo=root.name)
+            work = stage_work.entry_work(tid, index, held=held, jobs=named, repo=root.name)
             if work.pr is not None and work.state in ("wait", "unread"):
                 out[tid] = {"by": "pr", "pr": work.pr["number"], "why": work.why}
         return out

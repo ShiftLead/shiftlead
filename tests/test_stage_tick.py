@@ -197,7 +197,7 @@ def test_a_flow_not_found_is_told_once_and_its_team_has_no_reading(root: Path, q
 def test_an_unreadable_ledger_or_person_reads_no_record(
     root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(stage_tick, "ledger_read", lambda *_a: None)
+    monkeypatch.setattr(stage_tick, "kept_ledger", lambda *_a: None)
     assert a_pass(root, Kept()) is None
     monkeypatch.undo()
 

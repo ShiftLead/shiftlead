@@ -2,7 +2,8 @@
 TD-2051).
 
 `ledger_read` reads the ledger and its archive once at a ref, and `entry_on` takes one entry's standing and own text
-from that read. `protected_at` reads the repo's protected files from `.shiftlead.yml` at a ref, and `files_at` a pull
+from that read. `kept_ledger` keeps such a read and its index from one pass to the next, until the ref or the ledger's
+path moves. `protected_at` reads the repo's protected files from `.shiftlead.yml` at a ref, and `files_at` a pull
 request's changed files at the head the caller read. `facts_on` takes one entry's `EntryFacts` from what the pass read
 once. Each answers None where it could not read, which is no reading: above all a failed read of the protected files
 or of a pull request's files never passes a review, and a holder whose sessions were not read is never read as gone.
@@ -38,6 +39,7 @@ from shiftlead.stage_read import (
     rows_for,
 )
 from shiftlead.stage_size import Limits
+from shiftlead.stage_work import RowIndex
 from shiftlead.statebranch import NOWHERE, Elsewhere
 
 TD_ID = re.compile(entryid.ID_ASCII)
@@ -50,6 +52,17 @@ class LedgerRead(NamedTuple):
     file: Callable[[str], str | None]
 
 
+class KeptLedger(NamedTuple):
+    """One read of the ledger and its index, kept while the commit and the path it was asked at stand. `read` holds no
+    archive: its `archive` is None and its `file` answers the open entries' own files alone, so it is only ever asked
+    with `index`, which was made from both."""
+
+    commit: str
+    asked: str  # the ledger's path as it was asked for
+    read: LedgerRead
+    index: LedgerIndex
+
+
 class EntryOn(NamedTuple):
     ledger: EntryLedger | None = None
     renumbered_to: str | None = None
@@ -59,11 +72,45 @@ class EntryOn(NamedTuple):
 def ledger_read(root: Path | str, rel: str, ref: str) -> LedgerRead | None:
     """The ledger named `rel` and its archive at `ref`, either layout. None: the tree cannot be read, the ledger is not
     there, or it is faulted, whose files may not be read as they say."""
+    got = _read_listed(root, rel, ref)
+    return got[0] if got is not None else None
+
+
+def _read_listed(root: Path | str, rel: str, ref: str) -> tuple[LedgerRead, ledgerboard.Ls] | None:
+    """`ledger_read`'s answer and the listing of the tree it was read from."""
     io = ledger.git_io(root, ref, under=ledger.common_parent(rel), rel=rel)  # both layouts sit in that directory
     if io is None:
         return None
     path, text, archive, faults = ledger.read_pair(rel, io)
-    return None if faults or text is None else LedgerRead(path, text, archive, io[1])
+    return None if faults or text is None else (LedgerRead(path, text, archive, io[1]), io[0])
+
+
+def kept_ledger(root: Path | str, rel: str, ref: str, kept: KeptLedger | None) -> KeptLedger | None:
+    """The ledger named `rel` at the commit `ref` names now: `kept` where it was read at that commit and path, else
+    read afresh at the commit, so that a file or a renumbering asked for later is of the same tree (§4.4 *A stage pass
+    uses again what has not moved*). None: the ref or the ledger could not be read, which is never kept."""
+    commit = (ledger._git(root, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}") or "").strip()
+    if not commit:
+        return None
+    if kept is not None and (kept.commit, kept.asked) == (commit, rel):
+        return kept
+    got = _read_listed(root, rel, commit)
+    if got is None:
+        return None
+    read, ls = got
+    index = index_ledger(read.text, read.archive)
+    return KeptLedger(commit, rel, _open_alone(read, ls), index)
+
+
+def _open_alone(read: LedgerRead, ls: ledgerboard.Ls) -> LedgerRead:
+    """`read` with the archive's text and files let go, and `git_io`'s cache that holds them: the ledger's text and the
+    open entries' own files, those in its directory itself."""
+    own: dict[str, str] = {}
+    for name in () if read.rel.endswith(".md") else ls(read.rel) or ():
+        path = f"{read.rel}/{name}"
+        if entryid.FILE_RE.fullmatch(name) and (text := read.file(path)) is not None:
+            own[path] = text
+    return LedgerRead(read.rel, read.text, None, own.get)
 
 
 def entry_text(text: str, tid: str) -> str | None:
@@ -623,11 +670,22 @@ class RepoFacts:
     checkouts: Mapping[str, Collection[str]] | None = None
     local: str = ""
     there: Elsewhere = NOWHERE  # what the other homes' live sessions hold (§4.4c *A claim no team made*)
+    ledger_index: LedgerIndex | None = None  # `read`'s own, given where `read` is a kept one
 
     @cached_property
     def index(self) -> LedgerIndex:
         """`read`'s entries, parsed once for every entry of the pass (TD-2576)."""
-        return index_ledger(self.read.text, self.read.archive)
+        return index_ledger(self.read.text, self.read.archive) if self.ledger_index is None else self.ledger_index
+
+    @cached_property
+    def row_index(self) -> RowIndex:
+        """`rows`, indexed once for every entry of the pass."""
+        return RowIndex(self.rows)
+
+    @cached_property
+    def entry_rows(self) -> Mapping[int, dict[str, Any]]:
+        """`entries` by number, made once."""
+        return _by_entry(self.entries)
 
 
 def judged_files(
@@ -646,13 +704,18 @@ def judged_files(
     return (head, files_at(root, record["pr"], head)) if head else (None, None)
 
 
-def _row_of(entries: Iterable[dict[str, Any]], tid: str) -> dict[str, Any] | None:
-    """`tid`'s row, by number since a file's id may be padded. A work order's row is no entry's, whatever its id."""
-    n = ledgerboard._num(tid)
+def _by_entry(entries: Iterable[dict[str, Any]]) -> dict[int, dict[str, Any]]:
+    """The repo's entry rows by number, the first of each. A work order's row is no entry's, whatever its id."""
+    out: dict[int, dict[str, Any]] = {}
     for e in entries:
-        if not e.get("work_order") and TD_ID.fullmatch(str(e.get("id"))) and ledgerboard._num(str(e["id"])) == n:
-            return e
-    return None
+        if not e.get("work_order") and TD_ID.fullmatch(str(e.get("id"))):
+            out.setdefault(ledgerboard._num(str(e["id"])), e)
+    return out
+
+
+def _row_of(rows: Mapping[int, dict[str, Any]], tid: str) -> dict[str, Any] | None:
+    """`tid`'s row of `_by_entry`'s, by number since a file's id may be padded."""
+    return rows.get(ledgerboard._num(tid))
 
 
 def _written_under(repo: RepoFacts, name: Any) -> Mapping[str, Any] | None:
@@ -681,7 +744,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
     if live is None and repo.held is None:
         return None
     on = entry_on(repo.root, repo.ref, repo.read, tid, repo.index)
-    row = _row_of(repo.entries, tid)
+    row = _row_of(repo.entry_rows, tid)
     read_at, files = judged_files(repo.root, live, repo.doc, repo.rows, repo.protected) if live else (None, None)
     marked = bool(live and live.get("set_aside_from"))
     written_under = live.get("flow") if live else None
@@ -699,6 +762,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
         named=str(row.get("team") or "") or None if row else None,
         teams=repo.teams,
         rows=repo.rows,
+        index=repo.row_index,
         held=repo.held or (),
         jobs=repo.jobs,
         branches=repo.branches,

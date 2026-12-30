@@ -328,6 +328,12 @@ def branch_ids(branch: str, prefixes: Sequence[str] = PREFIXES) -> tuple[str, ..
     return tuple(written(m[2], m[1]) for m in found)
 
 
+def branch_numbers(branch: object) -> frozenset[int]:
+    """Every number written in a branch name, a superset of the numbers of the ids `branch_ids` reads in it under any
+    prefixes, since each id's digits are a whole run of digits. What an index of branches is keyed by."""
+    return frozenset(int(n) for n in re.findall(r"\d+", branch)) if isinstance(branch, str) else frozenset()
+
+
 def held_as(tid: str, held: Iterable[str]) -> str:
     """The entry a branch names by `tid`, or "", `held` being its repo's ledger's ids (or the branch's own tree's):
     a prefix other than `TD` counts only where an entry so spelled is held, and is that entry as `held` spells it;

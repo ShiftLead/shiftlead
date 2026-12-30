@@ -41,7 +41,7 @@ from shiftlead.stage_fetch import (
     teams_on,
 )
 from shiftlead.stage_make import Made
-from shiftlead.stage_read import EntryFacts, pickable_on, reading_on
+from shiftlead.stage_read import EntryFacts, LedgerIndex, pickable_on, reading_on
 from shiftlead.stage_start import Work
 from shiftlead.stagerecord import ANY, StageStore, StateError, StateMoved, flow_version, session_fields
 from shiftlead.statebranch import NOWHERE, Elsewhere
@@ -659,6 +659,7 @@ def repo_facts(
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
     moves_to: Collection[str] | None = None,
     there: Elsewhere = NOWHERE,
+    index: LedgerIndex | None = None,
 ) -> RepoFacts | None:
     """`team`'s `RepoFacts` from what the pass read once. `prs` is the repo's pull request reading and `read_one` reads
     one by its number, asked for each open record's pull request the reading lacks; `records` are only for which those
@@ -669,7 +670,7 @@ def repo_facts(
     `limits` are the team's numbers, from which each offer's room is counted; without them `within_size` is taken as
     given. `jobs` are the pull requests the repo's open job records name (`stage_job.named_prs`). `moves_to` are the
     teams a `Team:` line can move an entry to, this home's and every listed home's (§4.4c); None, no homes' files
-    read, is the ledger's declared names."""
+    read, is the ledger's declared names. `index` is `read`'s own, which a kept read must be given with."""
     wanted = sorted(
         {
             r["pr"]
@@ -714,6 +715,7 @@ def repo_facts(
         disk_full=disk_full,
         there=there,
         held_off=frozenset(held_off),
+        ledger_index=index,
     )
 
 
