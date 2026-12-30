@@ -2,22 +2,29 @@
  "id": "TD-4612",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4612",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4612",
  "pr": 7324,
- "entered_at": "2026-12-30T00:38:12Z",
+ "entered_at": "2026-12-30T00:42:10Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "8dd8fd943fe015c36fc22dde0f1672c8e1d261d6",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T00:38:12Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8dd8fd943. One build-changing finding (1), four minor (2-5). 1. build-changing. The Prices section's new words (4.5a, row \"Settings page: Usage: weights\") end \"A change prices only turns read from then on\", and design 5 (spend.weights) still says \"a written row is not re-weighed\". Both are false under this design: 4.2a \"It is priced once its price is known\" (and 4.4) reprices tokens already read and kept as unpriced, once their model has a row. That is the very thing the \"about\" words tell the person to do (\"add its price on Settings\"), and TD-4616 would write the sentence on the page word for word. Say in both that a price already counted does not move, and tokens that had no price are counted at the new one. 2. minor. TD-4612 \"Worth keeping\", third line, last test: \"no row of spend.json has held unpriced tokens by then\" cannot be looked up. A priced token leaves unpriced for cost (4.2a), so the file keeps no trace; and every old row with no cost becomes unpriced on the first pass, so it can also be met without any estimate that mattered. Name something that stays (a log line, a count kept) or drop the sentence. 3. minor. Tokens unpriced under no model (old rows, or a turn naming none). The only words given name a model and say \"add its price on Settings\", which cannot work here, and none are given for this case. Also unsaid in 4.2a and the synopsis: a token-counted account given a dollar amount has its past tokens priced at the dearest row (claude-opus-4-1: 15 in, 75 out, 1.50 cache read), so it can pause at once and stay paused until the window rolls. 4. minor. Nodes. (a) \"a node judges by the home's estimate\" holds only for a node that has TD-4615: an older one reads cost alone from the sums and so reads under, without saying so. (b) TD-4615's Fix lists _spend_at_home, _take_spend and the offline figure as needing the list, but not _push_spend_usage (agent_spend.py), which also calls spend.sums for nodes. It is also the only pass over an account no home session runs: a paused node sends no spend call (_spend_send returns early with nothing new) and _spend_at_home walks home groups only, so repricing put only in those never lifts that pause. 5. minor. docs/history/TD-4612.md has entries under 4.2a, 4.2b and 4.4 only; the design also changes 4.3, 4.5, 4.5a, 4.7, 5 and 6, so scripts/history.py finds nothing for those.",
+   "by": "ao-shiftlead-first-read-td-4612",
+   "to": "design",
+   "head": "8dd8fd943fe015c36fc22dde0f1672c8e1d261d6",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4612",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T00:39:14Z",
+    "ended": "2026-12-30T00:42:10Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 864323,
+      "cache_write": 154165,
+      "input": 18,
+      "output": 13144,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8346
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T00:42:10Z"
   }
  ],
  "intent": null,
