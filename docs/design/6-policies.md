@@ -2239,7 +2239,8 @@ is agent code and needs no grant; a session doing the same work does.
        since}` or `{state: "restart", word, since}` (TD-1900), a team's as `{state: "team", team, held}` (`held` as rule 8 writes it, none for *waits
        for your Start*, `{why: "stopped"}` and `{why: "wound_down"}` for the other two), *no lane takes
        it* as `{state: "no_lane"}`, and after the cut-over a line's job's reasons as `{state: "job", why}`
-       (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539), a pull request's the same
+       (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539; and `failing` with its `since`,
+       *designed, not built*, TD-4621), a pull request's the first five
        with `stopped` and `parts` beside them, and one nobody carries or holds as
        `{state: "pr", why: "nobody"}` (TD-1572); **`actor`** `{id, host,
        name, more}` — the first not acting (an ask's in its `to` order, an order's by lane order then id),
@@ -4146,7 +4147,8 @@ teams:
   TD-2514) where a record would be replayed live on this home, or a member to be replayed live whose adapter its host does not
   have (§4.3, TD-3443), or whose tool needs the person's OK (§4.3 *Unattended work needs a usage reading and a limit*;
   TD-3522): nothing is written until it is. A switched team's start is held the same way while the homes' branch
-  cannot be read or written, and while the home's ten minutes' check of another machine runs (§4.4c; TD-3956). The held reset
+  cannot be read or written, while the home's ten minutes' check of another machine runs (§4.4c; TD-3956), and while a
+  take-over of this home's work is not yet handled (TD-4457, kept as `branch`). The held reset
   keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter`, `ok` (with `adapter`, the tool waited for), `branch` or `check`; an older record's `true` reads as
   `link`), and the `settings` read's `starts` carries it, so the team card and `ao schedule` say which wait it is. A team with anything live at the
   reset is left alone, and so is one a person stopped (it did not end by its own ending); either way the
@@ -4170,7 +4172,8 @@ teams:
   (`SCHEDULE_ASK_PAUSE`). One of three things follows: it may start, and the mark is set; a refusal that waiting does
   not end (another home lists the name, or has another team there; the team has work from a home not heard from; a
   newer format; this home stands aside), and the team is left alone, logged with the words; or the branch cannot be
-  read or written, or the ten minutes' check runs on a home not standing aside, and **the same reset is held to the
+  read or written, a take-over of this home's work is not yet handled, or the ten minutes' check runs on a home not
+  standing aside, and **the same reset is held to the
   next tick**, as above, counted as fired only once one of the first two answers. In every case but that held one the
   reset counts as
   fired. A kill or a person's Close is never undone, as rule 1 says. With

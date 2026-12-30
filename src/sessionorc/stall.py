@@ -48,8 +48,9 @@ KINDS = ("call", "tick")  # the sections told by the `PICKED` busiest, `<kind> ย
 PICKED = 5
 JOBS = ("stage", "repos", "transcripts", "seat file", "sweep")  # the threads' jobs told by name (TD-4489)
 REST = "the rest"  # what the other threads computed beside `JOBS`
-# the sections that tell their longest processor seconds beside their longest (TD-4640): a count long by the clock and
-# short in computing was held from outside, by swap, load or a wait for the interpreter
+# the sections that tell their longest processor seconds beside their longest (TD-4640): how much of a long count by
+# the clock was the thread's own work, the rest waiting (swap, load, the disk, the interpreter other threads hold);
+# design ยง4.4 *The bound, and how it is read* says what is judged on it
 COMPUTING = ("queue",)
 
 # who a push is made for (TD-3102): `hook` in a hook's call, `tick` in the tick, else `call`

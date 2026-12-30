@@ -483,7 +483,8 @@ class HomesMixin:
 
     async def _schedule_homes(self, team: str, repo: str) -> tuple[str, str] | None:
         """`_homes_start` for the schedule's start (§6 *Schedule*): None where the team may start, else `(how, words)`,
-        `how` what `_schedule_fired` is told: `wait-branch` while the branch is not read or written, `wait-check` while
+        `how` what `_schedule_fired` is told: `wait-branch` while the branch is not read or written, or a take-over of
+        this home's work is not yet handled, `wait-check` while
         the ten minutes' check of another machine runs on a home not standing aside, `left` for a refusal that waiting
         does not end."""
         try:
@@ -491,6 +492,8 @@ class HomesMixin:
         except _BranchFailed as e:
             return "wait-branch", str(e)
         except RpcError as e:
+            if str(e) == home_call(HOMES).UNTOLD_WORDS:  # the next step ends it (§4.4c *A home that is gone*)
+                return "wait-branch", str(e)
             kept = (self._homes_rec().get("repos") or {}).get(repo) or {}
             waits = str(e) == home_call(HOMES).WAIT_WORDS and not kept.get("aside")
             return ("wait-check" if waits else "left"), str(e)

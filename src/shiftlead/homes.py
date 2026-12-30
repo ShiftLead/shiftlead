@@ -110,6 +110,12 @@ def which_team_words(candidates: Collection[str]) -> str:
     return f"name which of this home's teams takes what no team of the same name does: {', '.join(candidates)}"
 
 
+# a press that would write `taken` out of the home's file before the step has handled it (§4.4c *A home that is gone*)
+UNTOLD_WORDS = (
+    "another machine took this repo's work over, and this one has not stopped its sessions yet: press again in a minute"
+)
+
+
 def stopped_words(repo: str, teams: Iterable[str], name: str) -> str:
     return (
         f"{repo}'s teams {', '.join(sorted(teams))} are {name}'s, so this home has stopped them. If {name} is this "
@@ -481,9 +487,7 @@ def claim(
                 if holder is not None and (holder.kind == "record" or not force):
                     return {"refused": holder.words}
                 doc = branch.files.get(me.id)
-                taken = (doc or {}).get("taken")
-                if isinstance(taken, Mapping) and state.get("told_taken") != _taken_key(taken):
-                    # a write now would take `taken` off before the step has ended what it must (*A home that is gone*)
+                if taken := untold_take_over(doc, state):
                     return {"untold": taken_words(repo, name_of(str(taken.get("by") or ""), branch.files))}
                 confirm_writing(doc, state)
                 holds = _holds(
@@ -973,6 +977,15 @@ def _step(
     return out
 
 
+def untold_take_over(doc: Mapping[str, Any] | None, state: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The home's file's `taken` where the step has not handled it, else None. A write of the file now would take it
+    off before the step has ended the sessions it must (§4.4c *A home that is gone*)."""
+    taken = (doc or {}).get("taken")
+    if isinstance(taken, Mapping) and state.get("told_taken") != _taken_key(taken):
+        return taken
+    return None
+
+
 def _taken_key(taken: Mapping[str, Any]) -> str:
     return f"{taken.get('by')}@{taken.get('at')}"
 
@@ -1250,6 +1263,8 @@ def start(
             with store.locked():
                 store.ensure_branch()
                 branch = read(store)
+                if untold_take_over(branch.files.get(me.id), state):
+                    return UNTOLD_WORDS
                 confirm_writing(branch.files.get(me.id), state)
                 if foreign_mark(branch.files.get(me.id), state) and not state.get("aside") and not state.get("wait"):
                     _start_wait(state, now, branch.files[me.id].get("mark"))
@@ -1366,6 +1381,8 @@ def _plan(
         return {"refused": f"{repo} has no shiftlead/state branch, so no other home works it"}
     if reason := held_back(state, branch, repo, me.id):
         return {"refused": reason}
+    if untold_take_over(branch.files.get(me.id), state):
+        return {"refused": UNTOLD_WORDS}
     open_records = [r for r in [*records.values(), *jobs.values()] if not r.get("closed_at")]
     source: str | None = None
     if name == UNLISTED:
