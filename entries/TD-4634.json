@@ -2,22 +2,29 @@
  "id": "TD-4634",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4634",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4634",
  "pr": 7355,
- "entered_at": "2026-12-30T05:22:18Z",
+ "entered_at": "2026-12-30T05:25:23Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "70407fd4d8179a9ea1ed47731fe07eeaae7e78bf",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -66,6 +73,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T05:22:18Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 70407fd4. Changes wanted: 1 build-changing, 4 minor. 1. build-changing: \u00a74.3 `is_made` lets the add take a repo's `.claude/`. The rule is \"holds nothing but what make_home writes there, as it wrote it, and at most a settings.json beside it\", and it says a repo's `.claude/` is never one \"since its CLAUDE.md is not the one import line\". A repo's `.claude/` holding only `settings.json` (a common shape) has no CLAUDE.md, so it meets the rule as written. The add would take it as empty, and `make_home` would write CLAUDE.md and a `rules` link into the repo. `rpc_login_add` refuses it today, and \u00a74.3 `is_home` says settings alone never make a home. Fix in \u00a74.3 and \u00a74.2b: require what `make_home` writes to be there (for Claude Code the one-line CLAUDE.md and the `rules` link) before a settings.json is allowed beside it, and have TD-4652's test use a `.claude/` of settings alone. 2. minor: TD-4653 adds `copies` to a tool's card in the `tools` read, from which the form draws the tick. \u00a74.2b **The read** lists the card's fields and gains `loaded`/`not_loaded` but not `copies`. No design section names it. 3. minor: Worth keeping, *Not worth keeping if*, second half: \"no login's folder has a settings.json the tick wrote\" cannot be looked up. Nothing records that the tick wrote one (the reply is shown once), and the tool writes `settings.json` itself. Name something recorded, or record the copy. 4. minor: \u00a74.2b \"Only a folder ShiftLead makes gets them\" includes a given folder that is missing or empty, then says one added by **Use an existing folder** gets nothing. \u00a74.5a calls any filled *folder* field Use an existing folder, the empty and missing ones included. Say \"a folder that was already a home\". 5. minor: opencode, the designed fourth adapter (\u00a74.3, TD-4442), is left out of both parts: the design does not say whether Focus can scroll its sessions, or what a new login of it carries.",
+   "by": "ao-shiftlead-first-read-td-4634",
+   "to": "design",
+   "head": "70407fd4d8179a9ea1ed47731fe07eeaae7e78bf",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4634",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T05:23:20Z",
+    "ended": "2026-12-30T05:25:23Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 410760,
+      "cache_write": 102405,
+      "input": 12,
+      "output": 9718,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5479
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T05:25:23Z"
   }
  ],
  "intent": null,
