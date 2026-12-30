@@ -2,17 +2,17 @@
  "id": "TD-3252",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3252",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3252",
  "pr": 7405,
- "entered_at": "2026-12-30T20:37:13Z",
+ "entered_at": "2026-12-30T20:41:30Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "0b9d9dc79648dfe0c5eee454a8bd770e70d8cef8",
+   "head": "3a161c3272c5012da06d18ad6b087770e9cb1f4b",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T20:37:13Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3252, #7405, read at 3a161c3272. One finding to fix, two minor. The changes from the earlier read (the kept pair drawn only where it stands) hold up against rows.py, and card_session, _item_tag, the double unpickle and the unnamed wait are as the design describes. The live timings were not re-measured. 1. build-changing: data-rev in the lists ends the 304 on re-reads. \u00a74.5 The Queue's own time item 2 (\"The lists carry the rev of the rows drawn ... data-rev\") and TD-4704 Fix 2 (\"Write the drawn rev on the lists\") put it on \"the lists\", which is what part=1 returns. part_etag (src/shiftlead/ui/common.py:83) digests all of that markup and empties only clock words. rev moves whenever any kept row moves, the Repo page's lists among them, not only when the Queue's cards do. So every rows-triggered re-read would differ by this one attribute and send the whole part, where today it answers 304 (TD-3481, \u00a74.5 Responsiveness rule 4). Say where it goes so the digest does not see it (for example on the #queuelists and card wrappers beside data-etag, or left out by part_etag), and give TD-4704 a Done-when test: a rev move that changes no card still answers 304. 2. minor: \"never drawn back\" holds only for presses this UI process answered. A move made by `ao rank` or by another process takes no press serial and names no counts, so a load before the next build ends draws the kept, old order. Today that load asks the queue RPC and shows the new one. The design's \"A load can be behind the home by one build\" covers this, but the synopsis's \"never behind a press of your own\" does not, when the person moves a card with ao. Either narrow that sentence to presses in the dashboard, or have the pair not stand while the keeper holds an unmet queue event. 3. minor: TD-4703 does not say what a card's page works out. Item 1 is written for the cut (\"after the cut, for the cards sent drawn alone\"), and a card's page has no cut. It sends one card, but card_page_find, card_page_goto and card_page_now read the whole view, completed lines included. One builder would work every card out whole as today, another only the found card. One sentence in item 1 would settle it.",
+   "by": "ao-shiftlead-first-read-td-3252",
+   "to": "design",
+   "head": "3a161c3272c5012da06d18ad6b087770e9cb1f4b",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3252",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T20:37:33Z",
+    "ended": "2026-12-30T20:41:30Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2955889,
+      "cache_write": 193730,
+      "input": 44,
+      "output": 28098,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3516
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 36,
+      "output": 21334,
+      "cache_read": 2518606,
+      "cache_write": 192965,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2371
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T20:41:30Z"
   }
  ],
  "intent": null,
