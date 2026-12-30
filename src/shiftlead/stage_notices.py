@@ -169,7 +169,7 @@ def retire(store: StageStore, boards: Mapping[str, Any] | None, close: Callable[
         return
     every, own = home_lines(boards)
     with store.reading():
-        jobs, audits = store.jobs(), store.audits()
+        jobs, audits = store.seen_jobs(), store.audits()
     named = {str(r.get("person_line")) for r in (*jobs.values(), *audits.values()) if r.get("person_line")}
     failed: set[str] = set()
     for line in sorted(own | (named & every)):

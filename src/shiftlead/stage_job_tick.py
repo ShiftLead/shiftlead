@@ -597,8 +597,8 @@ def run(
     orders, pr_orders = list(orders), list(pr_orders)
     try:
         with store.reading():  # the entries and the jobs over one tip (§4.9c *The records are read once*)
-            records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
-            jobs = {k: r for k, r in store.jobs().items() if isinstance(r, Mapping)}
+            records = {k: r for k, r in store.seen().items() if isinstance(r, Mapping)}
+            jobs = {k: r for k, r in store.seen_jobs().items() if isinstance(r, Mapping)}
             # an audit's filing pull request the home is still to merge by the gate is skipped until the gate ends
             # one of a team no home lists holds nothing back: nobody will merge it (§4.4c *A home that is gone*)
             filings = {
@@ -666,7 +666,7 @@ def run(
         try:
             waits.append(
                 board_waits(
-                    store.jobs(),
+                    store.seen_jobs(),
                     orders,
                     f,
                     local=local,
@@ -738,7 +738,7 @@ def merges(
     try:
         with store.reading():
             keys = stage_job_merge.merging(store)
-            records = store.jobs()
+            records = store.seen_jobs()
     except (StateError, ValueError):
         log.exception("the job records could not be read for their merges")
         return {}

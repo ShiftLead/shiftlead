@@ -632,6 +632,9 @@ class Reach:
 
 
 class PassStore(JobStore):
+    def seen_jobs(self):
+        return self.jobs()
+
     def jobs(self):
         return {self.record["id"]: copy.deepcopy(self.record)}
 

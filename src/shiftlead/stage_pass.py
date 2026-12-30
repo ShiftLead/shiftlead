@@ -424,7 +424,7 @@ def read_rooms(
     rooms: dict[str, stage_size.Room] = {}
     try:
         with store.reading():
-            records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
+            records = {k: r for k, r in store.seen().items() if isinstance(r, Mapping)}
             for team, numbers in limits.items():
                 current, problems = flows.get(team, (None, ()))
                 try:
@@ -469,7 +469,9 @@ def open_sweep(
         with store.locked():
             if kept is not ANY and store.flow(repo.team) != kept:
                 raise StateMoved()
-            records = {k: r for k, r in store.entries().items() if isinstance(r, dict)}
+            records = {k: r for k, r in store.seen().items() if isinstance(r, dict)}
+            turned = open_targets(records, repo.team)
+            own = {tid: store.entry(tid) for tid in turned}  # each step's record, parsed for it alone
             found = stranded(
                 read,
                 records,
@@ -533,8 +535,7 @@ def open_sweep(
     closing = frozenset(naming.qualify(a, local=local) for a in found.ended)
     left = put if put is not None else kept  # what an offer's second look compares the team's copy with (§4.9c act 5)
     waiting = frozenset(ledgerboard._num(str(read.sessions[a].lane[0])) for a in found.seen)
-    turned = open_targets(records, repo.team)
-    steps = [_entry_step(store, repo, reach, tid, records.get(tid), room, left, tries) for tid in turned]
+    steps = [_entry_step(store, repo, reach, tid, own[tid], room, left, tries) for tid in turned]
     return TeamPass(
         tuple(steps),
         found.seen,
@@ -564,18 +565,18 @@ def new_sweep(
     reading, less every entry the open sweep turned to (`first.turned`) and every entry a stranded session names
     (`first.waiting`), judged on the pass's older reading of the entries. Its room is the team's carried `Room`. Only
     its steps, and `read` False where the records could not be read again. `tries` is as `open_sweep`'s."""
+    skip = first.turned | first.waiting
     try:
         with store.locked():
-            records = {k: r for k, r in store.entries().items() if isinstance(r, dict)}
+            records = {k: r for k, r in store.seen().items() if isinstance(r, dict)}
+            found = new_targets(records, repo.entries, repo.team, repo.held_off)
+            targets = [t for t in found if ledgerboard._num(t) not in skip]
+            # each step's record, parsed for it alone; an entry with none has none
+            own = {t: store.entry(t) if t in records else None for t in targets}
     except (StateError, ValueError):
         log.exception("the stage records of team %s could not be read for its new entries", repo.team)
         return TeamPass(read=False)
-    skip = first.turned | first.waiting
-    steps = []
-    for tid in new_targets(records, repo.entries, repo.team, repo.held_off):
-        if ledgerboard._num(tid) in skip:
-            continue
-        steps.append(_entry_step(store, repo, reach, tid, records.get(tid), room, first.left, tries))
+    steps = [_entry_step(store, repo, reach, t, own[t], room, first.left, tries) for t in targets]
     return TeamPass(tuple(steps))
 
 
@@ -607,7 +608,7 @@ def _other_holders(store: StageStore, team: str, doc: Mapping[str, Any]) -> set[
     """The holders the team pass reads beside its stage records, under its lock (§4.9c act 5, TD-2679): every open job
     record's `holder` (a closed one's `closed_holder` is no holder) and each audit run's the team's flow names that has
     one. A read that fails raises, so the team has no reading this pass."""
-    out = {str(r["holder"]) for r in store.jobs().values() if r.get("holder") and not r.get("closed_at")}
+    out = {str(r["holder"]) for r in store.seen_jobs().values() if r.get("holder") and not r.get("closed_at")}
     for a in doc.get("audits") or []:
         if isinstance(a, Mapping) and a.get("name"):
             run = store.audit(team, flow3.key_of(a.get("name")))
@@ -895,7 +896,7 @@ def repo_pass(
         for key in [k for k in state.spells if k[0] not in flows]:
             del state.spells[key]
         try:
-            records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
+            records = {k: r for k, r in store.seen().items() if isinstance(r, Mapping)}
         except Exception:  # noqa: BLE001 — no records read is only no pull requests read by number
             log.exception("the stage records could not be read for their pull requests")
             records = {}

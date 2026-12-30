@@ -283,7 +283,10 @@ def seat_pass(
     if seat not in SEATS:
         raise ValueError(f"a job's seat is one of {SEATS}, not {seat!r}")
     try:
-        records = {k: r for k, r in store.jobs().items() if isinstance(r, dict) and r.get("seat") == seat}
+        with store.reading():
+            records = {k: r for k, r in store.seen_jobs().items() if isinstance(r, dict) and r.get("seat") == seat}
+            # each step's record, parsed for it alone: an open one's, and a closed one's whose object came back
+            own = {k: store.job(k) for k, r in records.items() if k in objects or not r.get("closed_at")}
     except (StateError, ValueError):
         log.exception("the job records of seat %s could not be read", seat)
         return None
@@ -298,7 +301,7 @@ def seat_pass(
     running = any(busy(r, f) for r in opened.values())
     steps = []
     for key in [*rest, *queued]:
-        record = opened.get(key) or records.get(key)
+        record = own.get(key)
         mine = record is not None and key in opened and busy(record, f)
         got = step(
             store, seat, key, record, f, reach, asked_at=objects.get(key, ""), seat_busy=running and not mine, ours=ours

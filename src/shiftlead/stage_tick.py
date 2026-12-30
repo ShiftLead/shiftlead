@@ -414,7 +414,7 @@ def run(
                 log.warning("the stage pass of %s: origin's branches could not be read", root)
                 return None
         try:
-            jobs = stage_job.named_prs(store.jobs())
+            jobs = stage_job.named_prs(store.seen_jobs())
         except (StateError, ValueError):  # an entry whose pull request a job may hold is not told from one that waits
             log.exception("the stage pass of %s: the job records could not be read", root)
             return None
@@ -894,9 +894,9 @@ def _pr_waits(
 
 
 def _records(store: StageStore) -> tuple[dict[str, Any], dict[str, Any], dict[Any, Any]]:
-    """The repo's stage, job and audit records, all of one tip."""
+    """The repo's stage, job and audit records, all of one tip, the stage and job records for reading alone."""
     with store.reading():
-        read = (store.entries(), store.jobs(), store.audits())
+        read = (store.seen(), store.seen_jobs(), store.audits())
     records, jobs, audits = ({k: r for k, r in got.items() if isinstance(r, Mapping)} for got in read)
     return records, jobs, audits
 
@@ -1033,7 +1033,8 @@ def _jobs(
     where given, gains what each open decided line's job waits on, for rule 13, or None where the records could not
     be read (`stage_job_tick.run`, TD-2539)."""
     docs, copies = _docs(store, flows)
-    wanted = sorted({r["pr"] for r in store.jobs().values() if isinstance(r.get("pr"), int) and not r.get("closed_at")})
+    jobs = store.seen_jobs().values()
+    wanted = sorted({r["pr"] for r in jobs if isinstance(r.get("pr"), int) and not r.get("closed_at")})
     rows = rows_of(prs, wanted, lambda n: reports.pr_state_row(root, n))
     if rows is None:
         return {}
@@ -1098,7 +1099,7 @@ def _merging_read(
     is logged with its why."""
     store = StageStore(root)
     try:
-        records = [*store.entries().values(), *store.jobs().values()]
+        records = [*store.seen().values(), *store.seen_jobs().values()]
     except (StateError, ValueError):
         records = []
 
@@ -1131,7 +1132,7 @@ def unteamed_waits(
     started* wherever no record says otherwise (`stage_job_tick.board_waits`). None where the records cannot be read:
     the home keeps its last reading."""
     try:
-        records = {k: r for k, r in StageStore(root).jobs().items() if isinstance(r, Mapping)}
+        records = {k: r for k, r in StageStore(root).seen_jobs().items() if isinstance(r, Mapping)}
     except (StateError, ValueError):
         log.exception("the job records of %s could not be read for rule 13", root)
         return None

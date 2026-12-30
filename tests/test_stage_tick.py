@@ -3,14 +3,16 @@ switched team's flow found and checked, its records read against it, and no sess
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from sessionorc import paths
-from shiftlead import flow3, stage_end, stage_merge, stage_pass, stage_size, stage_tick
+from shiftlead import flow3, stage_end, stage_merge, stage_pass, stage_size, stage_tick, stagerecord
 from shiftlead.stage_fetch import flow_doc_of
 from shiftlead.stage_pass import RepoPass
 from shiftlead.stage_tick import Kept, flow_now, run
@@ -1269,7 +1271,7 @@ def test_job_records_that_cannot_be_read_hold_the_teams_facts(
     monkeypatch.setattr(stage_tick.stage_pass, "repo_facts", facts)
     a_pass(root, Kept())
     assert given == ["t"], "read, the job records give the team its facts"
-    monkeypatch.setattr(StageStore, "jobs", jobs)
+    monkeypatch.setattr(StageStore, "seen_jobs", jobs)
     given.clear()
     got = a_pass(root, Kept())
     assert given == [] and got is not None and set(got.unread) == {"t"}
@@ -1352,3 +1354,77 @@ def test_the_pass_asks_the_person_the_repos_layout_names(
     monkeypatch.setattr(stage_tick.stage_pass, "repo_facts", facts)
     assert a_pass(root, Kept()) is not None
     assert given == [asked]
+
+
+def _records_of_every_kind(root: Path) -> StageStore:
+    """An open entry, one waiting on the person, a closed one, and an open and a closed job."""
+    from shiftlead import stage_job
+
+    store = StageStore(root)
+    closed = stagerecord._now()
+    for tid, over in (("TD-7", {}), ("TD-8", {"waits": "person"}), ("TD-9", {"closed_at": closed})):
+        store.put_entry({**new_record(tid, "build", "build", team="t"), **over}, "test")
+    for name, over in (("00000001", {"waits": "person"}), ("00000002", {"closed_at": closed})):
+        store.put_job({**stage_job.new_job("board-answers", name, "t", "2026-11-24"), **over}, "test")
+    return store
+
+
+def _orders_pass(root: Path, kept: Kept) -> None:
+    orders = [{"id": "board:00000001"}, {"id": "board:00000002"}]
+    a_pass(root, kept, orders=orders, pr_orders=[], boards={"boards": []})
+
+
+@pytest.mark.integration
+def test_two_passes_with_nothing_moved_parse_each_record_once_between_them(
+    root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TD-4630: besides the copies the steps take from `entry` and `job`; one record written is parsed again alone."""
+    store = _records_of_every_kind(root)
+    kept = Kept()
+    _orders_pass(root, kept)  # the pass's own first writes, the team's copy of its flow among them
+    store._shared.parsed.clear()
+    parsed: list[str] = []
+    copying: list[bool] = []
+    real = json.loads
+
+    def loads(text: str) -> Any:
+        got = real(text)
+        if not copying and isinstance(got, dict) and "waits" in got:
+            parsed.append(got["id"])
+        return got
+
+    def copies(method: Any) -> Any:
+        def call(*args: Any) -> Any:
+            copying.append(True)
+            try:
+                return method(*args)
+            finally:
+                copying.pop()
+
+        return call
+
+    monkeypatch.setattr(stagerecord, "json", SimpleNamespace(loads=loads, dumps=json.dumps))
+    monkeypatch.setattr(StageStore, "entry", copies(StageStore.entry))
+    monkeypatch.setattr(StageStore, "job", copies(StageStore.job))
+    tip = store.tip()
+    _orders_pass(root, kept)
+    _orders_pass(root, kept)
+    assert store.tip() == tip, "nothing moved"
+    every = sorted([*store.seen(), *store.seen_jobs()])
+    assert len(every) == 5 and sorted(parsed) == every
+    store.put_entry({**store.entry("TD-8"), "moves": 1}, "test")
+    parsed.clear()
+    _orders_pass(root, kept)
+    assert parsed == ["TD-8"]
+
+
+@pytest.mark.integration
+def test_a_whole_pass_leaves_every_kept_record_as_its_text_reads(root: Path, quiet: list[str]) -> None:
+    """TD-4630: nothing in a pass changes a record `seen` gave it."""
+    store = _records_of_every_kind(root)
+    kept = Kept()
+    for _ in range(2):
+        _orders_pass(root, kept)
+    shared = store._shared
+    assert shared.parsed, "the pass read through what is kept"
+    assert all(record == json.loads(shared.blobs[blob]) for blob, record in shared.parsed.items())
