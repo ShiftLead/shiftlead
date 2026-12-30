@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4637",
+ "holder": null,
  "branch": "design-td-4637",
  "pr": 7411,
  "entered_at": "2026-12-30T22:57:59Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "5cbd119aaed68b51f9873bd1e14db9170b7113ac",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "5cbd119aaed68b51f9873bd1e14db9170b7113ac",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T22:57:59Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 5cbd119aa: ready, all five findings minor. The design's claims about today's two commands, the identity table and the caps match the code, and the 8-of-191 baseline reproduces. 1. TD-4637 Worth keeping: 191 counts only sessions that wrote a friction line, and the 8 lines read are about ao td add's own-repo default, which TD-4707's help text and TD-3819 remove, so the count can fall whether or not the merge helped. 2. The synopsis says the caller is worked out from the running process, not from the command, and that nothing is added when it cannot tell: not so with the identity check at observe (first half) or off (both). 3. \u00a74.9f 'The calls' says intake_add is the person's alone with the old fields, and TD-4707 step 7 does not name that line. 4. \u00a74.7's list of what changes under the old name omits that the printed line no longer says when it will be read, so a person handing to a stopped team is not told it waits. 5. TD-3820 step 4 and TD-4707 step 6 both write the help's sentence on a session's own repo, and TD-3820's help wording now waits for TD-4707.",
+   "by": "ao-shiftlead-fact-check-td-4637",
+   "to": "merge",
+   "head": "5cbd119aaed68b51f9873bd1e14db9170b7113ac",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4637",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T22:58:55Z",
+    "ended": "2026-12-30T23:03:00Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1268287,
+      "cache_write": 150062,
+      "input": 24,
+      "output": 16996,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8971
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T23:03:00Z"
   }
  ],
  "intent": null,
@@ -394,5 +440,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5cbd119aaed68b51f9873bd1e14db9170b7113ac",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
