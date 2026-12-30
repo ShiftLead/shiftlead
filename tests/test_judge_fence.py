@@ -208,12 +208,22 @@ def index_reached() -> bool:
     return Path("/usr/bin/pdm").is_file()
 
 
+def makes_venvs() -> bool:
+    """Whether the system's Python, the one the fence installs the running code with, can give a virtualenv its pip."""
+    try:
+        cp = subprocess.run(["/usr/bin/python3", "-c", "import ensurepip"], capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return cp.returncode == 0
+
+
 def git(*args: str, cwd: Path) -> str:
     cmd = ["git", "-c", "user.name=m", "-c", "user.email=m@localhost", *args]
     return subprocess.run(cmd, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
 @pytest.mark.skipif(not index_reached(), reason="the making steps need the package index and /usr/bin/pdm")
+@pytest.mark.skipif(not makes_venvs(), reason="the making steps need /usr/bin/python3's ensurepip (python3-venv)")
 def test_each_python_in_the_fence_imports_its_own_checkout(tmp_path):
     attempt, cache = tmp_path / "a", tmp_path / "cache"
     attempt.mkdir()
