@@ -2320,7 +2320,8 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .setpage .setcard[data-section="teams"] > .note:has(> a) { margin-block: 3px; }  /* *its team page*: clear of **Open file** over it and the **flow** pick under it (TD-3400) */
   .setarea .page .sechead .imark { margin-block: 0; }  /* centred on its head's name, which has the room */
   .setarea .page .imark::after { content: ""; position: absolute; inset: -13px; }
-  .setpage :is(.setboard, .setperscopy) .setpicks label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35em; min-height: 40px; }  /* a radio's press is its label's */
+  .setpage .setboard .setpicks label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35em; min-height: 40px; }  /* a radio's press is its label's */
+  .setpage .setperscopy .setpicks label { display: flex; align-items: center; gap: 0 .35em; min-height: 40px; }
 }
 
 /* ---- design §4.5 screen 16 *A team and the built-in seats* (TD-2894, built by TD-2902) ----
