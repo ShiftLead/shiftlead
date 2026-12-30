@@ -10,6 +10,7 @@ import pathlib
 import re
 from datetime import timedelta
 
+from attached import drawn as drawn_attach
 from test_queue import NOW
 from test_queue_answer_bar import START, slots
 from test_queue_could_not_be_done import _owed, press_line
@@ -104,26 +105,26 @@ def test_an_unstamped_outcome_draws_no_lift_and_its_answered_item_still_gives_wa
     `lift_item` unset) still hides its *answered* item behind the unreplied outcome."""
     from markupsafe import Markup
 
-    from shiftlead.ui.queue import HIDDEN, attach
+    from shiftlead.ui.queue import HIDDEN
 
     led = {"row": "ledger", "id": "TD-1", "name": "r", "home": "queue", "on_card": "c", "on_row": "c",
            "answered": {"mid": "m-1", "asker": "a", "kind": "ask", "lift": None}}  # fmt: skip
     mail = {"id": "m-1", "kind": "ask", "outcome": {"state": "blocked", "text": "no"}, "home": "queue",
             "on_card": "c", "on_row": "c"}  # fmt: skip
     drawn: list[dict] = []
-    got = attach({"needs": [led, mail]}, lambda e, sec: drawn.append(e) or Markup(""))
+    got = drawn_attach({"needs": [led, mail]}, lambda e, sec: drawn.append(e) or Markup(""))
     assert [e["id"] for e in drawn] == ["m-1"] and "lift_reply" not in drawn[0]
     assert got["cards"]["c"][HIDDEN] == ["r#TD-001"]
     # a handed entry's outcome is no question: it hides nothing
     drawn.clear()
-    attach({"needs": [led, {**mail, "handed": True}]}, lambda e, sec: drawn.append(e) or Markup(""))
+    drawn_attach({"needs": [led, {**mail, "handed": True}]}, lambda e, sec: drawn.append(e) or Markup(""))
     assert sorted(e["id"] for e in drawn) == ["TD-1", "m-1"]
 
 
 def test_an_outcome_in_the_inbox_alone_or_on_another_card_hides_nothing():
     from markupsafe import Markup
 
-    from shiftlead.ui.queue import HIDDEN, attach
+    from shiftlead.ui.queue import HIDDEN
 
     led = {"row": "ledger", "id": "TD-1", "name": "r", "home": "queue", "on_card": "c", "on_row": "c",
            "answered": {"mid": "m-1", "asker": "a", "kind": "ask", "lift": {"root": "/x/r", "id": "TD-1"}}}  # fmt: skip
@@ -132,7 +133,7 @@ def test_an_outcome_in_the_inbox_alone_or_on_another_card_hides_nothing():
     # this case is what holds the home test apart from the card match
     inbox_on_c = {**mail, "home": "inbox", "on_card": "c", "on_row": "c"}
     for other in ({**mail, "home": "inbox"}, inbox_on_c, {**mail, "home": "queue", "on_card": "d", "on_row": "d"}):
-        got = attach({"needs": [led, other]}, lambda e, sec: Markup(""))
+        got = drawn_attach({"needs": [led, other]}, lambda e, sec: Markup(""))
         assert HIDDEN not in got["cards"].get("c", {}) and got["cards"]["c"]["needs"][0]["item"] == "r#TD-001"
 
 
