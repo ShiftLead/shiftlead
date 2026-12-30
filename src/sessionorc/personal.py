@@ -406,21 +406,40 @@ def make(folder: str, where: str) -> Path:
         raise Refused(f"{bare} is there already from before: use Use a repo I have on its checkout")
     if where == "github" and not gh_signed_in():
         raise Refused("gh is not signed in: choose on this machine only")
-    git = shutil.which("git") or "git"
+    had_folder = here.exists()
     here.mkdir(parents=True, exist_ok=True)
-    _run([git, "init", "-q", "-b", "main", str(here)])
-    _start_ledger(here, PREFIX if ledgerboard.MOVED_MAJOR >= 4 else "")
-    _run([git, "-C", str(here), "add", "-A"])
-    _run([git, "-C", str(here), *_who(here), "commit", "-q", "-m", "shiftlead: add the ledger"])
-    if where == "local":
-        _run([git, "init", "-q", "--bare", "-b", "main", str(bare)])
-        _run([git, "-C", str(here), "remote", "add", "origin", str(bare)])
-    else:
-        gh = shutil.which("gh") or "gh"
-        _run([gh, "repo", "create", here.name, "--private", "--source", str(here), "--remote", "origin"], cwd=here)
-    _run([git, "-C", str(here), "push", "-q", "-u", "origin", "main"])
-    _run([git, "-C", str(here), "remote", "set-head", "origin", "main"])
+    made_on_github = False
+    try:
+        git = shutil.which("git") or "git"
+        _run([git, "init", "-q", "-b", "main", str(here)])
+        _start_ledger(here, PREFIX if ledgerboard.MOVED_MAJOR >= 4 else "")
+        _run([git, "-C", str(here), "add", "-A"])
+        _run([git, "-C", str(here), *_who(here), "commit", "-q", "-m", "shiftlead: add the ledger"])
+        if where == "local":
+            _run([git, "init", "-q", "--bare", "-b", "main", str(bare)])
+            _run([git, "-C", str(here), "remote", "add", "origin", str(bare)])
+        else:
+            gh = shutil.which("gh") or "gh"
+            _run([gh, "repo", "create", here.name, "--private", "--source", str(here), "--remote", "origin"], cwd=here)
+            made_on_github = True
+        _run([git, "-C", str(here), "push", "-q", "-u", "origin", "main"])
+        _run([git, "-C", str(here), "remote", "set-head", "origin", "main"])
+    except (Refused, OSError) as e:
+        _take_back(here, had_folder, bare if where == "local" else None)
+        left = f" (the private repo {here.name} was made on GitHub and is left there)" if made_on_github else ""
+        raise Refused(f"{e}{left}") from None
     return here.resolve()
+
+
+def _take_back(here: Path, had_folder: bool, bare: Path | None) -> None:
+    """What a failed **Make one for me** made on this machine, removed, so the same press can be made again: the
+    folder was new or empty, and `bare` was not there. A repo made on GitHub is never deleted."""
+    made = [*here.iterdir()] if had_folder else [here]
+    for p in [*made, *([bare] if bare is not None and bare.exists() else [])]:
+        if p.is_dir() and not p.is_symlink():
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            p.unlink(missing_ok=True)
 
 
 def _who(root: Path) -> list[str]:

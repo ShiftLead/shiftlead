@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import agent_common, hosts, intake, paths, personal
+from sessionorc import agent_common, hosts, intake, paths, personal, teamstore
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError
 from sessionorc.instants import instant
@@ -68,7 +68,8 @@ class PersonalMixin:
     ) -> dict[str, Any]:
         """**Use a repo I have** (`repo`, a checkout on the home), **Make one for me** (`make` `github` or `local`,
         at `folder`) or **Clear** (design §4.9f *Setting it*). A person's own act, at the home. Refused in the
-        design's words, with nothing written; **Clear** deletes nothing."""
+        design's words, with no setting written (`personal.make` takes back what it made); **Clear** deletes
+        nothing."""
         agent_common.person_only(caller, "set the Personal repo", SECTION, self._graph())  # type: ignore[attr-defined]
         if self.mode != "home":  # type: ignore[attr-defined]
             raise RpcError(f"the Personal repo is set at the home (design {SECTION})")
@@ -94,16 +95,12 @@ class PersonalMixin:
 
     def _serviced_by(self, root: Path) -> str:
         """The team whose `repo:` is `root`'s, "" where none is."""
-        teams = settings_mod.load().get("teams")
-        for name, t in teams.items() if isinstance(teams, dict) else ():
-            if isinstance(t, dict) and Path(str(t.get("repo") or "")).name == root.name:
-                return str(name)
-        return ""
+        return next(iter(teamstore.switched_by_repo(settings_mod.load()).get(root.name) or ()), "")
 
     async def _personal_write(self, path: str) -> None:
         """The setting written, its checkout on the roster; one the home added for an earlier setting leaves it."""
-        doc = settings_mod.load()
-        was = doc.get("personal") if isinstance(doc.get("personal"), dict) else {}
+        held = settings_mod.load().get("personal")  # this key alone is read before the roster's writes
+        was = held if isinstance(held, dict) else {}
         roster = hosts.local_host().repos()
         same = bool(path) and was.get("repo") == path
         added = bool(was.get("added")) if same else False
@@ -112,6 +109,7 @@ class PersonalMixin:
             added = True
         if not same and was.get("added") and was.get("repo"):
             await asyncio.to_thread(_roster_drop, str(was["repo"]))
+        doc = settings_mod.load()  # loaded and saved with no await between, so no other setting's save is lost
         if path:
             doc["personal"] = {"repo": path} | ({"added": True} if added else {})
         else:
@@ -156,6 +154,8 @@ class PersonalMixin:
                 await self._intake_save(note)  # type: ignore[attr-defined]
                 return
             p.setdefault("take", secrets.token_hex(16))
+            if not p.get("big") and self._personal_has_large(note, p):
+                p["big"] = agent_common.mint_draft()  # recorded here: no note is written outside the lock
             await self._intake_save(note)  # type: ignore[attr-defined]
         loop = asyncio.get_running_loop()
 
@@ -215,9 +215,14 @@ class PersonalMixin:
             p["pushed"] = True
             await self._intake_save(note)  # type: ignore[attr-defined]
 
+    def _personal_has_large(self, note: dict[str, Any], p: dict[str, Any]) -> bool:
+        src = paths.attachments_dir() / (note.get("draft") or "none")
+        return any((src / n).is_file() and (src / n).stat().st_size > personal.FILE_MAX for n in p["files"])
+
     def _personal_files(self, note: dict[str, Any], p: dict[str, Any]) -> list[personal.File]:
-        """The part's files for the writer. One over `FILE_MAX` is copied, before the first try, to a draft folder of
-        the entry's own claimed `intake:<note id>`, which every later try uses again (§4.9f *What it writes*)."""
+        """The part's files for the writer. One over `FILE_MAX` is copied, before the first try, to the draft folder of
+        the entry's own that `p["big"]` names, claimed `intake:<note id>`, which every later try uses again (§4.9f
+        *What it writes*). Run in a thread: `note` and `p` are read, never written."""
         src = paths.attachments_dir() / (note.get("draft") or "none")
         out: list[personal.File] = []
         for name in p["files"]:
@@ -231,14 +236,13 @@ class PersonalMixin:
             if path.stat().st_size <= personal.FILE_MAX:
                 out.append(personal.File(name, path))
                 continue
-            if not p.get("big"):
-                p["big"] = agent_common.mint_draft()
             folder = paths.attachments_dir() / p["big"]
             folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            shutil.copyfile(path, folder / name)
             if not (folder / paths.DRAFT_CLAIM).exists():
                 agent_common.claim_draft(folder, f"intake:{note['id']}", datetime.now(UTC))
-            intake.write_note(note)  # the folder's name is kept for every try after
+            part = folder / f".{name}.part"  # whole or not there: a later try takes what it finds under the name
+            shutil.copyfile(path, part)
+            part.replace(folder / name)
             out.append(personal.File(name, folder / name, folder / name))
         return out
 

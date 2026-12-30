@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from sessionorc import intake
 from shiftlead.ui import entries_review
 
@@ -118,6 +120,15 @@ def test_a_part_that_is_no_repos_is_asked_where_it_is_kept_while_no_personal_rep
     assert "Approve" not in labels(card) and filled(card) == ["Set up Personal…"]
     (card,) = view(note(mine), personal=True)["groups"]["ready"]
     assert card["block"]["word"] == "Personal" and filled(card) == ["Approve"]
+
+
+@pytest.mark.parametrize("refused", [False, True])
+def test_a_personal_part_not_filed_yet_fills_try_again_or_where_ledgerboard_refused_fix_it(refused):
+    p = part(1, "buy milk", state="failed", place="personal", why="no", refused=refused)
+    (card,) = view(note(p), personal=True)["groups"]["ready"]
+    assert labels(card) == ["Try again", "Fix it", "Drop it", "Start session"]
+    assert filled(card) == (["Fix it"] if refused else ["Try again"])
+    assert card["notes"][0]["text"].startswith("Not filed yet: no")
 
 
 def test_a_part_with_no_place_names_its_best_guess():

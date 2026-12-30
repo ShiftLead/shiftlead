@@ -3,17 +3,19 @@ the writer that files into a bare origin, its retries and its take, and the larg
 
 from __future__ import annotations
 
+import asyncio
 import random
 import shutil
 import stat
 import subprocess
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from conftest import park_ticks
 
-from sessionorc import accounts, agent_common, hosts, intake, paths, personal
+from sessionorc import accounts, agent_common, agent_personal, hosts, intake, paths, personal, teamstore
 from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
 from sessionorc.client import AgentError, LocalClient
@@ -88,6 +90,64 @@ def test_make_one_for_me_on_github_asks_gh_for_a_private_repo(tmp_path, monkeypa
     assert "repo create mine --private" in said.read_text()
     assert "Ledgerboard: 4" in git(bare, "show", "main:docs/ledger/README.md")
     assert git(root, "rev-parse", "HEAD") == git(bare, "rev-parse", "main")
+
+
+@pytest.mark.parametrize("had_folder", [False, True])
+@pytest.mark.parametrize("where", ["local", "github"])
+def test_a_make_that_fails_takes_back_what_it_made_and_can_be_pressed_again(tmp_path, monkeypatch, where, had_folder):
+    here = tmp_path / "mine"
+    if had_folder:
+        here.mkdir()
+    monkeypatch.setattr(personal, "gh_signed_in", lambda: True)
+    real = personal._run
+
+    def fails(argv, cwd=None):  # the GitHub name is taken, or the first push does not land
+        if ("create" in argv) if where == "github" else ("push" in argv):
+            raise personal.Refused("name already exists")
+        real(argv, cwd)
+
+    monkeypatch.setattr(personal, "_run", fails)
+    for _ in range(2):  # the second press says why again, not that the folder is there already
+        with pytest.raises(personal.Refused, match="name already exists"):
+            personal.make(str(here), where)
+        assert here.exists() is had_folder and not (had_folder and any(here.iterdir()))
+        assert not personal.bare_origin().exists()
+
+
+def test_a_github_repo_already_made_is_left_and_said(tmp_path, monkeypatch):
+    monkeypatch.setattr(personal, "gh_signed_in", lambda: True)
+    real = personal._run
+
+    def fails(argv, cwd=None):
+        if "create" in argv:
+            return
+        if "push" in argv:
+            raise personal.Refused("the push failed")
+        real(argv, cwd)
+
+    monkeypatch.setattr(personal, "_run", fails)
+    with pytest.raises(personal.Refused, match="the private repo mine was made on GitHub and is left there"):
+        personal.make(str(tmp_path / "mine"), "github")
+    assert not (tmp_path / "mine").exists()
+
+
+def test_origin_moving_under_every_try_is_refused(tmp_path, monkeypatch):
+    root = _make(tmp_path)
+    other = _second_home(tmp_path, monkeypatch)
+    real = personal._land
+    tries: list[int] = []
+
+    def moved(r, at, subject, add):  # another writer lands between every plan and its push
+        tries.append(1)
+        git(other, "pull", "-q", "--ff-only")
+        git(other, "commit", "-q", "--allow-empty", "-m", "another")
+        git(other, "push", "-q", "origin", "main")
+        return real(r, at, subject, add)
+
+    monkeypatch.setattr(personal, "_land", moved)
+    with pytest.raises(personal.Refused, match="origin moved under 5 tries in a row"):
+        _file(root, "buy milk", "take-1")
+    assert len(tries) == personal.TRIES == 5 and not _entry_names()
 
 
 def test_use_a_repo_i_have_refuses_in_the_designs_words(tmp_path, monkeypatch):
@@ -458,6 +518,77 @@ async def test_a_large_file_stays_on_the_home_and_is_kept_while_the_entry_is_ope
         assert kept.is_file()
         _prune_drafts(later + timedelta(days=15), 14, set())
         assert not kept.exists()
+
+
+@pytest.mark.parametrize("act", ["drop", "approve"])
+async def test_a_press_on_another_part_during_a_large_copy_is_not_undone(agent, tmp_path, monkeypatch, act):
+    monkeypatch.setattr(personal, "FILE_MAX", 100)
+    draft = paths.attachments_dir() / "draft-0000000b"
+    draft.mkdir(parents=True)
+    (draft / "big.bin").write_bytes(b"x" * 500)
+    nid = "n-00000008"
+    first = _seed(nid, "the big one", files=["big.bin"])
+    note = intake.read_note(nid)
+    note["draft"] = draft.name
+    note["parts"].append(intake.new_part(nid, 2, "buy milk", state="ready", place=intake.PERSONAL))
+    intake.write_note(note)
+    second = note["parts"][1]["id"]
+    copying, go = threading.Event(), threading.Event()
+    real_copy, real_land = shutil.copyfile, personal._land
+
+    def held(src, dst, **kw):
+        if Path(dst).name == ".big.bin.part":
+            copying.set()
+            assert go.wait(20)
+        return real_copy(src, dst, **kw)
+
+    def deaf(r, at, subject, add):  # the second part's push lands and the answer is lost
+        assert real_land(r, at, subject, add)
+        raise personal.Refused("the answer was lost")
+
+    async with LocalClient() as me, LocalClient() as other:
+        await _set(me, tmp_path, agent)
+        monkeypatch.setattr(agent_personal.shutil, "copyfile", held)
+        press = asyncio.create_task(me.call("intake_act", part=first, act="approve"))
+        assert await asyncio.to_thread(copying.wait, 20)
+        if act == "approve":
+            monkeypatch.setattr(personal, "_land", deaf)
+            assert (await other.call("intake_act", part=second, act="approve"))["state"] == "failed"
+            monkeypatch.setattr(personal, "_land", real_land)
+        else:
+            assert (await other.call("intake_act", part=second, act="drop"))["state"] == "dropped"
+        before = await _part(other, second)
+        go.set()
+        assert (await press)["state"] == "filed"
+        assert await _part(other, second) == before
+        if act == "approve":
+            assert (await other.call("intake_act", part=second, act="try_again"))["state"] == "filed"
+            assert len(_entry_names()) == 2
+
+
+async def test_a_repo_a_team_services_is_refused_by_the_home(agent, tmp_path):
+    root = _make(tmp_path)
+    doc = {**settings_mod.load(), "cut_over": "2026-12-01"}
+    teamstore.new(doc, "grind", label=None, repo=root.name, host="h", flow="build")
+    settings_mod.save(doc)
+    async with LocalClient() as me:
+        await park_ticks(agent)
+        with pytest.raises(AgentError, match="the team grind services it"):
+            await me.call("personal_set", repo=str(root))
+
+
+async def test_a_setting_saved_while_the_roster_is_written_is_kept(agent, tmp_path, monkeypatch):
+    real = agent_personal._roster_add
+
+    def meanwhile(path):
+        settings_mod.save({**settings_mod.load(), "cut_over": "2026-12-01"})
+        real(path)
+
+    monkeypatch.setattr(agent_personal, "_roster_add", meanwhile)
+    async with LocalClient() as me:
+        root = await _set(me, tmp_path, agent)
+    doc = settings_mod.load()
+    assert doc["cut_over"] == "2026-12-01" and doc["personal"]["repo"] == str(root)
 
 
 async def test_the_accounts_call_it_personal_with_its_titles(agent, tmp_path):
