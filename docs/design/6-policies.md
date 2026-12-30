@@ -4440,7 +4440,7 @@ teams:
   that began minutes before the roll resumes ten minutes after it began). At eight tenths of an
   amount the home files one `system` note to the person inbox — *grind-api · day $4.10 of $5* — an
   FYI, uncounted, once per window; the fraction is fixed, not a setting. Where part of the spend had no price the note
-  says *about $4.10 of $5* and names the models (§4.2a *What a metered turn costs*; *designed, not built*, TD-4615). A metered profile with no
+  says *about $4.10 of $5* and names the models, or says that the turns named none (§4.2a *What a metered turn costs*; *designed, not built*, TD-4615). A metered profile with no
   reserve has no line and pauses nothing, as a subscription window without one does; the chip
   still shows its spend. Every profile on one account pauses at the same spend of the same bill, the amount
   being the account's as its reserve is (*A reserve is the account's*, TD-1581).
