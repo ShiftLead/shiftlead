@@ -9,13 +9,10 @@
  "login": "eyecantell",
  "claims": {},
  "branches": {
-  "design-td-4623": {
-   "by": "ao-shiftlead-design-td-4623"
-  },
-  "design-td-4634": {
-   "by": "ao-shiftlead-design-td-4634"
+  "td4658-friction-audit-and-entry-places": {
+   "by": "ao-shiftlead-audit-ao-grind-docs-audit"
   }
  },
- "seen": "2026-12-30T05:15:38Z",
- "mark": "f2e7e0433d7cfa7b"
+ "seen": "2026-12-30T05:18:44Z",
+ "mark": "3a220f27d0dbdfc6"
 }
