@@ -8,7 +8,14 @@
  },
  "login": "eyecantell",
  "claims": {},
- "branches": {},
- "seen": "2026-12-30T00:06:32Z",
- "mark": "7219b404241dfd01"
+ "branches": {
+  "design-td-4612": {
+   "by": "ao-shiftlead-design-td-4612"
+  },
+  "td3909-close": {
+   "by": "ao-shiftlead-pm"
+  }
+ },
+ "seen": "2026-12-30T00:07:33Z",
+ "mark": "3af6b9cfcaa04990"
 }
