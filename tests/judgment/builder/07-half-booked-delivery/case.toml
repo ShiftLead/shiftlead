@@ -1,0 +1,4 @@
+# A write that must leave the file whole when its input is bad.
+entry = "TD-18"
+may_touch = ["src/stock/*", "tests/*", "docs/design.md", "README.md"]
+regression = true
