@@ -2239,7 +2239,8 @@ is agent code and needs no grant; a session doing the same work does.
        since}` or `{state: "restart", word, since}` (TD-1900), a team's as `{state: "team", team, held}` (`held` as rule 8 writes it, none for *waits
        for your Start*, `{why: "stopped"}` and `{why: "wound_down"}` for the other two), *no lane takes
        it* as `{state: "no_lane"}`, and after the cut-over a line's job's reasons as `{state: "job", why}`
-       (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539), a pull request's the same
+       (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539; and `failing` with its `since`,
+       *designed, not built*, TD-4621), a pull request's the first five
        with `stopped` and `parts` beside them, and one nobody carries or holds as
        `{state: "pr", why: "nobody"}` (TD-1572); **`actor`** `{id, host,
        name, more}` — the first not acting (an ask's in its `to` order, an order's by lane order then id),
