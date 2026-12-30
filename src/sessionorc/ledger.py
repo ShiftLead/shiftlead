@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
 import subprocess
 from collections.abc import Callable, Collection, Iterable, Mapping
@@ -1878,9 +1879,10 @@ def stamp(root: Path | str, branch: str | None = None) -> tuple[str, float, str 
             if not d.is_dir():
                 continue
             times.append(d.stat().st_mtime)
-            for f in d.iterdir():
-                if f.name == lb.LEDGER_README and d == base or lb.ENTRY_FILE_RE.match(f.name):
-                    times.append(f.stat().st_mtime)
+            with os.scandir(d) as listed:  # no path object a file: this is asked at every tick (TD-4629)
+                for f in listed:
+                    if f.name == lb.LEDGER_README and d == base or lb.ENTRY_FILE_RE.match(f.name):
+                        times.append(f.stat().st_mtime)
         return rel, max(times), sha or None
     except OSError:
         return (rel, 0, sha) if sha else None

@@ -44,7 +44,7 @@ person is on the ledger entry it is about, as a `decision` or `step` gate (this 
   At the home it derives the Queue in a child process of its own, the Queue's reader (§4.4 *What a
   build costs*, `src/sessionorc/queuereader.py`).
   Any host reads its repos' ledgers in another, begun for each pass that reads one and ended with it (§4.4 *A ledger is
-  read in a process of its own*; designed, TD-4629: until that is built they are read in a thread of the host agent).
+  read in a process of its own*, `src/sessionorc/ledgerreader.py`).
   **What starts a session depends on what it is, and nothing reads `org.yml` for it.** A stage's
   session, an audit's run and a job's session (board answers, pull requests nobody holds and an
   audit's fix pull request, which the home merges after the review stage its `fixes:` names reads it,

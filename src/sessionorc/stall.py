@@ -148,6 +148,7 @@ class Spent:
         self._cpu: dict[int, list[float]] = {}  # bucket -> [the loop thread's processor seconds, the others']
         self._jobs: dict[int, dict[str, float]] = {}  # bucket -> a name of `JOBS` -> its threads' processor seconds
         self._jobs_lock = threading.Lock()
+        self._ledgers: dict[int, list[float]] = {}  # bucket -> the ledgers' reader's readings; under `_jobs_lock`
 
     def _bucket(self) -> dict[str, list[float]]:
         now = int(self._clock() // BUCKET)
@@ -170,6 +171,19 @@ class Spent:
         TD-4314): kept each, so the account tells their median and longest."""
         self._bucket()
         self._passes.setdefault(int(self._clock() // BUCKET), []).append(took)
+
+    def _ledgers_now(self) -> list[float]:
+        """The current bucket of the ledgers' readings, those past the window dropped. Under `_jobs_lock`."""
+        now = int(self._clock() // BUCKET)
+        for k in [k for k in self._ledgers if k <= now - WINDOW / BUCKET]:
+            del self._ledgers[k]
+        return self._ledgers.setdefault(now, [])
+
+    def ledger_read(self, took: float) -> None:
+        """One reading of the ledgers' reader, `took` seconds of its own (§4.4 *A ledger is read in a process of its
+        own*, TD-4629), told as the Queue's reader's passes are; safe from any thread."""
+        with self._jobs_lock:
+            self._ledgers_now().append(took)
 
     def computed(self, loop: float, others: float) -> None:
         """The processor seconds the loop's thread and all the process's other threads took since the last beat
@@ -199,7 +213,8 @@ class Spent:
     def view(self) -> dict[str, Any]:
         """`{window, late: {n, total, longest}, sections: {name: {n, busy, longest, share}}}`, the window in seconds
         (the uptime while it is under `WINDOW`), `share` the section's busy seconds over the window; and, where the
-        Queue's reader made a pass in it, `reader: {n, median, longest}`, its own seconds; and, once two beats have
+        Queue's reader made a pass in it, `reader: {n, median, longest}`, its own seconds, and where a ledger was read,
+        `ledgers`, the same of its readings; and, once two beats have
         read the clocks, `computed: {loop: {busy, share}, others: {busy, share}}`, `share` over the window, so
         `others` can pass 1; and with it `threads: {name: {busy, share}}`, the processor seconds of each of `JOBS`
         and `REST`, `others` less those, never under zero. Every section is here; `pick` chooses what is told."""
@@ -225,6 +240,11 @@ class Spent:
         }
         if passes:
             view["reader"] = {"n": len(passes), "median": round(median(passes), 4), "longest": round(max(passes), 4)}
+        with self._jobs_lock:
+            self._ledgers_now()
+            reads = [took for b in self._ledgers.values() for took in b]
+        if reads:
+            view["ledgers"] = {"n": len(reads), "median": round(median(reads), 4), "longest": round(max(reads), 4)}
         if self._cpu:
             view["computed"] = {
                 who: {"busy": round(busy, 4), "share": busy / window}
@@ -306,6 +326,11 @@ def words(view: dict[str, Any]) -> str:
             parts.append(
                 f"queue reader ×{int(reader['n'])}, median {float(reader['median']):.2f} s, "
                 f"longest {float(reader['longest']):.2f} s"
+            )
+        if ledgers := view.get("ledgers"):
+            parts.append(
+                f"ledger reader ×{int(ledgers['n'])}, median {float(ledgers['median']):.2f} s, "
+                f"longest {float(ledgers['longest']):.2f} s"
             )
         return " · ".join(parts)
     except (KeyError, TypeError, ValueError):
