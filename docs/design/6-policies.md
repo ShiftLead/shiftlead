@@ -4433,15 +4433,16 @@ teams:
   each account of the home's host (§4.2b *The gauge*); the top bar's chip shows the line beside the
   number (§4.5a). A one-day change to a reserve is by hand — the reserve down, and back after the
   reset; an override that expires on its own is rejected for now (TD-101). **A metered profile**
-  (§4.2a) has no quota to keep back, so its reserve is an **amount per window**, in money where the
-  profile has prices (`{day: "$5", week: "$20"}`) or in tokens where it has none (`{day: "2M
-  tok"}`), read against the **account's** spend (§4.2a): the amount is the window's **100**, `pct`
+  (§4.2a) has no quota to keep back, so its reserve is an **amount per window**, in money (`{day: "$5", week: "$20"}`) or
+  in tokens (`{day: "2M tok"}`), whichever the person writes (money only where the profile has prices of its own, until
+  TD-4615), read against the **account's** spend (§4.2a): the amount is the window's **100**, `pct`
   is spend over amount, and the line is 100, the amount itself. The pause is the same pause, sent when the
   account's spend reaches the line, and lifted when the window rolls (`next` is the boundary;
-  nothing else moves a spent window back, and the resume keeps `RESUME_MIN` as any does — a pause
+  nothing else moves a spent window back but a price found for tokens that were counted at an estimate, §4.2a, and the resume keeps `RESUME_MIN` as any does — a pause
   that began minutes before the roll resumes ten minutes after it began). At eight tenths of an
   amount the home files one `system` note to the person inbox — *grind-api · day $4.10 of $5* — an
-  FYI, uncounted, once per window; the fraction is fixed, not a setting. A metered profile with no
+  FYI, uncounted, once per window; the fraction is fixed, not a setting. Where part of the spend had no price the note
+  says *about $4.10 of $5* and names the models, or says that the turns named none (§4.2a *What a metered turn costs*; *designed, not built*, TD-4615). A metered profile with no
   reserve has no line and pauses nothing, as a subscription window without one does; the chip
   still shows its spend. Every profile on one account pauses at the same spend of the same bill, the amount
   being the account's as its reserve is (*A reserve is the account's*, TD-1581).
