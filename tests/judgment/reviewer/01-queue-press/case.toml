@@ -1,0 +1,23 @@
+pinned = "fdd00351dc97149e9a260f02a07baff034953592"
+entry = "TD-4619"
+origin = "caught"
+reviewed_by = "claude-opus-5-6"
+opened = 2026-12-30
+
+[[defect]]
+id = "D1"
+file = "src/shiftlead/ui/app.py"
+lines = [6098, 6104]
+says = "A Start session pressed before the kept rows are built sends a card block that shows no items, since a rows reading that is still loading is taken as a read of no mail."
+
+[[defect.also]]
+file = "src/shiftlead/ui/app.py"
+lines = [5962, 5969]
+
+[[defect.also]]
+file = "src/shiftlead/ui/app.py"
+lines = [2494, 2511]
+
+[[defect.also]]
+file = "docs/design/4.5-ui.md"
+lines = [4475, 4482]
