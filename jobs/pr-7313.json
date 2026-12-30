@@ -5,21 +5,21 @@
  "object": "7313",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7313",
+ "stage": "build",
+ "holder": null,
  "branch": "td4604-tests-audit-findings",
  "pr": 7313,
- "entered_at": "2026-12-30T17:35:33Z",
+ "entered_at": "2026-12-30T17:56:11Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "verdicts": {
   "review": {
-   "head": "9f9dfc6617c1e8747daf3634f6ba44a7e2585554",
+   "head": "b7f081286380a324460a1aabe7e2ea719e3e68b6",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -51,6 +51,15 @@
    "to": "review",
    "head": "b7f081286380a324460a1aabe7e2ea719e3e68b6",
    "at": "2026-12-30T17:35:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b7f081286380a324460a1aabe7e2ea719e3e68b6. The three findings are true and new; one of them is on an entry that cannot take it. 1. BLOCKING (build-changing): the line added to TD-4668 takes that entry past the audit's file limit. Its findings now name 4 different files (ledgerreader.py, agent_ids.py, stall.py, tests/test_stall_calls.py), and the tests audit's limit is `batch: {findings: 15, files: 3}` (src/shiftlead/flows3/design-wise/flow.yml). Design \u00a74.9c *A later run adds to an open entry in place of filing another*: an entry \"past the limit with them\" is refused, and stage_audit_filing.py:379-380 says \"file the rest in another entry\". That check runs only at an audit run's end; the job's end and the home's merge check only that no build has begun the entry (stage_audit_add.begun_refusal), so nothing later would catch it. To fix: give TD-4668 back its text as on main (Why, Location and Fix too), and file the tests/test_stall_calls.py:87 and :146 line as a new entry, under an id from `ao td reserve`, with its own `Group: tests \u2014 ...` and a Fix that ends it fixed. Then correct the pull request's title and body. TD-4674 (14 findings, 3 files) and TD-4677 (5 findings, 3 files) are inside the limit and stay as they are. Checked and holding: friction.py, stage_audit_add.py and the two test lines read the same at ac85db978, 822a8bf88 and main. With the sort at friction.py:178 taken out and the handed-on filings left out at stage_audit_add.py:122, the audit, stage, friction and room wiring test modules pass (2445 passed). The causes #7231, #7252 and #7267 are the pull requests that wrote those lines. The old findings lines of all three entries are unchanged.",
+   "by": "ao-shiftlead-review-job-pr-7313",
+   "to": "build",
+   "head": "b7f081286380a324460a1aabe7e2ea719e3e68b6",
+   "at": "2026-12-30T17:56:11Z"
   }
  ],
  "closed_at": null
