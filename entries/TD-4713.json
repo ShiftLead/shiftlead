@@ -2,22 +2,29 @@
  "id": "TD-4713",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4713",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4713",
  "pr": 7422,
- "entered_at": "2026-12-30T22:35:14Z",
+ "entered_at": "2026-12-30T22:38:22Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "3046094ee01b2411e1b108e3bfb91ff238559893",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T22:35:14Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3046094e. The archive-as-superseded road holds as described in the vendored ledgerboard (waiters are rewired, another repo's are followed, a design cannot be archived while the new entry names it). Four findings, one blocking. 1. build-changing: a waiter that needs only the delivered part is left to wait for all the rest. \u00a74.9c, \"An entry that takes more than one merge\", third point, says such a waiter \"has that blocker taken off\" with `ledger.py set`, but \"Where a build session learns it\" (and TD-4714) tell sessions only the first, second and fourth points, and the reviewer's words do not mention waiters; the same point says there is \"nothing for the session to look for\". The usual such waiter is a live check of this pull request's part. A plain archive gates it with `event (live-tdm)` (ledgerboard `_gate_live`); the superseded archive rewires it to the new entry and gates nothing (`_gate_live` returns {} for an open successor), so it is not read until the whole rest is built. Taking the blocker off as written is wrong the other way: it is offered before the code is live. Say that such a live check gets the `event` gate in place of the id, tell the build session and its reviewer, and give TD-4714 a Done-when line for it. 2. minor: \u00a74.5e and \u00a74.5f count a superseded entry as completed where it has a `What was done:` section; \u00a74.5g's table also requires that the section is not out of date. 3. minor: the synopsis says the design rules out \"an entry that stays open after some of it has landed\". It does not: where only the person's last step is left, nothing is split and the entry stays open (\u00a74.9c, first point and \"A build may leave the person's last step\"). 4. minor: \u00a74.5g's table changed and TD-3987, TD-4032 and TD-4037 got Log notes, but TD-4038, which builds that table and may write its function, got none; its Done when still says \"a dropped and a superseded entry say so\".",
+   "by": "ao-shiftlead-first-read-td-4713",
+   "to": "design",
+   "head": "3046094ee01b2411e1b108e3bfb91ff238559893",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4713",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T22:36:22Z",
+    "ended": "2026-12-30T22:38:22Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1007767,
+      "cache_write": 137498,
+      "input": 22,
+      "output": 12275,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7736
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T22:38:22Z"
   }
  ],
  "intent": null,
