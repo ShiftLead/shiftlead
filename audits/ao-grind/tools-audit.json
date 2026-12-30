@@ -7,10 +7,12 @@
   "reason": "Gemini 0.74.1: walk passed, smoke passed; Grok 1.0.116: walk failed at first hook, smoke passed; first try of Gemini's walk failed at a permission and passed when run again; filed TD-4667"
  },
  "filing": 7379,
- "filing_head": "fc61668d1ac8291407b664247adde8355923a6bc",
- "filing_merge": {
-  "since": "2026-12-30T13:53:16Z"
+ "filing_gate": {
+  "at": "2026-12-30T13:53:47Z",
+  "outcome": "merged",
+  "reason": "merged at fc61668d1ac8"
  },
+ "filing_head": "fc61668d1ac8291407b664247adde8355923a6bc",
  "handed": [
   {
    "pr": 7379,
