@@ -2,17 +2,18 @@
  "id": "TD-4634",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4634",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4634",
  "pr": 7355,
- "entered_at": "2026-12-30T19:02:27Z",
+ "entered_at": "2026-12-30T19:06:36Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b60e10d509843387843ad4fc40dfaa6bb500a8af",
+   "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -309,6 +310,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T19:02:27Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready. Read at b06a2d67f8. The design meets TD-4634's Done when, files its four builds and answers Worth keeping. Five minor findings, for the builds to carry: 1. \u00a74.2b / \u00a74.5a, TD-4653: `permissions` is copied whole, so `permissions.defaultMode` (auto or bypassPermissions) and `additionalDirectories` go too, but the tick's line names only \"permission rules, auto mode rules, plugins, theme and effort\". The mode a session starts in widens it most; the tick's words should name it, or the key be left out. 2. \u00a74.2b says `is_made` answers for a folder that \"holds what make_home writes\"; \u00a74.3 and TD-4652 say \"something of\" it, so a half-made folder is taken. \u00a74.3's is the one to build. 3. \u00a74.2b's refusal \"that folder is signed in\" fires on any `is_home` folder, which is true of a `.claude.json` or credentials file with no live sign-in (claude_code is_home). The words can be false. 4. \u00a74.3 `carried`: \"`@` and that file's path\" does not say that both the `~` form `make_home` writes and the full path (a hand-mended folder) count. 5. Synopsis: \"Every tool here gets the same\" \u2014 Gemini CLI and opencode get the one file only, no rules folder (\u00a74.2b's table).",
+   "by": "ao-shiftlead-first-read-td-4634",
+   "to": "second-read",
+   "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4634",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T19:04:16Z",
+    "ended": "2026-12-30T19:06:36Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 702599,
+      "cache_write": 113315,
+      "input": 18,
+      "output": 7867,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6022
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 44,
+      "output": 31566,
+      "cache_read": 1961586,
+      "cache_write": 232354,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4413
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T19:06:36Z"
   }
  ],
  "intent": null,
