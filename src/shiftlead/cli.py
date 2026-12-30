@@ -573,7 +573,7 @@ def _attach(args: argparse.Namespace, sid: str, result: Any | None = None) -> in
         print(json.dumps({**(result or {"id": sid}), "attach": argv}, indent=1))
         return 0
     sys.stdout.flush()
-    rc = subprocess.call(argv, env=env)
+    rc = subprocess.call(argv) if env is None else subprocess.call(argv, env=env)
     if rc != 0:
         return fail(
             args, f"could not attach to {sid} (tmux exit {rc}): the pane is gone — killed, or the server restarted", 1
