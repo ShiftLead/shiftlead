@@ -32,6 +32,14 @@ def _load(name: str):
     return mod
 
 
+def _load_as(name: str, file: str):
+    """The script itself, whatever `name` stands for in `sys.modules` by now."""
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{file}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 judge = _load("judge")
 jb = _load("judge_build")
 jc = _load("judge_compare")
@@ -205,6 +213,8 @@ def test_an_adapter_without_the_members_is_refused(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(jr, "counts_problem", lambda _c: None)
     monkeypatch.setattr(jr, "frozen_problem", lambda _a, _b: None)
     monkeypatch.setattr(jr, "default_commit", lambda _c: "0" * 40)  # the precheck's tree may hold no origin branch
+    # in a whole suite `conformance` may already be the folder `tests/conformance`
+    monkeypatch.setitem(sys.modules, "conformance", _load_as("conformance", "conformance"))
     adapters.load_all()
     ad = adapters.get("claude-code")
     from shiftlead import profiles
