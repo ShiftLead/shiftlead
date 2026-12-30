@@ -95,6 +95,7 @@ from shiftlead import (
     service,
     teamrun,
     teams,
+    termfocus,
     unattended,
 )
 from shiftlead import org as orgmod
@@ -534,37 +535,64 @@ def spend_line(reading: Any) -> str:
     return " · ".join(parts)
 
 
+def _address(record: dict[str, Any]) -> str | None:
+    """`<id>@<host>` for a record of another host than this one, None for this host's own."""
+    host = record.get("host")
+    if not host or host == hosts.local_host().name:
+        return None
+    return f"{naming.split_address(str(record['id']))[0]}@{host}"
+
+
 def _attach(args: argparse.Namespace, sid: str, result: Any | None = None) -> int:
-    """`ao focus` / `--attach`: run `tmux attach` on the session (the terminal equivalent of the
-    Focus screen; TD-010 b) as a child, so a pane that went away since the record was read (a
-    tick behind; `cmd_focus` refuses a known-gone pane before getting here) gets a clear line
-    rather than tmux's. Under `--json` nothing is run: the argv is printed for the caller."""
+    """`ao focus` / `--attach`: attach this terminal to the session (the terminal equivalent of the Focus screen;
+    TD-010 b). This host's and a container node's run `tmux attach` as a child, so a pane that went away since the
+    record was read (a tick behind; `cmd_focus` refuses a known-gone pane before getting here) gets a clear line
+    rather than tmux's; a machine node's is carried over its link (design §4.6). Under `--json` nothing is attached:
+    the argv is printed for the caller."""
     argv = attach_argv(sid, socket_name=os.environ.get("SHIFTLEAD_TMUX_SOCKET"))
-    if result and result.get("host") and result["host"] != hosts.local_host().name:
-        # Another host's session (design §4.4a "Reach"): a container node on this machine is reached
-        # by `docker exec` into it, from what the home derived when it dialed in.
+    env = None
+    if result and (address := _address(result)):
         from sessionorc import containers  # as `cmd_host` does: docker's module, loaded only when a node is in play
 
-        road = containers.terminal_road((result.get("host_link") or {}).get("reach") or {})
+        host = str(result["host"])
+        if host not in containers.container_nodes():  # a machine node (§4.6 *Which node is a machine node*)
+            return _attach_over_link(args, address, result)
+        # a container node on this machine is reached by the command its reach gives, never over the link
+        link_state = result.get("host_link") or {}
+        reach = link_state.get("reach") or {}
+        if not reach:
+            if not link_state.get("up"):
+                return fail(args, f"{host} is not linked: {link_state.get('why') or 'no reason given'}", 1)
+            box = "sandbox" if hosts.nodes().get(host, {}).get("runtime") == "sbx" else "container"
+            return fail(args, f"the home has not found {host}'s {box} yet", 1)
+        road = containers.terminal_road(reach)
         if road is None:
-            return fail(
-                args,
-                f"{sid} runs on {result['host']}: no terminal reaches it from here (a container node's reach "
-                "comes with its link; a machine node's terminal opens in its Focus page, and `ao focus` over the link "
-                "is not built)",
-                1,
-            )
-        argv = containers.attach_argv_in(road, naming.split_address(sid)[0])
+            return fail(args, f"{sid} runs on {host}: its reach gives no command for a terminal", 1)
+        argv, env = containers.attach_argv_in(road, naming.split_address(sid)[0]), road.env
     if args.json:
         print(json.dumps({**(result or {"id": sid}), "attach": argv}, indent=1))
         return 0
     sys.stdout.flush()
-    rc = subprocess.call(argv)
+    rc = subprocess.call(argv, env=env)
     if rc != 0:
         return fail(
             args, f"could not attach to {sid} (tmux exit {rc}): the pane is gone — killed, or the server restarted", 1
         )
     return 0
+
+
+def _attach_over_link(args: argparse.Namespace, address: str, result: dict[str, Any]) -> int:
+    """A machine node's session: no argv shorter than `ao focus` itself attaches it."""
+    if args.json:
+        print(json.dumps({**result, "attach": ["ao", "focus", address]}, indent=1))
+        return 0
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return fail(args, "attaching a terminal needs one: stdin and stdout are not both a terminal", 1)
+    sys.stdout.flush()
+    got = termfocus.focus(address, caller=os.environ.get("SHIFTLEAD_SESSION") or None)
+    if got.error:
+        return fail(args, got.error, got.code)
+    return got.code
 
 
 def cmd_focus(args: argparse.Namespace) -> int:
@@ -941,7 +969,9 @@ def cmd_new(args: argparse.Namespace) -> int:
     if note := start_note(s):
         # §6 *Start time*: a record with no pane yet — nothing to attach to until it starts
         return emit(args, s, lambda: print(f"{s['id']}  ({s['adapter']}, {s['dir']})  {note}"))
-    return emit(args, s, lambda: print(f"{s['id']}  ({s['adapter']}, {s['dir']})\nattach: tmux attach -t {s['id']}"))
+    address = _address(s)
+    line = f"ao focus {address}" if address else f"tmux attach -t {s['id']}"
+    return emit(args, s, lambda: print(f"{s['id']}  ({s['adapter']}, {s['dir']})\nattach: {line}"))
 
 
 def cmd_shell(args: argparse.Namespace) -> int:
@@ -7927,7 +7957,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="the host it lands on (design §4.4a): a `nodes:` entry of this home; the create is gated here and run "
         "there, and the reply is addressed <id>@<host>. Default: this host",
     )
-    p.add_argument("--attach", action="store_true", help="then attach this terminal to it (tmux attach)")
+    p.add_argument("--attach", action="store_true", help="then attach this terminal to it, as `ao focus` does")
     p.set_defaults(fn=cmd_new)
 
     p = add("roles", help="list the role presets this repo resolves: built-in and from .shiftlead.yml (design §4.8)")
@@ -8152,7 +8182,7 @@ def build_parser() -> argparse.ArgumentParser:
     q = tools_sub.add_parser("install", help="open the tool's install shell, its install command typed (§4.2b)")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
     q.add_argument("tool", help="the tool's adapter (claude-code, gemini, grok)")
-    q.add_argument("--attach", action="store_true", help="then attach this terminal to it (tmux attach)")
+    q.add_argument("--attach", action="store_true", help="then attach this terminal to it, as `ao focus` does")
     q.set_defaults(fn=cmd_tools_install)
 
     p = add("login", help="this host's logins: the Tools page's login controls, a person's own acts (§4.2b)")
@@ -8196,7 +8226,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--attach", action="store_true", help="then attach this terminal to its tools shell, if opened")
     q = add_login("shell", help="open the login's tools shell, its sign-in command typed and not run")
     q.add_argument("login", help=login_help)
-    q.add_argument("--attach", action="store_true", help="then attach this terminal to it (tmux attach)")
+    q.add_argument("--attach", action="store_true", help="then attach this terminal to it, as `ao focus` does")
 
     p = add("account", help="this host's accounts: the Tools page's account controls, a person's own acts (§4.2b)")
     account_sub = p.add_subparsers(dest="account_action", required=True)
@@ -8210,7 +8240,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("shell", help="start a plain shell session here")
     p.add_argument("name", nargs="?")
     p.add_argument("-d", "--dir")
-    p.add_argument("--attach", action="store_true", help="then attach this terminal to it (tmux attach)")
+    p.add_argument("--host", help="the host it lands on, as `ao new --host` (design §4.4a). Default: this host")
+    p.add_argument("--attach", action="store_true", help="then attach this terminal to it, as `ao focus` does")
     p.set_defaults(fn=cmd_shell)
 
     p = add("focus", help="attach this terminal to a session (the Focus screen, in tmux)")

@@ -232,6 +232,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     aged,  # noqa: F401
     answer_said,  # noqa: F401
     asked_once_words,  # noqa: F401
+    attach_command,
     bare_id,  # noqa: F401
     build_chip,  # noqa: F401
     cap_first,  # noqa: F401
@@ -1678,6 +1679,7 @@ HAND_UNCHECKED = "could not check whether this was handed: {words}"
 _NO_LINE_HEAD, _, _NO_LINE_TAIL = workorders.NO_LINE.partition("{ref}")
 CLOSED_LINE = f"^{re.escape(_NO_LINE_HEAD)}.*{re.escape(_NO_LINE_TAIL)}| was closed .*{re.escape(board_mod.MOVED)}"
 templates.env.globals["closed_line"] = CLOSED_LINE
+templates.env.globals["attach_command"] = attach_command
 # …and the grouped steps' **All done** on a moved repo's lines too, whose refusals say the entry no longer asks
 # (§4.5 screen 12 *The grouped steps*, TD-4092): `agent_inbox._moved_decide`'s two
 CLOSED_STEP = f"{CLOSED_LINE}|no longer waits on you in .* ledger| no longer asks in .* ledger"
