@@ -28,6 +28,7 @@ from sessionorc import (
     paths,
     reports,
     stall,
+    termhome,
 )
 from sessionorc import cadence as cadence_mod
 from sessionorc import held as held_mod
@@ -499,6 +500,12 @@ class ServeMixin:
                         continue
                     await self._serve_wait(req, reader, writer)
                     continue
+                if req.get("method") == "term_open":
+                    if writer in self._subscribers:
+                        writer.write(b'{"error": "a terminal runs on its own connection, never a subscribed one"}\n')
+                        continue
+                    await self._serve_term(req, reader, writer)
+                    return
                 if req.get("method") == "subscribe":
                     self._subscribers[writer] = {}  # empty: the first push is this tab's full snapshot
                     omit = (req.get("params") or {}).get("omit")
@@ -607,6 +614,39 @@ class ServeMixin:
 
         self._bg.add(task)
         task.add_done_callback(ended)
+
+    async def _serve_term(
+        self, req: dict[str, Any], reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        """A `term_open` and then its terminal (design §4.6 *At the home*). The connection is read while the node is
+        asked, so a client that goes before the answer cancels the call and the node is told to end what it started;
+        once the reply is written the connection carries the terminal's messages alone, until either side closes it."""
+        conn = termhome.TermConn()
+        token = termhome.TERM_CONN.set(conn)
+        try:  # the task copies this context as it is made, so the RPC finds its connection
+            task = asyncio.ensure_future(self._dispatch(req, **_peer_args(writer), conn=writer))
+        finally:
+            termhome.TERM_CONN.reset(token)
+        line = asyncio.ensure_future(reader.readline())
+        try:
+            done, _ = await asyncio.wait({task, line}, return_when=asyncio.FIRST_COMPLETED)
+            if task not in done:  # the client went, or said something before it was answered: either ends the ask
+                return
+            line.cancel()  # a cancelled `readline` leaves the buffer as it was
+            with contextlib.suppress(asyncio.CancelledError, ConnectionError, ValueError):
+                await line
+            writer.write(_reply_text(req, task.result()))
+            await writer.drain()
+            if conn.terminal is not None:
+                await self.terminals.stream(conn.terminal, reader, writer)
+        finally:
+            line.cancel()
+            if not task.done():
+                task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+            if conn.terminal is not None:  # opened and never streamed: the client went before its reply
+                self.terminals.give_up(conn.terminal)
 
     async def _serve_wait(
         self, req: dict[str, Any], reader: asyncio.StreamReader, writer: asyncio.StreamWriter

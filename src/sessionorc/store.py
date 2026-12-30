@@ -456,8 +456,8 @@ class RepoStore:
 
 class HostStore:
     """The home's own `host` record (design §6 *Balance*, TD-239), `{teams: {<team>: {...}},
-    last_tick?, first_shape_off?, ci_spells?, disk_low?, memory_low?, left_behind?, ended_runs?, seats_told?, stuck?,
-    stuck_open?, builtins?, room_waits?, install_told?, steps_told?}` — `last_tick` the
+    last_tick?, terminal_days?, first_shape_off?, ci_spells?, disk_low?, memory_low?, left_behind?, ended_runs?,
+    seats_told?, stuck?, stuck_open?, builtins?, room_waits?, install_told?, steps_told?}` — `last_tick` the
     agent's newest tick (§4.5 row 5 (b), TD-490), `first_shape_off` the last readable reading of the cut-over's
     marker (§4.9e, TD-2076), `ci_spells` the *CI not starting* rows' spells by owner (§4.4, TD-687), `disk_low`
     the *temporary space low* rows' spells by `<host>:<pool>` (§4.6, TD-2083), `memory_low` the *memory low* rows'
@@ -524,6 +524,13 @@ class HostStore:
                 kept_homes["repos"] = ok
             if kept_homes:
                 rec["homes"] = kept_homes
+        # `terminal_days`: the days a person looked at or used each machine node's terminals (§4.6, TD-4447)
+        if isinstance(days := raw.get("terminal_days") if isinstance(raw, dict) else None, dict):
+            kept_days = {
+                str(k): [d for d in v if isinstance(d, str)] for k, v in days.items() if isinstance(v, list) and v
+            }
+            if kept_days:
+                rec["terminal_days"] = kept_days
         told = raw.get("install_told") if isinstance(raw, dict) else None
         if isinstance(told, dict) and isinstance(told.get("why"), str):
             rec["install_told"] = {"why": told["why"], "url": told.get("url")}

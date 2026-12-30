@@ -19,8 +19,10 @@ from types import SimpleNamespace
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
-from sessionorc import teamstore, terminal
+from sessionorc import containers, teamstore, terminal
+from sessionorc.client import AgentError, AgentUnavailable
 from shiftlead import teamrun
 from shiftlead.ui import app as uiapp
 from shiftlead.ui import settings_page as setmod
@@ -738,15 +740,101 @@ def test_two_stop_presses_do_not_start_two_lead_stops(world, client, monkeypatch
     assert started == ["orc-ao"]  # one task, not two
 
 
-def test_the_terminal_of_another_hosts_session_is_refused_by_name(world, client):
-    """TD-057 step 4a (the 3b leftover): `/term/<id@host>` says what is not built rather than
-    leaving it to tmux's miss."""
+def _closed(client, sid: str) -> tuple[int, str, bytes]:
+    with client.websocket_connect(f"/term/{sid}") as ws:
+        got = bytearray()
+        try:
+            while True:
+                message = ws.receive()
+                if message["type"] == "websocket.close":
+                    return message["code"], message.get("reason") or "", bytes(got)
+                got += message.get("bytes") or b""
+        except WebSocketDisconnect as e:
+            return e.code, e.reason or "", bytes(got)
+
+
+def _away(fleet, host: str, **link) -> str:
+    sid = f"ao-w@{host}"
+    fleet.sessions.append(
+        {"id": sid, "name": "w", "state": "working", "host": host, "pane": True, "host_link": link or None}
+    )
+    return sid
+
+
+def _container_hosts(tmp_path, **entry) -> None:
+    path = tmp_path / "home" / "hosts.yml"
+    doc = yaml.safe_load(path.read_text())
+    doc["nodes"] = {"cm": {"container": {"devcontainer": str(tmp_path)}, **entry}}
+    path.write_text(yaml.safe_dump(doc))
+
+
+def test_a_machine_nodes_terminal_goes_over_the_link_and_a_refusal_says_whether_waiting_helps(
+    world, client, monkeypatch
+):
+    """§4.6 *The terminal to a machine node travels over the node's link* (TD-4447): a linked node that is not a
+    container node is asked for over its link, and a refusal closes 4503 where trying again helps, 4404 where not."""
     _tmp, fleet = world
-    fleet.sessions.append({"id": "ao-w@laptop", "name": "w", "state": "working", "host": "laptop", "pane": True})
-    with client.websocket_connect("/term/ao-w@laptop") as ws:
-        got = ws.receive_bytes()
-    assert b"runs on laptop: no terminal reaches it from here" in got
-    assert got.endswith(b"over the link, which nothing tracks yet).\r\n") and b"TD-057" not in got
+    sid = _away(fleet, "laptop", up=True)
+    asked = []
+
+    def refusing(error):
+        async def open(id, kind, cols, rows):
+            asked.append((id, kind))
+            raise error
+
+        return open
+
+    monkeypatch.setattr(uiapp.TermClient, "open", refusing(AgentError("laptop is not linked: gone", {"waits": True})))
+    assert _closed(client, sid) == (4503, "laptop is not linked: gone", b"")
+    assert asked == [(sid, "page")]
+    monkeypatch.setattr(uiapp.TermClient, "open", refusing(AgentError("no session ao-w@laptop")))
+    code, _, got = _closed(client, sid)
+    assert code == 4404 and b"no session ao-w@laptop" in got
+    monkeypatch.setattr(uiapp.TermClient, "open", refusing(AgentUnavailable("down")))
+    assert _closed(client, sid)[:2] == (4503, "the host agent is not answering")
+
+
+@pytest.mark.parametrize(
+    "link, entry, reason",
+    [
+        ({"up": False, "why": "no frame for 45 s"}, {}, "cm is not linked: no frame for 45 s"),
+        ({"up": True, "why": "linked"}, {}, "the home has not found cm's container yet"),
+        ({"up": True, "why": "linked"}, {"runtime": "sbx"}, "the home has not found cm's sandbox yet"),
+    ],
+)
+def test_a_container_node_with_no_reach_is_waited_for_and_never_asked_over_the_link(
+    world, client, monkeypatch, link, entry, reason
+):
+    tmp_path, fleet = world
+    _container_hosts(tmp_path, **entry)
+    sid = _away(fleet, "cm", **link)
+
+    async def open(*args):
+        raise AssertionError("a container node's terminal never goes over the link")
+
+    monkeypatch.setattr(uiapp.TermClient, "open", open)
+    assert _closed(client, sid) == (4503, reason, b"")
+
+
+def test_a_sandbox_nodes_reach_with_no_container_runs_what_the_road_gives(world, client, monkeypatch):
+    """A node whose reach holds no `container` is not told its container is not found (§4.6, TD-4447): the route runs
+    what `containers.terminal_road` gives. `sbx exec` there is TD-3878's, so a stand-in command here."""
+    tmp_path, fleet = world
+    _container_hosts(tmp_path, runtime="sbx")
+    sid = _away(fleet, "cm", up=True, reach={"sandbox": "box1"})
+    road = containers.TerminalRoad(["stand-in", "-it"], ["stand-in"], {"PATH": "/bin"})
+    monkeypatch.setattr(uiapp, "terminal_road", lambda reach: road if reach == {"sandbox": "box1"} else None)
+    seen = {}
+
+    class NoPty:
+        def __init__(self, argv, **kw):
+            seen.update(argv=argv, env=kw.get("env"))
+            raise RuntimeError("no pty in this test")
+
+    monkeypatch.setattr(terminal, "PtySession", NoPty)
+    _code, _reason, got = _closed(client, sid)
+    assert b"no pty in this test" in got
+    assert seen["argv"][:3] == ["stand-in", "-it", "tmux"] and seen["env"] == {"PATH": "/bin"}
 
 
 def test_a_container_nodes_session_is_reached_by_docker_exec_and_vs_code_attaches_to_it(world, client, monkeypatch):
@@ -754,6 +842,7 @@ def test_a_container_nodes_session_is_reached_by_docker_exec_and_vs_code_attache
     terminal runs `docker exec … tmux attach` from it and the card's VS Code link attaches to
     that container."""
     tmp_path, fleet = world
+    _container_hosts(tmp_path)
     reach = {
         "container": "abc123def456",
         "user": "developer",

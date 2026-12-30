@@ -163,7 +163,7 @@ def test_the_focus_reads_at_each_open_and_draws_the_card_with_the_mark():
     assert 'AO.dropRead(id, s.team || "");' in opened
     closed = js[js.index("      ws.onclose = (e) => {\n") :]
     assert "dropRead" not in closed[: closed.index("\n      };\n")]
-    assert 'drawDrop(!!(m && m.kind === "reconnecting"))' in js
+    assert 'const down = !!(m && m.kind === "reconnecting");' in js and "drawDrop(down);" in js
     assert "/api/spend?window=${w}&top=all" in js
     assert "if (AO.focusUsage) AO.focusUsage();" in js
     html = (UI / "templates" / "focus.html").read_text()
