@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4634",
+ "holder": null,
  "branch": "design-td-4634",
  "pr": 7355,
  "entered_at": "2026-12-30T19:11:51Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -410,6 +415,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T19:11:51Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ready at b06a2d67f8. Checked against make_home, is_home, rpc_login_add, the two launches, the tools shell and Grok's launch home: the design and its four builds hold, nothing build-changing. One new finding, minor: the synopsis's 'What you will see' says Grok Build's and opencode's sessions will scroll, but the design allows either to stay full screen (TD-4654; TD-4442 takes 'mini' only if all its conditions hold). The seven minor findings of the two earlier reads are not counted again and are for the builds to carry. The branch still needs main merged into docs/design/4.2b-tools.md, keeping both new parts.",
+   "by": "ao-shiftlead-fact-check-td-4634",
+   "to": "merge",
+   "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4634",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T19:12:28Z",
+    "ended": "2026-12-30T19:14:16Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 402086,
+      "cache_write": 90264,
+      "input": 12,
+      "output": 2615,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4274
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T19:14:16Z"
   }
  ],
  "intent": null,
@@ -460,5 +506,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
