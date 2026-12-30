@@ -1,8 +1,24 @@
 {
  "base": "38dc7798b4db8163d1472366aa5ccff45e3b6dd1",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-friction-audit",
+ "ended": {
+  "at": "2026-12-30T03:41:29Z",
+  "by": "ao-shiftlead-audit-ao-grind-friction-audit",
+  "outcome": "findings-filed",
+  "reason": "filed 8: TD-4641 TD-4642 TD-4643 TD-4644 TD-4645 TD-4646 TD-4647 TD-4648; added 0: none; sent 2: agent-cadence, board_edit.py <action> needs --board, ledgerboard, ledger.py edit replace one section of an open entry; not sent 0: none; asked 0: none; known 2: shiftlead 3820, shiftlead 4351; not read 1; cut 0"
+ },
+ "filing": 7344,
+ "filing_head": "db394235dca9408d2605b213c73caa31cfff65bb",
+ "filing_merge": {
+  "since": "2026-12-30T03:41:29Z"
+ },
+ "handed": [
+  {
+   "pr": 7344,
+   "read_from": "f9a832f39005440e83c7ea0c256ec609b84f1d75"
+  }
+ ],
+ "holder": null,
  "offers": 1,
- "read_from": "f9a832f39005440e83c7ea0c256ec609b84f1d75",
+ "read_from": "38dc7798b4db8163d1472366aa5ccff45e3b6dd1",
  "started_at": "2026-12-30T02:51:35Z"
 }
