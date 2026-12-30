@@ -1,0 +1,39 @@
+diff --git a/src/stock/service.py b/src/stock/service.py
+index b2a4fc2..6ae4ad9 100644
+--- a/src/stock/service.py
++++ b/src/stock/service.py
+@@ -44,6 +44,7 @@ def change_item(
+         old.name if name is None else name,
+         old.unit_cents if unit_cents is None else unit_cents,
+         old.reorder if reorder is None else reorder,
++        old.movements,
+     )
+     store.items[code] = new
+     return new
+diff --git a/tests/test_service.py b/tests/test_service.py
+new file mode 100644
+index 0000000..d3f62ed
+--- /dev/null
++++ b/tests/test_service.py
+@@ -0,0 +1,21 @@
++import tempfile
++import unittest
++from datetime import date
++from pathlib import Path
++
++from stock import service
++from stock.store import Store
++
++
++class ServiceTest(unittest.TestCase):
++    def test_a_change_keeps_the_movements(self):
++        with tempfile.TemporaryDirectory() as d:
++            store = Store.open(Path(d) / "stock.json")
++            service.add_item(store, "NUT-M6", "M6 nut")
++            service.receive(store, "NUT-M6", 30, date(2026, 1, 5))
++            service.change_item(store, "NUT-M6", unit_cents=7)
++            self.assertEqual(store.get("NUT-M6").on_hand, 30)
++
++
++if __name__ == "__main__":
++    unittest.main()

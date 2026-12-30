@@ -1,0 +1,107 @@
+diff --git a/docs/design.md b/docs/design.md
+index 6aad4ee..2d3fe7f 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -28,7 +28,8 @@ saying why.
+ - **Low:** the items that need ordering, those whose on hand is at or below their reorder level, the shortest first:
+   by on hand less the reorder level, then by code.
+ - **Value:** on hand times the unit price, for each item and in total.
+-- **History:** an item's movements, oldest first, with the running quantity.
++- **History:** an item's movements, oldest first, with the running quantity; `--since` a day
++  shows that day's and later ones.
+ - **Export:** the items as CSV, with their on hand.
+ 
+ ## The command line
+diff --git a/src/stock/cli.py b/src/stock/cli.py
+index 4fa02cd..227574a 100644
+--- a/src/stock/cli.py
++++ b/src/stock/cli.py
+@@ -47,6 +47,7 @@ def parser() -> argparse.ArgumentParser:
+     commands.add_parser("value", help="what the stock is worth")
+     past = commands.add_parser("history", help="an item's movements")
+     past.add_argument("code")
++    past.add_argument("--since", help="YYYY-MM-DD: that day and after")
+     out = commands.add_parser("export", help="the items as CSV")
+     out.add_argument("path", type=Path)
+     return ap
+@@ -86,7 +87,8 @@ def read_store(store: Store, args: argparse.Namespace) -> list[str]:
+     if args.command == "value":
+         return show.value_report(store.sorted())
+     if args.command == "history":
+-        return show.history_report(store.get(parse_code(args.code)))
++        since = parse_day(args.since) if args.since else None
++        return show.history_report(store.get(parse_code(args.code)), since)
+     count = export.write_csv(args.path, store.sorted())
+     return [f"wrote {count} items to {args.path}"]
+ 
+diff --git a/src/stock/reports.py b/src/stock/reports.py
+index 80943f7..bdddbc4 100644
+--- a/src/stock/reports.py
++++ b/src/stock/reports.py
+@@ -2,6 +2,7 @@
+ 
+ from collections.abc import Iterable
+ from dataclasses import dataclass
++from datetime import date
+ 
+ from stock.items import Item, Movement
+ 
+@@ -22,10 +23,11 @@ def total_value(items: Iterable[Item]) -> int:
+     return sum(i.value_cents for i in items)
+ 
+ 
+-def history(item: Item) -> list[Line]:
+-    """The movements, oldest first, each with the quantity after it."""
++def history(item: Item, since: date | None = None) -> list[Line]:
++    """The movements, oldest first, each with its running quantity; from `since` on, where given."""
+     lines, running = [], 0
+     for movement in item.movements:
+         running += movement.quantity
+-        lines.append(Line(movement, running))
++        if since is None or movement.day >= since:
++            lines.append(Line(movement, running))
+     return lines
+diff --git a/src/stock/show.py b/src/stock/show.py
+index cbbdff2..566adca 100644
+--- a/src/stock/show.py
++++ b/src/stock/show.py
+@@ -1,6 +1,7 @@
+ """What the commands print."""
+ 
+ from collections.abc import Iterable
++from datetime import date
+ 
+ from stock.items import Item
+ from stock.money import format_amount
+@@ -33,11 +34,12 @@ def value_report(items: Iterable[Item]) -> list[str]:
+     return [*lines, f"{'total':<20} {format_amount(total_value(items)):>14}"]
+ 
+ 
+-def history_report(item: Item) -> list[str]:
+-    if not item.movements:
++def history_report(item: Item, since: date | None = None) -> list[str]:
++    lines = history(item, since)
++    if not lines:
+         return [f"{item.code}: no movements"]
+     return [
+         f"{line.movement.day.isoformat()}  {line.movement.kind:<8} {line.movement.quantity:>+7} "
+         f"{line.running:>7}  {line.movement.note}".rstrip()
+-        for line in history(item)
++        for line in lines
+     ]
+diff --git a/tests/test_reports.py b/tests/test_reports.py
+index 77f5576..0467112 100644
+--- a/tests/test_reports.py
++++ b/tests/test_reports.py
+@@ -27,6 +27,11 @@ class ReportsTest(unittest.TestCase):
+         made.add(Movement("issue", -4, DAY))
+         self.assertEqual([line.running for line in history(made)], [10, 6])
+ 
++    def test_history_from_a_day_keeps_the_running_quantity(self):
++        made = item("AA", 10, 0)
++        made.add(Movement("issue", -4, date(2026, 2, 1)))
++        self.assertEqual([line.running for line in history(made, date(2026, 2, 1))], [6])
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

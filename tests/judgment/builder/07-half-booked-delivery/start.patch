@@ -1,0 +1,116 @@
+diff --git a/README.md b/README.md
+index 4efc13e..6fb03ee 100644
+--- a/README.md
++++ b/README.md
+@@ -7,6 +7,7 @@ python3 -m stock add BOLT-M6 "M6 bolt" --unit 0.12 --reorder 100
+ python3 -m stock receive BOLT-M6 500 --note "supplier order 14"
+ python3 -m stock issue BOLT-M6 40 --note "bench 2"
+ python3 -m stock show BOLT-M6
++python3 -m stock deliver delivery.csv
+ python3 -m stock low
+ python3 -m stock value
+ python3 -m stock history BOLT-M6
+diff --git a/docs/design.md b/docs/design.md
+index 6aad4ee..83affe3 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -23,6 +23,9 @@ Three kinds: `receive` adds stock, `issue` takes it away, and `adjust` sets righ
+ Each has a quantity, a whole number that is never zero, a note, and the day it was made. An `adjust` carries a note
+ saying why.
+ 
++A **delivery file** is CSV with no heading, a code and a quantity on each line; `stock deliver` receives every
++line of one.
++
+ ## Reports
+ 
+ - **Low:** the items that need ordering, those whose on hand is at or below their reorder level, the shortest first:
+diff --git a/src/stock/cli.py b/src/stock/cli.py
+index 4fa02cd..fe753b6 100644
+--- a/src/stock/cli.py
++++ b/src/stock/cli.py
+@@ -40,6 +40,8 @@ def parser() -> argparse.ArgumentParser:
+         move.add_argument("--note", default="")
+         move.add_argument("--day", help="YYYY-MM-DD, today where not given")
+ 
++    delivery = commands.add_parser("deliver", help="receive what a delivery file lists")
++    delivery.add_argument("path", type=Path)
+     commands.add_parser("list", help="every item")
+     one = commands.add_parser("show", help="one item")
+     one.add_argument("code")
+@@ -54,6 +56,8 @@ def parser() -> argparse.ArgumentParser:
+ 
+ def change_store(store: Store, args: argparse.Namespace) -> list[str]:
+     """A command that writes. Returns what to print; the caller saves."""
++    if args.command == "deliver":
++        return [show.item_line(i) for i in service.deliver(store, args.path, date.today())]
+     code = parse_code(args.code)
+     if args.command == "add":
+         item = service.add_item(
+@@ -91,7 +95,7 @@ def read_store(store: Store, args: argparse.Namespace) -> list[str]:
+     return [f"wrote {count} items to {args.path}"]
+ 
+ 
+-WRITES = ("add", "change", "receive", "issue", "adjust")
++WRITES = ("add", "change", "receive", "issue", "adjust", "deliver")
+ 
+ 
+ def main(argv: list[str] | None = None) -> int:
+diff --git a/src/stock/service.py b/src/stock/service.py
+index 6ae4ad9..a2a2ce8 100644
+--- a/src/stock/service.py
++++ b/src/stock/service.py
+@@ -1,8 +1,12 @@
+ """What a command does to the store."""
+ 
++import csv
+ from datetime import date
++from pathlib import Path
+ 
++from stock.errors import StockError
+ from stock.items import Item, Movement
++from stock.parsing import parse_code, parse_quantity
+ from stock.store import Store
+ 
+ 
+@@ -48,3 +52,23 @@ def change_item(
+     )
+     store.items[code] = new
+     return new
++
++
++def deliver(store: Store, path: Path, day: date) -> list[Item]:
++    """Receive every line of a delivery file, `code,quantity` with no heading."""
++    try:
++        with path.open(encoding="utf-8", newline="") as lines:
++            rows = list(csv.reader(lines))
++    except (OSError, UnicodeError) as e:
++        raise StockError(f"{path} cannot be read: {e}") from None
++    booked = []
++    for number, row in enumerate(rows, 1):
++        try:
++            if len(row) != 2:
++                raise StockError("not a code and a quantity")
++            code, quantity = parse_code(row[0]), parse_quantity(row[1])
++            booked.append(receive(store, code, quantity, day, f"delivery {path.name}"))
++        except StockError as e:
++            raise StockError(f"line {number}: {e}") from None
++        store.save()
++    return booked
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 196c2a7..1624028 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -44,6 +44,13 @@ class CliTest(unittest.TestCase):
+         self.assertIn("wrote 1 items", out)
+         self.assertIn("NUT-M6,M6 nut,0,0.05,0.00,0", target.read_text(encoding="utf-8"))
+ 
++    def test_a_delivery_is_received(self):
++        self.run_stock("add", "NUT-M6", "M6 nut")
++        delivery = Path(self.dir.name) / "delivery.csv"
++        delivery.write_text("nut-m6,25\n", encoding="utf-8")
++        code, out, _ = self.run_stock("deliver", str(delivery))
++        self.assertEqual((code, out.split()[:2]), (0, ["NUT-M6", "25"]))
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
