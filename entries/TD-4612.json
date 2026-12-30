@@ -2,18 +2,19 @@
  "id": "TD-4612",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4612",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4612",
  "pr": 7324,
- "entered_at": "2026-12-30T01:14:05Z",
+ "entered_at": "2026-12-30T01:20:47Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "229a9bcaf79bb3455a37f09e8f5b8b73d07969e4",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "229a9bcaf79bb3455a37f09e8f5b8b73d07969e4",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T01:14:05Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 229a9bcaf. The design holds against the code: a turn carries its model (the contract's Turn, and the Claude adapter's), the list is matched as the seat ledger matches it, the whole settings file reaches a node, the home's pass sees every account in the ledger and a push reaches a node that sends nothing, and the dearest of all rows is 15 in, 75 out (claude-opus-4-1). Worth keeping has its three answers, both tests can be looked up, and the one new store (a row's unpriced and before) is named with its reason. History has every changed section; no help text is reworded; the synopsis is 28 lines in the shape. Nothing blocks. Two minor of mine, for TD-4615: 1) \u00a74.5a's usage chip row (line 385) still says the rate is in 'tokens on a priceless profile'; once dollars are taken with no prices that rate is in dollars under a dollar amount, and the passage is not marked 'until TD-4615' as its neighbours are. 2) The estimate is reckoned at each sum from the rows as they stand (\u00a74.4 'about'), so changing or adding the dearest row of a vendor moves what unpriced tokens count at, and can pause or lift; \u00a76 says nothing moves a spent window back but a price found for the estimated tokens, and \u00a74.5a's foot says a change never moves what was counted at a price, without saying the estimate does move. The first read's three minors are still open at this head and I checked each: the Tools gauge and the reading's spent carry no before, an older node with no amount draws the estimate as plain spend, and the synopsis leaves out the dearest-of-all-rows case and the assumption that an unlisted model costs no more than the dearest listed.",
+   "by": "ao-shiftlead-second-read-td-4612",
+   "to": "fact-check",
+   "head": "229a9bcaf79bb3455a37f09e8f5b8b73d07969e4",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4612",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T01:15:25Z",
+    "ended": "2026-12-30T01:20:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1625672,
+      "cache_write": 111048,
+      "input": 34,
+      "output": 15116,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7068
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T01:20:47Z"
   }
  ],
  "intent": null,
