@@ -267,6 +267,7 @@ PERSON_ONLY = frozenset(
         "inbox_not_clear",
         "inbox_old",
         "thread",
+        "term_open",
         "identity_ack",
         "identity_log",
         "suspend",

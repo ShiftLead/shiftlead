@@ -543,18 +543,18 @@ def _attach(args: argparse.Namespace, sid: str, result: Any | None = None) -> in
     if result and result.get("host") and result["host"] != hosts.local_host().name:
         # Another host's session (design §4.4a "Reach"): a container node on this machine is reached
         # by `docker exec` into it, from what the home derived when it dialed in.
-        reach = (result.get("host_link") or {}).get("reach") or {}
-        if not reach.get("container"):
+        from sessionorc import containers  # as `cmd_host` does: docker's module, loaded only when a node is in play
+
+        road = containers.terminal_road((result.get("host_link") or {}).get("reach") or {})
+        if road is None:
             return fail(
                 args,
                 f"{sid} runs on {result['host']}: no terminal reaches it from here (a container node's reach "
-                "comes with its link; a machine node's waits for the terminal over the link, which nothing "
-                "tracks yet)",
+                "comes with its link; a machine node's terminal opens in its Focus page, and `ao focus` over the link "
+                "is not built)",
                 1,
             )
-        from sessionorc import containers  # as `cmd_host` does: docker's module, loaded only when a node is in play
-
-        argv = containers.attach_argv_in(reach["container"], reach.get("user") or "root", naming.split_address(sid)[0])
+        argv = containers.attach_argv_in(road, naming.split_address(sid)[0])
     if args.json:
         print(json.dumps({**(result or {"id": sid}), "attach": argv}, indent=1))
         return 0

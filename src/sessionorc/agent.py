@@ -65,6 +65,8 @@ from sessionorc import (
     sessionbin,
     stall,
     start_hooks,
+    termhome,
+    termnode,
     tickkept,
     witness,
     work,
@@ -1329,6 +1331,9 @@ class HostAgent(
         self._scale_init()  # rule 14's readings of the worker lines that scale (§6 rule 14, TD-1546)
         # The home's own `host` record (§6 *Balance*, TD-239): a team's balance mark, kept in `host.json`.
         self.host_store = HostStore()
+        # a terminal over a node's link (§4.6, TD-4447): the home's ends, and a node's helpers
+        self.terminals = termhome.HomeTerminals(self._term_seen)
+        self.node_terminals = termnode.NodeTerminals(self.host, lambda: self.sessions, lambda: self.tmux.socket_name)
         self.host_store.on_save = self._mark_whole  # a host save but `last_tick`'s makes the next push whole (TD-2588)
         settings_mod.add_save_hook(self._mark_whole)  # and so does a save of the settings file in this process
         self._host_rec: dict[str, Any] = self.host_store.load()

@@ -25,6 +25,7 @@ import os
 import random
 import sys
 import time
+from collections import deque
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,7 @@ BACKOFF_MAX = 60.0
 # and it is the client's, so a reply the agent writes is one every reader can read (TD-066).
 FRAME_LIMIT = LINE_LIMIT
 STDERR_KEPT = 20  # lines of the transport's stderr kept for the diagnosis
+SENDER_LOOK = 0.02  # seconds between the terminals' sender's looks at a write buffer that is not empty (§4.6)
 
 Handler = Callable[[str, dict[str, Any]], Awaitable[Any]]
 Target = list[str] | Path  # a transport command, or the home's link socket
@@ -195,6 +197,12 @@ class Mux:
     async def notify(self, method: str, **params: Any) -> None:
         await self._write({"method": method, "params": params})
 
+    def buffered(self) -> int:
+        """Bytes of this link's still waiting in this process to be written: what the terminals' sender waits on
+        (design §4.6 *Terminal bytes never use up a report's write bound*). 0 for a writer with no transport."""
+        transport = getattr(self.writer, "transport", None)
+        return 0 if transport is None else transport.get_write_buffer_size()
+
     def close(self, why: str = "closed") -> None:
         if self.closed:
             return
@@ -207,6 +215,68 @@ class Mux:
             task.cancel()
         with contextlib.suppress(Exception):
             self.writer.close()
+
+
+class TermSender:
+    """The one sender for all of a link's terminals, one at each end of a link (design §4.6 *Terminal bytes never use
+    up a report's write bound*): it takes the terminals in turn, one message each, and writes a message only while
+    nothing of the link's is waiting in this process, looking again every `SENDER_LOOK` while something is. So a
+    report finds at most one terminal message before it, however many terminals print and however slow the line."""
+
+    def __init__(self, mux: Mux):
+        self.mux = mux
+        self._queues: dict[str, deque[tuple[str, dict[str, Any]]]] = {}
+        self._turns: deque[str] = deque()  # the terminals with something queued, in the order their turn comes
+        self._task: asyncio.Task[None] | None = None
+        self._moved = asyncio.Event()  # a message left a queue
+
+    def put(self, term: str, method: str, **params: Any) -> None:
+        """Queue one message of `term`'s. Synchronous, so a handler that queues before its first await keeps the
+        order its frames came in."""
+        q = self._queues.get(term)
+        if q is None:
+            q = self._queues[term] = deque()
+            self._turns.append(term)
+        q.append((method, {"term": term, **params}))
+        if self._task is None or self._task.done():
+            self._task = asyncio.ensure_future(self._run())
+
+    def drop(self, term: str) -> None:
+        """What `term` still had queued is not sent (the home's `term_end` for a terminal it gives up)."""
+        if self._queues.pop(term, None) is not None:
+            self._turns.remove(term)
+            self._moved.set()
+
+    async def room(self, term: str, most: int) -> None:
+        """Wait until `term` has fewer than `most` messages queued: what bounds a queue no byte window covers
+        (a page's `scroll` messages)."""
+        while not self.mux.closed and len(self._queues.get(term) or ()) >= most:
+            self._moved.clear()
+            await self._moved.wait()
+
+    async def _run(self) -> None:
+        try:
+            while self._turns and not self.mux.closed:
+                if self.mux.buffered():
+                    await asyncio.sleep(SENDER_LOOK)
+                    continue
+                term = self._turns.popleft()
+                q = self._queues[term]
+                method, params = q.popleft()
+                if q:
+                    self._turns.append(term)
+                else:
+                    del self._queues[term]
+                self._moved.set()
+                try:
+                    await self.mux.notify(method, **params)
+                except FrameTooLarge as e:
+                    log.error("a terminal's message was not sent: %s", e)
+                await asyncio.sleep(0)  # a drain that did not wait never yields by itself
+        except LinkClosed:
+            pass
+        finally:
+            self._moved.set()
 
 
 # -- the home's end of the transport: sshd's forced command ----------------------------------------
@@ -259,6 +329,11 @@ class _PipeWriter:
 
     def __init__(self, proc: asyncio.subprocess.Process):
         self.proc = proc
+
+    @property
+    def transport(self) -> Any:
+        assert self.proc.stdin is not None
+        return self.proc.stdin.transport
 
     def write(self, data: bytes) -> None:
         assert self.proc.stdin is not None
