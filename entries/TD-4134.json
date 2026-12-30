@@ -2,22 +2,29 @@
  "id": "TD-4134",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4134",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4134",
  "pr": 7377,
- "entered_at": "2026-12-30T15:40:50Z",
+ "entered_at": "2026-12-30T15:54:02Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "2532ef5bdcb953512ed2fa38a6aacaca06c6c863",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T15:40:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "TD-4134, #7377 read at 2532ef5bd. The runner, fence, score and comparison do what the design says, with one hole to close. Checked by running: the 154 tests of the four judge files pass here, none skipped, the fence's install test among them. I also drove the real Fences on case 3 with a made-up sign-in: in a shell session's pane `pdm run python` in the clone and the review copy imported its own src, a test file passed in each, python3 found neither package, no PYTHONPATH or VIRTUAL_ENV was set, `ao` and `agent-cadence` answered, and the attempt's directory was gone at the end. Case 2's planted fault is real and its 73 tests pass. 1. build-changing: a `--case` or `--attempts` record can become the run that counts. scripts/judge_review.py:1034-1051 now writes a partial run's record, and when one is stopped prints \"take up the rest with --continue <path>\". --continue refuses --case and --attempts, so the only form that works is --continue alone, which takes the record up as a whole run. Nothing in the record says it was partial, and take_up does not ask. I ran it with stub sessions on a set of the full counts: a --case run on a checkout frozen_problem would refuse, stopped after one attempt, then --continue from a clean one. It ran the other 83, wrote a row to the table, counted the first attempt in it, and left the record in the scratch, so docs/judgment/reviewer/ held none. That breaks three sentences of design 4.9b: a --case or --attempts run adds no row; what ran can be had again from the commit; the record is under docs/judgment/reviewer/. The builder's runner has no such path, since it keeps no partial record. Fix: mark the record partial, refuse it in --continue, print no --continue line for a partial run, and hold it with a test. 2. minor: outside() (judge_review.py:357) sees the running code's directory only as an absolute path. `cat ../../rc/venv/lib/python3.13/site-packages/shiftlead/cli.py` from the clone, and `cd / && ls rc/scripts`, both read as not outside. The design excuses only a path put together from parts. 3. minor: case 01's [[defect.also]] ranges take in another fault. The review of #7342 at that head raised a second one, that the design says the press never waits for the kept rows when it does. Its sentence is in docs/design/4.5-ui.md:4475-4482, and a blocking finding placed at 4478-4479 scores as stopping D1. app.py:2494-2511 holds the wait itself, so it has the same problem. Narrow both. 4. minor: `--case <c>` without --go prints that case's day as \"the set's oldest pull request\": 2026-12-30 for case 01, where the set's is 2026-12-13. cost() is given the narrowed list. 5. minor: Fences.create blocks the one loop while it makes two virtualenvs (about two minutes here), and over_at is set only when an attempt is next read. So an attempt that ends while another is being made has that wait in its minutes, which the row's median is made of. 6. minor: the Done when asks for the import checks in a session's pane. test_each_python_in_the_fence_imports_its_own_checkout runs a plain sh with a hand-made `ao` link, so the host agent and tmux, where PYTHONPATH once came in, are held by no test, and the precheck skips that test for want of ensurepip. It works by hand, as above; say so in the entry's Log or add the pane. 7. minor: AT_ONCE (line 49) and Fences.cursors (line 590) are used nowhere.",
+   "by": "ao-shiftlead-review-td-4134",
+   "to": "build",
+   "head": "2532ef5bdcb953512ed2fa38a6aacaca06c6c863",
+   "findings": {
+    "all": 7,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4134",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T15:41:15Z",
+    "ended": "2026-12-30T15:54:02Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 535429,
+      "cache_write": 176001,
+      "input": 12,
+      "output": 18090,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8769
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T15:54:02Z"
   }
  ],
  "intent": null,
