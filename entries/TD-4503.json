@@ -2,16 +2,17 @@
  "id": "TD-4503",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4503",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4503",
  "pr": 7310,
- "entered_at": "2026-12-30T00:20:18Z",
+ "entered_at": "2026-12-30T00:24:27Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d6e8e84c0fcf97a190aad4dc58ced4543d746718",
+   "head": "3c9da1347a80ec4a36bca543015632ee3f10ae2a",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -470,6 +471,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T00:20:18Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 3c9da1347: ready, with 3 minor findings to carry into TD-4597. Checked by reading code and design; nothing was run. 1 (minor) \u00a74.9d 'When nothing it writes lands' and TD-4597 step 1: a push that timed out or failed for a passing cause (a server error on push, say) is called 'refused' whenever origin still answers a read. The person is then told a branch rule or a lost right stops it and to fix the sign-in, when waiting may mend it. A timed-out push may also have landed. Let the cure allow for a host that is having trouble. 2 (minor) \u00a74.9d's table and TD-4597 step 2 give 'origin' to 'homes files never read'. But _homes_step answers UNREAD for any exception of a first step (agent_homes.py, except Exception), such as a ShiftLead bug or a local write error, so those read as a code host out of reach, against the passage's own rule that such causes are 'fault'. 3 (minor) The Repo page draws the same team cards and header (org_item.html, group_head.html). \u00a74.9d, \u00a74.5a and TD-4597's Done when name only the Sessions card, so nothing requires or tests that the Repo page stops saying 'running \u00b7 no session now' for a faulted team.",
+   "by": "ao-shiftlead-first-read-td-4503",
+   "to": "second-read",
+   "head": "3c9da1347a80ec4a36bca543015632ee3f10ae2a",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4503",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T00:21:13Z",
+    "ended": "2026-12-30T00:24:27Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1831484,
+      "cache_write": 168799,
+      "input": 30,
+      "output": 18472,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0431
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 126,
+      "output": 81054,
+      "cache_read": 8053231,
+      "cache_write": 684046,
+      "turns": 63,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3523
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T00:24:27Z"
   }
  ],
  "intent": null,
