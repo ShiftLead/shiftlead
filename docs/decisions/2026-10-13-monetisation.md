@@ -116,6 +116,9 @@ They are ordered by the session's view of their promise. *Size* is a guess, as i
 
 ### 7. A hosted decision index
 
+**Set aside, 2026-12-30:** Paul closed the idea under it (TD-4490) until a better way is found. Labels were not reliable
+enough to build on, and a list of principles in the prompt changed nothing. The rest is as written on 2026-12-28.
+
 - **What:** a record of the decisions a person has made, with the reasons and how far each one reaches, that any agent
   on any tool can ask. TD-4490 holds the idea itself. The format and the local tool would be open source, like the rest.
   Paul's idea (2026-12-28) is that the upkeep and the access could be what is paid for.
@@ -124,7 +127,8 @@ They are ordered by the session's view of their promise. *Size* is a guess, as i
 - **What we would do better than the person's own machine:** not shown yet. A survey on 2026-12-28 found small free tools
   that do much of it, and AI vendors building memory into their own products. It found no evidence that people pay for a
   record of their own decisions, though hosted memory services for developers do charge.
-- **Size:** small to host, medium to build. **Open:** whether decisions can be labelled reliably at all (TD-4490).
+- **Size:** small to host, medium to build. **Open:** a way to use past decisions that a test shows to help (TD-4490
+  found none).
 
 ## Prices
 
