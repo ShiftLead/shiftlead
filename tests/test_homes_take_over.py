@@ -8,10 +8,12 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from test_claims_across_homes import live, z
 from test_homes import NOW, Home, _job, _open_pr, two  # noqa: F401 — the fixture
 from test_stage_make import FLOW, READY
-from test_stagerecord import repo  # noqa: F401 — the fixture `two` takes
+from test_stagerecord import git, repo  # noqa: F401 — the fixture `two` takes
 
+from sessionorc import workorders
 from shiftlead import homes, stage_audit, stage_job_pass, stage_job_tick, stage_read
 from shiftlead.stage_acts import choose, switch_case
 from shiftlead.stage_make import offer
@@ -298,6 +300,23 @@ def test_two_homes_through_a_day(two):
         a.store.ask()
         a.store.put_entry(rec("TD-192", "ao"), "another")
         b.store.put_entry({**record, "stage": "review"}, "its own, on the new tip")
+    # a builder of alpha's leaves a pull request red for two hours, on its entry's branch and on one that is not
+    for branch in ("build-td-190", "work"):
+        git(a.root, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+    working = [live("s", "build-td-190", "TD-190"), live("u", "work")]
+    homes.step(a.store, a.me, a.state, a.save, repo="repo", marks=a.marks, set_up=a.set_up, now=NOW, live=working)
+    later = NOW + timedelta(hours=2)
+    b.store.ask()
+    red = {"checks": "failed", "red_since": z(NOW), "state": "open"}
+    rows = [{"number": 4, "branch": "build-td-190", **red}, {"number": 5, "branch": "work", **red}]
+    held = homes.elsewhere(b.me.id, homes.read(b.store), later)
+    orders, _, notes = workorders.red_prs(
+        rows, [], later, {}, timedelta(hours=1), elsewhere=lambda p: held.holds_pr(p, "repo")
+    )
+    assert orders == [] and notes == [], "the other home starts no session on either"
+    # each merges its own: a record is another home's to every home but its team's
+    mine = {h.me.name: homes.not_mine(h.me.id, homes.read(h.store), later) for h in (a, b)}
+    assert not mine["alpha"]("ao") and mine["alpha"]("bo") and not mine["beta"]("bo") and mine["beta"]("ao")
     # alpha stops; beta takes over, and the entries go on from their stages with their pull requests
     b.set_up = ["bo"]
     got = take(b)

@@ -25,7 +25,7 @@
       {% if h.share is defined %}<button class="btn sm" type="button" data-sharedhere{% if h.share %} disabled title="{{ h.share }}"{% endif %}>Do the shared work here</button>{% endif %}
       {% if h.take %}<button class="btn sm" type="button" data-takeover="{{ h.take }}"{% if h.blocked %} disabled title="{{ h.blocked }}"{% endif %}>Take over…</button>{% endif %}
     </div>
-    {% if h.share %}<div class="homewhy">{{ h.share }}</div>{% endif %}{% if h.blocked %}<div class="homewhy">{{ h.blocked }}</div>{% endif %}
+    {% if h.share %}<span class="offwhy">{{ h.share }}</span>{% endif %}{% if h.blocked %}<span class="offwhy">{{ h.blocked }}</span>{% endif %}
     {% for m in h.more %}<div class="homewhy">{{ m }}</div>{% endfor %}
   </div>{% endfor %}
 </div>{% endif %}
