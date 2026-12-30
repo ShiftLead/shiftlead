@@ -2,17 +2,18 @@
  "id": "TD-4503",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4503",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4503",
  "pr": 7310,
- "entered_at": "2026-12-30T00:24:27Z",
+ "entered_at": "2026-12-30T00:29:20Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "3c9da1347a80ec4a36bca543015632ee3f10ae2a",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "3c9da1347a80ec4a36bca543015632ee3f10ae2a",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T00:24:27Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 3c9da1347: ready, with 3 minor findings to carry into TD-4597, beside the first read's three, which I agree with. Checked by reading the design, the two build entries, the synopsis and the code they name; nothing was run. 1 (minor) \u00a74.9d counts a settings file that 'is there and cannot be read', and TD-4597 step 2 says to count it where _stage_pass 'returns early today'. That return is on settings.read answering None, which it does for a file that is absent as well as broken (settings.py read). Nothing in the step or in Done when tells the two apart, so a builder counting at that return faults every team with a started mark on a home with no settings file. Say that an absent file counts neither way, with a test. 2 (minor) The fault code's cure sends a session to the log lines with 'the stage pass of'. Several causes the design makes fault are logged under other words: 'the stage records of team \u2026 could not be read' and 'the flow copy of team \u2026 moved' (stage_pass.open_sweep), 'reading the stage entry \u2026 failed' (_entry_step) and 'the stage pass failed' (agent_stage._stage_pass). Name the new line a fault begins with, or have TD-4597 word those lines alike. 3 (minor) The passage states today's code as a standing fact: 'the code raises one kind of refusal for both today, so each is given a kind of its own', and 'as today' under The settings file. Both are false once TD-4597 is built, and its step 5 takes off only the designed-not-built marks. The dated fact belongs in docs/history/TD-4503.md, or step 5 should take these words out too. Checked and found true: the count's names and figures (STANDING_PASSES, STANDING_SPAN), the three causes facts answers None for, the one Refused class of _person_of, the six-minute limit on a row's first telling (notify HOLD and LATE), the Sessions header's 'running \u00b7 no session now' branch, and the two kinds of ao team list row. Worth keeping has its three answers, the third countable from the log; the design gives no work to a model.",
+   "by": "ao-shiftlead-second-read-td-4503",
+   "to": "fact-check",
+   "head": "3c9da1347a80ec4a36bca543015632ee3f10ae2a",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4503",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T00:25:25Z",
+    "ended": "2026-12-30T00:29:20Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1820210,
+      "cache_write": 138568,
+      "input": 34,
+      "output": 11108,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0257
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T00:29:20Z"
   }
  ],
  "intent": null,
