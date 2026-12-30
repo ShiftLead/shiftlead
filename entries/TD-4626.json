@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4626",
+ "holder": null,
  "branch": "design-td-4626",
  "pr": 7341,
  "entered_at": "2026-12-30T06:16:45Z",
@@ -16,7 +16,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "c7d88ed0a9ef62febac6522467a9bddf10ed5bf8",
+   "head": "8768e430dce2b29827556c86a535f7309e8ff6ab",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -455,6 +455,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T06:16:45Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 8768e430d. Ready: 7 minor findings, none blocking. The named members and code paths the design relies on (start_context per adapter, adapters.find and takes_start_context, _start_context_of, _launch_texts, PRESS_WORDS, LAUNCH_KEYS, ao new settling its login after _launch_defaults) are as the code has them; Worth keeping answers all three with a count that can be looked up. (1) \u00a74.5 'The short form' says 'with one it starts on that prompt', but that form draws no opening prompt. (2) docs/synopses/TD-4626.md says resuming does not repeat the list; \u00a74.3 accepts that a resume sending a role's brief has it twice on Claude Code and Gemini CLI. (3) \u00a74.9's resume row says the conversation keeps what it has, but one that no record holds a block for now gets none, where today a resume with no brief gets it; not named. (4) The synopsis heading drops 'on the list of repos' from the entry's title. (5) TD-4626's Done when still says the block is read by the first prompt on a tool with no system prompt; the design accepts that words typed in Grok Build's terminal do not carry it. (6) A scheduled start is given the block but writes no project-block line, so Not worth keeping if's count leaves it out. (7) The design words this for a session the person opens, but ao new run by a session places the block too: on Grok Build, a controller's ao new with no prompt then ao send gets the block after its brief, with a line saying 'the task is what the person writes', and that member no longer gets the repo's start hooks; \u00a74.3 What it leaves names only a session the person opens.",
+   "by": "ao-shiftlead-fact-check-td-4626",
+   "to": "merge",
+   "head": "8768e430dce2b29827556c86a535f7309e8ff6ab",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4626",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T06:17:05Z",
+    "ended": "2026-12-30T06:19:48Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 957408,
+      "cache_write": 134764,
+      "input": 20,
+      "output": 7326,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7081
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 15609,
+      "cache_read": 1813565,
+      "cache_write": 170779,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0206
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T06:19:48Z"
   }
  ],
  "intent": null,
@@ -518,5 +571,10 @@
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "8768e430dce2b29827556c86a535f7309e8ff6ab",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
