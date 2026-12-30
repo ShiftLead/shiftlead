@@ -15,6 +15,7 @@ from test_ui_queue import NOW, at, card, client, fake, ledger_repos, mail, queue
 
 from sessionorc import entryid
 from sessionorc.client import AgentError, AgentUnavailable
+from shiftlead.ui import queue as ui_queue
 from shiftlead.ui.inbox import inbox_sections
 from shiftlead.ui.queue import attach, card_index, card_view, item_home, ledger_home, queue_view
 
@@ -129,6 +130,21 @@ def test_one_card_shaped_alone_is_the_card_shaped_among_them_all():
         for c in every[group]:
             one = queue_view(q, NOW, got, None, [], only=c["id"])
             assert [x for g in ("in_progress", "waiting", "up_next") for x in one[g]] == [c], c["id"]
+
+
+def test_card_view_shapes_its_own_card_alone(monkeypatch):
+    asked: list[str] = []
+    real = ui_queue.queue_view
+
+    def seen(*args, **kw):
+        asked.append(kw.get("only", ""))
+        return real(*args, **kw)
+
+    monkeypatch.setattr(ui_queue, "queue_view", seen)
+    q, got = fixture()
+    (cid, *_) = [c["id"] for c in q["cards"]]
+    card_view(q, got, cid, NOW, [], words=False)
+    assert asked == [cid]
 
 
 def test_a_card_in_no_group_the_page_draws_is_none():

@@ -5965,14 +5965,19 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             elif card is not None:  # every Decide and Do item, by its id (§4.5 screen 12 *Started from an item*)
                 with contextlib.suppress(Exception):  # unread, *waits on me* is the card's ledger entries
                     index = card_index(reading)
+                    # the kept rows as they stand: a wait for another press's counts would take this one past its
+                    # second (TD-4619), and the rows a press took away are held out of them whatever their counts
+                    _ROWS_AT.set(None)
                     # with the card, so an *answered — waiting on <asker>* item counts as the page drew it (TD-1843)
-                    mail = (await card_mail(h, records, index, None, [card], raw=True))[1]
-                    wants = card_wants((mail.get("cards") or {}).get(str(card.get("id"))), "", False)
-                    mine = waits_on_me(mine, wants)
-                    # counted afresh at the press, whatever the page drew: with two or more the walk sentence, and
-                    # *waits on me* leaves out an entry *answered — waiting on <asker>*, which waits on its asker
-                    if card_id and not item and items_n(wants) >= 2:
-                        walk, mine = True, walk_mine(mine, wants)
+                    read = (await card_mail(h, records, index, None, [card], raw=True))[1]
+                    if not read.get("loading"):  # no rows built yet is unread too: never a card with no item
+                        mail = read
+                        wants = card_wants((mail.get("cards") or {}).get(str(card.get("id"))), "", False)
+                        mine = waits_on_me(mine, wants)
+                        # counted afresh at the press, whatever the page drew: with two or more the walk sentence, and
+                        # *waits on me* leaves out an entry *answered — waiting on <asker>*, which waits on its asker
+                        if card_id and not item and items_n(wants) >= 2:
+                            walk, mine = True, walk_mine(mine, wants)
                 if item and not ITEM_REF.fullmatch(item) and item not in mine:  # the item pressed, read or not
                     mine.append(item)
             name = ref.lower()  # cadence's work-branch shape: the tick derives the claim from it (§4.8)
@@ -6095,8 +6100,9 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             project, _block = await asyncio.to_thread(teams.reach_block, org, root, host_name())
             # the card as `ao card` prints it under a pane, never on a kept card (§4.5 screen 12, TD-1903), cut from
             # the readings this press already made: a second `queue`, `list` and `card_mail` for it took the press
-            # past its second (TD-4619). No card cut, or a mail read that failed, leaves it out and never refuses the
-            # press — `sent`, never `prompt`, which `form()` reads when the create is refused below
+            # past its second (TD-4619). No card cut, or a mail read that failed or found no rows built yet, leaves
+            # it out and never refuses the press — `sent`, never `prompt`, which `form()` reads when the create is
+            # refused below
             card_ref = str(card.get("id") or "") if card is not None and kept is None else ""
             sent = prompt
             with contextlib.suppress(Exception):
@@ -6887,6 +6893,8 @@ async def card_mail(
     with timing.step("render"):  # each attached row drawn by the Inbox's own renderer
         row = (lambda e, sec: drawn(e, sec, choices)) if drawn else (lambda e, sec: "")
         mail = attach_cards(sections, later, fleet, cards, row, raw=raw, starts=starts)
+    if mine is not None and mine.get("loading"):  # `_rows_loading()`'s: no row, which is not *no item* (TD-4619)
+        mail["loading"] = True
     return sections, mail
 
 

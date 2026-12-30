@@ -2,8 +2,8 @@
 **Start session** prompt carries the card as `ao card` prints it under a pane — no mail's words — between the id
 lists and the closing sentence, marked as data by a sentence of its own and *— end of the card —*, bounded at
 `CARD_PROMPT_CAP` and cut at a row's or an item's boundary. It is cut from the readings the press already made
-(TD-4619), and left out where no open card holds the entry, on a kept card's press, where the mail read fails or the cut
-answers anything but a card, and on the form road."""
+(TD-4619), and left out where no open card holds the entry, on a kept card's press, where the mail read fails or finds
+no rows built, or the cut answers anything but a card, and on the form road."""
 
 from __future__ import annotations
 
@@ -155,6 +155,33 @@ def test_a_failed_mail_read_leaves_the_card_out_and_never_refuses(tmp_path, monk
     asked = _reads(monkeypatch, _got())
     prompt = _press(tmp_path, monkeypatch, CARD_PRESS, queue=_q(), inbox=None)
     assert asked == [] and prompt.endswith(f"the rest — samscrape#TD-020. {TAIL}"), prompt
+
+
+def test_rows_still_loading_are_unread_and_leave_the_card_out(tmp_path, monkeypatch):
+    """Before a first build the kept rows answer no row, and a card cut from that would say the card holds no item."""
+
+    async def loading(self):
+        return ui._rows_loading()
+
+    monkeypatch.setattr(ui.Readings, "kept", loading)
+    asked = _reads(monkeypatch, _got())
+    prompt = _press(tmp_path, monkeypatch, CARD_PRESS, queue=_q())
+    assert asked == [] and prompt.endswith(f"{IDS} {TAIL}"), prompt
+
+
+def test_the_press_waits_for_the_kept_rows_at_no_counts(tmp_path, monkeypatch):
+    """Another press's counts (the `rows_at` cookie) or the reading's would hold this one `rows.WAIT` for a build."""
+    named: list[Any] = []  # the counts each read named (a read that derives asks more than once)
+
+    async def kept(self):
+        named.append(ui._ROWS_AT.get())
+
+    monkeypatch.setattr(ui.Readings, "kept", kept)
+    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], queue=_q(), inbox=[])
+    c.cookies.set(ui.rows_mod.COOKIE, ui._pack({"n": {"samscrape": 9}}))
+    r = c.post("/api/ledger/start", json={"repo": "samscrape", **CARD_PRESS})
+    assert r.status_code == 200 and r.json().get("ok"), r.text
+    assert named and set(named) == {None} and DATA in created[0]["prompt"], named
 
 
 def test_the_press_reads_the_queue_and_the_sessions_once_each(tmp_path, monkeypatch):
