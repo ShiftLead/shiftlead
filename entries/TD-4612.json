@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": "merging",
+ "waits": "parts",
  "blocked": null,
  "answers": null,
  "asked": null,
