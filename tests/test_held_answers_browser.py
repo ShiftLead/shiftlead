@@ -61,6 +61,9 @@ with sync_playwright() as p:
         pg.goto("about:blank")
         pg.goto(url + "/queue", wait_until="load")
         pg.wait_for_selector(item, state="attached")
+        # the stopped clock holds the frame the page lays out what is out of the window on (`data-soon`, TD-4495), so
+        # a row there is never visible: laid out here, as a page whose clock runs has done by now (TD-3890)
+        pg.evaluate("AO.qLayRest()")
 
     def posted(n):  # a send, waited on as it is made, however slow the machine
         for _ in range(200):
@@ -333,6 +336,7 @@ with sync_playwright() as p:
         pg.goto("about:blank")
         pg.goto(url + path, wait_until="load")
         pg.wait_for_selector(".qcard.tkt .mailrow[data-msg]", state="attached")
+        pg.evaluate("AO.qLayRest()")  # the stopped clock never gets to it: see the first script's `load`
         # what asks to confirm, recorded and refused
         pg.evaluate("() => { window.asked = []; window.confirm = (m) => { window.asked.push(m); return false; }; }")
         if wait is not None:

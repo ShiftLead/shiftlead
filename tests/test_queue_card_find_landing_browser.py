@@ -16,7 +16,9 @@ import pytest
 import uvicorn
 from test_ui_page_bytes import WAITING, _app
 
-pytestmark = pytest.mark.integration
+# each script loads many pages and waits for what they draw, however late on a loaded machine (TD-3890): above its
+# own bound of 300 s, so that bound is the one that reports
+pytestmark = [pytest.mark.integration, pytest.mark.timeout(360)]
 
 SCRIPT = r"""
 import json, sys
@@ -54,7 +56,7 @@ def release(pg, i=0):
 
 
 def waited(pg, n=1):
-    for _ in range(100):
+    for _ in range(600):  # as long as Playwright's own waits: a loaded machine sends it late
         if len(pg.held) >= n:
             return
         pg.wait_for_timeout(50)
@@ -132,7 +134,8 @@ with sync_playwright() as p:
 
         pg.route("**/queue?*part=1*", change)
         n = len(pg.asks)
-        pg.evaluate("AO.refreshInboxPage()")
+        with pg.expect_response("**/queue?*part=1*"):
+            pg.evaluate("AO.refreshInboxPage()")
         pg.wait_for_timeout(2000)
         out["patch"] = [len(changed) >= 1, len(pg.asks) - n]
         out["patch_lines"] = pg.locator(LINE).count()
@@ -154,11 +157,13 @@ with sync_playwright() as p:
         done(pg)
 
     elif part == "landing":
-        def landing(name, query, then=None, **kw):
+        def landing(name, query, then=None, ring=True, **kw):
             pg = fresh(b, **kw)
             pg.goto(url + query + frag, wait_until="load")
             if then:
                 then(pg)
+            # the landing where one is wanted, else the answer drawn, which lands in the same turn: never a time
+            pg.wait_for_selector(".qring" if ring else LINE, state="attached")
             pg.wait_for_timeout(800)
             out[name] = [pg.locator(".qring").count(), pg.input_value("#qfindbox"), len(pg.asks)]
             done(pg)
@@ -174,8 +179,8 @@ with sync_playwright() as p:
             pg.keyboard.press("PageDown")
             release(pg)
 
-        landing("wheel", "/queue?find=" + quote(Q), wheel, hold=True)
-        landing("key", "/queue?find=" + quote(Q), key, hold=True)
+        landing("wheel", "/queue?find=" + quote(Q), wheel, ring=False, hold=True)
+        landing("key", "/queue?find=" + quote(Q), key, ring=False, hold=True)
         def said(pg):
             pg.wait_for_timeout(1500)
             out["failed_said"] = pg.locator("#qfindfail:not([hidden])").count()
@@ -201,7 +206,7 @@ with sync_playwright() as p:
         waited(pg)
         pg.wait_for_timeout(3000)
         release(pg, len(pg.held) - 1)
-        pg.wait_for_timeout(6000)
+        waited(pg)  # the whole draw on the place asks again, after it has set the scroll
         now = pg.locator(f".qgroup .qcard[data-card='{target}']").first.bounding_box()["y"]
         out["place"] = [round(top), round(now), pg.input_value("#qfindbox")]
         done(pg)
@@ -225,8 +230,9 @@ with sync_playwright() as p:
             else:
                 pg.route(FIND, lambda r: r.continue_() if empty(r.request.url) else pg.held.append(r))
             pg.go_back(wait_until="load")
+            # the boot's ask, then the return's whole draw's, which drops it: the answer is the second one's to give
             if mode != "failed":
-                waited(pg)
+                waited(pg, 2)
             if mode == "wheel":
                 pg.mouse.move(600, 400)
                 pg.mouse.wheel(0, 100)
@@ -236,11 +242,14 @@ with sync_playwright() as p:
                 pg.goto(url + "/settings", wait_until="load")
                 pg.evaluate("sessionStorage.clear()")
                 pg.go_back(wait_until="load")
-                waited(pg)
-            pg.wait_for_timeout(3000)  # the return's whole draw asks again
+                waited(pg, 2)
+            if mode == "failed":
+                pg.wait_for_selector("#qfindfail:not([hidden])", state="attached")
+            pg.wait_for_timeout(1500)
             stood = pg.evaluate("window.scrollY")
             if mode != "failed":
                 release(pg, len(pg.held) - 1)
+                pg.wait_for_selector(LINE, state="attached")  # drawn and the offset set in one turn
             pg.wait_for_timeout(1500)
             out[name] = [was, stood, pg.evaluate("window.scrollY")]
             done(pg)
