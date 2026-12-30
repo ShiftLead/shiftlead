@@ -2,22 +2,29 @@
  "id": "TD-4700",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4700",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4700",
  "pr": 7412,
- "entered_at": "2026-12-30T21:06:54Z",
+ "entered_at": "2026-12-30T21:10:23Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "680b9df5aaea490f231c1fadb267f36738fec402",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T21:06:54Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4700 first read of #7412 at 680b9df5. Changes wanted: 4 build-changing, 2 minor. The claims I checked against the code and the home's history hold (a card's Save sends the whole card; most settings records carry one value). 1. build-changing: \u00a74.5 \"Common and Advanced\" says file link and wait are disabled, saying \"no editor is picked\", while editor is none. \u00a74.5a's row \"Settings page | You: file link\" still says both are absent under none (and are saved by the card's Save), and settings.html/app.js hide them. No mark or note takes the row back, and TD-4710's Fix names only the tabs row. Change the file link row, or keep them absent in \u00a74.5. 2. build-changing: the sentence added to \u00a74.5a's \"Save / Cancel\" row says Save and Cancel \"stay on a price row and on editor's template alone\". \u00a74.5 \"Where a Save stays\" also keeps them on the first shape's Usage and Teams cards until TD-2056 (and TD-4709 step 3 says so). The row is false as written; name those cards. 3. build-changing: TD-4711's control changes are not in this PR's control table. Flows and Briefs gain Cancel and a leave-page ask, but their \u00a74.5a rows list no Cancel and the new \"a setting's row\" row names only Tools, team and Built-in seats. The \"Tools page: a login | Settings\" row and \u00a74.2b \"A login's Settings\" still give Save/Cancel with no designed-not-built mark, while \u00a74.5 says that form has no Save and a Close. TD-4711 step 4 defers these rows to the build; this repo changes the design in the same PR (AGENTS.md; a control not in \u00a74.5a does not exist). 4. build-changing: \u00a74.5 says a price row's \u00d7 saves at once, and Undo is said in the row. For a row the person added, the row is then gone: the design says neither where \"Saved \u00b7 Undo\" is drawn nor that there is none (\u00d7 is not in the no-Undo list unless read as the logins' \u00d7). One builder would drop four typed prices for good on one press, another would keep a ghost row. Say which. (A shipped row stays, back at its default.) 5. minor: Undo stands until the row changes or the page reloads, and writes back what the row held before. A change made meanwhile from another tab or by ao (ao gate, ao team) is silently overwritten, which \"a page never writes back a value it only shows\" does not cover. Say whether Undo is refused then. 6. minor: \u00a74.5 \"The history\" carries a dated count (53 records between 2026-11-20 and 2026-12-30) in present-tense design text; it belongs in docs/history/TD-4700.md.",
+   "by": "ao-shiftlead-first-read-td-4700",
+   "to": "design",
+   "head": "680b9df5aaea490f231c1fadb267f36738fec402",
+   "findings": {
+    "all": 6,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4700",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T21:07:49Z",
+    "ended": "2026-12-30T21:10:23Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1374387,
+      "cache_write": 181475,
+      "input": 24,
+      "output": 16450,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0279
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T21:10:23Z"
   }
  ],
  "intent": null,
