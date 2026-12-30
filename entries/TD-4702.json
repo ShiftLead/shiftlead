@@ -2,22 +2,29 @@
  "id": "TD-4702",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4702",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4702",
  "pr": 7431,
- "entered_at": "2026-12-30T23:42:34Z",
+ "entered_at": "2026-12-30T23:45:35Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "8a48b07bc467895456f19d279295556495712f30",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T23:42:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7431 at 8a48b07b. 9 findings, 2 build-changing. 1. build-changing: \u00a74.10 \"Which place\", case 3 (Telegram's Doppler config where push.json holds a public_key) also matches a home that used ShiftLead's OWN key, because the own key's public half is kept in the same public_key field (--own --key, \"as Make key's is\"). Telegram in Doppler, push on the own key, then the own file is lost: case 2 fails and case 3 holds. The home reads Telegram's config instead of saying \"no key\"; the card says the key is in Doppler and draws no \"Make a new key\"; and if that config holds a different VAPID_PRIVATE_KEY, the changed-key rule drops every device. This contradicts \"The key makes itself\", TD-4720's \"with a device listed and the file gone, push pauses\" and the synopsis's \"A lost key is never replaced behind your back\". The design needs to record which place the kept public key came from, and TD-4720's Done when should hold this case. 2. build-changing: emptying TELEGRAM's secrets is a change of the push key's place that the design leaves out. On a home with no notify.push.secrets that sends with the key in Telegram's config (case 3), \"Keep them in Doppler instead\" emptied on the Telegram card moves push to case 4 with devices listed: no key is made, push pauses, and nothing warns first. \"Changing the place\" and TD-4720 item 3 make the key only when notify.push.secrets is cleared, and the warning of how many devices must turn on again is given to the Push card alone (TD-4721 item 1). Say whether the Telegram card warns, and what becomes of the push key. 3. minor: docs/briefs/techlead-context.md \u00a77 still lists \"secrets are Doppler's, never printed\" as decided. The repo's rule is that the primer changes in the same pull request. 4. minor: nothing says how a new person finds the chat's id. The \u00a74.5a note and the mockup say \"your own Telegram id number\", which Telegram does not show, and ShiftLead reads nothing from the bot. Name the way (for example, the bot's getUpdates address after messaging it). 5. minor: \u00a74.10 says only \"Where the secrets live\" and \"The key\" are Doppler-only until built, and TD-4720 item 6 rewrites only those. \"The setting\" (on: true with no secrets is refused), \"The key's reading\" (with neither config set there is no reading; \"set secrets first\") and the watch bullet (\"the same Doppler child\") then contradict the new block. Add them to item 6. 6. minor: \"Not worth keeping if\" counts homes naming both notify.push.secrets and notify.telegram.secrets. A home that uses Doppler for both through the case 3 fallback names no push.secrets, so it counts as using ShiftLead's own. Count the places the home reports instead. 7. minor: the synopsis's \"What it assumes\" leaves out that a session can in fact use the Doppler sign-in. docs/history/TD-4702.md says this was not tried, yet the synopsis and the question to Paul state it as fact, and it is what the recommendation rests on. 8. minor: in \u00a74.5a the control column of the Telegram and Push rows was not updated: bot token, chat, Replace, Remove, Make a new key, Let ShiftLead keep it and the two folds are named only in the description. \"Let ShiftLead keep it\" is also missing from \u00a74.10. 9. minor: \u00a74.10 says ShiftLead's files stay while Doppler is named \"until Remove or a hand takes them away\", but with a config named the Telegram card draws no Remove, and the push key never has one. Checked and holding: only the two channels and the watch run doppler; the nightly tarball (an include list) and the definitions' .gitignore already leave secrets/ out.",
+   "by": "ao-shiftlead-first-read-td-4702",
+   "to": "design",
+   "head": "8a48b07bc467895456f19d279295556495712f30",
+   "findings": {
+    "all": 9,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4702",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T23:43:17Z",
+    "ended": "2026-12-30T23:45:35Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 552555,
+      "cache_write": 136346,
+      "input": 14,
+      "output": 10110,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7018
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T23:45:35Z"
   }
  ],
  "intent": null,
