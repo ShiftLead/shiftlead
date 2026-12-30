@@ -47,7 +47,8 @@ the person is looking, which would leave what falls due untold for two minutes (
   TD-3581) is told after the presses when past `ROWS_BUDGET`, with those builds' reads, own work and end, and fails
   nothing.
 - After a page's second load the browser half reads the document's width at each of `WIDTHS` (§4.5 *Widths*, TD-3170),
-  with no load of its own: one wider than its window is told on the last line, one line a page, and fails nothing.
+  with no load of its own, once the page is laid out whole: one wider than its window, or one never laid out whole, is
+  told on the last line, one line a page, and fails nothing.
 - Last of all the browser half reads the main thread's long tasks on the Queue and its needs-you view
   (`smoke_tasks.py`, §4.5 *Responsiveness* rule 4, TD-4496), three reads each over the five seconds after the first
   paint: a line a page in the log, and on the last line one for a page over 300 ms of processor time at a load the rule
@@ -147,6 +148,9 @@ DOM_READY = "() => (performance.getEntriesByType('navigation')[0] || {}).domCont
 WIDTHS = (1440, 1101, 820, 721, 390, 360)
 WIDTHS_HIGH = 900
 DOC_WIDTH = "() => document.documentElement.scrollWidth"
+# the Queue skips what is out of the window until its idle steps have run (§4.5 *Responsiveness* rule 4, TD-4495), and a
+# skipped card's overflow is clipped and its text is empty: a page is read once the root's mark is gone
+WHOLE = "() => document.documentElement.dataset.soon === undefined"
 # Run in a page before its own scripts: its document reads as hidden, so it says so on its event stream and its count
 # read leaves `watching` out (§4.10 *Looking*, TD-3183). Never Playwright's routing of requests, which turns the
 # browser's cache off, and the second load is judged with it
@@ -408,6 +412,8 @@ def too_wide(row: dict[str, Any]) -> str | None:
     """What the browser half's `widths` (`{window px: document px}`) says of a page wider than its window, each width it
     is so at (§4.5 *Widths*), or None."""
     got = row.get("widths")
+    if "widths" in row and got is None:
+        return f"{row.get('page')} {row.get('route')} widths not read: the page was not laid out whole"
     if not isinstance(got, dict):
         return None
     at = [f"{w} px ({got[str(w)]} px)" for w in WIDTHS if isinstance(got.get(str(w)), int) and got[str(w)] > w]
@@ -1016,7 +1022,7 @@ def browse(
             failed = failed or bool(error and not slow)
             print(json.dumps(row), flush=True)
             if not error:  # a row of its own, after the verdict's: no reading of it can cost the page's
-                print(json.dumps({"page": page, "route": route, "widths": _widths(pg)}), flush=True)
+                print(json.dumps({"page": page, "route": route, "widths": _widths(pg, bound)}), flush=True)
             pg.close()
         if tasks_left is not None and not once and not failed:
             smoke_tasks.smoke_reads(b, base, bound, started + tasks_left, UNSEEN)
@@ -1028,9 +1034,13 @@ def browse(
     return 0
 
 
-def _widths(pg: Any) -> dict[int, int]:
+def _widths(pg: Any, bound: float) -> dict[int, int] | None:
     """The loaded page's document width at each of `WIDTHS`, set in turn with no load; what could not be read is left
-    out, since it fails nothing."""
+    out, since it fails nothing. None where the page was not laid out whole within `bound`."""
+    try:
+        pg.wait_for_function(WHOLE, timeout=bound * 1000)
+    except Exception:  # told by `too_wide`, and never failed
+        return None
     got = {}
     for w in WIDTHS:
         try:

@@ -84,9 +84,11 @@ def skipped(pg):
     return out
 
 @case
-def scrolled(pg):
+def scrolled(pg, anchor=True):
     # the person scrolls before the steps end: what they are looking at stays while the cards above are laid out
     load(pg)
+    if not anchor:  # a browser that does not anchor its scroll: the steps hold the place themselves
+        pg.add_style_tag(content="* { overflow-anchor: none !important; }")
     scroll_to(pg, 12)
     was = pg.evaluate(TOP)
     moved = []
@@ -95,6 +97,10 @@ def scrolled(pg):
         frames(pg)
         moved.append(pg.evaluate(AT, was[0])[0] - was[1])
     return {"soon": pg.evaluate(SOON), "moved": max(map(abs, moved)), "steps": len(moved)}
+
+@case
+def unanchored(pg):
+    return scrolled(pg, False)
 
 @case
 def part_run(pg):
@@ -292,8 +298,9 @@ def test_a_card_past_the_window_is_skipped_until_the_steps_lay_the_page_out_as_a
     assert got["places"] == got["whole"]["places"]
 
 
-def test_what_a_person_scrolled_to_stays_where_it_is_while_the_steps_run(served, browser_python):
-    got = _run(browser_python, served, "scrolled")
+@pytest.mark.parametrize("name", ["scrolled", "unanchored"])
+def test_what_a_person_scrolled_to_stays_where_it_is_while_the_steps_run(served, browser_python, name):
+    got = _run(browser_python, served, name)
     assert not got["soon"] and got["steps"] > 3 and got["moved"] <= 1, got
 
 

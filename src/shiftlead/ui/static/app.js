@@ -8599,7 +8599,6 @@
         if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (err) {} throw new Error(t); }
         if (latest && still.landed) still.landed();
       } catch (err) {
-        AO.qLayRest();
         const at = new Map(upCards().map((c) => [c.dataset.card, c.getBoundingClientRect().top]));
         settle();
         placeCards(before, scope ? undefined : drawnBefore);
@@ -10278,30 +10277,40 @@
     delete document.documentElement.dataset.soon;
     $$("#queuelists [data-laid]").forEach((el) => { delete el.dataset.laid; });
   };
-  // (what a step lays above the window moves nothing a person sees: the browser's scroll anchoring holds it)
-  AO.qLayStep = () => {
-    if (!soon()) return false;
-    let room = 12;  // a card takes three, a line one; a line the window holds back draws nothing and takes none
-    for (const el of $$(Q_SOON)) {
-      if (el.dataset.laid !== undefined) continue;
-      if (room <= 0) return true;
-      el.dataset.laid = "";
-      if (!el.hidden) room -= el.classList.contains("qcard") ? 3 : 1;
-    }
-    unmark();
-    return false;
-  };
-  // all that is left, at once, before anything reads a card's place, moves a card, scrolls to one or keeps the page's
-  // offset: the topmost card or line in the window stays where it stands. Nothing on a page not `data-soon`
-  AO.qLayRest = () => {
-    if (!soon()) return;
-    const edge = AO.qbarEdge($("#qbar"));
-    const top = $$(Q_SOON).find((el) => { const b = el.getBoundingClientRect(); return b.height > 0 && b.bottom > edge && b.top < window.innerHeight; });
-    const was = top && top.getBoundingClientRect().top;
-    unmark();
+  // Run `lay` with the topmost card or line in the window held where it stands, whether or not the browser anchors its
+  // scroll (`lay` changes heights above it). At the page's top nothing lies above, so nothing is measured. A scroll
+  // lands on a whole pixel, so the place asked for is kept from step to step: else the fractions add up
+  let heldAt = null;  // {el, at}
+  const holdingTop = (lay) => {
+    const edge = window.scrollY > 0 ? AO.qbarEdge($("#qbar")) : 0;
+    const top = window.scrollY > 0 && $$(Q_SOON).find((el) => { const b = el.getBoundingClientRect(); return b.height > 0 && b.bottom > edge && b.top < window.innerHeight; });
+    let was = top && top.getBoundingClientRect().top;
+    if (heldAt && heldAt.el === top && Math.abs(heldAt.at - was) <= 1) was = heldAt.at;
+    heldAt = top ? { el: top, at: was } : null;
+    lay();
     if (!top) return;
     const by = top.getBoundingClientRect().top - was;
     if (by) window.scrollBy({ top: by, behavior: "instant" });
+  };
+  AO.qLayStep = () => {
+    if (!soon()) return false;
+    let left = false;
+    holdingTop(() => {
+      let room = 12;  // a card takes three, a line one; a line the window holds back draws nothing and takes none
+      for (const el of $$(Q_SOON)) {
+        if (el.dataset.laid !== undefined) continue;
+        if (room <= 0) { left = true; return; }
+        el.dataset.laid = "";
+        if (!el.hidden) room -= el.classList.contains("qcard") ? 3 : 1;
+      }
+      unmark();
+    });
+    return left;
+  };
+  // all that is left, at once, before anything reads a card's place, moves a card, scrolls to one or keeps the page's
+  // offset. Nothing on a page not `data-soon`
+  AO.qLayRest = () => {
+    if (soon()) holdingTop(unmark);
   };
 
   AO.queue = function () {
