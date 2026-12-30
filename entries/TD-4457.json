@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4457",
+ "holder": null,
  "branch": "build-td-4457",
  "pr": 7348,
  "entered_at": "2026-12-30T04:30:36Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "5bfca579630467d650fd060d5ee7d9b64230f5d2",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "5bfca579630467d650fd060d5ee7d9b64230f5d2",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T04:30:36Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 5bfca579630467d650fd060d5ee7d9b64230f5d2, by refs; I ran no tests (the head's precheck is green). Every write of a home's own file was followed: Start and Take over return before the write while the take-over is not handled, the preview refuses alike, and a claim already stood alone. Delete and \"Do the shared work here\" cannot reach their write of it, since a taken file lists no team. The step handles the mark before the standing-aside and ten-minute branches, so the refusal ends once a step reads the file. The schedule keeps its reset as branch. By reading, each new test case fails without its check. TD-4650's account of the remaining gap matches the code. Findings, all minor; the first two are the earlier review's, still true at this head: 1. minor: docs/design/4.4c-several-homes.md \"Start is refused, and drawn disabled with these words, in five cases\" does not mention this new refusal, which is given at the press and not drawn disabled. 2. minor: docs/design/4.5a-controls.md:431 (starts note) and the docstrings of team_starts (src/shiftlead/ui/uiconf.py) and _schedule_fired (src/sessionorc/agent_tick.py) still explain the branch hold only as the homes' branch not read or written; it now also means a take-over not yet handled. 3. minor: UNTOLD_WORDS (src/shiftlead/homes.py:114) says \"press again in a minute\", but where this home's settings cannot be read the step leaves the take-over unhandled until they can be (_step, set_up None), so a press then is refused with words that name neither the cause nor the cure. Refusing is right; only the words fall short.",
+   "by": "ao-shiftlead-protected-read-td-4457",
+   "to": "merge",
+   "head": "5bfca579630467d650fd060d5ee7d9b64230f5d2",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4457",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T04:31:40Z",
+    "ended": "2026-12-30T04:32:39Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 72635,
+      "cache_write": 45203,
+      "input": 4,
+      "output": 1152,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3992
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T04:32:39Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5bfca579630467d650fd060d5ee7d9b64230f5d2",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
