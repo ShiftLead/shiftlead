@@ -2,18 +2,18 @@
  "id": "TD-4629",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4629",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4629",
  "pr": 7360,
- "entered_at": "2026-12-30T09:04:56Z",
+ "entered_at": "2026-12-30T09:12:57Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "559b83e60373d241ed7cdae98c8c6066a3244d99",
+   "head": "c407f7f8b4fbc8a7196eccd44d9b6fd09e056999",
    "stage": "review",
    "outcome": "ship"
   },
@@ -208,6 +208,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T09:04:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c407f7f8b. Every Done-when line holds. On this repo's own ledger (736 open entries, history on) the real child's reading and archive equal the in-process ones, for 0.044 s of the home's processor time against 10.2 s; stamp takes 0.061 s, its git call included. Ran the new tests and those of the callers (ledger, board, repo facts, seams, settle, work orders, Queue reader): 364 pass. One finding, minor: src/sessionorc/agent_tick.py, the docstring of _read_repos lists every key of side (archived, branches, moved, stamp) and leaves out the new one, ledgers, the pass's reader, which the call closes.",
+   "by": "ao-shiftlead-review-td-4629",
+   "to": "protected-read",
+   "head": "c407f7f8b4fbc8a7196eccd44d9b6fd09e056999",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4629",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T09:05:33Z",
+    "ended": "2026-12-30T09:12:57Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 570910,
+      "cache_write": 119289,
+      "input": 14,
+      "output": 6829,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2051
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 7802,
+      "cache_read": 891280,
+      "cache_write": 125225,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3362
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T09:12:57Z"
   }
  ],
  "intent": null,
