@@ -2,9 +2,9 @@
 
 Each home keeps one file on the repo's `shiftlead/state` branch, `homes/<id>.json`, and writes no other home's (but for
 *Take over*). The rule is one line: a team belongs to one home, and what a team holds is its home's alone. This module
-holds the file's reading, the pure questions asked of the reading (whose a team is, whether the home is held back),
-the homes' step and the person's acts over the files. It never changes the host agent's records itself: the step's
-caller applies what it returns (`StepResult`).
+holds the homes' step, the person's acts over the files and the shared work; `homes_files` has the files' reading and
+writing, and `homes_claims` what live sessions hold and a new claim's push. It never changes the host agent's records
+itself: the step's caller applies what it returns (`StepResult`).
 """
 
 from __future__ import annotations
@@ -28,40 +28,59 @@ from sessionorc import gatesweep, gitinfo, yamltext
 from sessionorc import ledgerboard as lb
 from sessionorc import promote as promote_mod
 from sessionorc.instants import instant
-from shiftlead import flow3, stage_job
-from shiftlead.stage_audit import lease_ref
+from shiftlead import flow3, homes_claims, stage_job
+from shiftlead.homes_files import (
+    MINE,
+    NOBODY,
+    OTHER,
+    UNLISTED_WORDS,
+    WAIT_WORDS,
+    Branch,
+    Holds,
+    Me,
+    aside_words,
+    bare,
+    confirm_writing,
+    elsewhere,
+    file_path,
+    foreign_mark,
+    held_back,
+    held_words,
+    higher_format,
+    home_file,
+    iso,
+    others,
+    read,
+    taken_key,
+    taken_words,
+    untold_take_over,
+    whose,
+    write_file,
+)
+
+# asked of `homes` by the passes, the pages and the host agent, though nothing here calls them
+from shiftlead.homes_files import Whose as Whose
+from shiftlead.homes_files import kept_held as kept_held
+from shiftlead.homes_files import not_mine as not_mine
 from shiftlead.stage_fetch import pushed_branches
-from shiftlead.stage_job_start import lane_of
 from shiftlead.stagerecord import HOME, StageStore, StateError, StateMoved, StateRefused, stage_words
 from shiftlead.statebranch import (
-    DIR,
     SHARED,
-    Elsewhere,
     canon_ref,
     does_shared,
     listed,
     name_of,
-    others_listed,
     same_ref,
     shared_taker,
     teams_of,
 )
-from shiftlead.statebranch import elsewhere as _elsewhere
 
 log = logging.getLogger(__name__)
 
-FORMAT = 1
 WAIT = timedelta(minutes=10)  # at a foreign mark (§4.4c *Two machines with one id*)
 HOURLY = timedelta(hours=1)
 ID_WORD = "shiftlead-home"
 UNLISTED = "unlisted"
-UNLISTED_WORDS = "a home that has not said it is there"
-
-WAIT_WORDS = "checking whether another machine runs as this home: press again in ten minutes"
-
-
-def held_words(name: str, repo: str) -> str:
-    return f"{name} runs a newer ShiftLead on {repo}: promote this one"
 
 
 def listed_words(repo: str, team: str, name: str) -> str:
@@ -132,17 +151,6 @@ def copy_words(repo: str) -> str:
     return f"another machine runs as this home on {repo}: run `ao repo homes --new-id` on the copy"
 
 
-def aside_words(repo: str) -> str:
-    return (
-        f"Another machine runs as this home on {repo}, so this one has stopped its teams there. If one of them is a "
-        "copy of the other, run `ao repo homes --new-id` on the copy"
-    )
-
-
-def taken_words(repo: str, name: str) -> str:
-    return f"{repo}'s work was taken over by {name} while this one was away: its teams there are stopped"
-
-
 # -- the home's id (§4.4c *The homes' files*) --------------------------------------------------------------
 
 
@@ -185,95 +193,6 @@ def home_id(rec: dict[str, Any], home: Path | str) -> str:
     return str(rec["id"])
 
 
-@dataclass(frozen=True)
-class Me:
-    """This home: its id, its name (its host's in `hosts.yml`, else the machine's) and its account on the repo's code
-    host, None while unread."""
-
-    id: str
-    name: str
-    login: str | None = None
-
-
-# -- reading (pure but for `read`) -------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Branch:
-    """One reading of the branch: every home's file, `shared.json`, and whether the branch is there at all."""
-
-    files: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
-    shared: Mapping[str, Any] | None = None
-    present: bool = True
-
-
-def read(store: StageStore) -> Branch:
-    """Every home's file and `shared.json`, of one tip. A file that is not a JSON object is left out."""
-    with store.reading():
-        tip = store.tip()
-        if tip is None:
-            return Branch(present=False)
-        files: dict[str, Mapping[str, Any]] = {}
-        for path in store._list(tip, DIR):
-            if not path.endswith(".json") or path.count("/") != 1:
-                continue
-            try:
-                got = store._json(tip, path)
-            except ValueError:
-                log.warning("the home file %s of %s is not JSON", path, store.root)
-                continue
-            if isinstance(got, Mapping):
-                files[Path(path).stem] = got
-        try:
-            shared = store._json(tip, SHARED)
-        except ValueError:
-            shared = None
-        return Branch(files, shared if isinstance(shared, Mapping) else None)
-
-
-def _iso(now: datetime) -> str:
-    return now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def others(branch: Branch, me: str, now: datetime) -> dict[str, Mapping[str, Any]]:
-    """The other listed homes' files, by id."""
-    return others_listed(branch.files, branch.shared, me, now)
-
-
-MINE, OTHER, NOBODY = "mine", "other", "nobody"
-
-
-@dataclass(frozen=True)
-class Whose:
-    kind: str
-    name: str = ""  # the home that lists it, where `other`
-
-
-def whose(team: str, me: str, branch: Branch, now: datetime) -> Whose:
-    """Whose a team is (§4.4c *A team belongs to one home*), asked before every read or write that goes by a team's
-    name: this home's, another's by name, or nobody's. A home alone reads every team as its own, as it did before."""
-    theirs = others(branch, me, now)
-    for hid, doc in sorted(theirs.items()):
-        if team in teams_of(doc):
-            return Whose(OTHER, name_of(hid, branch.files))
-    if team in teams_of(branch.files.get(me)):
-        return Whose(MINE)
-    if any(teams_of(d) for d in theirs.values()):
-        return Whose(NOBODY)
-    return Whose(MINE)
-
-
-def not_mine(me: str, branch: Branch | None, now: datetime | None = None) -> Callable[[str | None], bool]:
-    """Whether a record's team is another home's or nobody's, so this home's passes leave the record exactly as it is.
-    A record with no team (a job a Delete let go) is left to no other home."""
-    at = now or datetime.now(UTC)
-
-    def ask(team: str | None) -> bool:
-        return bool(team) and branch is not None and whose(str(team), me, branch, at).kind != MINE
-
-    return ask
-
-
 def record_elsewhere(me: str, branch: Branch | None, now: datetime | None = None) -> Callable[[str | None], bool]:
     """Whether rule 13 reads a record of `team` (None: a job with no team) as another home's (§4.4c *Stuck work another
     home has*, 1 and 4): another listed home's team's, and one of a team no home lists, or of none, on every home but
@@ -299,220 +218,6 @@ def listed_by_none(branch: Branch | None) -> Callable[[str | None], bool]:
         return bool(team) and branch is not None and bool(branch.files) and str(team) not in known
 
     return ask
-
-
-# -- what live sessions hold and no record says (§4.4c *A claim no team made*) -----------------------------
-
-CLAIM_PUSHES = 6  # a claim's push, and the five times it is made again where origin refuses it for its lease
-UNTOLD_MOVED = "the branch moved at every push"
-
-
-def elsewhere(me: str, branch: Branch | None, now: datetime | None = None) -> Elsewhere:
-    """What the other listed homes hold, from one reading of the branch; nothing where none was taken."""
-    if branch is None:
-        return Elsewhere()
-    return _elsewhere(branch.files, branch.shared, me, now or datetime.now(UTC))
-
-
-def live_holds(
-    live: Iterable[Mapping[str, Any]],
-    *,
-    repo: str,
-    records: Mapping[str, Mapping[str, Any]],
-    jobs: Mapping[str, Mapping[str, Any]],
-    audits: Mapping[tuple[str, str], Mapping[str, Any]],
-    default: str,
-    pushed: Collection[str] | None,
-    had: Collection[str] = (),
-) -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]]]:
-    """A home file's `claims` and `branches`, from the repo's live sessions (`{id, branch, claims: [{ref, at}]}`) and
-    this home's open records. Left out is what a record says already: the claim on what an open record is for, and a
-    branch an open record names together with its pull request. `pushed` are origin's branches; None, origin not read,
-    keeps a branch `had` listed and adds none."""
-    open_entries = {k: r for k, r in records.items() if not r.get("closed_at")}
-    open_jobs = [r for r in jobs.values() if not r.get("closed_at")]
-    said = [*open_entries, *(lane_of(r) for r in open_jobs), *(lease_ref(t, a) for t, a in audits)]
-    named = {str(r.get("branch")) for r in [*open_entries.values(), *open_jobs] if r.get("branch") and r.get("pr")}
-    claims: dict[str, dict[str, str]] = {}
-    branches: dict[str, dict[str, str]] = {}
-    for s in live:
-        for c in s.get("claims") or ():
-            ref, at = str(c["ref"]), str(c["at"])
-            if any(same_ref(ref, x, repo) for x in said):
-                continue
-            if ref not in claims or claims[ref]["at"] < at:
-                claims[ref] = {"by": str(s["id"]), "at": at}
-        b = s.get("branch")
-        if b and b != default and b not in named and b in (had if pushed is None else pushed):
-            branches.setdefault(str(b), {"by": str(s["id"])})
-    return claims, branches
-
-
-@dataclass(frozen=True)
-class Holder:
-    """Who on another home holds a reference: by a `record` or a `claim`, and the words a claim is refused with."""
-
-    kind: str
-    words: str
-
-
-def _clock(at: Any) -> str:
-    when = instant(at)
-    return when.astimezone().strftime("%H:%M") if when is not None else "an unknown time"
-
-
-CANNOT_ASK = "that home cannot be asked from here"
-
-
-def held_by(
-    ref: str,
-    *,
-    repo: str,
-    me: str,
-    branch: Branch,
-    records: Mapping[str, Mapping[str, Any]],
-    jobs: Mapping[str, Mapping[str, Any]],
-    now: datetime,
-) -> Holder | None:
-    """Whether another home's open record or claim holds `ref` (§4.4c *A claim no team made*), a record first."""
-    theirs = not_mine(me, branch, now)
-    rows = [(tid, r) for tid, r in records.items()] + [(lane_of(r), r) for r in jobs.values() if not r.get("closed_at")]
-    for what, r in rows:
-        if r.get("closed_at") or not theirs(r.get("team")):
-            continue
-        refs = [what, *([f"pr:{r['pr']}"] if r.get("pr") else [])]
-        if not any(same_ref(ref, x, repo) for x in refs):
-            continue
-        team = str(r.get("team"))
-        name = whose(team, me, branch, now).name or UNLISTED_WORDS
-        stage = f", in {stage_words(str(r['stage']))}" if r.get("stage") else ""
-        since = _clock(r.get("entered_at") or r.get("opened_at"))
-        return Holder("record", f"{ref} is with {team} on {name}{stage} since {since}; {CANNOT_ASK}")
-    if claim := elsewhere(me, branch, now).claim(ref, repo):
-        return Holder("claim", f"{ref} is claimed on {claim.name} since {_clock(claim.at)}; {CANNOT_ASK}")
-    return None
-
-
-@dataclass(frozen=True)
-class _Holds:
-    """This home's file's `claims` and `branches`, and the new claims another home holds, `(session, ref, words)`."""
-
-    claims: Mapping[str, Any]
-    branches: Mapping[str, Any]
-    lost: tuple[tuple[str, str, str], ...] = ()
-
-
-def _kept(doc: Mapping[str, Any] | None) -> _Holds:
-    """What the home's file lists now; nothing where it was taken."""
-    if not doc or doc.get("taken"):
-        return _Holds({}, {})
-    return _Holds(dict(doc.get("claims") or {}), dict(doc.get("branches") or {}))
-
-
-def _holds(
-    store: StageStore,
-    me: str,
-    branch: Branch,
-    doc: Mapping[str, Any] | None,
-    live: Collection[Mapping[str, Any]],
-    *,
-    repo: str,
-    default: str,
-    pushed: Collection[str] | None,
-    now: datetime,
-) -> _Holds:
-    """`live_holds` over this home's open records, but for a claim the file does not list yet which another home holds
-    by now: that one is `lost`, unless it was forced (§4.4c: *the step that next writes it reads the others first*)."""
-    had = _kept(doc)
-    if not any(s.get("claims") or (s.get("branch") and s.get("branch") != default) for s in live):
-        return _Holds({}, {})  # nothing to list: no record is read
-    records, jobs, audits = store.entries(), store.jobs(), store.audits()
-    theirs = not_mine(me, branch, now)
-    claims, branches = live_holds(
-        live,
-        repo=repo,
-        records={k: r for k, r in records.items() if not theirs(r.get("team"))},
-        jobs={k: r for k, r in jobs.items() if not theirs(r.get("team"))},
-        audits={k: r for k, r in audits.items() if not theirs(k[0])},
-        default=default,
-        pushed=pushed,
-        had=had.branches,
-    )
-    forced = {canon_ref(str(c["ref"])) for s in live for c in s.get("claims") or () if c.get("forced")}
-    lost = []
-    for ref, claim in list(claims.items()):
-        if canon_ref(ref) in forced or any(same_ref(ref, x, repo) for x in had.claims):
-            continue
-        holder = held_by(ref, repo=repo, me=me, branch=branch, records=records, jobs=jobs, now=now)
-        if holder is not None:
-            del claims[ref]
-            lost.append((claim["by"], ref, holder.words))
-    return _Holds(claims, branches, tuple(lost))
-
-
-def claim(
-    store: StageStore,
-    me: Me,
-    state: dict[str, Any],
-    save: Callable[[], None],
-    *,
-    repo: str,
-    ref: str,
-    live: Collection[Mapping[str, Any]],
-    force: bool = False,
-    now: datetime | None = None,
-) -> dict[str, Any]:
-    """A new claim where another home is listed (§4.4c *A claim no team made*): the others' records and claims read,
-    and the claim pushed in this home's file before the command answers. `{refused}` where one holds it; `{untold}`,
-    why, where the branch could not be read or written and the claim stands here alone; else `{}`, with `overridden`
-    where `force` passed another home's claim. A record is never passed."""
-    store.home = me.id
-    now = now or datetime.now(UTC)
-    if not store.has_origin():
-        return {}
-    for _attempt in range(CLAIM_PUSHES):
-        try:
-            store.ask()  # before the span, inside which origin is never asked
-            with store.locked():
-                branch = read(store)
-                if not branch.present:
-                    return {}
-                if words := held_back(state, branch, repo, me.id):
-                    return {"untold": words}
-                if not others(branch, me.id, now):
-                    return {}
-                holder = held_by(
-                    ref, repo=repo, me=me.id, branch=branch, records=store.entries(), jobs=store.jobs(), now=now
-                )
-                if holder is not None and (holder.kind == "record" or not force):
-                    return {"refused": holder.words}
-                doc = branch.files.get(me.id)
-                if taken := untold_take_over(doc, state):
-                    return {"untold": taken_words(repo, name_of(str(taken.get("by") or ""), branch.files))}
-                confirm_writing(doc, state)
-                holds = _holds(
-                    store, me.id, branch, doc, live,
-                    repo=repo, default=gitinfo.default_branch(store.root), pushed=None, now=now,
-                )  # fmt: skip
-                out = {"overridden": holder.words} if holder is not None else {}
-                if not any(same_ref(ref, x, repo) for x in holds.claims):
-                    return out  # its record says it already
-                base = _file(me, {}) if doc is None or doc.get("taken") else _bare(doc)
-                write_file(
-                    store,
-                    me.id,
-                    {**base, "claims": holds.claims},
-                    state,
-                    save,
-                    now,
-                    f"shiftlead: home {me.name} claims",
-                )
-                return out
-        except StateMoved:
-            continue
-        except StateError as e:
-            return {"untold": str(e)}
-    return {"untold": UNTOLD_MOVED}
 
 
 def begins_here(
@@ -572,56 +277,13 @@ def another_account(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) ->
     return bool(one and two) and str(one).casefold() != str(two).casefold()
 
 
-def foreign_mark(doc: Mapping[str, Any] | None, state: Mapping[str, Any]) -> bool:
-    """Whether the home's own file holds a mark neither the last it wrote nor the one it was about to write."""
-    if not doc or doc.get("taken"):
-        return False
-    mark = doc.get("mark")
-    return mark is not None and mark not in (state.get("mark"), state.get("writing"))
-
-
-def confirm_writing(doc: Mapping[str, Any] | None, state: dict[str, Any]) -> None:
-    """A push that landed though its answer was lost, found in the file: it is the last written, so a later push that
-    fails, with its own mark about to be written, leaves it no foreign one."""
-    if doc and (mark := doc.get("mark")) is not None and mark == state.get("writing"):
-        state["mark"] = mark
-
-
-def higher_format(branch: Branch) -> str | None:
-    """The name of a home whose file's `format` is higher than this build knows, or None."""
-    for hid, doc in sorted(branch.files.items()):
-        got = doc.get("format")
-        if isinstance(got, int) and got > FORMAT:
-            return name_of(hid, branch.files)
-    return None
-
-
-def kept_held(state: Mapping[str, Any], repo: str) -> str | None:
-    """`held_back` from what the `host` record alone holds, for when the branch is not read: the standing aside, or
-    the ten minutes' wait."""
-    if state.get("aside"):
-        return aside_words(repo)
-    return WAIT_WORDS if state.get("wait") else None
-
-
-def held_back(state: Mapping[str, Any], branch: Branch, repo: str, me: str) -> str | None:
-    """Why this home does nothing on the repo, or None: the ten minutes' wait, standing aside, or a higher `format`."""
-    if name := higher_format(branch):
-        return held_words(name, repo)
-    if state.get("aside"):
-        return aside_words(repo)
-    if state.get("wait") or foreign_mark(branch.files.get(me), state):
-        return WAIT_WORDS
-    return None
-
-
 # -- the shared work (§4.4c *Work that belongs to no team*) ------------------------------------------------
 
 YES, NO, CHECK = "yes", "no", "check"
 
 
 def shared_text(hid: str, now: datetime, by: str) -> str:
-    return json.dumps({"home": hid, "at": _iso(now), "by": by}, indent=1) + "\n"
+    return json.dumps({"home": hid, "at": iso(now), "by": by}, indent=1) + "\n"
 
 
 def shared_word(state: Mapping[str, Any], branch: Branch, repo: str, me: str) -> str:
@@ -727,7 +389,7 @@ def _start_wait(state: dict[str, Any], now: datetime, seen: Any = None) -> None:
     """Begin the ten minutes. `seen` is the foreign mark in the home's file then (for a home that stands aside, the
     other machine's last): it is what began the wait, so only another is a second one, though the file still holds it
     because this home's own write did not land."""
-    state["wait"] = {"since": _iso(now), **({"seen": seen} if seen else {})}
+    state["wait"] = {"since": iso(now), **({"seen": seen} if seen else {})}
     state.pop("waited", None)
 
 
@@ -745,7 +407,7 @@ def _marks(state: dict[str, Any], branch: Branch, me: str, now: datetime) -> str
     if foreign:
         if wait and not over:
             if not aside:
-                state["aside"] = {"since": _iso(now)}
+                state["aside"] = {"since": iso(now)}
                 state.pop("wait", None)
                 state.pop("waited", None)
                 return "stands"
@@ -780,11 +442,11 @@ def _team_entry(mark: Any, kept: Any, now: datetime, *, keep: bool = False) -> d
     """
     rec = mark if isinstance(mark, Mapping) else {}
     if isinstance(started := rec.get("started"), Mapping):
-        return {"started": str(started.get("since") or _iso(now))}
+        return {"started": str(started.get("since") or iso(now))}
     if isinstance(stopped := rec.get("stopped"), Mapping):
-        return {"stopped": str(stopped.get("at") or _iso(now))}
+        return {"stopped": str(stopped.get("at") or iso(now))}
     had = _entry(kept)
-    return had if had and (keep or "started" not in had) else {"stopped": _iso(now)}
+    return had if had and (keep or "started" not in had) else {"stopped": iso(now)}
 
 
 def _marked(mark: Any) -> str:
@@ -793,50 +455,6 @@ def _marked(mark: Any) -> str:
     if isinstance(mark.get("started"), Mapping):
         return "started"
     return "stopped" if isinstance(mark.get("stopped"), Mapping) else ""
-
-
-def _file(me: Me, teams: Mapping[str, Any], holds: _Holds | None = None) -> dict[str, Any]:
-    return {
-        "format": FORMAT,
-        "name": me.name,
-        "teams": dict(sorted(teams.items())),
-        **({"login": me.login} if me.login else {}),
-        "claims": dict(sorted(holds.claims.items())) if holds else {},
-        "branches": dict(sorted(holds.branches.items())) if holds else {},
-    }
-
-
-def _bare(doc: Mapping[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in doc.items() if k not in ("seen", "mark")}
-
-
-def _path(hid: str) -> str:
-    return f"{DIR}/{hid}.json"
-
-
-def write_file(
-    store: StageStore,
-    hid: str,
-    doc: Mapping[str, Any],
-    state: dict[str, Any],
-    save: Callable[[], None],
-    now: datetime,
-    message: str,
-    also: Mapping[str, str | None] | None = None,
-    again: bool = False,
-) -> None:
-    """The home's file written with a new mark, and `also`'s files in the same commit: the mark is kept on the `host`
-    record before the push, so a push whose answer is lost reads as no foreign mark. `again` is the hourly `seen`
-    alone, which may be made again (§4.4c *Two writers on one branch*)."""
-    mark = secrets.token_hex(8)
-    state["writing"] = mark
-    save()
-    text = json.dumps({**doc, "seen": _iso(now), "mark": mark}, indent=1) + "\n"
-    store.write({**(also or {}), _path(hid): text}, message, again=again)
-    state["mark"] = mark
-    state["wrote"] = _iso(now)
-    state.pop("refused", None)
-    save()
 
 
 def step(
@@ -901,8 +519,8 @@ def _step(
     """The homes' step of one repo: reads the home's file and every other's, settles the list and writes. `marks` is the
     `host` record's teams, `set_up` the teams this home's settings put on the repo (None: the settings cannot be read,
     so no team joins the list), `first` the step's first run since the host agent started, `live` the repo's live
-    sessions (`live_holds`), None where the caller reads none, so the file's claims and branches stand. A read that
-    fails raises `StateError`."""
+    sessions (`homes_claims.live_holds`), None where the caller reads none, so the file's claims and branches stand. A
+    read that fails raises `StateError`."""
     store.home = me.id
     now = now or datetime.now(UTC)
     out = StepResult()
@@ -922,7 +540,7 @@ def _step(
         out.branch = branch
         doc = branch.files.get(me.id)
         if doc and (taken := doc.get("taken")) and isinstance(taken, Mapping):
-            if set_up is None and state.get("told_taken") != _taken_key(taken):
+            if set_up is None and state.get("told_taken") != taken_key(taken):
                 # which teams to stop is in the settings: no act, and the file left as it is, until they can be read
                 out.held = taken_words(repo, name_of(str(taken.get("by") or ""), branch.files))
                 return out
@@ -957,9 +575,8 @@ def _step(
             if not state.get("waited"):
                 state["waited"] = True
                 try:
-                    write_file(
-                        store, me.id, _bare(doc or _file(me, {})), state, save, now, f"shiftlead: home {me.name} checks"
-                    )
+                    checked = bare(doc or home_file(me, {}))
+                    write_file(store, me.id, checked, state, save, now, f"shiftlead: home {me.name} checks")
                 except StateError:  # written again at the next pass; what the step decided stands
                     log.warning("the home file of %s was not written; tried again next pass", repo, exc_info=True)
                     state.pop("waited", None)
@@ -968,26 +585,15 @@ def _step(
         if before != (bool(state.get("wait")), bool(state.get("aside"))):
             save()  # the wait, or the standing aside, ended
         holds = (
-            _kept(doc)
+            homes_claims.listed_holds(doc)
             if live is None
-            else _holds(store, me.id, branch, doc, live, repo=repo, default=default, pushed=pushed, now=now)
+            else homes_claims.holds_now(
+                store, me.id, branch, doc, live, repo=repo, default=default, pushed=pushed, now=now
+            )
         )
         out.lost = holds.lost
         _settle(out, store, me, state, save, branch, doc, repo, marks, set_up, now, first, holds)
     return out
-
-
-def untold_take_over(doc: Mapping[str, Any] | None, state: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    """The home's file's `taken` where the step has not handled it, else None. A write of the file now would take it
-    off before the step has ended the sessions it must (§4.4c *A home that is gone*)."""
-    taken = (doc or {}).get("taken")
-    if isinstance(taken, Mapping) and state.get("told_taken") != _taken_key(taken):
-        return taken
-    return None
-
-
-def _taken_key(taken: Mapping[str, Any]) -> str:
-    return f"{taken.get('by')}@{taken.get('at')}"
 
 
 def _taken(
@@ -1002,7 +608,7 @@ def _taken(
 ) -> Mapping[str, Any]:
     """The home finds its own file taken: it stops the teams it is set up with, ends their sessions and tells its
     person once. The file returned is read as holding no team, so its next write takes `taken` off."""
-    key = _taken_key(taken)
+    key = taken_key(taken)
     if state.get("told_taken") != key:
         teams = sorted(set(set_up or ()))
         out.stop = [t for t in teams if _marked((marks or {}).get(t)) == "started"]
@@ -1029,7 +635,7 @@ def _settle(
     set_up: Collection[str] | None,
     now: datetime,
     first: bool,
-    holds: _Holds,
+    holds: Holds,
 ) -> None:
     marks = marks or {}
     was_taken = bool(doc and doc.get("taken"))
@@ -1056,17 +662,17 @@ def _settle(
     out.teams = tuple(sorted(mine))
     taking = shared_taker(branch.files, branch.shared, me.id, mine, now)
     named = bool(taking) or (branch.shared or {}).get("home") == me.id
-    wanted = _file(me, mine, holds) if mine or holds.claims or holds.branches or named else None
+    wanted = home_file(me, mine, holds) if mine or holds.claims or holds.branches or named else None
     wrote = instant(state.get("wrote"))
     refused = instant(state.get("refused"))
     if refused is not None and now - refused < HOURLY:
         return
-    changed = was_taken or (wanted is not None and (doc is None or _bare(doc) != wanted))
+    changed = was_taken or (wanted is not None and (doc is None or bare(doc) != wanted))
     due = first or wrote is None or now - wrote >= HOURLY
     try:
         if wanted is None:
             if doc is not None:
-                store.write({_path(me.id): None}, f"shiftlead: home {me.name} has nothing to list")
+                store.write({file_path(me.id): None}, f"shiftlead: home {me.name} has nothing to list")
                 state.pop("mark", None)
                 state.pop("writing", None)
                 save()
@@ -1081,7 +687,7 @@ def _settle(
     except StateMoved:
         log.info("the home file of %s moved under its step; chosen again next pass", repo)
     except StateRefused:  # no right to push: tried again an hour later, and holds nothing else back
-        state["refused"] = _iso(now)
+        state["refused"] = iso(now)
         save()
     except StateError:  # origin away between the read and the push: what the step decided stands (§4.4c)
         log.warning("the home file of %s was not written; tried again next pass", repo, exc_info=True)
@@ -1280,7 +886,7 @@ def start(
                 doc = branch.files.get(me.id)
                 mine = {} if doc is None or doc.get("taken") else teams_of(doc)
                 new = team not in mine
-                mine[team] = {"started": _iso(now)}
+                mine[team] = {"started": iso(now)}
                 also: dict[str, str | None] = {}
                 copy = f"flows/{store._named('team', team)}.yml"
                 # a copy left under the name by a team no home lists; a team marked here ran it, so keeps it
@@ -1289,9 +895,8 @@ def start(
                     also[copy] = None
                 if branch.shared is None:  # the first home to list a team does the shared work, in this commit
                     also[SHARED] = shared_text(me.id, now, "start")
-                write_file(
-                    store, me.id, _file(me, mine, _kept(doc)), state, save, now, f"shiftlead: {team} listed", also
-                )
+                listing = home_file(me, mine, homes_claims.listed_holds(doc))
+                write_file(store, me.id, listing, state, save, now, f"shiftlead: {team} listed", also)
                 return None
         except StateMoved:
             if attempt == 3:
@@ -1338,10 +943,10 @@ def delete_team(
             del mine[team]
             if mine or doc.get("claims") or doc.get("branches") or (branch.shared or {}).get("home") == me.id:
                 write_file(
-                    store, me.id, {**_bare(doc), "teams": mine}, state, save, now, f"shiftlead: {team} deleted", changes
+                    store, me.id, {**bare(doc), "teams": mine}, state, save, now, f"shiftlead: {team} deleted", changes
                 )
                 return
-            changes[_path(me.id)] = None
+            changes[file_path(me.id)] = None
             state.pop("mark", None)
             state.pop("writing", None)
         if changes:
@@ -1464,7 +1069,7 @@ def take_over(
                     "outcome": "ended",
                     "by": HOME,
                     "reason": f"taken over from {plan.who}",
-                    "at": _iso(now),
+                    "at": iso(now),
                 }
                 new["history"] = [*(record.get("history") or []), row]
                 changes[path(key)] = json.dumps(new, indent=1) + "\n"
@@ -1472,17 +1077,18 @@ def take_over(
         doc = branch.files.get(me.id)
         mine = {} if doc is None or doc.get("taken") else teams_of(doc)
         for team in plan.gained:
-            mine.setdefault(team, {"stopped": _iso(now)})
+            mine.setdefault(team, {"stopped": iso(now)})
         shared = False
         if plan.source is not None:
             if branch.shared and branch.shared.get("home") == plan.source:
                 _note_move(store, me.id, branch, now)
                 changes[SHARED] = shared_text(me.id, now, "take-over")
                 shared = True
-            gone = {"name": branch.files[plan.source].get("name"), "taken": {"by": me.id, "at": _iso(now)}}
-            changes[_path(plan.source)] = json.dumps(gone, indent=1) + "\n"
+            gone = {"name": branch.files[plan.source].get("name"), "taken": {"by": me.id, "at": iso(now)}}
+            changes[file_path(plan.source)] = json.dumps(gone, indent=1) + "\n"
+        listing = home_file(me, mine, homes_claims.listed_holds(doc))
         write_file(
-            store, me.id, _file(me, mine, _kept(doc)), state, save, now, f"shiftlead: taken over from {plan.who}",
+            store, me.id, listing, state, save, now, f"shiftlead: taken over from {plan.who}",
             changes,
         )  # fmt: skip
         return {
@@ -1617,7 +1223,7 @@ def shared_here(
         _note_move(store, me.id, branch, now)
         doc = branch.files[me.id]
         write_file(
-            store, me.id, _bare(doc), state, save, now, f"shiftlead: {me.name} does the shared work",
+            store, me.id, bare(doc), state, save, now, f"shiftlead: {me.name} does the shared work",
             {SHARED: shared_text(me.id, now, "press")},
         )  # fmt: skip
         return {"change": f"this home does the shared work of {repo} now"}
@@ -1875,7 +1481,7 @@ def call(
     if op == "start":
         return start(store, mine, state, save, **kw)
     if op == "claim":
-        return claim(store, mine, state, save, **kw)
+        return homes_claims.claim(store, mine, state, save, **kw)
     if op == "delete":
         return delete_team(store, mine, state, save, **kw)
     if op == "take_over":

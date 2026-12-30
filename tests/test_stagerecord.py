@@ -453,6 +453,8 @@ def test_only_the_stage_end_call_and_a_flows_save_read_the_store_so_far():
     assert users == [
         "flow_save.py",
         "homes.py",
+        "homes_claims.py",
+        "homes_files.py",
         "job_prs.py",
         "stage_audit_end.py",
         "stage_audit_measure.py",

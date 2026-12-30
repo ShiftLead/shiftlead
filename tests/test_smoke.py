@@ -540,6 +540,11 @@ class _Page:
             raise self.error("net::ERR_CONNECTION_REFUSED at http://ui/\n=== logs ===")
         self.loads += 1
 
+    def wait_for_function(self, script, timeout):
+        assert script == sm.WHOLE and timeout == 500
+        if self.behave.get(self.route) == "skipping":  # the Queue's mark never goes
+            raise self.timeout("Timeout 500ms exceeded.")
+
     def set_viewport_size(self, size):
         self.at = size["width"]
 
@@ -633,6 +638,16 @@ def test_browse_reads_the_documents_width_at_six_windows_with_no_load_of_its_own
     assert rows[0]["dom"] == [300, 120]  # two loads, as ever
     assert sm.browse("http://ui", bound=0.5, pause=0, once=True) == 0
     assert "widths" not in capsys.readouterr().out
+
+
+def test_browse_reads_no_width_of_a_page_that_is_never_laid_out_whole(monkeypatch, capsys):
+    """TD-4495: a card still skipped clips what sticks out of it, so such a reading would pass; it is told instead."""
+    _playwright(monkeypatch, {"/queue": "skipping"})
+    assert sm.browse("http://ui", bound=0.5, pause=0) == 0
+    rows = [json.loads(ln) for ln in capsys.readouterr().out.strip().splitlines()]
+    (row,) = [r for r in rows if "widths" in r and r["route"] == "/queue"]
+    assert row["widths"] is None
+    assert sm.too_wide(row) == f"{row['page']} /queue widths not read: the page was not laid out whole"
 
 
 def test_a_page_wider_than_its_window_is_told_with_each_width_and_fails_nothing(tmp_path, stub, capsys):
