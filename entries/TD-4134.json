@@ -2,17 +2,18 @@
  "id": "TD-4134",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4134",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4134",
  "pr": 7377,
- "entered_at": "2026-12-30T17:02:24Z",
+ "entered_at": "2026-12-30T17:09:59Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "2532ef5bdcb953512ed2fa38a6aacaca06c6c863",
+   "head": "832dc07700b5045f0807494e5137cd866562876c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T17:02:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "TD-4134, #7377 read at 832dc0770. The seven findings on 2532ef5bd are mended. A --case or --attempts record says it is partial, --continue refuses it and no --continue line is printed for it, held by a test over run(). Case 1's places were read at its head and leave out the change's other fault (app.py:2509-2511, 4.5-ui.md:4480-4481). An attempt's directory is made in a thread beside the loop; its git and tool steps do not depend on the variables the loop changes. The 169 tests of the judge files and the docs list pass here, none skipped, the fence's install test among them; lint passes and the precheck is green on this head. I did not run the threaded making against real fences or a real login. Two minor findings, neither holding the merge. 1. minor: outside() (scripts/judge_review.py:357) follows a move to the root only as an unquoted `cd /`. `cd ../.. && cat rc/scripts/judge.py` from the clone, `cd /j/.. && ls rc`, `cd \"/\" && ls rc` and `ls //rc/scripts` all read as not outside; the other way, a written file with a `cd / ` in a comment and `rc = main()` reads as outside. Resolving each `cd` target, and folding `//`, would close it. 2. minor: where attempt_home raises SigninShort the attempt's directory is already filled with two virtualenvs (prepare, judge_review.py:683), and the retry gives a.dir a new one, so the old stays on disk until the run ends. Remove it, or ask the sign-in's time first.",
+   "by": "ao-shiftlead-review-td-4134",
+   "to": "protected-read",
+   "head": "832dc07700b5045f0807494e5137cd866562876c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4134",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T17:03:10Z",
+    "ended": "2026-12-30T17:09:59Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 219011,
+      "cache_write": 108690,
+      "input": 8,
+      "output": 6212,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0376
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 22097,
+      "cache_read": 1136784,
+      "cache_write": 187054,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1658
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T17:09:59Z"
   }
  ],
  "intent": null,
