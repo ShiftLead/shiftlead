@@ -3,13 +3,13 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
+ "holder": "ao-shiftlead-build-td-3414",
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-30T22:07:27Z",
  "counts": {},
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -67,9 +67,21 @@
  "intent": null,
  "closed_at": null,
  "spent_before": {
-  "ao-shiftlead-build-td-3414": {}
+  "ao-shiftlead-build-td-3414": {
+   "claude-sonnet-5-6": {
+    "input": 16,
+    "output": 3720,
+    "cache_read": 540207,
+    "cache_write": 65958,
+    "turns": 8,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 0.3551
+    }
+   }
+  }
  },
- "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
+ "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "check_waits": null,
  "merging": null,
  "gate_after_merge": false
