@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4461",
+ "holder": null,
  "branch": "build-td-4461",
  "pr": 7358,
  "entered_at": "2026-12-30T06:23:56Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "b7807cc4182b5fd0405cd4c83010b5f5b492d217",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b7807cc4182b5fd0405cd4c83010b5f5b492d217",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T06:23:56Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at b7807cc41. The move is faithful: compared by syntax tree with the merge base, every definition is the same but for the public names, a few local variables and docstring wording, the four fully renamed helpers included. No caller, test patch or design line still uses an old name, and the change under src/sessionorc is a docstring alone. The homes, claims and stage-record tests pass at this head (491) and, with the shared-work, promote, press and sync tests, on it merged with main (481); lint is clean. One finding, minor, the one the review stage raised and still open: the pull request conflicts with main in docs/ledger/TD-3890.md, where both sides add a Log line; take main's copy and run ledger.py note again. The code merges cleanly.",
+   "by": "ao-shiftlead-protected-read-td-4461",
+   "to": "merge",
+   "head": "b7807cc4182b5fd0405cd4c83010b5f5b492d217",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4461",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T06:24:24Z",
+    "ended": "2026-12-30T06:40:58Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 229555,
+      "cache_write": 80634,
+      "input": 8,
+      "output": 4637,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7838
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T06:40:58Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b7807cc4182b5fd0405cd4c83010b5f5b492d217",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
