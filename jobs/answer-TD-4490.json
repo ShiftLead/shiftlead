@@ -12,7 +12,7 @@
  "counts": {},
  "moves": 0,
  "offers": 0,
- "waits": "person",
+ "waits": null,
  "verdicts": {},
  "history": [
   {
@@ -25,7 +25,7 @@
    "at": "2026-12-30T21:16:34Z"
   }
  ],
- "closed_at": null,
+ "closed_at": "2026-12-30T21:17:51Z",
  "asked": {
   "id": "TD-4490",
   "person": "paul",
@@ -73,5 +73,6 @@
  },
  "person_reason": "Nothing is left to do: #7416, from your decisions session, merged on 2026-12-30 and closed TD-4490 as you answered, with what was tested and what would reopen it. This job opened no pull request. Please just close it.",
  "person_since": "2026-12-30T21:16:34Z",
- "stops": 1
+ "stops": 1,
+ "closed_holder": null
 }
