@@ -2,22 +2,29 @@
  "id": "TD-4495",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4495",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4495",
  "pr": 7325,
- "entered_at": "2026-12-30T00:38:22Z",
+ "entered_at": "2026-12-30T01:14:35Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "638963820e746a3102e6863b4a5af6a3ded61609",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T00:38:22Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 638963820. The page change does what TD-4495 asks and its new test file passes (17 of 17). One thing must change: the repo's own width check now reads the Queue before it is whole. 1. BLOCKING (build-changing): scripts/page_widths.py is left stale. Its open() waits for `load` and `networkidle` (up to 3 s), never for `data-soon` to go. While the mark is on, a skipped card's overflow is clipped and its innerText is empty, and the script reads both. - With the idle steps held, on the seeded /queue at 390x844 with a 900 px box put in the last Up next card: the script's own read_page misses the overflow and gives 434 findings. On the same page laid out whole it reports \"wider than its window, by 531 px\" and 5 findings. - With nothing held, at a load of about 40 to 70 on 24 CPUs, the mark was still on at networkidle in 3 loads of 3. One run of the unmodified script gave a false finding: \"squeezed small.qplace, 0 px wide at 1440x900 light\". - At a load of about 25, main and this head both read \"nothing found\". So it depends on timing, and a miss reads as a pass in the check every page change must cite (design 4.5 Widths). Fix: in open(), wait until document.documentElement.dataset.soon is undefined before the shot and the readings, as the three changed tests do, with a test that holds it. If that wait runs out, say the page was not read whole; do not swallow it. 2. minor: AO.qLayStep relies on the browser's scroll anchoring (its comment says so). With overflow-anchor off, after a jump to Up next's 13th card, the steps moved what was on screen by up to 257 px at 1400 wide and 3642 px at 390 wide; with it on, 0. I found no confirmation that released Safari on iPhone has scroll anchoring, and could not test Safari. The design's \"once\" may not hold there. Holding the topmost card in the step, as qLayRest does, would not depend on it. 3. minor: docs/design/4.5-ui.md lost the blank line before \"**What holds it.** No test of the suite times a page\", so that paragraph now runs into the last bullet. 4. minor: the AO.qLayRest() in moveCard's catch can do nothing: the call at the top of moveCard has already taken data-soon off and nothing sets it again. So move_refused does not test that line. Drop it, or say it is only a guard. Not counted: test_back failed in 3 of 3 runs here and 1 of 2 on main, with the return left at offset 0, which TD-3890 records. test_landing failed 2 of 7 here and 0 of 6 on main; its last 4 runs a side, taken in turn, all passed, and TD-3890 records it failing on a pull request with no page code.",
+   "by": "ao-shiftlead-review-td-4495",
+   "to": "build",
+   "head": "638963820e746a3102e6863b4a5af6a3ded61609",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4495",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T00:39:05Z",
+    "ended": "2026-12-30T01:14:35Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2508704,
+      "cache_write": 154531,
+      "input": 44,
+      "output": 17877,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0957
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T01:14:35Z"
   }
  ],
  "intent": null,
