@@ -99,7 +99,7 @@ class HomesMixin:
         """One call on the homes' files of the repo at `root` (`shiftlead.homes.call`), in a thread, in its turn.
         `in_turn` gives the arguments read from this home's own state, once the turn is taken: a call that waited behind
         a **Delete** reads them as the Delete left them."""
-        me = await self._homes_me(root, login=op not in ("shared", "promoter"))
+        me = await self._homes_me(root, login=op not in ("shared", "promoter", "read", "done"))
         async with self._homes_lock(PurePath(root).name):
             if in_turn is not None:
                 kw.update(await in_turn())
@@ -174,9 +174,9 @@ class HomesMixin:
     @contextlib.asynccontextmanager
     async def _homes_claiming(self, s: Session, ref: str, force: bool) -> AsyncIterator[dict[str, Any]]:
         """A new claim's part of the homes' files (§4.4c *A claim no team made*), around the write of the claim on
-        the record: `{refused}`, `{untold}` or `{}` with `overridden` (`homes.claim`). The repo's turn is held until
-        the body ends, so no step writes the file between the push and the record. With no other home listed by the
-        last step's reading nothing is asked or pushed."""
+        the record: `{refused}`, `{untold}` or `{}` with `overridden` (`homes_claims.claim`). The repo's turn is held
+        until the body ends, so no step writes the file between the push and the record. With no other home listed by
+        the last step's reading nothing is asked or pushed."""
         name, _ = mail.claim_key(ref, self._claim_repo(s))  # type: ignore[attr-defined]
         root = next(
             (str(r) for r in hosts.local_host().repos() if self._homes_claim_repo(str(r)).casefold() == name), None
@@ -218,7 +218,18 @@ class HomesMixin:
             return None
         return sorted(teamstore.switched_by_repo(doc).get(repo) or ())
 
+    def _homes_prs(self, root: str) -> list[dict[str, Any]]:
+        """The open pull requests of the repo at `root` as its reading last had them; none while its read fails."""
+        prs = (getattr(self, "_repos", {}).get(root) or {}).get("prs") or {}
+        return [] if "error" in prs else copy.deepcopy(prs.get("open") or [])
+
     async def _homes_step(self, root: str) -> Any:
+        """`_homes_step_held`, one at a time for a checkout, so what is owed is carried out once."""
+        locks: dict[str, asyncio.Lock] = self.__dict__.setdefault("_homes_stepping", {})
+        async with locks.setdefault(root, asyncio.Lock()):
+            return await self._homes_step_held(root)
+
+    async def _homes_step_held(self, root: str) -> Any:
         """The homes' step of one registered checkout (§4.4c *The homes' files*), and what it leaves this home to do:
         the started marks it clears, the sessions it ends and what the person is told. Where the step fails, the last
         reading stands, and a home held back stays held: the result says so and does nothing else. With no reading to
@@ -232,12 +243,21 @@ class HomesMixin:
             nonlocal doc
             doc = await asyncio.to_thread(settings_mod.read)
             marks = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
-            return {"marks": marks, "set_up": self._homes_set_up(repo, doc), "live": self._homes_live(root)}
+            return {
+                "marks": marks,
+                "set_up": self._homes_set_up(repo, doc),
+                "live": self._homes_live(root),
+                "rows": self._homes_prs(root),
+                "entries": copy.deepcopy(((self._repos.get(root) or {}).get("ledger") or {}).get("entries") or []),
+            }
 
         try:
             got = await self._homes(root, "step", in_turn=own, repo=repo, first=first)
         except Exception:  # noqa: BLE001 — one repo's read failing is a log line and the next pass's retry
             log.warning("the homes' step of %s failed", root, exc_info=True)
+            if owed := copy.deepcopy(((self._homes_rec().get("repos") or {}).get(repo) or {}).get("owed")):
+                # kept by the step before it failed, or by an earlier one: done whatever this one read
+                await self._homes_carry(root, owed["stop"], owed["end"], list(owed["notes"].items()), owed)
             if words := self._homes_held_now(repo):
                 self.__dict__.setdefault("_homes_held", {})[repo] = words
                 return home_call(HOMES).StepResult(held=words)
@@ -263,30 +283,58 @@ class HomesMixin:
         refused.update(got.refused)
         if got.branch is not None:
             self._homes_due_again(repo, got.branch)
-            await self._homes_stamp(root, got.branch)
-        await self._homes_stop(repo, got.stop)
-        await self._homes_end(repo, got.end)
+            await self._homes_stamp(root, got)
+        await self._homes_carry(root, got.stop, got.end, got.notes, got.owed)
         await self._homes_lost(self._homes_claim_repo(root), got.lost)
-        for fold, text in got.notes:
-            try:
-                self._system_note(PERSON, text, fold=fold)  # type: ignore[attr-defined]
-            except Exception:  # noqa: BLE001 — a note that cannot be written is a log line, never the step
-                log.exception("the homes' step of %s could not tell the person", repo)
         return got
 
-    async def _homes_stamp(self, root: str, branch: Any) -> None:
+    async def _homes_carry(
+        self, root: str, stop: list[str], end: list[str], notes: list[tuple[str, str]], owed: Mapping[str, Any]
+    ) -> None:
+        """The teams stopped, their sessions ended and the person told; then what of the `owed` record is done is
+        taken off it, so a close that is refused or a note that fails is tried again at the next step."""
+        repo = PurePath(root).name
+        marks = self._host_rec.get("teams") or {}  # type: ignore[attr-defined]
+        await self._homes_stop(repo, home_call(HOMES).owed_stops(marks, stop, owed))
+        unended = await self._homes_end(repo, end, owed)
+        told: list[str] = []
+        for fold, text in notes:
+            try:
+                self._system_note(PERSON, text, fold=fold)  # type: ignore[attr-defined]
+                told.append(fold)
+            except Exception:  # noqa: BLE001 — a note that cannot be written is a log line, never the step
+                log.exception("the homes' step of %s could not tell the person", repo)
+        if owed:
+            ended = [t for t in end if t not in unended]
+            try:
+                await self._homes(root, "done", at=owed["at"], ended=ended, told=told)
+            except Exception:  # noqa: BLE001 — kept: the next step does it again, which closes nothing twice
+                log.warning("%s: what was done of a take-over could not be recorded", repo, exc_info=True)
+
+    async def _homes_stamp(self, root: str, step: Any) -> None:
         """What the pages read of the homes on the repo's reading (`homes`): `services`, where another home is listed,
         and `elsewhere_prs`, the stranger's pull requests another home asks about, each with that home's name (rule 13's
         reading, TD-3958)."""
         repos = getattr(self, "_repos", None)
         if repos is None or root not in repos:
             return
-        repo = PurePath(root).name
+        repo, branch = PurePath(root).name, step.branch
+        marks: dict[str, Any] = self.__dict__.setdefault("_homes_marks", {})
+        if not step.unread and marks.get(repo) != step.marks:
+            marks[repo] = step.marks
+            await self._retake(root)  # type: ignore[attr-defined]
         services = home_call(HOMES).services(branch, self._homes_id())
         waits = self.__dict__.get("_pr_waits", {}).get(repo) or {}
         elsewhere = {n: str(w.get("on") or "") for n, w in waits.items() if w.get("stranger")}
         got = {**({"services": services} if services is not None else {}), "elsewhere_prs": elsewhere}
         had = repos[root].get("homes")
+        if step.unread:  # nothing was read: the last band stands, as the last marks do
+            if had and "band" in had:
+                got["band"] = had["band"]
+        elif (view := step.view) is not None and view.get("band"):
+            rows = [{k: v for k, v in h.items() if k != "ago"} for h in view["homes"]]  # an age is the page's to say
+            stuck = repos[root].get("host_log_stuck")
+            got["band"] = {**view, "homes": rows, **({"stuck": stuck} if stuck else {})}
         if got == (had or {"elsewhere_prs": {}}):
             return
         repos[root] = {**repos[root], "homes": got}
@@ -322,13 +370,18 @@ class HomesMixin:
             self.host_store.save(self._host_rec)  # type: ignore[attr-defined]
             await self._push_changes()  # type: ignore[attr-defined]
 
-    async def _homes_end(self, repo: str, teams: list[str]) -> None:
+    async def _homes_end(self, repo: str, teams: list[str], owed: Mapping[str, Any]) -> set[str]:
         """The stage, job and audit sessions of `teams` on `repo` closed, on this home and on its nodes; a worktree with
-        unpushed work is kept, as at any close."""
+        unpushed work is kept, as at any close. One started since `owed` was kept has this home's work, and is left.
+        Returns the teams with a session that was not closed."""
+        unended: set[str] = set()
         if not teams:
-            return
+            return unended
+        made_since = home_call(HOMES).made_since
         for address, s in sorted(self._graph().items()):  # type: ignore[attr-defined]
             if s.team not in teams or not s.stage or s.state in work_mod.DEAD or PurePath(str(s.repo)).name != repo:
+                continue
+            if made_since(s.created, owed):
                 continue
             rid, host = naming.split_address(str(address))
             try:
@@ -338,6 +391,8 @@ class HomesMixin:
                     await self.rpc_close(rid)  # type: ignore[attr-defined]
             except RpcError:
                 log.warning("%s: the session %s of a team stopped here was not closed", repo, address, exc_info=True)
+                unended.add(s.team)
+        return unended
 
     async def _does_shared_work(self, root: str) -> bool | None:
         """Whether this home begins a duty of `root`'s shared work (§4.4c *Work that belongs to no team*), asked once
@@ -436,6 +491,19 @@ class HomesMixin:
         """`(branch, home id)` as the last homes' step read them for `repo`; `(None, "")` before one has."""
         return self.__dict__.get("_homes_read", {}).get(repo) or (None, "")
 
+    async def _homes_look(self, root: str) -> bool:
+        """The other homes' reading of `root` taken anew from a tip asked of origin now, and kept where the last step's
+        is: what a merge asks before it is made (§4.4c *A claim no team made*). False where it could not be read, and
+        the reading kept is left."""
+        repo = PurePath(root).name
+        try:
+            got = await self._homes(root, "read", repo=repo, ask=True)
+        except Exception:  # noqa: BLE001 — a branch not read is no leave to merge; said and tried again
+            log.warning("what the other machines hold on %s could not be read", root, exc_info=True)
+            return False
+        self.__dict__.setdefault("_homes_read", {})[repo] = (got["branch"], self._homes_id())
+        return True
+
     async def _homes_start(self, team: str, repo: str, *, person: bool = False) -> None:
         """A Start's part of the homes' files (§4.4c *A team belongs to one home*), before the started mark is set:
         refused with the design's words, or the team listed. `person`: the person pressed it, so it ends a standing
@@ -461,7 +529,8 @@ class HomesMixin:
 
     async def _schedule_homes(self, team: str, repo: str) -> tuple[str, str] | None:
         """`_homes_start` for the schedule's start (§6 *Schedule*): None where the team may start, else `(how, words)`,
-        `how` what `_schedule_fired` is told: `wait-branch` while the branch is not read or written, `wait-check` while
+        `how` what `_schedule_fired` is told: `wait-branch` while the branch is not read or written, or a take-over of
+        this home's work is not yet handled, `wait-check` while
         the ten minutes' check of another machine runs on a home not standing aside, `left` for a refusal that waiting
         does not end."""
         try:
@@ -469,6 +538,8 @@ class HomesMixin:
         except _BranchFailed as e:
             return "wait-branch", str(e)
         except RpcError as e:
+            if str(e) == home_call(HOMES).UNTOLD_WORDS:  # the next step ends it (§4.4c *A home that is gone*)
+                return "wait-branch", str(e)
             kept = (self._homes_rec().get("repos") or {}).get(repo) or {}
             waits = str(e) == home_call(HOMES).WAIT_WORDS and not kept.get("aside")
             return ("wait-check" if waits else "left"), str(e)
@@ -533,38 +604,69 @@ class HomesMixin:
                     lock.release()
 
     async def rpc_repo_homes_act(
-        self, repo: str = "", take_over: str = "", new_id: bool = False, caller: Any = None
+        self,
+        repo: str = "",
+        take_over: str = "",
+        new_id: bool = False,
+        to: str = "",
+        shared_here: bool = False,
+        caller: Any = None,
     ) -> dict[str, Any]:
-        """`ao repo homes`' two acts, the person's own (§4.4c *A home that is gone*, *Two machines with one id*):
-        `take_over` (the other home's name, or `unlisted`) of `repo`, or `new_id`."""
+        """`ao repo homes`' acts, the person's own (§4.4c *A home that is gone*, *Two machines with one id*):
+        `take_over` (the other home's name, or `unlisted`) of `repo`, with `to` this home's team that takes what no
+        namesake does; `shared_here`, this home does `repo`'s shared work; or `new_id`."""
         agent_common.person_only(
-            caller, "take another home's work over or give this home a new id", "§4.4c *A home that is gone*",
+            caller, "take another home's work over, move its shared work or give this home a new id",
+            "§4.4c *A home that is gone*",
             self._graph(),  # type: ignore[attr-defined]
         )  # fmt: skip
         if new_id:
             hid = await self._homes_new_id()
             return {"change": f"this home is now {hid}"}
-        if not take_over:
-            raise RpcError("name the act: take_over, or new_id")
+        if not take_over and not shared_here:
+            raise RpcError("name the act: take_over, shared_here or new_id")
         root = self._homes_root(repo)
         if root is None:
             raise RpcError(f"{repo} is not a registered checkout here")
-        set_up = self._homes_set_up(repo, settings_mod.load()) or []
-        got = await self._homes(root, "take_over", name=take_over, repo=repo, set_up=set_up)
+        self._op_start("repo_homes_act", f"homes:{repo}")  # type: ignore[attr-defined] — its write leaves memory
+        if shared_here:
+            got = await self._homes(root, "shared_here", repo=repo)
+        else:
+            set_up = self._homes_set_up(repo, settings_mod.load()) or []
+            got = await self._homes(root, "take_over", name=take_over, repo=repo, set_up=set_up, to=to)
         if "refused" in got:
             raise RpcError(got["refused"])
+        await self._homes_step(root)  # the pages' reading, and what is now due on this home
         await self._push_changes()  # type: ignore[attr-defined]
+        if shared_here:
+            return got
+        to_said = f", with what no team of the same name takes to {got['to']}" if got["to"] else ""
+        entries = f"{got['entries']} {'entry' if got['entries'] == 1 else 'entries'}"
+        jobs = f"{got['jobs']} {'job' if got['jobs'] == 1 else 'jobs'}"
+        what = f"{entries} and {jobs} of {', '.join(got['teams']) or 'no team'}"
+        shared = "; this home does the shared work now" if got["shared"] else ""
         return {
             **got,
             "change": (
-                f"took {got['entries']} entries and {got['jobs']} jobs of {', '.join(got['teams'])} over from "
-                f"{got['from']}; start the teams when you want them to go on"
+                f"took {what} over from {got['from']}{to_said}{shared}; start the teams when you want them to go on"
             ),
         }
 
-    async def rpc_repo_homes(self, repo: str = "", caller: Any = None) -> dict[str, Any]:
-        """`ao repo homes [<repo>]` (§4.4c): who else works each repo. A read."""
+    async def rpc_repo_homes(
+        self, repo: str = "", take_over: str = "", to: str = "", caller: Any = None
+    ) -> dict[str, Any]:
+        """`ao repo homes [<repo>]` (§4.4c): who else works each repo. With `take_over`, what that act on `repo` would
+        move, in `preview`. A read."""
         doc = settings_mod.load()
+        if take_over:
+            root = self._homes_root(repo)
+            if root is None:
+                raise RpcError(f"{repo} is not a registered checkout here")
+            preview = await self._homes(
+                root, "take_over_preview", name=take_over, repo=repo, set_up=self._homes_set_up(repo, doc) or [], to=to,
+                rows=self._homes_prs(root),
+            )  # fmt: skip
+            return {"repos": [], "preview": preview}
         names = [repo] if repo else sorted({PurePath(str(r)).name for r in hosts.local_host().repos()})
         rows = []
         for name in names:

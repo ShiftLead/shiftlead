@@ -47,10 +47,13 @@ def test_the_builtin_as_this_repo_sets_it_is_the_copy_but_for_its_name():
         "docs-audit": ["touching", "fixes"],
         "tests-audit": ["touching", "coverage"],
         "code-audit": ["touching", "size"],
+        "friction-audit": ["name", "model", "every", "batch", "brief"],
+        "tools-audit": ["name", "model", "every", "batch", "brief"],
     }
     assert got.pop(flow3.REPO_SET) == sets
     # the copy takes no new audit, being removed (TD-3180)
-    got["audits"] = [a for a in got["audits"] if a["name"] not in ("Code audit", "Waste audit")]
+    added = ("Code audit", "Waste audit", "Friction audit", "Tools audit")
+    got["audits"] = [a for a in got["audits"] if a["name"] not in added]
     assert (got.pop("name"), copy.pop("name")) == (BUILTIN, FILE.parent.name)
     # the copy is not edited, being removed (TD-3180): the built-in alone sends a build back to Design (TD-3852)
     build = next(st for st in got["stages"] if st["name"] == "Build")

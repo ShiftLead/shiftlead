@@ -44,7 +44,9 @@ def _asks(c: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 def _words(r: Mapping[str, Any]) -> str:
     """The state word a row draws, "" where it says none the card reads (*with you in*, *held by*, *in review*, a red
-    PR's words, *stalled*, *limited*, *waiting for disk space*)."""
+    PR's words, *stalled*, *limited*, *waiting for disk space*), or another home's *at <stage> on <name>*."""
+    if on := str(r.get("elsewhere") or ""):
+        return on
     s = str(r.get("state") or "")
     own_words = ("stalled", "limited", DISK_WORD)
     return s if s.startswith(("with you in", "held by", "in review", "red PR")) or s in own_words else ""

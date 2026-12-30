@@ -64,3 +64,9 @@ $V/pip install --upgrade "$T[ui]" && XDG_RUNTIME_DIR=/run/user/$(id -u) $V/ao se
 
 The going back may install a commit older than TD-2420, whose `ao service install` cannot find the user's manager
 where the environment has no `XDG_RUNTIME_DIR`, as a shell pane or a `!` line may have none.
+
+## A second machine on one repo
+
+Before a second home's first **Start** on a repo, promote **both** machines past TD-3960's build (design §4.4c *An older
+build*). A home on a build before it lets no second home in, and one older than TD-3956 reads no homes' file at all, so
+it starts teams whatever the other has done.

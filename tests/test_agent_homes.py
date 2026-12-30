@@ -22,9 +22,10 @@ from sessionorc.agent_common import RpcError
 from sessionorc.agent_homes import LOGIN_EVERY, HomesMixin
 from sessionorc.agent_settings import SettingsMixin
 from sessionorc.agent_stage import StageMixin
+from sessionorc.agent_tick import TickMixin
 from sessionorc.store import HostStore
 from shiftlead import cli, homes
-from shiftlead.stagerecord import StateError
+from shiftlead.stagerecord import StageStore, StateError, new_record
 
 pytestmark = pytest.mark.unit
 
@@ -63,6 +64,19 @@ class _Home(HomesMixin):
     async def _push_changes(self):
         pass
 
+    async def _retake(self, _root):
+        pass
+
+    # what `TickMixin._mark_taken` reads beside the homes' marks: no stage pass, no claim
+    _first_shape_off = True
+    _claims_refused: dict[str, Any] = {}
+
+    def _switched_repos(self):
+        return set()
+
+    def _op_start(self, _kind, _target):
+        pass
+
 
 @pytest.fixture
 def host(two, tmp_path, monkeypatch):  # noqa: F811
@@ -87,8 +101,8 @@ def _started(h: _Home) -> None:
     h._host_rec.setdefault("teams", {})["ao"] = {"started": {"since": "2026-12-26T12:00:00Z", "by": "person"}}
 
 
-def _session(team="ao", stage="build", at="", state="idle"):
-    return SimpleNamespace(team=team, stage=stage, repo=at, state=state, git=None)
+def _session(team="ao", stage="build", at="", state="idle", created="2026-12-01T00:00:00Z"):
+    return SimpleNamespace(team=team, stage=stage, repo=at, state=state, git=None, created=created)
 
 
 def test_a_team_another_home_lists_is_stopped_its_sessions_closed_and_the_person_told_once(host):
@@ -107,11 +121,12 @@ def test_a_team_another_home_lists_is_stopped_its_sessions_closed_and_the_person
     got = asyncio.run(h._homes_step(root))
     assert got.stop == ["ao"] and h._host_rec["teams"]["ao"]["stopped"]["by"] == "taken"
     assert h.closed == [], "a listed name stops the mark; only a take-over or standing aside ends sessions"
-    asyncio.run(h._homes_end(name, ["ao"]))
+    assert asyncio.run(h._homes_end(name, ["ao"], {})) == set()
     assert h.closed == ["w1"], "a stage's session, closed as any close, so unpushed work is kept"
-    assert len(h.notes) == 1
+    listed = [f for f in h.notes if f.startswith("homes-listed")]
+    assert len(listed) == 1
     asyncio.run(h._homes_step(root))
-    assert len(h.notes) == 1
+    assert [f for f in h.notes if f.startswith("homes-listed")] == listed
 
 
 def test_the_step_runs_with_no_settings_and_with_no_team_on_the_repo(host, monkeypatch):
@@ -171,6 +186,17 @@ def test_the_schedules_start_waits_for_a_branch_it_could_not_write_and_for_the_c
     h._host_rec["homes"] = {"repos": {name: {"aside": {"since": "2026-12-26T12:00:00Z"}}}}
     assert asyncio.run(h._schedule_homes("ao", name)) == ("left", homes.WAIT_WORDS), "a person's to settle"
     monkeypatch.setattr(homes, "start", real)
+
+
+def test_the_schedules_start_waits_for_a_take_over_the_step_has_not_handled(host, monkeypatch):
+    _, make, root = host
+    h, name = make(), root.rsplit("/", 1)[-1]
+
+    def untold(*_args, **_kw):
+        return homes.UNTOLD_WORDS
+
+    monkeypatch.setattr(homes, "start", untold)
+    assert asyncio.run(h._schedule_homes("ao", name)) == ("wait-branch", homes.UNTOLD_WORDS)
 
 
 def test_the_schedules_start_writes_nothing_on_a_home_that_stands_aside(host):
@@ -532,3 +558,135 @@ def test_the_repos_homes_read_carries_what_this_homes_log_answered_and_could_not
     h._repos[root] = {"host_log_stuck": stuck}
     [row] = asyncio.run(h.rpc_repo_homes(root.rsplit("/", 1)[-1]))["repos"]
     assert row["stuck"] == stuck
+
+
+def test_another_homes_entry_reaches_the_pages_and_a_failed_read_keeps_it(host, monkeypatch):
+    """§4.4c *On the pages*: the step's marks are laid on the repo's ledger, and a read that fails is not a reading of
+    nothing held."""
+    a, make, root = host
+    a.start("ao")
+    a.store.put_entry(new_record("TD-190", "f", "build", team="ao"), "t")
+    h = make()
+    name = root.rsplit("/", 1)[-1]
+    h._repos[root] = {"ledger": {"entries": [{"id": "TD-190"}]}}
+
+    def drawn() -> tuple[Any, Any]:
+        reading = copy.deepcopy(h._repos[root])
+        TickMixin._mark_taken(h, root, reading)
+        got = reading["ledger"]["entries"][0].get("taken") or {}
+        return got.get("why"), (h._repos[root]["homes"].get("band") or {}).get("homes")
+
+    asyncio.run(h._homes_step(root))
+    why, band = drawn()
+    assert why == "at Build on alpha" and [x["name"] for x in band] == ["beta", "alpha"]
+    assert name in h._homes_marks
+
+    def fail(*_a, **_kw):
+        raise StateError("origin is away")
+
+    for broken in ("held_on", "view"):
+        with monkeypatch.context() as m:
+            m.setattr(homes, broken, fail)
+            asyncio.run(h._homes_step(root))
+        assert drawn() == (why, band), f"{broken} failed: the last reading stands"
+
+
+def test_the_shared_work_and_a_take_over_to_a_team_through_the_rpc(host):
+    a, make, root = host
+    a.start("ao")
+    a.start("night")
+    a.store.put_entry(new_record("TD-190", "f", "build", team="night"), "t")
+    h = make()
+    name = root.rsplit("/", 1)[-1]
+    with pytest.raises(RpcError, match=f"start a team on {name} here first"):
+        asyncio.run(h.rpc_repo_homes_act(name, shared_here=True))
+    state = h._homes_rec().setdefault("repos", {}).setdefault(name, {})
+    me = homes.Me(h._homes_id(), "beta", "paul")
+    store = StageStore(root)
+    assert homes.start(store, me, state, lambda: None, team="day", repo=name, marks={}, person=True) is None
+    assert "does the shared work of" in asyncio.run(h.rpc_repo_homes_act(name, shared_here=True))["change"]
+    with pytest.raises(RpcError, match="nobody is no team of this home's"):
+        asyncio.run(h.rpc_repo_homes_act(name, take_over="alpha", to="nobody"))
+    got = asyncio.run(h.rpc_repo_homes_act(name, take_over="alpha", to="day"))
+    assert got["to"] == "day" and store.entry("TD-190")["team"] == "day"
+
+
+# -- what a take-over leaves to do outlives a step that fails, a restart and a refused close (TD-4650) ----------
+
+
+def _taken_over(host, **kw) -> tuple[_Home, str, str]:
+    """Home b's host agent with team `ao` started and a stage's session of it, then taken over by home a."""
+    a, make, root = host
+    name = root.rsplit("/", 1)[-1]
+    h = make(graph={"w1": _session(at=f"/n/{name}")}, **kw)
+    asyncio.run(h._homes_start("ao", name, person=True))
+    _started(h)
+    h.host_store.save(h._host_rec)
+    a.set_up, a.marks = ["ao"], {"ao": {"stopped": {"at": "x"}}}
+    got = homes.take_over(a.store, a.me, a.state, a.save, name="beta", repo="repo", set_up=a.set_up)
+    assert got["teams"] == ["ao"]
+    return h, root, name
+
+
+def _owed(h: _Home, name: str) -> Any:
+    return h.host_store.load()["homes"]["repos"][name].get("owed")
+
+
+def _told(h: _Home) -> list[str]:
+    return [f for f in h.notes if f.startswith("homes-taken")]
+
+
+def test_a_step_that_fails_after_it_marked_the_take_over_handled_still_ends_the_sessions(host, monkeypatch):
+    h, root, name = _taken_over(host)
+
+    def fail(*_a, **_kw):
+        raise StateError("the store could not be read")
+
+    with monkeypatch.context() as m:
+        m.setattr(homes.homes_claims, "holds_now", fail)
+        asyncio.run(h._homes_step(root))
+    asyncio.run(h._homes_step(root))
+    assert h.closed == ["w1"] and len(_told(h)) == 1
+    assert h._host_rec["teams"]["ao"]["stopped"]["by"] == "taken" and _owed(h, name) is None
+
+
+def test_a_restart_before_the_steps_result_is_carried_out_loses_none_of_it(host):
+    h, root, name = _taken_over(host)
+
+    async def dropped():
+        kw = {"marks": h._host_rec["teams"], "set_up": ["ao"], "live": []}
+        return await h._homes(root, "step", repo=name, **kw)
+
+    assert asyncio.run(dropped()).end == ["ao"] and not h.closed and not h.notes
+    again = host[1](graph=h.graph)
+    asyncio.run(again._homes_step(root))
+    asyncio.run(again._homes_step(root))
+    assert again.closed == ["w1"] and len(_told(again)) == 1
+    assert again._host_rec["teams"]["ao"]["stopped"]["by"] == "taken" and _owed(again, name) is None
+
+
+def test_a_refused_close_is_tried_again_and_leaves_what_was_started_since(host):
+    class Refusing(_Home):
+        down = True
+
+        async def rpc_close(self, rid):
+            if self.down:
+                raise RpcError("the node's link is down")
+            await super().rpc_close(rid)
+
+    a, make, root = host
+    name = root.rsplit("/", 1)[-1]
+    h = Refusing(make().host_store.path, graph={"w1": _session(at=f"/n/{name}")})
+    asyncio.run(h._homes_start("ao", name, person=True))
+    _started(h)
+    a.set_up = []  # no team of that name there, so this home's may be started again
+    homes.take_over(a.store, a.me, a.state, a.save, name="beta", repo="repo", set_up=a.set_up)
+    asyncio.run(h._homes_step(root))
+    assert not h.closed and _owed(h, name)["end"] == ["ao"] and len(_told(h)) == 1
+    # the person starts the team again before the node is back: its mark and its new session are this home's
+    h._host_rec["teams"]["ao"] = {"started": {"since": "2099-01-01T00:00:00Z", "by": "person"}}
+    h.graph["w2"] = _session(at=f"/n/{name}", created="2099-01-01T00:00:00Z")
+    h.down = False
+    asyncio.run(h._homes_step(root))
+    assert h.closed == ["w1"] and len(_told(h)) == 1 and _owed(h, name) is None
+    assert "started" in h._host_rec["teams"]["ao"]

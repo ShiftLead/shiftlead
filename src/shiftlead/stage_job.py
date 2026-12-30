@@ -379,7 +379,7 @@ def named_prs(jobs: Mapping[str, Mapping[str, Any]]) -> frozenset[int]:
 def entries_work(
     pickable: Iterable[str],
     entries: Mapping[str, Mapping[str, Any]],
-    prs: Iterable[Mapping[str, Any]],
+    prs: Iterable[Mapping[str, Any]] | stage_work.RowIndex,
     *,
     held: Collection[int] = (),
     repo: str = "",
@@ -394,13 +394,14 @@ def entries_work(
 def entry_prs(
     pickable: Iterable[str],
     entries: Mapping[str, Mapping[str, Any]],
-    prs: Iterable[Mapping[str, Any]],
+    prs: Iterable[Mapping[str, Any]] | stage_work.RowIndex,
     *,
     held: Collection[int] = (),
     repo: str = "",
 ) -> dict[int, str]:
-    """`entries_work`'s pull requests, each with the pickable entry it is the work of."""
-    rows = list(prs)
+    """`entries_work`'s pull requests, each with the pickable entry it is the work of. `prs` are the rows, or their
+    index, made here where the caller has none."""
+    rows = stage_work.RowIndex.of(prs)
     out: dict[int, str] = {}
     for tid in pickable:
         if _open(entries.get(tid)):

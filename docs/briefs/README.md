@@ -11,14 +11,16 @@ time (TD-042): the same file starts the session every time.
 |---|---|---|
 | `builder.md` | `roles.grinder.brief` | a build stage's session, and a job's for board answers or a pull request nobody holds |
 | `reviewer.md` | `roles.reviewer.brief` | a review stage's session, and a job's review |
-| `auditor.md` | `roles.auditor.brief` | every audit run of the flow; one part each for the docs, tests, code and waste audits, the run telling which by its lane (`audit:<team>/<audit>`) |
+| `auditor.md` | `roles.auditor.brief` | every audit run of the flow; one part each for the docs, tests, code, waste, friction and tools audits, the run telling which by its lane (`audit:<team>/<audit>`) |
+| `friction-audit.md` | `flows.design-wise.audits.friction-audit.brief` | the run of the Friction audit, the repo's own added audit, as its brief; `auditor.md` is given beside it |
+| `tools-audit.md` | `flows.design-wise.audits.tools-audit.brief` | the run of the Tools audit, the repo's second added audit, as its brief; `auditor.md` is given beside it |
 | `designer-ao-1.md` | `roles.designer.brief` | a design stage's session, and a designer started with no stage (`ao new --role designer`) |
 | `techlead-context.md` | `roles.techlead.primer` | the tech lead, as its primer (below); a designer reads it because `designer-ao-1.md` names it |
 
 A stage's, an audit's or a job's session gets its file as the team's checkout holds it when the launch is made; a
 seat's fill or a restart on the home gets it as merged, at origin's default branch. `tests/test_briefs_named.py`
-holds that every file here but this one is named by `roles:` (a `brief:` or the tech lead's `primer:`) or by a named
-brief that says to read it, and that each file `roles:` names exists.
+holds that every file here but this one is named by `roles:` (a `brief:` or the tech lead's `primer:`), by the
+`brief:` of an audit `flows:` adds, or by a named brief that says to read it, and that each file so named exists.
 
 `techlead-context.md` is the techlead's **primer** (design §4.9b): the project in a few thousand words, an index and
 never a source. `roles.techlead.primer` names it (design §4.9d *The tech lead's primer*, TD-2532), so it fills the

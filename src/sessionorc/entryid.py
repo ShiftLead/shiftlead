@@ -182,7 +182,8 @@ def _key(repo: str | None) -> str:
 def named_repos() -> dict[str, dict[str, list[str]]]:
     """`{name: {prefixes, ids}}` of each known repo with a name of its own: what the home tells a node, which reads no
     repo facts and reads its own sessions' branches (§4.4)."""
-    return {n: {"prefixes": list(p), "ids": list(_REPO_IDS.get(n, ()))} for n, p in _REPO_PREFIXES.items()}
+    # `list` first: a thread asks this while the loop may `learn`
+    return {n: {"prefixes": list(p), "ids": list(_REPO_IDS.get(n, ()))} for n, p in list(_REPO_PREFIXES.items())}
 
 
 def take_named(repos: Mapping[Any, Any]) -> None:
@@ -326,6 +327,12 @@ def branch_ids(branch: str, prefixes: Sequence[str] = PREFIXES) -> tuple[str, ..
     works on (TD-2051)."""
     found = re.finditer(rf"(?<![a-z0-9]){_names(tuple(prefixes))}(\d+)(?![a-z0-9])", branch, re.IGNORECASE)
     return tuple(written(m[2], m[1]) for m in found)
+
+
+def branch_numbers(branch: object) -> frozenset[int]:
+    """Every number written in a branch name, a superset of the numbers of the ids `branch_ids` reads in it under any
+    prefixes, since each id's digits are a whole run of digits. What an index of branches is keyed by."""
+    return frozenset(int(n) for n in re.findall(r"\d+", branch)) if isinstance(branch, str) else frozenset()
 
 
 def held_as(tid: str, held: Iterable[str]) -> str:

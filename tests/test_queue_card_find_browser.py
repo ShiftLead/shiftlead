@@ -111,6 +111,8 @@ with sync_playwright() as p:
         got["stale_again"] = len(asks) - n
         # Back to a load with a find and no place: the offset stands once the answer is drawn
         target = named[-1]
+        # the place is read once the page is laid out whole (§4.5 *Responsiveness* rule 4, TD-4495)
+        pg.wait_for_function("document.documentElement.dataset.soon === undefined")
         pg.locator(f".qcard[data-card='{target}']").first.scroll_into_view_if_needed()
         pg.wait_for_timeout(300)
         was = pg.evaluate("window.scrollY")

@@ -61,6 +61,8 @@ class Home:
         )
         for team in got.stop:  # as the host agent applies a stop
             self.marks[team] = {"stopped": {"at": "x", "by": "taken"}}
+        if got.owed:  # and says so, once it has ended the sessions and told the person
+            homes.done(self.state, self.save, at=got.owed["at"], ended=got.end, told=[f for f, _ in got.notes])
         return got
 
     def start(self, team: str, at: datetime = NOW, *, person: bool = True) -> str | None:
@@ -145,12 +147,25 @@ def test_the_step_writes_on_a_change_at_its_first_run_and_hourly(two):
     assert a.file()["mark"] != mark, "and hourly"
 
 
-def test_of_two_starts_of_one_name_one_wins_and_a_second_home_is_kept_out(two):
+def test_of_two_starts_of_one_name_one_wins_and_a_second_home_starts_another(two):
     a, b = two
     assert a.start("ao") is None
     assert b.start("ao") == "repo already has a team ao, on alpha: make this one under another name"
-    assert "two homes on one repo is not built yet" in b.start("other")
-    assert "--take-over alpha" in b.start("other")
+    assert b.start("other") is None and b.file()["teams"].keys() == {"other"}
+    assert homes.read(a.store).shared["home"] == a.me.id, "the second home's Start leaves the first one named"
+
+
+def test_a_start_on_another_account_is_refused_and_starts_nothing(two):
+    a, b = two
+    a.start("ao")
+    b.me = homes.Me(b.me.id, b.me.name, "heather")
+    assert b.start("other") == (
+        "repo is worked from alpha as paul, and this machine is signed in to the code host as heather: sign both in to "
+        "one account"
+    )
+    assert b.file() is None and "other" not in b.marks
+    b.me = homes.Me(b.me.id, b.me.name, None)
+    assert b.start("other") is None, "an account not read refuses nothing"
 
 
 def test_a_team_found_started_that_another_lists_is_stopped_and_told_once(two):
@@ -298,7 +313,7 @@ def test_a_take_over_asks_origin_before_it_reads(two, monkeypatch):
     b.step()
     a.start("y")
     got = homes.take_over(b.store, b.me, b.state, b.save, name="alpha", repo="repo", set_up=["ao", "x"], now=NOW)
-    assert "this home has no team y" in got["refused"], "the other home's new team is seen"
+    assert got["teams"] == ["x", "y"], "the other home's new team is seen"
 
 
 def test_delete_frees_the_name_and_lets_go_of_open_jobs(two):
@@ -372,7 +387,7 @@ def test_take_over_moves_the_others_teams_to_their_namesakes_and_the_other_stops
     a.store.put_entry(new_record("TD-190", "build", "build", team="ao") | {"holder": "w", "offers": 2, "pr": 4}, "t")
     b.set_up = []
     got = homes.take_over(b.store, b.me, b.state, b.save, name="alpha", repo="repo", set_up=[], now=NOW)
-    assert "make it here under the same name first" in got["refused"]
+    assert got["refused"] == "start a team on repo here first, or make one named ao, as alpha's is"
     got = homes.take_over(b.store, b.me, b.state, b.save, name="alpha", repo="repo", set_up=["ao"], now=NOW)
     assert got["teams"] == ["ao"] and got["entries"] == 1
     record = b.store.entry("TD-190")

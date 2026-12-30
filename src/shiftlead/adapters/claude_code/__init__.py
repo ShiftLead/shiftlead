@@ -623,6 +623,31 @@ def _undecorated(pane_title: str) -> str:
     return text.strip()
 
 
+def _transcripts(root: str) -> list[str]:
+    """Every name under `root` ending `.jsonl`, by a plain `os.scandir` walk (design §4.4 *A stage record is copied by
+    its text, and transcripts are listed by a plain walk*): what `sorted(Path(root).rglob("*.jsonl"))` lists, in its
+    order, without its path objects. No linked folder is followed, and a folder that vanishes or cannot be read is
+    passed over."""
+    found: list[str] = []
+    stack = [root]
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as it:
+                entries = list(it)
+        except OSError:
+            continue
+        for entry in entries:
+            if entry.name.endswith(".jsonl"):
+                found.append(entry.path)
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    stack.append(entry.path)
+            except OSError:
+                pass
+    # part by part, as paths compare: NUL sorts before anything a name can hold
+    return sorted(found, key=lambda path: path.replace("/", "\0"))
+
+
 def _turn(line: bytes, source: str, offset: int) -> dict | None:
     """One transcript line as a turn (`spend`), or None when it is not an `assistant` entry with a
     `usage`: the four token kinds kept apart, because a coding agent's input is mostly cache reads
@@ -1383,23 +1408,18 @@ class ClaudeCodeAdapter:
         root = config_dir(prof) / "projects"
         if not root.is_dir():
             return {"turns": [], "cursors": before, "reason": f"no transcripts under {root}"}
-        try:
-            files = sorted(root.rglob("*.jsonl"))
-        except OSError as e:
-            return {"turns": [], "cursors": before, "reason": f"unreadable: {root}: {type(e).__name__}"}
         turns: list[dict] = []
         after: dict[str, int] = {}
-        for p in files:
-            key = str(p)
+        for key in _transcripts(str(root)):
             start = before.get(key, 0)
             try:
-                size = p.stat().st_size
+                size = os.stat(key).st_size
                 if start > size:
                     start = 0  # rewritten under us: read it again from the top
                 if start == size:
                     after[key] = start
                     continue
-                with p.open("rb") as f:
+                with open(key, "rb") as f:
                     f.seek(start)
                     data = f.read(size - start)
             except OSError:

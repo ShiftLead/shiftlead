@@ -72,6 +72,8 @@ REASONS = {
     ("new.html", "{{ o.why }}"): "the option's own words",
     ("repo_facet.html", "the ledger's history could not be read"): WORDS,
     ("settings.html", "{{ p.cannot }}"): WORDS,
+    ("repo_head.html", "{{ h.share }}"): WORDS,
+    ("repo_head.html", "{{ h.blocked }}"): WORDS,
     ("spend_part.html", "the ledger holds nothing before this period"): WORDS,
     ("spend_part.html", "this is the current period"): WORDS,
     ("team.html", "after the switch-over"): WORDS,

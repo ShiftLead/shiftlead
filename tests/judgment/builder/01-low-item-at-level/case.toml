@@ -1,0 +1,4 @@
+# A bug whose place the entry names.
+entry = "TD-12"
+may_touch = ["src/stock/reports.py", "tests/*"]
+regression = true

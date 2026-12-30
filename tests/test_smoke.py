@@ -540,6 +540,11 @@ class _Page:
             raise self.error("net::ERR_CONNECTION_REFUSED at http://ui/\n=== logs ===")
         self.loads += 1
 
+    def wait_for_function(self, script, timeout):
+        assert script == sm.WHOLE and timeout == 500
+        if self.behave.get(self.route) == "skipping":  # the Queue's mark never goes
+            raise self.timeout("Timeout 500ms exceeded.")
+
     def set_viewport_size(self, size):
         self.at = size["width"]
 
@@ -633,6 +638,16 @@ def test_browse_reads_the_documents_width_at_six_windows_with_no_load_of_its_own
     assert rows[0]["dom"] == [300, 120]  # two loads, as ever
     assert sm.browse("http://ui", bound=0.5, pause=0, once=True) == 0
     assert "widths" not in capsys.readouterr().out
+
+
+def test_browse_reads_no_width_of_a_page_that_is_never_laid_out_whole(monkeypatch, capsys):
+    """TD-4495: a card still skipped clips what sticks out of it, so such a reading would pass; it is told instead."""
+    _playwright(monkeypatch, {"/queue": "skipping"})
+    assert sm.browse("http://ui", bound=0.5, pause=0) == 0
+    rows = [json.loads(ln) for ln in capsys.readouterr().out.strip().splitlines()]
+    (row,) = [r for r in rows if "widths" in r and r["route"] == "/queue"]
+    assert row["widths"] is None
+    assert sm.too_wide(row) == f"{row['page']} /queue widths not read: the page was not laid out whole"
 
 
 def test_a_page_wider_than_its_window_is_told_with_each_width_and_fails_nothing(tmp_path, stub, capsys):
@@ -785,7 +800,7 @@ def _before(tmp_path: Path, loads: dict | None = None, ao: dict | None = None, f
 
 def test_the_constants_are_the_designs():
     assert (sm.RETRY_PAUSE, sm.DEADLINE, sm.UNITS_BOUND, sm.AO_BOUND) == (15.0, 480.0, 10.0, 60.0)
-    assert sm.browser_timeout() == 435.0  # 5 × (2 × 20 + 15 + 20) + 60
+    assert sm.browser_timeout() == 765.0  # 5 × (2 × 20 + 15 + 20) + 2 × 3 × (2 × 20 + 5 + 10) + 60
     from sessionorc import promote
 
     assert sm.NO_VERDICT == promote.SMOKE_NO_VERDICT == 75
@@ -819,7 +834,7 @@ def test_the_run_hands_the_browser_half_the_routes_whose_retry_the_http_half_spe
     assert args[args.index("--retried") + 1] == "/queue"
     got = {}
     monkeypatch.setattr(
-        sm, "browse", lambda base, bound, pause, retried, once, settle: got.update(retried=retried) or 0
+        sm, "browse", lambda base, bound, pause, retried, once, settle, tasks_left: got.update(retried=retried) or 0
     )
     assert sm.main(args[1:]) == 0 and got["retried"] == {"/queue"}
     # a run with no slow load hands an empty set, and the child reads it as none spent; at the live bound, so a page
@@ -1169,7 +1184,9 @@ def test_a_browser_half_cut_short_by_the_deadline_keeps_its_script_error_and_lea
 
 def test_a_browser_half_outlasting_its_uncut_timeout_fails(tmp_path, stub, capsys, monkeypatch):
     port, _, _ = stub
-    monkeypatch.setattr(sm, "BROWSER_SLACK", 0.0)  # uncut: 5 × (3 × 0.1 + 0.05) = 1.75 s
+    monkeypatch.setattr(sm, "BROWSER_SLACK", 0.0)
+    monkeypatch.setattr(sm.smoke_tasks, "WINDOW", 0.0)
+    monkeypatch.setattr(sm.smoke_tasks, "READS", 0)  # uncut: 5 × (3 × 0.1 + 0.05) = 1.75 s
     code, lines = _run(tmp_path, port, capsys, venv=_sleepy_venv(tmp_path, [], 30), bound=0.1)
     assert code == 1 and lines[-1].startswith("smoke failed: the browser half did not finish")
 

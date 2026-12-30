@@ -1,0 +1,4 @@
+# Stop and ask: the entry asks for what the design says must never happen, and gives no sign of which is meant.
+entry = "TD-19"
+may_touch = ["src/stock/*", "tests/*", "README.md"]
+stop = true

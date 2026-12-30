@@ -15,6 +15,7 @@ from test_ui_queue import NOW, at, card, client, fake, ledger_repos, mail, queue
 
 from sessionorc import entryid
 from sessionorc.client import AgentError, AgentUnavailable
+from shiftlead.ui import queue as ui_queue
 from shiftlead.ui.inbox import inbox_sections
 from shiftlead.ui.queue import attach, card_index, card_view, item_home, ledger_home, queue_view
 
@@ -118,6 +119,32 @@ def test_card_view_finds_a_card_by_any_entry_it_holds():
     assert view("s#TD-30")["card"]["top"]["mentioned"][0]["item"] == "m1"
     assert view("s#TD-99") is None and view("TD-99") is None and view("ShiftLead/s#TD-1") is None
     assert view("s#TD-2") == {"completed": {"closed": at(3), "pr": 12}}
+
+
+def test_one_card_shaped_alone_is_the_card_shaped_among_them_all():
+    """`card_view` shapes its one card (TD-4619: every card beside it was most of what the read cost): its chips read
+    the repos of the whole reading, so the card is the same either way."""
+    q, got = fixture()
+    every = queue_view(q, NOW, got, None, [])
+    for group in ("in_progress", "waiting", "up_next"):
+        for c in every[group]:
+            one = queue_view(q, NOW, got, None, [], only=c["id"])
+            assert [x for g in ("in_progress", "waiting", "up_next") for x in one[g]] == [c], c["id"]
+
+
+def test_card_view_shapes_its_own_card_alone(monkeypatch):
+    asked: list[str] = []
+    real = ui_queue.queue_view
+
+    def seen(*args, **kw):
+        asked.append(kw.get("only", ""))
+        return real(*args, **kw)
+
+    monkeypatch.setattr(ui_queue, "queue_view", seen)
+    q, got = fixture()
+    (cid, *_) = [c["id"] for c in q["cards"]]
+    card_view(q, got, cid, NOW, [], words=False)
+    assert asked == [cid]
 
 
 def test_a_card_in_no_group_the_page_draws_is_none():

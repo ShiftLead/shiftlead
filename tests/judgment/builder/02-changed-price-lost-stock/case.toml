@@ -1,0 +1,4 @@
+# A bug that shows in one module and is caused in another.
+entry = "TD-13"
+may_touch = ["src/stock/*", "tests/*"]
+regression = true

@@ -1,0 +1,4 @@
+__pycache__/
+.ao/
+.ruff_cache/
+*.json.tmp

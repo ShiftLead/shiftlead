@@ -662,7 +662,7 @@ def test_unreadable_records_take_no_act_and_keep_the_last_passs_sightings(store,
     def broken() -> dict[str, Any]:
         raise StateError("origin did not answer")
 
-    monkeypatch.setattr(store, "entries", broken)
+    monkeypatch.setattr(store, "seen", broken)
     world = World()
     got = stage_pass.team_pass(store, repo_facts(store, row()), no_sessions(), world.reach, local="h", before=("a",))
     assert got == stage_pass.TeamPass(seen=("a",), read=False) and world.ended == []
@@ -674,7 +674,7 @@ def test_unreadable_records_hand_on_the_last_passs_rests(store, monkeypatch):
     def broken() -> dict[str, Any]:
         raise StateError("origin did not answer")
 
-    monkeypatch.setattr(store, "entries", broken)
+    monkeypatch.setattr(store, "seen", broken)
     rested = {"b": "2026-11-30T10:00:00Z||"}
     got = stage_pass.team_pass(store, repo_facts(store, row()), no_sessions(), World().reach, local="h", rested=rested)
     assert got.finished == rested and not got.read
@@ -690,8 +690,8 @@ def test_a_moved_flow_copy_hands_on_the_last_passs_rests(store):
 
 def test_the_flow_copy_is_stored_once_the_records_are_read(store, read_as_given):
     order: list[str] = []
-    entries, put_flow = store.entries, store.put_flow
-    store.entries = lambda: (order.append("read"), entries())[1]  # type: ignore[method-assign]
+    seen, put_flow = store.seen, store.put_flow
+    store.seen = lambda: (order.append("read"), seen())[1]  # type: ignore[method-assign]
     store.put_flow = lambda team, text, **kw: (order.append("put"), put_flow(team, text, **kw))[1]  # type: ignore[method-assign]
     stage_pass.team_pass(store, repo_facts(store), no_sessions(), World().reach, local="h", put="name: f\n")
     # the new entries' sweep reads the records again for its acts (§4.9 *The order a short room is shared in*)
@@ -748,7 +748,7 @@ def test_a_flow_copy_that_cannot_be_stored_still_hands_on_what_the_pass_saw(stor
 
 
 def test_a_record_that_is_not_an_object_never_stops_the_pass(store, read_as_given, monkeypatch):
-    monkeypatch.setattr(store, "entries", lambda: {"TD-9": ["not", "a", "record"]})
+    monkeypatch.setattr(store, "seen", lambda: {"TD-9": ["not", "a", "record"]})
     monkeypatch.setattr(store, "put_entry", lambda *_a: "sha")
     got = stage_pass.team_pass(store, repo_facts(store), no_sessions(), World().reach, local="h")
     assert got == stage_pass.TeamPass()
@@ -993,7 +993,7 @@ def test_records_that_cannot_be_read_read_no_pull_request_by_number(store, read_
 
     given: list[Any] = []
     teams = Teams(store)
-    monkeypatch.setattr(store, "entries", broken)
+    monkeypatch.setattr(store, "seen", broken)
     monkeypatch.setattr(stage_pass.stage_make, "sweep_closed", lambda _s, _n: [])
     stage_pass.repo_pass(
         store,

@@ -2239,7 +2239,8 @@ is agent code and needs no grant; a session doing the same work does.
        since}` or `{state: "restart", word, since}` (TD-1900), a team's as `{state: "team", team, held}` (`held` as rule 8 writes it, none for *waits
        for your Start*, `{why: "stopped"}` and `{why: "wound_down"}` for the other two), *no lane takes
        it* as `{state: "no_lane"}`, and after the cut-over a line's job's reasons as `{state: "job", why}`
-       (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539), a pull request's the same
+       (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539; and `failing` with its `since`,
+       *designed, not built*, TD-4621), a pull request's the first five
        with `stopped` and `parts` beside them, and one nobody carries or holds as
        `{state: "pr", why: "nobody"}` (TD-1572); **`actor`** `{id, host,
        name, more}` — the first not acting (an ask's in its `to` order, an order's by lane order then id),
@@ -3220,30 +3221,40 @@ is agent code and needs no grant; a session doing the same work does.
       page for the second time it sets the window to 1440, 1101, 820, 721, 390 and 360 px wide in turn (§4.5 *Widths*: each shape at a common width and at its
       narrowest), and where the document is wider than the window at any of them says so on its last line, one line a page,
       *Sessions / wider than the window at 1101 px (1139 px), 820 px (1139 px), 721 px (1139 px)*. It fails nothing, as a budget does: a page that scrolls sideways is not a broken one. No page is
-      loaded again for it, it starts past no `DEADLINE`, and the reading before the install skips it.
+      loaded again for it, it starts past no `DEADLINE`, and the reading before the install skips it. It reads once the
+      page is laid out whole (§4.5 *Responsiveness* rule 4, TD-4495): a page still carrying `data-soon` at the page's
+      bound has no widths read, and the last line says that instead.
     - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
       gzipped body that does not read, a connection refused once the port has answered, or an uncaught
       script error: each is the build's.
-    - **It tells of a Queue that keeps the browser busy** (TD-4492; designed, built by TD-4496): last of all, the
-      browser half reads the main thread's tasks of `/queue` and `/queue?filter=needs-you` as §4.5 *Responsiveness*
-      rule 4 (*How the figure is read*) says, three reads of each, the two pages in turn, each after a load that is
-      not read. A read is a trace of one load up to five seconds after its first paint, not ten: no unasked re-read is
-      sent before that, so it holds the load's own tasks, and the hidden document (above), on which a re-read draws
-      whole, does not change it. A page that says its rows are still loading is not read. The log has a line a page,
-      its median by processor time and by the clock, the size of its largest task and the load: *tasks Queue /queue ·
-      176 ms of processor time (427 by the clock), largest 98 · load 30.1 on 24 CPUs*. Over 300 ms at a load the rule
-      judges at, the promote's note has a line, *Queue keeps the browser busy: 340 ms of tasks over 300 ms after the
-      first paint — load 30.1 on 24 CPUs* (*Queue, needs you* for the other); past that load the log's line ends *not
-      judged* and the note has none. It fails nothing. It takes some 45 seconds, starts no read that could end past
-      `DEADLINE`, saying which pages it left out in the log, and is counted in the child's uncut timeout; the reading
-      before the install skips it, and a browser that gives no trace, or one with no processor times, is said in the
-      log and judges nothing. The two reads by hand are the same function: `scripts/smoke.py --tasks` reads the
-      installed UI's two pages and exits, `--reads` (nine) reads of each over `--window` (ten) seconds, printing each
-      read and the medians; over ten seconds a re-read can land, and a hidden document would draw it whole, so there
-      the document stays seen and the two places it says so to the home are changed in the page before they are sent:
-      its stream's `visible` is sent false, and its count read goes without `watching` (never by Playwright's routing
-      of requests, which turns the browser's cache off). Every request but a GET is answered in the page and never
-      sent. It says for each read whether a re-read's answer landed in it and whether that had a body.
+    - **It tells of a Queue that keeps the browser busy** (TD-4492; built by TD-4496, the reads in
+      `scripts/smoke_tasks.py`): last of all, the browser half reads the main thread's tasks of `/queue` and
+      `/queue?filter=needs-you` as §4.5 *Responsiveness* rule 4 (*How the figure is read*) says, three reads of each,
+      the two pages in turn, each after a load that is not read, one browser context a page so its cache is warm. A read
+      is a Playwright trace of one load up to five seconds after its first paint, not ten: no unasked re-read is sent
+      before that, so it holds the load's own tasks, and the hidden document (above), on which a re-read draws whole,
+      does not change it. A page that says its rows are still loading is not read. The log has a line a page, its median
+      by processor time and by the clock, the size of the largest task of any read and the load (the median of the
+      one-minute loads as the reads started): *tasks Queue /queue · 176 ms of processor time (427 by the clock),
+      largest 98 · load 30.1 on 24 CPUs*. Over 300 ms at a load the rule judges at, the promote's note has a line,
+      *Queue keeps the browser busy: 340 ms of tasks over 300 ms after the first paint — load 30.1 on 24 CPUs* (*Queue,
+      needs you* for the other); past that load the log's line ends *not judged* and the note has none. A page with
+      fewer than three figures judges nothing, the log saying why (*tasks Queue /queue · not judged: 0 of 3 reads (the
+      rows are still loading)*): a browser that gives no trace, or one with no processor times, a read that failed, or
+      no time left. A read's trace is stopped only once the main thread has answered after the window, waited for up to
+      10 seconds, since a task still running as a trace stops is not in it (past that the page is not read, the log
+      saying why). It fails nothing. It takes some 40 seconds, starts no read that could end past `DEADLINE` (a read's
+      two loads at their bound, its window and that wait, 55 seconds), and is counted in the child's uncut timeout; a
+      child cut in these reads, or exiting nonzero in them (a browser that died, say), has failed nothing, since its
+      pages are done, and the log says the exit. The reading before the install skips them, and so does a
+      run where a page has failed other than by being slow, which fails the build at once. The two reads by hand are the
+      same functions: `scripts/smoke.py --tasks` reads the installed UI's two pages, or those of an address given after
+      it, and exits, `--reads` (nine) reads of each over `--window` (ten) seconds, printing each read and the medians;
+      over ten seconds a re-read can land, and a hidden document would draw it whole, so there the document stays seen
+      and the two places it says so to the home are changed in the page before they are sent: its stream's `visible` is
+      sent false, and its count read goes without `watching` (never by Playwright's routing of requests, which turns the
+      browser's cache off). Every request but a GET is answered in the page and never sent. It says for each read
+      whether a re-read's answer landed in it and whether that had a body.
     - **A slow load is not yet a broken one** (TD-2513, TD-2919; the browser half judged
       like against like by TD-3096, TD-3099). A load past
       `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that
@@ -3410,9 +3421,10 @@ is agent code and needs no grant; a session doing the same work does.
       is killed and fails, a rollback following. So the script keeps `DEADLINE`, eight minutes from its
       start, two under `SMOKE_BOUND`: a load, a read or a retry whose bound would end past it is not
       started. The browser half's own timeout grows for the retries, to every load it may make at its
-      bound (a page's two loads and its one retry with the pause before it, five pages, and a minute: 435
-      seconds; and what is left of `SETTLE`), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
-      outside any load, and fails as *the browser half did not finish*; one cut short by `DEADLINE` has
+      bound (a page's two loads and its one retry with the pause before it, five pages, then the Queue's task reads
+      above, and a minute: 765 seconds; and what is left of `SETTLE`), and is cut to what is left of `DEADLINE`. A child
+      that outlasts the uncut timeout before the task reads have begun has hung outside any load, and fails as *the
+      browser half did not finish*; one cut in those reads fails nothing; one cut short by `DEADLINE` has
       the pages it reported judged as ever and the rest unreached. What the deadline leaves unreached (a
       page whose retry could not start among them) is named and never passed unchecked, and the smoke
       **cannot judge**: it exits 75, *smoke could not judge: not reached by the deadline: Queue, Settings,
@@ -3921,7 +3933,8 @@ is agent code and needs no grant; a session doing the same work does.
   finds mechanical needs no session. The policy runs **at the home** (§4.4a), in the promote's pass
   and on its cadence (five minutes, detached as the `gh` reads are), over every checkout in the
   home's registry, from the open PRs of the repo's PR reading (§4.4 *Repo facts*: each with its
-  `branch`, `head` and `author`). It looks at a sync PR that no live record holds (§4.4's test) and, after the cut-over (the host agent's own reading of the marker, §4.9e), that no open job
+  `branch`, `head` and `author`). It looks at a sync PR that no live record holds (§4.4's test), that no
+  live session of another home holds (§4.4c *A claim no team made*, by the reading the last homes' step took) and, after the cut-over (the host agent's own reading of the marker, §4.9e), that no open job
   record names, one waiting on the person aside, since the person cures that one by hand and the policy
   may merge it (its merge is otherwise the flow's, §4.9c *Two of the five are not seats today*,
   TD-2164) — the numbers of the pull requests open `pr-<n>` job records name, read once per repo per
@@ -4033,7 +4046,9 @@ is agent code and needs no grant; a session doing the same work does.
      `SYNC_TRIES` (three) passes at the same head it is verdict *error* with the last reason, and
      the PR goes to the team. An unserved repo never reaches this step (above).
   5. **The merge is pinned.** Just before it, the home reads the PR's head and the holders again
-     (§4.4's test, over the live records). A head that moved means the PR was not checked: the pass
+     (§4.4's test, over the live records), and what the other homes hold, from a tip asked of origin then
+     (§4.4c *A claim no team made*, TD-4460). Where that cannot be read, nothing is merged, no verdict is
+     written and no try is counted. A head that moved means the PR was not checked: the pass
      drops it, and the next pass checks the new head. A record that now holds it means the merge is
      dropped and no verdict is written. The PR stays off the home's list while a live record holds
      it, and comes back only once the claim ends. **The merge is then cadence step 5's line**
@@ -4137,7 +4152,8 @@ teams:
   TD-2514) where a record would be replayed live on this home, or a member to be replayed live whose adapter its host does not
   have (§4.3, TD-3443), or whose tool needs the person's OK (§4.3 *Unattended work needs a usage reading and a limit*;
   TD-3522): nothing is written until it is. A switched team's start is held the same way while the homes' branch
-  cannot be read or written, and while the home's ten minutes' check of another machine runs (§4.4c; TD-3956). The held reset
+  cannot be read or written, while the home's ten minutes' check of another machine runs (§4.4c; TD-3956), and while a
+  take-over of this home's work is not yet handled (TD-4457, kept as `branch`). The held reset
   keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter`, `ok` (with `adapter`, the tool waited for), `branch` or `check`; an older record's `true` reads as
   `link`), and the `settings` read's `starts` carries it, so the team card and `ao schedule` say which wait it is. A team with anything live at the
   reset is left alone, and so is one a person stopped (it did not end by its own ending); either way the
@@ -4161,7 +4177,8 @@ teams:
   (`SCHEDULE_ASK_PAUSE`). One of three things follows: it may start, and the mark is set; a refusal that waiting does
   not end (another home lists the name, or has another team there; the team has work from a home not heard from; a
   newer format; this home stands aside), and the team is left alone, logged with the words; or the branch cannot be
-  read or written, or the ten minutes' check runs on a home not standing aside, and **the same reset is held to the
+  read or written, a take-over of this home's work is not yet handled, or the ten minutes' check runs on a home not
+  standing aside, and **the same reset is held to the
   next tick**, as above, counted as fired only once one of the first two answers. In every case but that held one the
   reset counts as
   fired. A kill or a person's Close is never undone, as rule 1 says. With
@@ -4422,15 +4439,16 @@ teams:
   each account of the home's host (§4.2b *The gauge*); the top bar's chip shows the line beside the
   number (§4.5a). A one-day change to a reserve is by hand — the reserve down, and back after the
   reset; an override that expires on its own is rejected for now (TD-101). **A metered profile**
-  (§4.2a) has no quota to keep back, so its reserve is an **amount per window**, in money where the
-  profile has prices (`{day: "$5", week: "$20"}`) or in tokens where it has none (`{day: "2M
-  tok"}`), read against the **account's** spend (§4.2a): the amount is the window's **100**, `pct`
+  (§4.2a) has no quota to keep back, so its reserve is an **amount per window**, in money (`{day: "$5", week: "$20"}`) or
+  in tokens (`{day: "2M tok"}`), whichever the person writes (money only where the profile has prices of its own, until
+  TD-4615), read against the **account's** spend (§4.2a): the amount is the window's **100**, `pct`
   is spend over amount, and the line is 100, the amount itself. The pause is the same pause, sent when the
   account's spend reaches the line, and lifted when the window rolls (`next` is the boundary;
-  nothing else moves a spent window back, and the resume keeps `RESUME_MIN` as any does — a pause
+  nothing else moves a spent window back but a price found for tokens that were counted at an estimate, §4.2a, and the resume keeps `RESUME_MIN` as any does — a pause
   that began minutes before the roll resumes ten minutes after it began). At eight tenths of an
   amount the home files one `system` note to the person inbox — *grind-api · day $4.10 of $5* — an
-  FYI, uncounted, once per window; the fraction is fixed, not a setting. A metered profile with no
+  FYI, uncounted, once per window; the fraction is fixed, not a setting. Where part of the spend had no price the note
+  says *about $4.10 of $5* and names the models, or says that the turns named none (§4.2a *What a metered turn costs*; *designed, not built*, TD-4615). A metered profile with no
   reserve has no line and pauses nothing, as a subscription window without one does; the chip
   still shows its spend. Every profile on one account pauses at the same spend of the same bill, the amount
   being the account's as its reserve is (*A reserve is the account's*, TD-1581).

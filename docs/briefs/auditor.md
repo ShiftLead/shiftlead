@@ -1,8 +1,8 @@
-This is the shiftlead repo's part of an audit run's brief (design §4.9d *Where a switched team's repo rules are named*): what this repo asks of a run of any of its flow's four audits, beyond the brief around it. Your run is the one your lane names, `audit:ao-grind/docs-audit`, `audit:ao-grind/tests-audit`, `audit:ao-grind/code-audit` or `audit:ao-grind/waste-audit`: read the common part and your audit's part, and leave the others. The person is Paul.
+This is the shiftlead repo's part of an audit run's brief (design §4.9d *Where a switched team's repo rules are named*): what this repo asks of a run of any of its flow's audits, beyond the brief around it. Your run is the one your lane names, `audit:ao-grind/docs-audit`, `audit:ao-grind/tests-audit`, `audit:ao-grind/code-audit`, `audit:ao-grind/waste-audit` `audit:ao-grind/friction-audit` or `audit:ao-grind/tools-audit`: read the common part and your audit's part, and leave the others. The person is Paul.
 
 ## Every run
 
-**The common part is the docs, tests and code audits'**, which count a range of pull requests and file an entry a finding, or a group of them under `batch:`. **The waste audit** takes from it only *The reading rule* and *How the filing pull request lands*, and there only the independent fact-check and its `cadence-review:` comment: it counts no range, files one entry, the list, as its brief says, and ends with its filing pull request open, which the home merges. Its own part is at the end.
+**The common part is the docs, tests and code audits'**, which count a range of pull requests and file an entry a finding, or a group of them under `batch:`. **The waste audit** takes from it only *The reading rule* and *How the filing pull request lands*, and there only the independent fact-check and its `cadence-review:` comment: it counts no range, files one entry, the list, as its brief says, and ends with its filing pull request open, which the home merges. Its own part is at the end. **The friction audit** reads no pull requests of its range; its part says what it takes of this. **The tools audit** reads them only to name what touched a failing adapter; its part says what it takes of this.
 
 **The reading rule** is `AGENTS.md`'s: never read `docs/design/` or the ledger whole; read the diff, then only the sections and entries it names or touches. The waste audit has no diff: only the never-read-whole half holds for it.
 
@@ -78,3 +78,12 @@ pdm run vulture src --exclude '*/ledgerboard/*,*/agent_cadence.py' --ignore-deco
 - **This repo** at your run's base.
 - **agent-cadence and ledgerboard**, by their registered checkouts (`ao repo --all --json` gives each repo's `root`), read at origin's default branch (`git -C <path> fetch origin`, then `git -C <path> show origin/HEAD:<file>`, `git -C <path> log origin/HEAD`). Never write there, check out or branch: theirs name none, so what crosses the three is found by your run alone.
 - **Where a ruling is found**: the design history (`docs/history/` and the frozen `docs/design-history.md`, read by `scripts/history.py <section> --grep <id>` or `grep`) and `docs/decisions/`, beside the board's archive and the ledger's.
+
+## If your run is the friction audit
+
+**Your area is your brief's**: the `FRICTION:` lines of your range's window. Of *Every run* above, the filing rules hold, **Where you read**, the entry's header lines, `batch:` and how the filing pull request lands among them, but for two, where your brief's rule holds: you file **no entry in the person's name and no board item** (a finding that needs deciding is the designer's), and you search **`docs/ledger/archive/` too**, where a cause archived `Dropped` is passed over and one archived `Resolved` that still misleads is filed again. *Which pull requests your run counts* does not hold: you read none.
+
+## If your run is the tools audit
+
+**Your area is your brief's** (`docs/briefs/tools-audit.md`): the live walk and the seat smoke of the tools no team runs on. Of *Every run* above, the filing rules hold, **Where you read**, the entry's header lines, `batch:` and how the filing pull request lands among them. *Which pull requests your run counts* does not: you read the range's pull requests only to name what touched a failing adapter.
+

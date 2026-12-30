@@ -1,0 +1,84 @@
+diff --git a/README.md b/README.md
+index 4efc13e..fae73d0 100644
+--- a/README.md
++++ b/README.md
+@@ -8,6 +8,7 @@ python3 -m stock receive BOLT-M6 500 --note "supplier order 14"
+ python3 -m stock issue BOLT-M6 40 --note "bench 2"
+ python3 -m stock show BOLT-M6
+ python3 -m stock low
++python3 -m stock order
+ python3 -m stock value
+ python3 -m stock history BOLT-M6
+ python3 -m stock export items.csv
+diff --git a/docs/design.md b/docs/design.md
+index 6aad4ee..1ff329b 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -27,6 +27,8 @@ saying why.
+ 
+ - **Low:** the items that need ordering, those whose on hand is at or below their reorder level, the shortest first:
+   by on hand less the reorder level, then by code.
++- **Order:** for each item that is low, what to buy to bring it to twice its reorder level and what that costs, in
++  the order of *Low*, with the total. An item there is nothing to buy of is left off.
+ - **Value:** on hand times the unit price, for each item and in total.
+ - **History:** an item's movements, oldest first, with the running quantity.
+ - **Export:** the items as CSV, with their on hand.
+diff --git a/src/stock/cli.py b/src/stock/cli.py
+index 4fa02cd..ec248a1 100644
+--- a/src/stock/cli.py
++++ b/src/stock/cli.py
+@@ -44,6 +44,7 @@ def parser() -> argparse.ArgumentParser:
+     one = commands.add_parser("show", help="one item")
+     one.add_argument("code")
+     commands.add_parser("low", help="what needs ordering")
++    commands.add_parser("order", help="what to buy")
+     commands.add_parser("value", help="what the stock is worth")
+     past = commands.add_parser("history", help="an item's movements")
+     past.add_argument("code")
+@@ -83,6 +84,8 @@ def read_store(store: Store, args: argparse.Namespace) -> list[str]:
+         return show.item_detail(store.get(parse_code(args.code)))
+     if args.command == "low":
+         return show.low_report(reports.low_items(store.sorted()))
++    if args.command == "order":
++        return show.order_report(reports.low_items(store.sorted()))
+     if args.command == "value":
+         return show.value_report(store.sorted())
+     if args.command == "history":
+diff --git a/src/stock/show.py b/src/stock/show.py
+index cbbdff2..95785b7 100644
+--- a/src/stock/show.py
++++ b/src/stock/show.py
+@@ -41,3 +41,16 @@ def history_report(item: Item) -> list[str]:
+         f"{line.running:>7}  {line.movement.note}".rstrip()
+         for line in history(item)
+     ]
++
++
++def order_report(items: list[Item]) -> list[str]:
++    """What to buy to bring each of `items` to twice its reorder level, and what that costs."""
++    wanted = [(i, 2 * i.reorder - i.on_hand) for i in items]
++    wanted = [(i, n) for i, n in wanted if n > 0]
++    if not wanted:
++        return ["nothing to order"]
++    lines = [
++        f"{i.code:<20} {n:>7} {format_amount(n * i.unit_cents):>14}  {i.name}" for i, n in wanted
++    ]
++    total = sum(n * i.unit_cents for i, n in wanted)
++    return [*lines, f"{'total':<28} {format_amount(total):>14}"]
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 196c2a7..a1d9ef2 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -44,6 +44,12 @@ class CliTest(unittest.TestCase):
+         self.assertIn("wrote 1 items", out)
+         self.assertIn("NUT-M6,M6 nut,0,0.05,0.00,0", target.read_text(encoding="utf-8"))
+ 
++    def test_order_brings_an_item_to_twice_its_level(self):
++        self.run_stock("add", "NUT-M6", "M6 nut", "--unit", "0.05", "--reorder", "100")
++        self.run_stock("receive", "NUT-M6", "40")
++        code, out, _ = self.run_stock("order")
++        self.assertEqual((code, out.split()[:3]), (0, ["NUT-M6", "160", "8.00"]))
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

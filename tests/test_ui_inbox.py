@@ -3675,15 +3675,19 @@ def test_each_of_the_other_read_only_lines(client, tmp_path):
 
 @pytest.mark.integration
 def test_an_archived_entry_opens_by_its_id_however_old_its_months_file(client):
-    """TD-2430 *Done when*: an FYI that aged into the archive, one a newer note folded, and one archived 100 days
-    ago whose month's file is still kept, each opens with the archive's line."""
+    """TD-2430 *Done when*: an FYI that aged into the archive, one a newer note folded, and one archived over 90
+    days ago whose month's file is still kept, each opens with the archive's line."""
     from datetime import UTC, datetime, timedelta
 
     from sessionorc.models import PERSON, SYSTEM, MailEntry
     from sessionorc.store import PersonArchive
 
     now = datetime.now(UTC)
-    for mid, why, age in (("m-0000000000a1", "age", 8), ("m-0000000000a2", "fold", 0), ("m-0000000000a3", "age", 100)):
+    # the first of the month 90 days back: over 90 days old, in a month that ended since, so the prune keeps its file
+    # (a fixed 100 days falls in a pruned month whenever it lands late in one)
+    old = (now - timedelta(days=90)).replace(day=1)
+    rows = (("m-0000000000a1", "age", 8), ("m-0000000000a2", "fold", 0), ("m-0000000000a3", "age", (now - old).days))
+    for mid, why, age in rows:
         at = now - timedelta(days=age)
         e = MailEntry(id=mid, from_=SYSTEM, to=[PERSON], at=at.strftime("%Y-%m-%dT%H:%M:%SZ"), kind="note",
                       text=f"archived {why} {age}", root=mid)  # fmt: skip
