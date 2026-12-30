@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4460",
+ "holder": null,
  "branch": "build-td-4460",
  "pr": 7352,
  "entered_at": "2026-12-30T05:37:19Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "9756956de23158e2391446389b301a1757663a28",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "9756956de23158e2391446389b301a1757663a28",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T05:37:19Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 9756956de. Done when is met: a sync pull request that a second home's session stands on or has claimed is not merged, and is merged once that lapses. The lifts go by the same test. I ran the new tests with the sync-pass, lifts, claims-across-homes, homes, take-over and sync-check suites: all pass, and ruff is clean. With the fresh reading stubbed out, the held pull request is merged, so that half is needed. With origin made unreachable, _homes_look returns False and keeps the last reading. The branch merges cleanly with main. Four minor findings, the first three the earlier review's, each confirmed: 1. minor: docs/design/4.4c-several-homes.md, \"Nor is it merged under that session\", and docs/history/TD-4460.md give the lifts' merge to the home that does the shared work. The same file says \"The home that wrote a lift lands it\", whoever does the shared work, and _lifts_repo never asks _does_shared_work. The code guards every home; the text should say the home that wrote them. 2. minor: _sync_merge_in (src/sessionorc/agent_sync.py) reads the other homes once, before sync_mod.compose. The held test after compose uses that same reading, so a claim another home makes while the squash is composed is missed. Found by reading the code, not run. A second _homes_look there would close it. 3. minor: no committed test drives _homes_look's own failure path; the unreadable case replaces the whole method. The path works (above), but nothing guards it. 4. minor: the docstrings of _homes_predicate and _homes_elsewhere (src/sessionorc/agent_homes.py) still say the reading is the last homes' step's; it may now be _homes_look's.",
+   "by": "ao-shiftlead-protected-read-td-4460",
+   "to": "merge",
+   "head": "9756956de23158e2391446389b301a1757663a28",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4460",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T05:39:56Z",
+    "ended": "2026-12-30T05:45:03Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 424369,
+      "cache_write": 99793,
+      "input": 12,
+      "output": 5104,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9853
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T05:45:03Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9756956de23158e2391446389b301a1757663a28",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
