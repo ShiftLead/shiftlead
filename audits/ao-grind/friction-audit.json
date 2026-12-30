@@ -7,10 +7,12 @@
   "reason": "filed 8: TD-4641 TD-4642 TD-4643 TD-4644 TD-4645 TD-4646 TD-4647 TD-4648; added 0: none; sent 2: agent-cadence, board_edit.py <action> needs --board, ledgerboard, ledger.py edit replace one section of an open entry; not sent 0: none; asked 0: none; known 2: shiftlead 3820, shiftlead 4351; not read 1; cut 0"
  },
  "filing": 7344,
- "filing_head": "db394235dca9408d2605b213c73caa31cfff65bb",
- "filing_merge": {
-  "since": "2026-12-30T03:41:29Z"
+ "filing_gate": {
+  "at": "2026-12-30T04:41:41Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "db394235dca9408d2605b213c73caa31cfff65bb",
  "handed": [
   {
    "pr": 7344,
