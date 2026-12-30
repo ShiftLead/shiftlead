@@ -2,22 +2,29 @@
  "id": "TD-4125",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4125",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4125",
  "pr": 7317,
- "entered_at": "2026-12-30T01:35:31Z",
+ "entered_at": "2026-12-30T01:40:39Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "eec17d5004d9df331ae3b4e5b478b67c95d41f68",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T01:35:31Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at eec17d500. The block, both shell commands (run on the live state branch: they give what the pull request shows), the flow check, the tests and the TD-4624 fix hold. One thing must change. 1. build-changing: docs/briefs/friction-audit.md, \"The reason your run ends with\", says \"Only the entries this run filed are written as `TD-n`\", because \"the home reads each `TD-n` in a `findings-filed` reason as filed by the run\". That stopped being true with TD-4408, which is in this branch's base. This audit has `batch:`, so its run is told (stage_audit_start._batched) to add to an open entry of the same kind that names the same file, and to name it in the reason. stage_audit_filing.refusal refuses an end that changes an open entry's findings and does not name it (\"which the end does not name: name each entry you add to\"), and accepts a named entry it added to. The brief comes last in the prompt and so wins, so a run that adds to an entry follows it into a refusal. auditor.md, whose `batch:` rules this PR says hold for this audit, says the opposite too (\"you name an entry only where you add to it\"). Fix: say that entries filed AND entries added to are written as `TD-n`, every other one as repo and bare number, and say where the added-to ones stand in the form. Correct the same sentence in design 4.7 (\"refuses one that is not\") in this pull request, with its history line. 2. minor: the same brief, \"Publish only what passes the check\", says that where the check flags an open entry's old words, \"do not add to that entry: file your own\". Where the two would fit in one entry, stage_audit_filing._together_problem refuses the new one and says to add to the old one, so the run has no accepted end but `other`. It is rare (the 12 open grouped entries I ran the check on all passed). Say what the run does then, for example leave that cause out and say so in the reason. 3. minor: docs/ledger/TD-4126.md gains the `live-td4125` gate, but its Kind line stays `live-check` with no `#7317`. Design 4.9b (A live check waits on a gate for its build to be live) has the pull request that archives the build append its own number there.",
+   "by": "ao-shiftlead-review-td-4125",
+   "to": "build",
+   "head": "eec17d5004d9df331ae3b4e5b478b67c95d41f68",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4125",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T01:35:47Z",
+    "ended": "2026-12-30T01:40:39Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 544829,
+      "cache_write": 111280,
+      "input": 14,
+      "output": 5804,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1153
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T01:40:39Z"
   }
  ],
  "intent": null,
