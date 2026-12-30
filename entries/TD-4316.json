@@ -3,10 +3,10 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
- "branch": "td-4316-full-day",
- "pr": 7343,
- "entered_at": "2026-12-30T02:50:07Z",
+ "holder": "ao-shiftlead-build-td-4316",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-30T12:09:33Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
@@ -16,81 +16,26 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "check-waits",
-   "reason": "Read over 2026-12-28 and 12-29 on the live copy: the average, the slow-stack share, the start's builds and the smokes hold; one hourly line with no start has a longest of 1.50 s, filed as TD-4640, which TD-4316 now waits on (#7343).",
-   "by": "ao-shiftlead-build-td-4316",
-   "to": "merge",
-   "head": "bcf2489a2566e5462125294fee8f303186079575",
-   "run": {
-    "session": "ao-shiftlead-build-td-4316",
-    "team": "ao-grind",
-    "flow": "design-wise",
-    "model": "claude-sonnet-5-6",
-    "tool": "claude-code",
-    "tool_version": "2.1.358 (Claude Code)",
-    "login": "claude-code:default",
-    "login_moves": [],
-    "started": "2026-12-30T02:50:05Z",
-    "ended": "2026-12-30T03:18:18Z",
-    "models": {
-     "claude-sonnet-5-6": {
-      "cache_read": 5095179,
-      "cache_write": 232783,
-      "input": 100,
-      "output": 33717,
-      "turns": 48,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.778
-      }
-     }
-    },
-    "spent_before": {
-     "claude-sonnet-5-6": {
-      "input": 82,
-      "output": 22757,
-      "cache_read": 2905978,
-      "cache_write": 202588,
-      "turns": 37,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.3287
-      }
-     }
-    },
-    "asks": 0,
-    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
-   },
-   "at": "2026-12-30T03:18:18Z"
-  }
- ],
+ "history": [],
  "intent": null,
- "closed_at": "2026-12-30T03:20:38Z",
+ "closed_at": null,
  "sent_back": 0,
  "live_check": true,
  "design_first": false,
  "spent_before": {
   "ao-shiftlead-build-td-4316": {
    "claude-sonnet-5-6": {
-    "input": 82,
-    "output": 22757,
-    "cache_read": 2905978,
-    "cache_write": 202588,
-    "turns": 37,
+    "input": 190,
+    "output": 57637,
+    "cache_read": 8459919,
+    "cache_write": 436839,
+    "turns": 88,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 1.3287
+     "\u2248$": 3.1701
     }
    }
   }
  },
- "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
- "last_step": null,
- "check_waits": 7343,
- "merging": null,
- "clearing": null,
- "carried": null
+ "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
 }
