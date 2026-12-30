@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4650",
+ "holder": null,
  "branch": "build-td-4650",
  "pr": 7365,
  "entered_at": "2026-12-30T10:18:23Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "42f4f2cf147f076147aaa3bb1cd3630d9930ee14",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "42f4f2cf147f076147aaa3bb1cd3630d9930ee14",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T10:18:23Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 42f4f2cf1. The Done when holds: tests/test_agent_homes.py and tests/test_homes.py pass at the head (87 passed), and the three new tests all fail with main's homes.py and agent_homes.py. Lint is clean and the precheck is green on this head. I also read these paths: the owed record is saved with the handled mark before anything that can fail; it is carried out after a failed step too; it is read back from the host record at a restart; the new per-checkout step lock is not taken again by anything the step calls; a node's sessions stay in the graph while its link is down, so a refused close stays owed. Three findings, all minor. 1. minor: docs/design/4.4c-several-homes.md says the teams and the note are kept \"each with the time\", but the record has one `at` for all of it, moved forward when more is added (`homes._owe`). The text should say one time, that of the last addition. 2. minor, the earlier review's second, confirmed by reading: `HomesMixin._homes_end` leaves any session created after `owed.at`, even where the team was not started again. `owed.at` is when the step began and the started mark is cleared only after it, so a session a pass already under way creates in between is left running. The window is narrow; also asking that the team's started mark be later than `owed.at` would close it. 3. minor, the earlier review's first, confirmed: no test covers `--new-id` keeping `owed` (I ran it by hand and it does), nor a home that stands aside keeping it when the step's result is lost.",
+   "by": "ao-shiftlead-protected-read-td-4650",
+   "to": "merge",
+   "head": "42f4f2cf147f076147aaa3bb1cd3630d9930ee14",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4650",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T10:19:11Z",
+    "ended": "2026-12-30T10:22:56Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 224590,
+      "cache_write": 74915,
+      "input": 8,
+      "output": 3792,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7201
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T10:22:56Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "42f4f2cf147f076147aaa3bb1cd3630d9930ee14",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
