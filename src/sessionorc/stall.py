@@ -48,6 +48,9 @@ KINDS = ("call", "tick")  # the sections told by the `PICKED` busiest, `<kind> �
 PICKED = 5
 JOBS = ("stage", "repos", "transcripts", "seat file", "sweep")  # the threads' jobs told by name (TD-4489)
 REST = "the rest"  # what the other threads computed beside `JOBS`
+# the sections that tell their longest processor seconds beside their longest (TD-4640): a count long by the clock and
+# short in computing was held from outside, by swap, load or a wait for the interpreter
+COMPUTING = ("queue",)
 
 # who a push is made for (TD-3102): `hook` in a hook's call, `tick` in the tick, else `call`
 BY: contextvars.ContextVar[str] = contextvars.ContextVar("stall_by", default="call")
@@ -137,13 +140,15 @@ class Watch:
 
 class Spent:
     """The loop's account over the last `WINDOW` (TD-3102), in `BUCKET`-wide buckets: per section its count, the
-    seconds the loop thread ran its code and its longest; and the late beats' count and latest. Written and read on
+    seconds the loop thread ran its code and its longest, and the most processor seconds one of them took (told for
+    the sections of `COMPUTING`); and the late beats' count and latest. Written and read on
     the loop's thread alone, but for `job`, which any thread calls."""
 
     def __init__(self, clock: Any = time.monotonic) -> None:
         self._clock = clock
         self.since = clock()
-        self._buckets: dict[int, dict[str, list[float]]] = {}  # bucket -> section -> [count, busy, longest]
+        # bucket -> section -> [count, busy, longest, longest computing]
+        self._buckets: dict[int, dict[str, list[float]]] = {}
         self._passes: dict[int, list[float]] = {}  # bucket -> the Queue reader's passes, the seconds each took
         self._cpu: dict[int, list[float]] = {}  # bucket -> [the loop thread's processor seconds, the others']
         self._jobs: dict[int, dict[str, float]] = {}  # bucket -> a name of `JOBS` -> its threads' processor seconds
@@ -159,11 +164,14 @@ class Spent:
             del self._cpu[k]
         return self._buckets.setdefault(now, {})
 
-    def add(self, section: str, busy: float) -> None:
-        row = self._bucket().setdefault(section, [0, 0.0, 0.0])
+    def add(self, section: str, busy: float, computing: float = 0.0) -> None:
+        """One count of `section`: `busy` seconds of the clock in the loop's thread, `computing` of them the thread's
+        own processor time."""
+        row = self._bucket().setdefault(section, [0, 0.0, 0.0, 0.0])
         row[0] += 1
         row[1] += busy
         row[2] = max(row[2], busy)
+        row[3] = max(row[3], computing)
 
     def passed(self, took: float) -> None:
         """One pass of the Queue's reader, `took` seconds of its own (§4.4 *The pass runs in a process of its own*,
@@ -198,7 +206,8 @@ class Spent:
 
     def view(self) -> dict[str, Any]:
         """`{window, late: {n, total, longest}, sections: {name: {n, busy, longest, share}}}`, the window in seconds
-        (the uptime while it is under `WINDOW`), `share` the section's busy seconds over the window; and, where the
+        (the uptime while it is under `WINDOW`), `share` the section's busy seconds over the window, and a section of
+        `COMPUTING` its `computing` too, the most processor seconds one count of it took; and, where the
         Queue's reader made a pass in it, `reader: {n, median, longest}`, its own seconds; and, once two beats have
         read the clocks, `computed: {loop: {busy, share}, others: {busy, share}}`, `share` over the window, so
         `others` can pass 1; and with it `threads: {name: {busy, share}}`, the processor seconds of each of `JOBS`
@@ -207,16 +216,18 @@ class Spent:
         window = min(WINDOW, max(self._clock() - self.since, 1e-9))
         rows: dict[str, list[float]] = {}
         for b in self._buckets.values():
-            for name, (n, busy, longest) in b.items():
-                r = rows.setdefault(name, [0, 0.0, 0.0])
+            for name, (n, busy, longest, computing) in b.items():
+                r = rows.setdefault(name, [0, 0.0, 0.0, 0.0])
                 r[0] += n
                 r[1] += busy
                 r[2] = max(r[2], longest)
-        late = rows.pop("late", [0, 0.0, 0.0])
+                r[3] = max(r[3], computing)
+        late = rows.pop("late", [0, 0.0, 0.0, 0.0])
         passes = [took for b in self._passes.values() for took in b]
         out = {
             name: {"n": int(n), "busy": round(busy, 4), "longest": round(longest, 4), "share": busy / window}
-            for name, (n, busy, longest) in sorted(rows.items())
+            | ({"computing": round(computing, 4)} if name in COMPUTING else {})
+            for name, (n, busy, longest, computing) in sorted(rows.items())
         }
         view = {
             "window": round(window, 1),
@@ -298,9 +309,10 @@ def words(view: dict[str, Any]) -> str:
             told = (f"{name} {100 * float(r['share']):.1f}%" for name, r in threads.items())
             parts.append(f"threads: {', '.join(told)}")
         for name, r in pick(view)["sections"].items():
+            computing = f"computing at most {float(r['computing']):.2f} s, " if "computing" in r else ""
             parts.append(
                 f"{name} {float(r['busy']):.1f} s ({100 * float(r['share']):.1f}%, "
-                f"longest {float(r['longest']):.2f} s, ×{int(r['n'])})"
+                f"longest {float(r['longest']):.2f} s, {computing}×{int(r['n'])})"
             )
         if reader := view.get("reader"):
             parts.append(
@@ -322,24 +334,28 @@ _running = _Running()
 
 class _Timed:
     """`coro` awaited with the loop thread's time in its own steps counted as `section` (TD-3102): each step of the
-    coroutine is timed, less any section timed inside it, which counts its own."""
+    coroutine is timed, by the clock and by the thread's own processor time, less any section timed inside it, which
+    counts its own."""
 
-    __slots__ = ("_coro", "_section", "_busy", "_inner")
+    __slots__ = ("_coro", "_section", "_busy", "_inner", "_computing", "_inner_computing")
 
     def __init__(self, section: str, coro: Coroutine[Any, Any, Any]) -> None:
         self._coro, self._section, self._busy, self._inner = coro, section, 0.0, 0.0
+        self._computing, self._inner_computing = 0.0, 0.0
 
     def _step(self, send: Any, value: Any) -> Any:
         _running.stack.append(self)
-        start = time.perf_counter()
+        start, cpu = time.perf_counter(), time.thread_time()
         try:
             return send(value)
         finally:
-            took = time.perf_counter() - start
+            computed, took = time.thread_time() - cpu, time.perf_counter() - start
             _running.stack.pop()
             self._busy += took
+            self._computing += computed
             if _running.stack:
                 _running.stack[-1]._inner += took
+                _running.stack[-1]._inner_computing += computed
 
     def __await__(self) -> Generator[Any, Any, Any]:
         coro = self._coro
@@ -359,7 +375,8 @@ class _Timed:
                 except BaseException as e:  # noqa: BLE001 — a cancel or an error thrown in goes to the coroutine
                     send, arg = coro.throw, e
         finally:
-            spent.add(self._section, max(0.0, self._busy - self._inner))
+            busy = max(0.0, self._busy - self._inner)
+            spent.add(self._section, busy, max(0.0, self._computing - self._inner_computing))
 
 
 def unwrapped(obj: Any) -> Coroutine[Any, Any, Any] | None:
