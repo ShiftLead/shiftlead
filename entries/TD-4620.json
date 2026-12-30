@@ -2,18 +2,19 @@
  "id": "TD-4620",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4620",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4620",
  "pr": 7336,
- "entered_at": "2026-12-30T02:29:13Z",
+ "entered_at": "2026-12-30T02:33:21Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "ee81dbebdfed151e1e7c7249df41ef977559eb8e",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "ee81dbebdfed151e1e7c7249df41ef977559eb8e",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T02:29:13Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at ee81dbeb. 2 findings, 1 blocks. (1) build-changing: the design states the three unbuilt builds as built. Every new passage is marked \"(TD-4620, built by TD-4629 | TD-4630 | TD-4631)\" and none carries *designed, not built*, though all three entries are open and no code has changed. So at the merge the design says as true now what is not: \u00a74.4's lead (\"Any host begins another for as long as it reads ledgers\"), the account's `ledgers`, *A ledger is read in a process of its own*, the `os.scandir` look (ledger.stamp still walks path objects, ledger.py:1858), *A stage pass uses again what has not moved* and the sentence added to the built TD-4488 bullet (\"what is only read is parsed once\"), \u00a74.7's `loop:` line ending in a \"ledger reader\" figure that stall.words does not print, and \u00a74.9c *The records are read once* naming `seen` and `seen_jobs`, which StageStore does not have (stagerecord.py has entries, jobs, entry alone). The repo's convention is the mark with its build: TD-4482's design (#7271) wrote \"designed, not built: TD-4487\" and its build (#7286) changed it to \"built by TD-4488\"; TD-4612's (#7324) wrote it 17 times; this pull request's own primer line does say \"designed, TD-4629: until that is built\", and TD-4629's Done when asks that the primer \"drops its designed\" and \u00a74.4 and \u00a74.7 \"say it as built\", which presumes the mark. Fix: mark each of these passages *designed, not built* with its build (\u00a74.4's lead and `ledgers`, the five-point block's built points, the TD-4488 bullet's added clause, \u00a74.7, \u00a74.9c), leaving the builds to turn them. (2) minor: \u00a74.4 *What the stage pass and the repos' reading compute* says \"a median wait of 2,037 ms over 181 builds, 37 over the budget\", which reads as 37 builds; 95 of the 181 were over two seconds (TD-4620's Why; I count 94 of 180 from the rows file), and 37 is the milliseconds over. Say \"37 ms over\". Checked and holding: the load bands and the `ops` bands recomputed from the home's rows file and sar (37 at 1,339.5 ms, 32 at 1,530.7, 206 over 32 at 2,358.5; 139 builds at 2.0 s from 0.3 to 0.6); 9.2 of 10.7 s a minute, the 6.5 s fall and the 7% left; a fresh interpreter's start, 0.35 s; the ledger is read after _merging_read (stage_tick.py:367-369) and by git at the ref, so keeping it by commit is sound; every function the three builds name exists; the home learns prefixes once after a pass, so sending them once a child is as today; the three Worth keeping answers are there and can be counted; the synopsis keeps its shape and its two assumptions are real; no model is given work, no control changes, the primer is updated. The first read's three minor findings still stand at this head (the archive's entries unpickled in the home too; the job-record scans TD-4630's list leaves out, with stage_tick.py:412, 1024 and 1121, stage_job_pass.py:279, stage_job_merge.py:53 and stage_notices.py:172; a press waiting its child's 0.3 s start): they are not counted again here.",
+   "by": "ao-shiftlead-second-read-td-4620",
+   "to": "design",
+   "head": "ee81dbebdfed151e1e7c7249df41ef977559eb8e",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4620",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T02:29:26Z",
+    "ended": "2026-12-30T02:33:21Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1948490,
+      "cache_write": 117160,
+      "input": 38,
+      "output": 13460,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.803
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T02:33:21Z"
   }
  ],
  "intent": null,
