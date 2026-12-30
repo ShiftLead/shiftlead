@@ -18,7 +18,17 @@
   "unlisted": 43,
   "unresolved": 4
  },
- "ended": null,
+ "ended": {
+  "at": "2026-12-30T15:02:45Z",
+  "by": "ao-shiftlead-audit-ao-grind-tests-audit",
+  "outcome": "findings-filed",
+  "reason": "Filed TD-4668, TD-4669, TD-4670, TD-4671, TD-4672, TD-4673, TD-4674, TD-4675, TD-4676, TD-4677, TD-4678. Added to TD-4510, TD-4511, TD-4515, TD-4523, TD-4525, TD-4527, TD-4529, TD-4534, TD-4539, TD-4541, TD-4549, TD-4550, TD-4554, TD-4561, TD-4562, TD-4563, TD-4565, TD-4567, TD-4572, TD-4575, TD-4579, TD-4580, TD-4581. Note: #7313 (the previous run's filing) is still open and edits some of the same entries."
+ },
+ "filing": 7380,
+ "filing_head": "e24a6d3307ab0bf0cef26905ba57487402959c6a",
+ "filing_merge": {
+  "since": "2026-12-30T15:02:45Z"
+ },
  "handed": [
   {
    "pr": 5780,
@@ -31,13 +41,17 @@
   {
    "pr": 7313,
    "read_from": "0afc46309b7abd29bb252a9270ccd7eefffac09a"
+  },
+  {
+   "pr": 7380,
+   "read_from": "7ec8100811ccfa5e8819f5cded604ce0829bfe3f"
   }
  ],
- "holder": "ao-shiftlead-audit-ao-grind-tests-audit",
+ "holder": null,
  "measure": "done",
  "measure_by": "2026-12-30T10:51:29Z",
  "offers": 1,
- "read_from": "7ec8100811ccfa5e8819f5cded604ce0829bfe3f",
+ "read_from": "822a8bf88be8822cfcca4352a9f7c4b8e483cb24",
  "slot_at": "2026-12-30T11:50:48Z",
  "started_at": "2026-12-30T11:33:46Z"
 }
