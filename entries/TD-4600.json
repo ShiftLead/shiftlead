@@ -2,22 +2,29 @@
  "id": "TD-4600",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4600",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4600",
  "pr": 7331,
- "entered_at": "2026-12-30T01:21:39Z",
+ "entered_at": "2026-12-30T01:26:45Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "449cf76a7197036a96150fc8e2a8d1a30bac2b94",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T01:21:39Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7331 at 449cf76a7: 5 findings, 2 to fix before it ships. Checked against the code by refs; no code was run. 1. build-changing. \u00a74.9d parts table (jobs:<seat> \"could not read the pull requests\"), TD-4621 Fix 1 and Done when (\"pull requests not read fail the jobs' part\") can never count. _jobs' rows_of (stage_tick.py) is None only when prs is None or carries an error. repo_facts (stage_pass.py) gets the same prs, calls the same rows_of and returns None for every team of the repo. The design's own rule then counts the job part neither way (\"for a job's part, for every team of the repo\" failed). A persistent error in the reading is also dropped earlier: job_readings (agent_stage.py) hands no orders, again neither way. So the builder cannot satisfy both sentences. Say that pull requests not read is told by the teams' own fault (origin), and drop it from the jobs' row, Fix 1 and the test. 2. build-changing. docs/synopses/TD-4600.md, What it does: after \"is said on the team's page, with since when, why ... and you get one note\", it says \"So is a single entry the home cannot read\". The design draws no team-page line and no since-when for one entry: it is told by the unread:<team> note alone (TD-4622 builds only the note). Say that one unreadable entry gets a note and nothing on the page. 3. minor. TD-4621 Location and Fix 5 name _stuck_job in sessionorc/agent_tick.py. There is no such function; the decided-line reading is _job_order (reached from _stuck_orders). _stuck_job_words in ui/inbox.py does exist. 4. minor. A board reading (or a moved repo's ledger reading) that keeps failing also makes job_readings hand no orders, so no answered question is given while the teams go on. It counts neither way, the new rule 13 word is not reached for it (the stored stuck entries are kept as they were), and \"What is left out\" does not name it. Name it there with why nothing need be said, or what already says it. 5. minor. Worth keeping, \"Not worth keeping if\": it counts unread: notes too, but says the home's log holds when each failure ended. The design logs a start and end for parts only; an entry's run is in memory and ends silently, so for those notes the half-hour test cannot be looked up. Add the log line or limit the count to pass-parts:.",
+   "by": "ao-shiftlead-first-read-td-4600",
+   "to": "design",
+   "head": "449cf76a7197036a96150fc8e2a8d1a30bac2b94",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T01:22:22Z",
+    "ended": "2026-12-30T01:26:45Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1926415,
+      "cache_write": 160852,
+      "input": 34,
+      "output": 12803,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9641
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T01:26:45Z"
   }
  ],
  "intent": null,
