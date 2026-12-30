@@ -174,9 +174,9 @@ class HomesMixin:
     @contextlib.asynccontextmanager
     async def _homes_claiming(self, s: Session, ref: str, force: bool) -> AsyncIterator[dict[str, Any]]:
         """A new claim's part of the homes' files (§4.4c *A claim no team made*), around the write of the claim on
-        the record: `{refused}`, `{untold}` or `{}` with `overridden` (`homes.claim`). The repo's turn is held until
-        the body ends, so no step writes the file between the push and the record. With no other home listed by the
-        last step's reading nothing is asked or pushed."""
+        the record: `{refused}`, `{untold}` or `{}` with `overridden` (`homes_claims.claim`). The repo's turn is held
+        until the body ends, so no step writes the file between the push and the record. With no other home listed by
+        the last step's reading nothing is asked or pushed."""
         name, _ = mail.claim_key(ref, self._claim_repo(s))  # type: ignore[attr-defined]
         root = next(
             (str(r) for r in hosts.local_host().repos() if self._homes_claim_repo(str(r)).casefold() == name), None
