@@ -38,7 +38,10 @@
     beside the change, a mapping in the change's own shape, and the write is refused where a key it names no longer holds
     what it says, null being a key not set (*designed, not built*, TD-4709; §4.5 screen 16 *One way to save*). A null
     `unattended_keep` reads as one not sent, so an **empty text clears it** and the built-in 30 holds (*designed, not
-    built*, TD-4709).
+    built*, TD-4709). `spend` is replaced whole today; *designed, not built* (TD-4709): the call **lays the `weights` it is
+    given on those held**, key by key, in its own load, edit and save. A model named is written with all its prices, null takes
+    that model or `as_of` out so that the built-in one holds, and one not named stays as it is; with nothing named the
+    call is refused. `was` compares the keys it names alone.
   - **`personal_set`** (*designed, not built*, TD-3640), the Settings page's *Personal repo* row, a person's own: `personal`,
     after the checks of §4.9f *The Personal repo*. **`repo_about`** (TD-3634), the Repo page's **✎**, the
     same: `repos.<repo>.about`, a line of at most 300 characters, emptied to remove the key; `set_settings` refuses it.
