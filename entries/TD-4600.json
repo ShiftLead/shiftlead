@@ -2,17 +2,17 @@
  "id": "TD-4600",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4600",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4600",
  "pr": 7331,
- "entered_at": "2026-12-30T02:30:10Z",
+ "entered_at": "2026-12-30T02:33:34Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "449cf76a7197036a96150fc8e2a8d1a30bac2b94",
+   "head": "edaf4f29850035a34fd5a58a99189a0b14b02118",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T02:30:10Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at edaf4f29. The part keys, the new-entries, audits and jobs causes, and the rule 13 reasoning match the code. Three things to fix, three minor. 1. build-changing: an entry the home silently cannot read is still told to nobody. TD-4622 counts only the step that `_entry_step`'s `except` answers. `step` also answers `read=False` with no exception wherever `reading_on` is None (stage_pass.py:229): an entry's text that `answer_on` refuses, or missing text, or a record's pull request that no read holds and that cannot be read by number (stage_read.py:521-533, rows_for :219-221). Such an entry stands still for good. \u00a74.9d's \"Where an error stops the reading of one entry\" can be read as covering it, *What is left out* does not name it, and the synopsis says \"A single entry that the home cannot read ... gets a note\". Either count these (telling them from an unread machine) or say they are left out and why, in the design, the synopsis and TD-4622. 2. build-changing: the third *Worth keeping* answer says \"The person inbox and its archive hold the notes\". A Dismiss deletes and archives nothing (\u00a74.10 *The person inbox sheds its own*), so a note the person read and dismissed leaves no trace, and \"no note has been sent\" would read true when notes were sent. Count from something that stays, such as the log: the design already logs a part standing and ending; an entry's note would need a line too. 3. build-changing (a false statement): the synopsis's last line, \"a note stays until you dismiss it\". A system note ages into the archive 7 days after it landed (\u00a74.10, rule 3). 4. minor: \u00a74.9d says an entry's run ends when a pass no longer turns to it and names \"failed for the team\" as counting neither way. TD-4622 also leaves out a team whose second sweep was not read; the design does not say it, and a builder from the design would drop those runs there. 5. minor: the line for some of a team's audits is worded only for two (\"nightly and docs ... starts neither\"). There is no wording for one (the case TD-4621's *Done when* tests) or for three. 6. minor: \"unless that reading says ... that a session has it\": `_job_order` treats `held` and `busy` alike (agent_tick.py:1352), and `busy` is the seat's session on another line. Say that a `busy` reading does not suppress `failing`, since the last reading is kept while the jobs' sweep raises.",
+   "by": "ao-shiftlead-first-read-td-4600",
+   "to": "design",
+   "head": "edaf4f29850035a34fd5a58a99189a0b14b02118",
+   "findings": {
+    "all": 6,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T02:30:34Z",
+    "ended": "2026-12-30T02:33:34Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2174697,
+      "cache_write": 158051,
+      "input": 34,
+      "output": 15659,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0064
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 38,
+      "output": 18437,
+      "cache_read": 2289357,
+      "cache_write": 169139,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0899
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T02:33:34Z"
   }
  ],
  "intent": null,
