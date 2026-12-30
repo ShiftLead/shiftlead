@@ -72,7 +72,10 @@ def test_each_role_this_repo_runs_names_its_file_and_each_named_file_exists():
 @pytest.mark.unit
 def test_the_added_audits_name_their_briefs_and_each_exists():
     named = _audit_briefs()
-    assert named == {"design-wise.friction-audit": "docs/briefs/friction-audit.md"}
+    assert named == {
+        "design-wise.friction-audit": "docs/briefs/friction-audit.md",
+        "design-wise.tools-audit": "docs/briefs/tools-audit.md",
+    }
     for audit, rel in named.items():
         assert (ROOT / rel).is_file(), f"flows.{audit}.brief names {rel}, which is not in the repo"
 
@@ -120,9 +123,9 @@ def test_both_briefs_name_the_check_and_its_widths():
         assert all(w in line for w in ("a phone", "the middle", "a desk")), name
 
 
-def _snippet(holding: str) -> str:
-    """The one `sh` block of the Friction audit's brief that holds `holding`, its indentation as written."""
-    text = (BRIEFS / "friction-audit.md").read_text(encoding="utf-8")
+def _snippet(holding: str, brief: str = "friction-audit.md") -> str:
+    """The one `sh` block of `brief` (an audit's) that holds `holding`, its indentation as written."""
+    text = (BRIEFS / brief).read_text(encoding="utf-8")
     [block] = [b for b in re.findall(r"^```sh\n(.*?)^```$", text, re.M | re.S) if holding in b]
     return block
 
@@ -191,3 +194,51 @@ def test_the_friction_reasons_form_is_the_designs_and_counts_the_entries_added_t
         forms.append(" ".join(form.split()))
     assert forms[0] == forms[1]
     assert forms[0].startswith("filed <n>: <ids>; added <n>: <ids>; sent <n>:")
+
+
+@pytest.mark.unit
+def test_the_tools_briefs_reasons_command_lists_one_teams_ends_oldest_first_and_says_when_it_failed(tmp_path):
+    # TD-4291: the version that last passed, and what the run before said, are read from this audit's record alone
+    def ended(at: str, reason: str) -> dict:
+        return {"ended": {"at": at, "by": "s", "outcome": "nothing-found", "reason": reason}}
+
+    rec = "audits/ao-grind/tools-audit.json"
+    first, second = ended("2026-01-01T00:00:00Z", "first"), ended("2026-01-08T00:00:00Z", "second")
+    versions = [(rec, first), (rec, {"holder": "x"}), (rec, second), ("audits/other/tools-audit.json", first)]
+    clone = _state_repo(tmp_path, versions)
+    script = _snippet("PIPESTATUS", "tools-audit.md").replace("<team>", "ao-grind")
+    assert _sh(script, clone).splitlines() == [
+        "2026-01-01 nothing-found: first",
+        "2026-01-08 nothing-found: second",
+        "status: 0 0",
+    ]
+    subprocess.run(["git", "remote", "set-url", "origin", str(tmp_path / "nowhere")], cwd=clone, check=True)
+    failed = _sh(script, clone).splitlines()
+    assert len(failed) == 1 and failed[0] != "status: 0 0"
+
+
+@pytest.mark.unit
+def test_the_tools_briefs_tries_each_tool_twice_over_on_its_test_login_under_its_own_bound(tmp_path):
+    # TD-4291: the block run with stubs for `pdm` and `timeout`, so each try's command is what the brief writes
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    (stubs / "timeout").write_text('#!/bin/sh\necho "timeout $1 $2 $3"; shift 3; exec "$@"\n')
+    (stubs / "pdm").write_text('#!/bin/sh\necho "pdm $*"; case "$*" in *--smoke*) exit 1;; esac\n')
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "SHIFTLEAD_SCRATCH": str(tmp_path / "s")}
+    out = subprocess.run(
+        ["bash", "-c", _snippet("gemini-walk", "tools-audit.md")], env=env, capture_output=True, text=True, check=True
+    ).stdout
+    log = tmp_path / "s" / "tools"
+    assert (log / "status").read_text().splitlines() == [
+        "gemini-walk: exit 0",
+        "gemini-smoke: exit 1",
+        "grok-walk: exit 0",
+        "grok-smoke: exit 1",
+    ]
+    assert (log / "grok-smoke.log").read_text().splitlines() == [
+        "timeout -k 120 2700",
+        "pdm run conformance grok --profile grok-conformance --smoke",
+    ]
+    assert "gemini-walk: exit 0" in out
