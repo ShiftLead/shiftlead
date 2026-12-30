@@ -280,7 +280,7 @@ class ProcessReader(Reader):
 READER: Callable[[Mapping[str, Any]], Reader] = ProcessReader
 
 
-def _read(stream: BinaryIO) -> Any:
+def read_message(stream: BinaryIO) -> Any:
     """The next message, or None at the stream's end."""
     head = stream.read(_LENGTH.size)
     if len(head) < _LENGTH.size:
@@ -299,7 +299,7 @@ def serve(taken: BinaryIO, given: BinaryIO) -> None:
 
     say(("hello", build_mod.info()))
     deriver = Deriver()
-    while (message := _read(taken)) is not None:
+    while (message := read_message(taken)) is not None:
         if message[0] != "derive":
             deriver.take(*message)  # a raise here ends the child: what it holds is no longer what was sent
             continue
@@ -313,14 +313,19 @@ def serve(taken: BinaryIO, given: BinaryIO) -> None:
         say(("done", at, took))
 
 
-def main() -> None:
+def run_child(serving: Callable[[BinaryIO], None]) -> None:
+    """A reader child's life: `serving` is handed the stream its messages go out on, and the process ends with it."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # a Ctrl+C at the agent's terminal: its end is its stdin's
     given = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)  # a stray print goes to the journal, never into the messages
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING, format="%(name)s: %(message)s")
     with contextlib.suppress(BrokenPipeError):  # the agent went while an answer was written
-        serve(sys.stdin.buffer, given)
+        serving(given)
     os._exit(0)  # nothing to tidy, and no flush of a pipe nobody reads
+
+
+def main() -> None:
+    run_child(lambda given: serve(sys.stdin.buffer, given))
 
 
 if __name__ == "__main__":
