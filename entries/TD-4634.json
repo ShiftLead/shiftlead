@@ -2,18 +2,19 @@
  "id": "TD-4634",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4634",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4634",
  "pr": 7355,
- "entered_at": "2026-12-30T19:06:36Z",
+ "entered_at": "2026-12-30T19:11:51Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -363,6 +369,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T19:06:36Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready. Read at b06a2d67f8. The design meets TD-4634's Done when and its four builds are filed; the three Worth keeping answers hold against the repo (the home is a git tree whose add commits read 'logins: <login> added\u2026', so the count can be made; the copy's reason holds, since the launch's own --settings layer would win over the login's file). Checked against the code: make_home, is_home, default_home and both launches are as the design says, the person's default settings file holds every copied key, and Claude Code 2.1.358 knows the variable. The first read's five minor findings stand, and its first is real on this machine: the person's own permissions hold defaultMode, which the tick's words do not name. Two more, both minor, for the builds: 1. TD-4651 / \u00a74.3 Every session draws where tmux keeps its history: a new Claude Code login with no billing set signs in by running the tool itself in its tools shell, with home_env alone (agent.py _login_shell, signin_command), so that shell still draws full screen in Focus; say whether it gets the variable. 2. Worth keeping, Not worth keeping if: it answers for the pointers and the copy, and says nothing that would end the launch's variable or Grok Build's flag. Not a finding: the branch now conflicts with main in docs/design/4.2b-tools.md, where TD-4633's new part (#7359) landed at the same place; both parts are kept whole.",
+   "by": "ao-shiftlead-second-read-td-4634",
+   "to": "fact-check",
+   "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4634",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T19:08:24Z",
+    "ended": "2026-12-30T19:11:51Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1122841,
+      "cache_write": 109632,
+      "input": 24,
+      "output": 11759,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4492
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T19:11:51Z"
   }
  ],
  "intent": null,
