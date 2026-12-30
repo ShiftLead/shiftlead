@@ -61,6 +61,8 @@ class Home:
         )
         for team in got.stop:  # as the host agent applies a stop
             self.marks[team] = {"stopped": {"at": "x", "by": "taken"}}
+        if got.owed:  # and says so, once it has ended the sessions and told the person
+            homes.done(self.state, self.save, at=got.owed["at"], ended=got.end, told=[f for f, _ in got.notes])
         return got
 
     def start(self, team: str, at: datetime = NOW, *, person: bool = True) -> str | None:
