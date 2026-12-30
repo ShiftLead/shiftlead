@@ -1,0 +1,7 @@
+ledger: docs/ledger
+roles:
+  grinder:
+    brief: docs/briefs/builder.md
+commands:
+  test: PYTHONPATH=src python3 -m unittest discover -s tests -t .
+  lint: .ao/ruff check . && .ao/ruff format --check .
