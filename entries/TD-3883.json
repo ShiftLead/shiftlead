@@ -2,22 +2,29 @@
  "id": "TD-3883",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3883",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3883",
  "pr": 7368,
- "entered_at": "2026-12-30T11:26:34Z",
+ "entered_at": "2026-12-30T11:32:19Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "2831767c0bd29d40c960e03c88ac4efaa42a0b79",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T11:26:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 2831767c0. The runner, sandbox and checks do what the entry and design \u00a74.9b ask. Run here: tests/test_judge_build.py and tests/test_judge.py (78 passed); the real scratch host agent with a shell session (refused then accepted work-pushed, design-needs-changing, kill, score); the brief's hash from two checkouts and two Python paths (same); a sandbox timeout (no process left behind). No model was run. Six findings, all minor: 1. minor: tests/test_judge_build.py never drives the command through a stopped run, so \"write no row\" (Done when: limit, refused create, other model) is held only by reading `_run`; `test_a_run_that_stops_counts_nothing_in_hand_and_starts_no_more` stops at `run_attempts`. Likewise the `skip` test has a login that says `all`, none that says `ask`. 2. minor: scripts/judge_build.py `run_attempts` catches only `Stopped` and KeyboardInterrupt. A failed `get`, `inbox` or `kill` call to the scratch host agent ends a paid run in a traceback, without the \"take up the rest with --continue\" line. The record of finished attempts is kept, so nothing counted is lost. 3. minor: scripts/judge_score.py RUNNER, `ran = testsRun - len(skipped)`: a class skipped in setUpClass, or skips in subtests, count in `skipped` and not in `testsRun`. Measured: a module skipped whole gives ran -1, which `bool(...)` reads as tests having run; one real pass beside one such class gives ran 0, which fails the check. Use `> 0` and count skips by test. 4. minor: with two of the eight cases, a whole `--go` run is still allowed and writes a row reading `no` (6 attempts against a bar of 20), though tests/judgment/README.md says no run counts until TD-3884. A refusal while the set is short would hold that. 5. minor: docs/history/TD-3883.md says the build settled that a run which only prints its cost needs no profile; the design does not say it, and scripts/judge.py's `--profile` help still says \"(required)\". 6. minor: pyproject.toml's comment says the first six norecursedirs are pytest's own defaults. Seven listed are, and the list drops two of the defaults, `CVS` and `{arch}`.",
+   "by": "ao-shiftlead-review-td-3883",
+   "to": "protected-read",
+   "head": "2831767c0bd29d40c960e03c88ac4efaa42a0b79",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3883",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T11:26:46Z",
+    "ended": "2026-12-30T11:32:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 813814,
+      "cache_write": 161616,
+      "input": 16,
+      "output": 14340,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7426
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T11:32:19Z"
   }
  ],
  "intent": null,
