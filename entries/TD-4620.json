@@ -2,17 +2,18 @@
  "id": "TD-4620",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4620",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4620",
  "pr": 7336,
- "entered_at": "2026-12-30T02:25:36Z",
+ "entered_at": "2026-12-30T02:29:13Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9e0899b2fb012a432ad36ceb0639a77d2876031c",
+   "head": "ee81dbebdfed151e1e7c7249df41ef977559eb8e",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-30T02:25:36Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at ee81dbeb; 3 minor findings, none blocks. (1) minor: \u00a74.4 'A ledger is read in a process of its own' says unpickling the reading (15 ms) is all of ledger.read left on the home's interpreter, but the archive's entries come back too and are unpickled there: 3,425 entries, 1.8 MB, about 15 ms more in my measurement. (2) minor: TD-4630's list of callers to move to seen/seen_jobs leaves out job-record scans the pass also makes: the facts() closure (stage_tick.py:412, once a team a sweep), stage_job_pass.py:279, stage_job_merge.merging, and stage_notices' reads; its count-the-parses test should cover them. (3) minor: a press's reply awaits its re-read, so a new child adds its 0.3 s start to every press; \u00a74.4 gives the start time only as off the interpreter and does not say a press waits it.",
+   "by": "ao-shiftlead-first-read-td-4620",
+   "to": "second-read",
+   "head": "ee81dbebdfed151e1e7c7249df41ef977559eb8e",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4620",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T02:26:17Z",
+    "ended": "2026-12-30T02:29:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1536687,
+      "cache_write": 160602,
+      "input": 26,
+      "output": 15028,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9464
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 18437,
+      "cache_read": 1437130,
+      "cache_write": 189908,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0878
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-30T02:29:13Z"
   }
  ],
  "intent": null,
