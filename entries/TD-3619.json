@@ -2,22 +2,29 @@
  "id": "TD-3619",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3619",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3619",
  "pr": 7403,
- "entered_at": "2026-12-30T19:32:35Z",
+ "entered_at": "2026-12-30T19:34:16Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "d8e431e1ffe932307237cf8d001cba21ac966fb9",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -113,6 +120,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T19:32:35Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at d8e431e1ff. One finding, build-changing (a false statement in a line this pull request rewrites). docs/design/4.4-host-agent.md:5815 now reads 'the rest, TD-3606, *designed, not built*: ledgerboard's half in its release 4.0, ledgerboard#TD-373, and agent-cadence's', and the pull request's body says the design's status sentences are brought up to date. Both of those halves are built: ledgerboard#TD-373 is Resolved 2026-12-25 (v4.0 tagged), its part ledgerboard#TD-389 Resolved 2026-12-23, and agent-cadence#TD-358 Resolved 2026-12-26; TD-3604, which waited on them, is archived. Change it to say that ledgerboard's half (release 4.0, ledgerboard#TD-373) and agent-cadence's (agent-cadence#TD-358) are built, and that only TD-3606, ShiftLead taking SL, is designed and not built; wrap that line and line 5932 like their neighbours while there. Everything else holds: ledgerboard#TD-573 is on ledgerboard's main (ledgerboard#1000, merged) and closes only once an entry with the new name is filed, built and archived; TD-3606's Blocked by names it; this repo's ledger declares Ledgerboard: 4; 703406749 is an ancestor of the builds logged for host1 and the home, and contractmatch's is logged as equal to the home's wheel; the history line is in place.",
+   "by": "ao-shiftlead-review-td-3619",
+   "to": "build",
+   "head": "d8e431e1ffe932307237cf8d001cba21ac966fb9",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3619",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T19:33:09Z",
+    "ended": "2026-12-30T19:34:16Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 134466,
+      "cache_write": 52259,
+      "input": 6,
+      "output": 1846,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4819
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T19:34:16Z"
   }
  ],
  "intent": null,
