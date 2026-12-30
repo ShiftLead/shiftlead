@@ -2,17 +2,17 @@
  "id": "TD-4634",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4634",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4634",
  "pr": 7355,
- "entered_at": "2026-12-30T06:47:25Z",
+ "entered_at": "2026-12-30T06:50:37Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "70407fd4d8179a9ea1ed47731fe07eeaae7e78bf",
+   "head": "b60e10d509843387843ad4fc40dfaa6bb500a8af",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -185,6 +185,59 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T06:47:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at b60e10d509843387843ad4fc40dfaa6bb500a8af. The mechanism holds against the adapters and the add path; one statement must be fixed. 1. build-changing: docs/synopses/TD-4634.md says \"No tool can share settings between folders, so it is a copy\", and TD-4634's Worth keeping says the copy stores what exists \"because no tool can read settings from two folders\". Both are false for Claude Code: a launch reads another settings file with --settings (ShiftLead already passes it, adapters/claude_code launch), and docs/history/TD-4634.md lists passing the default home's settings at launch as not taken. This is the reason given for storing something twice, on the page the person decides from. Give the real reason instead (passing them at launch would override the login's own; a linked settings.json can hold a key and the tool rewrites it), in both places. \u00a74.2b's \"No tool imports settings from another folder\" is narrower and can stand. 2. minor: \u00a74.3 and TD-4654 leave out --no-alt-screen where extra_args or unattended_args hold it. An interactive launch passes extra_args only (adapters/grok launch), so with the flag in unattended_args alone, a builder following TD-4654 would start an interactive session full screen. Say: left out where the arguments this launch passes hold it. 3. minor: \u00a74.2b says a pointer at a missing file or folder loads nothing and warns of nothing, for every tool. The history records that tried for Claude Code and opencode only, not for Gemini CLI's or Grok Build's links. Say so, or have TD-4652 try it. 4. minor: \u00a74.9e keeps today's words for \"a read with neither list\". carried on a default home with neither file gives two empty lists, where today's words would name CLAUDE.md as not loaded. Say \"neither field\" (absent), and that two empty lists give the first sentence alone; TD-4652 asks for a test of that case without saying its words.",
+   "by": "ao-shiftlead-first-read-td-4634",
+   "to": "design",
+   "head": "b60e10d509843387843ad4fc40dfaa6bb500a8af",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4634",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T06:48:05Z",
+    "ended": "2026-12-30T06:50:37Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 653225,
+      "cache_write": 102282,
+      "input": 18,
+      "output": 10057,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.575
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 16,
+      "output": 14047,
+      "cache_read": 660188,
+      "cache_write": 112784,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6577
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T06:50:37Z"
   }
  ],
  "intent": null,
