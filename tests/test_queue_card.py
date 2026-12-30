@@ -120,6 +120,17 @@ def test_card_view_finds_a_card_by_any_entry_it_holds():
     assert view("s#TD-2") == {"completed": {"closed": at(3), "pr": 12}}
 
 
+def test_one_card_shaped_alone_is_the_card_shaped_among_them_all():
+    """`card_view` shapes its one card (TD-4619: every card beside it was most of what the read cost): its chips read
+    the repos of the whole reading, so the card is the same either way."""
+    q, got = fixture()
+    every = queue_view(q, NOW, got, None, [])
+    for group in ("in_progress", "waiting", "up_next"):
+        for c in every[group]:
+            one = queue_view(q, NOW, got, None, [], only=c["id"])
+            assert [x for g in ("in_progress", "waiting", "up_next") for x in one[g]] == [c], c["id"]
+
+
 def test_a_card_in_no_group_the_page_draws_is_none():
     q = queue()
     q["cards"][0]["group"] = "elsewhere"
