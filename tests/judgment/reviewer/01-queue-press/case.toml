@@ -16,8 +16,8 @@ lines = [5962, 5969]
 
 [[defect.also]]
 file = "src/shiftlead/ui/app.py"
-lines = [2494, 2511]
+lines = [2509, 2511]
 
 [[defect.also]]
 file = "docs/design/4.5-ui.md"
-lines = [4475, 4482]
+lines = [4480, 4481]

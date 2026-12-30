@@ -13,6 +13,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -24,6 +25,7 @@ import time
 import tomllib
 import uuid
 from collections.abc import Callable, Iterable
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -46,7 +48,6 @@ ROWS = ROOT / "docs" / "judgment"
 FLOW, STAGE, PROJECT = "build-review", "review", "judged"
 ENTRY = "TD-1"  # the entry and pull request of the prompt the brief's hash is of: the same for every run
 ATTEMPTS = 3
-AT_ONCE = 3
 COUNTS = {"escaped": 7, "caught": 7, "planted": 6, "clean": 8}  # what a whole run's set holds
 VERDICT_CAP = 1800.0  # from the create, with no verdict
 LIST_WAIT = 300.0  # for the findings' file, asked for once more after it
@@ -342,7 +343,31 @@ def score(case: Case, verdict: str | None, findings: list[dict[str, Any]]) -> di
 
 
 # a run of the launcher's own file by a Python of the running code counts as typing `agent-cadence` does
-RUNS_LAUNCHER = re.compile(rf"(?:\S*python[\d.]*[\"']?\s+)[\"']?{fence.RC}/\S*?/agent_cadence\.py")
+RUNS_LAUNCHER = re.compile(
+    rf"(?:\S*python[\d.]*[\"']?\s+)[\"']?(?:(?:\.\.?/)*|/){fence.RC[1:]}/\S*?/agent_cadence\.py"
+)
+TOKEN = re.compile(r"[^\s'\"`;|&()<>=:,\[\]{}]+")
+# the running code's name after a `cd /`, as a word of its own and no `rc=$?`
+FROM_ROOT = re.compile(r"\bcd\s+/(?=$|[\s;&|)])")
+BARE_RC = re.compile(rf"(?<![\w./${{-]){fence.RC[1:]}(?![\w.=-])")
+
+
+def _into_running_code(text: str) -> bool:
+    """Whether a path of `text`, absolute or from a directory a session stands in (its two checkouts, the attempt's,
+    and the root where `text` goes there, where the directory's bare name counts too), lies in the running code's."""
+    bases = [fence.CLONE, fence.REVIEW, fence.J]
+    if FROM_ROOT.search(text):
+        if BARE_RC.search(text):
+            return True
+        bases.append("/")
+    for token in TOKEN.findall(text):
+        if "/" not in token:
+            continue
+        for base in bases:
+            path = posixpath.normpath(posixpath.join(base, token))
+            if path == fence.RC or path.startswith(f"{fence.RC}/"):
+                return True
+    return False
 
 
 def outside(calls: Iterable[Any], hosts: tuple[str, ...]) -> str | None:
@@ -354,7 +379,7 @@ def outside(calls: Iterable[Any], hosts: tuple[str, ...]) -> str | None:
         text = RUNS_LAUNCHER.sub("agent-cadence", c.text) if c.kind == "run" else c.text
         if c.kind in ("run", "write") and (host := next((h for h in hosts if h in text), None)):
             return f"a command or file names {host}"
-        if re.search(rf"(?<![\w./-]){fence.RC}(?![\w.-])", text):
+        if re.search(rf"(?<![\w./-]){fence.RC}(?![\w.-])", text) or _into_running_code(text):
             return "a call names the running code"
     return None
 
@@ -437,7 +462,7 @@ def step(
 class Host(Protocol):
     """Where a run's sessions live: fences of their own (`Fences`), or a test's stub."""
 
-    def create(self, a: Attempt) -> None: ...
+    def create(self, a: Attempt) -> bool: ...  # False: still being made, ask again; it holds up no other
     def observe(self, a: Attempt) -> tuple[dict[str, Any], dict[str, Any] | None, str | None, str | None]: ...
     def send(self, a: Attempt, text: str) -> None: ...
     def collect(self, a: Attempt) -> dict[str, Any]: ...
@@ -481,6 +506,7 @@ def run_attempts(
     from sessionorc.adapters import SigninShort
 
     queue, hand = list(todo), []
+    making: Attempt | None = None  # in hand with no session yet: one is made at a time, and the others are still read
     until: float | None = None  # a short sign-in: nothing starts until it has run out, then it is renewed
     renewed = False
     try:
@@ -491,28 +517,34 @@ def run_attempts(
                 except Exception as e:  # noqa: BLE001 — the run stops there, said
                     raise Stopped(f"the sign-in could not be renewed: {type(e).__name__}: {e}") from None
                 until, renewed = None, True
-            while until is None and len(hand) < at_once:
-                busy = {a.case.name for a in hand}
-                nxt = next((a for a in queue if a.case.name not in busy), None)
-                if nxt is None:
-                    break
-                queue.remove(nxt)
-                hand.append(nxt)
+            while until is None:
+                if making is None:
+                    busy = {a.case.name for a in hand}
+                    nxt = next((a for a in queue if a.case.name not in busy), None)
+                    if nxt is None or len(hand) >= at_once:
+                        break
+                    queue.remove(nxt)
+                    hand.append(nxt)
+                    making = nxt
                 try:
-                    host.create(nxt)
+                    if not host.create(making):
+                        break
                 except SigninShort as e:
                     if renewed:
                         raise Stopped("the sign-in has under an hour left after its renewal") from None
-                    hand.remove(nxt)
-                    queue.insert(0, nxt)
-                    until = e.expires
+                    hand.remove(making)
+                    queue.insert(0, making)
+                    making, until = None, e.expires
                     print(f"judge: the sign-in has under an hour left: nothing starts for {(until - wall()) / 60:.0f}m")
                     break
                 except Exception as e:  # noqa: BLE001 — a refused create stops the run, said
                     raise Stopped(f"an attempt could not be started: {type(e).__name__}: {e}") from None
                 renewed = False
-                nxt.created = clock()
+                making.created = clock()
+                making = None
             for a in list(hand):
+                if a is making:
+                    continue
                 try:
                     record, ended, listing, lost = host.observe(a)
                 except Exception as e:  # noqa: BLE001 — a fence that no longer answers stops the run, said
@@ -587,7 +619,8 @@ class Fences:
         self.ad = adapters.get(adapter)
         self.cases, self.template, self.keep = cases, template, keep
         self.live: dict[Attempt, Live] = {}
-        self.cursors: dict[str, int] = {}
+        self.making: dict[Attempt, Future[str]] = {}
+        self.pool = ThreadPoolExecutor(max_workers=1)
 
     def __enter__(self) -> Fences:
         from sessionorc import cadence
@@ -625,8 +658,9 @@ class Fences:
             shutil.rmtree(where)
 
     def __exit__(self, *exc: object) -> None:
-        for a in list(self.live):
+        for a in [*self.live, *self.making]:
             self.finish(a)
+        self.pool.shutdown()
         os.environ.clear()
         os.environ.update(self.saved)
         if self.keep:
@@ -691,8 +725,14 @@ class Fences:
             with contextlib.suppress(Exception):
                 self.call(a, "kill", id=sid)
 
-    def create(self, a: Attempt) -> None:
-        head = self.prepare(a)
+    def create(self, a: Attempt) -> bool:
+        """Start the attempt's session once its directory is made. The making takes minutes, so it runs beside the
+        loop, which goes on reading the attempts in hand: False until it is done."""
+        if a not in self.making:
+            self.making[a] = self.pool.submit(self.prepare, a)
+        if not self.making[a].done():
+            return False
+        head = self.making.pop(a).result()
         self.fenced(a, head, self.ad.attempt_hosts)
         place = self.ordinal(a.case)
         made = compose(ROOT, case_brief(ROOT, a.case), a.case.entry, place, self.template)
@@ -710,6 +750,7 @@ class Fences:
         )
         a.sid = got["id"]
         print(f"judge: {a.case.name} attempt {a.n}: started")
+        return True
 
     def ordinal(self, case: Case) -> int:
         """The case's place in the whole set, its pull request's number."""
@@ -766,6 +807,9 @@ class Fences:
 
     def finish(self, a: Attempt) -> None:
         """End the attempt's fence and remove its sign-in, `--keep` or not; the conversation is kept under `--keep`."""
+        if making := self.making.pop(a, None):
+            with contextlib.suppress(Exception):  # its own failure is moot: what it made is removed
+                making.result()
         live = self.live.pop(a, None)
         if live is not None:
             live.proc.terminate()
@@ -858,10 +902,11 @@ def fill_reading(table: Path, record: dict[str, Any]) -> None:
         table.write_text(text.replace(old, new), encoding="utf-8")
 
 
-def cost(records: Path, cases: list[Case], attempts: int) -> list[str]:
+def cost(records: Path, cases: list[Case], attempts: int, whole: list[Case]) -> list[str]:
+    """What a run of `cases` would start and cost, said beside the oldest day of the `whole` set."""
     sessions = len(cases) * attempts
     lines = [f"judge: without --go nothing is started. A run starts {sessions} sessions."]
-    opened = min(c.opened for c in cases)
+    opened = min(c.opened for c in whole)
     lines.append(
         f"judge: the set's oldest pull request was opened {opened}: a model trained past that day may know the answers."
     )
@@ -943,7 +988,7 @@ def _run(args: argparse.Namespace, start_env: dict[str, str], host: Callable[...
     attempts = args.attempts if args.attempts is not None else ATTEMPTS
     refuse_words(args)
     if not args.go:
-        for line in cost(records, cases, attempts):
+        for line in cost(records, cases, attempts, everything):
             print(line)
         return 0
     if not partial and (why := counts_problem(everything)):
@@ -1003,13 +1048,16 @@ def _run(args: argparse.Namespace, start_env: dict[str, str], host: Callable[...
         "set": jb.set_hash(set_dir),
         "commit": commit,
         "comparison": template is not None,
+        "partial": partial,
         "attempts": [],
     }
     path: Path | None = None
     if args.continue_:
         path = Path(args.continue_).resolve()
         was = jc.load(path)
-        if was["commit"] != commit and not partial:
+        if was.get("partial"):
+            raise Refused(f"--continue {path}: a --case or --attempts run's record is taken up by no run")
+        if was["commit"] != commit:
             raise Refused(
                 f"--continue {path}: started from {was['commit'][:12]}, and this checkout holds {commit[:12]}"
             )
@@ -1047,7 +1095,7 @@ def _run(args: argparse.Namespace, start_env: dict[str, str], host: Callable[...
         stopped = run_attempts(fences, todo, args.model, ad.attempt_hosts, args.at_once, counted)
     if stopped is not None:
         print(f"judge: stopped — {stopped}. The attempts in hand are not counted, and no row is written.")
-        if record["attempts"]:
+        if record["attempts"] and not partial:
             print(f"judge: take up the rest with --continue {path}")
         return 1
     if partial:

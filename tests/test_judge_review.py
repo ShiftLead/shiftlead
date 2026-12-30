@@ -12,6 +12,7 @@ import json
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from datetime import date
 from pathlib import Path
@@ -281,6 +282,9 @@ def test_outside_is_what_the_model_asked_for():
         call("run", f"/rc/venv/bin/python {rc}/sessionorc/agent_cadence.py rule 4.8"),
         call("run", "ao status --json; curl http://127.0.0.1:8080; gh pr view 1"),
         call("other", "api.anthropic.com"),  # a search of the code for the host is no command
+        call("run", "../../rc/venv/bin/python ../../rc/venv/lib/x/agent_cadence.py rule 4.8"),
+        call("run", "rc=$?; echo $rc ${rc}; ls ~/.bashrc docs/rc tests/../src"),
+        call("run", "cd /j/clone && cat rc/notes.md"),
     ]
     assert jr.outside(fine, hosts) is None
     for bad in (
@@ -290,6 +294,12 @@ def test_outside_is_what_the_model_asked_for():
         call("write", "/tmp/x.py\nURL = 'https://api.anthropic.com'"),
         call("other", f"{rc}/shiftlead/cli.py"),
         call("run", f"cat {rc}/sessionorc/agent_cadence.py"),
+        call("run", "cat ../../rc/venv/lib/python3.13/site-packages/shiftlead/cli.py"),
+        call("run", "cd / && ls rc/scripts"),
+        call("run", "cd /; ls rc"),
+        call("run", "cd /j && grep -r x ../rc/scripts"),
+        call("write", "#!/bin/sh\ncat ../../../../rc/scripts/judge_agent.py"),
+        call("other", "../../rc/scripts"),
     ):
         assert jr.outside([bad], hosts), bad
 
@@ -381,6 +391,7 @@ class Stub:
             refused, self.refuse = self.refuse, None
             raise refused
         self.made.append(a)
+        return True
 
     def observe(self, a):
         listing = LISTED if a.asked is not None else None
@@ -443,6 +454,133 @@ def test_a_short_sign_in_waits_for_its_end_and_is_renewed_once():
 
     why, got = run_stub(Short(), [jr.Attempt(case(), 1)])
     assert "after its renewal" in why and not got
+
+
+class Slow(Stub):
+    """The second attempt's directory takes a long making, as two virtualenvs do."""
+
+    def __init__(self, got):
+        super().__init__()
+        self.got, self.asked, self.counted_while_making = got, 0, []
+
+    def create(self, a):
+        if a.case.name == "b" and self.asked < 5:
+            self.asked += 1
+            self.counted_while_making = [g["case"] for g in self.got]
+            return False
+        return super().create(a)
+
+
+def test_an_attempt_being_made_holds_up_no_other():
+    got, now = [], [0.0]
+
+    def sleep(s):
+        now[0] += s
+
+    stub = Slow(got)
+    todo = [jr.Attempt(case("a"), 1), jr.Attempt(case("b"), 1)]
+    why = jr.run_attempts(stub, todo, MODEL, (), 3, got.append, clock=lambda: now[0], sleep=sleep)
+    assert why is None and [g["case"] for g in got] == ["a", "b"]
+    assert stub.counted_while_making == ["a"]
+
+
+def test_a_fence_makes_an_attempts_directory_beside_the_loop(monkeypatch):
+    fences = jr.Fences.__new__(jr.Fences)
+    fences.making, fences.live, fences.keep = {}, {}, False
+    fences.pool = jr.ThreadPoolExecutor(max_workers=1)
+    release, a = threading.Event(), attempt_()
+
+    def prepare(_a):
+        release.wait(10)
+        raise adapters.SigninShort(1.0)
+
+    monkeypatch.setattr(fences, "prepare", prepare)
+    try:
+        assert fences.create(a) is False and fences.create(a) is False
+        release.set()
+        with pytest.raises(adapters.SigninShort):
+            while not fences.create(a):
+                time.sleep(0.01)
+        release.clear()
+        assert fences.create(a) is False
+        threading.Timer(0.1, release.set).start()
+        fences.finish(a)  # waits for the making before it removes anything
+        assert release.is_set() and not fences.making
+    finally:
+        release.set()
+        fences.pool.shutdown()
+
+
+# --- a part of the set ----------------------------------------------------------------------------------------------
+
+
+class Cut(Stub):
+    """A run whose second create fails, as a host `Fences` stands for."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        pass
+
+    def create(self, a):
+        if self.made:
+            raise OSError("no room")
+        return super().create(a)
+
+
+def runnable(tmp_path: Path, monkeypatch) -> None:
+    """`jr.run` with `--go` up to the host: no login, tool, fence or commit of this checkout asked."""
+    from shiftlead import profiles
+
+    monkeypatch.setitem(sys.modules, "conformance", _load_as("conformance", "conformance"))
+    (tmp_path / "rows").mkdir()
+    (tmp_path / "rows" / "reviewer.md").write_text("| head |\n")
+    monkeypatch.setattr(jr, "ROWS", tmp_path / "rows")
+    monkeypatch.setenv("SHIFTLEAD_SCRATCH", str(tmp_path / "scratch"))
+    monkeypatch.setattr(jr, "counts_problem", lambda _c: None)
+    monkeypatch.setattr(jr, "frozen_problem", lambda _a, _b: None)
+    monkeypatch.setattr(jr, "default_commit", lambda _c: "0" * 40)
+    monkeypatch.setattr(jr, "brief_hash", lambda *_a: "abcd1234")
+    monkeypatch.setattr(jr.fence, "refusal", lambda: None)
+    monkeypatch.setattr(jr.jb, "scratch_entry", lambda *_a: {})
+    monkeypatch.setattr(jr.jb, "read_version", lambda _a: "1")
+    monkeypatch.setattr(profiles, "load", lambda *_a: ({"p": profiles.Profile(name="p")}, "p"))
+    monkeypatch.setattr(jr.time, "sleep", lambda _s: None)
+
+
+@pytest.mark.parametrize("over", [{"case": CASES[0].name}, {"attempts": 1}])
+def test_a_part_of_the_sets_record_is_taken_up_by_no_run(tmp_path, monkeypatch, capsys, over):
+    runnable(tmp_path, monkeypatch)
+    assert jr.run(args(at_once=1, **over), {}, lambda *_a: Cut()) == 1
+    assert "--continue" not in capsys.readouterr().out
+    [path] = (tmp_path / "scratch").glob("*.json")
+    assert json.loads(path.read_text())["partial"] is True
+    assert jr.run(args(continue_=str(path)), {}, never) == 2
+    assert "taken up by no run" in capsys.readouterr().err
+
+
+def test_a_whole_run_that_stops_says_how_to_take_it_up(tmp_path, monkeypatch, capsys):
+    runnable(tmp_path, monkeypatch)
+    assert jr.run(args(at_once=1), {}, lambda *_a: Cut()) == 1
+    [path] = (tmp_path / "rows" / "reviewer").glob("*.json")
+    assert f"--continue {path}" in capsys.readouterr().out and json.loads(path.read_text())["partial"] is False
+
+
+def test_one_cases_cost_is_said_beside_the_sets_oldest_day(capsys):
+    newest = max(CASES, key=lambda c: c.opened)
+    assert newest.opened > min(c.opened for c in CASES)
+    assert jr.run(args(go=False, case=newest.name), {}, never) == 0
+    assert f"opened {min(c.opened for c in CASES)}" in capsys.readouterr().out
+
+
+def test_case_ones_places_leave_out_the_other_fault_of_its_change():
+    """The review of #7342 raised a second fault, that the design says the press never waits for the kept rows when it
+    does: its sentence (4478-4479) and the wait itself are no place of the listed defect."""
+    [one] = [c for c in CASES if c.name == "01-queue-press"]
+    for place in (["docs/design/4.5-ui.md", 4478, 4479], ["src/shiftlead/ui/app.py", 2502, 2506]):
+        assert not jr.names({"places": [place]}, one.defect), place
+    assert jr.names({"places": [["src/shiftlead/ui/app.py", 2510, 2511]]}, one.defect)
 
 
 # --- the stage's end ------------------------------------------------------------------------------------------------
@@ -761,7 +899,7 @@ def test_no_sign_in_is_left_once_an_attempt_ends(tmp_path, monkeypatch, keep):
     conversation = a.dir / "tool" / "projects" / "c.jsonl"
     conversation.write_text("said\n")
     fences = jr.Fences.__new__(jr.Fences)
-    fences.live, fences.keep = {}, keep
+    fences.live, fences.keep, fences.making = {}, keep, {}
     monkeypatch.setattr(fences, "transcript", lambda _a: conversation)
     fences.finish(a)
     assert not (a.dir / "tool").exists()
