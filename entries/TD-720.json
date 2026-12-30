@@ -3,20 +3,103 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-720",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-720",
+ "pr": 7395,
  "entered_at": "2026-12-30T17:15:48Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Read 2026-12-30 on live 422f588: no record has lost its first hook, so the replay is still unread; it waits until 2027-01-13. #7395 changes the ledger alone and files TD-4685 (a session closed at its start is recorded as having lost its instructions).",
+   "by": "ao-shiftlead-build-td-720",
+   "to": "merge",
+   "head": "2ef1cb6148f494a65b31618f2ca2d50b5d7904f4",
+   "run": {
+    "session": "ao-shiftlead-build-td-720",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T17:15:46Z",
+    "ended": "2026-12-30T17:30:55Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 3370539,
+      "cache_write": 199059,
+      "input": 72,
+      "output": 23107,
+      "turns": 35,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3645
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 150,
+      "output": 27886,
+      "cache_read": 6002128,
+      "cache_write": 160457,
+      "turns": 69,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0424
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 6269,
+      "cache_read": 330241,
+      "cache_write": 102394,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5384
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T17:30:55Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "sent_back": 0,
@@ -48,5 +131,12 @@
    }
   }
  },
- "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+ "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
+ "last_step": null,
+ "check_waits": 7395,
+ "merging": {
+  "head": "2ef1cb6148f494a65b31618f2ca2d50b5d7904f4",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
