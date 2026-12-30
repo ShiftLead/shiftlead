@@ -2,17 +2,18 @@
  "id": "TD-4637",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4637",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4637",
  "pr": 7411,
- "entered_at": "2026-12-30T22:46:47Z",
+ "entered_at": "2026-12-30T22:52:09Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "1f334f2eb2d85c59e3e6dd9e83b45a7e5e5cf31d",
+   "head": "5cbd119aaed68b51f9873bd1e14db9170b7113ac",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T22:46:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 5cbd119aa; all minor. 1. TD-4637 Worth keeping: all 8 baseline friction lines are about the own-repo default or refusal of ao td add, none about two commands. TD-4707's help text and TD-3819 remove that cause, so the count will fall whether or not the merge helped. 2. \u00a74.7, what changes under the old name: ao entry add's line carries no 'when it is read' sentence (cli _intake_added_prose; _entry_prose prints it today). A person handing to a stopped team is no longer told it waits, and the list omits this. 3. \u00a74.9f 'The calls' still says intake_add is the person's alone. TD-4707 item 7 names \u00a74.10 and \u00a74.8 but not this line. 4. The missed mark saying 'entry add' is only in TD-4707 item 5; \u00a76 rule 13 and \u00a74.7's filing verbs are unchanged. 5. Synopsis: 'works out who is calling from the running process, not from what the command says' is untrue at identity observe (the default) and off, where the claimed name stands.",
+   "by": "ao-shiftlead-first-read-td-4637",
+   "to": "second-read",
+   "head": "5cbd119aaed68b51f9873bd1e14db9170b7113ac",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4637",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T22:47:36Z",
+    "ended": "2026-12-30T22:52:09Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1437593,
+      "cache_write": 167301,
+      "input": 24,
+      "output": 16344,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9764
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 62,
+      "output": 38983,
+      "cache_read": 3909977,
+      "cache_write": 324410,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0786
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T22:52:09Z"
   }
  ],
  "intent": null,
