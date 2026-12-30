@@ -7,10 +7,12 @@
   "reason": "TD-4706"
  },
  "filing": 7409,
- "filing_head": "4992f512c4a1242d216b62fedd16424648897a9a",
- "filing_merge": {
-  "since": "2026-12-30T19:59:00Z"
+ "filing_gate": {
+  "at": "2026-12-30T19:59:29Z",
+  "outcome": "merged",
+  "reason": "merged at 4992f512c4a1"
  },
+ "filing_head": "4992f512c4a1242d216b62fedd16424648897a9a",
  "fix_pr": 7406,
  "handed": [
   {
