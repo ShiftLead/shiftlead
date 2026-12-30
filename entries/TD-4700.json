@@ -2,17 +2,17 @@
  "id": "TD-4700",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4700",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4700",
  "pr": 7412,
- "entered_at": "2026-12-30T22:54:22Z",
+ "entered_at": "2026-12-30T22:57:40Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "a8b37e1e6b2c8c50df9ddf394ef934f6e441198a",
+   "head": "12387f35b412e13c52b16e4185e22208ef8600fe",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T22:54:22Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7412 at 12387f35b412e13c52b16e4185e22208ef8600fe. One finding to fix before it merges, three minor. 1. build-changing. \u00a74.5a rows still say the old behaviour for controls the new \u00a74.5 text changes, with no \"designed, not built\" note. (a) Director card, working for you: merge paths is drawn \"with merge\" (today app.js:16155 hides it unless merge is ticked), but \u00a74.5 \"Where a Save stays\" says it is drawn and can be set while work is on and merge is NOT yet ticked. (b) You: Telegram: nothing says the switch is disabled while secrets is empty, with \"name the Doppler project first\"; the row still has switching it on with no secrets refused by the RPC, and Send a test disabled while the card has unsaved changes, where \u00a74.5 \"Order\" has it wait for the writes before it. The Save / Cancel row only makes older rows give way on Save. Fix: update those two rows in this pull request. 2. minor. A price row's write has no stated writer. \u00a74.5 says it carries the one row and the home's table as it then stands takes it, and Undo's was is \"in the change's own shape\" with a price row compared by itself; set_settings replaces spend whole (agent_settings.py, rpc_set_settings) and \u00a75 does not change that. Only TD-4709 says the UI route lays the row on the table, which is a read and a write in two calls, so two presses from two pages can drop one. Say that set_settings takes the row and lays it in its own save, or say the route does and accept the gap. 3. minor. The placement rule does not decide the table. \u00a74.5 \"Common and Advanced\" puts on Common what is about the person and needs no hand-written file; your name, composer, attachment bound and board items shown meet that and are on Advanced. The designed You row \"Personal repo\" (\u00a74.5a, TD-3640) is not in the table that lists every setting, and no Advanced section is named for it. 4. minor. Worth keeping, \"Not worth keeping if\": \"most changes made on the Settings page\" cannot be looked up, since the settings history line (defs.settings_message) names keys and values and not whether the page, ao gate or another page wrote them. Count changes to Advanced's keys from any writer, or drop the clause.",
+   "by": "ao-shiftlead-first-read-td-4700",
+   "to": "design",
+   "head": "12387f35b412e13c52b16e4185e22208ef8600fe",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4700",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T22:54:49Z",
+    "ended": "2026-12-30T22:57:40Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 797569,
+      "cache_write": 143072,
+      "input": 20,
+      "output": 12372,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7758
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 64,
+      "output": 35887,
+      "cache_read": 3702099,
+      "cache_write": 340454,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.091
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T22:57:40Z"
   }
  ],
  "intent": null,
