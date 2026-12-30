@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4610",
+ "holder": null,
  "branch": "design-td-4610",
  "pr": 7335,
  "entered_at": "2026-12-30T04:59:24Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "e18b77c4b23651d2246172cf0b2592b1a4452c13",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e18b77c4b23651d2246172cf0b2592b1a4452c13",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
    },
    "at": "2026-12-30T04:59:24Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #7335 at e18b77c4b: ready. Checked against the code by reading, nothing run; five minor findings, none blocking. (1) Conflicts with main 14aea6f4f in one place, 4.9d Not covered: keep main's wording for the parts of a pass, drop the TD-4610 sentence. (2) Neither design nor synopsis assumes that a host taking a real commit also takes an empty one; where empty commits are refused no try lands. (3) The synopsis's What it rules out names two things the design does not say. (4) The held-back count reads high for a first offer with a second home, where the write precedes the session. (5) stage_pass.step drops a refusal at the hour even where room hides the offer, ending its spell, so TD-4628 should keep it.",
+   "by": "ao-shiftlead-fact-check-td-4610",
+   "to": "merge",
+   "head": "e18b77c4b23651d2246172cf0b2592b1a4452c13",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4610",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T05:00:35Z",
+    "ended": "2026-12-30T05:02:01Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 215030,
+      "cache_write": 72480,
+      "input": 8,
+      "output": 1291,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3243
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5"
+   },
+   "at": "2026-12-30T05:02:01Z"
   }
  ],
  "intent": null,
@@ -496,5 +542,10 @@
  },
  "flow_hash": "2578d1196b6520740623d5056e1079627b8364e73196c3312babef9e60c785f5",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "e18b77c4b23651d2246172cf0b2592b1a4452c13",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
