@@ -180,3 +180,14 @@ def test_the_friction_briefs_reasons_command_lists_every_teams_ends_of_30_days_a
     subprocess.run(["git", "remote", "set-url", "origin", str(tmp_path / "nowhere")], cwd=clone, check=True)
     failed = _sh(script, clone).splitlines()
     assert len(failed) == 1 and failed[0] != "status: 0 0 0 0"
+
+
+@pytest.mark.unit
+def test_the_friction_reasons_form_is_the_designs_and_counts_the_entries_added_to():
+    # TD-4125: the home refuses an end that adds to an open entry and does not name it, so the form has a part for it
+    forms = []
+    for path in (BRIEFS / "friction-audit.md", ROOT / "docs" / "design" / "4.7-cli.md"):
+        [form] = re.findall(r"`(filed <n>: <ids>;[^`]*)`", path.read_text(encoding="utf-8"))
+        forms.append(" ".join(form.split()))
+    assert forms[0] == forms[1]
+    assert forms[0].startswith("filed <n>: <ids>; added <n>: <ids>; sent <n>:")

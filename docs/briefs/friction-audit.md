@@ -84,7 +84,7 @@ echo "status: ${PIPESTATUS[*]}"
 
 ## Publish only what passes the check
 
-**Everything you publish passes the check first**: each entry file, the filing branch's name, each commit message without its trailers, the filing pull request's title and body, its fact-check comment, each request to another repo, and the reason your stage ends with. Write each to a file, run `ao feedback friction --check <file>…` over it, and publish it from that file (`git commit -F`, `gh pr create --body-file`, `gh pr comment --body-file`, `ao td add … < file`). Exit 1 means reword what it flags, never accept it; exit 2 means the check did not run, so publish nothing and end `other`. The trailers are what `git interpret-trailers --parse <file>` gives of the message (the co-authors and the model): check the message without them, then put them back and nothing else with them. Where the check flags words that stood in an open entry before you, do not add to that entry: file your own.
+**Everything you publish passes the check first**: each entry file, the filing branch's name, each commit message without its trailers, the filing pull request's title and body, its fact-check comment, each request to another repo, and the reason your stage ends with. Write each to a file, run `ao feedback friction --check <file>…` over it, and publish it from that file (`git commit -F`, `gh pr create --body-file`, `gh pr comment --body-file`, `ao td add … < file`). Exit 1 means reword what it flags, never accept it; exit 2 means the check did not run, so publish nothing and end `other`. The trailers are what `git interpret-trailers --parse <file>` gives of the message (the co-authors and the model): check the message without them, then put them back and nothing else with them. Where the check flags words that stood in an open entry before you, do not add to that entry: file your own. Where the two would fit in one entry (the same kind, a file in common, together inside the limit, neither `behaviour`, `design-first` nor with a blocker), the end refuses yours and tells you to add to the old one: file nothing for that cause, and say in your reason that it is left out and which entry stood in the way.
 
 Tell the filing pull request's fact-checker the rules under *What an entry says* and in this section, to check them in the entries, the commits and the pull request's own text.
 
@@ -92,11 +92,12 @@ Tell the filing pull request's fact-checker the rules under *What an entry says*
 
 Every end's reason counts what the run did, whatever it ends as, in one form, every part written even at 0:
 
-`filed <n>: <ids>; sent <n>: <repo>, <cause>, …; not sent <n>: <repo>, <cause>, …; asked <n>: <repo>, <cause>, …; known <n>: <repo> <number>, …; not read <n>; cut <n>`
+`filed <n>: <ids>; added <n>: <ids>; sent <n>: <repo>, <cause>, …; not sent <n>: <repo>, <cause>, …; asked <n>: <repo>, <cause>, …; known <n>: <repo> <number>, …; not read <n>; cut <n>`
 
 and then anything the rules above have you say. The reason opens with the form, **but for an `other`**: the person reads that one as a notice, so its cause comes first, in a sentence, and the form after it.
 
 - A cause is the message's command and its first few words as the source has them, with no comma or semicolon, so a later run knows it again.
 - `not read` counts hosts and `cut` counts lines. **No host is named**, here or in an `other`'s cause.
-- **Only the entries this run filed are written as `TD-n`.** Any other entry is its repo and bare number, `shiftlead 400`: the home reads each `TD-n` in a `findings-filed` reason as filed by the run.
-- A run that filed nothing here ends `nothing-found` even where it sent requests.
+- `filed` is the entries you filed, `added` the open entries you put findings in.
+- **Only those two parts' entries are written as `TD-n`.** Any other entry is its repo and bare number, `shiftlead 400`: the home reads each `TD-n` in a `findings-filed` reason as filed or added to by the run, and refuses one that is neither, as it refuses an entry you added to and did not name.
+- A run that filed and added nothing here ends `nothing-found` even where it sent requests. One that only added to open entries ends `findings-filed`, naming them.
