@@ -247,35 +247,6 @@ def test_the_button_is_drawn_on_the_repo_page_and_the_form_in_every_page(tmp_pat
     assert 'id="entryadd"' in html and "Talk it through instead" in html
 
 
-def test_a_live_seat_says_its_own_sentence(tmp_path, monkeypatch):
-    """The sentence under the button is the seat's record's own when one is live (the agent's
-    `refill`, an ask's sentence with no bound), not the one for a seat nobody fills."""
-    world(tmp_path)
-    from shiftlead import org as orgmod
-    from shiftlead import teams
-
-    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
-    org = orgmod.load(tmp_path / "home" / "org.yml")
-    t = org.teams["sam-grind"]
-    sid = teams.seat_id(org, t, "kmaster", "kmaster")
-    live = {"id": sid, "name": "techlead-sam", "state": "working", "read_when": {"refill": "read when its turn ends"}}
-    c = client(monkeypatch, tmp_path, fake([live]))
-    assert c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt"}).json()["hand"]["line"] == (
-        "Read when its turn ends."
-    )
-
-
-@pytest.mark.parametrize(("team", "seat", "why"), [(True, False, "this team has no techlead seat"),
-                                                   (False, True, "no team services this repo")])  # fmt: skip
-def test_hand_is_disabled_with_its_reason(tmp_path, monkeypatch, team, seat, why):
-    """With no techlead seat, or no team at all, the plan carries the reason the button is disabled,
-    in the design's words, and names no seat to hand to."""
-    world(tmp_path, team=team, seat=seat)
-    c = client(monkeypatch, tmp_path, fake([]))
-    hand = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt"}).json()["hand"]
-    assert hand["why"] == why and hand["to"] == ""
-
-
 def test_the_open_a_session_line_holds_no_name_typed_or_default_and_the_plan_carries_the_ledger(tmp_path, monkeypatch):
     """§4.5a *Add entry form: Open a session* (TD-1190, built by TD-1197): the line under the button is one
     sentence that never names the session — the **Name** box beside it does — whether the name is the
@@ -319,42 +290,6 @@ def test_the_add_entry_dialog_alone_widens_to_720():
     assert 'title="what the session is told besides is on its Focus, in the Session card under told at start"' in form
     order = ['id="entrywhat"', 'id="entryattach"', 'id="entryto"', 'id="entryfold"', 'id="entryadd"']
     assert [form.index(x) for x in order] == sorted(form.index(x) for x in order)
-
-
-@pytest.mark.parametrize(
-    ("record", "line"),
-    [
-        (None, "No techlead is running: one starts on the next tick and reads it first."),
-        ({"state": "exited"}, "No techlead is running: one starts on the next tick and reads it first."),
-        ({"state": "closed", "read_when": {"refill": "x"}},
-         "No techlead is running: one starts on the next tick and reads it first."),
-        ({"state": "idle", "read_when": {"refill": "rings it now"}}, "Rings it now."),
-        ({"state": "unreachable", "read_when": {"refill": "lands at the home; its host cannot be reached"}},
-         "Lands at the home; its host cannot be reached."),
-        ({"state": "working", "read_when": {"refill": "read when its turn ends."}}, "Read when its turn ends."),
-    ],
-)  # fmt: skip
-def test_the_hand_line_is_in_the_forms_voice(record, line):
-    """§4.5a *Add entry form: Hand to the techlead* (TD-1190): a seat on call — no record, or one exited or
-    closed — reads *No techlead is running…*; any other record its own `refill` sentence (an unreachable seat's
-    included), a capital first and one full stop at its end."""
-    from shiftlead.ui.repo import entry_hand
-
-    seat = {"team": "t", "seat": "ao-x-techlead", "name": "techlead-x", "techlead": "techlead-x"}
-    records = {"ao-x-techlead": record} if record else {}
-    assert entry_hand([seat], records)["line"] == line
-
-
-def test_a_seat_with_no_checkout_is_not_read_as_no_seat():
-    """From the review of slice 4: `teams.seat_id` answers "" both for a team with no techlead and
-    for a seat whose home has no checkout on its host, and `entry_add` refuses both — but the reason
-    under the button says which, so the person knows whether to add a seat or a checkout."""
-    from shiftlead.ui.repo import entry_hand
-
-    none = entry_hand([{"team": "t", "seat": "", "name": "", "techlead": ""}], {})
-    assert none["why"] == "this team has no techlead seat" and none["to"] == ""
-    bare = entry_hand([{"team": "t", "seat": "", "name": "", "techlead": "techlead-sam"}], {})
-    assert bare["why"] == "techlead-sam: the techlead seat has no checkout on its host" and bare["to"] == ""
 
 
 @pytest.mark.unit

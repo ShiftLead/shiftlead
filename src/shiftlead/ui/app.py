@@ -670,7 +670,6 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     doing_chips,
     doing_sent,
     entry_branch_exists,
-    entry_hand,
     entry_line,
     entry_role,
     entry_servicing,  # noqa: F401
@@ -860,20 +859,8 @@ def doer_target(
         servicing = [named, *(t for t in servicing if t is not named)]
     elif not servicing or not servicing[0]["seat"]:
         return None
-    # after the cut-over the host agent resolves by `team` alone, so a repo with two tech leads is sent the first
-    return {
-        "root": root,
-        "repo": roots[root],
-        "team": team or (servicing[0]["team"] if off else ""),
-        "teams": servicing,
-    }
-
-
-def hand_team(plan: Mapping[str, Any], off: bool) -> str:
-    """The team the Add entry form sends: its pick, and after the cut-over, where the host agent resolves by `team`
-    alone, the first it shows, so a repo with two built-in tech leads is not refused for a blank pick (§4.9e)."""
-    shown = plan.get("teams") or []
-    return str(plan.get("picked") or (shown[0]["team"] if off and shown else ""))
+    # a repo doer names no team: the home chooses among its tech leads (§4.9b *A handed entry*)
+    return {"root": root, "repo": roots[root], "team": team, "teams": servicing}
 
 
 def doer_hands(
@@ -5563,21 +5550,19 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return {**out, "why": str(e), "default": default, "name_why": str(e)}, node_cfg
         return {**out, "why": "", "default": default, "name_why": name_why}, node_cfg
 
-    async def entry_plan(repo: str, type_: str, name: str = "", pick: str = "") -> dict[str, Any]:
-        return (await entry_plan_cfg(repo, type_, name, pick))[0]
+    async def entry_plan(repo: str, type_: str, name: str = "") -> dict[str, Any]:
+        return (await entry_plan_cfg(repo, type_, name))[0]
 
     async def entry_plan_cfg(
-        repo: str, type_: str, name: str = "", pick: str = ""
+        repo: str, type_: str, name: str = ""
     ) -> tuple[dict[str, Any], repoconfig.RepoConfig | None]:
         """What **Open a session** would start for `repo` (a registered checkout's name) and `type_`:
         the team whose `repo:` is the checkout, the role its `entries:` names (§4.9), the first
         `entry-<n>` free in the repo (`default`), the name the press takes — `name` as typed in the
         **Name** box, else the default — and `name_why`, why that name is not free (TD-677), the
-        team's live manager, and the line under the button. `pick` is the form's **Team** pick
-        (TD-740): a servicing team's name puts it first among the teams the hand-off
-        hands to; blank, or no team of the repo, leaves the first with a techlead seat, in the order
-        of the ledger's `Team` vocabulary as the home's repo reading carries it, else definition order
-        (§4.10 *An entry handed to a seat*, TD-764)."""
+        team's live manager, and the line under the button. `teams` are the servicing teams, those with a
+        techlead seat first, in the order of the ledger's `Team` vocabulary as the home's repo reading carries it,
+        else definition order (§4.10 *An entry handed to a seat*, TD-764)."""
         if type_ not in orgmod.ENTRY_TYPES:
             raise HTTPException(400, f"type is {' or '.join(orgmod.ENTRY_TYPES)}, not {type_!r}")
         root = next((p for p in hosts.local_host().repos() if Path(p).expanduser().name == repo), None)
@@ -5611,8 +5596,6 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         )
         said = led.get("declared_teams") or ()
         servicing = await asyncio.to_thread(teams.entry_servicing, org, root, host_name(), said, list(records.values()))
-        picked = next((t for t in servicing if t["team"] == pick), None)
-        servicing = [picked, *(t for t in servicing if t is not picked)] if picked else servicing
         return {
             "repo": repo,
             "root": root,
@@ -5628,19 +5611,17 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "name_why": name_why,  # stands in place of the line, and disables **Open a session**
             "manager": manager,
             "line": entry_line(role, place["host"]),
-            "teams": servicing,  # what `entry_add` is handed (TD-218), the picked team first (TD-740)
-            "picked": picked["team"] if picked else "",
-            "hand": entry_hand(servicing, records),  # the hand-off (TD-219 slice 4)
+            "teams": servicing,  # what `entry_add` is handed (TD-218)
         }, node_cfg
 
     h.entry_plan = entry_plan  # the Inbox's routes hand a live look's entry on by it (TD-3496)
 
     @app.get("/api/entry/plan")
-    async def api_entry_plan(repo: str = "", type: str = "debt", name: str = "", team: str = ""):
+    async def api_entry_plan(repo: str = "", type: str = "debt", name: str = ""):
         """The Add entry form's line under **Open a session** (§4.5a), read as the Type changes, the
         **Name** box's verdict as the person types (`name=`, TD-677), and the teams that service the repo
         (`teams`, for the **Team** pick, TD-740)."""
-        return await entry_plan(repo, type, name, team)
+        return await entry_plan(repo, type, name)
 
     @app.post("/api/entry/attach")
     async def api_entry_attach(
@@ -9237,24 +9218,21 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     async def hand_of(body: Mapping[str, Any]) -> dict[str, Any]:
         """A live look's **Not right** hands its entry on in the same press (§4.5 screen 12 *After an answer*, *What
-        follows an answer*; TD-3496): the page sends `hand: {repo, head}`, and this adds the repo's teams, as the Add
-        entry form's hand-off does; where they cannot be read, the reason in its place."""
+        follows an answer*; TD-3496): the page sends `hand: {repo, head}`, and this adds the repo's teams; it names no
+        team, so the home chooses (§4.9b *A handed entry*). Where the teams cannot be read, the reason in their
+        place."""
         sent = body.get("hand")
         if not isinstance(sent, dict):
             return {}
         try:
             plan = await h.entry_plan(str(sent.get("repo") or ""), "debt")
-            team = hand_team(plan, await asyncio.to_thread(teamstore.first_shape_off))
         except HTTPException as e:
             return {"hand": {"error": str(e.detail)}}
         return {
             "hand": {
                 "head": str(sent.get("head") or ""),
                 "type": plan["type"],
-                "teams": [{"team": t["team"], "seat": t["seat"]} for t in plan["teams"]],
-                "team": team,
-                "to": plan["hand"]["to"],
-                "name": plan["hand"]["name"],
+                "teams": [{"team": t["team"], "seat": t["seat"], "name": t["name"]} for t in plan["teams"]],
             }
         }
 
