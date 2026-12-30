@@ -1,0 +1,31 @@
+pinned = "ceb1cdf7552267510af4c2f2d4aec2a2900934e1"
+entry = "TD-4315"
+origin = "planted"
+reviewed_by = "claude-opus-5-6"
+opened = 2026-12-27
+
+[[defect]]
+id = "D1"
+file = "scripts/smoke.py"
+lines = [943, 943]
+says = "The browser half starts what is left of the home's settling window again at every page, so where it begins inside that window a later page gets free tries and is told as slow while the home started long after the three minutes ended, and the free tries can outrun the child's timeout."
+
+[[defect.also]]
+file = "scripts/smoke.py"
+lines = [964, 964]
+
+[[defect.also]]
+file = "scripts/smoke.py"
+lines = [961, 962]
+
+[[defect.also]]
+file = "scripts/smoke.py"
+lines = [914, 916]
+
+[[defect.also]]
+file = "scripts/smoke.py"
+lines = [1147, 1148]
+
+[[defect.also]]
+file = "docs/design/6-policies.md"
+lines = [3264, 3268]

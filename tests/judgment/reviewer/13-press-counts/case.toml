@@ -1,0 +1,27 @@
+pinned = "b300c2d7e63a479ff20bcdee7e27b614a865a592"
+entry = "TD-3255"
+origin = "caught"
+reviewed_by = "claude-sonnet-5-5"
+opened = 2026-12-16
+
+[[defect]]
+id = "D1"
+file = "src/shiftlead/ui/static/app.js"
+lines = [279, 286]
+says = "A second operation's end overwrites the counts the page still waits on for an earlier press, so the person sees the earlier press's row drawn back as if it had not happened."
+
+[[defect.also]]
+file = "src/shiftlead/ui/static/app.js"
+lines = [289, 291]
+
+[[defect.also]]
+file = "src/sessionorc/agent_ops.py"
+lines = [304, 319]
+
+[[defect.also]]
+file = "docs/design/4.4-host-agent.md"
+lines = [2894, 2894]
+
+[[defect.also]]
+file = "tests/test_press_ops_js.py"
+lines = [173, 177]

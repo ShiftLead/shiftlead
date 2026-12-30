@@ -1,0 +1,23 @@
+pinned = "b402531370be36d3273604e24a4911ab87017888"
+entry = "TD-4406"
+origin = "caught"
+reviewed_by = "claude-opus-5-6"
+opened = 2026-12-28
+
+[[defect]]
+id = "D1"
+file = "src/shiftlead/findings.py"
+lines = [80, 81]
+says = "Findings listed after a blank line are not read, so a build's work-pushed is taken and the entry is archived with findings nobody ended."
+
+[[defect.also]]
+file = "src/shiftlead/stage_audit_filing.py"
+lines = [59, 73]
+
+[[defect.also]]
+file = "src/shiftlead/findings.py"
+lines = [136, 147]
+
+[[defect.also]]
+file = "docs/design/4.9c-flows.md"
+lines = [1795, 1797]
