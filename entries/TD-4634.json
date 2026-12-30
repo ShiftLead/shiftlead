@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4634",
+ "holder": null,
  "branch": "design-td-4634",
  "pr": 7355,
  "entered_at": "2026-12-30T21:25:19Z",
@@ -16,7 +16,7 @@
  },
  "moves": 13,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "b06a2d67f8c7b923daade03b647df6ceffbb8f58",
+   "head": "ab475a80a0e4a642a6f69b173193022ee2526704",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -767,6 +767,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T21:25:19Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked #7355 at ab475a80; two minor findings to carry into the builds. (1) TD-4652: \u00a74.3 (the Grok launch home) and Grok's own guide say a Grok session on any login already reads the person's ~/.claude/CLAUDE.md and ~/.claude/rules through the launch home's links. The new design does not say so, and its note 'It does not load your rules.' would read as false where ~/.grok/rules is not linked but ~/.claude/rules loads; name the Grok file or folder meant, or say this. (2) TD-4652: \u00a74.2b's verb table row for + Add login, edited in this pull request, still says a folder that is neither a home nor missing or empty is refused, while the new is_made rule further down takes a folder make_home half wrote; add that case to the row. The second read's three minor findings were not re-counted. Not checked: the tools' behaviour was not re-run; the trials in docs/history/TD-4634.md are taken as written.",
+   "by": "ao-shiftlead-fact-check-td-4634",
+   "to": "merge",
+   "head": "ab475a80a0e4a642a6f69b173193022ee2526704",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4634",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T21:26:06Z",
+    "ended": "2026-12-30T21:28:24Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1174168,
+      "cache_write": 112931,
+      "input": 26,
+      "output": 10349,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6727
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 18,
+      "output": 11173,
+      "cache_read": 765211,
+      "cache_write": 118640,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6628
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-30T21:28:24Z"
   }
  ],
  "intent": null,
@@ -842,5 +895,9 @@
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "ab475a80a0e4a642a6f69b173193022ee2526704",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
