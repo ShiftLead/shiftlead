@@ -475,16 +475,15 @@ def test_a_run_not_yet_seeded_has_the_readings_asked(alone):
                 await asyncio.sleep(0.02)
 
     alone.on_call = hold
-    with TestClient(app()) as c:
-        with c.websocket_connect("/events") as ws:
-            page = Page(ws)
-            assert until(lambda: ("doing_log", False) in alone.asked)
-            assert run_of(c).state is None
-            alone.asked.clear()
-            assert c.get(PAGE).status_code == 200
-            assert {"repos", "doing_log"} <= set(alone.request_reads())
-            release.set()
-            assert until(page.groups)
+    with TestClient(app()) as c, c.websocket_connect("/events") as ws:
+        page = Page(ws)
+        assert until(lambda: ("doing_log", False) in alone.asked)
+        assert run_of(c).state is None
+        alone.asked.clear()
+        assert c.get(PAGE).status_code == 200
+        assert {"repos", "doing_log"} <= set(alone.request_reads())
+        release.set()
+        assert until(page.groups)
 
 
 def test_a_team_no_session_is_on_has_its_lanes_read_from_the_runs_repos(home, monkeypatch):
