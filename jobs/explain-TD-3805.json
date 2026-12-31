@@ -2,16 +2,16 @@
  "id": "explain-TD-3805",
  "seat": "explainer",
  "object": "TD-3805",
- "team": null,
+ "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": null,
+ "holder": "ao-shiftlead-job-explain-td-3805",
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T17:38:06Z",
  "counts": {},
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "verdicts": {},
  "history": [],
@@ -21,5 +21,22 @@
  "words": null,
  "explained": null,
  "items": [],
- "given_up": null
+ "given_up": null,
+ "asked": {
+  "ask": "Is a first release being prepared, so that what ShiftLead uses on a machine should be read again now?",
+  "answers": [
+   "Go \u2014 a session reads the resource usage and writes up the figures",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days"
+  ],
+  "recommend": null,
+  "because": "Not yet, until a release is planned. You are asked again in 30 days.",
+  "context": "You asked on 2026-12-23, when you closed TD-3153, for ShiftLead's resource usage to be checked again before the first release.\n\n- Go starts the check: memory, processor and disk use over one long run without a restart, on the version to be released.\n- Not yet is the right answer until a release is planned. You are asked again in 30 days.\n- The last reading held at about 870 to 900 MiB over five busy hours. A shorter run after a reboot passed 1,000 MiB.",
+  "caveats": null,
+  "title": "Resource usage is read again before the first release",
+  "parent": null,
+  "parent_title": null,
+  "design_pr": null,
+  "waiting": [],
+  "given": []
+ }
 }
