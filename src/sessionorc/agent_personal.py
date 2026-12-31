@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import agent_common, hosts, intake, paths, personal, teamstore
+from sessionorc import accounts, agent_common, hosts, intake, paths, personal, teamstore
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError
 from sessionorc.instants import instant
@@ -38,6 +38,19 @@ class PersonalMixin:
         """The Personal repo's checkout as the setting names it, None where none is set."""
         path = settings_mod.personal(settings_mod.load())
         return Path(path).expanduser() if path else None
+
+    def _personal_name(self, root: Path) -> str:
+        """What the roster, and so the Queue and the run logs' sweep, call the Personal checkout: its line's last
+        part, which through a symlink is not the folder's own name."""
+        lines = hosts.local_host().repos()
+        return next((Path(r).name for r in lines if settings_mod.same_checkout(r, root)), root.name)
+
+    def _personal_queue_id(self, seen: str) -> str:
+        """A `seen` as the Queue names the entry: the accounts call the checkout *Personal*, the Queue by its
+        roster name (§4.9f *A part that may already be an entry*)."""
+        head, mark, tid = seen.partition("#")
+        root = self._personal_root() if head == accounts.PERSONAL else None
+        return f"{self._personal_name(root)}{mark}{tid}" if root is not None else seen
 
     def _is_personal(self, root: Path | str) -> bool:
         mine = self._personal_root()
@@ -258,7 +271,7 @@ class PersonalMixin:
         if not folder.is_dir():
             return
         try:
-            agent_common.claim_entries(folder, root.name, [p["entry"]], datetime.now(UTC))
+            agent_common.claim_entries(folder, self._personal_name(root), [p["entry"]], datetime.now(UTC))
         except OSError as e:
             log.warning("intake %s: could not claim %s: %s", p["id"], folder.name, e)
 

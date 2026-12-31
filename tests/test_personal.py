@@ -26,6 +26,7 @@ from sessionorc.agent_sorter import Waiting
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.ledgerboard import ledger as lb_ledger
 from shiftlead import cli, doctor
+from shiftlead.ui import entries_review
 
 
 def git(at: Path, *args: str) -> str:
@@ -813,3 +814,97 @@ def test_doctor_and_ao_repo_ask_it_for_no_seam():
     broken = {**reading, "seams": {**seams, "ledger": {"state": "unparsable", "path": "docs/ledger", "why": "bad"}}}
     (row,) = doctor.repos({"/e": broken})
     assert row["verdict"] == doctor.LACKING and "cannot be read — bad" in row["text"] and "--adopt" not in row["text"]
+
+
+async def _cards(person) -> list[dict]:
+    """The section's cards, drawn from the home's own reading as the Queue page draws them."""
+    got = entries_review.view(await person.call("intake"), datetime.now(UTC))
+    return [c for group in got["groups"].values() for c in group]
+
+
+@pytest.mark.parametrize("question", ["", "When by?"])
+async def test_every_button_of_a_personal_part_that_may_be_an_entry_is_taken(agent, tmp_path, question):
+    as_is = [{"label": "File it later", "kind": "as_is", "place": ""}] if question else []
+    asked = {"seen": "errands#ME-009", "question": question, "answers": as_is}
+    pid = _seed("n-00000001", "buy milk", **asked)
+    note = intake.read_note("n-00000001")
+    note["parts"][0]["state"] = "clarify"
+    intake.write_note(note)
+    async with LocalClient() as me:
+        await _set(me, tmp_path, agent)
+        (card,) = await _cards(me)
+        new = "No, it is new" if question else "No, send it"
+        assert [a["label"] for a in card["answers"]] == ["Yes, drop it", new]
+        got = await me.call("intake_act", part=pid, act="answer", choice=card["answers"][1]["choice"])
+        if not question:
+            assert got["state"] == "filed" and got["entry"] == "ME-001"
+            return
+        (card,) = await _cards(me)  # the part's own question is what is left, its `as_is` answer drawn
+        assert [a["label"] for a in card["answers"]] == ["File it later"]
+        got = await me.call("intake_act", part=pid, act="answer", pick=card["answers"][0]["pick"])
+        assert got["state"] == "filed" and "Still open, to decide later: When by?" in _origin_file(
+            "docs/ledger/ME-001.md"
+        )
+
+
+@pytest.mark.parametrize("link", [False, True])
+async def test_a_seen_of_personals_is_named_as_the_queue_names_it(agent, tmp_path, link):
+    async with LocalClient() as me:
+        root = _make(tmp_path)
+        if link:
+            (tmp_path / "notes").symlink_to(root)
+            registry = hosts.local_host().repos_registry
+            registry.parent.mkdir(parents=True, exist_ok=True)
+            registry.write_text(f"{tmp_path / 'notes'}\n")
+        await park_ticks(agent)
+        await me.call("personal_set", repo=str(root))
+        name = "notes" if link else root.name
+        pid = _seed("n-00000001", "buy milk")
+        note = intake.read_note("n-00000001")
+        note["parts"][0]["state"] = "rereading"
+        fields = {
+            "words": "buy milk",
+            "title": "Buy milk",
+            "place": intake.PERSONAL,
+            "priority": "medium",
+            "question": "",
+            "answers": [],
+            "seen": "Personal#ME-009",
+            "files": [],
+        }
+        agent._sorter_put(Waiting(note, note["parts"][0], reread=True), [fields])
+        intake.write_note(note)
+        assert (await _part(me, pid))["seen"] == f"{name}#ME-009"
+        titles = {f"{name}#ME-009": "Milk"}
+        (card,) = entries_review.view(await me.call("intake"), datetime.now(UTC), titles)["groups"]["clarify"]
+        assert card["question"]["href"] == f"/queue#{name}%23ME-009"
+        # a checkout whose folder is `personal` is the part's own place, so its id stands alone
+        assert card["question"]["link"] == f"{name}#ME-009, “Milk”".removeprefix("personal#")
+
+
+async def test_a_large_files_claim_names_the_repo_as_a_symlinked_roster_line_does(agent, tmp_path, monkeypatch):
+    monkeypatch.setattr(personal, "FILE_MAX", 100)
+    root = _make(tmp_path)
+    (tmp_path / "notes").symlink_to(root)
+    registry = hosts.local_host().repos_registry
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    registry.write_text(f"{tmp_path / 'notes'}\n")
+    draft = paths.attachments_dir() / "draft-0000000b"
+    draft.mkdir(parents=True)
+    (draft / "big.bin").write_bytes(b"x" * 500)
+    pid = _seed("n-00000008", f"see {intake.mark('big.bin')}")
+    note = intake.read_note("n-00000008")
+    note["draft"] = draft.name
+    intake.write_note(note)
+    async with LocalClient() as me:
+        await park_ticks(agent)
+        await me.call("personal_set", repo=str(root))
+        assert (await me.call("intake_act", part=pid, act="approve"))["state"] == "filed"
+        folder = paths.attachments_dir() / (await _part(me, pid))["big"]
+    claim = agent_common.read_draft_claim(folder)
+    assert claim["repo"] == "notes"
+    from sessionorc.agent_tick import _entries_archived
+
+    personal.close(root, "ME-001", "done")
+    git(root, "pull", "-q", "--ff-only")
+    assert _entries_archived(claim["repo"], claim["entries"])

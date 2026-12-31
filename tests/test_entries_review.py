@@ -193,3 +193,15 @@ def test_a_part_done_past_the_fourteen_days_leaves_earlier():
     old = part(1, "a", state="dropped", done_at=(NOW - timedelta(days=15)).isoformat())
     assert view(note(old, part(2, "b")))["earlier"][0]["title"] == "b"
     assert len(view(note(old, part(2, "b")))["earlier"]) == 1
+
+
+@pytest.mark.parametrize("personal", [False, True])
+def test_a_personal_part_that_may_be_an_entry_offers_what_its_place_takes(personal):
+    answers = [{"label": "File it later", "kind": "as_is", "place": ""}]
+    plain = part(1, "a", state="clarify", place="personal", seen="errands#ME-009")
+    asks = part(2, "b", state="clarify", place="personal", seen="errands#ME-009", question="When?", answers=answers)
+    only = part(3, "c", state="clarify", place="personal", question="When?", answers=answers)
+    a, b, c = view(note(plain, asks, only), personal=personal)["groups"]["clarify"]
+    assert [x["label"] for x in a["answers"]] == ["Yes, drop it", "No, send it" if personal else "No, it is new"]
+    assert [x["label"] for x in b["answers"]] == ["Yes, drop it", "No, it is new"]
+    assert [x["label"] for x in c["answers"]] == (["File it later"] if personal else [])

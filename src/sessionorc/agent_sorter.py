@@ -352,6 +352,8 @@ class SorterMixin:
 
         def make(n: int, f: dict[str, Any]) -> dict[str, Any]:
             more = {k: v for k, v in f.items() if k not in ("words", "place", "priority")}
+            if more.get("seen"):
+                more["seen"] = self._personal_queue_id(more["seen"])  # type: ignore[attr-defined]
             state = intake.waits_on_person(f)
             return intake.new_part(
                 w.note["id"], n, f["words"], state=state, place=f["place"], priority=f["priority"], **more
