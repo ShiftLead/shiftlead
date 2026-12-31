@@ -2,22 +2,29 @@
  "id": "TD-3714",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3714",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3714",
  "pr": 7507,
- "entered_at": "2026-12-31T15:24:54Z",
+ "entered_at": "2026-12-31T15:55:34Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "d0df061d9a00deee1eee8f0dd4bc1a1bf405aab1",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T15:24:54Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at d0df061d9a. The code is ready: no behaviour difference was found. What must change is the UI check in the pull request's body. 1. blocking: the UI check has no line saying what scripts/page_widths.py found, and says the other widths and themes were not read. This repo's review rule asks for that line on any pull request that changes anything under src/shiftlead/ui/, and design 4.9b (A UI change is verified by its builder) has the script run on the scratch home. Fix: run page_widths.py on a scratch home for the Queue, a card's page and Sessions, and add one line to the UI check with what it found; no code change is asked for and, with nothing to show, no screenshot. 2. minor: a few of the new parts are close to what design 6 (What is no cure) warns of: _unplaced_home in ui/queue.py takes ten parameters, and _mail_refs (ui/queue.py) and _page_parts (ui/ticket.py) each hand five values back to be joined. Each is named for what it does, so it may stay; TD-3720 is the place to weigh it. Checked: old and new code compared call by call on all 14 functions over 89 non-browser Queue, card and ticket test files, about 49,000 calls, no difference; ticket.item, which those tests hardly call, on 30,000 generated bars, no difference; 1209 tests passed in that run, and the three that failed under the comparison pass without it. The new tests pass on the code before the cuts (f0b38e4e68), ruff's C901 passes on the five files with no mark left, the count of 14 is right, the merge with main is clean, and the head's precheck is green. Browser tests were not run here.",
+   "by": "ao-shiftlead-review-td-3714",
+   "to": "build",
+   "head": "d0df061d9a00deee1eee8f0dd4bc1a1bf405aab1",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3714",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T15:25:13Z",
+    "ended": "2026-12-31T15:55:34Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2979957,
+      "cache_write": 165455,
+      "input": 44,
+      "output": 19021,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3002
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T15:55:34Z"
   }
  ],
  "intent": null,
