@@ -2382,6 +2382,21 @@ _RECENT_PR_UNDRAWN = ("head", "base", "branch", "author", "created", "closed", "
 REPOS_OMIT_COMMON = ("ledger.recent", *(f"prs.recent.{k}" for k in _RECENT_PR_UNDRAWN))
 REPOS_OMIT_PAGE = (*REPOS_OMIT_COMMON, "ledger.entries.detail")
 REPOS_OMIT_INBOX = (*REPOS_OMIT_COMMON, "completed")
+# …and the Settings page draws each repo's sync verdict and sweep stamp, its open pull requests, its balance and who
+# may decide for the person, so leaves out all the rest (§4.5 *The Settings page's own time*, TD-4780)
+REPOS_OMIT_SETTINGS = (
+    *REPOS_OMIT_PAGE,
+    "completed",
+    "ledger.entries",
+    "ledger.needs",
+    "prs.recent",
+    "synopses",
+    "boards.boards.items",
+    "boards.boards.carried",
+    "pr_orders",
+    "work_orders",
+    "seams",
+)
 # …and what the keepers of the rows and the counts leave out of a `repos` *event*, which only asks them to build or
 # recount: each reads the reading afresh then, so the facts, most of a megabyte, would be decoded on the loop for
 # nothing, as the build they ask for begins (TD-3463)
@@ -2408,12 +2423,21 @@ def forge_rows(repos: Mapping[Any, Any] | None) -> list[tuple[str, str | None, s
 _NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox|/api/queue/find")
 
 
+# what a mail entry is drawn with, then what the Settings page reads of a session: the usage chip's hover, the
+# **Sweep** card's lines and the director seat's name (§4.5 *The Settings page's own time*, TD-4780)
+_KEPT_FIELDS = (
+    *("id", "name", "repo", "dir", "team"),
+    *("profile", "state", "unattended", "seat", "seat_count", "superseded_by", "builtin", "created"),
+)
+
+
 def mail_records(fleet: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Of each record, what a mail entry is drawn with: its sender's and recipients' names, the repo and team its bare
-    references are read by (`queue.record_keys`) and when a reply to it is read (§4.10 *When it is read*)."""
+    """Of each record, what is kept with the rows: what a mail entry is drawn with (its sender's and recipients' names,
+    the repo and team its bare references are read by, `queue.record_keys`, and when a reply to it is read, §4.10
+    *When it is read*) and what the Settings page reads of it (`_KEPT_FIELDS`)."""
     return [
         {
-            **{k: s.get(k) for k in ("id", "name", "repo", "dir", "team")},
+            **{k: s.get(k) for k in _KEPT_FIELDS},
             "read_when": {"note": (s.get("read_when") or {}).get("note")},
         }
         for s in fleet
@@ -2767,11 +2791,15 @@ class Readings:
             rendermod.set_forges(rows)
         return roots
 
+    def kept_records(self) -> list[dict[str, Any]] | None:
+        """The last build's records (`mail_records`), shared and never to be written; None where none are kept."""
+        return self.rows.records() if self.rows is not None and rows_mod.KEEP else None
+
     async def mail_records(self) -> list[dict[str, Any]]:
         """The records a mail fold and the Focus Inbox panel draw an entry with (`mail_records`): where the rows are
         kept, the last build's, so neither read asks `list`, every record there is (§4.5 *Page loads*, TD-3962);
         where none is kept, `list`'s."""
-        kept = self.rows.records() if self.rows is not None and rows_mod.KEEP else None
+        kept = self.kept_records()
         return kept if kept is not None else await self.call("list")
 
     async def repo_facts(self) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -3400,6 +3428,7 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         """The person's own (`person:` in the home's `settings.yml`, design §5, TD-146) read through
         the agent's `settings` read at most once in `DEFS_TTL` seconds, before a page is drawn — the
         editor button every card and Focus header draws comes from it. A failed read keeps the last.
+        Not before `/settings`, whose own read stands for this one (TD-4780).
         Each request gets its own `repos` memo here (TD-739). The rows' keeper runs from the first request on
         (TD-3192). A request names the counts the page holds from its last press (`rows.COOKIE`), which its reads of
         the kept rows wait for; a press's call whose write moved a count was answered with them, which ask the keeper
@@ -3421,7 +3450,9 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         client_mod.counts_box.set(box)  # the endpoint's context is a copy of this one: the box is shared
         rd.rows.start()
         now = time.monotonic()
-        if now - settings_at["at"] > DEFS_TTL and not request.url.path.startswith("/static"):
+        # the Settings page reads `settings` itself, so none is made before it (§4.5 *The Settings page's own time*)
+        unread = not (request.url.path == "/settings" or request.url.path.startswith("/static"))
+        if unread and now - settings_at["at"] > DEFS_TTL:
             # a fold's read and the panel's do not wait for a read that is only due again (§4.5 *Page loads*,
             # TD-3917); one never made, or made stale by a write here, is waited for as a page's is (TD-174)
             beside = bool(settings_at["at"]) and _NOT_HELD_BY_SETTINGS.fullmatch(request.url.path)
@@ -3758,6 +3789,7 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         repos=rd.repos,  # the `repos` reading, once per request (TD-739)
         repo_roots=rd.repo_roots,  # its `{name: root}`, a question's asker's repo (TD-1509)
         mail_records=rd.mail_records,  # the records a mail fold and the Focus Inbox panel draw with (TD-3962)
+        kept_records=rd.kept_records,  # …and as kept, None where none are: the Settings page's (TD-4780)
         with_lanes=rd.with_lanes,  # what a team with no record holds, its card's note (TD-781)
         identity_info=identity_info,
         person_states=person_states,
@@ -8238,16 +8270,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         # Every read the page makes at once (§4.5 *Page loads*, TD-884): the RPCs, none waiting on
         # another, and this host's other files on a worker thread, so the loop is not held by a YAML load
         first, local_files = await asyncio.gather(
-            asyncio.gather(
-                read("settings", profiles=list(profiles)),
-                read("usage"),
-                read("host"),
-                read("list"),
-                read("repos", omit=[*REPOS_OMIT_PAGE, "completed"]),  # numbers alone (TD-746)
-                read("gate"),  # the usage chip's lines, handed to it below
-                read("tools"),  # a switched home's accounts, whose reserves are the Tools page's (TD-1975)
-                read("personal_read"),  # the *Personal repo* card (§4.9f, TD-3640), the home's alone
-            ),
+            settings_asked(read, list(profiles)),
             asyncio.to_thread(settings_files),
         )
         for i, r in enumerate(first[:3]):
@@ -8263,12 +8286,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
                 usage = r
             else:
                 info = r
-        # **balance**'s numbers as they read now (§4.5a, §6 *Balance*): the fleet and the repo readings,
-        # which an older agent or a down link may refuse — the settings are still drawn
+        # the fleet and the repo readings, which an older agent or a down link may refuse — the settings are still drawn
         if not isinstance(first[3], HTTPException):
             fleet = first[3]
-            if not isinstance(first[4], HTTPException):
-                readings = first[4]
+        if not isinstance(first[4], HTTPException):
+            readings = first[4]
         # the chip's own reads, handed over where they answered (a refusal: the chip reads it again)
         chip_reads = {
             k: None if isinstance(r, HTTPException) else r
@@ -8376,10 +8398,43 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
                 "volatile": local.volatile,
                 "usage": {}
                 if agent_down
-                else await chip_usage(call, fleet or None, usage=chip_reads["usage"], gate=chip_reads["gate"]),
+                else await chip_usage(call, fleet, usage=chip_reads["usage"], gate=chip_reads["gate"]),
                 "build_chip": None if agent_down else await chip_build(call, chip_reads["host"]),
             },
         )
+
+    async def settings_asked(read: Callable[..., Awaitable[Any]], profiles: list[str]) -> list[Any]:
+        """The Settings page's reads of the home, asked at once (§4.5 *The Settings page's own time*, TD-4780), each
+        its answer or its refusal. The fourth is the sessions: as the rows' last build kept them, so `list` is asked
+        only where none are kept, or, once `settings` has answered, on a home not cut over, whose **balance** numbers
+        read more of a record than is kept."""
+        kept = h.kept_records()
+
+        async def sessions() -> Any:
+            return kept if kept is not None else await read("list")
+
+        # this `settings` read counts as the one `person_settings` makes: marked as it begins, so a write made
+        # meanwhile still makes the next page read again
+        was, began = h.settings_at["at"], time.monotonic()
+        h.settings_at["at"] = began
+        got = list(
+            await asyncio.gather(
+                read("settings", profiles=profiles),
+                read("usage"),
+                read("host"),
+                sessions(),
+                read("repos", omit=list(REPOS_OMIT_SETTINGS)),  # what no card draws stays at the home
+                read("gate"),  # the usage chip's lines, handed to it
+                read("tools"),  # a switched home's accounts, whose reserves are the Tools page's (TD-1975)
+                read("personal_read"),  # the *Personal repo* card (§4.9f, TD-3640), the home's alone
+            )
+        )
+        if isinstance(got[0], HTTPException):
+            if h.settings_at["at"] == began:
+                h.settings_at["at"] = was  # no answer: the next page makes its own read, the last answer stands
+        elif kept is not None and not got[0].get("cut_over"):
+            got[3] = await read("list")
+        return got
 
     def settings_profiles() -> tuple[dict[str, Any], str, list[str]]:
         """The Settings page's `profiles.yml` (§4.5 *Page loads*, TD-1346): read ahead of the page's RPCs,
