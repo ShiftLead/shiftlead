@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-3805",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T17:38:06Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2026-12-31T17:38:06Z",
  "question": "d95219cf49979cb4",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "Someone who installs ShiftLead may run it for days on a smaller machine. Here, frequent updates restart it and reset its memory, so a slow climb could go unseen. This check would tell installers what machine they need, and catch a climb before they do.",
+  "matters": "Whether the check runs now or closer to a release. Run now, it measures a version that will keep changing, so it would probably be repeated. Never run, the first people to find a memory problem could be your users.",
+  "weigh": [
+   "The long run needs ShiftLead left without a restart, so you may have to turn automatic updates off while it lasts.",
+   "Growth is unsettled, not ruled out: memory was still rising about 9 MiB an hour in the last busy stretch."
+  ],
+  "recommend": "Not yet",
+  "because": "I found no release planned: the front page still says not ready for use, and basic security work meant to come before a release is still open. Figures taken now would describe a version nobody will install.",
+  "wait": "Little, while nobody outside the project installs it. The question returns in 30 days; if you plan a release sooner, answer Go then. No other work waits on this."
+ },
+ "explained": "2026-12-31T17:39:10Z",
  "items": [],
  "given_up": null,
  "asked": {
