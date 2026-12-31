@@ -8,7 +8,11 @@
  },
  "login": "eyecantell",
  "claims": {},
- "branches": {},
- "seen": "2026-12-31T15:27:48Z",
- "mark": "df74100673b6e270"
+ "branches": {
+  "worker-trial-memory": {
+   "by": "ao-shiftlead-workers"
+  }
+ },
+ "seen": "2026-12-31T15:36:01Z",
+ "mark": "d4bf1ded93125dff"
 }
