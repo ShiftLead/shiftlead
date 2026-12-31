@@ -754,8 +754,10 @@ def test_a_send_leaves_its_server_figures_in_the_press_file_and_no_other_route_d
     assert len(press.read_text().splitlines()) == 3
 
 
-def test_a_press_file_that_cannot_be_written_is_logged(tmp_path, monkeypatch, caplog):
+def test_a_press_file_that_cannot_be_written_is_logged(tmp_path, monkeypatch):
+    said: list[str] = []  # uvicorn's logger may not propagate to `caplog` once a server has configured it
+    monkeypatch.setattr(timing.log, "warning", lambda msg, *a, **k: said.append(msg % a))
     monkeypatch.setattr(timing, "_LOADED", {})
     (tmp_path / "home").write_text("a file where the home should be")
     timing.keep_route(tmp_path / "home", "POST /api/sessions/{sid}/send", {"total": 1.0})
-    assert "were not kept" in caplog.text
+    assert len(said) == 1 and "were not kept" in said[0]

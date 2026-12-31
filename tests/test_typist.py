@@ -8,6 +8,7 @@ import threading
 import time
 
 from conftest import park_ticks
+
 from sessionorc import adapters
 from sessionorc.client import LocalClient
 

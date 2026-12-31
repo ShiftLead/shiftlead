@@ -220,6 +220,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     WORK_SETTLE,  # noqa: F401
     WORK_STARTS_DAY,  # noqa: F401
     WRAPUP_GRACE,  # noqa: F401
+    LeadTyped,  # noqa: F401
     RpcError,  # noqa: F401
     _absolute,  # noqa: F401
     _alarm_report,  # noqa: F401
