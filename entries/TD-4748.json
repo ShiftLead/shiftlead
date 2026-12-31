@@ -2,22 +2,29 @@
  "id": "TD-4748",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4748",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4748",
  "pr": 7523,
- "entered_at": "2026-12-31T16:35:33Z",
+ "entered_at": "2026-12-31T16:46:52Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8110782930aa55a59f96f168f4b35be2b9f8f860",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T16:35:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8110782930. The main path holds: a new home starts switched, an old-shape home is refused with nothing of it changed (I ran serve on one), and ao switch-over is gone. BLOCKING 1. build-changing: src/sessionorc/firststart.py, prepare(), breaks a valid settings.yml. It puts `cut_over: '<date>'` above the file's text without checking the result parses. A file that opens with `---`, or is a flow mapping (`{scale: ...}`), no longer reads afterwards: I ran both, and settings.read() gives None. The person's settings are lost to every reader, the home is not cut over, prepare() returns None so the agent starts as if all were well, and every later start leaves the now unreadable file as it is. Design 4.9e says such a file keeps its lines and gets the marker. Check that the new text reads back with the marker and the same settings before replacing the file (put the line after a leading `---`; refuse or rewrite what still does not read), and test both shapes. 2. build-changing: docs/history/TD-4748.md is missing. The pull request rewrites 4.9e and changes 4.2b, 4.3, 4.4a, 4.7, 4.9, 4.9d and 5; AGENTS.md and docs/history/README.md want the dated fact there, under each section's heading. MINOR 3. firststart.py `if not doc:` treats a settings.yml of comments alone as absent and overwrites it, losing the comments (run: they are gone). 4.9e says a file the person wrote keeps its lines. 4. The refusal exits 1 and the agent's unit has Restart=on-failure, RestartSec=2 and no start limit of its own (service.py:133), so on an old home systemd may start it again every few seconds and log the same error each time. RestartPreventExitStatus with an exit code of its own would stop that. Read from the unit, not run under systemd. 5. Text left stale: 4.9d:70 and 4.4a:283 cite 4.9e *The answers file*, which is gone; 4.1 (about line 218) says the move and its undo ask the user manager; 4.2b *Where it lives* says the window writes each host's first logins.yml, and profiles.yml stands until the switch-over takes it out; 5-configuration.md:30 describes the window's marker step and undo; 4.4a:1109 the window's setup lock; 4.4:4174 the switch-over's check. Code comments cite *The window* (agent.py:921, agent_link.py:261, agent_remote.py:915) and *Blockers* (cadence.py:301). 6. README.md: the new paragraphs sit between the install commands and \"That is the whole install\", which now follows the upgrade note.",
+   "by": "ao-shiftlead-review-td-4748",
+   "to": "build",
+   "head": "8110782930aa55a59f96f168f4b35be2b9f8f860",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4748",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T16:36:04Z",
+    "ended": "2026-12-31T16:46:52Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1510148,
+      "cache_write": 163549,
+      "input": 26,
+      "output": 11365,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8378
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T16:46:52Z"
   }
  ],
  "intent": null,
