@@ -2,22 +2,29 @@
  "id": "TD-4744",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4744",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4744",
  "pr": 7533,
- "entered_at": "2026-12-31T18:27:19Z",
+ "entered_at": "2026-12-31T18:32:14Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "78491f745ddeabb2ebc59ab20b071a56325a113e",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:27:19Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7533 at 78491f745d. The approach holds against fanout.py, app.py and app.js. Two statements are false and want fixing; five smaller points. Checked against the code; nothing was run. 1. build-changing: \u00a74.5 *What an open page is sent*, the rollup bullet, says \"Its three numbers stay in the comparison: one that moved sends the rollup, some 22 KB\". They cannot move in what the server compares. heads() renders rollup.html with `ro` alone (app.py ~3763), and person_queue_n, person_needs and person_overdue are no template globals, so every delta's rollup has 0 for all three; the page writes them in itself (syncRollup, app.js ~5872; swapRollup's comment: counts \"which the server's markup does not know\"). Say that they never differ in the server's markup, so never send the rollup. 2. build-changing: TD-4812 step 2 says cards and parts sent the same less than a minute apart \"should be none\". A correct build of TD-4811 sends some. `lanes` is a part, and \"a card put drops the memory of its item's lanes\", so the next making sends those lanes again, the same as before; cards are put all the time (60 in the recorded 100 s differed). A card forgotten because its item changed is also sent the same. The check would fail a right build, or push a builder to drop the forget rule. Except those two cases in the step. The same rule means a card put gets the next making sent though nothing moved, against \"A making with nothing moved is not sent\": say so, or keep the count the card was put with in place of forgetting. 3. minor: the answer \"\u00a74.5a and Live state say when a header is sent. They say this.\" is not so for two of the rows the finding named: *rollup: press and menus* and *team card: work waiting* are unchanged, and the second still says \"every header delta draws the age again\". 4. minor: \"27 makings in place of 81\" and \"some 4 s of the interpreter in 100\" were worked from the deltas' times alone (history: \"one in five seconds for every delta that moves no card\"). Makings for a reading that moved, within a second (settings, spend, waits, press marks, asked you), are not in them, so both are floors. Say that. 5. minor: \"at once where a delta can move a card or a count\" and the list of what may lag (claim, lane count, Doing row) leave out the rollup's *unseen (n)*: `seen_at` moves it and is not in SHAPE_KEYS (org.py 44), so it lags up to five seconds too. 6. minor: the synopsis says headers are made at most every five seconds unless a session changes state, comes or goes. The design also makes them within a second when a reading moved (a press, the settings, the spend, a question to the person), and at once on a team, name, lead or mode change. 7. minor: TD-4812's Done when asks whether either clause of *Not worth keeping if* is met; the second counts entries \"within a month of the builds going live\", which that read cannot yet answer. Say it answers the first and notes the date the second is due.",
+   "by": "ao-shiftlead-first-read-td-4744",
+   "to": "design",
+   "head": "78491f745ddeabb2ebc59ab20b071a56325a113e",
+   "findings": {
+    "all": 7,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4744",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:28:22Z",
+    "ended": "2026-12-31T18:32:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1341955,
+      "cache_write": 159594,
+      "input": 26,
+      "output": 17426,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9469
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T18:32:14Z"
   }
  ],
  "intent": null,
