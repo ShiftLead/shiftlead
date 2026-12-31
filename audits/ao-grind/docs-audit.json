@@ -7,10 +7,12 @@
   "reason": "Filed TD-4816; added a finding to TD-4498. Wording fixes for the explainer seat, page reads and renamed queue functions are in the fix pull request."
  },
  "filing": 7537,
- "filing_head": "4afda44354462f73c14453407e32eeea929887e8",
- "filing_merge": {
-  "since": "2026-12-31T18:52:56Z"
+ "filing_gate": {
+  "at": "2026-12-31T18:52:42Z",
+  "outcome": "merged",
+  "reason": "merged at 4afda4435446"
  },
+ "filing_head": "4afda44354462f73c14453407e32eeea929887e8",
  "fix_pr": 7535,
  "handed": [
   {
