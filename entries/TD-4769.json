@@ -2,17 +2,18 @@
  "id": "TD-4769",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4769",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4769",
  "pr": 7490,
- "entered_at": "2026-12-31T12:09:19Z",
+ "entered_at": "2026-12-31T12:20:34Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "d22373984847362733285b749224e9e07ba115a2",
+   "head": "e9d6257ac731d831ca2da05539c69fdbeee572a9",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T12:09:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at e9d6257ac731d831ca2da05539c69fdbeee572a9. Both findings of the first review are fixed: the four Done when browser cases are tests (menu, fold, team, dismiss), and a failed read empties the find box, held by the fails case. The changed and neighbouring test files pass here, and the head's precheck is green. 1. minor: a list the person asked the rest of is swapped even while they are in it, an open row menu in it included (restAsked in refreshInbox, src/shiftlead/ui/static/app.js). The pull request's body says so, but the design does not: docs/design/4.5-ui.md, The Inbox's own time, still says without exception that a box is not swapped because the person is in it (AO.maySwapSection). Add the exception there in a clause.",
+   "by": "ao-shiftlead-review-td-4769",
+   "to": "protected-read",
+   "head": "e9d6257ac731d831ca2da05539c69fdbeee572a9",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4769",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T12:09:48Z",
+    "ended": "2026-12-31T12:20:34Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1384190,
+      "cache_write": 143756,
+      "input": 26,
+      "output": 8477,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5965
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 13158,
+      "cache_read": 1011084,
+      "cache_write": 144012,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6176
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T12:20:34Z"
   }
  ],
  "intent": null,
