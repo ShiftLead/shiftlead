@@ -383,12 +383,8 @@ def test_a_fleet_with_no_team_takes_its_deltas_and_nothing_drawn_goes(tmp_path):
     assert "card-a" in said and "card-b" in said and "new" in said
 
 
-def move_at_random(rnd: random.Random, some: Page, every: Page, new_id: str) -> None:  # noqa: C901 — a branch a move
-    """One random move of the world `some` and `every` draw, and the delta, if any, that says it."""
-    w = some.w
-    op = rnd.choice(("text", "count", "head", "summary", "plus", "rollup", "move", "repo", "gone", "new", "delta"))
-    team = rnd.choice(sorted(w.teams))
-    sid = rnd.choice(sorted(w.cards))
+def change_a_part(rnd: random.Random, w: World, op: str, team: str, sid: str) -> None:
+    """A move that changes what one part draws."""
     if op == "text":
         w.cards[sid]["text"] = rnd.choice("xy")
     elif op == "count":
@@ -401,7 +397,16 @@ def move_at_random(rnd: random.Random, some: Page, every: Page, new_id: str) -> 
         w.rollup = rnd.choice("12")
     elif op == "repo":
         w.teams[team]["repo"] = rnd.choice(("r", "other"))
-    elif op in ("move", "gone") and len(w.cards) > 1:
+
+
+def move_at_random(rnd: random.Random, some: Page, every: Page, new_id: str) -> None:
+    """One random move of the world `some` and `every` draw, and the delta, if any, that says it."""
+    w = some.w
+    op = rnd.choice(("text", "count", "head", "summary", "plus", "rollup", "move", "repo", "gone", "new", "delta"))
+    team = rnd.choice(sorted(w.teams))
+    sid = rnd.choice(sorted(w.cards))
+    change_a_part(rnd, w, op, team, sid)
+    if op in ("move", "gone") and len(w.cards) > 1:
         for t in w.teams.values():
             if sid in t["ids"]:
                 t["ids"].remove(sid)
