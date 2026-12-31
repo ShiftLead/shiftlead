@@ -548,7 +548,8 @@ def ledgerboard_warning(lbr: dict[str, Any] | None) -> str | None:
 def repos(readings: dict[str, Any]) -> list[dict[str, Any]]:
     """One line per registered repo (§4.7 **repos**), from the repo facts' `seams` and nothing read
     here: each lack that leaves the repo unserved is a lack, naming its cure (§5 *The seams*, TD-1011);
-    a warning is a warning, since a repo may mean it. After the repo's line, a lack for each worktree whose
+    a warning is a warning, since a repo may mean it. The Personal repo's reading (`personal`, §4.9f) is asked for
+    no seam: its ledger alone is read. After the repo's line, a lack for each worktree whose
     `.pdm-python` names the live copy's Python (`pdm_live`, TD-3346)."""
     out: list[dict[str, Any]] = []
     for r in sorted(readings.values(), key=lambda v: str(v.get("name") or v.get("root") or "")):
@@ -556,6 +557,10 @@ def repos(readings: dict[str, Any]) -> list[dict[str, Any]]:
         if not isinstance(seams, dict):
             text = f"repo {name} — seams not read yet"  # the host agent's first pass, or an older build
             out.append(_row("repos", WARNING, text, repo=name, seams=None))
+            out += _pdm_live(name, r)
+            continue
+        if r.get("personal"):
+            out.append(_personal_row(name, seams))
             out += _pdm_live(name, r)
             continue
         unserved, missing = lacks(seams, r.get("root") or name), missing_seams(seams, r.get("root") or name)
@@ -571,6 +576,19 @@ def repos(readings: dict[str, Any]) -> list[dict[str, Any]]:
             out.append(_row("repos", OK, text, repo=name, seams=seams))
         out += _pdm_live(name, r)
     return out or [_row("repos", OK, "repos — none registered")]
+
+
+def _personal_row(name: str, seams: dict[str, Any]) -> dict[str, Any]:
+    """The Personal repo's **repos** line (§4.9f): its ledger, the one thing it has, and a lack where that cannot be
+    read. No cure names `--adopt`: a repo that pins agent-cadence is refused as Personal."""
+    led = seams.get("ledger") or {}
+    if led.get("state") not in (None, "ok"):
+        why = led.get("why") or led.get("state")
+        text = f"repo {name} — Personal's ledger at {led.get('path')} cannot be read — {why}"
+        return _row("repos", LACKING, text, repo=name, seams=seams)
+    n = led.get("entries")
+    entries = f"ledger {n} entr{'y' if n == 1 else 'ies'}"
+    return _row("repos", OK, f"repo {name} — {entries} · Personal, asked for no seam", repo=name, seams=seams)
 
 
 def _pdm_live(name: str, r: dict[str, Any]) -> list[dict[str, Any]]:

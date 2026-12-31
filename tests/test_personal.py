@@ -15,13 +15,17 @@ from pathlib import Path
 
 import pytest
 from conftest import park_ticks
+from test_queue import archives
+from test_rank import NOW, _age
 
-from sessionorc import accounts, agent_common, agent_personal, hosts, intake, paths, personal, teamstore
+from sessionorc import accounts, agent_common, agent_personal, board, hosts, intake, paths, personal, teamstore
+from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
 from sessionorc.agent_sorter import Waiting
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.ledgerboard import ledger as lb_ledger
+from shiftlead import cli, doctor
 
 
 def git(at: Path, *args: str) -> str:
@@ -700,16 +704,37 @@ async def test_the_accounts_call_it_personal_with_its_titles(agent, tmp_path):
     assert [(a["repo"], a["entries"]) for a in got] == [("Personal", [{"id": "ME-001", "title": "Buy milk"}])]
 
 
-async def test_no_team_is_made_on_it_and_a_rank_move_opens_no_pull_request(agent, tmp_path, monkeypatch):
+async def test_no_team_is_made_on_it(agent, tmp_path):
     async with LocalClient() as me:
         root = await _set(me, tmp_path, agent)
         settings_mod.save({**settings_mod.load(), "cut_over": "2026-12-01"})
         with pytest.raises(AgentError, match="no team works it"):
             await me.call("team_new", name="errands", repo=root.name, flow="build")
-    _file(root, "one", "a")
 
-    got = personal.land_rank(root, "docs/ledger/rank.yml", {"ME-001": "m"}, "queue: rank ME-001 (shiftlead)")
-    assert got and "ME-001" in _origin_file("docs/ledger/rank.yml")
+
+async def test_the_flush_of_a_rank_move_opens_no_pull_request(agent, tmp_path, monkeypatch):
+    async with LocalClient() as me:
+        root = await _set(me, tmp_path, agent)
+    first, second = _file(root, "one", "a"), _file(root, "two", "b", title="Buy bread")
+    git(root, "pull", "-q", "--ff-only")
+    led = ledger_mod.reading(root, NOW, with_history=False)
+    agent._repos = {str(root): {"name": root.name, "root": str(root), "remote": "", "ledger": led, "prs": {"open": []}}}
+    agent._archived = archives(agent._repos)
+    await agent._queue_pass(NOW)
+    moved = await agent.rpc_rank_move(
+        ids=[f"{root.name}#{second}"], prev=None, next=f"{root.name}#{first}", scope=root.name
+    )
+    assert moved["moved"]
+
+    def a_pull_request(*a):
+        raise AssertionError("a rank move on Personal opened a pull request")
+
+    monkeypatch.setattr(board, "land_rank", a_pull_request)
+    _age(agent)
+    agent._rank_flush(list(agent._queue["cards"]), agent._rank_repos())
+    state = agent.rank_store.load()
+    assert state["intents"] == [] and state["not_landed"] == {}
+    assert second in _origin_file("docs/ledger/rank.yml")
 
 
 async def test_a_slow_gh_does_not_hold_the_settings_page(agent, tmp_path, monkeypatch):
@@ -760,3 +785,31 @@ async def test_a_team_that_names_the_link_services_the_checkout(agent, tmp_path)
         await park_ticks(agent)
         with pytest.raises(AgentError, match="the team grind services it"):
             await me.call("personal_set", repo=str(root))
+
+
+async def test_it_is_filed_where_git_has_no_identity(agent, tmp_path, monkeypatch):
+    who = tmp_path / "no-identity"
+    who.write_text("[user]\n\tuseConfigOnly = true\n")  # no name, and none guessed from the machine
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(who))
+    pid = _seed("n-00000001", "buy milk")
+    async with LocalClient() as me:
+        await _set(me, tmp_path, agent)
+        assert (await me.call("intake_act", part=pid, act="approve"))["state"] == "filed"
+    assert git(personal.bare_origin(), "log", "-1", "--format=%an <%ae>").strip() == "ShiftLead <shiftlead@localhost>"
+
+
+def test_doctor_and_ao_repo_ask_it_for_no_seam():
+    lack = {"key": "pin", "words": "unserved: no agent-cadence — `ao repo add /e --adopt`"}
+    seams = {"ledger": {"state": "ok", "entries": 2}, "serve": {"ok": False, "lacks": [lack]}, "warnings": ["no gate"]}
+    reading = {"name": "errands", "root": "/e", "seams": seams, "personal": True, "prs": {}, "ledger": {}}
+    (row,) = doctor.repos({"/e": reading})
+    assert row["verdict"] == doctor.OK and "ledger 2 entries" in row["text"]
+    assert "unserved" not in row["text"] and "no gate" not in row["text"]
+    assert "unserved" not in cli._repo_line(reading)
+    # any other repo with the same reading is still told
+    other = {**reading, "personal": False}
+    assert doctor.repos({"/e": other})[0]["verdict"] == doctor.LACKING
+    assert "unserved: no agent-cadence" in cli._repo_line(other)
+    broken = {**reading, "seams": {**seams, "ledger": {"state": "unparsable", "path": "docs/ledger", "why": "bad"}}}
+    (row,) = doctor.repos({"/e": broken})
+    assert row["verdict"] == doctor.LACKING and "cannot be read — bad" in row["text"] and "--adopt" not in row["text"]

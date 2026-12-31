@@ -2766,7 +2766,7 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         if led.get("error"):
             led_part += f" (could not look: {led['error']})"
     # an unserved repo says so before its counts (§4.7 `ao repo`, §5 *The seams*, TD-1011)
-    lack = "".join(f"{w} · " for w in seams_mod.unserved(r))
+    lack = "" if r.get("personal") else "".join(f"{w} · " for w in seams_mod.unserved(r))  # Personal: §4.9f
     return f"{r.get('name') or r.get('root')}  {lack}{pr_part} · {led_part} · read {_age(str(r.get('at') or ''))} ago"
 
 
@@ -3150,9 +3150,10 @@ def cmd_repo(args: argparse.Namespace) -> int:
     for r in picked:
         _granted(r, seat)
         # whether the home serves it, as `--json` carries it (§4.7 `ao repo`, §5 *The seams*, TD-1011)
-        r["serve"] = (r.get("seams") or {}).get("serve")
+        mine = bool(r.get("personal"))  # asked for no seam (§4.9f): its entries read as they are
+        r["serve"] = None if mine else (r.get("seams") or {}).get("serve")
         _classified(r)
-        if seams_mod.unserved(r):
+        if not mine and seams_mod.unserved(r):
             _unserved_lanes(r)
     if not args.all:
         # what the servicing teams hold and say (§4.8 *the doing log*), the reader's standing on

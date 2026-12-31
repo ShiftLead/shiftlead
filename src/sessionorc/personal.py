@@ -127,7 +127,7 @@ def _land(root: Path, at: _At, subject: str, add: Sequence[str]) -> bool:
     try:
         cp = _git(t, "add", "-A", "-f", "--", *add)  # an ignored file is skipped in silence without -f
         if cp.returncode == 0:
-            cp = _git(t, *board._identity(root), "commit", "--quiet", "-m", subject, "--", *add)
+            cp = _git(t, *board._identity(root), *_who(root), "commit", "--quiet", "-m", subject, "--", *add)
         if cp.returncode != 0:
             raise Refused(f"the commit failed: {_why(cp, 'git commit')}")
         cp = _git(t, "push", "-q", "origin", f"HEAD:refs/heads/{want}")
