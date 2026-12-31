@@ -2,17 +2,17 @@
  "id": "TD-4729",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4729",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4729",
  "pr": 7453,
- "entered_at": "2026-12-31T05:48:18Z",
+ "entered_at": "2026-12-31T05:53:14Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b4e30d50335dcb2112dc78a4b5a9cc055381144e",
+   "head": "f89299ca936a67a5ff21cf4e4a30a4839ac7dd4d",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T05:48:18Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at f89299ca. One finding must change before TD-4744 is built; one is minor. 1. build-changing: \u00a74.5 \"The Sessions page's own time\" item 2, last bullet (and TD-4744 Fix 6) marks the groups only on a HEAD_KEYS delta, a `repos` or `doing` event, \"a reading that moved\" and a moved asked-you line. But the header readings have no timer and are read only by the making of the groups: src/shiftlead/ui/app.py `heads` -> `team_rows` (`home_waiting`, `with_lanes`), `work_marks`, `rd.team_spend`. A reading is told as moved only after something reads it (fanout.py `_watched`), and `card_delta` reads none of these (it reads seats, person_waits, defs). Today every record delta marks the groups dirty (`to_full`), so the flush re-reads them when due (5 s; spend 60 s). As designed, on an open page whose deltas move only tails or context readings, the home's \"entries waiting since\", balance and Start / Wind down marks, spend and lane counts are not read again until a HEAD_KEYS delta or a repos/doing event happens to come, so the headers can stay stale with no bound. (A team_mark op is covered by `_marks_after_ops`; the rest are not.) TD-4744's \"Done when\" tests record fields only, so a build would pass it. Say what reads these readings on their TTLs while a full stream is open (for example the run's own tick that reads what is due and marks on a change), and give TD-4744 a test: move a home mark with only a tail delta arriving and find the header sent. 2. minor: item 1 and TD-4743 Fix 1 say a load makes no section and, with `who_note` set, counts none of the person's mail. The kept sections (`people[PERSON].sections`) already mix mail rows with state, board and promote rows, and rows kept from before the refusal hold mail. Neither text says whether the load filters mail rows out of the kept sections (and by what mark, for the tab counts and overdue) or takes today's road, which the no-rows case already does.",
+   "by": "ao-shiftlead-first-read-td-4729",
+   "to": "design",
+   "head": "f89299ca936a67a5ff21cf4e4a30a4839ac7dd4d",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4729",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T05:49:12Z",
+    "ended": "2026-12-31T05:53:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1960954,
+      "cache_write": 167720,
+      "input": 34,
+      "output": 13573,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0028
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 88,
+      "output": 53664,
+      "cache_read": 5760171,
+      "cache_write": 351668,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5195
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T05:53:14Z"
   }
  ],
  "intent": null,
