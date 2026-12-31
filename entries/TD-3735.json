@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3735",
+ "holder": null,
  "branch": "build-td-3735",
  "pr": 7509,
  "entered_at": "2026-12-31T15:39:11Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "5bbedfe945748e08fa16e3a23ab31d83b11793ab",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "5bbedfe945748e08fa16e3a23ab31d83b11793ab",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T15:39:11Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 5bbedfe945. Checked for myself: the scripts' diff is 196 mark lines and nothing else; with the marks blanked, oxlint gives 196 functions over 10, 85 over 15, 29 over 25, worst 485, each right under its mark, and the counts and ranges by entry (1/28/52/28/39/48) match TD-3736 to TD-3741. Lint passes, and tests/test_complexity.py and tests/test_lint_js.py pass (54). It merges with main without conflict. The change to docs/briefs/reviewer.md, the protected file, only names the two marks, and names them correctly. I tried 27 comment forms against both oxlint and the test. Three findings, all minor, the same as the first review's. 1. minor: docs/history/TD-3735.md says 83 functions over 15, where oxlint counts 85, and gives ESLint's figures as 162, 66 and 25, where docs/decisions/2026-12-23-how-complex-the-functions-are.md says 166, 67 and 26. 2. minor: tests/test_complexity.py _JS_DIRECTIVE takes only a space or tab after //; oxlint also takes a no-break space, a vertical tab or a form feed there, so such a comment turns the rule off and passes both checks. Unlikely to be typed. 3. minor: oxlint also reads the served helps.js, whose marks the test does not read, though design \u00a76 says the test reads them; there is none there today.",
+   "by": "ao-shiftlead-protected-read-td-3735",
+   "to": "merge",
+   "head": "5bbedfe945748e08fa16e3a23ab31d83b11793ab",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3735",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T15:39:25Z",
+    "ended": "2026-12-31T15:42:18Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 314016,
+      "cache_write": 70912,
+      "input": 10,
+      "output": 4909,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7283
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T15:42:18Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5bbedfe945748e08fa16e3a23ab31d83b11793ab",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
