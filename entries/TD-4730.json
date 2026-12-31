@@ -2,17 +2,18 @@
  "id": "TD-4730",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4730",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4730",
  "pr": 7479,
- "entered_at": "2026-12-31T09:07:12Z",
+ "entered_at": "2026-12-31T09:11:09Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8285c754541f31125b37e474577293ee1830d683",
+   "head": "b7d621687ecf095c28dda35c02cff2b775d60409",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T09:07:12Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "TD-4730 first read of #7479 at b7d621687e: ready. 4 findings, none blocking. 1. minor. The kept part is to be read 'as the Queue's pair is', but RowsKeeper.pair returns None before the first build and waits only for counts or a press; today the Inbox waits up to 2 s there and draws 'still loading' (TD-3217, design 4.4). TD-4769 should keep that, not derive on the request. 2. minor. Answered for you and FYI can hold rows drawn on a Queue card (home: queue, not drawn on the Inbox, inbox_rows.html). The newest ten and +n more must be taken after leaving those out; neither the design nor TD-4769's test says so. 3. minor. Worth keeping compares the long tasks with 304 ms read at a load of 37 to 42, while TD-4770 judges its reading only at 36 or less, so a lower load alone can pass it. 4. minor. The synopsis says the Inbox opens in under a second 'where it took about two'; since TD-4704 it takes about one, so this design's own gain reads larger than it is.",
+   "by": "ao-shiftlead-first-read-td-4730",
+   "to": "second-read",
+   "head": "b7d621687ecf095c28dda35c02cff2b775d60409",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4730",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T09:07:53Z",
+    "ended": "2026-12-31T09:11:09Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1118700,
+      "cache_write": 148567,
+      "input": 22,
+      "output": 18667,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8928
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 32,
+      "output": 20108,
+      "cache_read": 1986623,
+      "cache_write": 178473,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1137
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T09:11:09Z"
   }
  ],
  "intent": null,
