@@ -71,6 +71,7 @@ class _Agent(NoHomes, StageMixin):
         self.sessions: dict[str, Any] = {}
         self._taken: dict[str, dict] = {}
         self._claims_refused: dict[str, dict] = {}
+        self._explained: dict[str, dict] = {}
         self.retaken: list[str] = []  # each checkout whose marks a pass had worked out again (TD-3530)
 
     async def _retake(self, root: str) -> None:

@@ -20,7 +20,7 @@ from typing import Any
 from urllib.parse import quote
 
 from sessionorc import board as board_mod
-from sessionorc import entryid
+from sessionorc import entryid, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
@@ -1464,6 +1464,39 @@ def _lifts_drawn(sections: Mapping[str, Any], later: Any) -> tuple[dict[str, Any
     return lifts, unreplied
 
 
+def _explained_entries(every: Iterable[Mapping[str, Any]]) -> dict[str, tuple[Any, str]]:
+    """Each explained entry, `(its words, its checkout)` by its `qid` (§4.9i *The card*, TD-4168)."""
+    return {
+        _norm_qid(f"{e.get('name')}#{e.get('id')}"): (e["explained"], str(e.get("root") or ""))
+        for e in every
+        if e.get("row") == "ledger" and e.get("explained")
+    }
+
+
+def _explained_entry(e: Mapping[str, Any]) -> str:
+    """The `qid` of the entry whose question the row asks, "" for none: a ledger row's own, and for an open board
+    line, in a repo that has not moved, the one the explainer counts the line under (`workorders.design_of`, as
+    `stage_explain.items_of` reads it), never another entry the line only names."""
+    if e.get("row") == "ledger":
+        return _norm_qid(f"{e.get('name')}#{e.get('id')}")
+    if e.get("row") != "board" or e.get("decided"):
+        return ""
+    tid = workorders.design_of({"context": board_context(e) or "", "refs": e.get("refs") or ()})
+    return _norm_qid(f"{e.get('repo_name')}#{tid}") if tid and e.get("repo_name") else ""
+
+
+def _explanation(e: Mapping[str, Any], explained: Mapping[str, tuple[Any, str]]) -> dict[str, Any] | None:
+    """What a question's card draws of the explainer's words (§4.9i *The card*), or None where it has none."""
+    got = explained.get(_explained_entry(e))
+    if not got:
+        return None
+    said, root = got
+    pr = said.get("pr")
+    url = review_mod.pr_url(root, int(pr)) if str(pr or "").isdigit() else ""
+    detail = e.get("detail")
+    return {**said, "pr_url": url, "synopsis": e.get("synopsis"), "detail": detail if isinstance(detail, str) else ""}
+
+
 @dataclass
 class _Attaching:
     """`attach`'s work: what it is handed, what the lines on the page cover, and the answer as it fills."""
@@ -1477,6 +1510,7 @@ class _Attaching:
     asked: set[str]
     lifts: dict[str, Any]
     unreplied: set[tuple[str, str]]
+    explained: dict[str, tuple[Any, str]]
     cards: dict[str, dict[str, list[Any]]] = field(default_factory=dict)
     mentioned: dict[str, dict[str, str]] = field(default_factory=dict)
     mentioned_items: dict[str, dict[str, dict[str, str]]] = field(default_factory=dict)
@@ -1486,12 +1520,16 @@ class _Attaching:
         if e.get("row") == "ledger" and e.get("held_by"):
             return  # a held build is no item: its design's question is (TD-2026)
         want, kind, mine = _rewrite(e, sec, kind, self.with_of)
+        said = _explanation(e, self.explained) if want == "decide" else None
+        e = {k: v for k, v in e.items() if k != "explained"}  # `ao card` prints none where the card draws none
+        if said:
+            e["explained"] = {"words": said.get("words"), "pr": said.get("pr")}
         card, ref = str(e.get("on_card") or ""), item_ref(e)
         if self._gives_way(e, want, mine, card, ref):
             return
         if not e.get("row") and (lift := self.lifts.get(str(e.get("id") or ""))) and blocked_unreplied(e):
             e = {**e, "lift_reply": lift}
-        self._add(e, sec, drawn_as, mid, kind, want, mine)
+        self._add(e, sec, drawn_as, mid, kind, want, mine, said)
 
     def _gives_way(self, e: Mapping[str, Any], want: str, mine: Any, card: str, ref: str) -> bool:
         """Whether another item stands in its place."""
@@ -1511,7 +1549,17 @@ class _Attaching:
             and (str(e.get("on_row") or "") in self.strip_rows or covered_by(e, self.strip))
         )
 
-    def _add(self, e: Mapping[str, Any], sec: str, drawn_as: str, mid: Any, kind: str, want: str, mine: Any) -> None:
+    def _add(
+        self,
+        e: Mapping[str, Any],
+        sec: str,
+        drawn_as: str,
+        mid: Any,
+        kind: str,
+        want: str,
+        mine: Any,
+        said: Mapping[str, Any] | None,
+    ) -> None:
         """The item's fields, drawn later."""
         card, ref = str(e.get("on_card") or ""), item_ref(e)
         # starts no session (TD-1246, TD-1292, TD-1468, TD-1497)
@@ -1545,6 +1593,7 @@ class _Attaching:
                 "later": later,
                 "kind": kind,
                 "want": want,
+                **({"explain": said} if said else {}),
                 # which grey kind an *answered* item is: the ticket card's block reads it (TD-3494)
                 **(
                     {"case": answered_case(e)}
@@ -1635,7 +1684,16 @@ def attach(
     `{row qid: [{item, row_kind, kind, words}]}` — one per item as `mentioned` holds one, in `attach`'s order:
     `item` the naming item's `item_id`, `row_kind` its row's `row` ("" for mail), `kind` its row's `kind`, else
     *red PR* or *fork PR*, and `words` its first eight words. The page's call passes no `raw`."""
-    at = _Attaching(drawn, start, with_of, raw, *_covered_by_lines(sections, later), *_lifts_drawn(sections, later))
+    every = [*(e for sec in CARD_SECTIONS for e in sections.get(sec) or ()), *(later or ())]
+    at = _Attaching(
+        drawn,
+        start,
+        with_of,
+        raw,
+        *_covered_by_lines(sections, later),
+        *_lifts_drawn(sections, later),
+        _explained_entries(every),
+    )
     for e in later or ():
         if e.get("later_section") == "later":
             at.put(e, "needs", "later", e.get("row_id"), _item_kind(e, "needs"))

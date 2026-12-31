@@ -1,0 +1,27 @@
+{#- What a question's card draws of the explainer's words (design §4.9i *The card*, §4.5a *Queue card: a question*,
+    TD-4168). `ui.ticket.item` puts each into the item's row, so a patch of the row carries them. The words are a
+    session's plain text: escaped, never markdown. `asker` is the answer the asking session recommends, "" none. -#}
+{% macro words(w, asker) -%}
+<div class="qxp">
+  <p>{{ w.about }}</p>
+  <p>{{ w.matters }}</p>
+  {%- if w.weigh %}<ul>{% for line in w.weigh %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  <p class="qxrec"><b>{% if w.recommend %}Recommended: {{ w.recommend }}.{% else %}No answer is recommended.{% endif %}</b> {{ w.because }}
+  {%- if asker and asker | lower != (w.recommend or '') | lower %} The session that asked recommends {{ asker }}.{% endif %}</p>
+  <p class="qxif">If you wait: {{ w.wait }}</p>
+</div>
+{%- endmacro %}
+
+{% macro waiting() -%}
+<div class="qxwait">A session is putting this in plainer words.</div>
+{%- endmacro %}
+
+{#- the quiet line under the answers: each left out where there is nothing behind it -#}
+{% macro links(how, page, synopsis, pr, pr_url) -%}
+{%- from "queue_row.html" import synopsis as syn %}
+<div class="qxlinks">
+  {%- if how %}<a class="ref qxhow" href="{{ how }}"{% if not page %} data-cardhref{% endif %}{{ help_attr('card-how') }}>How it got here</a>{% endif %}
+  {{- syn(synopsis, '') }}
+  {%- if pr %}{% if pr_url %}<a class="ref" href="{{ pr_url }}" target="_blank" rel="noopener">#{{ pr }}</a>{% else %}<span class="meta">#{{ pr }}</span>{% endif %}{% endif %}
+</div>
+{%- endmacro %}
