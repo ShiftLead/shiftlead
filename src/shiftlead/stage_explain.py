@@ -17,7 +17,7 @@ import logging
 from collections.abc import Callable, Collection, Iterable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sessionorc import board, entryid, ledger, ledgerboard, workorders
@@ -97,14 +97,32 @@ def _line(label: str, consequence: str) -> str:
     return f"{label}{ledgerboard.CONSEQUENCE_SEP}{consequence}" if consequence else label
 
 
-def _record_question(record: Mapping[str, Any], text: str | None) -> Question | None:
+def _need_in(text: str, today: date) -> Mapping[str, Any] | None:
+    """The person's decision record of an entry read from its own text, None where the text holds no such gate."""
+    needs = ledgerboard.person_needs([f"Ledgerboard: {ledgerboard.MOVED_MAJOR}\n", text], today)
+    return next((n for n in needs if n["kind"] == "decision" and ledger.persons_own(n)), None)
+
+
+def _record_question(record: Mapping[str, Any], text: str | None, shown: bool, today: date) -> Question | None:
     """A question the home's own stage record holds and the ledger's reading does not show yet: its intent, or the
-    question it landed whose mark the entry's text, as read, does not carry."""
-    q = record.get("intent")
+    question it landed. `shown`: the reading holds a question for the entry. The reading is up to REPOS_EVERY older
+    than the text, so a landed question whose mark the text carries is kept from the record until the reading shows
+    it, unless the text itself shows it answered or put off. It is held, not due, where it is being rewritten after
+    **Not clear** or the text asks other words than were marked."""
+    q, digest, due, unclear = record.get("intent"), None, True, False
     if not q:
         q = record.get("asked") if record.get("waits") == "person" else None
-        if not q or text is None or str(q.get("nonce")) in text:
+        if not q or text is None:
             return None
+        if str(q.get("nonce")) in text:
+            need = None if shown else _need_in(text, today)
+            if need is None:
+                return None
+            unclear = ledger.not_clear(need)
+            if need.get("state") in ("waiting", "answered") and not unclear:
+                return None
+            digest = board.entry_digest(text)
+            due = not unclear and digest in (None, board.mark_digest(str(q.get("nonce"))))
     if q.get("person") not in (None, ledger.PERSON_OWNER):
         return None
     parts = q.get("parts") or {}
@@ -116,7 +134,8 @@ def _record_question(record: Mapping[str, Any], text: str | None) -> Question | 
         "context": q.get("context"),
         "pr": record.get("pr"),
     }
-    return Question(str(record.get("id")), board.mark_digest(str(q.get("nonce"))), told=told)
+    digest = digest or board.mark_digest(str(q.get("nonce")))
+    return Question(str(record.get("id")), digest, due=due, told=told, unclear=unclear)
 
 
 def _moved_question(e: Mapping[str, Any], text: str | None) -> Question | None:
@@ -168,7 +187,7 @@ def read_questions(
     """Each question the reading holds, by its entry. `entries` are the home's reading of the ledger, `records` the
     stage records, whose intent is due from the moment the record holds it (§4.9c), `text_of` an open entry's text at
     the default branch, and `orders` the board's decided lines. An entry with none is absent: its question is answered,
-    put off or gone."""
+    put off or gone, but for a question its stage record holds that the reading does not show yet."""
     since = (now.astimezone(UTC).date() - timedelta(days=29)).isoformat()  # *Not yet* asks again after 30
     answered = {t for o in orders if (t := workorders.design_of(dict(o)))}
     out: dict[str, Question] = {}
@@ -189,7 +208,7 @@ def read_questions(
     for tid, r in records.items():
         if r.get("closed_at") or not (r.get("intent") or r.get("waits") == "person"):
             continue
-        if (q := _record_question(r, text_of(tid))) is not None:
+        if (q := _record_question(r, text_of(tid), tid in out, now.astimezone(UTC).date())) is not None:
             out[tid] = q
     return out
 
@@ -266,49 +285,57 @@ class _Pass:
     ours: Callable[[], bool] | None
 
 
-def _end(p: _Pass, got: JobStep, holder: Any) -> JobStep:
+def _unended(p: _Pass, key: str, holder: Any, act: JobAct) -> JobStep | None:
+    """`holder` ended before the write that takes its record from it: None once it is, else the failed step, with
+    nothing written, so the record still names the session and the next pass tries again."""
     if not holder:
-        return got
+        return None
     try:
         p.reach.end(str(holder))
-    except Exception:  # noqa: BLE001 — the act is written; the session left running is reported, never raised
-        log.exception("ending %s after the act on %s failed", holder, got.key)
-        return JobStep(got.key, act=got.act, made=got.made, unended=str(holder))
-    return got
+    except Exception as e:  # noqa: BLE001 — reported as the record's step, and tried again
+        log.exception("ending %s for the act on %s failed", holder, key)
+        return JobStep(key, act=act, made=Made(False, f"its session could not be ended: {e}"), unended=str(holder))
+    return None
 
 
 def _close(p: _Pass, record: Mapping[str, Any]) -> JobStep:
-    key, held = str(record["id"]), record.get("holder")
+    key, act = str(record["id"]), JobAct("reconcile", "object-gone")
+    if failed := _unended(p, key, record.get("holder"), act):
+        return failed
     p.store.put_job(stage_job.closed(record), "closed: its question is answered or gone", again=True)
-    return _end(p, JobStep(key, act=JobAct("reconcile", "object-gone"), made=Made(True)), held)
+    return JobStep(key, act=act, made=Made(True))
 
 
 def _keep(p: _Pass, key: str, record: Mapping[str, Any] | None, q: Question, items: list[str], now: str) -> JobStep:
     """The record of a question that stands: written as it is first read due, its words started again where the
-    question is put in other words (its session ended), and its board items kept."""
+    question is put in other words (its session ended first), and its board items kept."""
     if record is None or record.get("closed_at"):
         if not q.due or q.digest is None or (p.ours is not None and not p.ours()):
             return JobStep(key)
         p.store.put_job({**new_record(q.entry, q.digest, now), "items": items}, "a question is due", again=False)
         return JobStep(key, act=JobAct("pass", "new"), made=Made(True))
-    new, held = dict(record), None
-    if q.unclear and not new.get("unclear"):
+    new, act = dict(record), JobAct("reconcile", "reworded")
+    if q.unclear:  # the words of the latest **Not clear**
         new["unclear"] = {k: q.told.get(k) for k in ("ask", "answers")}
     if q.digest is not None and q.digest != record.get("question"):
-        new, held = reworded(new, q.digest), record.get("holder")
+        if failed := _unended(p, key, record.get("holder"), act):
+            return failed
+        new = reworded(new, q.digest)
     new["items"] = list(dict.fromkeys([*(record.get("items") or []), *items]))
     if new == dict(record):
         return JobStep(key)
     p.store.put_job(new, "the question moved", again=True)
-    return _end(p, JobStep(key, act=JobAct("reconcile", "reworded"), made=Made(True)), held)
+    return JobStep(key, act=act, made=Made(True))
 
 
 def _give_up(p: _Pass, record: Mapping[str, Any], why: str) -> JobStep:
     """These words are not tried again: the question stays as it is, with no notice (§4.9i *The session*)."""
-    held = record.get("holder")
+    key, act = str(record["id"]), JobAct("reconcile", "given-up")
+    if failed := _unended(p, key, record.get("holder"), act):
+        return failed
     new = {**record, "holder": None, "given_up": record.get("question")}
     p.store.put_job(new, f"given up on: {why}", again=True)
-    return _end(p, JobStep(str(record["id"]), act=JobAct("reconcile", "given-up"), made=Made(True)), held)
+    return JobStep(key, act=act, made=Made(True))
 
 
 def _offer(p: _Pass, key: str, q: Question, act: JobAct) -> JobStep:
@@ -327,8 +354,9 @@ def _offer(p: _Pass, key: str, q: Question, act: JobAct) -> JobStep:
     team = record.get("team") if record.get("team") in p.f.started else p.f.first_started
     record.update(holder=None, team=team, asked=told_of(q, record, p.entries, p.text_of))
     made = stage_job_make.offer(p.store, record, act, p.reach, was, freed, p.ours)
-    got = JobStep(key, act=act, made=made)
-    return _end(p, got, made.end)
+    if made.end and (failed := _unended(p, key, made.end, act)):
+        return failed  # the started session is named nowhere: its end is refused, and it is left to the tick
+    return JobStep(key, act=act, made=made)
 
 
 def _held(p: _Pass, key: str, record: Mapping[str, Any], q: Question) -> JobStep:
@@ -431,8 +459,10 @@ def seat_pass(
         return tuple(steps)
     mine = [r for k, r in records.items() if k in wanted and k not in theirs and not r.get("closed_at")]
     for r in mine:
-        if r.get("holder"):
-            _act(steps, str(r["id"]), lambda r=r: _held(p, str(r["id"]), r, wanted[str(r["id"])]))
+        q = wanted[str(r["id"])]
+        # one of other words is `_keep`'s to end, which failed or has yet to run
+        if r.get("holder") and q.digest in (None, r.get("question")):
+            _act(steps, str(r["id"]), lambda r=r, q=q: _held(p, str(r["id"]), r, q))
     started_now = any(s.act is not None and s.act.name in ("offer", "offer-again") and s.made for s in steps)
     if f.may_start and f.started and not started_now and not any(busy(r, f) for r in records.values()):
         _offer_one(p, steps, mine, wanted)

@@ -34,7 +34,7 @@ SEATS: tuple[tuple[str, str, str, str, str], ...] = (
     ("sweeper", "Sweeper", "the sweeper", "the periodic sweep for stranded work", "the repo"),
     ("explainer", "Explainer", "the explainer", "puts each question that waits on you in plain words", "the repo"),
 )
-# the sixth, the sorter (§4.9f *The sorting*, TD-3636): the home's alone and no repo's, so only the `default` set has it
+# the seventh, the sorter (§4.9f *The sorting*, TD-3636): the home's alone, no repo's, so only the `default` set has it
 SORTER = "sorter"
 SORTER_SEAT = (SORTER, "Sorter", "the sorter", "what you add", "every repo")
 SEAT_KEYS = tuple(s[0] for s in SEATS)

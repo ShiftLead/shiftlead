@@ -95,8 +95,6 @@ def end(
     outcome: str,
     reason: str,
     explanation: str | None,
-    *,
-    leased: bool = False,
 ) -> dict[str, Any]:
     """The end's check and its write, under the store's lock as the caller holds it: a refusal writes nothing."""
     tid = ref.removeprefix(EXPLAIN_PREFIX)
@@ -108,7 +106,7 @@ def end(
         raise Refused(f"the explainer ends `{EXPLAINED}` or `{flow3.OTHER}`, not `{outcome}`")
     closed = bool(record.get("closed_at"))
     mine = record.get("holder") == caller or (closed and record.get("closed_holder") == caller)
-    if not mine and not (leased and not record.get("holder") and not closed):
+    if not mine:  # a live lease is not enough: the record may have started again for words this session never read
         raise Refused(f"{ref} is no longer this session's: its question moved on, so end your turn")
     reply = {"entry": ref, "outcome": outcome}
     if outcome == flow3.OTHER:

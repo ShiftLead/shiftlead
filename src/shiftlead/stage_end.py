@@ -1436,7 +1436,6 @@ def _explainer(
     outcome: str,
     reason: str,
     explanation: str | None,
-    leased: bool,
     others: tuple[object, ...],
 ) -> dict | None:
     """The explainer's end, and the refusal of it from any other session; None where neither is so. Its session holds
@@ -1446,7 +1445,7 @@ def _explainer(
     if stage_explain_end.is_ref(tid):
         if any(x is not None for x in others):
             return {"refused": "the explainer's end takes `--explanation` or `--reason` alone"}
-        return stage_explain_end.end(store, root, tid, caller, outcome, reason, explanation, leased=leased)
+        return stage_explain_end.end(store, root, tid, caller, outcome, reason, explanation)
     if explanation is not None or outcome == stage_explain_end.EXPLAINED:
         return {"refused": "`explained` and `--explanation` are the explainer's alone: this session explains nothing"}
     return None
@@ -1479,7 +1478,7 @@ def _call(
     from shiftlead import stage_audit_end, stage_job_end  # each imports this module
 
     theirs = (question, waive, filing, fix_pr)
-    got = _explainer(store, root, tid, caller, outcome, reason, explanation, leased, theirs)
+    got = _explainer(store, root, tid, caller, outcome, reason, explanation, theirs)
     if got is not None:
         return got
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -58,6 +59,20 @@ def entry(n=need, **kw):
     return {"id": "TD-5", "title": "Nothing reads the notes", "moved": True, "need": n, "blocked_ids": [], **kw}
 
 
+class Ends(World):
+    """A `World` whose session can refuse to be ended."""
+
+    end_fails = False
+
+    def reach(self):
+        def end(holder):
+            if self.end_fails:
+                raise RuntimeError("no answer from its host")
+            self.ended.append(holder)
+
+        return replace(super().reach(), end=end)
+
+
 class Run:
     """One pass after another over a store: `entries` the ledger's reading, `text` each open entry's file."""
 
@@ -79,7 +94,7 @@ class Run:
 
 @pytest.fixture
 def run(store):  # noqa: F811
-    return Run(store, World())
+    return Run(store, Ends())
 
 
 def holder(run, **kw):
@@ -327,3 +342,95 @@ def test_a_repo_that_has_not_moved_explains_a_decide_item_until_it_is_answered_o
     assert set(read([old], {}, run.text.get, now=NOW)) == {"TD-5"}
     assert read([kept], {}, run.text.get, now=NOW) == {}
     assert read([old], {}, run.text.get, now=NOW, orders=[{"context": "decision (paul) TD-5", "refs": ["TD-5"]}]) == {}
+
+
+def landed(run, *log):
+    """A stage's question landed: the mark in the entry's text, the home's ledger reading still without it."""
+    record = new_record("TD-5", "flow", "build", team="t")
+    run.store.put_entry(record, "test")
+    moves = {a: "build" for a in ANSWERS}
+    record = run.store.record_intent("TD-5", "paul", ASK, "the full reason", moves, base=record)
+    nonce = f"build-{board.entry_digest(ENTRY)}"  # the mark a landing of these words ends with
+    record["intent"]["nonce"] = nonce
+    run.store.put_entry(record, "test", again=True)
+    run.entries = [entry(None)]
+    run.text = {"TD-5": "## TD-5: x\n\n**Status:** Open\n"}
+    run()
+    record = run.store.entry("TD-5")
+    record.update(intent=None, waits="person", asked={"nonce": nonce, "ask": ASK, "answers": moves})
+    run.store.put_entry(record, "waits on the person", again=True)
+    lines = [f'- 2026-12-01: gate added: decision (paul) — by build (stage record: {nonce})', *log]
+    run.text = {"TD-5": ENTRY.split("**Log:**")[0] + "**Log:**\n" + "\n".join(lines) + "\n"}
+
+
+def test_a_landed_question_the_ledger_reading_does_not_show_yet_keeps_its_live_explainer(run):
+    landed(run)
+    run(sessions=holder(run))
+    got = run.record()
+    assert not got["closed_at"] and got["holder"] == "s-1" and run.world.ended == []
+    assert run.world.started == ["explain-TD-5"]
+
+
+def test_a_landed_question_the_ledger_reading_does_not_show_yet_keeps_its_words(run):
+    landed(run)
+    run.store.put_job({**run.record(), "holder": None, "words": {"about": "a"}}, "explained", again=True)
+    run()
+    got = run.record()
+    assert not got["closed_at"] and got["words"] == {"about": "a"} and run.world.started == ["explain-TD-5"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        '- 2026-11-30: answered: decision (paul) — by paul; answer "Go"',
+        '- 2026-11-30: kept waiting: decision (paul) — by paul; answer "Not yet"; asks again 2026-12-30',
+    ],
+)
+def test_a_landed_question_the_text_shows_answered_or_put_off_closes(run, line):
+    landed(run)
+    day = NOW.date().isoformat()
+    line = line.replace("2026-11-30", day).replace("2026-12-30", (NOW + timedelta(days=30)).date().isoformat())
+    text = run.text["TD-5"] + line + "\n"
+    if "asks again" in line:  # a *Not yet* writes the day in the entry's header too
+        back = line.rsplit(" ", 1)[1]
+        gate = "**Blocked by:** decision (paul)\n"
+        text = text.replace(gate, f"{gate}**Asks again:** {back}\n")
+    run.text = {"TD-5": text}
+    run(sessions=holder(run))
+    assert run.record()["closed_at"] and run.world.ended == ["s-1"]
+
+
+def test_a_reworded_questions_session_that_cannot_be_ended_keeps_the_record_and_is_tried_again(run):
+    put_entry_file(run.store, ENTRY)
+    run()
+    run.text = {"TD-5": ENTRY.replace(ASK, "Shall the audit read them?")}
+    put_entry_file(run.store, run.text["TD-5"])
+    live, run.world.end_fails = holder(run), True
+    run(sessions=live)
+    assert run.record()["holder"] == "s-1" and run.record()["question"] == board.entry_digest(ENTRY)
+    assert end(run)["went"] == stage_explain_end.THROWN and run.record()["words"] is None
+    run.world.end_fails = False
+    run(sessions=live)
+    assert run.record()["question"] == board.entry_digest(run.text["TD-5"])
+
+
+def test_an_old_explainer_of_a_reworded_question_puts_no_words_on_it_even_holding_its_lease(run):
+    put_entry_file(run.store, ENTRY)
+    run()
+    run.text = {"TD-5": ENTRY.replace(ASK, "Shall the audit read them?")}
+    put_entry_file(run.store, run.text["TD-5"])
+    run(may_start=False)
+    got = stage_end.call(
+        root=str(run.store.root), directory=str(run.store.root), team="t", tid="explain:TD-5", caller="s-1",
+        outcome="explained", reason="", explanation=GOOD, leased=True,
+    )  # fmt: skip
+    assert "no longer this session's" in got["refused"] and run.record()["words"] is None
+
+
+def test_the_words_of_the_latest_not_clear_are_the_ones_kept(run):
+    run()
+    for ask in (ASK, "Shall the audit read them?"):
+        row = need(state="answered", answered={"words": "Not clear"})
+        run.entries = [entry({**row, "sentence": ask})]
+        run()
+        assert run.record()["unclear"]["ask"] == ask

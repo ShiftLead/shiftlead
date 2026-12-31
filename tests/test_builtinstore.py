@@ -267,7 +267,7 @@ def test_a_model_pick_under_a_director_keeps_the_stored_prompts_model_and_adds_n
 
 @pytest.mark.parametrize(("name", "count", "word"), [("default", 7, "Seven"), ("cheap", 6, "Six")])
 def test_the_page_counts_the_seats_its_set_has(monkeypatch, name, count, word):
-    """§4.9d *A sixth, the sorter* (TD-3636): the sorter's row is on `default`'s page alone, and the line over the
+    """§4.9d *A seventh, the sorter* (TD-3636): the sorter's row is on `default`'s page alone, and the line over the
     seats says how many rows there are."""
     from fastapi.testclient import TestClient
 
