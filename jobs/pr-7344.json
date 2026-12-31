@@ -5,16 +5,28 @@
  "object": "7344",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-7344",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-30T03:10:16Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "review",
+ "holder": null,
+ "branch": "td4641-friction-messages",
+ "pr": 7344,
+ "entered_at": "2026-12-31T03:21:16Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-7344",
+   "to": "review",
+   "head": "2c326e6d3cd1770ef95142c7a1ee71d6c0925689",
+   "at": "2026-12-31T03:21:16Z"
+  }
+ ],
  "closed_at": null
 }
