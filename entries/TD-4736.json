@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4736",
+ "holder": null,
  "branch": "design-td-4736",
  "pr": 7452,
  "entered_at": "2026-12-31T16:12:00Z",
@@ -16,7 +16,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "af5ba872c11d44ff36f45bbd995d905fa4c78dc1",
+   "head": "942f1209519a5506dccdc3458e5fc58852da2e76",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -557,6 +557,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T16:12:00Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 942f120951. Ship: three new minor findings, none blocking, beside the second read's six, which I did not count again. (1) minor: design 4.7 and 4.10 give TD-4737 the card's worked-out heading in ao rank --list and ao card, and Next in ao card, but TD-4737's Location, Fix and Done when name neither; TD-4740's tests speak only of the written title. Carry both into TD-4737. (2) minor: 4.9i does not say what a Name this again press does while a session is already naming that card (due because its entries changed): that session was not given the person's words, and nothing says they survive its card-named. TD-4740 should keep the card due. (3) minor: the person's free text from that box is stored as wrong on the state branch, which 4.9i says is as public as the repo, but neither the box nor the 4.5a row tells the person so, and they may name another project in it. Checked against the ledger of 2026-12-30: 70 open entries on the TD-2215 card, 61 waiting on TD-2056, nine cards by Part of alone. Precheck is green on this head.",
+   "by": "ao-shiftlead-fact-check-td-4736",
+   "to": "merge",
+   "head": "942f1209519a5506dccdc3458e5fc58852da2e76",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4736",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T16:12:21Z",
+    "ended": "2026-12-31T16:14:36Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 911584,
+      "cache_write": 129716,
+      "input": 20,
+      "output": 10595,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7161
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 38,
+      "output": 21984,
+      "cache_read": 2492282,
+      "cache_write": 169574,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1474
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T16:14:36Z"
   }
  ],
  "intent": null,
@@ -620,5 +673,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "942f1209519a5506dccdc3458e5fc58852da2e76",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
