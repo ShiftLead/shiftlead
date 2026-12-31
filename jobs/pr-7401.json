@@ -5,18 +5,25 @@
  "object": "7401",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7401",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td4687-code-audit",
  "pr": 7401,
- "entered_at": "2026-12-31T18:45:35Z",
+ "entered_at": "2026-12-31T18:49:04Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "7423c38e2bd4362abe0f8405a6d2d0afda5d2a47",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "7423c38e2bd4362abe0f8405a6d2d0afda5d2a47",
    "at": "2026-12-31T18:45:35Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #7401 at 7423c38e2b. All twelve new entries and the four additions were checked against the code: each named defect is there. Run in a clone: TD-4687 (preview with a gained team), TD-4688 (forged line accepted in module mode and discovery), TD-4690, TD-4691, TD-4692, TD-4694 (now against early), and the reader behind the TD-4450 note. The rest were read, not run. ledger check: 0 errors; precheck green. 4 findings, all minor; each can be carried into its build. 1. minor, TD-4687: its Done when can pass with no change. With two of this home's own listed teams, a preview of `unlisted` already carries `candidates` (run). The fault needs one of the choices to be a team set up here that no home lists, as the Why says; the test must use that case, and the finding's \"with two teams to choose from the words differ\" is too wide. 2. minor, TD-4695: overtaken on main by #7523 (TD-4748), merged after this head. A home of the old shape now refuses to start (firststart.refusal), and on a cut-over home road_refusal returns before moved_tree, so the race it describes is no longer reached in normal use. What is left is dead code: delete moved_tree and its branch, or leave it to TD-4755/TD-4759, which take that branch out. 3. minor, TD-4693: a fourth path is left out. The conversation file is under a.dir/tool, also writable inside the fence; transcript_path takes a link (is_file follows it), attempt_calls reads it, and finish() under --keep copies what it points at. \"Each of the three paths\" should count it. 4. minor, TD-4698: the Fix mends only board.py's docstring. ask_locked's own docstring is \"`ask` for a caller that holds the lock\", and the meaning of {already}, {gone} and QuestionRefused is written only on `ask`: move it to ask_locked before deleting.",
+   "by": "ao-shiftlead-review-job-pr-7401",
+   "to": "protected-read",
+   "head": "7423c38e2bd4362abe0f8405a6d2d0afda5d2a47",
+   "at": "2026-12-31T18:49:04Z"
   }
  ],
  "closed_at": null
