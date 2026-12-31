@@ -885,7 +885,7 @@ def _pace_says(w: dict[str, Any], now: datetime) -> str:
     return out
 
 
-def _metered_chip(
+def _metered_chip(  # noqa: C901 — TD-3721
     prof: str, u: dict[str, Any], windows: list[dict[str, Any]], now: datetime | None = None
 ) -> dict[str, Any]:
     """A **metered** account's chip (§4.5a **usage**, §4.2a; TD-151 slice 5): *Claude · key · day
@@ -946,7 +946,7 @@ METERED_KINDS = (("input", "in"), ("output", "out"), ("cache_read", "cache read"
 NO_NUMBER = {"num": "usage ?", "short": "usage ?", "gap": None}  # a phone's chip with no number to offer
 
 
-def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any] | None:
+def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any] | None:  # noqa: C901 — TD-3721
     """One account's top-bar chip (design §4.5a **usage**, TD-073, TD-087, TD-122), or None for no
     chip. `prof` is the chip's name — `<tool> · <account>` from `usage_accounts`, a bare profile
     for an agent that names no account.

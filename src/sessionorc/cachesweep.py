@@ -170,7 +170,7 @@ def tally_trees(
                     tally.keep(e.path, "pinned")
 
 
-def sweep_trees(
+def sweep_trees(  # noqa: C901 — TD-3727
     pinned: set[str],
     keep_days: float,
     now_s: float,
@@ -258,7 +258,7 @@ def node_pins(base: set[str] | None, checkout: str | Path) -> set[str] | None:
     return None if own is None else base | own
 
 
-def sweep_node_trees(
+def sweep_node_trees(  # noqa: C901 — TD-3727
     directory: Path,
     pinned: Callable[[], set[str] | None],
     keep_days: float,

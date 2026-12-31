@@ -69,7 +69,7 @@ def _scope_team(scope: str) -> str | None:
     return None
 
 
-def merge(
+def merge(  # noqa: C901 — TD-3723
     waits: Mapping[str, Any] | None,
     repo: str,
     held: Iterable[Mapping[str, Any]],

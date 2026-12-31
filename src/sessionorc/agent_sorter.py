@@ -222,7 +222,7 @@ class SorterMixin:
                     got.holder()["why"] = why
                     await self._intake_save(got.note)  # type: ignore[attr-defined]
 
-    async def _sorter_fill(
+    async def _sorter_fill(  # noqa: C901 — TD-3722
         self, s: Session, now: datetime, records: list[Session], state: dict[str, Any], due: list[Waiting]
     ) -> None:
         fills = self._fills_in_window(s, records, now)  # type: ignore[attr-defined]
@@ -445,7 +445,7 @@ class SorterMixin:
         said = [e.text for e in t.entries[prompts[-1] + 1 :] if e.kind == "text"]
         return "".join(said) if said else None
 
-    async def _sorter_read(self, s: Session, state: dict[str, Any], text: str) -> None:
+    async def _sorter_read(self, s: Session, state: dict[str, Any], text: str) -> None:  # noqa: C901 — TD-3722
         """Every check of *What the home checks*, each item by itself, and the one retry."""
         answer = sorting.parse_answer(text)
         asked = int(state.get("asked") or 1)

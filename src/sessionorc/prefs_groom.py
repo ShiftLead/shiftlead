@@ -351,7 +351,7 @@ def _tilde(p: Path) -> str:
         return str(p)
 
 
-def commit_to_layer(target: Path, text: str, why: str, base: str | None) -> str:
+def commit_to_layer(target: Path, text: str, why: str, base: str | None) -> str:  # noqa: C901 — TD-3719
     """Write `text` over the person's file `target` (`<clone>/shiftlead/preferences.md`) and commit it there as
     *preferences: <why>*, never pushing; the commit's sha. Refused, naming why, with no upstream, a detached HEAD,
     a merge, rebase or cherry-pick in progress, a fetch that fails, a clone behind its upstream, or the file holding

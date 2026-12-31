@@ -33,7 +33,7 @@ BURST, GAP = 40, 0.03  # pushes, and the time between them: faster than one slow
         "/events?light=1",  # the Inbox, whose held row re-reads when the record moves
     ],
 )
-def test_a_delta_reaches_every_page_promptly_while_the_agent_answers_slowly(tmp_path, monkeypatch, path):
+def test_a_delta_reaches_every_page_promptly_while_the_agent_answers_slowly(tmp_path, monkeypatch, path):  # noqa: C901 — TD-3730
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     root = str(tmp_path / "samscrape")
     g1, g2 = member("g1", root, unattended=True), member("g2", root, state="working")

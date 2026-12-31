@@ -378,7 +378,7 @@ class LoginsMixin:
         # the ended sessions that now read nothing, counted on this host, which `ao login forget` prints (TD-2288)
         return {**out, "ended_records": self._login_ended(forgot[-1])} if forgot else out
 
-    async def rpc_login_add(
+    async def rpc_login_add(  # noqa: C901 — TD-3726
         self,
         tool: str = "",
         path: str | None = None,

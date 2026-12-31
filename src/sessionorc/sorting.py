@@ -117,7 +117,7 @@ def _not_listed(n: int) -> str:
     return f"({n} more open entries not listed)"
 
 
-def accounts_text(accounts: Sequence[Mapping[str, Any]], room: int) -> tuple[str, list[str]]:
+def accounts_text(accounts: Sequence[Mapping[str, Any]], room: int) -> tuple[str, list[str]]:  # noqa: C901 — TD-3722
     """The accounts in `room` bytes: every repo's name first, then its teams and its about, cut in turn where they do
     not fit, then the open titles by rank across the repos until the next does not fit (§4.9f *What one fill is
     given*). Each repo's line ends with how many of its open entries are not listed, whose room is kept from the
@@ -326,7 +326,7 @@ def _quotes(part: Any) -> list[str]:
     return got if isinstance(got, list) and all(isinstance(q, str) for q in got) else []
 
 
-def check_item(item: Item, answer: Any, places: Iterable[str], seen: Iterable[str]) -> Checked:
+def check_item(item: Item, answer: Any, places: Iterable[str], seen: Iterable[str]) -> Checked:  # noqa: C901 — TD-3722
     """One item's answer (§4.9f *What the home checks*). `places` are the repos with a ledger; `seen` the `<repo>#<id>`
     the accounts listed."""
     out = Checked()

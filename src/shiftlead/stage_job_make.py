@@ -125,7 +125,7 @@ def _pass(store: StageStore, record: dict[str, Any], s: JobReading, doc: Mapping
     return Made(True)
 
 
-def make(
+def make(  # noqa: C901 — TD-3724
     store: StageStore,
     key: str,
     act: JobAct,

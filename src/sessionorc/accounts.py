@@ -62,7 +62,7 @@ def _plain(text: str) -> str:
     return " ".join(re.sub(r"\*\*|__|`|(?<!\w)[*_]|[*_](?!\w)", "", text).split())
 
 
-def readme_paragraph(text: str) -> str:
+def readme_paragraph(text: str) -> str:  # noqa: C901 — TD-3722
     """The first paragraph of prose of a README, as one plain line; "" where it has none. Headings, badges, images,
     tables, lists, quotes, code, blocks of HTML and front matter are not prose."""
     lines = _COMMENT.sub("\n", text.replace("\r\n", "\n")).split("\n")

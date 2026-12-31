@@ -293,7 +293,7 @@ def director_dir() -> Path:
     return Path(DIRECTOR_DIR).expanduser()
 
 
-def director_create(org: orgmod.Org) -> dict[str, Any] | None:
+def director_create(org: orgmod.Org) -> dict[str, Any] | None:  # noqa: C901 — TD-3726
     """The `create` arguments that write the org's director seat (design §4.9b *The director seat*, TD-642), None
     where `org.yml` defines no `director:`: the first seat of no team and no project — held, as a manager on
     call is, for rule 3 to fill on its `prompt` trigger; unattended and supervised; holding `permit` and no
@@ -796,7 +796,7 @@ def _checkout(
     return checkout, read
 
 
-def _check_flows(org: orgmod.Org, team: orgmod.TeamDef, host: str, here: str, files: Files | None) -> None:
+def _check_flows(org: orgmod.Org, team: orgmod.TeamDef, host: str, here: str, files: Files | None) -> None:  # noqa: C901 — TD-3726
     """A team's `flows:` and `entries:` against its repo (design §4.9c): each listed flow is one that
     exists, is **usable** and that the team can **follow**, and each `entries:` role is a worker or a
     seat — else the start is refused in the shared words, and `ao org check` says so (it runs
@@ -1019,7 +1019,7 @@ def flow_redundant(
     return out
 
 
-def _launch(  # noqa: PLR0913 — every argument is a distinct part of one definition; one call site
+def _launch(  # noqa: C901 — TD-3726
     *,
     org: orgmod.Org,
     team: orgmod.TeamDef,
@@ -1266,7 +1266,7 @@ def _extras(team: orgmod.TeamDef, p: Plan, under: Compiled | None, seen: set[str
 EXTRAS = _extras  # the real one, which a test of the extras puts back over conftest's stub
 
 
-def plan(
+def plan(  # noqa: C901 — TD-3726
     org: orgmod.Org,
     name: str,
     host: str,

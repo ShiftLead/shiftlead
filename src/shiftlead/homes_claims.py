@@ -165,7 +165,7 @@ def holds_now(
     return Holds(claims, branches, tuple(lost))
 
 
-def claim(
+def claim(  # noqa: C901 — TD-3726
     store: StageStore,
     me: Me,
     state: dict[str, Any],

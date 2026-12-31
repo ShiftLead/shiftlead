@@ -1101,7 +1101,7 @@ def permission_word(word: Any, switched: bool) -> str | None:
     return str(word)
 
 
-def _on_login(
+def _on_login(  # noqa: C901 — TD-3723
     login: Any,
     adapter: str,
     profile: str,

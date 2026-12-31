@@ -139,7 +139,7 @@ def _at_once(current: Any, value: Any) -> dict[str, int]:
     return out
 
 
-def plan(
+def plan(  # noqa: C901 — TD-3726
     doc: Mapping[str, Any], team: str, change: Mapping[str, Any], sent: str | None, *, clear: str | None = None
 ) -> dict[str, Any]:
     """Every refusal of one `team_set` (§4.9d *Controls and verbs*, TD-3001), in its order, and each key's new value:

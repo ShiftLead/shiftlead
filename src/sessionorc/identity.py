@@ -490,7 +490,7 @@ def detached_check(reader: ProcReader, *, agent_pid: int, tmux_pid: int | None) 
     return mine
 
 
-def classify(
+def classify(  # noqa: C901 — TD-3723
     peer_pid: int,
     panes: Collection[Pane],
     reader: ProcReader,

@@ -767,7 +767,7 @@ class HostAgent(
             "rank": self._rank_serial,
         }
 
-    def __init__(
+    def __init__(  # noqa: C901 — TD-3715
         self,
         *,
         tmux: Tmux | None = None,
@@ -1494,7 +1494,7 @@ class HostAgent(
 
     # -- lifecycle ------------------------------------------------------------------------------
 
-    async def serve(self, sock: Path | None = None) -> None:
+    async def serve(self, sock: Path | None = None) -> None:  # noqa: C901 — TD-3715
         sock = sock or paths.socket_path()
         # §4.6 *A session's scratch* (TD-1944): a `scratch_root` past 48 bytes, or a `shiftlead-<uid>/` that is a
         # symlink or another uid's, stops the start, as nothing a session puts there could be trusted; so does one
@@ -1716,7 +1716,7 @@ class HostAgent(
 
     PR_WAIT_STEP = 2.0  # seconds between looks at the reading: it lives in memory, so a look is free
 
-    async def rpc_pr_wait(
+    async def rpc_pr_wait(  # noqa: C901 — TD-3715
         self, root: str, pr: int, timeout: float = 1800.0, fresh: bool = False, head: str | None = None
     ) -> dict[str, Any]:
         """`ao pr wait <n>` (design §4.7, TD-940): block until the home's reading of PR `pr` in the
@@ -2275,7 +2275,7 @@ class HostAgent(
             return False
         return not ((self._home_greeting or {}).get("cut_over") or self._first_shape_off)
 
-    async def rpc_create(
+    async def rpc_create(  # noqa: C901 — TD-3715
         self,
         *,
         name: str,
@@ -2959,7 +2959,7 @@ class HostAgent(
             view["room"] = no_room
         return view
 
-    async def _schedule(
+    async def _schedule(  # noqa: C901 — TD-3715
         self,
         given: dict[str, Any],
         holder: Session | str | None,
@@ -3520,7 +3520,7 @@ class HostAgent(
         if new is not None:
             self.store.save(new, sync=True)
 
-    def _heal_carries(self) -> None:
+    def _heal_carries(self) -> None:  # noqa: C901 — TD-3715
         """**The start heals a split carry** (design §4.10 *A carry*, TD-2686), on every host, once the stores are
         loaded and any unreadable file set aside: a record O that another record R's `supersedes` names with
         `mail: true` under another address — by bare id among R's host's records, or by address (`id@host`) as
@@ -3562,7 +3562,7 @@ class HostAgent(
                     self._save(old, sync=True)
                     log.warning("heal: %s's carry to %s was split by a kill: finished", x["id"], self._address(r))
 
-    def _move_mail(self, old: Session, new: Session, *, healing: bool = False) -> None:
+    def _move_mail(self, old: Session, new: Session, *, healing: bool = False) -> None:  # noqa: C901 — TD-3715
         """`old`'s mail onto `new`, the receiver saved first (design §4.10 *A move outside a send saves the side the
         mail lands on first*, its carry, TD-2686): the copy is made in memory, **added** to what `new` holds; `new` is
         saved; only once that save has returned is `old` emptied, in memory; then the renames elsewhere are made and
@@ -4288,7 +4288,7 @@ class HostAgent(
                     ours |= {r.adapter_id for r in list(self.remote.get(host, {}).values()) if r.adapter_id}
         return ours
 
-    def _reap_idle(self, s: Session | None, wt: Path) -> str | None:
+    def _reap_idle(self, s: Session | None, wt: Path) -> str | None:  # noqa: C901 — TD-3715
         """The reaper's *idle*, through ShiftLead's own seams (§4.1): no live record of any adapter, a shell's
         included, has its `dir` inside `wt` — this host's, and while their link is up those of the container
         nodes that share the directory (a link down keeps as *<host> unreachable*) — and no session outside
@@ -4363,7 +4363,7 @@ class HostAgent(
             log.info("%s: a reap cut off at the last start: %s", s.id, s.worktree_kept or "reaped")
             self.store.save(s)
 
-    async def rpc_restart(self, id: str, caller: Any = None) -> dict[str, Any]:
+    async def rpc_restart(self, id: str, caller: Any = None) -> dict[str, Any]:  # noqa: C901 — TD-3715
         """A person's restart (design §6 rule 2 *A person's restart*, TD-250): what the tick would not
         do — an `early` or a `repeat` declaration, a member at its ceiling, one a person closed —
         said in one press and then done the tick's way. The record is closed if it is still there,
@@ -4428,7 +4428,7 @@ class HostAgent(
         log.info("%s restarted by the person from its launch record", self._address(new))
         return self._view(new)
 
-    async def rpc_relaunch(
+    async def rpc_relaunch(  # noqa: C901 — TD-3715
         self,
         id: str,
         launch: dict[str, Any] | None = None,
@@ -4590,7 +4590,7 @@ class HostAgent(
             names = ", ".join(known) or "none"
             raise RpcError(f"no profile {profile!r} in profiles.yml (known: {names}): nothing relaunched {rule}")
 
-    async def _sit_out(
+    async def _sit_out(  # noqa: C901 — TD-3715
         self, s: Session, launch: Any, rule: str, dropped: bool = False, caller: Any = None
     ) -> dict[str, Any]:
         """`relaunch`'s sit-out form: refused, touching nothing, on a launch handed with it, an interactive
@@ -4681,7 +4681,7 @@ class HostAgent(
             setattr(s, field, old)
             raise RpcError(f"{s.name}: it could not be stopped ({str(e) or type(e).__name__}), {refused}") from None
 
-    def _restart_check(self, s: Session, now: datetime) -> dict[str, Any]:
+    def _restart_check(self, s: Session, now: datetime) -> dict[str, Any]:  # noqa: C901 — TD-3715
         """`restart`'s refusals, each by name (design §6 rule 2 *A person's restart*), and the launch
         record as `create`'s arguments when none applies. Nothing is changed here."""
         rule = "(design §6 rule 2)"
@@ -4800,7 +4800,7 @@ class HostAgent(
         await self._push_changes()
         return True
 
-    async def rpc_send(
+    async def rpc_send(  # noqa: C901 — TD-3715
         self,
         id: str,
         text: str,
@@ -5054,7 +5054,7 @@ class HostAgent(
             await self._type(sid, adapter, text)
         return before
 
-    async def _type(self, sid: str, adapter: Any, text: str, lead: str | None = None, lead_in: bool = False) -> None:
+    async def _type(self, sid: str, adapter: Any, text: str, lead: str | None = None, lead_in: bool = False) -> None:  # noqa: C901 — TD-3715
         """Paste, Enter, and confirm the prompt left the composer (TD-027, design §4.2). Only an
         adapter that can read its tool's composer (`composer(tail_raw)`, design §4.3) gets the
         confirmation; the rest get the blind paste + Enter. The paste is given a moment to paint
@@ -5231,7 +5231,7 @@ class HostAgent(
             out["reason"] = f"rule {m.rule} matched and no fresher hook state exists — applied as scraped"
         return out
 
-    async def rpc_attach(
+    async def rpc_attach(  # noqa: C901 — TD-3715
         self,
         id: str = "",
         name: str = "",
@@ -5645,7 +5645,7 @@ class HostAgent(
         self._new_session(sid, cwd, None, env, grid=grid)  # no logfile: a tools shell has no run log (§9 invariant 3)
         self._pane_cgroup(sid)
 
-    async def rpc_transcript(
+    async def rpc_transcript(  # noqa: C901 — TD-3715
         self,
         id: str = "",
         before: int | None = None,
@@ -5901,7 +5901,7 @@ class HostAgent(
         await self._push_changes()
         return self._view(s)
 
-    async def rpc_set_mode(
+    async def rpc_set_mode(  # noqa: C901 — TD-3715
         self,
         id: str,
         unattended: bool,
@@ -6127,7 +6127,7 @@ class HostAgent(
         await self._push_changes()
         return self._view(s)
 
-    async def rpc_progress(
+    async def rpc_progress(  # noqa: C901 — TD-3715
         self,
         id: str,
         ref: str = "",
@@ -6546,7 +6546,7 @@ class HostAgent(
                     if now - _parse(e.at) < LEASE_TTL:
                         yield o, key[1], e.at
 
-    async def _ending(self, s: Session, status: str, why: str | None, source: str, caller: Any) -> dict[str, Any]:
+    async def _ending(self, s: Session, status: str, why: str | None, source: str, caller: Any) -> dict[str, Any]:  # noqa: C901 — TD-3715
         """The two ways a run ends by the session's own word (design §4.9a): **`none`** — I
         searched and there is nothing I may pick — and **`restart`** — my run is over and my lane
         is not (TD-083). Both are facts about the session, not states, both are written only by

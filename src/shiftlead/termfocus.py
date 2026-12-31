@@ -117,7 +117,7 @@ class _Focus:
             self.said_seen = now
             await term.seen()
 
-    async def relay(self, term: TermClient, *, first: bool) -> tuple[str, str]:
+    async def relay(self, term: TermClient, *, first: bool) -> tuple[str, str]:  # noqa: C901 — TD-3729
         """Carry one terminal until it ends, and say how: `(ending, why)`, `lost` for the home agent going too.
         `("gone", …)` is the person's own terminal going."""
         attached = time.monotonic()
@@ -170,7 +170,7 @@ class _Focus:
 
     # -- the whole run --
 
-    async def attach(self) -> Outcome:
+    async def attach(self) -> Outcome:  # noqa: C901 — TD-3729
         try:
             term = await self.open()  # an agent that is down is the caller's to say (exit 3)
         except AgentUnavailable:

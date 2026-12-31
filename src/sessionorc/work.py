@@ -443,7 +443,7 @@ def held_clause(name: str, waits: list[dict[str, Any]]) -> str:
     return f"{name} waiting on {waits[0]['seat']}: #{waits[0]['pr']}{more}"
 
 
-def finished(
+def finished(  # noqa: C901 — TD-3722
     records: Iterable[Any],
     seats: Collection[str] = (),
     waiting: Mapping[str, list[dict[str, Any]]] | None = None,

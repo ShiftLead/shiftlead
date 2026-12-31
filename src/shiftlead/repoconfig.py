@@ -372,7 +372,7 @@ def moved_repo(cfg: RepoConfig) -> bool:
     return text is not None and ledger_mod.is_moved(text)
 
 
-def layout(cfg: RepoConfig, guide: str | None = None) -> dict[str, str]:
+def layout(cfg: RepoConfig, guide: str | None = None) -> dict[str, str]:  # noqa: C901 — TD-3725
     """Each of `LAYOUT_SLOTS` for `cfg`'s repo (design §5 *The seams*, TD-1011): the cadence's slots
     agent-cadence's paths — under `files/` in agent-cadence's own source (`cadence.is_source`'s test, read with
     `there`),
@@ -831,7 +831,7 @@ class Role:
             lane, read=read, techlead=techlead, context=context, manager=manager, supplement=supplement
         )[0]
 
-    def compose(
+    def compose(  # noqa: C901 — TD-3725
         self,
         lane: list[str] | None = None,
         *,
@@ -1156,7 +1156,7 @@ def discover(start: Path | str) -> RepoConfig:
     return RepoConfig(root=here)
 
 
-def _apply(cfg: RepoConfig, key: str, value: Any, path: Path) -> None:
+def _apply(cfg: RepoConfig, key: str, value: Any, path: Path) -> None:  # noqa: C901 — TD-3725
     where = f"{path}: `{key}`"
     if key == "ledger":
         if not isinstance(value, str) or not value.strip():
@@ -1306,7 +1306,7 @@ def _commands(value: Any, where: str) -> dict[str, str]:
     return out
 
 
-def _role_block(name: str, raw: Any, where: str) -> dict[str, Any]:
+def _role_block(name: str, raw: Any, where: str) -> dict[str, Any]:  # noqa: C901 — TD-3725
     """One `roles.<name>:` entry, checked per key; only the keys given are kept, so the merge in
     `resolve_role` overrides exactly what the file says and nothing more."""
     here = f"{where}.{name}"
@@ -1535,7 +1535,7 @@ def role_names(cfg: RepoConfig, roles_overlay: dict[str, dict[str, Any]] | None 
     return list(dict.fromkeys([*PRESETS, *_dir_names(org_roles_dir()), *repo, *named]))
 
 
-def resolve_role(cfg: RepoConfig, name: str, roles_overlay: dict[str, dict[str, Any]] | None = None) -> Role:
+def resolve_role(cfg: RepoConfig, name: str, roles_overlay: dict[str, dict[str, Any]] | None = None) -> Role:  # noqa: C901 — TD-3725
     """The role's definition — a preset, else the org's role directory, else the repo's (§4.9c,
     TD-313), whole — then `roles_overlay` (`org.yml`'s `roles:`) < the repo's `roles:`, per key.
     An unknown name — a key no preset and no directory defines among them — is a `KeyError` naming

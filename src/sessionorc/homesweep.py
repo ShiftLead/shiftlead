@@ -182,7 +182,7 @@ def _drop_tree(tree: Path, how: str, common: Path | None) -> bool:
     return not os.path.lexists(tree)
 
 
-def _remove_tree(
+def _remove_tree(  # noqa: C901 — TD-3727
     tree: Path,
     cutoff: float,
     repos: Callable[[], Iterable[tuple[str, Any]]],
@@ -271,7 +271,7 @@ def _sweep_boards(
             _remove_tree(tree, cutoff, repos, transcripts, tally, dry)
 
 
-def sweep(
+def sweep(  # noqa: C901 — TD-3727
     home: str | Path,
     keep_days: int,
     now: float,

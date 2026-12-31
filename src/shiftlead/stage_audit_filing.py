@@ -175,7 +175,7 @@ class _Read:
     stood: bool = False  # open on the default branch before the run: two such are never refused together
 
 
-def refusal(
+def refusal(  # noqa: C901 — TD-3724
     named: Sequence[str],
     pr: Filing | None,
     number: int,
@@ -295,7 +295,7 @@ def list_refusal(
     return _list_entry_problem(tid, text, cap)
 
 
-def _list_entry_problem(tid: str, text: str, cap: int) -> str | None:
+def _list_entry_problem(tid: str, text: str, cap: int) -> str | None:  # noqa: C901 — TD-3724
     found = lb.entries(text)
     if len(found) != 1:
         return f"{tid}: its file is not one entry"
@@ -334,7 +334,7 @@ def _list_entry_problem(tid: str, text: str, cap: int) -> str | None:
     return None
 
 
-def _entry_problem(
+def _entry_problem(  # noqa: C901 — TD-3724
     tid: str,
     text: str,
     cap: flow3.Batch,

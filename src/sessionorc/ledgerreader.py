@@ -122,7 +122,7 @@ class ProcessReader(Reader):
         self.argv = [sys.executable, "-P", "-m", __spec__.name]  # -P: never a module of the agent's directory
         self.proc: subprocess.Popen[bytes] | None = None
 
-    def _read(self, job: Mapping[str, Any]) -> tuple[Read, float]:
+    def _read(self, job: Mapping[str, Any]) -> tuple[Read, float]:  # noqa: C901 — TD-3722
         fresh = self.proc is None
         if fresh:
             try:

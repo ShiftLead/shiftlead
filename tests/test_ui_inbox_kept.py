@@ -63,7 +63,7 @@ class Home:
     def find(self, sid: str) -> dict:
         return next(r for r in self.fleet if r["id"] == sid)
 
-    def client(self):
+    def client(self):  # noqa: C901 — TD-3730
         home = self
 
         class Client:
@@ -85,7 +85,7 @@ class Home:
                     await asyncio.sleep(3600)
                     yield {}
 
-            async def call(self, method, **kw):
+            async def call(self, method, **kw):  # noqa: C901 — TD-3730
                 home.calls.append((method, kw))
                 if method in home.refuse:
                     from sessionorc.client import AgentError

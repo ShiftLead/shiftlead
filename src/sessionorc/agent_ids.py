@@ -241,7 +241,7 @@ class IdsMixin:
         """A caller in words (`mail.presser_words`), read from the one graph now: the road's *closed by …*."""
         return mail.presser_words(by, self._graph())
 
-    async def _tell_holders(self, tid: str, tell: str, repo: str = "") -> tuple[list[str], list[str], list[str]]:
+    async def _tell_holders(self, tid: str, tell: str, repo: str = "") -> tuple[list[str], list[str], list[str]]:  # noqa: C901 — TD-3723
         """The tell, `_ledger_road`'s first step (design §4.4 *The tell*, TD-905, TD-1297): a `note` from the
         person, `about` the id, to each **unattended** live holder of a declared lease (`_lease_holders`),
         saying the entry `<tell>` (the road's words) and asking it to drop the entry with them as its
@@ -362,7 +362,7 @@ class IdsMixin:
             "id_take_line": take_line,
         }
 
-    async def _ids_repo(self, want: str, by: float) -> tuple[str, str, str]:
+    async def _ids_repo(self, want: str, by: float) -> tuple[str, str, str]:  # noqa: C901 — TD-3723
         """`(root, origin key, name)` for a registered name or an `owner/repo`. A name registered checkouts
         of different origins share is refused, naming them; checkouts of one origin are one repo, so the
         first of them serves."""

@@ -45,7 +45,7 @@ def test_the_eight_are_one_list_the_persons_addressed_by_host_and_waited_for_as_
         assert "host" in inspect.signature(getattr(HostAgent, f"rpc_{name}")).parameters, name
 
 
-async def test_each_act_from_the_home_changes_the_nodes_logins_and_is_reported_before_the_reply(
+async def test_each_act_from_the_home_changes_the_nodes_logins_and_is_reported_before_the_reply(  # noqa: C901 — TD-3730
     home,  # noqa: F811
     tmp_path,
     monkeypatch,

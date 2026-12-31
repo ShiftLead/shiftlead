@@ -150,7 +150,7 @@ def _refused(store: StageStore, key: str, head: str | None, doc: Mapping[str, An
         return Made(True)
 
 
-def run(
+def run(  # noqa: C901 — TD-3724
     store: StageStore,
     key: str,
     head_now: str | None,

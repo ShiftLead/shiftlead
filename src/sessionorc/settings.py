@@ -370,7 +370,7 @@ SPEND_KEYS = ("weights",)
 WEIGHT_KINDS = ("input", "output", "cache_read", "cache_write")
 
 
-def parse_spend(value: Any, drop: bool = False) -> dict[str, Any]:
+def parse_spend(value: Any, drop: bool = False) -> dict[str, Any]:  # noqa: C901 — TD-3719
     """`spend: {weights: {as_of?, <model prefix>: {<kind>: $ per million}}}`, checked as a profile's
     `prices:` is: a known kind, a number at or above zero. Raises on anything else — or, with `drop`
     (the reader's side), leaves the key out."""
@@ -421,7 +421,7 @@ SCALE_KEYS = ("live", "suites", "migrated")
 SESSION_GB = 0.5  # §4.9 *The bounds*: what one live session is taken to need
 
 
-def parse_scale(value: Any, drop: bool = False) -> dict[str, Any]:
+def parse_scale(value: Any, drop: bool = False) -> dict[str, Any]:  # noqa: C901 — TD-3719
     """`scale: {live: {<host>: <n ≥ 1>}, suites: {<host>: <n ≥ 1>}, migrated: <date>}` (§5): `live`, a host's cap
     on every live session there; `suites`, the most full test suites at a time on it (§6 *Suites at once*, TD-2591);
     `migrated`, the home's stamp of the one-time `max: off` write. Raises on anything else — or, with `drop` (the
@@ -514,7 +514,7 @@ def _rank(value: Any, metered: bool) -> tuple[Any, ...]:
     return (100 - value, 1)
 
 
-def migrate_reserves(
+def migrate_reserves(  # noqa: C901 — TD-3719
     doc: dict[str, Any], accounts: dict[str, str | None], billing: dict[str, set[str]]
 ) -> list[str] | None:
     """The per-profile `usage_gate:` moved to its accounts in place (§6 *A reserve is the account's*, *The
@@ -804,7 +804,7 @@ def utc_stamp(value: Any) -> str:
     return t.replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def parse_team(value: Any, drop: bool = False, switched: bool | None = None) -> dict[str, Any]:
+def parse_team(value: Any, drop: bool = False, switched: bool | None = None) -> dict[str, Any]:  # noqa: C901 — TD-3719
     """One team's settings: `schedule` (§6 *Schedule*: `{start: reset, profile, window}`; for a switched team
     `{start: reset, login?, window}`, §4.9d *When it runs*: `switched`, or on the reader's side the entry's own `repo`
     key, says which), `until` (an
@@ -946,7 +946,7 @@ def clip_about(text: str) -> str:
     return line if len(line) <= ABOUT_MAX else line[: ABOUT_MAX - 1].rstrip() + "…"
 
 
-def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
+def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:  # noqa: C901 — TD-3719
     """One repo's settings: `promote: {auto: bool}` (§6 *Promote*; `run` and `check` stay in the
     repo's `.shiftlead.yml`), `pull: bool` (§6 *Pull*; absent is true) and `sync: {auto: bool}` (§6 *Sync*,
     TD-685; absent is on), `sweep: bool` (§4.9b *The sweep*, TD-1091; absent is on), `director: {level}` (§4.9b *A
@@ -1016,7 +1016,7 @@ def parse_level(v: Any) -> str:
     return str(v)
 
 
-def parse_director(value: Any, drop: bool = False) -> dict[str, Any]:
+def parse_director(value: Any, drop: bool = False) -> dict[str, Any]:  # noqa: C901 — TD-3719
     """`director:` (design §5, §4.9b *A level the person sets*, *Grown and groomed*, TD-662): `level`, one of
     `LEVELS`, and `groom`, a duration (`7d`, `36h`, `90m`) or `off`; `work`, `on` or `off` (YAML's booleans read as
     them), and `watch`, a duration (§4.9b *The director works for the person*, TD-1934); `delegate`, a list of
@@ -1446,7 +1446,7 @@ REACH_ROUTES = ("tailscale", "cloudflare")
 _HTTPS = re.compile(r"https://[^\s/:]+(:[0-9]+)?/?")
 
 
-def parse_reach(value: Any, drop: bool = False) -> dict[str, Any]:
+def parse_reach(value: Any, drop: bool = False) -> dict[str, Any]:  # noqa: C901 — TD-3719
     """`reach:`: `route` (tailscale or cloudflare), `url` — the `https://` address a phone opens, kept
     without a trailing slash, no path — `allow`, the logins the route port lets in (a list of strings,
     kept lower-cased: compared without case), and for cloudflare `team` and `aud`. Written by hand
@@ -1507,7 +1507,7 @@ def reach(doc: dict[str, Any]) -> dict[str, Any] | None:
 PERMISSION_KEYS = ("allow", "deny")
 
 
-def permissions(doc: dict[str, Any]) -> tuple[dict[str, dict[str, list[str]]], list[str]]:
+def permissions(doc: dict[str, Any]) -> tuple[dict[str, dict[str, list[str]]], list[str]]:  # noqa: C901 — TD-3719
     """`permissions:` as `({role: {allow: [rule], deny: [rule]}}, malformed)`: each rule a non-empty
     string in the adapter's own syntax (§4.3), which this package never reads; whatever is not — a
     role that is not a mapping, a key other than `allow` and `deny`, a list that is not a list of
