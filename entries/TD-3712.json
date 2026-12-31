@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3712",
+ "holder": null,
  "branch": "build-td-3712",
  "pr": 7485,
  "entered_at": "2026-12-31T09:34:52Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "c12d33e49dddd7cf5b1562de8264a5d183b8cc05",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c12d33e49dddd7cf5b1562de8264a5d183b8cc05",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T09:34:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c12d33e49d. Old and new code gave identical output on 40,000 random cases for read_when, act_gate, message_edge, unanswered.read and words, and work_settles, and on 12,000 for seat_send.choose; the agent_mail and agent_notify cuts were compared by reading: same order of checks, words and saves. The 17 new tests pass on the old code; 397 tests run at the head pass; precheck green. Only closed_words is over ten (11), and its whole: reason holds. None of the 31 new methods clashes with another. Three minor findings, as the first review raised, none blocking: (1) minor: docs/design/6-policies.md:3899 still says words in unanswered.py has a branch for each state; it is now a table. (2) minor: agent_mail.py _reroute_one is handed nine of its caller's names; it reads clearly as one item of a loop, so it may stay. (3) minor: agent_mail.py rpc_pass_up works out self._addr(str(caller)) twice; set mine first and pass it.",
+   "by": "ao-shiftlead-protected-read-td-3712",
+   "to": "merge",
+   "head": "c12d33e49dddd7cf5b1562de8264a5d183b8cc05",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3712",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T09:35:43Z",
+    "ended": "2026-12-31T09:45:50Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1128209,
+      "cache_write": 148449,
+      "input": 22,
+      "output": 11335,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.64
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T09:45:50Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c12d33e49dddd7cf5b1562de8264a5d183b8cc05",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
