@@ -259,7 +259,7 @@ the old errors (design §6 *This repo's types are checked before every code merg
 | what the techlead may answer, and what always goes up | §4.9b |
 | who answers an identity alarm, and with what | §4.8a *An alarm's answers*, *Who answers first* |
 | observe before enforce; how to go back | §4.8a |
-| secrets are Doppler's, never printed | the person's cross-repo convention (`~/.claude/CLAUDE.md`) |
+| secrets are never printed; they are Doppler's, save the notification key and Telegram's token and chat, which ShiftLead keeps itself where no Doppler config is named (*designed, not built*, TD-4720; waits on Paul's Go) | the person's cross-repo convention (`~/.claude/CLAUDE.md`); §4.10 *Kept without Doppler*; TD-4702 |
 | who reads a PR before it merges | §4.9c (the team's flow); with no stage held, a protected change waits for the person (§4.9c *The merge gate under a flow*) |
 | what is the tick's and what is the manager's; a manager on call is the default from the build (Paul, 2026-10-01) | §6 *What is left is judgement*, §4.9 `on_call`; TD-247 |
 
