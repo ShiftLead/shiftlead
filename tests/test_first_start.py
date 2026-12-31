@@ -5,13 +5,13 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import _homes
 import pytest
 import yaml
 
 from sessionorc import agent, builtinstore, firststart, logins, teamstore
 from sessionorc.store import HostStore
 from shiftlead import cli
-from tests import _homes
 
 pytestmark = pytest.mark.unit
 
