@@ -2791,7 +2791,9 @@ is agent code and needs no grant; a session doing the same work does.
     until it ends or is killed, a promote's run at `PROMOTE_BOUND`, its smoke at `SMOKE_BOUND`, and a precheck on main
     at `PRECHECK_BOUND`, or at its wait's bound while it waits for a suite slot, its tree removed as after any kill.
     Then the file is cleared. Such an end is a line in the home's log and nothing more: no failure, no smoke started, no
-    rollback, no tag. A sync's precheck is bounded as in any repo. The tag stays where it was, so a gate that still waits on it waits until a person lifts it.
+    rollback, no tag. A sync's precheck is bounded as in any repo. The tag stays where it was, so **a gate that still waits on it waits until a person lifts it**, once they
+    have deployed what it waits for. The body of the pull request that turns the block names each open entry with an
+    `event (live…)` gate, so that they know which those are.
     **The pull request that turns the block removes the ledger's `Live ref:` line** where that names `promote/live`:
     ledgerboard's archive writer goes by that line alone and never reads the block, so with the line left each later
     archive of a fix would gate its live check on a tag that no longer moves. Where the line was left, the home's own
