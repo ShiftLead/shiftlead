@@ -68,7 +68,7 @@ def holds_directory(sessions: Iterable[Session]) -> set[str]:
     return holders
 
 
-def derive(
+def derive(  # noqa: C901 — TD-3722
     directory: Path | str,
     branch: str | None,
     pending: list[tuple[str, int]] | None = None,
@@ -671,7 +671,7 @@ def _required_reading(
     return required, errors
 
 
-def at_done(
+def at_done(  # noqa: C901 — TD-3722
     view: dict[str, Any], required: list[str] | None, verdicts: dict[str, Any] | None = None, precheck: bool = False
 ) -> dict[str, Any]:
     """What a `done` naming a PR is told (design §4.8 *A `done` with a PR is told what its checks
@@ -1242,7 +1242,7 @@ def pr_state_row(directory: Path | str, pr: int, timeout: float = 30.0) -> dict[
     }
 
 
-def pr_reading(
+def pr_reading(  # noqa: C901 — TD-3722
     directory: Path | str,
     now: datetime,
     limit: int = 1000,

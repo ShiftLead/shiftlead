@@ -1141,6 +1141,24 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "review-try-again",
+        "Try again",
+        "Queue page: Entries to review",
+        (
+            "Files an entry that is not filed yet in Personal now. It also goes by the clock, so press it once you "
+            "have mended what the card names."
+        ),
+    ),
+    Help(
+        "review-setup-personal",
+        "Set up Personal…",
+        "Queue page: Entries to review",
+        (
+            "Opens the Settings page's Personal repo, where you name a repo or have one made. What is no project's "
+            "waits here until you have."
+        ),
+    ),
+    Help(
         "review-earlier",
         "Earlier",
         "Queue page: Entries to review",
@@ -1547,6 +1565,8 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "review-session",
             "review-priority",
             "review-sort-again",
+            "review-try-again",
+            "review-setup-personal",
             "review-earlier",
             "card-bar",
             "card-held",

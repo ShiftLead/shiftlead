@@ -523,7 +523,7 @@ not mix:
   no tools, so it can only propose (design §4.9f *The sorting*; *Built by TD-3636*). A word for these docs and
   the Built-in seats page. — *proposed* 2026-12-23.
 - **Personal** — the person's own private repo for what is no project's, whose ledger the home writes itself (design §4.9f
-  *The Personal repo*; *designed, not built*, TD-3640). — **decided** 2026-12-21 (Paul).
+  *The Personal repo*). — **decided** 2026-12-21 (Paul).
 - **intake** — the home's store of what was added and not yet sent: each **note**, as typed, and its **parts**, one for each
   entry to be (design §4.9f). On no screen. — *proposed* 2026-12-23.
 - **rollup** — the list under the Sessions page's title: one row per team and per repo with no team (the repo's debt by kind, the members by state, the last work, the needs-you number), then a totals line of Agents, PRs and Needs you; Agents and *answer needed* over every session the page draws, *asked you* over every team's line, PRs over the live teams (design §4.5 screen 1, TD-924, TD-1203). — *proposed 2026-09-26*.

@@ -184,7 +184,7 @@ class LinkMixin:
 
     # -- a terminal over a node's link (design §4.6, TD-4447) --------------------------------------
 
-    async def rpc_term_open(self, id: str, kind: str, cols: int, rows: int, caller: Any = None) -> dict[str, Any]:
+    async def rpc_term_open(self, id: str, kind: str, cols: int, rows: int, caller: Any = None) -> dict[str, Any]:  # noqa: C901 — TD-3723
         """A terminal on a machine node's session (§4.6 *At the home*): asked on a connection of its own, which on
         success carries that terminal's messages and nothing else. The person's alone, and the home's alone: a node
         neither serves nor forwards it, so a node gains no way into another host's sessions."""
@@ -298,7 +298,7 @@ class LinkMixin:
         self._mark_links_whole()  # the link's first report builds them all: a record made while this was out (TD-2603)
         self._node_pass_due(greet=True)  # its logins, beside its records (§4.2b *The report*, TD-2767)
 
-    async def _report_home(self) -> None:
+    async def _report_home(self) -> None:  # noqa: C901 — TD-3723
         """What changed since the home was last told (§4.4a "Snapshot, then reports"): at once when
         `state`, `pending`, `exit_code` or `pane` moved, else at most every `REPORT_EVERY` per
         record; and the ids this node has forgotten. It builds the records marked since the last push alone, every
@@ -347,7 +347,7 @@ class LinkMixin:
         for sid in forgotten:
             del self._reported[sid]
 
-    async def _from_home(self, method: str, params: dict[str, Any]) -> Any:
+    async def _from_home(self, method: str, params: dict[str, Any]) -> Any:  # noqa: C901 — TD-3723
         """What the home may ask of this node: a ping; an `act` (step 4a) — an RPC the home has
         already gated, run here through the same handler a local caller reaches, with no gate of
         its own; `stat`, whether a directory exists here (a team start's checkout check) and the checkout
@@ -446,7 +446,7 @@ class LinkMixin:
             await asyncio.to_thread(settings_mod.save, doc)
         log.info("settings.yml replicated from the home")
 
-    async def _act(self, params: dict[str, Any]) -> dict[str, Any]:
+    async def _act(self, params: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3723
         """An act the home routed here (design §4.4a "A node reports and executes; the home
         decides"): `{rpc, params, caller}`, every address in it already written from this host's
         point of view. The home is the gate and this node the executor, so neither `_gate` nor

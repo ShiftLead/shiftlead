@@ -43,7 +43,7 @@ class Fleet:
         self.waiting: dict[str, list] = {}  # the `host` reading's (TD-274)
         self.refuse: dict[str, str] = {}  # an act's refusal, by record id
 
-    def handle(self, method: str, params: dict):
+    def handle(self, method: str, params: dict):  # noqa: C901 — TD-3730
         self.calls.append((method, params))
         if method == "list":
             return list(self.sessions)

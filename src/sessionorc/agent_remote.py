@@ -183,7 +183,7 @@ class RemoteMixin:
         finally:
             self._held_calls -= 1
 
-    async def _forwarded(self, host: str, params: dict[str, Any]) -> dict[str, Any]:
+    async def _forwarded(self, host: str, params: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3723
         """The home's end: a node's call run here as that node's session — the caller is
         `id@host`, every address in the params read from that host's point of view, a `create`
         landing on that host unless it says otherwise — through the same dispatch a local caller
@@ -662,7 +662,7 @@ class RemoteMixin:
             raise RpcError(f"{host} did not answer {method}: {e or 'the link dropped'}") from None
         return naming.readdress(reply, lambda a: self._from_host(a, host))
 
-    def _shared_inside(self, host: str, rid: str, directory: str) -> str | None:
+    def _shared_inside(self, host: str, rid: str, directory: str) -> str | None:  # noqa: C901 — TD-3723
         """A live record that the home holds inside `directory` on a host other than `host` that shares the
         checkout — the home's own, or another container node's — as `<id>@<host>`, or `<host> unreachable` for a
         sharing node whose link is down, for a close's reap of `rid@host` (design §4.1 *A close reaps the worktree it
@@ -690,7 +690,7 @@ class RemoteMixin:
                     return f"{r.id}@{other}"
         return None
 
-    async def _route_act(self, method: str, params: dict[str, Any], caller: Any, host: str) -> Any:
+    async def _route_act(self, method: str, params: dict[str, Any], caller: Any, host: str) -> Any:  # noqa: C901 — TD-3723
         """An act on another host's record, gated here already: executed by that host's node and
         its verdict returned (§4.4a). Refused in words — never queued — while the link is down.
         A home-owned edit is applied to this home's copy after the node took it, so the two agree
@@ -889,14 +889,14 @@ class RemoteMixin:
         verdict = reply.get("result")
         return verdict if verdict in ("typed", "busy", "failed") else None
 
-    async def _serve_link(self, info: Any, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    async def _serve_link(self, info: Any, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:  # noqa: C901 — TD-3723
         """One node's link, for as long as it lasts. The host name is the one sshd's forced command
         announced — it came from `authorized_keys`, never from the node — and everything the link
         may do is decided against that name."""
         host = str((info or {}).get("host") or "").strip() if isinstance(info, dict) else ""
         said_hello = False
 
-        async def from_node(method: str, params: dict[str, Any]) -> Any:
+        async def from_node(method: str, params: dict[str, Any]) -> Any:  # noqa: C901 — TD-3723
             nonlocal said_hello
             if method == "hello":
                 refusal = self._link_refusal(host, params)
@@ -1159,7 +1159,7 @@ class RemoteMixin:
             except (link.LinkError, TimeoutError) as e:
                 log.warning("the repos' prefixes did not reach %s: %s — they are sent again on its next dial", h, e)
 
-    async def _push_intent(self) -> None:
+    async def _push_intent(self) -> None:  # noqa: C901 — TD-3723
         """What changed in the home-owned fields, or the unread count, of a linked node's records
         since that node was last told (§4.4a, step 4b.2) — everything, once, after its snapshot.
         `controllers` go as stored: another host's record keeps them in its node's form here
@@ -1260,7 +1260,7 @@ class RemoteMixin:
             self._mark_whole()  # its reach is on every card of its
             await self._push_changes()
 
-    def _take_records(self, host: str, records: list[Any], *, whole: bool) -> int:
+    def _take_records(self, host: str, records: list[Any], *, whole: bool) -> int:  # noqa: C901 — TD-3723
         """A node's snapshot or report (§4.4a): only records whose `host` is the name this link's
         key is bound to; a known one takes the node-owned fields, an unknown one is adopted whole;
         and a snapshot is the truth about which sessions that host has.

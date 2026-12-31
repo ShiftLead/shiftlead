@@ -119,7 +119,7 @@ def _places(c: Mapping[str, Any]) -> list[tuple[Any, str]]:
     return got
 
 
-def block(c: Mapping[str, Any]) -> dict[str, Any]:
+def block(c: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
     """The block at a card's left (§4.5 screen 12 *The block*): the first row of the table that holds, as
     `{css, word, lines, title, read}` — `lines` its small print (`{text, href, title}`), `read` the qid of the entry
     the words are read from, "" where they are read from none."""
@@ -495,7 +495,7 @@ def _not_on_line(name: str, cls: list[str], attrs: Mapping[str, str], parent: li
     return "qanswers" in parent and not (done or "notyetpair" in cls)
 
 
-def item(markup: str, want: str = "decide", href: str = "", page: bool = False, line: bool = False) -> dict[str, Any]:
+def item(markup: str, want: str = "decide", href: str = "", page: bool = False, line: bool = False) -> dict[str, Any]:  # noqa: C901 — TD-3714
     """One drawn item (`inbox_row.html` in card mode) as the ticket card draws it: `html` with its bar in the
     design's order — the item's answers, **Something else…**, **Start session**, **Details** — and every other
     control hidden in place (it keeps its row, its data and its road), and `more`, `{label}` for each, the names the

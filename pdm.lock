@@ -5,7 +5,7 @@
 groups = ["default", "dev", "ui"]
 strategy = ["inherit_metadata"]
 lock_version = "4.5.0"
-content_hash = "sha256:befbd00c185a708049c759e9a2ad824a5452d78503bb3a745779b7e8a0a91b71"
+content_hash = "sha256:756e66d942884696aa9b188b7628b4769d86bf77c753ab26d3104f28ef880b66"
 
 [[metadata.targets]]
 requires_python = ">=3.12"
@@ -1195,6 +1195,21 @@ files = [
     {file = "multidict-7.2.1-cp315-cp315t-win_arm64.whl", hash = "sha256:4d61be3725016ef5db3543c95f1f062d7d150ba776582d959a982af88e75fa55"},
     {file = "multidict-7.2.1-py3-none-any.whl", hash = "sha256:08ea94663d9e7c25d14d78222f7aee906c472d4837766bec62477c38f6e419dc"},
     {file = "multidict-7.2.1.tar.gz", hash = "sha256:e8af3e6f1bdbc31fd762b094133b478b89988eaebc63cbe82b1d9e3bbd15cede"},
+]
+
+[[package]]
+name = "oxlint"
+version = "1.100.0"
+summary = "Oxlint is a high-performance linter for JavaScript and TypeScript built on theOxc compiler stack."
+groups = ["dev"]
+files = [
+    {file = "oxlint-1.100.0-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:75da8130af6988f8909900974f9620e852cb50289130ea0d2397098c8d013afb"},
+    {file = "oxlint-1.100.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:7a9422dfeb573629352c021676bab933a86cbf3dfc5c59b61faa6aae25ffccd1"},
+    {file = "oxlint-1.100.0-py3-none-manylinux_2_18_aarch64.whl", hash = "sha256:020fe736e94e7a8b45b88f348bb009a6393359704af47abd08b3f6dee7aec3fb"},
+    {file = "oxlint-1.100.0-py3-none-manylinux_2_18_x86_64.whl", hash = "sha256:e2e6972ebbf5174a06518ea46534fa0f5f1b247b77aee06de71b94e5c50dc63f"},
+    {file = "oxlint-1.100.0-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:d297cf870be5f469e286564966319d6ca8c9e445a2071795d0353a4f17f47f06"},
+    {file = "oxlint-1.100.0-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:15f8601e6e54b5a7de34590968102144990abd3568a4bd33b9250f6dd1762a65"},
+    {file = "oxlint-1.100.0-py3-none-win_amd64.whl", hash = "sha256:3471208dac5c79bd86680ba39b0890018140884b69d0823789dda52c819d78b6"},
 ]
 
 [[package]]

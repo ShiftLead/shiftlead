@@ -211,6 +211,8 @@ def missing_seams(r: Mapping[str, Any]) -> dict[str, Any]:
     `(text, code)` parts, a back-quoted cure drawn as code. Both empty when the repo is served and nothing
     warns, or the seams are not read yet."""
     seams = r.get("seams") if isinstance(r.get("seams"), dict) else None
+    if r.get("personal"):  # the Personal repo asks for no seam: it takes no pin, pull request or board (§4.9f)
+        seams = None
     return {
         "lines": [_parts(w) for w in doctor.missing_seams(seams, r.get("root") or "<checkout>")],
         "unserved": [_parts(w) for w in doctor.lacks(seams, r.get("root") or "")],
@@ -853,7 +855,7 @@ def _seats_held(mark: Any) -> bool:
     return isinstance(mark, Mapping) and isinstance(got := mark.get("seats_held"), Mapping) and bool(got)
 
 
-def team_groups(
+def team_groups(  # noqa: C901 — TD-3721
     views: list[dict[str, Any]],
     rows: Collection[dict[str, Any]] = (),
     repos: Mapping[str, Any] | None = None,
@@ -1172,7 +1174,7 @@ def repo_line(
     return repo_facet(r, now, waiting, lanes, fleet)
 
 
-def org_layout(
+def org_layout(  # noqa: C901 — TD-3721
     groups: list[dict[str, Any]] | None,
     repos: Mapping[str, Any] | None,
     projects: Collection[orgmod.Project] = (),

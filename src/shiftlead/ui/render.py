@@ -6,8 +6,8 @@ a page* is a property of this code rather than of a configuration: every charact
 passes through `html.escape` on its way out, and the only tags emitted are the ones written below.
 
 The subset: paragraphs (a line break inside one is kept), `*em*` and `**strong**`, `` `code` ``,
-fenced code blocks, `-` and `1.` lists, and `[text](url)`. Everything else — raw HTML, headings,
-images, tables — is drawn as the characters typed.
+fenced code blocks, `-` and `1.` lists, `[text](url)`, and a quote (lines that open with `>`). Everything else
+— raw HTML, headings, images, tables — is drawn as the characters typed.
 
 **A link is the one pressable thing text can make** (§4.5, TD-071 item 8): drawn only when its
 target is absolute `http` or `https` and not the UI's own origin, opened in a new tab with
@@ -536,8 +536,11 @@ def _block(lines: list[str], origin: str | None, links: bool = True, repo: str |
     return out
 
 
+_QUOTE_DEPTH = 4  # a quote inside a quote is read this far, and past it is its characters
+
+
 @functools.lru_cache(maxsize=4096)
-def render(text: str, origin: str | None = None, links: bool = True, repo: str | None = None) -> str:
+def render(text: str, origin: str | None = None, links: bool = True, repo: str | None = None, depth: int = 0) -> str:
     """The whole text as HTML from the closed subset (§4.10). `origin` is the UI's own
     `scheme://host:port`, so a link back to the page itself is drawn as characters; without `links`
     every link is. `repo` is the text's own repo name, "" for text with none, and None reads no reference.
@@ -546,7 +549,20 @@ def render(text: str, origin: str | None = None, links: bool = True, repo: str |
     out: list[str] = []
     block: list[str] = []
     fence: list[str] | None = None
+    quote: list[str] = []
+
+    def unquote() -> None:  # a run of `>` lines: the mark and one space taken off, the rest by the same rules
+        if quote:
+            out.append(f"<blockquote>{render(chr(10).join(quote), origin, links, repo, depth + 1)}</blockquote>")
+            quote.clear()
+
     for line in (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if fence is None and depth < _QUOTE_DEPTH and line.startswith(">"):
+            out.extend(_block(block, origin, links, repo))
+            block = []
+            quote.append(line[2:] if line.startswith("> ") else line[1:])
+            continue
+        unquote()
         if fence is not None:
             if _FENCE.match(line):
                 out.append(f"<pre><code>{escape(chr(10).join(fence))}</code></pre>")
@@ -563,6 +579,7 @@ def render(text: str, origin: str | None = None, links: bool = True, repo: str |
             block.append(line)
     if fence is not None:  # an unclosed fence runs to the end, as a reader expects
         out.append(f"<pre><code>{escape(chr(10).join(fence))}</code></pre>")
+    unquote()
     out.extend(_block(block, origin, links, repo))
     return "".join(out)
 

@@ -240,7 +240,7 @@ def ref_key(repo: str | None, ref: str) -> str:
 # -- the pass ------------------------------------------------------------------------------------
 
 
-def take(
+def take(  # noqa: C901 — TD-3726
     ledger: dict[str, Any],
     host: str,
     result: dict[str, Any],
@@ -521,7 +521,7 @@ def _sum(rows: list[Any], first: date, last: date, team: str | None = None) -> d
     return acc
 
 
-def reading(
+def reading(  # noqa: C901 — TD-3726
     ledger: dict[str, Any],
     window: str,
     now: datetime,
@@ -760,7 +760,7 @@ def _teams(
     return out
 
 
-def _entries(
+def _entries(  # noqa: C901 — TD-3726
     ledger: dict[str, Any], days: dict[str, Any], first: str, last: str, resets: datetime, team: str | None
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str, dict[str, dict[str, float]]]]:
     """The entries finished in the window, each its whole figure from its `first_claimed`, and per

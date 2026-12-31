@@ -13,11 +13,16 @@ import time
 
 import pytest
 import uvicorn
+from _steady_load import STEADY
 from test_ui_page_bytes import WAITING, _app
 
-pytestmark = pytest.mark.integration
+# two widths, some twenty pages: past 110 s on a loaded machine, where the dump of a test held to 120 s kills it
+# (TD-3890, tests/_hang_dump.py). Above its script's own bound of 240 s, so that bound is the one that reports
+pytestmark = [pytest.mark.integration, pytest.mark.timeout(360)]
 
-SCRIPT = r"""
+SCRIPT = (
+    STEADY
+    + r"""
 import json, sys
 from playwright.sync_api import sync_playwright
 
@@ -28,11 +33,29 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": width, "height": height}, color_scheme=scheme)
         ctx.route_web_socket("**/events*", lambda ws: None)
         pg = ctx.new_page()
-        asks, errors = [], []
+        steady(pg)
+        asks, errors, out_still = [], [], set()
         # the find box's focus sends an ask with no words (TD-4157), which is not counted here
         pg.on("request", lambda r: asks.append(r.url)
               if "/api/queue/find" in r.url and not r.url.endswith("?q=") else None)
         pg.on("pageerror", lambda e: errors.append(str(e)))
+        # every read that can still move the page: a find, and a re-read of the lists
+        pg.on("request", lambda r: out_still.add(r) if "/api/queue/find" in r.url or "part=1" in r.url else None)
+        # a read a navigation cut off may never be said to have ended
+        pg.on("request", lambda r: out_still.clear() if r.is_navigation_request() else None)
+        pg.on("requestfinished", lambda r: out_still.discard(r))
+        pg.on("requestfailed", lambda r: out_still.discard(r))
+
+        def settled(since):
+            '''A find sent past the first `since`, nothing still out and nothing sent for a second: what the page
+            does with an answer it does as the answer comes, so it is done. Never a time the machine must meet.'''
+            for _ in range(60):
+                n = len(asks)
+                pg.wait_for_timeout(1000)
+                if n > since and n == len(asks) and not out_still:
+                    return
+            raise AssertionError(f"not settled: {len(asks) - since} asks, out {[r.url for r in out_still]}")
+
         pg.goto(url + "/queue", wait_until="load")
         pg.fill("#qfindbox", "ab cd")
         pg.wait_for_timeout(800)
@@ -85,18 +108,19 @@ with sync_playwright() as p:
         got["again"] = [len(asks) - n, pg.locator("#qfindfail:not([hidden])").count()]
         # every card the answer names is drawn and counted, those past the first thirty too
         pg.goto("about:blank")
+        n = len(asks)
         with pg.expect_response("**/api/queue/find*") as said:
             pg.goto(url + "/queue?find=long+way+round", wait_until="load")
         named = sorted(said.value.json()["cards"])
         pg.wait_for_function("!document.querySelector('#qfindfail:not([hidden])')")
-        pg.wait_for_timeout(1500)
+        settled(n)
         drawn = pg.evaluate("[...document.querySelectorAll('.qgroup .qcard:not(.qoff)[data-card]')]"
                             ".map((c) => c.dataset.card)")
         got["named_not_drawn"] = sorted(set(named) - set(drawn))[:5]
         # Refresh asks again
         n = len(asks)
         pg.evaluate("document.querySelector('#qrefresh').click()")
-        pg.wait_for_timeout(1500)
+        settled(n)
         got["refresh_asks"] = len(asks) - n
         # a whole draw's read that fails leaves the older answer standing, and its line says so
         pg.route("**/api/queue/find*", lambda r: r.fulfill(status=502, body="no"))
@@ -107,7 +131,8 @@ with sync_playwright() as p:
         pg.unroute("**/api/queue/find*")
         n = len(asks)
         pg.press("#qfindbox", "Enter")
-        pg.wait_for_function("!document.querySelector('#qfindfail:not([hidden])')")
+        pg.wait_for_function("!document.querySelector('#qfindfail:not([hidden])')")  # hidden as the ask is made
+        settled(n)  # …and the answer in, so no line of it moves the place below
         got["stale_again"] = len(asks) - n
         # Back to a load with a find and no place: the offset stands once the answer is drawn
         target = named[-1]
@@ -119,15 +144,17 @@ with sync_playwright() as p:
         pg.evaluate("sessionStorage.clear()")
         pg.goto(url + "/settings", wait_until="load")
         pg.evaluate("sessionStorage.clear()")
-        with pg.expect_response("**/api/queue/find*"):
-            pg.go_back(wait_until="load")
-        pg.wait_for_timeout(1500)
+        n = len(asks)
+        pg.go_back(wait_until="load")
+        settled(n)
+        pg.wait_for_selector(".qgroup .qcard:not(.qoff) .qmatch:not([hidden])", state="attached")
         got["offset"] = [was, pg.evaluate("window.scrollY")]
         out[name] = got
         ctx.close()
     b.close()
 print(json.dumps(out))
 """
+)
 
 
 @pytest.fixture

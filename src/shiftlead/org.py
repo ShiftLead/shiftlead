@@ -481,7 +481,7 @@ def org_file() -> Path:
     return paths.home() / "org.yml"
 
 
-def load(path: Path | None = None) -> Org:
+def load(path: Path | None = None) -> Org:  # noqa: C901 — TD-3726
     """Read `org.yml`; a missing file is an empty Org, a malformed one a ValueError naming the key."""
     path = path or org_file()
     if not path.is_file():
@@ -526,7 +526,7 @@ def load(path: Path | None = None) -> Org:
     return org
 
 
-def merge_repo_teams(
+def merge_repo_teams(  # noqa: C901 — TD-3726
     org: Org,
     repo_root: Path,
     repo_teams: dict[str, Any] | None,
@@ -667,7 +667,7 @@ def host_checkout(org: Org, repo: str, host: str, repos_of: ReposOf | None) -> P
     return f"{held} — {fix}"
 
 
-def with_repos(
+def with_repos(  # noqa: C901 — TD-3726
     org: Org,
     roots: Collection[Path | str],
     *,
@@ -1342,7 +1342,7 @@ def _quiet(line: str) -> bool:
     return not line.strip() or line.lstrip().startswith("#")
 
 
-def _members_block(lines: list[str], team: str) -> tuple[int, list[tuple[int, dict[str, Any], bool]]]:
+def _members_block(lines: list[str], team: str) -> tuple[int, list[tuple[int, dict[str, Any], bool]]]:  # noqa: C901 — TD-3726
     """Where `teams.<team>.members` is in the text, and its items: `(members line index, [(line index,
     the item parsed, whether it is one line)])`. Raises ValueError with the reason when the team or
     its block cannot be edited as one line (design §4.9)."""
@@ -1408,7 +1408,7 @@ def _members_block(lines: list[str], team: str) -> tuple[int, list[tuple[int, di
     return m_at, items
 
 
-def edit_members(
+def edit_members(  # noqa: C901 — TD-3726
     path: Path, team: str, *, add: dict[str, Any] | None = None, remove: int | None = None, role: str = ""
 ) -> str:
     """Add or remove one member of `team` in `org.yml`, **as text, in place** (design §4.9 *Add or

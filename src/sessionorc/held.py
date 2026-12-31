@@ -404,7 +404,7 @@ def addressed(addr: str, readers: list[str]) -> str | None:
     return max(fits, key=len) if fits else None
 
 
-def read_by(
+def read_by(  # noqa: C901 — TD-3722
     s: Session, pr: int, files: Iterable[str] | None = None, extras: dict[str, str] | None = None
 ) -> str | None:
     """Who read the PR, from the record's own mail (§6 rule 11), or None when it was not read.

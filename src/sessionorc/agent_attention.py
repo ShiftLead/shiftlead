@@ -268,7 +268,7 @@ class AttentionMixin:
                 continue
             self._mark(e.id, orphaned=None, adopted_at=now_iso())
 
-    async def _settle_by_work(self) -> None:
+    async def _settle_by_work(self) -> None:  # noqa: C901 — TD-3723
         """**A question the work settled closes itself** (§4.10, TD-1469): once a tick, every open `ask` or `steer`
         in the person inbox, orphaned or not — never one the person sent — closes `merged` when the PR it carries
         merged in its repo, else `settled` when the entry its `about` names was archived after it was asked

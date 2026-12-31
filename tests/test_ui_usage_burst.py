@@ -83,7 +83,7 @@ def test_a_burst_of_usage_events_costs_one_pair_of_reads(tmp_path, monkeypatch):
     assert sorted(e["account"] for e in evs if e["event"] == "usage") == ["a", "b", "c"]
 
 
-async def test_soon_runs_once_for_a_burst_and_once_more_for_a_call_during_the_run():
+async def test_soon_runs_once_for_a_burst_and_once_more_for_a_call_during_the_run():  # noqa: C901 — TD-3730
     events: asyncio.Queue = asyncio.Queue()
     ran: list[int] = []
     gate = asyncio.Event()

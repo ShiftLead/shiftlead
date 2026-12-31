@@ -3734,14 +3734,43 @@ is agent code and needs no grant; a session doing the same work does.
     head, or of the newest commit a run passed (*The newest green commit*, TD-2400, TD-2405).
     It runs on the home's machine beside the sessions' own `precheck.py --pr` runs, which it does not
     count: its load is one suite at a time per repo.
-  **No function in this repo's code is over a complexity of ten, but one marked with why** (*designed, not built*, TD-3449: the
-  limit TD-3710, the pages' JavaScript TD-3735). It is a rule of shiftlead's own code, held by `pdm run lint`, which every
+  **The pages' JavaScript is linted for errors** (built, TD-3448; the style that can hide a fault, TD-3450). It is a rule of shiftlead's own code, held by `pdm run lint`,
+  which every precheck runs.
+  - **The tool is oxlint**, one binary in a Python wheel, at one exact version in the `dev` group. `pdm sync` fetches it as
+    it fetches ruff, its hash held by `pdm.lock`, so a clean worktree needs no node package, and the network only where
+    pdm's cache lacks the wheel (about 7 MB). The wheel is packaged by a third party (dhruvkb/oxc-py); 1.100.0's x86-64
+    Linux binary is byte for byte the one oxc releases, and whoever bumps the version compares them again.
+  - **The errors it looks for**: a name not defined, a name never used, a key written twice in an object, unreachable code
+    and an assignment in a condition. No formatting (TD-4764's). Every category is off, so a new
+    version turns on no rule by itself. Two uses of a name are let by: the error of a `catch` that does not read it, and a
+    key named beside `...rest` to leave it out.
+  - **The style that can hide a fault is held too** (TD-3450): `==` or `!=` (`== null`, *null or undefined*, is allowed),
+    a name that hides an outer one, a `let` never changed, a name added to a script's globals (`sw.js` is one function
+    for it) and a control character in a pattern.
+  - **Left off, each for its reason**: a ternary inside another (most are chains read as a table); a parameter given a
+    new value (nearly all fill in a default); a name used above where it is set (helpers stand below their callers in one
+    closure, and are called later); a function that returns a value on some paths only (oxlint has the rule only with its
+    type checker, a node package; the places were read on 2026-12-30 and each bare `return` means *nothing to give*);
+    the depth of blocks and the length of a function (TD-3441's guidance, while `app.js` is one file).
+  - **What it reads**: every `.js` file of `ui/static` but `vendor/`, and `helps.js`, which `ui/help.py` writes, from a
+    temporary copy. The scripts written inside `ui/templates/*.html` are not read: it reads no HTML, and they hold Jinja.
+  - **What the files share** is named in `.oxlintrc.json`: `AO`, which `app.js` makes, for the files loaded after it; the
+    terminal's libraries for `app.js`; and `sw.js` has a service worker's globals and no page's.
+  - **An excuse** is `// oxlint-disable-next-line <rule> -- <reason>`. One that excuses nothing fails.
+  - `scripts/lint_js.py` runs the virtualenv's own binary, never one on `PATH`, and fails naming `pdm sync -G ui -G dev`
+    where there is none.
+
+  Rejected: **ESLint** (a tree of npm packages and a `node_modules` in every precheck's worktree); **biome** (its binary
+  comes from npm too).
+
+  **No function in this repo's code is over a complexity of ten, but one marked with why** (TD-3449: the limit on the
+  Python is built, TD-3710; the pages' JavaScript is *designed, not built*, TD-3735). It is a rule of shiftlead's own code, held by `pdm run lint`, which every
   precheck runs. Complexity is ruff's `C901`: one, and one more for each `if` and `elif`, loop, `except`, a `try`'s `else`,
   `case` (not a last `case _`) and nested function, with all that one holds. It does not count a comprehension or the ifs in it, a ternary, or an `and` or `or`.
   - **The limit is ten from the day it is turned on**, for `src` and `tests`, with no file left out but the vendored ones. It
     does not come down in steps: 124 functions of `src` passed ten in the 30 days to 2026-12-23 and 10 left, so a limit still at 40 would let
     in more than the work takes out ([the figures](../decisions/2026-12-23-how-complex-the-functions-are.md)).
-  - **Each of the 487 functions over it that day carries a mark** at the end of its `def` line, so no work stops on a function nobody
+  - **Each function that was over it when the limit was turned on carries a mark** at the end of its `def` line, so no work stops on a function nobody
     has reached. A mark has one of two forms:
     - `# noqa: C901 — TD-<n>`: still to be done, by the open entry it names. A script writes these once, and no later change
       adds one: a new function over ten is made simpler or given the other form.
@@ -3749,9 +3778,9 @@ is agent code and needs no grant; a session doing the same work does.
   - **What holds it.** `tests/test_complexity.py` fails on a mark of any other shape, on a `whole:` with no reason, and on a mark that names
     an entry which is not open. So an entry cannot be archived while a function still waits for it. Ruff's `RUF100` fails on
     a mark whose function has come down to ten, so what is done stays done. It is asked about these marks alone from the day the limit is turned on, by a
-    second ruff command in `pdm run lint` (TD-3710); TD-3447 asks it about every rule's, and that command then goes. What no test sees is a reviewer's:
+    second ruff command in `pdm run lint`; TD-3447 asks it about every rule's, and that command then goes. What no test sees is a reviewer's:
     whether a new `whole:` holds, a new `TD-<n>`, and the moves under *What is no cure*. `docs/briefs/reviewer.md`, which every review here is given,
-    lists the three as findings (TD-3710).
+    lists the three as findings.
   - **What a good cut is.** The part has a name that says what it answers or does, is handed what it reads, and can be understood without the
     function it left:
     - *one item of a loop*: `_heal_carries` in `agent.py` walks every record's old records and, five levels in, mends one. The
@@ -3783,7 +3812,7 @@ is agent code and needs no grant; a session doing the same work does.
   - **`ui/app.py` and `agent_tick.py` are marked with the rest and cut after they are divided** (TD-3731 to TD-3734, after TD-3688 and TD-3697). TD-3731 and TD-3733
     hold only functions over 15, so they do not wait for TD-3720. A mark is on
     the `def` line, so it moves with its function (§4.4 *How a slice lands*).
-  - **The pages' JavaScript the same way**, once it has a linter (TD-3448): ten from the first day, the same two forms in that linter's own comment, read by the
+  - **The pages' JavaScript the same way**, in its linter (*above*): ten from the first day, the same two forms in that linter's own comment, read by the
     same test (TD-3735), then its slices (TD-3736 to TD-3741). Its linter counts a nested function only by itself, so the figures of the two are not compared.
 
   Rejected: **steps of 40, 25, 15 and ten** (above; each file would also be opened up to four times); **leaving the two largest files out until they are

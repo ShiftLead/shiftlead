@@ -102,7 +102,7 @@ def newest_write(wt: Path, timeout: float = STEP) -> float | None:
     return max(times) if times else None
 
 
-def _detached_holds(wt: Path, repo: Path, deadline: float) -> str | None:
+def _detached_holds(wt: Path, repo: Path, deadline: float) -> str | None:  # noqa: C901 — TD-3727
     """Why detached worktree `wt` is kept before `worktree_holds` is asked, or None: an operation in progress, a
     commit only in its reflog, a `HEAD` not on `origin/<default>` (§4.6 *A detached worktree*), each read started
     only before `deadline`."""
@@ -148,7 +148,7 @@ def _detached_holds(wt: Path, repo: Path, deadline: float) -> str | None:
     return "detached: not landed (unreadable)"
 
 
-def weigh(
+def weigh(  # noqa: C901 — TD-3727
     wt: Path,
     repo: Path,
     branch: str | None,
@@ -209,7 +209,7 @@ class Pass:
     stopped: bool = False  # the budget ran out before every worktree was weighed
 
 
-def sweep(
+def sweep(  # noqa: C901 — TD-3727
     repos: Iterable[Path | str],
     *,
     cursor: str,

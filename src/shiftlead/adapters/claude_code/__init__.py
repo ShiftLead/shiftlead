@@ -764,7 +764,7 @@ class ClaudeCodeAdapter:
         the smoke*, TD-1650): `--version`'s first line, bounded; None where it cannot say."""
         return read_version(self.binary, env)
 
-    def launch(
+    def launch(  # noqa: C901 — TD-3729
         self,
         *,
         profile: str,
@@ -1403,7 +1403,7 @@ class ClaudeCodeAdapter:
         """The profiles naming this adapter, each `{name, account, billing}` (§4.3, TD-1581)."""
         return profiles_mod.for_adapter(self.name)
 
-    def spend(self, profile: str, cursors: dict[str, int] | None = None) -> dict:
+    def spend(self, profile: str, cursors: dict[str, int] | None = None) -> dict:  # noqa: C901 — TD-3729
         """Spend per turn for any profile (design §4.3 *Spend per turn*, TD-151 slice 2; a subscription's
         for the seat ledger alone, TD-830):
         `{turns, cursors, reason}`, the design's return shape. Every

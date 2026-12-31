@@ -47,7 +47,7 @@ def pathspecs(globs: Iterable[str]) -> list[str]:
 
 
 @lru_cache(maxsize=512)
-def _regex(glob: str) -> re.Pattern[str]:
+def _regex(glob: str) -> re.Pattern[str]:  # noqa: C901 — TD-3725
     """`glob` as git's wildmatch reads it under `WM_PATHNAME` (pathspec glob magic)."""
     out, i, n = [], 0, len(glob)
     while i < n:

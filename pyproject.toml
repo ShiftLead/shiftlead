@@ -76,6 +76,9 @@ dev = [
     "httpx>=0.27",
     # the code audit's search for code nothing uses (docs/briefs/auditor.md, TD-3677)
     "vulture>=2.14",
+    # the linter of the pages' JavaScript, one binary in a wheel, so no node packages (design §6, TD-3448); one exact
+    # version, as ruff's. `pdm add` would reorder this file: edit this line, then `pdm lock -G ui -G dev`
+    "oxlint==1.100.0",
 ]
 
 [tool.pdm.scripts]
@@ -102,6 +105,7 @@ test-docs = { cmd = ["pytest", "-q", "-n", "8",
     "tests/test_cli_teams.py",
     "tests/test_close_reap.py",
     "tests/test_cloud_session_writes.py",
+    "tests/test_complexity.py",
     "tests/test_decision_coverage_gate.py",
     "tests/test_design_doc.py",
     "tests/test_director_decide.py",
@@ -159,7 +163,15 @@ test-docs = { cmd = ["pytest", "-q", "-n", "8",
     "tests/test_worth_keeping.py",
 ] }
 # the format check too, so no unformatted file lands for the next `fmt` to sweep into another PR (TD-1487)
-lint = { composite = ["ruff check src tests", "ruff format --check src tests"] }
+# the second command fails a `C901` mark whose function has come down to ten (TD-3710): `external` is the start of every
+# other code a `noqa` here names, which RUF100 then leaves alone. It stays out of `[tool.ruff.lint]`, where it would
+# cancel the excuses of the rules that are on; TD-3447 turns RUF100 on for every rule, and this command then goes
+lint = { composite = [
+    "ruff check src tests",
+    """ruff check --select C901,RUF100 --config 'lint.external=["A","B","D","E","F","N","PL","PT","S","UP","W"]' src tests""",
+    "ruff format --check src tests",
+    "python scripts/lint_js.py",
+] }
 fmt = "ruff format src tests"
 # the adapter conformance suite's live walk, by hand (design §4.3, TD-784): `pdm run conformance <adapter> --profile <p>`
 conformance = "python scripts/conformance.py"
@@ -223,4 +235,9 @@ target-version = "py312"
 extend-exclude = ["scripts", "docs", "src/sessionorc/ledgerboard", "src/sessionorc/agent_cadence.py", "tests/judgment"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
+select = ["E", "F", "I", "UP", "B", "SIM", "C901"]
+
+# no function over a complexity of ten but one marked with why (design §6 *No function in this repo's code is over a
+# complexity of ten*, TD-3710)
+[tool.ruff.lint.mccabe]
+max-complexity = 10

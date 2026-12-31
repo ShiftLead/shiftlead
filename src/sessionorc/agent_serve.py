@@ -479,7 +479,7 @@ class ServeMixin:
 
     # -- connection handling ---------------------------------------------------------------------
 
-    async def _handle_conn(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    async def _handle_conn(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:  # noqa: C901 — TD-3723
         self._conns.add(writer)
         self._id_conn_at[writer] = time.monotonic()  # its age at an `unreadable` verdict (TD-1741)
         try:
@@ -727,7 +727,7 @@ class ServeMixin:
         known = name if hasattr(self, f"rpc_{name}") else "other"
         return await stall.timed(f"call · {known}", answer)
 
-    async def _dispatch_call(
+    async def _dispatch_call(  # noqa: C901 — TD-3723
         self,
         req: dict[str, Any],
         *,
@@ -851,7 +851,7 @@ class ServeMixin:
         bare = naming.split_address(str(caller))[0]
         return naming.qualify(f"{bare}@{link_host}", local=self.host) if link_host else bare
 
-    async def _dispatch_inner(self, req: dict[str, Any], *, link_host: str | None = None) -> dict[str, Any]:
+    async def _dispatch_inner(self, req: dict[str, Any], *, link_host: str | None = None) -> dict[str, Any]:  # noqa: C901 — TD-3723
         rid = req.get("id")
         name = req.get("method")
         method = getattr(self, f"rpc_{name}", None)

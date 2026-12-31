@@ -27,7 +27,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
 from sessionorc import board as board_mod
-from sessionorc import build, entryid, hosts, identity, mail, paths, promote, teamstore
+from sessionorc import build, entryid, hosts, identity, mail, naming, paths, promote, teamstore
 from sessionorc import queue as queue_mod
 from sessionorc import reading as reading_mod
 from sessionorc import unanswered as unanswered_mod
@@ -885,7 +885,7 @@ def _pace_says(w: dict[str, Any], now: datetime) -> str:
     return out
 
 
-def _metered_chip(
+def _metered_chip(  # noqa: C901 — TD-3721
     prof: str, u: dict[str, Any], windows: list[dict[str, Any]], now: datetime | None = None
 ) -> dict[str, Any]:
     """A **metered** account's chip (§4.5a **usage**, §4.2a; TD-151 slice 5): *Claude · key · day
@@ -946,7 +946,7 @@ METERED_KINDS = (("input", "in"), ("output", "out"), ("cache_read", "cache read"
 NO_NUMBER = {"num": "usage ?", "short": "usage ?", "gap": None}  # a phone's chip with no number to offer
 
 
-def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any] | None:
+def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any] | None:  # noqa: C901 — TD-3721
     """One account's top-bar chip (design §4.5a **usage**, TD-073, TD-087, TD-122), or None for no
     chip. `prof` is the chip's name — `<tool> · <account>` from `usage_accounts`, a bare profile
     for an agent that names no account.
@@ -1119,6 +1119,13 @@ WRAPUP_PROMPT = teams.WRAPUP_PROMPT  # the card's Wrap up and `ao team stop` sen
 
 def host_name() -> str:
     return hosts.local_host().name
+
+
+def attach_command(rec: Mapping[str, Any]) -> str:
+    """What **Copy tmux command** copies (design §4.5a *more ▾*): `tmux attach` for this host's session, and
+    `ao focus <id@host>` for any other's, since `tmux attach` here finds no such session."""
+    address = naming.other_hosts_address(rec, local=host_name())
+    return f"ao focus {address}" if address else f"tmux attach -t {rec['id']}"
 
 
 def rpc(method: str, **params: Any) -> Any:

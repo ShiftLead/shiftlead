@@ -227,7 +227,7 @@ def _day(today: str) -> date:
     return date.fromisoformat(today) if today else date.today()
 
 
-def edit_item(
+def edit_item(  # noqa: C901 — TD-3722
     item: ledgerboard.BoardItem,
     action: str,
     due: str | None = None,
@@ -754,7 +754,7 @@ def _own_status(root: Path, t: Path, base: str, sha: str, clock: _Clock) -> None
         log.warning("no %s status on %s: %s", reports.PRECHECK_CONTEXT, sha[:7], _why(cp, step))
 
 
-def _land(
+def _land(  # noqa: C901 — TD-3722
     root: Path,
     t: Path,
     want: str,
@@ -955,7 +955,7 @@ def write_back(
         return _twice(lambda: _write_back(root, text, action, due, reply, answer, clock, key, why, on_decide, held))
 
 
-def _write_back(
+def _write_back(  # noqa: C901 — TD-3722
     root: Path,
     text: str,
     action: str,
@@ -1223,7 +1223,7 @@ def find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
     return _find_line(root, line, key)
 
 
-def _find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
+def _find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:  # noqa: C901 — TD-3722
     root = Path(root)
     if not workorders.is_work_order(str(key or "")):
         raise Refused(f"{key!r} is not a board line's id: board: and eight hex digits (design §4.4)")
@@ -1587,7 +1587,7 @@ def _typed_tid(tid: Any) -> str:
     return lb_ledger.tid_of(got, (got.partition("-")[0], ledgerboard.TD_PREFIX))
 
 
-def _lift_on_press(
+def _lift_on_press(  # noqa: C901 — TD-3722
     root: Path,
     tid: str,
     answer: str,
@@ -2065,7 +2065,7 @@ def archive_entry(root: str | Path, tid: str, why: str) -> dict[str, Any]:
         return _twice(lambda: _archive_entry(root, tid, why, clock))
 
 
-def _gate_live_checks(
+def _gate_live_checks(  # noqa: C901 — TD-3722
     root: Path, t: Path, led: lb_ledger.Ledger, tid: str, changes: dict[str, str | None]
 ) -> tuple[dict[str, str | None], list[str]]:
     """The open live checks `Blocked by:` the entry `tid`, which `changes` archives, each given its gate in place of
@@ -2386,7 +2386,7 @@ def _default_names(root: Path) -> set[str]:
     return {"main", "master", *([init] if init else [])}
 
 
-def branch_edit(
+def branch_edit(  # noqa: C901 — TD-3722
     cwd: Path | str,
     action: str,
     *,

@@ -254,7 +254,7 @@ def adapter_missing_words(s: Mapping[str, Any]) -> str:
     return f"no {s.get('adapter') or 'tool'} adapter on {s.get('host') or 'this host'}"
 
 
-def exit_words(s: Mapping[str, Any], names: Mapping[str, str] | None = None, now: datetime | None = None) -> str:
+def exit_words(s: Mapping[str, Any], names: Mapping[str, str] | None = None, now: datetime | None = None) -> str:  # noqa: C901 — TD-3726
     """**An exit, and how** (design §4.5 row 5 (b), §4.2 the `SessionEnd` row, TD-490), from the record's
     `ended`: *exited · code N* for a dead pane or a tool end that carried its code, *exited · <reason>*
     for the tool's own end without one (*the composer closed* for `prompt_input_exit`), *killed by you* /

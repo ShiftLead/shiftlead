@@ -182,7 +182,7 @@ class Gate:
 
     # -- the checks ---------------------------------------------------------------------------------
 
-    def judge(self, scope: dict, headers: dict[str, str]) -> tuple[dict[str, Any] | None, str]:
+    def judge(self, scope: dict, headers: dict[str, str]) -> tuple[dict[str, Any] | None, str]:  # noqa: C901 — TD-3721
         """`(refusal, origin)`: the first check that fails as `{status, check, why, cure}`, else None and
         the origin the page's links use."""
         if self.listener == "plain":
@@ -424,7 +424,7 @@ def bind_route(port: int) -> socket.socket:
     return sock
 
 
-async def serve(
+async def serve(  # noqa: C901 — TD-3721
     app: Any,
     *,
     bind: str,

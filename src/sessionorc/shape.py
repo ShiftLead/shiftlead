@@ -187,7 +187,7 @@ QUEUE_COUNTS = ("minutes", "depth_sum", "depth_max", "oldest_max", "nonempty", "
 BUSY = ("working", "waiting:review", "waiting:person", "on_claim")  # what keeps a member from a backed-up queue
 
 
-def take(
+def take(  # noqa: C901 — TD-3728
     doc: dict[str, Any],
     team: str,
     now: datetime,
@@ -263,7 +263,7 @@ def _hours(minutes: float) -> float:
     return round(minutes / 60, 1)
 
 
-def reading(
+def reading(  # noqa: C901 — TD-3728
     doc: dict[str, Any], team: str, window: str, now: datetime, finished: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """The `shape` reading of one team over `day` or `week` (the home's clock): per role its live hours
@@ -368,7 +368,7 @@ def _label(stage: str) -> str:
     return "builds" if stage == BUILD else stage
 
 
-def suggestions(got: dict[str, Any]) -> list[dict[str, Any]]:
+def suggestions(got: dict[str, Any]) -> list[dict[str, Any]]:  # noqa: C901 — TD-3728
     """§4.4 *What it suggests*: each rule that holds over the window is one line with its numbers in it;
     starved and backed up for one role are one *bursts* line in place of both; two lines that name the
     same change of members are one. Starved and backed up read worker roles only."""

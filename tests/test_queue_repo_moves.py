@@ -118,7 +118,7 @@ def _queue(order: list[str], spans: dict[str, list[str]] | None = None) -> dict:
 
 
 @pytest.fixture
-def served(tmp_path, monkeypatch):
+def served(tmp_path, monkeypatch):  # noqa: C901 — TD-3730
     """The UI on a port of its own, its host agent a fake that records each `rank_move` and refuses while told to."""
     said = {"moves": [], "refuse": "", "order": ORDER, "spans": {}}
 

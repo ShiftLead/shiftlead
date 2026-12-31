@@ -252,7 +252,7 @@ def org_block(headings: Any, roots: list[str] | None = None, defined: Any = None
     return "\n".join([ORG_HEAD, "", *(lines or [ORG_NONE])])
 
 
-def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[dict[str, str]]]:
+def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[dict[str, str]]]:  # noqa: C901 — TD-3728
     """The prompt `prompt_from` makes now, and `[{path, sha}]` for every file read: `base`, then
     each slot in order by plain replacement of its name — a file's text stripped, `none` when
     empty — then `prefix` in front. `Unreadable` when a file cannot be read or the shape is not

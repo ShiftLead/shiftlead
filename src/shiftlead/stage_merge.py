@@ -92,7 +92,7 @@ def call(root: str, host_config: Path | None = None):
     return gate_and_land(root, host_config=host_config)
 
 
-def gate_and_land(root: Path | str, host_config: Path | str | None = None) -> tuple[Gate, Land]:
+def gate_and_land(root: Path | str, host_config: Path | str | None = None) -> tuple[Gate, Land]:  # noqa: C901 — TD-3724
     """The repo's real `Gate` and `Land`. The gate's script runs on the pull request then and there, and what it passed
     is kept for the merge: the head, and the trailers where the pinned tree composes the squash. `land` merges only a
     head the gate passed, at that head, and a composed squash only where it was composed for that head. A pin that
@@ -240,7 +240,7 @@ def another_homes(store: StageStore, record: Mapping[str, Any]) -> bool:
     return store.beside() and homes.not_mine(store.home, homes.read(store))(record.get("team"))
 
 
-def run(
+def run(  # noqa: C901 — TD-3724
     store: StageStore,
     tid: str,
     act: Act,

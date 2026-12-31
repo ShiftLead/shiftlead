@@ -434,7 +434,7 @@ def resize_window_argv(session_id: str, cols: int, rows: int, *, socket_name: st
     return argv + ["resize-window", "-t", f"={session_id}:", "-x", str(int(cols)), "-y", str(int(rows))]
 
 
-async def pump(
+async def pump(  # noqa: C901 — TD-3721
     pty: PtySession,
     send: Callable[[bytes], object],
     recv: Callable[[], object],
@@ -483,7 +483,7 @@ async def pump(
     scrolled = False
     resize_said = False
 
-    async def up() -> None:
+    async def up() -> None:  # noqa: C901 — TD-3721
         nonlocal scrolled, resize_said
         while True:
             msg = await recv()  # type: ignore[misc]
@@ -610,7 +610,7 @@ class _Commands:
         return out.decode(errors="replace") if proc.returncode == 0 else None
 
 
-async def serve(
+async def serve(  # noqa: C901 — TD-3721
     session_id: str,
     send_bytes: Callable[[bytes], Awaitable[object]],
     send_text: Callable[[str], Awaitable[object]],
@@ -721,7 +721,7 @@ async def serve(
     return how_it_ended(pty.exit_status(), drew)
 
 
-async def serve_tty(
+async def serve_tty(  # noqa: C901 — TD-3721
     session_id: str,
     send_bytes: Callable[[bytes], Awaitable[object]],
     recv: Callable[[], Awaitable[object]],
@@ -789,7 +789,7 @@ async def _helper_pipes() -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
     return reader, asyncio.StreamWriter(transport, protocol, None, loop)
 
 
-async def helper() -> None:
+async def helper() -> None:  # noqa: C901 — TD-3721
     """One terminal on stdin and stdout. The first line is `{"open": {session, socket, kind, read_only, cols, rows}}`;
     then `b`, `t` and `size` messages come in, and `b`, `t` and a last `end` go out. A closed stdin ends it, which is
     how the agent ends it and how it ends when the agent has gone; with no `open` line, no attach is made."""

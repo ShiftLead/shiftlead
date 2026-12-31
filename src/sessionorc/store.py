@@ -483,7 +483,7 @@ class HostStore:
         # after each save that is not `quiet`, from whatever thread saved; a switch-over's stores set none
         self.on_save: Callable[[], None] | None = None
 
-    def load(self) -> dict[str, Any]:
+    def load(self) -> dict[str, Any]:  # noqa: C901 — TD-3723
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
