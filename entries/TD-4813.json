@@ -2,19 +2,20 @@
  "id": "TD-4813",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4813",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4813",
  "pr": 7541,
- "entered_at": "2026-12-31T20:27:57Z",
+ "entered_at": "2026-12-31T20:31:08Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "319728ccd846f4d33c70adb9577fbc527104caa5",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "319728ccd846f4d33c70adb9577fbc527104caa5",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -355,6 +361,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T20:27:57Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "TD-4813, #7541 read at 319728cc. 9 findings: 1 build-changing, 8 minor. 1 build-changing: the usage chip's staleness is said wrongly. \u00a74.5 (The Inbox's own time, the first part), the usage row of \u00a74.5a-controls and TD-4817's Why chain say that, with the sessions taken from the kept records, an account whose only session started since the last build has no chip, and one whose only session ended since still has its chip. Neither follows. Which chips exist comes from the `usage` RPC, which the design has each load ask: usage_accounts (ui/common.py) makes one chip per item of `usage` and takes from the sessions only the names listed in the hover, and the host agent itself drops from `usage` a profile no live session runs under (agent_tick.py, the `shown` and `dropped` step; agent_spend.py for metered ones). Only the hover's session names can be a build old. A builder following the \u00a74.5a row would filter chips by the kept records to make it true. Fix: say the hover's names alone lag, in \u00a74.5, the \u00a74.5a row and TD-4817 (and its Done when, \"not in the Inbox's usage chip\" -> \"not in its hover\"), and drop the two chip clauses. Minor, raised by the earlier reads and confirmed still standing: 2. TD-4818 reads only inside two load windows and otherwise waits a day, with no bound on the days. 3. The expected figures are worked out load by load, but the repo keeps only medians and ranges for TD-4770's loads, so nobody can work them out again. 4. TD-4820 Fix 1: uiconf.listen only registers a function; the settings' count moves at each call of that function. 5. What the kept boxes cost with two pages under two addresses is not said. 6. TD-4818 is Kind: build, though \u00a74.9b files a read of the live copy as Kind: live-check. 7. \u00a74.5's built sentences (the request asks `list` for the usage chip; its steps are rpc_whoami and four RPCs) are not named in TD-4817's Fix 7 for rewriting. 8. TD-4813's Worth keeping says \"some seven a minute at most\"; seven is the 24-hour average of builds, not a cap. 9. The synopsis says an idle dashboard does no extra work and leaves out the design's added cost with only a page other than the Inbox open.",
+   "by": "ao-shiftlead-fact-check-td-4813",
+   "to": "design",
+   "head": "319728ccd846f4d33c70adb9577fbc527104caa5",
+   "findings": {
+    "all": 9,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T20:28:28Z",
+    "ended": "2026-12-31T20:31:08Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1025625,
+      "cache_write": 142143,
+      "input": 22,
+      "output": 8482,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.756
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T20:31:08Z"
   }
  ],
  "intent": null,
