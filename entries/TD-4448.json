@@ -2,22 +2,29 @@
  "id": "TD-4448",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4448",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4448",
  "pr": 7418,
- "entered_at": "2026-12-30T23:53:30Z",
+ "entered_at": "2026-12-31T00:02:32Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "4cba48486b671c33ad535cf786acf7196094c387",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T23:53:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4cba48486b. The routing, the first-attach refusals, the wait and attach again, the exit codes, --json, --host on ao shell and both menus do what the Done when asks; the focus tests pass here (18), and the precheck is green on this head. 1. build-changing: a `dead` end after the pane has drawn leaves the person's terminal in tmux's modes. src/shiftlead/termfocus.py, `_Focus.attach`: `self.set_normal(screen=ending in (\"lost\", \"gone\"))`, under the comment that a `dead` attach said its own goodbye. It did not. I ran `ao focus` on the scratch home and node, let it draw, and killed the node's tmux server with SIGKILL: exit 1 with \"the attach exited 1\", the stty settings back, but no RESTORE_SCREEN and no `ESC[?1049l` after the kill. So the alternate screen, and mouse reporting where the node's tmux has it on, stay on in the person's shell. This is the \"server restarted\" case the error message itself names. By reading, the same holds for a terminal ended for a fault (termnode.py and termhome.py `_fault` both say `dead`), where tmux says no goodbye either. Design \u00a74.6 in this pull request says the modes are put back \"where tmux did not end by itself\", and the body says the terminal is restored on every way out, so both are untrue for this case. Fix: undo the screen for every ending but `left`, once the attach has drawn (before a draw there is nothing to undo, and `ESC[r` moves the cursor). Add a test that kills the node's tmux server under an attached focus: test_a_dead_end_is_exit_1_with_the_settings_as_they_were uses a fake that never draws and checks termios alone, so it cannot see this. 2. minor: the rule for another host's session (host compared with this one, then `<bare id>@<host>`) is written twice in this change, in cli.py `_address` and ui/common.py `attach_command`; common.py already imports from shiftlead.cli. The container node's two refusals in cli.py `_attach` are likewise a second copy of ui/app.py's terminal route. One function for each would keep the printed line, the copied line and the refusals the same.",
+   "by": "ao-shiftlead-review-td-4448",
+   "to": "build",
+   "head": "4cba48486b671c33ad535cf786acf7196094c387",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4448",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T23:53:39Z",
+    "ended": "2026-12-31T00:02:32Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 304892,
+      "cache_write": 91019,
+      "input": 10,
+      "output": 6475,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9187
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:02:32Z"
   }
  ],
  "intent": null,
