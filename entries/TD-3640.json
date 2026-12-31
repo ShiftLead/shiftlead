@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3640",
+ "holder": null,
  "branch": "build-td-3640",
  "pr": 7392,
  "entered_at": "2026-12-31T04:35:09Z",
@@ -14,7 +14,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "55020259a74e945c47115c879d62a3708cb8f766",
+   "head": "f57aaa0e33559b96bb88e2bf24d93905fe54661d",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -673,6 +673,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T04:35:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at f57aaa0e33. No findings. I read the writer, the filing with its retries and look-before-filing, the setting, the intake, sorter and rank changes, the page and the design against each other, and they agree. The person-only gate covers both new calls, no push holds the intake lock, and a lost answer to a push ends as one entry. The four screenshots match their lines. tests/test_personal.py, test_entries_review.py, test_ledger_writes.py, test_person_only.py, test_slow_home.py, test_intake.py and lint pass here; the precheck on this head is green, and it merges with main without a conflict. My own probes (a NUL, bold, heading, comment, very long and empty title; a folder that cannot be written) were each filed as one entry or refused, with nothing left behind.",
+   "by": "ao-shiftlead-protected-read-td-3640",
+   "to": "merge",
+   "head": "f57aaa0e33559b96bb88e2bf24d93905fe54661d",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3640",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T04:35:45Z",
+    "ended": "2026-12-31T04:46:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1030639,
+      "cache_write": 158825,
+      "input": 20,
+      "output": 11496,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7067
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 34,
+      "output": 19346,
+      "cache_read": 2608072,
+      "cache_write": 188861,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4196
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T04:46:19Z"
   }
  ],
  "intent": null,
@@ -724,6 +777,10 @@
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "f57aaa0e33559b96bb88e2bf24d93905fe54661d",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
