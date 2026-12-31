@@ -2,19 +2,19 @@
  "id": "TD-4743",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4743",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4743",
  "pr": 7538,
- "entered_at": "2026-12-31T22:32:34Z",
+ "entered_at": "2026-12-31T22:38:37Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "bf27a0d15375ce199d5b45fae390965848989fd3",
+   "head": "ef2a0da75bd78cb375dbaef9f893f34353b21c68",
    "stage": "review",
    "outcome": "ship"
   },
@@ -311,6 +311,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T22:32:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ef2a0da75b, mostly what changed since the ship at bf27a0d153: two merges of main and four new tests. The merge resolutions keep both sides, TD-4810's mark(soon=True) on a full stream's joining standing in for this branch's own. The two minor findings of the last reads are answered: I broke each of the four parts they named, and the joining mark, one at a time, and the tests caught every one. The two stale design sentences now say it is built, and TD-4817's note is carried into the archived entry. The new test file (41) and the edited test files (321) pass here, lint passes, and cadence/precheck is green on this head against main as it stands. The screenshot matches its lines. I did not measure the load times again.",
+   "by": "ao-shiftlead-review-td-4743",
+   "to": "protected-read",
+   "head": "ef2a0da75bd78cb375dbaef9f893f34353b21c68",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4743",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T22:33:25Z",
+    "ended": "2026-12-31T22:38:37Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 462559,
+      "cache_write": 113662,
+      "input": 12,
+      "output": 5905,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1199
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 58,
+      "output": 32804,
+      "cache_read": 3412153,
+      "cache_write": 321931,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.9142
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T22:38:37Z"
   }
  ],
  "intent": null,
