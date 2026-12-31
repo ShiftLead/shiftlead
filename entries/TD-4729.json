@@ -2,17 +2,17 @@
  "id": "TD-4729",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4729",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4729",
  "pr": 7453,
- "entered_at": "2026-12-31T17:19:58Z",
+ "entered_at": "2026-12-31T17:24:26Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "783e0196dda52c9ab6fbf41f3abc35eb7288d2a8",
+   "head": "c8040ea92c2018765b7f1217604cf81a20d77890",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -675,6 +675,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T17:19:58Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7453 at c8040ea92c. Three findings, one build-changing. Checked against the code; nothing was run. 1. build-changing: a reloaded Sessions page can lack a team's \"asked you\" line, and the text says it follows. \u00a74.5 The Sessions page's own time item 1 (TD-4743 step 1) has the load take the \"asked you\" lines from the kept rows, and says the numbers follow at the counts' next recount and that the lines say what they say today, up to that much sooner. That holds for the stream only. Today the load computes the lines from a live inbox read (the org route in app.py: secs from the entries, then needs_cache). Under this design a load made before the rows' build has an ask draws the card waiting (live inbox) and the header with no line and a lower \"Needs you\" in the rollup row. The recount sends numbers only (counts_of). Nothing re-makes the groups when a build moves needs: RowsKeeper's moved= only stirs the counts, needs_cache writes tell no run, and app.js reads a rows event on the Repo page alone. So it stays until some later delta or repos event marks the run. An ask answered elsewhere can stay drawn the same way. Cure: say that a build which moves the needs rows marks the live runs' groups (with a test: load with the ask not yet in the kept rows, build, the joined page is sent the line with no delta), or say the lines can be late on a load and for how long. 2. minor: the two builds wait on nothing from each other, and only TD-4743 makes the events run subscribe before it reads its seed and drop the doubled Doing line. TD-4774 (\u00a74.5 The Repo page's own time) draws the Repo page's Doing log from a run that is now kept a minute. If it lands first, a line said between the seed's doing_log read and the subscribe is missing for that run's life, where today a reload asks again. Give the rule to TD-4774 too, or block it on TD-4743. 3. minor: Worth keeping, \"Stores or adds\" says the live updates keep one more thing. The design also adds a process-wide mark that the last load's inbox was refused under the \"not yours\" banner, and the start instant of each inbox read kept to set aside an older answer (item 1; TD-4743 step 1). Name them.",
+   "by": "ao-shiftlead-first-read-td-4729",
+   "to": "design",
+   "head": "c8040ea92c2018765b7f1217604cf81a20d77890",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4729",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T17:20:08Z",
+    "ended": "2026-12-31T17:24:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2586060,
+      "cache_write": 148711,
+      "input": 46,
+      "output": 24144,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.095
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 242,
+      "output": 125169,
+      "cache_read": 15672383,
+      "cache_write": 1003755,
+      "turns": 121,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.8344
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T17:24:26Z"
   }
  ],
  "intent": null,
