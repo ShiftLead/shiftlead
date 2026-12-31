@@ -72,9 +72,12 @@ class PersonalMixin:
         asking = self.__dict__.get("_gh_asking")
         if asking is None:
             asking = self.__dict__["_gh_asking"] = asyncio.create_task(self._gh_ask())
-            self._bg.add(asking)  # type: ignore[attr-defined]
+            self._gh_tasks().add(asking)  # held though dropped, so it is not collected while it runs
             asking.add_done_callback(self._gh_asked)
         return held[0] if held is not None else await asyncio.shield(asking)
+
+    def _gh_tasks(self) -> set[asyncio.Task[bool]]:
+        return self.__dict__.setdefault("_gh_running", set())
 
     async def _gh_ask(self) -> bool:
         got = await asyncio.to_thread(personal.gh_holds_sign_in)
@@ -83,7 +86,7 @@ class PersonalMixin:
         return got
 
     def _gh_asked(self, task: asyncio.Task[bool]) -> None:
-        self._bg.discard(task)  # type: ignore[attr-defined]
+        self._gh_tasks().discard(task)
         if self.__dict__.get("_gh_asking") is task:
             del self.__dict__["_gh_asking"]
         if not task.cancelled() and (e := task.exception()) is not None:
