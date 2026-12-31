@@ -2,17 +2,18 @@
  "id": "TD-4733",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4733",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4733",
  "pr": 7489,
- "entered_at": "2026-12-31T12:09:01Z",
+ "entered_at": "2026-12-31T12:11:57Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "05cef1a36f2a9e3832a5bcc078ecdd87f40f8860",
+   "head": "d14d606f532980971d7e055efa614cb486462b7e",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T12:09:01Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready. One minor (docs/design/4.5-ui.md, The card page's own time item 2; TD-4786 Fix 2): a moved row is said to be found by card_index, but card_index holds no loose card; today card_page_goto then walks the loose cards' own rows. The builder must keep that fallback, or a row= or r: naming a loose card's ref opens nowhere.",
+   "by": "ao-shiftlead-first-read-td-4733",
+   "to": "second-read",
+   "head": "d14d606f532980971d7e055efa614cb486462b7e",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4733",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T12:09:37Z",
+    "ended": "2026-12-31T12:11:57Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 972885,
+      "cache_write": 111064,
+      "input": 22,
+      "output": 8051,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6221
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 16901,
+      "cache_read": 1337270,
+      "cache_write": 142112,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8712
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T12:11:57Z"
   }
  ],
  "intent": null,
