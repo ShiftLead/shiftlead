@@ -23,7 +23,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 1400, "height": 900})
     socks, rev = [], [1000]
-    ctx.route_web_socket("**/events*", lambda ws: socks.append(ws))  # the page's stream, held here: a `rows` event makes it re-read
+    ctx.route_web_socket("**/events*", lambda ws: socks.append(ws))
     errs = []
 
     def load():
