@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4744",
+ "holder": null,
  "branch": "design-td-4744",
  "pr": 7533,
  "entered_at": "2026-12-31T18:54:54Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "6ac35965c925e9554e30ca84a8906c9aa99ac9ce",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "6ac35965c925e9554e30ca84a8906c9aa99ac9ce",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:54:54Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "TD-4744, #7533 read at 6ac35965c9: ready. Eight minor findings; none changes what TD-4810 or TD-4811 builds. Checked against the code, nothing run. 1. Synopsis: says only counts above the cards lag; the team's Answer needed box (prompt text, Allow, Deny) can too. 2. \"Asked you lines within a second\" holds only once TD-4743 is built; the counts recount marks nothing today and TD-4810 does not wait on it. 3. TD-4744's Location still names \"What it leaves\", which this pull request renames. 4. Worth keeping, Stores or adds, names the digests only, not the last list each stream keeps, nor the Repo page's. 5. \u00a74.5 table: \"the rest\" is 18.6 MB by subtraction, 49 messages at 350 KB are 17.2; say where the 1.4 MB is. 6. Synopsis, What it assumes: omits that TD-4743's making takes 0.15 s (a trial); at 0.42 s the 27 makings cost 11 s in 100, not 4. 7. \"A card with no list is put in the item that names it, and dropped where none does\" reads wrong on a fleet with no team, where no list names any card; a drawn card must still be swapped, as TD-4811's Done when tests. 8. \"At once where a delta can move a count by state\" is wider than SHAPE_KEYS: the composed working and waiting states move those counts through shells, subagents and waits, so they can lag five seconds (one today). The later five-second sentence covers it. Findings 1 to 6 were raised by the earlier reads and stand at this head.",
+   "by": "ao-shiftlead-fact-check-td-4744",
+   "to": "merge",
+   "head": "6ac35965c925e9554e30ca84a8906c9aa99ac9ce",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4744",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:55:01Z",
+    "ended": "2026-12-31T18:57:21Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1268929,
+      "cache_write": 134672,
+      "input": 24,
+      "output": 11086,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7765
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T18:57:21Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "6ac35965c925e9554e30ca84a8906c9aa99ac9ce",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
