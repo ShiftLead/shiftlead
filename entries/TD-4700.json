@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4700",
+ "holder": null,
  "branch": "design-td-4700",
  "pr": 7412,
  "entered_at": "2026-12-31T00:26:56Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "e35068e240ec31f596a78750581dffd2c8483573",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e35068e240ec31f596a78750581dffd2c8483573",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:26:56Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at e35068e240; mergeable, precheck green. Checked against the code: the host agent's settings.yml writers and the detached commit (TD-4709 step 6 names them), login writes committing under the same lock, the settings cards that have a Save today (eight lose it, as Worth keeping says), the synopsis shape (36 lines), and the three mockups against the text (they differ only where the PR says). Worth keeping is answered and can be counted from the home's history. Three minor findings, none blocks. (1) The PR changes design \u00a74.10 (Make key) and \u00a74.9f (Personal repo), and docs/history/TD-4700.md has no section for either. (2) TD-4710 does not name ui/templates/board_horizon.html, whose two link titles say 'Settings \u2192 You' and 'the Settings page's You'; the links still land, with stale words. (3) Design \u00a76 Suites at once ('its Save is kept', 'at a Save') and \u00a74.5's phone terminal-size passage ('a Save on the Settings page') still name a Save that TD-4709 removes, and its step 4 list of words to change names neither.",
+   "by": "ao-shiftlead-fact-check-td-4700",
+   "to": "merge",
+   "head": "e35068e240ec31f596a78750581dffd2c8483573",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4700",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:27:38Z",
+    "ended": "2026-12-31T00:29:43Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 998854,
+      "cache_write": 130164,
+      "input": 24,
+      "output": 11603,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7366
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:29:43Z"
   }
  ],
  "intent": null,
@@ -611,6 +657,10 @@
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "e35068e240ec31f596a78750581dffd2c8483573",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
