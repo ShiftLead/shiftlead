@@ -5,18 +5,25 @@
  "object": "7493",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7493",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4781",
  "pr": 7493,
- "entered_at": "2026-12-31T13:51:33Z",
+ "entered_at": "2026-12-31T13:52:48Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "94843bc0af8c9e720befaac4adc8c1fc21172ba7",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "94843bc0af8c9e720befaac4adc8c1fc21172ba7",
    "at": "2026-12-31T13:51:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 94843bc0af. Ledger only; every claim checked: a55d744a06 holds TD-4780 still open, c266a60923 (origin's live tag now) holds it archived, a plain fetch leaves the local tag behind, and TD-4705's step 0 is worded as TD-4789 says. ledger.py --check on the head: 0 errors. Two minor findings. (1) minor: the wait is already out of date: TD-4781's last Log line says the live copy holds TD-4780, while its Ask's Context still says 'Still open: Your live copy did not yet have the change' and the pull request's title and body say the same; the until 2027-01-01 gate now holds back a read that could run, though only for hours, and the decision gate holds it anyway. (2) minor: TD-4789 names TD-4781 and TD-4705 as the entries whose step 0 reads promote/live; TD-4791, filed since on main, is worded the same way and should be covered by its fix.",
+   "by": "ao-shiftlead-review-job-pr-7493",
+   "to": "protected-read",
+   "head": "94843bc0af8c9e720befaac4adc8c1fc21172ba7",
+   "at": "2026-12-31T13:52:48Z"
   }
  ],
  "closed_at": null
