@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4715",
+ "holder": null,
  "branch": "design-td-4715",
  "pr": 7429,
  "entered_at": "2026-12-31T00:10:57Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "6b33a465a076ec87b5b0d41c5a7d5c45e0feb2ba",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "6b33a465a076ec87b5b0d41c5a7d5c45e0feb2ba",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:10:57Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #7429 at 6b33a465a0: ready, 7 minor findings, none blocking. Six are the second read's, each confirmed: (1) docs/history/TD-4715.md has no \u00a74.5a or \u00a74.5e heading though both sections change; (2) the synopsis says a go-live line shows only while its repo is picked, false with nothing picked, and names TD-4722; (3) its 'never lost behind a pick' overstates, since a chip hides the Also for you row behind a count line and a find hides it with no notice; (4) \u00a74.9f The filters does not say whether Approve all is drawn for one shown card (queue_review.html draws it for two or more): settle in TD-4722; (5) TD-3902 Done when hides the promote line 'with' a promote that needs the person, which has no line; (6) 'a number is never drawn that the page only guesses' does not hold for a whole-held window while an askable find is out. One is new: (7) \u00a74.5d and \u00a74.9f The filters count in 'n more hidden by the teams picked: show all' every row the chips hide, one the find also hides included, but the press is All's, which keeps the find (\u00a74.5a filters), so it can promise rows it does not show: settle in TD-3902 and TD-4722.",
+   "by": "ao-shiftlead-fact-check-td-4715",
+   "to": "merge",
+   "head": "6b33a465a076ec87b5b0d41c5a7d5c45e0feb2ba",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4715",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:11:09Z",
+    "ended": "2026-12-31T00:13:54Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1219900,
+      "cache_write": 153233,
+      "input": 22,
+      "output": 9195,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8269
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:13:54Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "6b33a465a076ec87b5b0d41c5a7d5c45e0feb2ba",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
