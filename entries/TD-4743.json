@@ -2,22 +2,29 @@
  "id": "TD-4743",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4743",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4743",
  "pr": 7538,
- "entered_at": "2026-12-31T19:33:46Z",
+ "entered_at": "2026-12-31T19:42:08Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "712a73b1910fa0c484410c61f083b0da06f55ed9",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T19:33:46Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 712a73b191. The behaviour I checked holds: the kept rows, the run's subscribe-before-seed, the inbox failures and the one-step waits are right by reading; the new tests and the 15 other test files the PR edits pass here; and `/` with a team, an ask and 71 Doing lines is the same markup as main's but for times. Four things must change. 1. build-changing: `seats` is still asked on its own, after everything else. \u00a74.5 *The Sessions page's own time* item 1 (*What is still asked is asked together*) and the entry's Fix step 3 name `seats`, where due, among the reads asked together. `asked_together` in src/shiftlead/ui/app.py leaves it out, and `org` awaits `h.team_spend()` alone after the `flows` step. With each read slowed by 100 ms, the other eight went out at 0.01 s and `seats` at 0.13 s. test_the_reads_are_asked_together_and_the_page_is_made_off_the_loop lists the reads by name without `seats`, so it passes. Ask it with the rest and add it to that set. 2. build-changing: `org` gets a new `# noqa: C901 \u2014 TD-3732` (app.py, the route for `/`). It had no mark on main and is now at complexity 20. \u00a76 *No function in this repo's code is over a complexity of ten*: a script wrote those marks once and no later change adds one; a new function over ten is cut or marked `whole:` with a reason. There are natural cuts: which failure decides the page (the `order`/`first` block), and the sections made on the old road (the `if kept is None` block). 3. build-changing: docs/design/4.4-host-agent.md, *Per-session views* (about line 4425), still says \"*Designed, not built* (TD-4743): the Sessions page's load takes them from it too, and a full stream's joining marks the groups\", and that the run subscribes before its seed \"with the first of those two builds\". This PR builds all of that, so the statement is false once it merges. 4. build-changing: the entry is archived as Resolved with tests its Done-when asks for missing, and the PR body owns up to one only (the counts older than the rows). Also missing from tests/test_ui_sessions_own_time.py: - `inbox` answered under the banner (`observe`): the numbers and lines are today's. - the ask put in the rows between the load and the join, on a new run and on one another page holds; and a press's hold taking the line out. Only `tell_asks` is tested, on a stand-in keeper, and with no hold. - the refused mark's and the waits' effect on a page already open: the card redrawn with no delta of its record, and a later build changing no card. Only the call to `tell_runs` is tested. - the kept reading and the run's state unchanged by a load. - a making of the run's groups asking no `repos` for a team with no session: the test checks the page request's reads alone. - the seed's failed `repos` after the subscription's `repos` events are stepped. - test_with_no_other_page_open_a_join_is_sent_what_moved_while_the_page_loaded never loads the page and moves no repo reading. It changes the fleet before the new run reads its seed, so the seed alone satisfies it, and its fake sends no first records though its docstring rests on them. Write them, or say in the PR and the entry which are left out and why. Minor: 5. \u00a74.5 item 1 still tells the old behaviour as today's: \"Today they read a copy (`needs_cache`)\", \"Today a load works the lines out from the `inbox` it has just asked\", \"Today the run reads its seed and then subscribes\". The heading's note that *Today* means before TD-4743 does not make these present-tense truths. Say what is so now; the history file has the rest. 6. The UI check's home has no team (\"Teams: none defined\" in the screenshot), so neither its markup comparison nor its screenshot draws a team card, a Doing list or an *asked you* line, which are what this change remakes. It also says 24 card nodes where the screenshot shows 4 sessions. Take it on a home with a team, and say what the 24 counts.",
+   "by": "ao-shiftlead-review-td-4743",
+   "to": "build",
+   "head": "712a73b1910fa0c484410c61f083b0da06f55ed9",
+   "findings": {
+    "all": 6,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4743",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T19:34:03Z",
+    "ended": "2026-12-31T19:42:08Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1098190,
+      "cache_write": 163915,
+      "input": 20,
+      "output": 18479,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9006
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T19:42:08Z"
   }
  ],
  "intent": null,
