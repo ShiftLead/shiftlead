@@ -2,17 +2,18 @@
  "id": "TD-4744",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4744",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4744",
  "pr": 7533,
- "entered_at": "2026-12-31T18:45:41Z",
+ "entered_at": "2026-12-31T18:50:42Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "78491f745ddeabb2ebc59ab20b071a56325a113e",
+   "head": "6ac35965c925e9554e30ca84a8906c9aa99ac9ce",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:45:41Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 6ac35965c9. Ready: four minor findings, none changes what TD-4810 or TD-4811 builds. 1. minor. The synopsis says \"A press of yours ... still shows within a second\" and that what lags is \"some counts above the cards\". More than counts lag. A member that stays needs-you while its pending prompt changes moves no SHAPE_KEYS field (org.py), so the team's Answer needed box (team_summary.html: prompt text, Allow, Deny) is made up to five seconds later. That includes after an Allow with a second prompt held behind it, where the press mark's 5 s fallback (app.js, AO.pressAnswered) can run out first and re-enable a button for the answered call. The design's general five-second sentence covers it; the synopsis should name it. 2. minor. \"within a second ... the asked you lines\" (\u00a74.5 What an open page is sent, item 1; synopsis \"a question to you\") holds only once TD-4743 is built. Today the counts recount sets needs_cache and marks nothing (app.py, counts_now), and TD-4810 waits on nothing and adds no such mark. Built first, the lines follow in five seconds, or a minute with no delta. 3. minor. TD-4744's Location still names \u00a74.5 \"What it leaves\", which this pull request removes; it is \"What an open page is sent\" now. 4. minor. Worth keeping, Stores or adds, names only the digests. Each stream also keeps the last list put (TD-4811 step 2, \"and the list last put\"), and a Repo page keeps its last list.",
+   "by": "ao-shiftlead-first-read-td-4744",
+   "to": "second-read",
+   "head": "6ac35965c925e9554e30ca84a8906c9aa99ac9ce",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4744",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:45:53Z",
+    "ended": "2026-12-31T18:50:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3264243,
+      "cache_write": 204450,
+      "input": 42,
+      "output": 32344,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4678
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 38,
+      "output": 24582,
+      "cache_read": 2438057,
+      "cache_write": 173604,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1841
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T18:50:42Z"
   }
  ],
  "intent": null,
