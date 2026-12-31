@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-4787",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T14:59:35Z",
@@ -16,8 +16,70 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "Nothing was measured: origin's promote/live (be4a5494d0) does not hold TD-4786 (#7503). Per step 0 the entry's Log says so and it waits until 2027-01-01; #7506 (ledger only, precheck green) records that and files TD-4802.",
+   "by": "ao-shiftlead-build-td-4787",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-4787",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T14:59:32Z",
+    "ended": "2026-12-31T15:10:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 729039,
+      "cache_write": 66314,
+      "input": 22,
+      "output": 6570,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4039
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T15:10:42Z"
+  }
+ ],
+ "intent": {
+  "person": "paul",
+  "ask": "Should the card page speed check wait until the speed fix is running on your live copy?",
+  "context": "Nothing was measured: origin's promote/live (be4a5494d0) does not hold TD-4786 (#7503). Per step 0 the entry's Log says so and it waits until 2027-01-01; #7506 (ledger only, precheck green) records that and files TD-4802.",
+  "answers": {
+   "Read it later \u2014 A session reviews the note that records the wait, so it can merge, and a later session times the page from 1 January once your live copy has the fix.": "review",
+   "Skip the check \u2014 A session is not sent to measure; the check is dropped, and nobody confirms the fix made the live card page fast enough.": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A recent change should make a Queue card's page load faster. This check times that page on your live copy to confirm it.",
+   "rounds": [],
+   "open": "Your live copy did not yet have the change on 31 December, so nothing was measured. Pull request 7506 records the wait.",
+   "links": [],
+   "full": "Nothing was measured: origin's promote/live (be4a5494d0) does not hold TD-4786 (#7503). Per step 0 the entry's Log says so and it waits until 2027-01-01; #7506 (ledger only, precheck green) records that and files TD-4802.",
+   "recommend": "Read it later",
+   "because": "Only the live copy can show the real speed, and the fix has not reached it yet.",
+   "by": "ao-shiftlead-build-td-4787"
+  },
+  "at": "2026-12-31T15:10:42Z",
+  "nonce": "08ff9e15ef37-303307ae7813151c",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
@@ -25,5 +87,6 @@
  "spent_before": {
   "ao-shiftlead-build-td-4787": {}
  },
- "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+ "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
+ "check_waits": null
 }
