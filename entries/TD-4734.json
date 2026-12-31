@@ -2,17 +2,18 @@
  "id": "TD-4734",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4734",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4734",
  "pr": 7496,
- "entered_at": "2026-12-31T12:37:54Z",
+ "entered_at": "2026-12-31T12:41:23Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "c82a5e625f2eae7af31ad4490f01467cd2688304",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "c82a5e625f2eae7af31ad4490f01467cd2688304",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T12:37:54Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "All minor, read at c82a5e62; the week's figures recomputed from the live press file and they hold (51 sends, median 376 ms; 69, median 1,162 ms, 37 over a second, worst 11,658). The three from the first read stand, each checked: (1) TD-4734 'Not worth keeping if' (median under 870 ms) is passed by a quiet week without the build, the week to 2026-12-22 having read 376 ms; (2) TD-4790 Fix 4 appends 'through _append', which needs _FILE_LOCK held and _LOADED[path] seeded (ui/timing.py: keep_press loads first), else a KeyError on a fresh UI; (3) design 4.4 'A press is an operation' carries a dated aside ('over one since, and still so'). New: (4) design 4.5 'A send's own time' says 'It is the host agent's loop', but the holds as measured replay to 0.32 s step by step and 0.275 s in one hand-off (docs/history/TD-4734.md), a gain of 50 ms; the 0.59 s, TD-4791's 'some 0.6 s' and the synopsis's 'about six tenths' stand on holds stretched eightfold to fit the week, so say it is a fit; (5) the same section says the quickest sends of both weeks took some 0.3 s and the typing did not grow: the press file's quickest five are 90-221 ms in the first week and 290-347 ms in the second, so the floor rose about 0.1 s; (6) the synopsis's 'What it rules out' names 'Making the home less busy', which is not among the design's 'Not taken'. Checked and sound: _type returns to the loop some ten times (agent.py 5075-5105), every caller awaits it inside _typing[sid], the waits sum to 4 s, rpc_send is the send route's step, _load and the smoke's slow_presses pass over a line with no control, nothing else reads the press file, no control or model work is added, and the primer names none of this.",
+   "by": "ao-shiftlead-second-read-td-4734",
+   "to": "fact-check",
+   "head": "c82a5e625f2eae7af31ad4490f01467cd2688304",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4734",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T12:38:14Z",
+    "ended": "2026-12-31T12:41:23Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 877703,
+      "cache_write": 90627,
+      "input": 22,
+      "output": 10814,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0583
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T12:41:23Z"
   }
  ],
  "intent": null,
