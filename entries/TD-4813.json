@@ -2,17 +2,17 @@
  "id": "TD-4813",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4813",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4813",
  "pr": 7541,
- "entered_at": "2026-12-31T20:00:08Z",
+ "entered_at": "2026-12-31T20:03:45Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "56a5c3b4740847489dc2995cc6f2ccd907a62aec",
+   "head": "75680bdefdaebe05545e66d5543eb5514d8e39d5",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T20:00:08Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7541 at 75680bdefd. One finding to fix, two minor. 1. build-changing: TD-4820 can serve boxes from before an Inbox move as current (\u00a74.5 \"The second build keeps the boxes drawn\", When they are made; TD-4820 Fix step 2). The rule remakes where THAT build moved inbox_rev (or the set is a minute old or dropped), and otherwise marks the kept set as standing for the new rows. It never asks whether the set was drawn since the last move. Case: set K is drawn; no stream is open for a moment (a tab reloads or navigates) and build N moves the Inbox, so nothing is made; a page opens; build N+1 moves nothing and K, under 60 s old, is marked as standing for N+1. The same happens when the making for N raises, or N+1 is put in place while it is still being made. The next /inbox then draws K under the current inbox_rev, so the stream never makes it re-read: a new question is missing, or an answered one still shown, until the Inbox next moves. This contradicts \"A load takes only boxes that stand for the rows it took\". Fix: keep the inbox_rev (and settings state) each set was drawn at and let it stand only while both still match, which also covers a making already running when a settings write drops the set; add that sequence to TD-4820's Done when. 2. minor: the expected figures contradict their own method (\u00a74.5 What is expected; history; PR body). Headless loads: 446 ms with TD-4817 and 448 with TD-4820 too. By the stated rule each load with boxes kept is the longest of the same things less render, so no load, and so no median, can be higher. One figure or the stated method is wrong. 3. minor: the usage chip's staleness is told one way only (\u00a74.5 first part; \u00a74.5a usage chip row; synopsis). With sessions from kept records, a session ended since the last build is also still listed in the hover, and an account whose only session ended still has its chip; only the started-since case is written (usage_accounts drops ended records by the record's state).",
+   "by": "ao-shiftlead-first-read-td-4813",
+   "to": "design",
+   "head": "75680bdefdaebe05545e66d5543eb5514d8e39d5",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T20:00:42Z",
+    "ended": "2026-12-31T20:03:45Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1447536,
+      "cache_write": 147872,
+      "input": 26,
+      "output": 14740,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8837
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 17889,
+      "cache_read": 1593406,
+      "cache_write": 145605,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9207
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T20:03:45Z"
   }
  ],
  "intent": null,
