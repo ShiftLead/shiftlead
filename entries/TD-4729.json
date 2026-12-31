@@ -2,17 +2,17 @@
  "id": "TD-4729",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4729",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4729",
  "pr": 7453,
- "entered_at": "2026-12-31T04:44:50Z",
+ "entered_at": "2026-12-31T04:50:18Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "62d4125a89ca62b51268cd776f07cec996894447",
+   "head": "b4e30d50335dcb2112dc78a4b5a9cc055381144e",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T04:44:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at b4e30d5. Four findings: three build-changing, one minor. The measured figures were not re-run; the claims about today's code were read against it. 1. build-changing: \u00a74.5 \"The page drops what it already draws\" (and TD-4744 step 3) never says data-drawn is updated when a message puts a card or item. It holds \"what the server drew\", entries leave only when an element is taken off the page, and \"a card or an item whose digest is the one drawn is not put\". Built that way: a card loads as A, the stream puts B, the card returns to A (working, idle, working; ages are outside the digest). The server sends A, since it last sent B, and the page drops it as drawn at load, so it keeps showing B. Say the map holds what is on the page now (every put updates it), or is used for a stream's first message only, and have TD-4744 test A, B, A for a card and an item. 2. build-changing (false statement): item 1 says the asked you lines follow a build \"where today they stand as the last load left them\". They do not: the counts keeper's recount sets needs_cache from the kept rows (app.py `_counts_now`; also `_counts_derived` and the Inbox reads), each later groups message draws it, and \u00a74.4 \"The Inbox's counts\" says so (\"The recount sets the Sessions page's asked you lines, which each delta draws\"). 3. build-changing (stale control row): \u00a74.5a \"Sessions: rollup\" still says the rollup is \"re-rendered with the groups on every delta and on the repos and doing events\". Under item 2 it is sent only where its digest moved. The design changes that row in this pull request. 4. minor: item 1 \"What is still asked is asked together\" leaves out `whoami`, which the who_am_i middleware asks before every page is drawn, ahead of the route and never cached. Name it, either among the reads asked together or as one left in front.",
+   "by": "ao-shiftlead-first-read-td-4729",
+   "to": "design",
+   "head": "b4e30d50335dcb2112dc78a4b5a9cc055381144e",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4729",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T04:46:04Z",
+    "ended": "2026-12-31T04:50:18Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2722514,
+      "cache_write": 169905,
+      "input": 42,
+      "output": 22442,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1764
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 40,
+      "output": 25532,
+      "cache_read": 2464943,
+      "cache_write": 173824,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1972
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T04:50:18Z"
   }
  ],
  "intent": null,
