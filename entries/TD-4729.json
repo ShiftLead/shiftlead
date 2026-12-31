@@ -2,65 +2,21 @@
  "id": "TD-4729",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-4729",
  "pr": 7453,
- "entered_at": "2026-12-31T06:55:02Z",
+ "entered_at": "2026-12-31T15:48:30Z",
  "counts": {
-  "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 4
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Fix and read again": {
-   "blocked": true
-  },
-  "Go to second read": "second-read",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "2246dac892cf-6bb96cd52d542500",
-  "ask": "Should the design for a faster Sessions page get another round of fixes, after a fourth first read found three problems?",
-  "context": "Read #7453 at 3916b8d55b: three build-changing findings and one minor. Each was checked against the code; none is run. 1. build-changing: a card's waiting mark drawn from the kept rows can stay wrong. \u00a74.5 The Sessions page's own time item 1 (and TD-4743 step 1) takes waits_of from the kept rows and says the numbers may be a build behind until the counts on joining. The counts correct numbers only. A card is re-sent only on its record's delta, or when the run's own person_waits reading moves (app.py person_waits, moved=). If that 5 s reading (item 2's tick asks it) already saw a new or answered ask before the rows' build did, a load in between draws the old mark, the run's cache does not move, and a quiet session's card stays wrong until its next delta. Today the load reads inbox live. Say what redraws it (e.g. a build that moved what a record waits on redraws that record, or the load compares with the run's reading), and test it. 2. build-changing: a Repo page on a fleet with no team badge and no definition loses its card updates. There team_groups returns None, so the stream's groups are null; the Repo route makes its own NO_TEAM strip (app.py repo_page), which the stream never sends. Item 2 cuts a Repo stream by the items put (none, and null is not sent), so it sends no card of that repo and no id-and-state delta. Today groupsEvent swaps a card already on the page by id, and mine() re-reads the lists. The same test is undefined for a delta between the load and the stream's first groups. Say how the server knows a record is the repo's without items (its repo, or the same fallback strip), with a test on a flat fleet. 3. build-changing: the flows reading is left out of what marks the groups. heads() draws flow_cache (flow chip, 'flow changed' / 'definition changed' with Apply, claim chips), which only a page load and the Apply route move (flow_views), never Run.reading_moved. Item 2 marks on HEAD_KEYS, repos, doing, a moved reading and asked-you lines, and item 7's tick has no flows. Apply's record deltas can be drawn before the route re-reads the flows, so the open page keeps the old line and Apply button until the once-a-minute making; today the next delta of any record redraws it. TD-4744's test 'finds which readings heads takes and that the tick asks for each' also cannot pass as written, since a delta never reads a plan. Say that a moved flow_cache marks the groups and is outside the tick. 4. minor: item 2 says data-digests is made 'by the same function from the same render', and TD-4744 wants no element replaced by the first groups message. On a Repo page the load calls team_groups(repo_page=True), which leaves the Repo facet off each summary; heads() does not, so every summary's digest differs and is redrawn with the facet. The stream that now names its repo can pass repo_page; say so.",
-  "answers": {
-   "Fix and read again \u2014 A design session answers the three problems in the design's text, and it is read again from the first read.": {
-    "blocked": true
-   },
-   "Go to second read \u2014 A session reads the design a second time as it stands; the three problems stay unfixed unless that read or a later build takes them up.": "second-read",
-   "Not yet \u2014 Nobody works on it, the Sessions page stays as slow as it is, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "The Sessions page takes nearly four seconds to show and keeps the browser busy. The design has it reuse what is already in memory and send an open page only what changed.",
-   "rounds": [
-    "First read, 31 December: Opening the page would still ask one reading twice, and a session card removed from a repo page and then listed again would not return.",
-    "First read, 31 December: A card that changed and changed back would not be redrawn, the lines saying a team asked you were misdescribed, and one check was left out.",
-    "First read, 31 December: Figures only team headers show would go stale with no limit, and a page not recognised as yours could count your mail.",
-    "First read, 31 December: A card's waiting mark can stay wrong; repo pages with no teams stop updating; a team's flow notice and Apply button can linger up to a minute."
-   ],
-   "open": "The overall approach has not been challenged. Each round has found further cases where sending only what changed leaves something on screen out of date.",
-   "links": [
-    "[Pull request #7453](https://github.com/ShiftLead/shiftlead/pull/7453)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/3916b8d55b92ad4d9439d4f873d541c463dbf47f/docs/synopses/TD-4729.md)"
-   ],
-   "full": "Read #7453 at 3916b8d55b: three build-changing findings and one minor. Each was checked against the code; none is run. 1. build-changing: a card's waiting mark drawn from the kept rows can stay wrong. \u00a74.5 The Sessions page's own time item 1 (and TD-4743 step 1) takes waits_of from the kept rows and says the numbers may be a build behind until the counts on joining. The counts correct numbers only. A card is re-sent only on its record's delta, or when the run's own person_waits reading moves (app.py person_waits, moved=). If that 5 s reading (item 2's tick asks it) already saw a new or answered ask before the rows' build did, a load in between draws the old mark, the run's cache does not move, and a quiet session's card stays wrong until its next delta. Today the load reads inbox live. Say what redraws it (e.g. a build that moved what a record waits on redraws that record, or the load compares with the run's reading), and test it. 2. build-changing: a Repo page on a fleet with no team badge and no definition loses its card updates. There team_groups returns None, so the stream's groups are null; the Repo route makes its own NO_TEAM strip (app.py repo_page), which the stream never sends. Item 2 cuts a Repo stream by the items put (none, and null is not sent), so it sends no card of that repo and no id-and-state delta. Today groupsEvent swaps a card already on the page by id, and mine() re-reads the lists. The same test is undefined for a delta between the load and the stream's first groups. Say how the server knows a record is the repo's without items (its repo, or the same fallback strip), with a test on a flat fleet. 3. build-changing: the flows reading is left out of what marks the groups. heads() draws flow_cache (flow chip, 'flow changed' / 'definition changed' with Apply, claim chips), which only a page load and the Apply route move (flow_views), never Run.reading_moved. Item 2 marks on HEAD_KEYS, repos, doing, a moved reading and asked-you lines, and item 7's tick has no flows. Apply's record deltas can be drawn before the route re-reads the flows, so the open page keeps the old line and Apply button until the once-a-minute making; today the next delta of any record redraws it. TD-4744's test 'finds which readings heads takes and that the tick asks for each' also cannot pass as written, since a delta never reads a plan. Say that a moved flow_cache marks the groups and is outside the tick. 4. minor: item 2 says data-digests is made 'by the same function from the same render', and TD-4744 wants no element replaced by the first groups message. On a Repo page the load calls team_groups(repo_page=True), which leaves the Repo facet off each summary; heads() does not, so every summary's digest differs and is redrawn with the facet. The stream that now names its repo can pass repo_page; say so.",
-   "recommend": "Fix and read again",
-   "because": "Each problem would show as a card or team header left out of date on an open page, and each has a small, clear cure in the text.",
-   "by": "ao-shiftlead-first-read-td-4729"
-  },
-  "at": "2026-12-31T06:59:07Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Fix and read again \u2014 A design session answers the three problems in the design's text, and it is read again from the first read.",
  "verdicts": {
   "first-read": {
    "head": "3916b8d55b92ad4d9439d4f873d541c463dbf47f",
@@ -456,6 +412,15 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T06:59:07Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Fix and read again \u2014 A design session answers the three problems in the design's text, and it is read again from the first read.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-31T15:48:30Z"
   }
  ],
  "intent": null,
@@ -493,5 +458,7 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
