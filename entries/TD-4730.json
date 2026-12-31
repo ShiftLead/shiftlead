@@ -2,18 +2,19 @@
  "id": "TD-4730",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4730",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4730",
  "pr": 7479,
- "entered_at": "2026-12-31T09:11:09Z",
+ "entered_at": "2026-12-31T09:15:37Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "b7d621687ecf095c28dda35c02cff2b775d60409",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "b7d621687ecf095c28dda35c02cff2b775d60409",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T09:11:09Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "TD-4730 second read of #7479 at b7d621687e: ready. 2 findings, none blocking, beside the first read's four, which still stand at this head. 1. minor. A fourth reader copies the kept Inbox part and is not named: the counts read (Readings._counts_now, app.py:3303) goes through inbox_kept and mine, so each recount unpickles the kept rows on the loop. The design and TD-4769 name the page, its poll and the message page only, while Worth keeping says the copy each request takes goes. TD-4769 should say whether the counts read takes the uncopied reader too. 2. minor. Two figures in docs/history/TD-4730.md do not add up or lack a unit: the poll is 1,355,620 bytes decoded, yet its parts are given as entries 727 KB and markup 666 KB, 1,393 KB together; and the design's 'what needs the person is 8' names no unit beside 579 KB of 678. Checked and found true: the median first byte (509 ms of the five), 579 of 678 KB, entries over half the poll, RowsKeeper.pair uncopied, part_etag emptying clock words, the 20 s tick's full re-read, the stream telling the home a page is visible, the promote row's element id and the chip's link, the +n more row in 4.5a marked designed, the synopsis's shape and its figures.",
+   "by": "ao-shiftlead-second-read-td-4730",
+   "to": "fact-check",
+   "head": "b7d621687ecf095c28dda35c02cff2b775d60409",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4730",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T09:12:00Z",
+    "ended": "2026-12-31T09:15:37Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 924460,
+      "cache_write": 103935,
+      "input": 22,
+      "output": 8333,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1813
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T09:15:37Z"
   }
  ],
  "intent": null,
