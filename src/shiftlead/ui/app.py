@@ -9254,6 +9254,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 kept["hz"],
                 kept["lf"],
                 kept["board_note"],
+                kept["rail"],
                 kept["director"],
                 build,
                 origin,
@@ -9327,7 +9328,10 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                     recommended=lf.get("recommended") or (),
                     archived_week=got.get("archived_week") or 0,
                 )
-            return poll_body(got, sections, hz, lf, board_note, has_director, build, origin, gz, None, have, whole)
+                rows = rail_rows(sections, hz["ahead"], ledger_rows(lf))
+            return poll_body(
+                got, sections, hz, lf, board_note, rows, has_director, build, origin, gz, None, have, whole
+            )
 
         needs, body = await asyncio.to_thread(read)
         h.needs_cache["rows"] = needs  # the next delta's *asked you* lines on the Org (TD-354)
@@ -9339,6 +9343,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         hz: dict[str, Any],
         lf: dict[str, Any],
         board_note: str,
+        rows: list[dict[str, str]],
         has_director: bool,
         build: Any,
         origin: str,
@@ -9350,7 +9355,8 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         """The Inbox poll's answer (`/api/person/inbox`), on a worker thread: the entries, which section each is in,
         the numbers and every section's markup, encoded and gzipped here. `down` (the kept reading's mark, TD-3262)
         answers `agent_down` with no number claimed, beside the kept rows. `got` may be the kept part's, so it is
-        copied before it is written."""
+        copied before it is written. `rows` are the rail's (`rail_rows`): the kept part's, or the request's own where it
+        derived."""
         got = dict(got)
         got["board_note"] = board_note
         got["rows_loading"] = board_note == ROWS_LOADING_NOTE  # the page reads again while it says so (TD-3217)
@@ -9359,11 +9365,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         # the rail's lines (§4.5 screen 6 *The rail*): a team or a repo appears or goes with its rows, so the poll
         # brings the groups' markup as it brings the rows'; the script presses the lines the URL picks
         with timing.step("rail"):
-            rail = rail_counts(
-                rail_rows(sections, hz["ahead"], ledger_rows(lf)),
-                rail_picks({}),
-                director_shown(has_director, sections),
-            )
+            rail = rail_counts(rows, rail_picks({}), director_shown(has_director, sections))
         with timing.step("render"):
             bx = inbox_boxes.draw(sections, hz, lf, rail, origin, whole, digests=have is not None)
         got["html"] = bx.html if have is None else {k: v for k, v in bx.html.items() if have.get(k) != bx.have[k]}
