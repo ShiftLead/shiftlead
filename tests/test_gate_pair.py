@@ -49,7 +49,7 @@ def _card_html(repos: dict, ref: str = "r#TD-001") -> str:
         {},
         lambda e, sec: Markup(ONE.render(e=e, section=sec, board_choices={}, own="r")),
         later,
-        lambda c, item, on_row: {"repo": "r", "ref": item},
+        lambda c, item, on_row, *_: {"repo": "r", "ref": item},
     )
     v = queue_view(q, NOW, mail)
     c = next(c for g in ("in_progress", "waiting", "up_next") for c in v.get(g) or () if c["id"] == ref)

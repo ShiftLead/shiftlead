@@ -72,7 +72,7 @@ def test_a_marked_ledger_item_is_grey_counted_nowhere_and_starts_nothing():
     plain = ledger_row(3, "r#TD-001")
     started = []
 
-    def start(card_id, ref, on_row):
+    def start(card_id, ref, on_row, *_):
         started.append(ref)
         return {"repo": "r", "ref": ref}
 

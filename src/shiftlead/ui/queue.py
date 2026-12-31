@@ -1145,6 +1145,28 @@ def item_ref(e: Mapping[str, Any]) -> str:
     return mid if not row and mid.startswith("m-") else ""
 
 
+def question_of(e: Mapping[str, Any]) -> tuple[str, str, str] | None:
+    """The question an Inbox row is, as **Tell me more** and its press records read it (§4.9i *Tell me more*,
+    TD-4169): `(kind, ref, entry)` — `kind` and `ref` as **Not clear** records them (`entry` and `<repo>#TD-n` as
+    `<repo>:TD-n`; `decide` and `<repo>:board:<key>`), `entry` the `<repo>#TD-n` the session would start on, "" for
+    a board line that names none — or None where the row asks nothing: a step, a look, mail, a pull request, a
+    stopped session."""
+    row = e.get("row")
+    if row == "ledger":
+        if e.get("why") != "decision" or e.get("step") or e.get("look"):
+            return None
+        name, tid = str(e.get("name") or ""), str(e.get("id") or "")
+        return ("entry", f"{name}:{tid}", qid(name, tid)) if ITEM_REF.fullmatch(tid) else None
+    if row != "board" or str(e.get("kind") or "").lower() != "decide" or e.get("decided") or e.get("pair"):
+        return None
+    name, m = str(e.get("repo_name") or ""), board_context(e)
+    # the first entry its `Context:` names, whether or not the card starts on that one
+    first = next((r for r in (_refs(m, name) if m else ()) if ITEM_REF.fullmatch(r.rpartition("#")[2])), "")
+    if first and "#" not in first:
+        first = f"{name}#{first}" if name else ""  # a bare id is the board's own repo's (TD-1355)
+    return "decide", f"{name}:{e.get('key') or ''}", _norm_qid(first)
+
+
 def items_n(wants: Mapping[str, Any]) -> int:
     """The items on a card that count for the header's **Start session** (§4.5 screen 12 *Started from the header
     on a card with items*, TD-1338, built by TD-1340): every Decide and Do item but a red PR, a fork's PR or another
@@ -1285,9 +1307,10 @@ def attach(  # noqa: C901 — TD-3714
     often it is drawn, so the row's one phrase counts items (*mentioned in n items*, TD-915). The snoozed list is
     the Inbox's alone: no Snooze on the Queue. `later` is `split_later`'s rows, all under *Needs you* whatever their
     `Due:`: a ledger row the person's, drawn first, and a board line not yet due after the questions, drawn with
-    its due date. `start(card id, item id, on_row)` is a Decide or Do item's `item_start`, `on_row` the entry the item
-    is tied to (`item_home`'s), which its renderer draws as the item's own **Start session** (TD-1246; on a kept card
-    it starts on `on_row`, TD-1618); without it no item draws one. `with_of(card id, ref)` names the person's
+    its due date. `start(card id, item id, on_row, asked)` is a Decide or Do item's `item_start`, `on_row` the entry
+    the item is tied to (`item_home`'s) and `asked` the entry its question is about (`question_of`, TD-4169), which
+    its renderer draws as the item's own **Start session** or **Tell me more** (TD-1246; on a kept card it starts on
+    `on_row`, TD-1618); without it no item draws one. `with_of(card id, ref)` names the person's
     own session holding a ledger item's entry on its card, where one does: the item's want is then `with_you`, no
     kind, drawn *with you in <name>* with its Open session (§4.5 screen 12 *Three wants*, TD-1281). Else a ledger item
     whose `later` row carries `answered` — a held entry whose question the person answered (TD-1316) — is the want
@@ -1390,8 +1413,11 @@ def attach(  # noqa: C901 — TD-3714
         starting = start is not None and (want in (*WANTS, "with_you") or waiting) and not pr_row
         key, page = row_key(e)
 
+        # a question that waits, the one asked early among them: its button is **Tell me more** (§4.9i, TD-4169)
+        asks = question_of(e) if want == "decide" or (want == "answered" and answered_case(e) == "early") else None
+
         def later() -> dict[str, Any]:
-            go = start(card, ref, str(e.get("on_row") or "")) if starting else {}
+            go = start(card, ref, str(e.get("on_row") or ""), asks[2] if asks else "") if starting else {}
             return {
                 # its renderer's `card` mode reads the want, and draws the item's Start session from `start`
                 "html": drawn({**e, "want": want, "start": go, **({"with_you": mine} if mine else {})}, drawn_as),
@@ -1436,6 +1462,8 @@ def attach(  # noqa: C901 — TD-3714
                 ),
                 # a fork's PR or another login's: no Start session, as a red PR's (TD-1292, TD-3151)
                 "fork": e.get("row") in ("fork_pr", "login_pr"),
+                # the question it asks (`question_of`): what its presses are recorded on (§4.9i, TD-4169)
+                **({"question": asks} if asks else {}),
                 # a stopped holder's state row: its own controls, no Start session and outside the header's count
                 **({"holder": True} if e.get("row") in HOLDER_ROWS else {}),
                 # a stuck row drawn as an item of its own: its Open alone, no Start session, outside that count
@@ -1879,7 +1907,9 @@ def _norm_qid(q: Any) -> str:
     return qid(name, tid) if entryid.ID_RE.fullmatch(tid) else str(q or "")
 
 
-def item_start(card: Mapping[str, Any], item: str, fleet: Fleet, on_row: str = "") -> dict[str, Any]:
+def item_start(
+    card: Mapping[str, Any], item: str, fleet: Fleet, on_row: str = "", asked: str = "", opened: Collection[str] = ()
+) -> dict[str, Any]:
     """What an item's **Start session** / **Open session** on a card sends and reads (§4.5 screen 12 *Started from
     an item*, TD-1246): `{item, repo, ref, card, own}` — the entry it starts on (a ledger item's own where it is one
     of the card's Decide or Do entries, any other item the card's `start`) and the person's own session the press
@@ -1887,10 +1917,17 @@ def item_start(card: Mapping[str, Any], item: str, fleet: Fleet, on_row: str = "
     (`card_session`'s `other`), beside which the press starts (§4.5 screen 12 *Beside another holder*, TD-1984) —
     or `{}` where it draws no button: a red PR or a ledger item the road would refuse. On a **completed card** (one
     with no `start`: a kept card, §4.5 screen 12 *Three verbs: An item on a kept card*, TD-1618) the item starts on
-    `on_row`, the archived entry it is tied to, which must be one of the card's `ids`; a loose card draws none."""
+    `on_row`, the archived entry it is tied to, which must be one of the card's `ids`; a loose card draws none.
+
+    **Tell me more** (§4.9i, TD-4169): `asked`, the `<repo>#TD-n` the item's question is about (`question_of`), is
+    where it starts, whatever the card's `start`, where it is one of `opened`, the open entries of the page's cards —
+    an archived entry has no gate to lift, so its item keeps **Start session** — and `tell` says so."""
     if not item or re.fullmatch(r"[\w.-]+#\d+", item):  # a red PR draws none
         return {}
-    if not card.get("start"):  # a completed card: the archived entry the item is tied to
+    tell = bool(asked) and asked in opened
+    if tell:
+        on = asked
+    elif not card.get("start"):  # a completed card: the archived entry the item is tied to
         cid = str(card.get("id") or "")
         ids = {_norm_qid(q) for q in card.get("ids") or ()}
         if not cid or cid.startswith(LOOSE) or not on_row or _norm_qid(on_row) not in ids:
@@ -1905,6 +1942,7 @@ def item_start(card: Mapping[str, Any], item: str, fleet: Fleet, on_row: str = "
     met = card_session(card, fleet, on=on)
     repo, _, ref = on.partition("#")
     return {
+        **({"tell": True} if tell else {}),
         "item": item,
         "repo": repo,
         "ref": ref,
