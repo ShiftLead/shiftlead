@@ -2,22 +2,29 @@
  "id": "TD-3448",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3448",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3448",
  "pr": 7461,
- "entered_at": "2026-12-31T03:24:01Z",
+ "entered_at": "2026-12-31T03:27:41Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ea313409886eaf84eb06afcfb7a55e75ee16f99a",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T03:24:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ea31340988. In a clean clone `pdm sync` fetched oxlint 1.100.0, `pdm run lint` passes and tests/test_lint_js.py passes (15), its planted undefined names in app.js and sw.js failing the linter as Done when asks. Worked out again and right: 21 undefined names and eight dead ones on main's scripts, about 160 unread catch errors, the complexity counts noted on TD-3735 (196, 83, 29, worst 485), and the wheel's x86-64 Linux binary is byte for byte oxc's own release asset. The script edits remove dead names only and reformat nothing. Three findings, all minor: 1. minor: the UI check ran page_widths.py on /queue, /flows and /settings, but the edits in app.js also touch the card page (AO.cardPage's `left`) and the Repo page (Add entry's `plan`, `root`), which it did not read for widths, and no screenshot is committed. Nothing drawn depends on the removed names, so no page can look different. 2. minor: design \u00a76 gives an excuse as `// oxlint-disable-next-line <rule> -- <reason>`, but nothing holds that form: I ran one with no reason, and a whole-file `/* eslint-disable */`, over an undefined name and both passed. The design should say a reviewer holds it, or a test should; TD-3735's test covers complexity marks alone. 3. minor: docs/design/6-policies.md, *The pages' JavaScript is linted for errors* starts on the line right after the last bullet of *What it does not do* with no blank line, so Markdown draws it as part of that bullet. The complexity paragraph had the same fault on main; a blank line before the new one cures it.",
+   "by": "ao-shiftlead-review-td-3448",
+   "to": "protected-read",
+   "head": "ea313409886eaf84eb06afcfb7a55e75ee16f99a",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3448",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T03:24:43Z",
+    "ended": "2026-12-31T03:27:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 510696,
+      "cache_write": 87924,
+      "input": 14,
+      "output": 5531,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9162
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T03:27:41Z"
   }
  ],
  "intent": null,
