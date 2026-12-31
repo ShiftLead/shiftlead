@@ -1655,6 +1655,8 @@ def test_a_press_folds_its_own_menu_and_never_the_section_it_sits_in():
             fold = fold or 'class="bfold"' in tag
             # …or a board item's *in full*, nested in its *details* or *context* (TD-3415): remembered as they are
             fold = fold or 'class="fold infull"' in tag
+            # …or an explained question's *How it got here* on a card's page (TD-4168): text, never closed by a press
+            fold = fold or 'class="fold qhow"' in tag
             # …or a Queue card's Read (TD-911): rows with controls, never closed by a press
             fold = fold or 'class="qread"' in tag
             # …or a Read item's one line on a card (TD-911): its row with controls, never closed by a press

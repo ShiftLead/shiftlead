@@ -1005,6 +1005,24 @@ HELP: tuple[Help, ...] = (
         ("Opens this card alone on a page of its own, to keep it in a tab or send a link."),
     ),
     Help(
+        "card-how",
+        "How it got here",
+        "Queue card: a question",
+        (
+            "Opens what the session that asked wrote: its context, the review rounds, what is still open and its full "
+            "text. It stands in Details' place where a question has an explanation."
+        ),
+    ),
+    Help(
+        "card-show-words",
+        "Show them",
+        "Queue card: a question",
+        (
+            "Draws the explanation of this question that arrived while you were reading: a second session's plain "
+            "words and its own recommendation. A reload or Refresh draws it too."
+        ),
+    ),
+    Help(
         "board",
         "the board",
         "Repo page: Technical debt",
@@ -1577,6 +1595,8 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "not-clear",
             "card-dots",
             "card-open-card",
+            "card-how",
+            "card-show-words",
             "live-mark",
             "row-done",
             "row-back-to-design",

@@ -6741,6 +6741,7 @@ class TickMixin:
         TD-1573's re-read, TD-2604) no lane is passed, so nothing is marked, and no note is sent: the copy, the drop
         and the rebuild alone."""
         self._mark_taken(root, reading)
+        self._mark_explained(root, reading)
         led = reading.get("ledger")
         if isinstance(led, dict) and self._first_shape_off:
             reading["ledger"] = ledger_mod.mark_no_lane(led, [])
@@ -6755,6 +6756,33 @@ class TickMixin:
                     )
                 except Exception:  # noqa: BLE001 — a note never stops a reading from being stored
                     log.exception("the no-lane note of %s failed", root)
+
+    def _mark_explained(self, root: str, reading: dict[str, Any]) -> None:
+        """The `explained` mark on a repo reading's entries (§4.9i *The card*, TD-4168): `{words, pr}`, `words` None
+        while a session has the question, from the stage pass's answer for the repo (`_explained`), and only where
+        the record's digest is the entry's present question. Until the first answer since the home's start the stored
+        reading's marks are carried, the same test on them."""
+        led = reading.get("ledger")
+        if not isinstance(led, dict) or not isinstance(led.get("entries"), list):
+            return
+        if (answer := self._explained.get(PurePath(root).name)) is None:
+            was = ((self._repos.get(root) or {}).get("ledger") or {}).get("entries") or []
+            answer = {
+                str(e.get("id")): {**e["explained"], "question": e.get("question_digest")}
+                for e in was
+                if isinstance(e, dict) and e.get("explained")
+            }
+        out = []
+        for e in led["entries"]:
+            if not isinstance(e, dict):
+                out.append(e)
+                continue
+            got = answer.get(str(e.get("id")))
+            new = {k: v for k, v in e.items() if k != "explained"}
+            if got and e.get("question_digest") and got.get("question") == e["question_digest"]:
+                new["explained"] = {"words": got.get("words"), "pr": got.get("pr")}
+            out.append(new)
+        reading["ledger"] = {**led, "entries": out}
 
     def _note_no_lane(self, root: str | Path, remote: str, entries: list[Any], records: list[Session]) -> None:
         """The note to the taker (design §4.4 *An entry no lane takes is marked*, *The note to the taker*,
