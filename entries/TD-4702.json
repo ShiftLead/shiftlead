@@ -2,18 +2,19 @@
  "id": "TD-4702",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4702",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4702",
  "pr": 7431,
- "entered_at": "2026-12-31T01:47:19Z",
+ "entered_at": "2026-12-31T01:51:24Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "483f503c45b6946063f8546e6159db9e3fe8077a",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "483f503c45b6946063f8546e6159db9e3fe8077a",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T01:47:19Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #7431 at 483f503c. Ready: 6 minor findings, none blocking; the design's claims hold against the code (the backup and the home's git are allowlists, push.json keeps the public key while paused, the mockups match the rows), and Worth keeping has its three answers. Two are new. (1) \u00a74.10 checks the chat as 'a whole number, or @name': a group's or supergroup's id is negative (-100\u2026), getUpdates prints it so, and a check built as digits only refuses a chat that works today through Doppler; say a whole number that may be negative, and hold it in TD-4720's Done when. (2) \u00a74.10 says the --own child 'reads nothing from its environment', but it finds secrets/ by SHIFTLEAD_HOME (TD-4720 item 5: 'for any SHIFTLEAD_HOME'); say it reads no value from there. Four of the first read's stand at this head, each checked again. (3) TD-4720 item 6 gives the confirm's function the typed text, place and devices, and \u00a74.10's rule needs the saved secrets too ('empty, where a config was named'): without it a home whose key was found in Telegram's config asks on every Save of the Push card, and so does one whose named config holds no key yet, where place is still own; add the saved value and a Done-when line that an unchanged field asks nothing. (4) Between TD-4720 and TD-4721, with ShiftLead's own key lost and a device listed, the card still draws a disabled Make key and 'set notify.push.secrets \u2014 the key is written only there' (settings.html's setpushwhy line; push_view sets make on 'no key'); item 6 should say what that line and button do until Make a new key exists. (5) Nothing says what push_key {own: true} does while notify.push.secrets is named: refuse it, or it makes a key the first case never reads. (6) docs/history/TD-4702.md has no heading for \u00a74.5a, \u00a74.8, \u00a74.9g or \u00a75, which the pull request changes. All six can be carried into the builds.",
+   "by": "ao-shiftlead-second-read-td-4702",
+   "to": "fact-check",
+   "head": "483f503c45b6946063f8546e6159db9e3fe8077a",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4702",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T01:47:39Z",
+    "ended": "2026-12-31T01:51:24Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1466596,
+      "cache_write": 96201,
+      "input": 34,
+      "output": 12752,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3429
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T01:51:24Z"
   }
  ],
  "intent": null,
