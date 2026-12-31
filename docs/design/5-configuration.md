@@ -200,7 +200,7 @@ reach:                                        # §4.5b *The setting*: the person
   `login:` of the list, as `<tool>:<name>`, where it named a `profile:`; `balance` keeps `prs` and `oldest` and loses `review`; `size`, `max` and `on_work` go (a started team takes
   work as it appears, §4.9d *When it runs*).
   **`builtins.<set>`** holds a built-in set — `label`, `models` (a model under `tech-lead`, `prompts`,
-  `board-answers`, `unheld-pull-requests`, `sweeper`, and `explainer`, *designed, not built*, TD-4167) and `logins` in order — and `repos.<repo>.builtins` names the
+  `board-answers`, `unheld-pull-requests`, `sweeper`, and `explainer`) and `logins` in order — and `repos.<repo>.builtins` names the
   set a repo uses, `default` where absent; `builtins.default` always exists (§4.9d *The built-in seats and
   their page*). They are written by the Built-in seats page's own calls and, for `builtins.default`, by the window's move (§4.9e); absent, `default` reads as the package's models and an empty list. `cut_over: <date>`, at the top of the file, is written once by the window
   (§4.9e) and gates the team page's writes. **`sweep:` after the cut-over** keeps `on`, `every` and each

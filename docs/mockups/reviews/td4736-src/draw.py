@@ -46,6 +46,14 @@ OLD = "After the switch-over: the first shape's code and text are removed"
 Q1 = "Once the cut-over to the new flows has run, should a tests-first flow be added to the built-in flows?"
 EARLY = '<p class="ask mu">Asked early: your answer acts once TD-2056 closes</p>'
 WHY = "Paul, 2026-11-21, on the trial flow two lesser models wrote from the description alone: “I like the test driven development flow - we should consider adding it as a builtin”. TD-1954 names three built-in flows; tests-first is not among them."
+# proposed: the top entry does not head the page, so it is the list's first row, its part under it
+LEFT_NEW = (
+    row("TD-2215", "Medium", FLOWS, "waiting · 1 part open")
+    + row("TD-2219", "Low", "After the rename to builder, a person's old grinder brief addition is said to be unread", "waiting · after TD-2056", 1)
+    + row("TD-2056", "Medium", OLD, "ready", css="w")
+    + row("TD-2042", "Low", TESTS, "asked early · after TD-2056")
+    + '<p class="mu">… 66 more, indented under the entry each is part of</p>'
+)
 LEFT = (
     row("TD-2219", "Low", "After the rename to builder, a person's old grinder brief addition is said to be unread", "waiting · after TD-2056")
     + row("TD-2056", "Medium", OLD, "ready", css="w")
@@ -66,7 +74,7 @@ def new1():
         '<p class="for">ShiftLead still carries the code of the team design it replaced in November, beside the new one. This work takes that code out, then divides the largest files and simplifies what is left, so later changes are quicker to make and safer to check. The pages stay as they are.</p>'
         f'<p class="nx"><b>Next:</b> <a>TD-2056</a>, {OLD}. Ready for a team; 61 other entries wait on it.</p>'
         f'<p class="ear">Asked early, about TD-2042: your answer does nothing until TD-2056 closes</p>', b("Start session")
-    ) + sec("What’s left", LEFT, "70 open")
+    ) + sec("What’s left", LEFT_NEW, "70 open")
 
 
 def opened():

@@ -65,7 +65,7 @@ def sorter_brief() -> str:
 
 
 def sorter_create(directory: Path) -> dict[str, Any]:
-    """The `create` arguments that write the sorter's record (§4.9d *A sixth, the sorter*): held, unattended and
+    """The `create` arguments that write the sorter's record (§4.9d *A seventh, the sorter*): held, unattended and
     supervised, on a `notes` trigger, in its own empty directory, holding no grant, no controller and no team. The
     home writes it whether or not any team is started, and fills it (`sessionorc.agent_sorter`)."""
     return {
