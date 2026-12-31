@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4813",
+ "holder": null,
  "branch": "design-td-4813",
  "pr": 7541,
  "entered_at": "2026-12-31T20:52:27Z",
@@ -16,7 +16,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "319728ccd846f4d33c70adb9577fbc527104caa5",
+   "head": "5b1428400f6dea6130b6c27c86c812663e4cca9e",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -557,6 +557,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T20:52:27Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 5b1428400f. The design's claims about the code and its figures from docs/history/TD-4813.md check out. Three minor findings, each also raised by the earlier read: (1) TD-4813 'Not worth keeping if' cannot find against the kept boxes, since TD-4817 alone (669 ms, 171 ms) is already under 780 and 338; (2) the synopsis leaves out the assumption that the dashboard is opened under one address; (3) TD-4817's Done when does not have its pull request appended to TD-4818's Kind line, as design 4.4b asks of each build and TD-4820 does.",
+   "by": "ao-shiftlead-fact-check-td-4813",
+   "to": "merge",
+   "head": "5b1428400f6dea6130b6c27c86c812663e4cca9e",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T20:53:04Z",
+    "ended": "2026-12-31T20:55:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1385499,
+      "cache_write": 140787,
+      "input": 26,
+      "output": 11423,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.816
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 36,
+      "output": 18678,
+      "cache_read": 2280814,
+      "cache_write": 178686,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1297
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T20:55:31Z"
   }
  ],
  "intent": null,
@@ -620,5 +673,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5b1428400f6dea6130b6c27c86c812663e4cca9e",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
