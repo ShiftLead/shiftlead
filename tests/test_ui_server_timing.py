@@ -714,3 +714,50 @@ def test_every_write_the_page_sends_is_timed_or_named_as_no_press():
     js = (static / "app.js").read_text()
     tail = js[js.index("clock.refused = refusedOn; clock.moving = moving;") :]
     assert tail.index("AO.pressTimed(clock);") < tail.index("\n  });")  # in the handler's own `finally`
+
+
+def test_a_send_leaves_its_server_figures_in_the_press_file_and_no_other_route_does(tmp_path, monkeypatch):
+    """§4.5 *A send's own time* (TD-4790): the session route's `send` alone leaves a line `{at, route, ms}` with the
+    steps of its `Server-Timing`, a refused one too; no `control`, so the presses `GET /api/timing` answers and the
+    smoke's medians are the same with it there."""
+    monkeypatch.setattr(timing, "PRESSES", {})
+    monkeypatch.setattr(timing, "_LOADED", {})
+    c = _client(monkeypatch, tmp_path, [])
+    assert _beacon(c, control="send", answer_ms=1500.0).status_code == 200
+    press = tmp_path / "home" / timing.FILE
+    from test_smoke import sm
+
+    before = c.get("/api/timing").json()["presses"], sm.slow_presses(press)
+    c.post("/api/sessions/ao-x/kill", json={})
+    c.post("/api/rank/move", content=b"not json")
+    assert len(press.read_text().splitlines()) == 1, "only the beacon's line"
+    r = c.post("/api/sessions/ao-x/send", json={"text": "go"})
+    header = _steps(r.headers["server-timing"])
+    assert {"rpc_send", "lag", "total"} <= set(header)
+    lines = [json.loads(ln) for ln in press.read_text().splitlines()]
+    assert len(lines) == 2
+    assert set(lines[1]) == {"at", "route", "ms"} and lines[1]["route"] == "POST /api/sessions/{sid}/send"
+    assert set(lines[1]["ms"]) == set(header) and "control" not in lines[1]
+    assert (c.get("/api/timing").json()["presses"], sm.slow_presses(press)) == before
+    # a restart's read passes over it too
+    timing.PRESSES.clear()
+    timing._LOADED.clear()
+    assert (c.get("/api/timing").json()["presses"], sm.slow_presses(press)) == before
+
+    async def refused(scope, receive, send):
+        await send({"type": "http.response.start", "status": 409, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    route = next(r for m, p, r in _press_routes(c.app) if p == "/api/sessions/{sid}/{action}")
+    monkeypatch.setattr(route, "app", refused)
+    assert c.post("/api/sessions/ao-x/send", json={}).status_code == 409, "a refused send is timed and kept too"
+    assert len(press.read_text().splitlines()) == 3
+
+
+def test_a_press_file_that_cannot_be_written_is_logged(tmp_path, monkeypatch):
+    said: list[str] = []  # uvicorn's logger may not propagate to `caplog` once a server has configured it
+    monkeypatch.setattr(timing.log, "warning", lambda msg, *a, **k: said.append(msg % a))
+    monkeypatch.setattr(timing, "_LOADED", {})
+    (tmp_path / "home").write_text("a file where the home should be")
+    timing.keep_route(tmp_path / "home", "POST /api/sessions/{sid}/send", {"total": 1.0})
+    assert len(said) == 1 and "were not kept" in said[0]
