@@ -2,17 +2,17 @@
  "id": "TD-4718",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4718",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4718",
  "pr": 7438,
- "entered_at": "2026-12-31T06:29:25Z",
+ "entered_at": "2026-12-31T06:32:07Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "0a7be3dd3a7bef36d90ebe952f6a2fb533941c82",
+   "head": "b55e337602ce580a1af30f993373d5235e8a301d",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -573,6 +573,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T06:29:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7438 at b55e337602. 6 findings, 2 blocking. The fifth read's four findings are answered. 1. build-changing. The Repo page's divider reads an unread part as live. \u00a74.5a *live divider* (TD-4726) puts the rows that wait for a part above the line and still draws the line, \"worker unknown \u2014 <why>\", when a part is not read; \u00a74.5 screen 11 says the same. Every other close then sits below the live line, which on this page means live: with one part's check failing, or a live commit that cannot be compared with main (live_why null, so the line even reads \"live <sha7>\"). \u00a76 *When a part is not read* says no change reads as live by such a part, and *When a merged change is live* makes these closes unknown. The row's older words, no line and \"live unknown\" in the heading, leave a builder two answers. Say which, and test it in TD-4726's Done when, which tests only the divider's words for one, several and a release. 2. build-changing. The What goes live page can say everything is live when a part is not read. \u00a74.5e *A repo whose deploy the person types*: a part not read says so, \"the list is of the others\", and \"With nothing waiting the page says Everything merged is live.\" With one part unread and nothing waiting for the others, pending is empty and that sentence is drawn, against \u00a76 (\"nothing waits is never said of it\"). Say what the page says then, and add the case to TD-4727's Done when. 3. minor. \u00a74.9b *What is lost until TD-4765* carries a dated fact in the design (\"had none open on 2026-12-31\"). AGENTS.md puts that in docs/history/TD-4718.md. 4. minor. \u00a76 *Who runs the pair by hand* adds the typed repo as a fourth case, but its next sentence still has an agent answer with the press and, in the four cases, the pair, the going back or the run. A typed repo has no press and no run: the agent gives the typed command. 5. minor. The synopsis says a session that writes a gate anyway cannot finish, \"So no check filed there waits for good\". The refusal is ao stage end's alone. A session holding no stage (the person's own, or a member under a repo's own brief) gets no refusal, and under such a brief not the words either. Narrow the sentence. 6. minor. \u00a74.5a row *What goes live \u203a* still draws the link \"while any repo of the home has a promote: block\", while \u00a74.5e now says a typed repo does not by itself bring it until TD-4727.",
+   "by": "ao-shiftlead-first-read-td-4718",
+   "to": "design",
+   "head": "b55e337602ce580a1af30f993373d5235e8a301d",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4718",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T06:29:40Z",
+    "ended": "2026-12-31T06:32:07Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1032909,
+      "cache_write": 158062,
+      "input": 20,
+      "output": 5751,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.793
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 166,
+      "output": 94070,
+      "cache_read": 12006730,
+      "cache_write": 938562,
+      "turns": 82,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.896
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T06:32:07Z"
   }
  ],
  "intent": null,
