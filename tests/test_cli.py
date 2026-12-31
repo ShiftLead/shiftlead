@@ -14,6 +14,7 @@ import time
 import types
 from concurrent.futures import ThreadPoolExecutor
 
+import _homes
 import pytest
 from conftest import old_brief, pane_line, run_hook, wait_for_sync, wait_screen
 
@@ -2761,8 +2762,10 @@ def test_ao_gate_max_age_sets_the_setting(subprocess_agent, grind_profile, capsy
 
 def _no_bare(out: str) -> str:
     """`out` without the unnamed default profile in an account's names: a record an earlier test left on the
-    shared agent under profile `""` lists it on the account it resolves to (TD-1610), as `(default), `."""
-    return out.replace("((default), ", "(")
+    shared agent under profile `""` lists it on the account it resolves to (TD-1610), as `(default), `. And without
+    the line of each sign-in a switched home is seeded with (`<tool>:test`, tests/_homes.py), which holds no reserve."""
+    seeded = {f"{t}:{t}:test ({t}:test) · no reserves\n" for t in _homes.TOOLS}
+    return "".join(x for x in out.replace("((default), ", "(").splitlines(keepends=True) if x not in seeded)
 
 
 def test_ao_gate_sets_shows_and_is_a_persons(subprocess_agent, grind_profile, tmp_path, capsys, monkeypatch):
