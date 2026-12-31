@@ -191,7 +191,7 @@ def _child(argv: list[str], stdin: str, bound: float) -> tuple[int | None, str, 
     return proc.returncode, out or "", err or ""
 
 
-def push_tell(line: str, push: dict[str, Any], log: Callable[[str], None], child: Child = _child) -> bool:
+def push_tell(line: str, push: dict[str, Any], log: Callable[[str], None], child: Child = _child) -> bool:  # noqa: C901 — TD-3729
     """The push child (`--push`) with the line to every device `push` lists: whether some push service
     took it (a 2xx). Each failure is a log line in the words a device's `last_error` uses, never an
     endpoint; a key that does not read *key* in the child sends nothing."""

@@ -380,7 +380,7 @@ class Settled:
     mismatch: set[str]  # *these logins read different accounts*: launches nothing
 
 
-def settle(stored: Mapping[str, str | None], matches: Mapping[str, str | None], memory: Memory) -> Settled:
+def settle(stored: Mapping[str, str | None], matches: Mapping[str, str | None], memory: Memory) -> Settled:  # noqa: C901 — TD-3726
     """Settle one pass of reads, once all of them are in (§4.2b *Matching across a restart*). `stored` is each login's
     stored `account`; `matches` its identity's match this pass, or None. `memory` is updated in place. Which account
     has a match is read from this pass: the stored accounts of the logins that read it now.
@@ -562,7 +562,7 @@ def _sharing(data: Mapping[str, Any], lk: str) -> list[tuple[str, Mapping[str, A
     ]
 
 
-def setting_value(
+def setting_value(  # noqa: C901 — TD-3726
     data: Mapping[str, Any],
     lk: str,
     k: str,
@@ -643,7 +643,7 @@ def set_setting(data: dict[str, Any], ref: str, k: str, v: object, sent: str | N
     return f"{shown(data, lk)} {k} set" if got is not None else f"{shown(data, lk)} {k} cleared"
 
 
-def join(
+def join(  # noqa: C901 — TD-3726
     data: dict[str, Any],
     ref: str,
     target: str,
@@ -727,7 +727,7 @@ def account_key(
     return acct
 
 
-def add(
+def add(  # noqa: C901 — TD-3726
     data: dict[str, Any],
     tool: str,
     folder: Path,

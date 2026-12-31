@@ -1,5 +1,6 @@
 /* shiftlead client: /events patches cards by id; Focus drives xterm.js over /term/<id>.
    No framework, no build step (design §4.5). Browser mechanics per design §4.5 "Browser mechanics". */
+// oxlint-disable-next-line complexity -- TD-3737
 (function () {
   const AO = (window.AO = {});
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -75,6 +76,7 @@
       isTd: (ref) => ((parts(ref) || [])[2] || "").toUpperCase() === "TD",
       // `ref`, a `<repo>#<id>`, as a line of this page writes it (`entryid.show`): bare for the one repo the home reads
       // and on its own Repo page, else only where its prefix is not `TD`, its repo lists it and no other repo does
+      // oxlint-disable-next-line complexity -- TD-3738
       show(ref) {
         const r = parts(ref);
         if (!r || !r[1]) return String(ref);
@@ -87,6 +89,7 @@
       },
       // what an address `/queue#<id>` names among the entries `qids` of the page (§4.5 screen 12 *Addresses*): `id` as
       // the entry is spelled; or, for a bare id of a prefix other than `TD` that two repos list, `repos`, naming them
+      // oxlint-disable-next-line complexity -- TD-3738
       address(asked, qids) {
         const a = parts(asked);
         if (!a) return { id: asked };
@@ -344,7 +347,15 @@
   // signature as the row carries it and its entry id. The press is sent as an operation — an `id` made here, the
   // page's wait (150 ms) and `was` — and a press answered *running* is answered here when its operation ends, so what
   // the press draws is what its call's return drew before (rule 0)
+  // §4.5 *The Inbox's own time* (TD-4769): the Inbox holds a box's digest (`data-have`) only while the box is as the
+  // server drew it, so a press of this page's own lets every one go, and the next re-read draws the box again
+  AO.letGoHave = () => {
+    if (typeof document === "undefined" || !document.querySelectorAll) return;
+    document.querySelectorAll(".inboxpage [data-have]").forEach((el) => { delete el.dataset.have; delete el.dataset.src; });
+  };
+  // oxlint-disable-next-line complexity -- TD-3737
   async function act(id, action, body, press) {
+    AO.letGoHave();
     // an orphaned question's answer — a Reply, a suggested answer, Go with it — is one too (TD-3242)
     // …and a session's Close and Resume (TD-3195)
     const asOp = !!press && (id === "person" ? action === "board" || action === "ledger"
@@ -663,6 +674,7 @@
     if (!got) return;
     const known = Object.fromEntries((got.ops || []).map((o) => [o.id, o]));
     let reread = false;
+    // oxlint-disable-next-line complexity -- TD-3738
     ids.forEach((i) => {
       const o = known[i], rec = kept[i] || {};
       if (o && o.state === "running") {
@@ -1059,6 +1071,7 @@
       if (hold && hold.open && hint.textContent === AO.SEND_UNCONFIRMED) hint.textContent = hold.was;
       hold = null; sendBtn.disabled = false; sendBtn.textContent = label(); redraw();
     };
+    // oxlint-disable-next-line complexity -- TD-3738
     async function press() {
       if (hold && !hold.open) return;
       let text = compose.value, key;
@@ -1105,6 +1118,7 @@
   // The file type a clipboard's paste takes, of the types it carries: `image/png` first, else the first
   // that is not text; none when it carries only text. Shared by `AO.clipPaste` and `AO.pasteData`.
   AO.clipFileType = (types) => (types.includes("image/png") ? "image/png" : types.find((t) => !t.startsWith("text/")));
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.clipPaste = async function (clip, { text, file, toast, now }) {
     const blocked = () => toast("clipboard blocked (needs https or localhost)");
     const plain = async (says) => {
@@ -1151,7 +1165,7 @@
     if (t) { text(t); return true; }
     const files = Array.from(cd.files || []);
     const type = AO.clipFileType(files.map((f) => f.type || ""));
-    const f = type && files.find((f) => f.type === type);
+    const f = type && files.find((item) => item.type === type);
     if (!f) return false;
     file(f);
     return true;
@@ -1174,6 +1188,7 @@
   // left; `cancelled()` is asked before each
   // later piece, and true sends `{upload, cancel}` and answers null. A refusal or a broken answer
   // cancels what is half up and throws, so no `.part` waits for the hour's sweep. Answers the path.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.uploadPieces = async function (f, { name, piece, post, progress, cancelled }) {
     const total = f.size;
     let upload = "", offset = 0;
@@ -1245,6 +1260,7 @@
   // twin, with the dot, where the link has one; a visible page is the look, so it never draws the dot
   let focusIcons;
   let focusGone = false;  // the record is gone: its window keeps what its gone path drew (`AO.focusIconLook`)
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.focusIcon = (v) => {
     const link = document.querySelector("link[rel=icon]");
     if (!link) return;
@@ -1293,6 +1309,7 @@
   // click. It reads *opening a shell in <dir>…* until the create answers, then goes to the shell's Focus —
   // the shell already open there when the answer says `reused` (TD-810); a refused create leaves it open,
   // reading the refusal and *close this tab*, and throws, so the press's own error path says it too.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.shellHere = async function (id, dir, asWindow) {
     const what = asWindow ? "window" : "tab";
     const w = asWindow ? window.open("", "", AO.popFeatures(null)) : window.open("", "_blank");
@@ -1315,6 +1332,7 @@
   // phone, which draws no Pop out; the road is **Open shell here**'s. The window is opened here, in the press, before the
   // create is sent, and reads what is being started until the id comes back; a refused create says so in it, and `refused`
   // says it on the page. A blocked window creates nothing. `made(got)` runs once the start has landed.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.startWindow = async function (control, url, body, line, refused, made) {
     const phone = window.matchMedia && window.matchMedia(AO.NARROW_Q).matches;
     const w = phone ? window.open("", "_blank") : window.open("", "", AO.popFeatures(null));
@@ -1541,6 +1559,7 @@
   // a filled menu acts on what its mark says now; a call on a filled, current menu does nothing. A mark turned off
   // (`aria-disabled`, `AO.qDotsOff`) fills its items turned off. A menu drawn whole has no `data-menu`.
   const MENU_ITEMS = { design: '[data-road="design"]', done: '[data-road="done"]', open: 'a[role="menuitem"]' };
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.fillMenu = function (d) {
     AO.qTktNames(d);  // a ticket's names for its items' controls, above the card's own (TD-4342)
     const mark = d && d.querySelector && $("summary", d), m = d && $(".menu", d);
@@ -1652,6 +1671,7 @@
   // a menu item the arrow keys can stand on: not disabled, and not a move a touch screen draws on the card instead
   AO.qTakesFocus = (x) => !x.disabled && !(x.matches && x.matches('.qmove:not([data-move="top"])')
     && typeof matchMedia === "function" && matchMedia("(hover: none)").matches);
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.qDots = function (ev) {
     const d = ev.target && ev.target.closest && ev.target.closest("details.qdots");
     if (!d || $("summary", d).getAttribute("aria-disabled") === "true") return false;  // a ⋯ turned off while its press is out (TD-1321)
@@ -1842,14 +1862,15 @@
   // its kind, and on a Queue card the item's *on <ref>* — so the box says which item it writes to.
   // On 2026-11-07 a press meant for a board line landed on another card's ask after a re-read moved the cards,
   // and the box, titled only *Reply to <sender>*, did not show it.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.answerItem = function (b) {
     const row = b && b.closest ? b.closest(".mailrow") : null;
     if (!row) return "";
     const prev = row.previousElementSibling, on = prev && prev.matches && prev.matches(".qon") ? prev.dataset.on || "" : "";
-    const act = b.dataset.act || "", kind = row.dataset.kind || "";
+    const pressed = b.dataset.act || "", kind = row.dataset.kind || "";
     const bk = b.dataset.key || "";  // a line's `board:<key>`, as the board names it
-    const what = act.startsWith("board") || kind === "board" ? `the board line${bk ? ` ${bk.startsWith("board:") ? bk : `board:${bk}`}` : ""}`
-      : act.startsWith("ledger") || kind === "ledger" ? `the entry ${b.dataset.ref || ""}`.trim()
+    const what = pressed.startsWith("board") || kind === "board" ? `the board line${bk ? ` ${bk.startsWith("board:") ? bk : `board:${bk}`}` : ""}`
+      : pressed.startsWith("ledger") || kind === "ledger" ? `the entry ${b.dataset.ref || ""}`.trim()
       : kind ? `the ${kind}` : "";
     return [what, on && !what.includes(on) ? `on ${on}` : ""].filter(Boolean).join(" ");
   };
@@ -1882,6 +1903,7 @@
   // move to, read from the route when it opens — a radio per choice, each with its account, Resume's confirm sentences on
   // a member (`hold`), and the press's refusal where the record has moved on. Resolves the picked key, or null for
   // Cancel, Esc or nothing to pick. Built here, once per press: it is opened from the card, the Inbox and the Queue.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.switchProfile = async function (id, name, hold) {
     let got = { choices: [], why: "", blocked: "" };
     const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/switch_profile`);
@@ -1974,6 +1996,7 @@
     const r = document.querySelector("#qrefresh");
     if (r) r.disabled = !!document.querySelector(AO.qBoxed || ".qsay");
   };
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.compose = function (o) {
     const inCard = o.row ? document.querySelector(`.qcard.tkt .mailrow[data-msg="${CSS.escape(o.row)}"]`) : null;
     if (inCard) return AO.composeInline(o, inCard);
@@ -2051,6 +2074,7 @@
     if (due) due.value = "";
     // **Make it an entry** (§4.4b): the form's words follow the picked repo, a moved one's an entry
     const movedPick = () => !!(sel && sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].dataset.moved);
+    // oxlint-disable-next-line complexity -- TD-3738
     const words = () => {
       const moved = sel && sel.value ? movedPick() : !!b.textContent.includes("entry");
       const title = $("#boardaddtitle"), pick = $("#bapick"), foot = $("#bafoot");
@@ -2071,12 +2095,13 @@
       };
       const cancel = $("#bacancel");
       if (cancel) cancel.onclick = () => dlg.close("cancel");
+      // oxlint-disable-next-line complexity -- TD-3738
       dlg.querySelector("form").onsubmit = async (ev) => {
         ev.preventDefault();
         if (!go || go.disabled) return;
         // the box's lines joined into the board's one line (§4.4, TD-281)
-        const words = text.value.split(/\s+/).filter(Boolean).join(" ");
-        const body = { action: "add", msg: b.dataset.msg, board: sel.value, text: words, due: due.value };
+        const said = text.value.split(/\s+/).filter(Boolean).join(" ");
+        const body = { action: "add", msg: b.dataset.msg, board: sel.value, text: said, due: due.value };
         const miss = !body.board ? (go.textContent === "Put it on" ? "pick a board" : "pick a repo") : !body.text ? "say what is needed" : !body.due ? "give it a Due date" : "";
         if (miss) { err.textContent = miss; err.hidden = false; return; }
         go.disabled = true;
@@ -2133,15 +2158,17 @@
   // chip keeps its words. The press is held in `AO.inflight` under `press:<wire name>:<target>`, the target the
   // session's id, else (every Queue header shares `data-id="person"`) its repo, ref, card and item, with the one prompt
   // or chip it answers where a session draws several
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.pressMarkKey = (b) => {
-    const d = b.dataset, act = d.act || "";
+    const d = b.dataset, pressed = d.act || "";
     const target = d.id && d.id !== "person" ? d.id : [d.repo, d.ref, d.card, d.item].filter(Boolean).join(":");
-    const one = act === "allow" || act === "deny" ? d.call || "" : act === "grants" ? d.grant || ""
-      : act === "uncontrol" ? d.who || "" : act === "drop" ? d.ref || "" : "";
-    return `press:${act}:${target}${one ? `:${one}` : ""}`;
+    const one = pressed === "allow" || pressed === "deny" ? d.call || "" : pressed === "grants" ? d.grant || ""
+      : pressed === "uncontrol" ? d.who || "" : pressed === "drop" ? d.ref || "" : "";
+    return `press:${pressed}:${target}${one ? `:${one}` : ""}`;
   };
   AO.pressMarked = (b) => !!b && b.getAttribute?.("aria-disabled") === "true";
   // `keep`: a twin that is a different control under the same key keeps its label too (a time move's Start now)
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.markPress = (b, key, keep) => {
     if (!b || b.dataset.pressMark) return;
     AO.qPressDrawn(b);
@@ -2211,6 +2238,7 @@
   };
   // the containers a press's effect is drawn in: a session card, a team summary, the Focus page (its Reports' Drop
   // in `#reportsmenu`, which the `repos` event redraws apart from `render()`)
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.pressContainer = (el) => {
     for (let n = el; n && n !== document; n = n.parentElement) {
       const id = n.id || "";
@@ -2241,15 +2269,16 @@
   };
   // the presses whose effect an `/events` delta draws: their mark ends at the first redraw that draws it
   AO.deltaEnded = (b) => {
-    const act = b.dataset.act;
-    if (["kill", "close", "mode", "allow", "deny", "restart"].includes(act)) return true;
-    if (act === "start") return AO.pressContainer(b).startsWith("#card-");
-    return ["grants", "uncontrol", "drop"].includes(act) && location.pathname.startsWith("/focus/");
+    const pressed = b.dataset.act;
+    if (["kill", "close", "mode", "allow", "deny", "restart"].includes(pressed)) return true;
+    if (pressed === "start") return AO.pressContainer(b).startsWith("#card-");
+    return ["grants", "uncontrol", "drop"].includes(pressed) && location.pathname.startsWith("/focus/");
   };
   // a twin that is a different control under the same key: the scheduled Focus page's time badge (`data-ask`) and its
   // Start now (`data-at="now"`) — off and `aria-busy`, its own label kept, so a time move never reads *starting…*
   const otherShape = (el, f) => f.act === "start" && !!el.dataset.ask !== !!f.ask;
   // the press begins: its control and twins marked, the containers they sit in snapshotted before the mark's writes
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.pressBegin = (b, key) => {
     const mk = AO.pressMarkKey(b);
     // a press again on a key still out (its controls redrawn unmarked) takes it over: the old one's timer goes
@@ -2303,6 +2332,7 @@
   // matched again by its slot, before the re-mark refreshes the kept label
   const effectIn = (f, snap, root, mk) => {
     const now = Object.fromEntries(slotted(AO.pressTwins(mk, root, f.pair)));
+    // oxlint-disable-next-line complexity -- TD-3738
     return Object.entries(snap).some(([slot, was]) => {
       const el = now[slot];
       if (f.act === "grants") return !!el && el.classList.contains("off") !== was.off;
@@ -2320,6 +2350,7 @@
     if (!root) return;
     if (Object.keys(AO.starts).length) AO.drawStarts();  // a redrawn card or list takes its start's line again
     const sel = root === document ? "focus" : root.id ? `#${root.id}` : "";  // a root of no id only re-marks
+    // oxlint-disable-next-line complexity -- TD-3738
     Object.entries(AO.inflight).forEach(([mk, f]) => {
       if (!f || f.kind !== "press") return;
       if (f.delta && sel && f.conts[sel] && !f.effect) {
@@ -2554,6 +2585,7 @@
   const qTktLook = (card) => card.className.split(/\s+/).filter((c) => /^(edge-|st-|b-)/.test(c) || c === "wants");
   // a ticket card after the person's press (§4.5 screen 12 *After an answer*): while something on it still asks, its
   // block as it was; with nothing left, the next row of the block's table, which the server sent (`data-after`)
+  // oxlint-disable-next-line complexity -- TD-3738
   const qTktDraw = (card, rec) => {
     const was = rec.was, left = Q_BLOCKS.reduce((k, b) => k + Math.max(0, was[b] - (rec.keys[b] || []).length), 0);
     const block = qTktBlock(card);
@@ -2609,6 +2641,7 @@
     look(r).forEach((c) => el.classList.add(c));
   };
   // the card drawn from its record less the keys the keep holds
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.qcardDraw = function (card, rec) {
     if (card.classList.contains("qstep")) {  // a grouped steps' line: it has no head to redraw; its need goes (TD-3497)
       AO.qPressDrawn(card);
@@ -2888,6 +2921,7 @@
   // `clock.sent(() => <a request>)` — the first send starts the clock, after any ask — and its answer is drawn when it returns;
   // a request answered with an error, or one that throws, is a refused press. `clock.moving` before a page move.
   AO.timePress = async (control, run) => {
+    AO.letGoHave();
     const clock = AO.pressClock();
     clock.sent = (send) => {  // `send` a function that sends: the clock starts before it runs
       AO.pressSent(clock, control);
@@ -2946,6 +2980,7 @@
   };
   // a press the page holds: an answer, typed words, Done, Not clear, Go with it, Lift the hold or Go now, on the
   // Queue or a card's page
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.holdKind = function (b) {
     const a = b.dataset.act;
     if (a === "not-clear" || a === "answer" || a === "reply" || a === "gowithit" || a === "ledger" || a === "ledger_reply"
@@ -2966,8 +3001,9 @@
   };
 
   // the press, read off its control as it is pressed: what is sent, by which route, and what the lines say
+  // oxlint-disable-next-line complexity -- TD-3737
   AO.answerPress = async function (b) {
-    const d = { ...b.dataset }, a = d.act, line = lineText(b), row = b.closest(".mailrow");
+    const d = { ...b.dataset }, a = d.act, line = lineText(b);
     const label = String((b.querySelector(".alabel") || b).textContent || "").replace(/^✓\s*/, "").trim();
     const compose = async (opts) => AO.compose({ reply: true, item: AO.answerItem(b), row: AO.answerRow(b), ...opts,
       text: AO.takeBack(b) || opts.text || "" });
@@ -3056,6 +3092,7 @@
   };
   // the box a control opens to be typed in, null for one that sends on the press: an item can offer several of one
   // `act` (a form beside **Answer…**, two forms, a road beside **Lift the hold**)
+  // oxlint-disable-next-line complexity -- TD-3738
   const boxOf = (d) => {
     const a = d.act;
     const opens = (a === "reply" && !d.says) || a === "board_reply" || a === "board_notright" || a === "ledger_reply"
@@ -3083,6 +3120,7 @@
       return true;
     }
     const menu = b.closest("details.more"); if (menu) menu.open = false;
+    // oxlint-disable-next-line complexity -- TD-3738
     AO.answerPress(b).then((got) => {
       if (!got) return;
       const at = row && row.isConnected ? row : itemOf(key);
@@ -3140,6 +3178,7 @@
     return b;
   };
   // the item's line, built from the record: what a redraw puts back
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.answerLine = function (rec) {
     const bad = rec.state === "failed";
     const line = node("div", `qpress qhold ${bad ? "qp-stalled" : "qp-idle"}`);
@@ -3169,6 +3208,7 @@
     return line;
   };
   // the item as the record says it is, drawn once: a redraw that took the line draws it again
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.drawAnswer = function (rec) {
     const el = itemOf(rec.key);
     if (!el) return;
@@ -3245,6 +3285,7 @@
   // sent: the page's record written first, so a page that goes now leaves it behind; `leaving` sends by a request
   // the browser finishes without the page. `by` is what sent it (`press`, `timer`, `hidden`, `retry`, `return`),
   // told to the home with every earlier send's, so its log says which arrived and when each began
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.sendAnswer = async function (rec, leaving, by = "press") {
     const el = itemOf(rec.key);
     const had = el && el.contains(document.activeElement);
@@ -3268,6 +3309,7 @@
     if (wasHeld) holdSaid("ao:holdend");
     if (rec.act === "intake" && AO.reviewSent) AO.reviewSent(rec.body.part);
     try {
+      // oxlint-disable-next-line complexity -- TD-3738
       await AO.timePress(rec.control, async (clock) => {
         // no response, or one cut off: the home said nothing, so the answer is not known to have been refused
         const unheard = (e) => { e.unheard = true; throw e; };
@@ -3302,6 +3344,7 @@
     clearTimeout(rec.asks);
     rec.asks = setTimeout(() => AO.answerAsk(rec), 1000);
   };
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.answerLanded = function (rec, res) {
     answerStore.drop(rec.id);
     if (rec.act === "intake") {  // a part of *Entries to review*: its section draws what became of it
@@ -3357,6 +3400,7 @@
 
   // whatever redraws the items: the lines put back, a held answer whose item another road answered dropped
   AO.answersRedraw = function () {
+    // oxlint-disable-next-line complexity -- TD-3738
     Object.values(AO.answers).forEach((rec) => {
       if (rec.key.startsWith("q:")) { AO.drawAnswer(rec); return; }
       const el = itemOf(rec.key);
@@ -3416,6 +3460,7 @@
     });
   };
   // a kept record, read again as it is taken up: **Undo**, a landing or a newer press may have ended it
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.answerTake = function (id) {
     const r = answerStore.read()[id], el = r && itemOf(r.key);
     if (!el || AO.answers[r.key] || (r.held && r.held + AO.LOST_AFTER > Date.now())) return;
@@ -3429,6 +3474,7 @@
   // what became of a send not heard to land. One the home does not know never reached it, so the same id is sent
   // again (§4.4 *A press sent twice is carried out once*); after `AO.LOST_AFTER` of that it is *Not sent*. A hidden
   // page waits for its return, where the phone would cut the request off again
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.answerAsk = async function (rec) {
     clearTimeout(rec.asks);
     const waiting = () => AO.answers[rec.key] === rec && !rec.sending && (rec.state === "asking" || rec.state === "writing");
@@ -3509,6 +3555,7 @@
     else start();
   }
 
+  // oxlint-disable-next-line complexity -- TD-3736
   document.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-act], [data-copy]");
     if (!b) return;
@@ -3583,6 +3630,7 @@
     };
     // the row as the page draws it now: a re-read while the request was out has replaced the captured node
     const fresh = () => (row && row.isConnected ? row : msgOf ? document.querySelector(`.mailrow[data-msg="${CSS.escape(msgOf)}"]`) : null);
+    // oxlint-disable-next-line complexity -- TD-3738
     const pressed = (text) => {
       AO.pressSent(clock, key);
       // a press with no row (§4.5 screen 6 rule 2, TD-1997): the control itself, in the press's frame; a Queue card's
@@ -3686,13 +3734,13 @@
       // design §4.5a **starts** note / **Start now** (§6 *Start time*, TD-152): `now`, or the time
       // asked for when the note itself is pressed on Focus
       if (action === "start") {
-        let at = b.dataset.at || "now";
+        let chosenAt = b.dataset.at || "now";
         if (b.dataset.ask) {
           const when = prompt("Start this session at… (20:00, +2h, an ISO time, or now)", "now");
           if (!when) return;
-          at = when.trim();
+          chosenAt = when.trim();
         }
-        body = { at };
+        body = { at: chosenAt };
       }
       if (action === "stop") {
         // Filled from the record, not from the badge: the badge reads "stops Mon 06:00" once the
@@ -4002,6 +4050,7 @@
           body: JSON.stringify({
             repo: b.dataset.repo, id: b.dataset.ref, op, wait: AO.OP_WAIT,
             ...(b.dataset.card ? { card: b.dataset.card } : {}), ...(b.dataset.item ? { item: b.dataset.item } : {}),
+            ...(b.dataset.tell ? { tell: true } : {}),  // **Tell me more** (§4.9i, TD-4169)
             // the grouped steps' press (TD-3497): a card and an item for each line the box showed
             ...(b.dataset.steps ? { items: AO.qStepsItems(b) } : {}),
           }),
@@ -4306,6 +4355,7 @@
   // heading's count and *not closed* with it
   const qStepsWatched = new WeakSet();
   const qText = (el, words) => { if (el && el.textContent !== words) el.textContent = words; };
+  // oxlint-disable-next-line complexity -- TD-3738
   function qStepsBox(box) {
     const st = AO.qSteps[box.dataset.steps], said = $("[data-steps-said]", box), all = $("[data-steps-all]", box);
     const n = qStepRows(box).length, noun = $("[data-steps-noun]", box), rest = $(".qsteps-rest", box);
@@ -4349,6 +4399,7 @@
   };
   const qStepRow = (msg) => document.querySelector(`.qstep .mailrow[data-msg="${CSS.escape(msg)}"]`);
   // `held`: refused lines the picks hide from a **Try again**, which stay refused; `why` is theirs
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.qStepsRun = async function (repo, lines, closedLine, held = [], why = "") {
     const st = AO.qSteps[repo] = { running: true, done: 0, run: lines.length, total: lines.length + held.length,
       left: [...held], why };
@@ -4535,6 +4586,7 @@
   // A `steer` carries the default it will take and lapses at its bound; an `ask` to the person
   // carries no bound at all and never expires; `system` is a sender and is never replied to
   // (design §4.10, 2026-09-19, TD-069 step 0).
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.mailEntry = function (e, owner) {
     const ask = e.kind === "ask" || e.kind === "steer";
     let st = "";
@@ -4598,7 +4650,9 @@
   // The counts' `rev` this page last drew (§4.4 *The Inbox's counts*, TD-616): a counts read sends it
   // as `since`, and one the server still holds answers `{unchanged: true}` with nothing to redraw.
   let countsRev = null;
-  AO.refreshInboxCount = async function (full) {
+  // `more`: what the Inbox page's own re-read adds, its `have=` and `all=` (TD-4769)
+  // oxlint-disable-next-line complexity -- TD-3738
+  AO.refreshInboxCount = async function (full, more = []) {
     let got;
     try {
       // a visible page says so (§4.10 *Told on Telegram*, *Looking*): a row on a screen is not told
@@ -4606,6 +4660,7 @@
         full ? "" : "counts=1", !full && countsRev !== null ? `since=${countsRev}` : "",
         document.visibilityState === "visible" ? "watching=1" : "",
         full && AO.pressNow() ? `press=${AO.pressNow()}` : "",  // the pressing page's re-read alone waits (TD-3262)
+        ...more,
       ].filter(Boolean);
       const r = await fetch("/api/person/inbox" + (q.length ? `?${q.join("&")}` : ""));
       if (!r.ok) return null;
@@ -4620,6 +4675,7 @@
     el.textContent = n > 0 ? String(n) : ""; el.classList.toggle("hidden", !(n > 0));
   };
   // The top bar's numbers, from a read or from the stream's `counts` (TD-616): one drawing for both.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.drawCounts = function (got) {
     // a count with the host agent down holds no revision: the next read must not be `unchanged`
     countsRev = typeof got.rev === "number" && !got.agent_down ? got.rev : null;
@@ -4661,6 +4717,7 @@
   }
   // On a phone the time is left out where `data-rest` says anything (*main +14*, *held*), and the `title` keeps it (TD-3167).
   let buildTitle = null;
+  // oxlint-disable-next-line complexity -- TD-3737
   function drawBuildChip(c) {
     const el = $("#buildchip");
     if (!el) return;
@@ -5019,6 +5076,7 @@
   // the same rule: the account's spend over the window's amount, worst the one nearest its amount,
   // amber from eight tenths, red at it; *spend unknown* when the adapter could not read; never stale.
   // A window's turns and pace on the hover (TD-151) — `_pace_says` in app.py is the same rule.
+  // oxlint-disable-next-line complexity -- TD-3738
   function paceSays(w, now) {
     let out = "";
     if (Number.isInteger(w.turns)) out += ` · ${w.turns.toLocaleString("en-US")} turn${w.turns === 1 ? "" : "s"}`;
@@ -5033,6 +5091,7 @@
     }
     return out;
   }
+  // oxlint-disable-next-line complexity -- TD-3738
   function meteredChip(profile, u, windows, now) {
     now = typeof now === "number" ? now : Date.now();
     const isNum = (v) => typeof v === "number" && Number.isFinite(v);
@@ -5083,6 +5142,7 @@
     return now - t >= 86400e3 ? `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]} ${hm}` : hm;
   }
   AO.tokShort = tokShort;  // read by tests/test_models.py's edge cases, held to `tokens_short`
+  // oxlint-disable-next-line complexity -- TD-3737
   AO.usageChip = function (profile, u, now) {
     if (!u || typeof u !== "object") return null;
     const spent = (Array.isArray(u.windows) ? u.windows : []).filter((w) => w && typeof w === "object" && w.spent && typeof w.spent === "object" && !Array.isArray(w.spent));
@@ -5183,6 +5243,7 @@
   // one number where the near accounts alone do not fit. A phone: the one number, and where the strip has
   // no room its line goes, then a `+n` that counts no near account, then the build chip's words are cut. No rotation: a
   // display that rotates hides the number at the moment it is looked at (TD-073, decided by Paul 2026-09-19).
+  // oxlint-disable-next-line complexity -- TD-3738
   function fitUsage() {
     const chip = $("#usagechip"); if (!chip) return;
     const more = $("#usagemore"), strip = $("#readings"), spans = [...chip.querySelectorAll("[data-account]")];
@@ -5344,6 +5405,7 @@
     return (had ? rest : [...rest, word]).join(" ");
   };
   // `c` is what a card says of itself: its `data-*` (`kind`, `team`, `pill`, `mine`, `unseen`) and its text.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.orgPasses = function (c, w) {
     if (c.kind === "command" && !w.command) return false;
     if (w.team !== null && (c.team || "").toLowerCase() !== w.team) return false;
@@ -5395,6 +5457,7 @@
     const keep = [], redrawn = [];
     let at = 0;  // where the next element goes among `#groups`' children: headings and lines count too
     const lines = $$("#groups .phead, #groups .rline"), kept = [];
+    // oxlint-disable-next-line complexity -- TD-3737
     wanted.forEach((g) => {
       // a project heading or a repo's line (§4.9 *The Sessions page*, TD-725): swapped whole, in the server's order
       if (g.kind === "heading" || g.kind === "repo") {
@@ -5427,14 +5490,14 @@
         AO.applyHelpMarks(head);  // the header's *i* panel comes back as this browser left it
       } else if (head) head.remove();
       // a live team's summary (TD-176 slice 3): swapped whole, between the header and the grid
-      let sum = $(".tsum", sec);
+      const sum = $(".tsum", sec);
       if (g.summary) {
         const tpl = document.createElement("template"); tpl.innerHTML = g.summary.trim();
         const fresh = tpl.content.firstElementChild;
         showSummary(fresh);  // the person's own faces before it is inserted, so it lands at the height it keeps
         if (sum) {
-          const kept = AO.denyWhys(sum);
-          sum.replaceWith(fresh); AO.restoreDenyWhys(fresh, kept);
+          const whys = AO.denyWhys(sum);
+          sum.replaceWith(fresh); AO.restoreDenyWhys(fresh, whys);
           redrawn.push(fresh);
         }
         else { const h = $(".ghead", sec); if (h) h.after(fresh); else sec.prepend(fresh); }
@@ -5487,6 +5550,7 @@
   // A delta on the Org's stream, applied to the page's `#groups` (§4.5a *team groups*): a card swapped
   // or placed, the groups and the rollup re-sent. `repo` is the Repo page's (TD-740): only its items
   // are kept, and a new card of another repo is never put in.
+  // oxlint-disable-next-line complexity -- TD-3738
   function groupsEvent(ev, repo) {
     const cut = (gs) => (repo ? AO.repoItems(gs, repo) : gs);
     const sync = (gs) => { const got = cut(gs); if (got !== undefined) syncGroups(got, !!repo); };
@@ -5533,6 +5597,7 @@
   // The presses on a team's card — Start, Wind down, Stop now, Forget all, Apply, the fold, a facet's
   // selector — the same on the Org and on the Repo page (TD-740), which draws the cards by the same partials
   function wireGroups(box) {
+    // oxlint-disable-next-line complexity -- TD-3738
     box.addEventListener("click", (e) => {
       const b = e.target.closest("[data-team-act]");
       // a concluded team's Start closes its sessions first, and its confirm names them (TD-099); a
@@ -5608,6 +5673,7 @@
   // the press: the filter box cleared when it hides the target, a folded team opened and the opening stored,
   // the heading scrolled into view below the held bar and marked for 1.2 s, the hash written. False when the
   // page draws nothing of that key, and nothing moves.
+  // oxlint-disable-next-line complexity -- TD-3738
   function rollupLand(key) {
     const find = () => $$("#groups [data-key]").find((el) => el.dataset.key === key);
     let el = find(); if (!el) return false;
@@ -5686,6 +5752,7 @@
   };
   // a press inside the rollup: a menu's button, an item (the menu closed first, then the act with its
   // control's own confirm, or the link), a row anywhere but its buttons, an Agents pill, *n from teams*
+  // oxlint-disable-next-line complexity -- TD-3738
   function rollupPress(e) {
     const btn = e.target.closest("[data-menu]");
     if (btn) { e.preventDefault(); return rollupOpen(btn); }
@@ -5720,6 +5787,7 @@
     if (row && !e.target.closest(".ru-menu, button, .ru-tot a")) { e.preventDefault(); rollupLand(row.dataset.row); }
   }
   function syncTeams() {
+    // oxlint-disable-next-line complexity -- TD-3738
     sections().forEach((sec) => {
       const team = sec.dataset.team, b = $(".ghead .fold", sec), head = $(".ghead", sec);
       const folded = isFolded(sec);
@@ -5893,6 +5961,7 @@
   // the press. Every lane empty opens the Start anyway / Cancel dialog in place of starting — one
   // confirm, a concluded team's closes as its second line; otherwise a concluded team's own confirm
   // carries the lane line, and the start's toast says it. A ledger that cannot be read opens nothing.
+  // oxlint-disable-next-line complexity -- TD-3738
   async function startPress(b) {
     const name = b.dataset.team;
     if (pendingTeams.has(name) || b.dataset.reading) return;  // one press at a time, the read included
@@ -5967,6 +6036,7 @@
     const url = `/api/teams/${encodeURIComponent(name)}/${stop ? "stop" : "start"}`;
     btn.disabled = true;
     // Start, Wind down and Stop now each timed as `team_<its data-team-act>` (§4.5 *Responsiveness*, TD-3191)
+    // oxlint-disable-next-line complexity -- TD-3738
     await AO.timePress(`team_${what}`, async (clock) => {
     try {
       // a Start is sent as an operation (§4.4 *A press is an operation*, TD-4309): it may wait on the code host. A
@@ -6120,10 +6190,18 @@
 
   // the message ids a find names
   AO.findMessages = (find) => AO.findWords(find).filter((w) => AO.entryIds().isMessage(w));
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.inbox = function () {
-    const f = $("#ifilter");
-    if (f) f.addEventListener("keydown", (ev) => {
+    const f = $("#ifilter"), page = $(".inboxpage");
+    // §4.5 *The Inbox's own time* (TD-4769): what the page was sent with — the long lists sent whole, and the rail's
+    // numbers over every row, which stand while a list is cut
+    allSecs = new Set((page.dataset.whole || "").split(",").filter(Boolean));
+    serverRail = page.dataset.rail ? JSON.parse(page.dataset.rail) : null;
+    watchBoxes();
+    if (f) f.addEventListener("keydown", async (ev) => {
       if (ev.key !== "Enter") return;
+      // a message the find names may be in a row not sent: read the rest before looking
+      if (inboxCut() && !(await readInboxRest(LONG))) return;
       rail = { ...rail, find: f.value.trim() };
       // the rows the picks leave, the id word alone asked of each
       const rows = $$(".inboxpage .mailrow").map(railRow);
@@ -6160,12 +6238,21 @@
     };
     save(false);
     f.value = rail.find;
-    f.addEventListener("input", () => { rail.find = f.value.trim(); save(false); inboxFilter(); });
-    window.addEventListener("popstate", () => { rail = AO.railPicks(location.search); f.value = rail.find; store.set("inboxpicks", AO.railQuery(rail)); inboxFilter(); });
+    // A pick or a find needs every row (TD-4769): on a cut page the control reads as pressed and the rows stand until
+    // the rest is read; a read that fails leaves the cut lists and unmakes the pick, the find box's word with it
+    const needRows = async () => {
+      if (!any(rail) || !inboxCut()) return true;
+      const ok = await readInboxRest(LONG);
+      if (!ok) { rail = AO.railPicks(""); f.value = ""; save(false); }
+      inboxFilter();
+      return ok;
+    };
+    f.addEventListener("input", () => { rail = { ...rail, find: f.value.trim() }; save(false); inboxFilter(); needRows(); });
+    window.addEventListener("popstate", () => { rail = AO.railPicks(location.search); f.value = rail.find; store.set("inboxpicks", AO.railQuery(rail)); inboxFilter(); needRows(); });
     const toggle = (group, value) => {
       const on = rail[group].includes(value);
-      rail[group] = on ? rail[group].filter((v) => v !== value) : [...rail[group], value];
-      save(true); inboxFilter();
+      rail = { ...rail, [group]: on ? rail[group].filter((v) => v !== value) : [...rail[group], value] };
+      save(true); inboxFilter(); needRows();
     };
     document.addEventListener("click", (e) => {
       const line = e.target.closest(".rail .railline, .railchips .railline");
@@ -6177,6 +6264,7 @@
     // §4.5 screen 6 *The message page* (TD-136): a mail row's text, and its *whole entry ›* link,
     // open the entry's page — carrying the list's picks for Back, and the list's order as filtered
     // for `j` / `k` there (this tab's own memory, `sessionStorage`)
+    // oxlint-disable-next-line complexity -- TD-3739
     document.addEventListener("click", (e) => {
       const link = e.target.closest(".inboxpage .mailrow a.pagelink");
       const body = !link && e.target.closest(".inboxpage .mailrow[data-page] .body, .inboxpage .mailrow[data-page] > .subj");
@@ -6200,18 +6288,47 @@
       const wide = window.matchMedia ? window.matchMedia("(min-width: 721px)") : null;
       if (wide && wide.addEventListener) wide.addEventListener("change", (m) => { if (m.matches && sheet.open) sheet.close(); });
     }
+    // **+n more** (§4.5a): that section read whole, the focus on the first row it adds
+    $$(".inboxmore").forEach((b) => b.addEventListener("click", async () => {
+      const box = $("#rows-" + b.dataset.sec), had = new Set($$(".mailrow", box).map((r) => r.dataset.msg));
+      if (!(await readInboxRest([b.dataset.sec]))) return;
+      const first = $$(".mailrow", box).find((r) => !had.has(r.dataset.msg) && !r.hidden);
+      if (first) first.focus();
+    }));
     AO.dismissOnScreen($("#dismissall"), "#rows-fyi .mailrow", "nothing in FYI to dismiss", AO.DISMISS_ASK.fyi, refreshInbox);
     AO.dismissOnScreen($("#dismissanswered"), "#rows-answered .mailrow", "no answers on screen to dismiss", AO.DISMISS_ASK.answered, refreshInbox);
     AO.refreshInboxPage = refreshInbox;
     inboxFilter();
-    // back from an entry's page: the list rings the row it came from (`#<id>`)
+    // back from an entry's page: the list rings the row it came from (`#<id>`). A row a `?row=`, a `#<id>` or the
+    // browser's last picks name may not have been sent: read the rest first (TD-4769). `#promote-<repo>` is an
+    // element's own id, and its row is always sent
     const from = location.hash.slice(1);
-    const row = from && $$(".inboxpage .mailrow").find((r) => r.dataset.msg === from && !r.hidden);
-    if (row) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: "center" }); }
-    if (landing) landOn(landing);
-    refreshInbox();
+    const rowFor = (id) => $$(".inboxpage .mailrow").find((r) => r.dataset.msg === id);
+    const land = () => {
+      const row = from && rowFor(from);
+      if (row && !row.hidden) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: "center" }); }
+      if (landing) landOn(landing);
+    };
+    const notSent = (landing && !rowFor(landing)) || (from && !rowFor(from) && !document.getElementById(from));
+    if (inboxCut() && (any(rail) || notSent)) {
+      readInboxRest(LONG).then((ok) => {
+        // unmade in the page's address alone: a read that failed once does not forget the browser's picks
+        if (!ok) { rail = AO.railPicks(""); f.value = ""; history.replaceState(null, "", location.pathname + location.hash); }
+        inboxFilter();
+        if (ok || !notSent) land();
+      });
+    } else land();
+    // the load is the first read (TD-4769): the page asks for nothing as it opens, unless it was drawn of no kept
+    // revision, while its rows were loading or with the host agent down, or the stream says the revision passed it
+    const drawn = page.dataset.inboxRev === undefined ? NaN : Number(page.dataset.inboxRev);
+    if (!Number.isFinite(drawn) || $("[data-rows-loading]") || ($("#agentdown") && !$("#agentdown").classList.contains("hidden"))) {
+      refreshInbox();
+    } else {
+      IN_BOXES.forEach(([, sel]) => { const el = $(sel); if (el) { AO.restoreRowErrs(el, {}); AO.remarkPresses(el); AO.reopenFolds(el); } });
+      settleInbox(true);
+    }
     // the kept rows' Inbox part moved (§4.5 *Two revisions*, TD-3262): read again on `inbox`, never on `rev` alone
-    const onRows = AO.rowsMoved("inbox");
+    const onRows = AO.rowsMoved("inbox", drawn);
     connectEvents((ev) => { if (onRows(ev)) refreshInbox(); }, "light=1");
   };
 
@@ -6386,6 +6503,7 @@
   AO.HOLD_STEADY = 100;
   AO.HOLD_LIMIT = 1000;
   AO.holdStart = (now, focused, height, scale) => ({ since: now, base: focused ? null : now, steadyAt: now, lastH: height, scale });
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.holdStep = (h, c) => {
     if (c.ev === "resize") {
       if (c.scale !== h.scale) { h.scale = c.scale; return { do: "wait" }; }  // a zoom
@@ -6422,6 +6540,7 @@
   // what xterm.js says on `onData` of itself, never a key: a CSI reply whole (a focus report, a cursor, device or
   // window report, DECRQM's `CSI ? Ps ; Pm $ y`), an OSC or a DCS one. xterm.js gives no hook that tells them from
   // typing, so they are read by shape; a bar arrow (`CSI A`) is one too, and leaves the latch standing
+  // oxlint-disable-next-line no-control-regex -- a terminal's replies are escape sequences: ESC and BEL are the match
   AO.TERM_REPLY = /^\x1b(?:\[[?>=]?[\d;$]*[a-zA-Z]|[\]P][\s\S]*(?:\x07|\x1b\\))$/;
   AO.ctrlByte = (c) => (/^[a-z]$/i.test(c) ? String.fromCharCode(c.toUpperCase().charCodeAt(0) - 64) : c === "[" ? "\x1b" : c);
   AO.ctrlLatch = function () {
@@ -6453,7 +6572,7 @@
     const t = timers || { set: (f, ms) => setTimeout(f, ms), clear: (h) => clearTimeout(h) };
     let o = null, dir = null, far = false, timer = null;
     const stop = () => { if (timer != null) t.clear(timer); timer = null; dir = null; };
-    const tick = () => { send(dir); timer = t.set(tick, far ? AO.PAD_FAST : AO.PAD_SLOW); };
+    const repeat = () => { send(dir); timer = t.set(repeat, far ? AO.PAD_FAST : AO.PAD_SLOW); };
     return {
       down(x, y) { stop(); o = { x, y }; },
       move(x, y) {
@@ -6462,8 +6581,8 @@
         if (!s) { stop(); return; }
         const quicker = s.far && !far;
         far = s.far;
-        if (s.dir !== dir) { stop(); dir = s.dir; tick(); }
-        else if (quicker) { t.clear(timer); timer = t.set(tick, AO.PAD_FAST); }  // out past 64 px: the next in 60 ms
+        if (s.dir !== dir) { stop(); dir = s.dir; repeat(); }
+        else if (quicker) { t.clear(timer); timer = t.set(repeat, AO.PAD_FAST); }  // out past 64 px: the next in 60 ms
       },
       up() { o = null; stop(); },
     };
@@ -6566,6 +6685,7 @@
   // sum to `≈$`; *unweighed* tokens beside, as the page draws them (`figure` in spend.py); every kind of
   // token summed, the kinds on the hover. A reading the page never got is *no reading*.
   AO.DROP_KINDS = [["input", "input"], ["output", "output"], ["cache_read", "cache read"], ["cache_write", "cache write"]];
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.dropSum = function (reading, keep) {
     if (!reading || !Array.isArray(reading.seats)) return null;
     const out = { money: {}, unweighed: 0, tokens: {} };
@@ -6586,14 +6706,15 @@
     const cash = (unit, v) => unit + Number(v).toLocaleString("en-US", Math.abs(v) >= 100
       ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const parts = ["≈$", "$"].filter((u) => sum.money[u]).map((u) => cash(u, sum.money[u]));
-    let money = parts.join(" · ");
-    if (sum.unweighed) money = parts.length ? `${money} + ${tokShort(sum.unweighed)} tok unweighed` : `unweighed · ${tokShort(sum.unweighed)} tok`;
+    let usageText = parts.join(" · ");
+    if (sum.unweighed) usageText = parts.length ? `${usageText} + ${tokShort(sum.unweighed)} tok unweighed` : `unweighed · ${tokShort(sum.unweighed)} tok`;
     // nothing spent: a zero in the scope's own unit (a metered profile's `$0.00`), `≈$` where it has no seat
-    if (!money) money = cash("$" in sum.money && !("≈$" in sum.money) ? "$" : "≈$", 0);
+    if (!usageText) usageText = cash("$" in sum.money && !("≈$" in sum.money) ? "$" : "≈$", 0);
     const total = AO.DROP_KINDS.reduce((n, [k]) => n + sum.tokens[k], 0);
     const kinds = AO.DROP_KINDS.map(([k, word]) => `${word} ${sum.tokens[k].toLocaleString("en-US")}`).join(" · ");
-    return { money, tok: `${tokShort(total)} tok`, kinds };
+    return { money: usageText, tok: `${tokShort(total)} tok`, kinds };
   };
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.dropCard = function (held, id, team, now) {
     held = held && typeof held === "object" ? held : {};
     now = typeof now === "number" ? now : Date.now();
@@ -6679,6 +6800,7 @@
   // of token summed with the kinds on hover). `reading` is that reply, or null where the page never got it; `v` the
   // record as drawn; `at` when it was read. Null where the card is not drawn: a live record, or one with no agent.
   AO.END_TOP = 5;
+  // oxlint-disable-next-line complexity -- TD-3737
   AO.endCard = function (reading, v, at, now) {
     if (!v || !AO.ended(v) || v.agent === false) return null;
     now = typeof now === "number" ? now : Date.now();
@@ -6755,9 +6877,9 @@
   // Put `node` at child index `i` of `parent`, and leave it alone when it is there already. Every
   // delta re-orders the Org's sections and cards; appending each one detached it even when it had
   // not moved, and the node the page's scroll anchoring holds on to went with it (TD-224).
-  AO.placeAt = function (parent, node, i) {
+  AO.placeAt = function (parent, child, i) {
     const at = parent.children[i] || null;
-    if (at !== node) parent.insertBefore(node, at);
+    if (at !== child) parent.insertBefore(child, at);
   };
   AO.restoreScrolls = function (root, kept) {
     if (!root || !kept) return;
@@ -6783,6 +6905,7 @@
     // a press still in flight: its row stays out, or stays pending, whatever the swap drew (TD-340)
     // a rule 4 press (TD-1321): drawn again on the fresh row while it is out and for a minute after its answer,
     // until a row draws the result from the board; an expired entry is let go
+    // oxlint-disable-next-line complexity -- TD-3739
     if (root) root.querySelectorAll(".mailrow[data-msg]").forEach((r) => {
       const m = r.dataset.msg, f = AO.inflight[m];
       if (f && f.until && Date.now() > f.until) { delete AO.inflight[m]; return; }
@@ -6847,9 +6970,65 @@
     if (newest) store.set(ANSWERED_SEEN, newest);
   }
 
+  // ---- the Inbox's boxes and its cut lists (§4.5 *The Inbox's own time*, TD-4769) ----
+  const LONG = ["answered", "fyi"];  // sent as their newest ten until **+n more**, a pick or a find asks for the rest
+  // each box a re-read puts back, by its key in the poll's `html`
+  const IN_BOXES = [...IN_SECS.map((k) => [k, "#rows-" + k]), ["horizon", "#boardhorizon"], ["ledger", "#ledgerforyou"],
+    ["rail_teams", "#railteams"], ["rail_repos", "#railrepos"]];
+  let allSecs = new Set();  // the long lists every read now names (`all=`): whole until the page is loaded again
+  let serverRail = null, boxWatch = null, restPending = null;
+  let restAsked = new Set();  // the lists a read of the rest is out for: swapped though the person is in them, having asked
+  const inboxCut = () => $$(".inboxmore").some((b) => !b.hidden);
+
+  // a row taken out of a box, or put back, by a script lets that box's digest go
+  function rowsMovedIn(records) {
+    records.forEach((m) => {
+      const moved = [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1 && (n.matches(".mailrow") || n.querySelector(".mailrow")));
+      const box = moved && m.target.closest("[data-have]");
+      if (box) { delete box.dataset.have; delete box.dataset.src; }
+    });
+  }
+  function watchBoxes() {
+    if (typeof MutationObserver === "undefined") return;
+    boxWatch = new MutationObserver(rowsMovedIn);
+    IN_BOXES.forEach(([, sel]) => { const el = $(sel); if (el) boxWatch.observe(el, { childList: true, subtree: true }); });
+  }
+  const takeMoves = () => { if (boxWatch) rowsMovedIn(boxWatch.takeRecords()); };
+  // a box put from the server's markup: the rows it brings are not a script's move, and its digest is held
+  function putBox(el, key, got, put) {
+    takeMoves();
+    const done = put();
+    if (boxWatch) boxWatch.takeRecords();
+    if (done !== false && got.have) el.dataset.have = got.have[key];
+  }
+  // what this read says the page holds: nothing while a press's keep is live, so a press that never landed is undone
+  function inboxHave() {
+    takeMoves();
+    const live = AO.keepLive() || Object.values(AO.inflight).some((f) => !f.until || Date.now() <= f.until);
+    return live ? "" : IN_BOXES.map(([k, sel]) => { const el = $(sel); return el && el.dataset.have ? `${k}:${el.dataset.have}` : ""; }).filter(Boolean).join(",");
+  }
+  // **+n more**, a pick and a find: these lists read whole. False, said in a toast, where the read did not bring them
+  function readInboxRest(secs) {
+    if (restPending) return restPending.then((ok) => ok && readInboxRest(secs));
+    const want = secs.filter((s) => $("#more-" + s) && !$("#more-" + s).hidden);
+    if (!want.length) return Promise.resolve(true);
+    want.forEach((s) => allSecs.add(s));
+    restAsked = new Set(want);
+    restPending = refreshInbox().then(() => {
+      const ok = want.every((s) => $("#more-" + s).hidden);
+      if (!ok) { want.forEach((s) => allSecs.delete(s)); AO.toast("the rest of the list could not be read — try again"); }
+      restPending = null;
+      restAsked = new Set();
+      return ok;
+    });
+    return restPending;
+  }
+
   let inboxDownWait = null, inboxDownLong = false;  // the grace's retry pending; it has fired (TD-372)
+  // oxlint-disable-next-line complexity -- TD-3737
   async function refreshInbox() {
-    const got = await AO.refreshInboxCount(true);
+    const sent = new Set(allSecs);
+    const got = await AO.refreshInboxCount(true, [`have=${encodeURIComponent(inboxHave())}`, sent.size ? `all=${[...sent].join(",")}` : ""]);
     const down = $("#agentdown");
     if (down) {
       // the banner the page renders at load, turned on and off by the poll: a host agent that goes
@@ -6876,15 +7055,25 @@
     // the board reader's note (TD-069 step 3): a board that could not be read is said, not blank
     const bn = $("#boardnote");
     if (bn) { bn.textContent = got.board_note || ""; bn.classList.toggle("hidden", !got.board_note); bn.toggleAttribute("data-rows-loading", !!got.rows_loading); }
+    if (got.rail) serverRail = got.rail;
+    // oxlint-disable-next-line complexity -- TD-3739
     IN_SECS.forEach((k) => {
-      const el = $("#rows-" + k);
+      // a read sent before a list was asked whole would cut it again
+      if (allSecs.has(k) && !sent.has(k)) return;
+      const el = $("#rows-" + k), more = $("#more-" + k);
+      const drawMore = () => { if (more && got.more) { more.hidden = !got.more[k]; more.textContent = `+${got.more[k]} more`; } };
+      // a box left out of the answer is as this page holds it
+      if (typeof got.html[k] !== "string") { drawMore(); return; }
       // A row that is merely ringed (TD-124) — the focus on the row, not on a control inside it —
       // does not hold the swap back: the ring is put back on the same row, or on the one that took
       // its place when a key's press ended it.
-      const on = document.activeElement, ring = on && on.matches && on.matches(".mailrow") && el && el.contains(on) ? on : null;
-      if (el && AO.maySwapSection(el, ring ? null : on)) {
+      const on = document.activeElement, ringed = on && on.matches && on.matches(".mailrow") && el && el.contains(on) ? on : null;
+      // a list the person asked the rest of is swapped under them: the focus goes back to the row they were on
+      const ring = ringed || (restAsked.has(k) && el && el.contains(on) ? on.closest(".mailrow") : null);
+      if (el && (restAsked.has(k) || AO.maySwapSection(el, ring ? null : on))) {
         const kept = AO.denyWhys(el), errs = AO.rowErrs(el), at = ring ? $$(".mailrow", el).indexOf(ring) : -1;
-        el.innerHTML = got.html[k] || "";
+        putBox(el, k, got, () => { el.innerHTML = got.html[k]; });
+        drawMore();
         AO.restoreDenyWhys(el, kept);
         AO.restoreRowErrs(el, errs); AO.remarkPresses(el);
         AO.reopenFolds(el);
@@ -6900,7 +7089,7 @@
     const hz = $("#boardhorizon");
     if (hz && typeof got.html.horizon === "string" && AO.maySwapSection(hz, document.activeElement)) {
       const errs = AO.rowErrs(hz);
-      hz.innerHTML = got.html.horizon;
+      putBox(hz, "horizon", got, () => { hz.innerHTML = got.html.horizon; });
       AO.restoreRowErrs(hz, errs); AO.remarkPresses(hz);
       AO.reopenFolds(hz);
     }
@@ -6909,9 +7098,11 @@
     // holding nothing back — the ring goes back on the same row, or the one in its place, as a section's
     const lf = $("#ledgerforyou");
     const lon = document.activeElement, lring = lon && lon.matches && lon.matches(".mailrow") && lf && lf.contains(lon) ? lon : null;
-    if (lf && AO.maySwapSection(lf, lring ? null : lon)) {
+    if (lf && typeof got.html.ledger === "string" && AO.maySwapSection(lf, lring ? null : lon)) {
       const errs = AO.rowErrs(lf), at = lring ? $$(".mailrow", lf).indexOf(lring) : -1;
-      if (AO.ledgerSwap(lf, got.html.ledger)) {
+      let swapped = false;
+      putBox(lf, "ledger", got, () => { swapped = AO.ledgerSwap(lf, got.html.ledger); });
+      if (swapped) {
         AO.restoreRowErrs(lf, errs); AO.remarkPresses(lf);
         AO.reopenFolds(lf);
         if (lring) {
@@ -6937,10 +7128,25 @@
     if (da) da.hidden = !$$("#rows-answered .mailrow").length;
     // the rail's *Teams* lines come with the rows: a team appears or goes with its mail
     const rt = $("#railteams");
-    if (rt && typeof got.html.rail_teams === "string" && !rt.contains(document.activeElement)) rt.innerHTML = got.html.rail_teams;
+    if (rt && typeof got.html.rail_teams === "string" && !rt.contains(document.activeElement)) putBox(rt, "rail_teams", got, () => { rt.innerHTML = got.html.rail_teams; });
     // …and its *Repos* lines with the board's rows (TD-741)
     const rr = $("#railrepos");
-    if (rr && typeof got.html.rail_repos === "string" && !rr.contains(document.activeElement)) rr.innerHTML = got.html.rail_repos;
+    if (rr && typeof got.html.rail_repos === "string" && !rr.contains(document.activeElement)) putBox(rr, "rail_repos", got, () => { rr.innerHTML = got.html.rail_repos; });
+    // FYI's archive line (§4.5a *Inbox: FYI, the archive line*, TD-2639): drawn while the home's count of the
+    // entries that left for the archive this week is above 0, on the heading, so it is seen folded
+    const arch = $("#archived-fyi");
+    if (arch && got.archived_week !== null && got.archived_week !== undefined) {
+      const an = got.archived_week || 0;
+      arch.hidden = !an;
+      $("#archived-fyi-n").textContent = String(an);
+    }
+    const sn = got.snoozed_n || 0;
+    $("#snoozedbox").hidden = !sn;
+    $("#snoozedlabel").textContent = `(${sn})`;
+    settleInbox(got.fyi_n !== null && got.fyi_n !== undefined);
+  }
+  // what follows the rows being drawn, by a re-read or by the load itself (TD-4769). `counted`: FYI's number is known
+  function settleInbox(counted) {
     markAnsweredSeen();
     // §4.10 *FYI is counted, quietly*: **FYI opens itself when it holds an entry newer than the newest this
     // browser last saw**, and is otherwise as the person left it — by time, never by its count, which holds still
@@ -6948,7 +7154,7 @@
     // nothing on an entry and nothing at the home changes, so reading still changes no row. A folded, uncounted
     // FYI is how five notes sat unseen for three days, which is the failure this closes.
     const fyi = $("#sec-fyi");
-    if (fyi && got.fyi_n !== null && got.fyi_n !== undefined) {
+    if (fyi && counted) {
       // …and the entries that are why: an FYI entry newer than this browser last saw is marked
       // **new** — a mark and never a control, and the browser's own memory, as the fold is:
       // nothing on the entry and nothing at the home changes, so reading still changes no row.
@@ -6963,18 +7169,7 @@
       if (!!seen && newest > seen) { fyi.open = true; store.set("inboxfyi", true); }
       if (newest) store.set("inboxfyiseenat", newest);
     }
-    // FYI's archive line (§4.5a *Inbox: FYI, the archive line*, TD-2639): drawn while the home's count of the
-    // entries that left for the archive this week is above 0, on the heading, so it is seen folded
-    const arch = $("#archived-fyi");
-    if (arch && got.archived_week !== null && got.archived_week !== undefined) {
-      const an = got.archived_week || 0;
-      arch.hidden = !an;
-      $("#archived-fyi-n").textContent = String(an);
-    }
     showLocalTimes();
-    const sn = got.snoozed_n || 0;
-    $("#snoozedbox").hidden = !sn;
-    $("#snoozedlabel").textContent = `(${sn})`;
     inboxFilter();
   }
   AO.inboxPoll = refreshInbox;  // the poll as itself, for `tests/test_ui_down_grace.py`'s fake clock (TD-383)
@@ -7037,6 +7232,7 @@
   // `director` (the rail's `data-director`, the server's reading) or the URL picks it
   AO.DIRECTOR_PICK = "@director";
   AO.railTeamLabel = (t) => (t === "none" ? "no team" : t === AO.DIRECTOR_PICK ? "Director" : t);
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.railCounts = function (rows, picks, director) {
     const words = AO.findWords(picks.find);
     const teams = [...new Set(rows.flatMap((r) => r.teams).filter((t) => t !== "none" && t !== AO.DIRECTOR_PICK))].sort();
@@ -7134,6 +7330,7 @@
   };
   // a board row carries its repo and its repo's teams (TD-741); every other row its one team; a row carrying the
   // director's open mail is the Director line's too (`@director`, §4.9b *The Director filter*, TD-1935)
+  // oxlint-disable-next-line complexity -- TD-3739
   const railRow = (el) => {
     const board = el.dataset.teams !== undefined;
     let teams = board ? el.dataset.teams.split(" ").filter(Boolean) : [el.dataset.team || "none"];
@@ -7143,21 +7340,39 @@
       refs: (el.dataset.refs || "").split(" ").filter(Boolean) };
   };
 
+  // the rail over `a`'s rows and `b`'s, line by line; a line `a` has none of is `b`'s (TD-4769)
+  AO.railAdd = function (a, b) {
+    const out = { ...a, repo_labels: { ...b.repo_labels, ...a.repo_labels } };
+    ["sections", "teams", "repos", "kinds", "heads"].forEach((g) => {
+      out[g] = { ...a[g] };
+      Object.entries(b[g]).forEach(([k, v]) => { out[g][k] = a[g][k] ? { shown: a[g][k].shown + v.shown, all: a[g][k].all + v.all } : v; });
+    });
+    ["team_order", "repo_order"].forEach((k) => { out[k] = [...a[k], ...b[k].filter((x) => !a[k].includes(x))]; });
+    return out;
+  };
+
+  // oxlint-disable-next-line complexity -- TD-3739
   function inboxFilter() {
     const box = $("#ifilter"); if (!box) return;
-    const words = AO.findWords(rail.find);
+    // while a list is cut no pick has taken: the rows stand, and the rail's numbers are the server's (TD-4769)
+    const cut = inboxCut(), picks = cut ? AO.railPicks("") : rail;
+    const words = AO.findWords(picks.find);
     const num = (c, filtered) => (filtered ? `${c.shown} of ${c.all}` : `${c.all}`);
     // every row on the page, the snoozed list included (its box is not a section: a section pick
     // hides it whole, below), shown or hidden by the same rule
     $$(".inboxpage .mailrow").forEach((el) => {
       const r = railRow(el);
-      el.hidden = !railPasses(r, rail, words, r.section === "snoozed" ? "sec" : "");
+      el.hidden = !railPasses(r, picks, words, r.section === "snoozed" ? "sec" : "");
     });
     // …and the board's rows coming up, the fold's once it is open (TD-220) and the ledger's (TD-565):
     // counted under *Later*, by their kinds and in no number that means *due now*
     const rows = $$([...RAIL_SECS.map((k) => `#rows-${k} .mailrow`), "#rows-coming .mailrow", "details.boardfold[open] #rows-unshown .mailrow", "#ledgerforyou .mailrow"].join(", ")).map(railRow);
     // the Director line is drawn by the server where the org has a director at work or its open mail stands
-    const c = AO.railCounts(rows, rail, !!$('#railteams .railline[data-value="' + AO.DIRECTOR_PICK + '"]'));
+    const director = !!$('#railteams .railline[data-value="' + AO.DIRECTOR_PICK + '"]');
+    // cut: the server counted every row sent or not, and the page adds the *not shown* fold's while it is open
+    const c = cut && serverRail
+      ? AO.railAdd(serverRail, AO.railCounts($$("details.boardfold[open] #rows-unshown .mailrow").map(railRow), picks, false))
+      : AO.railCounts(rows, picks, director);
     // a team line for a picked team the poll no longer carries, so the pick can be undone
     const rt = $("#railteams");
     if (rt) c.team_order.forEach((t) => {
@@ -7179,12 +7394,12 @@
       $(".railn", b).textContent = num(cnt, c.filtered);
       b.classList.toggle("dim", c.filtered && !cnt.shown);
     });
-    $("#railclear").disabled = !c.filtered;  // held in place, so the toggles never move under the pointer (TD-423)
+    $("#railclear").disabled = !(rail.team.length || rail.repo.length || rail.sec.length || rail.kind.length || rail.find);  // held in place, so the toggles never move under the pointer (TD-423)
     // a repo's name in *Later* goes with its last ledger row shown (TD-565)
     AO.ledgerFilter(document);
     // the narrow chip row (TD-137): the number of picks on **Filters ▾**, then the team chips from
     // the same counts, picked first so a pick never scrolls out of sight
-    const pn = rail.team.length + rail.repo.length + rail.sec.length + rail.kind.length + (words.length ? 1 : 0);
+    const pn = rail.team.length + rail.repo.length + rail.sec.length + rail.kind.length + (rail.find ? 1 : 0);
     const pe = $("#picksn"); if (pe) pe.textContent = pn ? `${pn}` : "";
     const ct = $("#chipteams");
     if (ct) {
@@ -7202,7 +7417,7 @@
     // a section not picked is not drawn; one picked and emptied draws its heading and its empty line
     RAIL_SECS.forEach((k) => {
       const sec = $("#sec-" + k); if (!sec) return;
-      sec.classList.toggle("railout", rail.sec.length > 0 && !rail.sec.includes(k));
+      sec.classList.toggle("railout", picks.sec.length > 0 && !picks.sec.includes(k));
       const h = c.heads[k];
       $("#n-" + k).textContent = c.filtered ? num(h, true) : h.all ? `${h.all}` : "";
       // *Later* says it is empty only when a pick emptied it: unfiltered, a fold and a line are not nothing; and
@@ -7210,11 +7425,11 @@
       const empty = $(".note.empty", sec);
       if (empty) empty.hidden = h.shown > 0 || (k === "later" && !c.filtered) || !!$("[data-rows-loading]");
     });
-    const sz = $("#snoozedbox"); if (sz) sz.classList.toggle("railout", rail.sec.length > 0);
+    const sz = $("#snoozedbox"); if (sz) sz.classList.toggle("railout", picks.sec.length > 0);
     // the find's own count, and the folds it opens (§4.5 screen 6 *Find*): a match inside FYI or
     // the snoozed list unfolds it while the box holds words, and folds it back when the box empties
     // — unless the person had it open, whose fold memory is theirs
-    const all = rows.length, shown = rows.filter((r) => railPasses(r, rail, words)).length;
+    const all = rows.length, shown = rows.filter((r) => railPasses(r, picks, words)).length;
     $("#findn").textContent = words.length ? `${shown} of ${all}` : "";
     AO.markFind($(".inboxpage"), words);
     ["sec-fyi", "snoozedbox"].forEach((id) => {
@@ -7342,6 +7557,7 @@
   };
   // a member line's row: role · name · lane, then − size + (*2 (file says 1)*), *· from the next Start* on a
   // stopped team whose size is above its count, the sessions holding it, and Remove (disabled on a repo's team)
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.membersRow = function (e, v) {
     const who = (h) => h ? `${esc(h.name)} · ${esc(h.state)}` : "";
     const held = (e.sessions || []).map(who).join(", ");
@@ -7361,6 +7577,7 @@
     const err = $("#memberserr");
     const say = (m) => { err.textContent = m || ""; err.classList.toggle("hidden", !m); };
     let v;
+    // oxlint-disable-next-line complexity -- TD-3739
     async function load() {
       const r = await fetch(`/api/teams/${encodeURIComponent(team)}/members`);
       v = await r.json();
@@ -7396,6 +7613,7 @@
     $("#memberslist").onkeydown = (ev) => {
       if (ev.key === "Enter" && ev.target.closest && ev.target.closest("[data-mupto]")) { ev.preventDefault(); ev.target.blur(); }
     };
+    // oxlint-disable-next-line complexity -- TD-3739
     $("#memberslist").onchange = async (ev) => {
       const f = ev.target.closest && ev.target.closest("[data-mupto]"); if (!f || f.disabled) return;
       const line = f.dataset.mupto, n = Number(f.value);
@@ -7411,6 +7629,7 @@
       });
       return load();
     };
+    // oxlint-disable-next-line complexity -- TD-3739
     $("#memberslist").onclick = async (ev) => {
       const z = ev.target.closest("[data-msize]");
       if (z) {
@@ -7487,7 +7706,7 @@
     const err = $("#entryerr");
     const say = (m) => { err.textContent = m || ""; err.hidden = !m; };
     const put = (sel, text) => { const el = $(sel); if (el && el.textContent !== text) el.textContent = text; };
-    let places = [], personal = false, plan = null, asked = 0, named = false, busy = false, goBusy = false;
+    let places = [], personal = false, asked = 0, named = false, busy = false, goBusy = false;
     let attach = null;
     // the draft goes with the words only while they still name a file in it: one removed from the box is not handed on
     const draft = () => {
@@ -7510,6 +7729,7 @@
     // `heard`, an Add that did land is taken as landed now; without it, that is left for the next press or opening.
     // Answers `{state}`: "" where the box may be sent, else why not: "added" (with `got` and `emptied`), "running",
     // "unknown" (with `why`) or "dropped" (its files left the box).
+    // oxlint-disable-next-line complexity -- TD-3739
     async function ask(heard) {
       const was = keptOp(), d = kept(ENTRY_DRAFT);
       if (!was && !d) return { state: "" };
@@ -7525,7 +7745,7 @@
       if (got.state === "added") {
         if (!heard || (keptOp() || {}).op !== was.op) return { state: "" };  // or the press's own answer settled it
         keep(ENTRY_OP, "");
-        const emptied = landed(was.words, was.draft); state();
+        const emptied = arrived(was.words, was.draft); state();
         return { state: "added", got, emptied };
       }
       // a draft nothing claimed goes after a day; one a lost answer's press claimed takes no second press
@@ -7576,12 +7796,13 @@
       fold.hidden = !repo;
       // open from the start where the repo has no techlead (§4.9f *Talk it through instead*)
       if (repo) fold.open = !!p && !p.techlead;
-      plan = null; go.disabled = true; put("#entryline", "");
+      go.disabled = true; put("#entryline", "");
       teamSel.innerHTML = ""; teamSel.dataset.teams = "";
       state();
       if (repo) readPlan();
     }
     // no read of the plan blanks a line (TD-1190): each is written from the answer, and only where its text changed
+    // oxlint-disable-next-line complexity -- TD-3739
     async function readPlan() {
       const mine = ++asked, repo = to.value;
       if (!repo || repo === "personal") return;
@@ -7593,7 +7814,7 @@
       } catch (e) { if (mine === asked) { say(`the page could not ask: ${e.message}`); go.disabled = true; } return; }
       if (mine !== asked) return;
       if (!r.ok) { say(v.detail || "the repo could not be read"); go.disabled = true; return; }
-      say(""); plan = v; go.disabled = goBusy || !!v.name_why;
+      say(""); go.disabled = goBusy || !!v.name_why;
       nameBox.placeholder = v.default || "";
       if (!named) nameBox.value = v.default || "";
       const ts = (v.teams || []).map((t) => t.team), set = [...ts].sort().join(" ");
@@ -7630,13 +7851,14 @@
     const keptOp = () => { try { return JSON.parse(kept(ENTRY_OP) || "null"); } catch (e) { return null; } };
     // `sent` landed, with draft `d`: the box is emptied only if it still holds what was sent. Words typed since stay,
     // without the sent files, which are the note's now. Answers whether it emptied the box.
-    const landed = (sent, d) => {
+    const arrived = (sent, d) => {
       gone("");
       if (words.value !== sent) { dropDraft(filesIn(sent, d)); return false; }
       keep(ENTRY_WORDS, ""); keep(ENTRY_DRAFT, ""); words.value = "";
       if (attach) attach.forget();
       return true;
     };
+    // oxlint-disable-next-line complexity -- TD-3739
     add.addEventListener("click", () => AO.timePress("intake_add", async (clock) => {
       if (busy) return;
       busy = true; state(); say("");
@@ -7659,10 +7881,11 @@
       } catch (e) { busy = false; state(); say(e.message); return ask(false); }
       if ((keptOp() || {}).op === op) keep(ENTRY_OP, "");
       busy = false;
-      const emptied = landed(body.words, body.draft); state();
+      const emptied = arrived(body.words, body.draft); state();
       if (emptied) dlg.close();
       AO.toast(AO.entryAdded(got), true);
     }));
+    // oxlint-disable-next-line complexity -- TD-3739
     go.addEventListener("click", () => AO.timePress("entry_session", async (clock) => {
       if (goBusy) return;
       goBusy = true; go.disabled = true; say("");
@@ -7683,7 +7906,7 @@
         catch (e) { return back(e.message); }
         if (!got.id) return back(AO.START_LOST);
       }
-      goBusy = false; landed(sent, sentDraft);
+      goBusy = false; arrived(sent, sentDraft);
       try { localStorage.setItem(AO.draftKey(got.id), got.text); } catch (_) { /* no storage: Focus opens with an empty composer */ }
       // …and Focus opens it, filled and focused, once: a draft the person folded stays on the bar (TD-500)
       try { sessionStorage.setItem("ao.draft.open", got.id); } catch (_) { /* no storage: it waits on the bar */ }
@@ -7691,11 +7914,11 @@
       location.href = `/focus/${encodeURIComponent(got.id)}`;
     }));
     if ($("#entryattach")) {
-      const button = $("#entryattach");
+      const attachBtn = $("#entryattach");
       attach = AO.wireEntryAttach(
-        { dlg, button, input: $("#entryattachfile"), cancel: $("#entryattachcancel"), text: words, note: $("#entryattachnote") },
-        (held) => {
-          const up = AO.draftUpload(held, Number(button.dataset.piece));
+        { dlg, button: attachBtn, input: $("#entryattachfile"), cancel: $("#entryattachcancel"), text: words, note: $("#entryattachnote") },
+        (isHeld) => {
+          const up = AO.draftUpload(isHeld, Number(attachBtn.dataset.piece));
           return async (f, ctl) => { const path = await up(f, ctl); setTimeout(() => { save(); state(); }, 0); return path; };
         },
       );
@@ -7845,6 +8068,7 @@
   // whole-order card just after it, so a press never leaves the span between the repo's own cards. The
   // card lands as the flush puts it: just after `prev`, else just before `next`, past other repos' cards.
   // `{prev, next, order}` or null for a move that leaves the card where it is. Pure, for a test.
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.rankMoveScoped = function (order, own, id, how) {
     const i = own.indexOf(id); if (i < 0 || order.indexOf(id) < 0) return null;
     const rest = own.filter((x) => x !== id), whole = order.filter((x) => x !== id);
@@ -7938,6 +8162,7 @@
   // `latest` is the latest reading's key order (null: none read): where the passed card has left it, the nearest of
   // the scope's drawn cards still there stands for it, the one above it for a `prev` and below it for a `next`; with
   // none, `refused`. `{prev | next, scope, order, latest}`, `order` the drawn copy's key order with the card moved.
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.qMove = function (rank, latest, cards, id, way, repo) {
     let anchor = way.before || way.after;
     const mine = (cards.get(id) || {}).repos || [];
@@ -8161,9 +8386,9 @@
       if (lo > 0) prev[i] = tails[lo - 1];
       tails[lo] = i;
     });
-    const keep = new Set();
-    for (let i = tails.length ? tails[tails.length - 1] : -1; i >= 0; i = prev[i]) keep.add(i);
-    return keep;
+    const asked = new Set();
+    for (let i = tails.length ? tails[tails.length - 1] : -1; i >= 0; i = prev[i]) asked.add(i);
+    return asked;
   };
   // The difference between the drawn copy and the latest reading (§4.5 screen 12 *Places wait*, the bar): each card
   // counted once, in the first part it fits — *asks* (Decide or Do items not drawn in the block the reading holds them
@@ -8207,8 +8432,9 @@
     // the places kept are read among the cards that keep their group: a card changing group is counted for that alone
     const both = drawn.order.filter((id) => reading.cards.has(rid(id)) && reading.cards.get(rid(id)).group === drawn.cards.get(id).group);
     const at = new Map(reading.order.map((id, i) => [id, i]));
-    const kept = AO.qLis(both.map((id) => at.get(rid(id))));
-    const stayed = new Set(both.filter((id, i) => kept.has(i)));
+    const lis = AO.qLis(both.map((id) => at.get(rid(id))));
+    const stayed = new Set(both.filter((id, i) => lis.has(i)));
+    // oxlint-disable-next-line complexity -- TD-3737
     drawn.cards.forEach((d, did) => {
       const id = rid(did), r = reading.cards.get(id), into = m.joined.has(did) ? reading.cards.get(m.joined.get(did)) : null;
       const left = !r || (r.group === "completed" && d.group !== "completed");
@@ -8236,6 +8462,7 @@
       const newTop = id !== did ? "r:" + id : d.newTop ? "r:" + d.newTop : "";
       let gone = 0, shape = !left && r.group === d.group && !newTop;
       const rDone = (r && r.done) || new Set(), dDone = d.done || new Set();
+      // oxlint-disable-next-line complexity -- TD-3739
       Object.entries(d.units).forEach(([b, ks]) => ks.forEach((k) => {
         // a row whose entry was archived since it was drawn is *done* where it stands, not *gone* (its move into
         // the ✓ n done fold waits); a card that left draws its items and rows *gone*
@@ -8287,6 +8514,7 @@
   // `word` *done* marks a row whose entry was archived (§4.5 screen 12 *Values are patched in place*): drawn as
   // *gone* is, and withdrawn the same way
   // `href` draws the word's last part as a link (a card's page's *gone — now on <card> ›*, TD-1762), `word` its text
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.qGone = function (u, on, word, href) {
     word = word || "gone — refresh";
     u.classList.toggle("qgone", on);
@@ -8360,8 +8588,8 @@
   // its own press, drawn at once: the button hidden, *promoting `<sha7>` · started <t>* in its place
   AO.qPromoteDraw = function (el, f) {
     if (!el || !f) return;
-    const act = el.querySelector(".qpact");
-    if (act) act.hidden = true;
+    const actions = el.querySelector(".qpact");
+    if (actions) actions.hidden = true;
     let w = el.querySelector(".qppress");
     if (!w) { w = document.createElement("span"); w.className = "qsub qppress"; el.appendChild(w); }
     w.textContent = `promoting ${f.sha.slice(0, 7)} · started `;
@@ -8404,6 +8632,7 @@
   // a card's header whose top entry was archived while the card keeps it as its top: *done*, its controls hidden,
   // **Its own page** (a link) staying
   // (`word` *gone* on a card's page whose id left, TD-1762)
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.qHeadDone = function (head, on, word) {
     word = word || "done";
     head.classList.toggle("qheaddone", on);
@@ -8417,6 +8646,7 @@
   // card, `r` the reading's card it is. Its id and members, its header's `data-qid` and anchor, its place in the
   // drawn `data-upnext`, its folds' keys (the page's and the stored `qfold`), and the Start / Open session buttons'
   // `data-card`; the words and pills shown — and those buttons' `data-ref` / `data-repo` — are values, and wait
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.qRetop = function (el, r, root) {
     const from = el.dataset.card, to = r.dataset.card;
     if (!from || from === to) return;
@@ -8458,6 +8688,7 @@
   // a drawn card's status and director flag patched from its stub (§4.5 screen 12 *Up next*: *Only what is shown*,
   // TD-3246): its `data-status` and status class, and the status word as the header draws it — *Needs you* where it
   // has no Decide or Do item, *steer* or *stalled*, or Up next's and Waiting's other words
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.qStatusPatch = function (el, status, director, stalled) {
     status = status || "";
     const was = el.dataset.status || "";
@@ -8504,21 +8735,21 @@
   // sent and the reading's order with it, `refused()` of a refusal — the Repo page's board passes none; `mates()`
   // the Up next cards and stubs as `AO.qArrow` reads them, whose moves then stay among their repo's cards (TD-3504)
   AO.qcards = function (box, still) {
-    const foldKey = "qfold";
+    const foldSetting = "qfold";
     function applyFolds() {
-      const folded = new Set(store.get(foldKey, []));
+      const folded = new Set(store.get(foldSetting, []));
       $$(".qcard.hasrows", box).forEach((c) => {
         const f = folded.has(c.dataset.card); c.classList.toggle("folded", f);
         const h = $(".qhead", c); if (h) h.setAttribute("aria-expanded", f ? "false" : "true");
       });
     }
-    function toggleFold(card) {
-      const folded = new Set(store.get(foldKey, []));
+    function toggleCard(card) {
+      const folded = new Set(store.get(foldSetting, []));
       if (folded.has(card.dataset.card)) folded.delete(card.dataset.card); else folded.add(card.dataset.card);
-      store.set(foldKey, [...folded]); applyFolds();
+      store.set(foldSetting, [...folded]); applyFolds();
     }
     // the cards' box: the Queue's one `#qcards`, or on the Repo page's board the column the card is in (TD-903)
-    const boxOf = (card) => (card && card.closest(".qcards")) || $("#qcards", box);
+    const groupOf = (card) => (card && card.closest(".qcards")) || $("#qcards", box);
     const upnext = (q) => qList(q, "upnext"), uprank = (q) => qList(q, "uprank");
     // each box's Up next cards, after its In progress ones, in the order drawn: every column of the board, so a card
     // drawn in two columns moves in both (TD-903). `rank` is the key order; on the Queue the drawn order is its turns,
@@ -8584,11 +8815,12 @@
       if (to) to.focus({ preventScroll: true });
     }
     // `how` "top" / "up" / "down" (an arrow, `pressed` its button) or `{before}` / `{after}` (a drop)
+    // oxlint-disable-next-line complexity -- TD-3739
     async function moveCard(card, how, pressed) {
       AO.qLayRest();  // before the first place is read (TD-4495); nothing on the Repo page
       // on a Repo page the neighbours are the repo's own (`data-scope`, TD-901) in the card's column (TD-903):
       // the Up next cards that column draws
-      const q = boxOf(card), scope = (q && q.dataset.scope) || "", before = uprank(q), drawnBefore = upnext(q);
+      const q = groupOf(card), scope = (q && q.dataset.scope) || "", before = uprank(q), drawnBefore = upnext(q);
       const drawn = new Set($$(".qcard[data-up]", q).map((c) => c.dataset.card));
       const own = scope ? before.filter((x) => drawn.has(x)) : null;
       const latest = !scope && still && still.latest();
@@ -8619,6 +8851,7 @@
       }
       // the move is drawn in the press's frame and its answer is the refusal's put-back, or none: timed to the frame
       // after the answer either way (§4.5 *Responsiveness*, TD-3191)
+      // oxlint-disable-next-line complexity -- TD-3739
       await AO.timePress("rank_move", async (clock) => {
       const was = new Map(upCards().map((c) => [c.dataset.card, c.getBoundingClientRect().top]));
       settle();
@@ -8664,8 +8897,8 @@
       const nums = AO.qNumbers(rank, cards), repo = AO.qMovingRepo(rank, cards, id, nums);
       const n = (x) => ((nums.get(x) || []).find(([r]) => r === repo) || [])[1];
       const inTurn = (x) => Math.min(...(nums.get(x) || []).map(([, v]) => v)) === n(x);
-      const mates = new Set(repo === null ? [] : AO.qMates(rank, cards, id, repo));
-      const others = down.filter((x) => x !== id && mates.has(x) && (cards.get(x) || {}).el && cards.get(x).shown && inTurn(x));
+      const teamMates = new Set(repo === null ? [] : AO.qMates(rank, cards, id, repo));
+      const others = down.filter((x) => x !== id && teamMates.has(x) && (cards.get(x) || {}).el && cards.get(x).shown && inTurn(x));
       const mine = down.indexOf(id), at = others.filter((x) => down.indexOf(x) < mine).length;
       return { cards, id, repo, others, at, k: repo === null ? 0 : n(id), ns: others.map(n) };
     }
@@ -8683,6 +8916,7 @@
       // after the drag image is taken
       if (mates && dragged.dataset.up !== undefined) { const d = dragged; setTimeout(() => { if (dragged === d) fade(d); }, 0); }
     });
+    // oxlint-disable-next-line complexity -- TD-3739
     const dropOf = (e) => {
       if (!dragged || !e.target.closest) return null;
       if (mates) {  // between the two mates drawn in turn nearest the pointer, wherever in the lists it is
@@ -8724,11 +8958,11 @@
       if (mv) return moveCard(mv.closest(".qcard"), mv.dataset.move, mv);
       // a card's header folds it; a link, a button, the grip or an Inbox item in it keeps its own press
       const head = e.target.closest(".qcard.hasrows > .qhead");
-      if (head && !e.target.closest("a, button, .qgrip, .qmail, .qsec, details.qdots")) toggleFold(head.closest(".qcard"));
+      if (head && !e.target.closest("a, button, .qgrip, .qmail, .qsec, details.qdots")) toggleCard(head.closest(".qcard"));
     });
     box.addEventListener("keydown", (e) => {  // a card's header is a button: Enter or Space folds it
       const head = (e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".qcard.hasrows > .qhead");
-      if (head) { e.preventDefault(); toggleFold(e.target.closest(".qcard")); }
+      if (head) { e.preventDefault(); toggleCard(e.target.closest(".qcard")); }
     });
     applyFolds();
     // a draw, a patch, a pick or a move changes which arrows have a mate: elements arriving and leaving, the picks'
@@ -8743,7 +8977,7 @@
         .observe(lists(), { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "data-upnext", "data-uprank", "data-past"] });
       queueMicrotask(mark);  // once the page's own setup is done: `mates()` reads what it declares after this
     }
-    return { applyFolds, toggleFold };
+    return { applyFolds, toggleFold: toggleCard };
   };
 
   // ---- One read for a burst of moves (§4.5 *Responsiveness* rule 4 *One read answers a burst of moves*, TD-3364) ----
@@ -8855,6 +9089,7 @@
   // (`asks` those in Decide or Do), each counted once there; `moved` the open group it moved to; `done` the card
   // completing or its top entry among the completed ids; `changed` the *gone* or *done* units, a row arriving, an
   // order change inside a block; `gone` and `doneUnits` the drawn units to mark
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.cardDiff = function (drawn, reading, id, found, topDone, own, ownLive) {
     own = own || (() => false); ownLive = ownLive || own;  // as `AO.qDiff`'s two
     const d = drawn.cards.get(id) || [...drawn.cards.values()][0], r = found ? reading.cards.get(id) : null;
@@ -8924,6 +9159,7 @@
   // Opens the fold holding the first match in `place` (else the page's first), scrolls to it and highlights the typed
   // words through `CSS.highlights`, which changes nothing in the page; a browser without it opens and scrolls alone.
   // `showRest(panel, on)` shows a synopsis past its first section.
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.findMark = function (root, find, place, showRest) {
     const re = findPattern(find);
     if (!re) return;
@@ -8969,12 +9205,13 @@
     CSS.highlights.set("cardfind", new Highlight(...ranges));
   };
 
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.cardPage = function () {
     const page = $("#cardpage"); if (!page) return;
     const id = page.dataset.card, top = page.dataset.top || "";
     const lists = $("#cardlists", page), bar = $("#qbar", page), barWords = bar && $(".qbarw", bar), refreshBtn = bar && $("#qrefresh", bar);
     const parse = (html) => { const t = document.createElement("template"); t.innerHTML = html; const d = document.createElement("div"); d.appendChild(t.content); return d; };
-    let reading = null, readingHtml = "", readAt = 0, left = false, opened = false;
+    let reading = null, readingHtml = "", readAt = 0, opened = false;
     // the reading's validator (§4.5 *Responsiveness* rule 4, TD-3481): set where `reading` is set and nowhere else;
     // `owes` while a press's keep has been live at a send and no body to a read sent with none live is taken yet
     let tag = "", owes = false;
@@ -9041,6 +9278,7 @@
       el.replaceWith(n); AO.restoreDenyWhys(n, whys);
     }
     const groupOf = (x) => (x.closest(".qgroup") || { dataset: {} }).dataset.group;
+    // oxlint-disable-next-line complexity -- TD-3737
     function patch() {
       if (!reading) return;
       const found = $("#cardfound", reading), c = drawnCard();
@@ -9053,7 +9291,6 @@
       const rid = rc ? rc.dataset.card : id;
       const diff = AO.cardDiff(AO.qModel(lists), AO.qModel(reading), c ? c.dataset.card : rid, isFound && !!rc && (!c || rc.dataset.card === c.dataset.card),
         found && found.dataset.topdone, AO.qOwn, AO.qOwnLive);
-      left = diff.left && !!c;
       // a unit another card draws now: *gone — now on <card> ›*, a link to that card's page
       let now = {};
       try { now = JSON.parse((found && found.dataset.now) || "{}"); } catch (err) { now = {}; }
@@ -9170,12 +9407,12 @@
       barWords.textContent = why || `— last read ${readAt ? AO.qAge(Date.now() - readAt) : "never"}`;
     }
     // Refresh, and a back-forward return: the reading drawn whole; where the id left, the Queue's find
-    function drawWhole(back) {
+    function drawWhole(toBack) {
       if (!reading) return;
       // where the reading holds no card with the id, Refresh opens the Queue's find; a back-forward return marks
       // the drawn card *gone* instead, never blanking it
       const f = $("#cardfound", reading), gone = !(f && f.dataset.found) && !!(drawnCard() || $(".qdline", lists));
-      if (gone) { if (back) { patch(); return; } location.href = top ? `/queue#${encodeURIComponent(top)}` : "/queue"; return; }
+      if (gone) { if (toBack) { patch(); return; } location.href = top ? `/queue#${encodeURIComponent(top)}` : "/queue"; return; }
       const menus = AO.openMenus(lists), errs = AO.rowErrs(lists), whys = AO.denyWhys(lists);
       lists.innerHTML = readingHtml;
       reading = parse(readingHtml);  // its links judged again by the card now drawn
@@ -9201,6 +9438,7 @@
       if (at) at.scrollIntoView({ block: "center" });
       if (it) it.scrollIntoView({ block: "center" });
     }
+    // oxlint-disable-next-line complexity -- TD-3737
     async function read(ask) {
       try {
         const q = AO.withPress(new URLSearchParams(location.search)); q.set("part", "1");
@@ -9258,6 +9496,7 @@
       if (!document.hidden) gate.ask({ returned: true }); else { pointerOn = null; gate.hidden(); release(); }
     });
     // a mail item's sentence opens its message page, Back to this page; j / k step this card's items
+    // oxlint-disable-next-line complexity -- TD-3740
     page.addEventListener("click", (e) => {
       const link = e.target.closest(".mailrow a.pagelink");
       const body = !link && e.target.closest(".mailrow[data-page] .body, .mailrow[data-page] > .subj");
@@ -9279,12 +9518,11 @@
     gate.ask({ whole: !!nav && nav.type === "back_forward" });
     setInterval(() => { if (!streamsUp) gate.poll(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     // the kept rows moved (§4.4 *The rows a page draws*, TD-3192): read again once, after the build, never on an
-    // event alone — a `queue` event is a build first, and its `rows` follows
-    let rowsRev = null;
+    // event alone — a `queue` event is a build first, and its `rows` follows. Joined from the `rev` the page was
+    // drawn at (`data-rev`, TD-4704), so a build kept before the stream's first event is read, not missed
+    const onRows = AO.rowsMoved("rev", lists.dataset.rev === undefined ? NaN : Number(lists.dataset.rev));
     connectEvents((ev) => {
-      if (ev.event !== "rows") return;
-      if (rowsRev !== null && ev.rev !== rowsRev) gate.moved();
-      rowsRev = ev.rev;
+      if (onRows(ev)) gate.moved();
     }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     let rev = null;
     document.addEventListener("ao:counts", (e) => {
@@ -9395,6 +9633,7 @@
   AO.Q_SUMMARY_GROUPS = [["in_progress", "in progress", "--working"], ["waiting", "waiting", "--waiting"], ["up_next", "up next", "--ended"]];
   // the summary's words and the switch's hover, the twin of `ui.queue.summary_words` (TD-1311): `bar` the
   // segments `{n, word, needs}`, `summary` `{cards, needs, of}`; words, never markup, and no DOM
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.qSummaryWords = (bar, summary, filtered) => {
     const need = (n) => `${n} ${n === 1 ? "needs" : "need"} you`;
     const titles = bar.map((s) => `${s.n} ${s.word}` + (s.needs ? `, ${need(s.needs)}` : ""));
@@ -9463,6 +9702,7 @@
   // name no team holds is a repo — a repo chip's pick (TD-1287)
   // the Director chip (`@director`, §4.9b *The Director filter*, TD-1935) adds to the team chips: an item passes it
   // while it carries the director's open mail (`item.director`, a card's `data-director`)
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.qPass = (item, picks, teams) => {
     const repos = AO.qPickedRepos(picks, teams);
     const byDirector = picks.team.includes("@director");
@@ -9495,6 +9735,7 @@
     // a brief changed from how it is drawn: its typing is what the redraw keeps
     const changed = (g) => $$("input, textarea", g).some((x) => x.value !== x.defaultValue)
       || $$("select", g).some((x) => [...x.options].some((o) => o.selected !== o.defaultSelected));
+    // oxlint-disable-next-line complexity -- TD-3740
     const drawn = async (f, since) => {
       const s = AO.liveOf(said); if (s) s.hidden = true;
       const fold = f.closest("details[data-brief]"), name = fold && fold.open ? fold.dataset.brief : null;
@@ -9591,6 +9832,7 @@
   // an element of a region another save's swap took away, found again on the page as it stands (by its id, else its
   // place under the region): a press's answer that lands after that swap is said there, never in the detached copy.
   // Null where the page no longer draws it
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.liveOf = (el) => {
     if (!el || el.isConnected) return el || null;
     if (el.id) return document.getElementById(el.id);
@@ -9626,6 +9868,7 @@
     drawNewest = run;
     return run;
   };
+  // oxlint-disable-next-line complexity -- TD-3740
   const drawSwap = (id, fresh, pending) => {
     const old = document.getElementById(id);
     if (!fresh || !old) return null;
@@ -9640,15 +9883,15 @@
     };
     const oldKeys = drawKeys(old, DRAW_FIELDS);
     // a form outside the save whose rows were added or taken away is the person's: kept whole, its presses as bound
-    const keep = $$("form", old).filter((f) => outside(f) && drawShapes.has(f) && drawShapes.get(f) !== drawShape(f));
-    const kept = (el) => keep.some((f) => f.contains(el));
+    const outsideForms = $$("form", old).filter((f) => outside(f) && drawShapes.has(f) && drawShapes.get(f) !== drawShape(f));
+    const isKept = (el) => outsideForms.some((f) => f.contains(el));
     const fresher = drawByKey(fresh);
     const active = old.contains(document.activeElement) ? document.activeElement : null;
     const focus = active ? { el: active, key: oldKeys.get(active), from: active.selectionStart, to: active.selectionEnd } : null;
     // what the person holds, read off the page as it stands now, not when the read went out
-    const typed = $$("input, select, textarea", old).filter((x) => !kept(x) && ((!inDone(x) && drawChanged(x)) || typedAfter(x)))
+    const typed = $$("input, select, textarea", old).filter((x) => !isKept(x) && ((!inDone(x) && drawChanged(x)) || typedAfter(x)))
       .map((x) => ({ el: x, key: oldKeys.get(x), tag: x.tagName, checked: x.checked, value: x.value, picked: x.tagName === "SELECT" ? [...x.options].filter((o) => o.selected).map((o) => o.value) : null }));
-    const open = $$("form, details", old).filter((x) => outside(x) && !kept(x)).map((x) => ({ key: oldKeys.get(x), shown: x.tagName === "DETAILS" ? x.open : !x.hidden }));
+    const open = $$("form, details", old).filter((x) => outside(x) && !isKept(x)).map((x) => ({ key: oldKeys.get(x), shown: x.tagName === "DETAILS" ? x.open : !x.hidden }));
     const y = window.scrollY;
     const neu = document.importNode(fresh, true);
     // the old region goes without a word: leaving its focused field, or taking it out, would fire its `change`, and a
@@ -9660,7 +9903,7 @@
     AO.drawInits.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
     // after the inits, so the kept form keeps the presses it was bound with and none twice
     const live0 = drawByKey(neu);
-    keep.forEach((f) => { const n = live0.get(oldKeys.get(f)); if (n) n.replaceWith(f); });
+    outsideForms.forEach((f) => { const n = live0.get(oldKeys.get(f)); if (n) n.replaceWith(f); });
     $$("form", neu).forEach((f) => { if (!drawShapes.has(f)) drawShapes.set(f, drawShape(f)); });
     const live = drawByKey(neu);
     open.forEach((o) => { const x = live.get(o.key); if (!x || !fresher.has(o.key)) return; if (x.tagName === "DETAILS") x.open = o.shown; else if (o.shown) x.hidden = false; });
@@ -9803,7 +10046,8 @@
     // each its `ao login` / `ao account` verb, sending back the version the page read; a write draws the page afresh,
     // a shell goes to its Focus, and a refusal is the host agent's words, in place. A prompt left empty clears.
     // `data-tool-act`, never `data-act`: the page-wide handler sends every `[data-act]` press as a session's action
-    const act = async (b) => {
+    // oxlint-disable-next-line complexity -- TD-3737
+    const pressAct = async (b) => {
       const row = b.closest("[data-login], [data-account]"); if (!row) return;
       const what = b.dataset.toolAct, v = row.dataset.version || null, login = row.dataset.login;
       let path, body;
@@ -9847,7 +10091,7 @@
     };
     $$(".toollogin [data-tool-act], .toolacct [data-tool-act]", page).forEach((b) => b.addEventListener("click", () => {
       const d = b.closest("details.more"); if (d) d.open = false;
-      act(b);
+      pressAct(b);
     }));
     // a send whose reply opens a tools shell goes to its Focus; any other draws the page afresh
     const sent = async (path, body, b) => {
@@ -9867,7 +10111,7 @@
     // an account's keep-back field (§4.2b *The gauge*, TD-1975): `ao gate`'s forms written to the home's settings.yml
     // through the Settings card's own write, on Enter or on leaving the field; Remove clears a reserve on a window
     // the reading no longer reports
-    const keep = async (box, label, value, b, typed) => {
+    const keepPick = async (box, label, value, b, typed) => {
       if (b) b.disabled = true;
       const since = performance.now();
       try {
@@ -9877,11 +10121,11 @@
     };
     $$(".toolgauges", page).forEach((box) => {
       $$("input.toolkeep", box).forEach((x) => {
-        const go = () => { if (x.value.trim() !== (x.dataset.was || "")) { x.dataset.was = x.value.trim(); keep(box, x.name, x.value.trim(), null, x); } };
+        const go = () => { if (x.value.trim() !== (x.dataset.was || "")) { x.dataset.was = x.value.trim(); keepPick(box, x.name, x.value.trim(), null, x); } };
         x.addEventListener("change", go);
         x.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
       });
-      $$(".toolkeepgone", box).forEach((b) => b.addEventListener("click", () => keep(box, b.dataset.label, "", b)));
+      $$(".toolkeepgone", box).forEach((b) => b.addEventListener("click", () => keepPick(box, b.dataset.label, "", b)));
     });
     // *Kept reserves*' Clear (§4.2b, TD-3214): the same write keep back sends, every label of the account emptied
     $$(".toolkeptrow .toolkeptclear", page).forEach((b) => b.addEventListener("click", async () => {
@@ -9981,6 +10225,7 @@
     return (res.state === "sent" || res.state === "filed") && place ? `${said} ${place}` : said;
   };
   // what a held press sends, read off its control and its card as it is pressed; null where there is nothing to send
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.reviewPress = (b, label) => {
     const d = b.dataset, body = { part: d.part, act: d.rv }, card = b.closest(".qcard");
     let words = label;
@@ -10029,10 +10274,11 @@
     }
     const unsay = (part) => { delete whys[part]; paintWhys(); };
     // the new reading put in, what the person holds and what is done kept in its place
+    // oxlint-disable-next-line complexity -- TD-3740
     function merge(html, clear, nth) {
       const holder = document.createElement("div");
       holder.innerHTML = html;
-      const active = document.activeElement, old = $("#qreviewsec", root), kept = [];
+      const active = document.activeElement, old = $("#qreviewsec", root), standing = [];
       let stale = false;
       let next = $("#qreviewsec", holder);
       Object.entries(whys).forEach(([part, w]) => {
@@ -10045,6 +10291,7 @@
       if (old) {
         $$(".qrvgroup", old).forEach((g) => {
           let after = "";
+          // oxlint-disable-next-line complexity -- TD-3740
           [...g.querySelector(".qrvcards").children].forEach((n) => {
             const key = keyOfNode(n);
             const there = next && next.querySelector(`[data-card="${CSS.escape(key)}"]`);
@@ -10055,21 +10302,21 @@
               // a read that began before the part was done may still hold its card: the line stands over it
               const older = !!there && nth <= Number(n.dataset.reads);
               if (older) stale = true;
-              if (!there || older) kept.push({ n, key, group: g.dataset.rvgroup, after });
-            } else if (holds(n)) kept.push({ n, key, group: g.dataset.rvgroup, after });
+              if (!there || older) standing.push({ n, key, group: g.dataset.rvgroup, after });
+            } else if (holds(n)) standing.push({ n, key, group: g.dataset.rvgroup, after });
             after = key;
           });
         });
       }
       const fold = old && $("#qrvearlier", old), open = fold ? fold.open : false;
       const asking = old && $(".qrvall[data-asking]", old);
-      if (!next && kept.length) {  // nothing waits any more: the section stays for the lines it still holds
+      if (!next && standing.length) {  // nothing waits any more: the section stays for the lines it still holds
         next = old.cloneNode(true);
         $$(".qrvcards", next).forEach((x) => { x.textContent = ""; });
         $$(".qrvcount, .qrvsorting, .qrvall, .qrvearlier", next).forEach((x) => x.remove());
         holder.appendChild(next);
       }
-      kept.forEach(({ n, key, group, after }) => {
+      standing.forEach(({ n, key, group, after }) => {
         const box = next.querySelector(`[data-rvgroup="${group}"] .qrvcards`);
         const there = next.querySelector(`[data-card="${CSS.escape(key)}"]`);
         if (there) { there.replaceWith(n); return; }
@@ -10084,11 +10331,12 @@
         if (f && open) f.open = true;
       }
       // a card kept as it was is not what this reading says: the next read draws it whatever its digest
-      if (stale || kept.some((k) => !k.n.dataset.done)) tag = "";
+      if (stale || standing.some((k) => !k.n.dataset.done)) tag = "";
       root.replaceChildren(...holder.childNodes);
       paintWhys();
       if (active && active !== document.activeElement && root.contains(active)) active.focus({ preventScroll: true });
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     async function read(how = {}) {
       if (reading) { again = { clear: !!(how.clear || (again && again.clear)) }; return; }
       reading = true;
@@ -10157,7 +10405,7 @@
         location.href = `/new?${new URLSearchParams({ intake_part: part, draft: got.draft || "" })}`;
         return;
       }
-      let s = await send(clock, "/api/entry/session", { repo: got.place, type: card.dataset.type, priority, words: got.words,
+      const s = await send(clock, "/api/entry/session", { repo: got.place, type: card.dataset.type, priority, words: got.words,
         draft: got.draft || "", name: "", intake_part: part }, `intake:${part}`);
       if (!s.id) { AO.toast(AO.START_LOST); return; }
       try { localStorage.setItem(AO.draftKey(s.id), s.text || got.words); } catch (e) { /* Focus opens empty */ }
@@ -10178,6 +10426,7 @@
         else if (r.why) whys[r.part] = { why: r.why.charAt(0).toUpperCase() + r.why.slice(1), after: reads };
       });
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     root.addEventListener("click", (e) => {
       const b = e.target.closest && e.target.closest("button[data-rv]");
       if (!b || b.disabled || b.dataset.act) return;  // a held answer is *After an answer*'s
@@ -10211,11 +10460,15 @@
         all.removeAttribute("data-asking");
         tag = "";
         press(b, "intake_approve", async (clock) => { await approveAll(clock, parts); all.textContent = ""; });
-      } else if (rv === "sort_again" || rv === "bring_back") {
+      } else if (rv === "setup-personal") location.href = "/settings#sec-you";
+      else if (rv === "sort_again" || rv === "bring_back" || rv === "try_again") {
         const part = b.dataset.part;
         tag = "";
         press(b, rv, async (clock) => {
-          await send(clock, "/api/intake/act", { part, act: rv }, `intake:${part}`);
+          const res = await send(clock, "/api/intake/act", { part, act: rv }, `intake:${part}`);
+          // a **Try again** that filed it leaves its line, as **Approve** does; anything else is a card again
+          const said = rv === "try_again" && AO.reviewSaid(res);
+          if (said) { done(part, said); return; }
           const line = root.querySelector(`[data-done="${CSS.escape(`intake:${part}`)}"]`);
           if (line) line.remove();
         });
@@ -10353,6 +10606,7 @@
     if (soon()) holdingTop(unmark);
   };
 
+  // oxlint-disable-next-line complexity -- TD-3737
   AO.queue = function () {
     const box = $("#queuepage"); if (!box) return;
     const lists = $("#queuelists", box);
@@ -10440,6 +10694,7 @@
       });
     };
     const drawMatches = () => {
+      // oxlint-disable-next-line complexity -- TD-3740
       $$(".qgroup .qcard.tkt, .qgroup .qcard.qstep", lists).forEach((el) => {
         let line = $(".qmatch", el);
         const step = el.classList.contains("qstep");
@@ -10528,7 +10783,6 @@
     // a stubbed page draws each cut group's first cards and holds a stub for each of the rest (`#qcards`' `data-past`,
     // `#qwaiting`'s `data-wpast`); every count counts them, and the rest — every group's — is read once, by
     // `part=1&open=up_next`, on either line or on what needs it
-    const upq = () => $("#qcards", lists);
     const stubbed = () => AO.qStubbed(lists);
     const pastOf = () => AO.qPast(lists) || [];
     // the stubs written back, each group's on its own element (`group` marks which)
@@ -10537,7 +10791,6 @@
       const mine = arr.filter((x) => (x.group || "up_next") === g);
       if (q.dataset[attr] !== undefined || mine.length) q.dataset[attr] = JSON.stringify(mine);
     });
-    const upOrder = () => AO.qOrderOf(lists, "up_next");
     // a group's whole order rewritten: `data-upnext` or `data-waiting`
     const setOrder = (g, order) => {
       const [, sel, , attr] = AO.Q_STUBS.find((x) => x[0] === g) || [];
@@ -10697,15 +10950,15 @@
     // in the browser (TD-829), so it is shown at once and the remembered picks stand
     // On a stubbed Up next the drop is a pick: it reads the rest first, then drops the picks and calls `land` (true
     // returned: the caller lands nothing itself); a failed read still drops them (TD-3246)
-    function hidden(el, keep, land) {
+    function hidden(el, isKeep, land) {
       if (!el.closest(".qoff")) return false;
       // the find alone may hide a card its page's words are about to show: the chips and the switch pass it, so the
       // landing waits for the answer, keeping the find where it names the card (TD-3760)
-      if (land && findOut() && findAlone(el)) { afterFind = () => { if (!hidden(el.isConnected ? el : document.body, keep, land)) land(); }; return true; }
+      if (land && findOut() && findAlone(el)) { afterFind = () => { if (!hidden(el.isConnected ? el : document.body, isKeep, land)) land(); }; return true; }
       const drop = () => {
         picks = AO.qPicks(""); if (findbox) findbox.value = "";
         findFailed = false;  // the words are gone, and the failed read's line with them
-        history.replaceState(restMark(history.state), "", `/queue${keep}${location.hash}`);
+        history.replaceState(restMark(history.state), "", `/queue${isKeep}${location.hash}`);
         apply();
       };
       if (stubbed() && land) { readRest().then(() => { drop(); land(); }); return true; }
@@ -10720,13 +10973,14 @@
       if (c.classList.contains("qdline")) return AO.qPass({ kind: "line", repos: [c.dataset.repo || ""], find: "" }, none, teams);
       return AO.qPass(card(c), none, teams);
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     function reveal(el, ring) {
       const g = el.closest(".qgroup"); if (g && g.classList.contains("qgfolded")) toggleGroup(g, true);
       const fold = el.closest("details.qfold"); if (fold && !fold.open) fold.open = true;  // an archived row's ✓ n done
       const more = el.closest("details.qsteps-rest"); if (more && !more.open) more.open = true;  // a line under *n more*
       const rd = el.closest("details.qread"); if (rd && !rd.open) rd.open = true;  // a Read item's fold
-      const card = el.closest(".qcard");
-      if (card && card.classList.contains("folded")) qc.toggleFold(card);
+      const owner = el.closest(".qcard");
+      if (owner && owner.classList.contains("folded")) qc.toggleFold(owner);
       AO.qLayRest();  // a landing on a card or a row, a find's too (TD-4495)
       el.scrollIntoView({ block: "center" });
       if (ring) { $$(".qring", box).forEach((x) => x.classList.remove("qring")); el.classList.add("qring"); }
@@ -10764,6 +11018,7 @@
       return out.filter(Boolean);
     };
     // the address as typed (`raw`) and the entry it names (`id`), which is what is looked for
+    // oxlint-disable-next-line complexity -- TD-3740
     async function findHash(id, raw) {
       if (notes.has(raw)) { hashMiss(notes.get(raw).cloneNode(true)); return; }
       if (asked.has(raw)) return;
@@ -10786,6 +11041,7 @@
         hashMiss(n); reveal(n, true);
       } catch (err) { asked.delete(raw); }
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     function showHash() {
       const raw = AO.hashId(location.hash);
       let id = raw;
@@ -10827,6 +11083,7 @@
       }
       findHash(id, raw);
     }
+    // oxlint-disable-next-line complexity -- TD-3737
     box.addEventListener("click", (e) => {
       // a board line's *holds* link (§4.5 screen 12 *Three verbs*, TD-1380): its row's anchor, unless a pick hides
       // that card (`qoff`) — then the Repo page on the id, the link's `data-repo-href`; TD-829's drop of the
@@ -10909,9 +11166,9 @@
       if (picks.find !== q || !answered()) return;
       if ($(".qgroup .qcard:not(.qoff), .qdline:not(.qoff):not([hidden])", lists)) return;
       // held by a card the picks hide: the answer names every card that holds it, whatever is picked
-      const held = Object.keys(answered().cards).length > 0 || !!$(`[data-msg="${CSS.escape(id)}"]`, lists);
+      const isHeld = Object.keys(answered().cards).length > 0 || !!$(`[data-msg="${CSS.escape(id)}"]`, lists);
       const back = `/queue${location.search}`;
-      location.href = AO.entryUrl(id, back) + (held ? "" : "&held=0");
+      location.href = AO.entryUrl(id, back) + (isHeld ? "" : "&held=0");
     }
     let typing = null;
     const typed = () => ({ ...picks, find: String(findbox.value || "").split(/\s+/).filter(Boolean).join(" ") });
@@ -10971,6 +11228,7 @@
     const cardId = (t) => { const c = t && t.closest && t.closest("#queuelists .qcard[data-card]"); return c ? c.dataset.card : ""; };
     const renamed = new Map();  // a re-topped card's old id → its new one, for a press answered after the re-top
     let freed = "";  // the card a refused press was on: its hold ends for the patch that follows the refusal
+    // oxlint-disable-next-line complexity -- TD-3740
     function holds(el) {
       const id = el.dataset.card, a = document.activeElement;
       if (id && id === freed) return false;
@@ -11051,20 +11309,20 @@
     // a part of a card by its selector, a `.qcard >` one the card's own child
     const partOf = (c, sel) => (sel.startsWith(".qcard > ") ? $(":scope > " + sel.slice(9), c) : $(sel, c));
     // Up next's numbers are the drawn order's, in a header card's gutter and in a ticket's block
-    const placesOf = (card) => $$(".qhead > .qplace, .qblock .qplace", card);
-    const keepPlaces = (texts, card) => {
-      const b = placesOf(card);
+    const placesOf = (cardEl) => $$(".qhead > .qplace, .qblock .qplace", cardEl);
+    const keepPlaces = (texts, cardEl) => {
+      const b = placesOf(cardEl);
       if (texts.length === b.length) b.forEach((x, i) => { x.textContent = texts[i]; });
     };
     const ofCard = (id, k) => k === `card:${id}` || k.startsWith(`unit:${id}:`) || k.startsWith(`part:${id}:`);
     // a card written in place is no reading's copy: every record under it goes, and the next patch swaps what it draws
-    function dropCard(id) { const applied = records(); [...applied.keys()].filter((k) => ofCard(id, k)).forEach((k) => applied.delete(k)); }
+    function dropCard(id) { const recs = records(); [...recs.keys()].filter((k) => ofCard(id, k)).forEach((k) => recs.delete(k)); }
     function unitRecords(id) {
-      const applied = records(), whole = applied.get("card:" + id);
+      const recs = records(), whole = recs.get("card:" + id);
       if (whole === undefined) return;
-      applied.delete("card:" + id);
+      recs.delete("card:" + id);
       const c = parse(whole).firstElementChild;
-      const put = (k, x) => { if (!applied.has(k)) applied.set(k, x.outerHTML); };
+      const put = (k, x) => { if (!recs.has(k)) recs.set(k, x.outerHTML); };
       unitsOf(c).filter((u) => !u.querySelector(Q_UNITS)).forEach((u) => put(`unit:${id}:${AO.qBlockOf(u)}:${AO.qUnitKey(u)}`, u));
       HEAD_PARTS.forEach((sel) => { const x = partOf(c, sel); if (x) put(`part:${id}:${sel}`, x); });
     }
@@ -11080,9 +11338,9 @@
     }
     const record = ([k, el]) => { if (!applied.has(k)) applied.set(k, AO.compared(el)); };  // the first of a key stands
     // the records of a whole draw; the `kept` cards (by id) keep their own
-    function seed(from, kept) {
-      const applied = records(), ids = kept || [];
-      [...applied.keys()].filter((k) => !ids.some((id) => ofCard(id, k))).forEach((k) => applied.delete(k));
+    function seed(from, keptIds) {
+      const recs = records(), ids = keptIds || [];
+      [...recs.keys()].filter((k) => !ids.some((id) => ofCard(id, k))).forEach((k) => recs.delete(k));
       drawnBy(from, ids).forEach(record);
     }
     // the served reading parsed and recorded as far as `until` (a `performance.now`), all of it where none is given;
@@ -11107,18 +11365,18 @@
     const hold = (fresh) => { finishServed(); lastRead = fresh; };
     // whether the reading's copy of a card the person holds differs from what it was drawn from
     function changed(el, r) {
-      const id = el.dataset.card, applied = records();
-      if (applied.has("card:" + id)) return applied.get("card:" + id) !== AO.compared(r);
+      const id = el.dataset.card, recs = records();
+      if (recs.has("card:" + id)) return recs.get("card:" + id) !== AO.compared(r);
       return unitsOf(el).filter((u) => !u.querySelector(Q_UNITS)).some((u) => {
         const b = AO.qBlockOf(u), k = AO.qUnitKey(u), ru = unitIn(r, b, k);
-        return !!ru && !ru.querySelector(Q_UNITS) && applied.get(`unit:${id}:${b}:${k}`) !== AO.compared(ru);
-      }) || HEAD_PARTS.some((sel) => { const b = partOf(r, sel); return !!b && !!partOf(el, sel) && applied.get(`part:${id}:${sel}`) !== AO.compared(b); });
+        return !!ru && !ru.querySelector(Q_UNITS) && recs.get(`unit:${id}:${b}:${k}`) !== AO.compared(ru);
+      }) || HEAD_PARTS.some((sel) => { const b = partOf(r, sel); return !!b && !!partOf(el, sel) && recs.get(`part:${id}:${sel}`) !== AO.compared(b); });
     }
     // a reason typed in a permission's *why?* survives it (TD-1808)
     function swapIn(el, from, key) {  // `el` drawn from `from`'s copy, where that differs from the one it was drawn from
-      const form = AO.compared(from), applied = records();
-      if (applied.get(key) === form) return el;
-      applied.set(key, form);
+      const form = AO.compared(from), recs = records();
+      if (recs.get(key) === form) return el;
+      recs.set(key, form);
       const whys = AO.denyWhys(el), n = from.cloneNode(true);
       el.replaceWith(n); AO.restoreDenyWhys(n, whys);
       return n;
@@ -11197,8 +11455,9 @@
       const { rm, diff, pd } = count(own);
       const errs = AO.rowErrs(lists), byId = new Map();
       $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!byId.has(c.dataset.card)) byId.set(c.dataset.card, c); });
-      const read = AO.qPast(lists), past = read && read.map((x) => ({ ...x }));  // this patch writes into its own
+      const readPast = AO.qPast(lists), past = readPast && readPast.map((x) => ({ ...x }));  // this patch writes into its own
       // a re-top's keys first, even on a held card: the card is the reading's from here on
+      // oxlint-disable-next-line complexity -- TD-3740
       diff.retop.forEach(([from, to]) => {
         const el = $(`.qgroup .qcard[data-card="${CSS.escape(from)}"]`, lists);
         // a drawn stub's id, open members and place in its group's order are rewritten at once, its place kept
@@ -11228,6 +11487,7 @@
         setPast(past);
       }
       const drew = new Map();  // each card this patch draws, swapped *whole* or patched by its *units*
+      // oxlint-disable-next-line complexity -- TD-3740
       $$(".qgroup .qcard[data-card]", lists).forEach((el) => {
         const r = byId.get(el.dataset.card);
         // a drawn card the reading holds only as a stub: its status and director flag from the stub (TD-3246)
@@ -11276,12 +11536,12 @@
     // as values by key: each keeps its window's `hidden`, the picks' `qoff` and its opened body. A line arriving or
     // ageing out is that group's own place, drawn by Refresh and never counted
     function patchLines() {
-      const reading = heldReading(), applied = records(), got = new Map();
+      const reading = heldReading(), recs = records(), got = new Map();
       $$(LINES, reading).forEach((r) => { const k = lineKey(r); if (!got.has(k)) got.set(k, r); });
       $$(LINES, lists).forEach((el) => {
         const k = lineKey(el), r = got.get(k);
         if (!r) return;
-        if (!quiet(el)) { if (applied.get(k) !== AO.compared(r)) passed = true; return; }
+        if (!quiet(el)) { if (recs.get(k) !== AO.compared(r)) passed = true; return; }
         const open = !!el.querySelector(".qdbody:not([hidden])"), hid = el.hidden, off = el.classList.contains("qoff");
         const n = swapIn(el, r, k);
         if (n === el) return;
@@ -11294,7 +11554,7 @@
     // press is kept only while the reading offers its commit (`AO.qPromoteSettle`), so a later green commit is patched
     // in as the line's value, and a kept refusal is drawn again on the line put in
     function patchPromote(pd, own) {
-      const reading = heldReading(), applied = records(), got = new Map();
+      const reading = heldReading(), recs = records(), got = new Map();
       $$(".qpromote[data-qid]", reading).forEach((r) => { if (!got.has(r.dataset.qid)) got.set(r.dataset.qid, r); });
       $$(".qpromote[data-qid]", lists).forEach((el) => {
         const k = el.dataset.qid, r = got.get(k);
@@ -11303,8 +11563,8 @@
         AO.qPromoteGone(el, pd.gone.includes(k));
         if (!r) return;
         // held: its words and its commit wait
-        if (!quiet(el) || el.matches(":hover")) { if (applied.get("promote:" + k) !== AO.compared(r)) passed = true; return; }
-        if (el.querySelector(".qppress")) applied.delete("promote:" + k);  // a press's drawing is never the reading's
+        if (!quiet(el) || el.matches(":hover")) { if (recs.get("promote:" + k) !== AO.compared(r)) passed = true; return; }
+        if (el.querySelector(".qppress")) recs.delete("promote:" + k);  // a press's drawing is never the reading's
         const n = swapIn(el, r, "promote:" + k);
         if (n !== el) { AO.qPromoteGone(n, pd.gone.includes(k)); AO.qPromoteRestore(n); }
       });
@@ -11348,6 +11608,7 @@
     lists.addEventListener("click", (e) => { if (Date.now() < sliding) { e.preventDefault(); e.stopPropagation(); } }, true);
     const drawnCards = () => $$(".qgroup .qcard[data-card]", lists);
     const firstById = (cs) => { const m = new Map(); cs.forEach((c) => { if (!m.has(c.dataset.card)) m.set(c.dataset.card, c); }); return m; };
+    // oxlint-disable-next-line complexity -- TD-3737
     function drawWhole(opts) {
       if (!heldReading()) return;
       opts = opts || {};
@@ -11363,19 +11624,19 @@
       const focusIn = !!(document.activeElement && lists.contains(document.activeElement));
       // a hidden page's draw keeps the node of a card with a menu or a box open, and nothing else held; a words box in
       // a card keeps its node in any draw
-      const kept = before.filter((c) => c.querySelector(AO.qBoxed) || (opts.keepOpen
+      const stayed = before.filter((c) => c.querySelector(AO.qBoxed) || (opts.keepOpen
         && (c.querySelector("details.more[open], details.qdots[open]") || (c.dataset.card === boxOn && !!document.querySelector("dialog[open]")))))
         .map((c) => {
           let p = c.previousElementSibling; while (p && !p.matches(".qcard[data-card]")) p = p.previousElementSibling;
           const g = c.closest(".qgroup");
           return { node: c, prev: p ? p.dataset.card : "", group: g ? g.dataset.group : "" };
         });
-      passed = kept.length > 0;  // a kept node is not the reading's copy
+      passed = stayed.length > 0;  // a kept node is not the reading's copy
       drawing = true;
       // the answer stands until this draw's own replaces it (TD-3760); a hidden page's draw leaves its ask owed
       // (TD-4157: a tab left behind would else keep the find's index in use)
       if (picks.find) { findOwed = document.hidden; if (!findOwed) setTimeout(askFind, 0); }
-      kept.forEach((k) => k.node.remove());
+      stayed.forEach((k) => k.node.remove());
       const opened = $$(".qdline .qdbody:not([hidden])", lists).map((el) => el.closest(".qdline").dataset.key);
       const menus = AO.openMenus(lists);
       const errs = AO.rowErrs(lists), whys = AO.denyWhys(lists), on = document.activeElement;
@@ -11383,14 +11644,15 @@
       lists.innerHTML = readingHtml;
       hold(parse(readingHtml));
       const reading = heldReading();
-      seed(reading, kept.map((k) => k.node.dataset.card));
+      seed(reading, stayed.map((k) => k.node.dataset.card));
       const tops = new Map();  // per group, the last kept card put at its top: several keep their order
-      kept.forEach((k) => {
+      // oxlint-disable-next-line complexity -- TD-3740
+      stayed.forEach((k) => {
         const there = $(`.qgroup .qcard[data-card="${CSS.escape(k.node.dataset.card)}"]`, lists);
         if (there) { there.replaceWith(k.node); return; }
         // a kept card the reading holds only as a stub keeps its node at its group's foot, its stub dropped, so it is
         // counted once and the rest never draws it again (TD-3246, TD-3330)
-        const past = AO.qPast(lists), was = past && past.find((x) => x.id === k.node.dataset.card), into = was && boxIn(lists, was.group);
+        const past = AO.qPast(lists), prior = past && past.find((x) => x.id === k.node.dataset.card), into = prior && boxIn(lists, prior.group);
         if (into) {
           into.appendChild(k.node); setPast(past.filter((x) => x.id !== k.node.dataset.card));
           return;
@@ -11404,7 +11666,7 @@
         if (!prev && q) tops.set(q, k.node);
       });
       // a card's press still out (TD-1461), before the item's own keep takes a left row out; a kept node keeps its own
-      const nodes = new Set(kept.map((k) => k.node));
+      const nodes = new Set(stayed.map((k) => k.node));
       AO.qcardReapply(lists, reading, new Map(drawnCards().filter((c) => !nodes.has(c)).map((c) => [c, "whole"])));
       AO.restoreRowErrs(lists, errs); AO.remarkPresses(lists);
       AO.restoreDenyWhys(lists, whys);  // a reason typed in *why?*, and its focus (TD-1808)
@@ -11429,8 +11691,8 @@
       else if (at) { /* nothing after it is drawn: the scroll stays */ }
       else if (atTop) window.scrollTo(0, 0);
       else {
-        const keep = anchorIds.map((id) => $(`.qcard[data-card="${CSS.escape(id)}"]`, lists)).find(Boolean);
-        if (keep) window.scrollBy(0, keep.getBoundingClientRect().top - was.get(keep.dataset.card));
+        const anchor = anchorIds.map((id) => $(`.qcard[data-card="${CSS.escape(id)}"]`, lists)).find(Boolean);
+        if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - was.get(anchor.dataset.card));
       }
       if (focusCard && !back) {
         const same = $(`.qcard[data-card="${CSS.escape(focusCard)}"] > .qhead`, lists);
@@ -11472,9 +11734,9 @@
       const opened = $$(".qdline .qdbody:not([hidden])", a).map((el) => el.closest(".qdline").dataset.key);
       const al = $(".qdone", a), bl = $(".qdone", b);
       if (al && bl) {
-        const applied = records();
-        $$(LINES, al).forEach((el) => applied.delete(lineKey(el)));
-        $$(LINES, bl).forEach((el) => { if (!applied.has(lineKey(el))) applied.set(lineKey(el), AO.compared(el)); });
+        const recs = records();
+        $$(LINES, al).forEach((el) => recs.delete(lineKey(el)));
+        $$(LINES, bl).forEach((el) => { if (!recs.has(lineKey(el))) recs.set(lineKey(el), AO.compared(el)); });
         al.replaceWith(bl.cloneNode(true));
       }
       a.dataset.loaded = b.dataset.loaded;
@@ -11501,6 +11763,7 @@
     // a re-read's `If-None-Match`: none where its answer may hold what the held reading does not — a read wider than it
     // (a wider window, Up next's rest, a find's), or one made while the drawn page may differ from the reading by what
     // only a patch puts right (a press's keep or drawing, something passed over)
+    // oxlint-disable-next-line complexity -- TD-3740
     function validator(q, win) {
       const reading = tag && heldReading();
       const ok = reading && !owes && !passed && !$(".qcard[data-pressdrawn]", lists)
@@ -11509,6 +11772,7 @@
         && (q.get("find") || "") === readFind;
       return ok ? { "If-None-Match": tag } : {};
     }
+    // oxlint-disable-next-line complexity -- TD-3737
     async function read(ask) {
       const sent = Date.now();
       // the lines of the window held, or of the picked one where it is wider (TD-882)
@@ -11558,6 +11822,7 @@
     // not a middle click) the card and its place on the screen are written to the tab's `sessionStorage`; a
     // back-forward return reads it, clears it, re-reads and draws whole anchored on that card. A plain load ignores
     // and clears it; a back-forward return with none (from a Focus, a holder, a message page) draws whole, keeping scroll
+    // oxlint-disable-next-line complexity -- TD-3740
     lists.addEventListener("click", (e) => {
       const a = e.target.closest && e.target.closest("a[data-cardhref]");
       if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -11568,6 +11833,7 @@
       AO.qSess.set(CARD_FROM, { card: c.dataset.card, group: g ? g.dataset.group : "", top: c.getBoundingClientRect().top,
         after: cs.slice(cs.indexOf(c) + 1, cs.indexOf(c) + 41).map((x) => x.dataset.card) });
     });
+    // oxlint-disable-next-line complexity -- TD-3740
     window.addEventListener("pageshow", (e) => {
       if (!e.persisted && bootRest) return;  // a Back load with `qrest`: read at boot, below (TD-3246)
       const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
@@ -11577,8 +11843,8 @@
       const at = o && o.card ? o : null;
       // a stored place only the find hides waits for the answer (TD-3760); a restored page holds its last one
       if (!e.persisted && findOut()) {
-        const held = at && lists.querySelector(`.qgroup .qcard[data-card="${CSS.escape(at.card)}"]`);
-        if (held && held.classList.contains("qoff") && findAlone(held)) { afterFind = () => gate.ask({ whole: true, anchor: at, returned: true }); return; }
+        const heldCard = at && lists.querySelector(`.qgroup .qcard[data-card="${CSS.escape(at.card)}"]`);
+        if (heldCard && heldCard.classList.contains("qoff") && findAlone(heldCard)) { afterFind = () => gate.ask({ whole: true, anchor: at, returned: true }); return; }
       }
       // a stored ‹ Queue place a stub names: Up next's rest first, then that reading drawn whole on the place (TD-3246);
       // the read the return's `visibilitychange` asked becomes a patch, so whichever lands first it is the one whole draw
@@ -11630,12 +11896,13 @@
       $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!nodes.has(c.dataset.card)) nodes.set(c.dataset.card, c); });
       // each cut group's stubs at their places in its own order, Waiting's by `data-waiting` (TD-3330)
       AO.Q_STUBS.forEach(([g, sel, attr]) => {
-        const sec = $(sel, lists), q = boxIn(lists, g);
-        if (q) {
+        const sec = $(sel, lists), inGroup = boxIn(lists, g);
+        if (inGroup) {
           const byStub = new Map(stubs.filter((st) => st.group === g).map((st) => [st.id, st]));
           const order = [...AO.qOrderOf(lists, g)], drawn = new Map();
-          [...q.children].forEach((c) => { if (c.dataset && c.dataset.card && !drawn.has(c.dataset.card)) drawn.set(c.dataset.card, c); });
+          [...inGroup.children].forEach((c) => { if (c.dataset && c.dataset.card && !drawn.has(c.dataset.card)) drawn.set(c.dataset.card, c); });
           let prev = null;
+          // oxlint-disable-next-line complexity -- TD-3740
           order.forEach((id, i) => {
             if (drawn.has(id)) { prev = drawn.get(id); return; }
             const st = byStub.get(id); if (!st) return;
@@ -11643,7 +11910,7 @@
             if (src && rid !== id) { order[i] = rid; AO.qRename(lists, id, rid); }  // under the reading's id, at its place
             const n = src ? src.cloneNode(true) : standIn(st);
             dropCard(id); if (src) records().set("card:" + rid, AO.compared(src));
-            if (prev) prev.after(n); else q.prepend(n);
+            if (prev) prev.after(n); else inGroup.prepend(n);
             prev = n;
           });
           setOrder(g, order);
@@ -11663,6 +11930,7 @@
       askedRest = true;
       if (restRead) return restRead;
       restFailed = false;
+      // oxlint-disable-next-line complexity -- TD-3740
       restRead = (async () => {
         let ok = false;
         try {
@@ -11770,6 +12038,7 @@
     setInterval(() => { if (!streamsUp) gate.poll(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     // an Inbox item drawn on a card opens its message page as the Inbox's does: Back returns here, and j / k
     // step through the items this page draws (§4.5 screen 6 *Where a row is drawn*)
+    // oxlint-disable-next-line complexity -- TD-3740
     box.addEventListener("click", (e) => {
       const link = e.target.closest(".mailrow a.pagelink");
       const body = !link && e.target.closest(".mailrow[data-page] .body, .mailrow[data-page] > .subj");
@@ -11787,13 +12056,13 @@
     setInterval(() => review.read(), 30000);
     const qrefresh = $("#qrefresh", box);
     if (qrefresh) qrefresh.addEventListener("click", () => review.refresh());
-    // the kept rows moved (TD-3192): read again once the build is kept, not on the `queue` event before it
-    let rowsRev = null;
+    // the kept rows moved (TD-3192): read again once the build is kept, not on the `queue` event before it, joined
+    // from the `rev` the page was drawn at (`data-rev`, TD-4704)
+    const drawnRev = ($("#queuelists", box) || box).dataset.rev;
+    const onRows = AO.rowsMoved("rev", drawnRev === undefined ? NaN : Number(drawnRev));
     connectEvents((ev) => {
       if (ev.event === "intake") review.read();
-      if (ev.event !== "rows") return;
-      if (rowsRev !== null && ev.rev !== rowsRev) gate.moved();
-      rowsRev = ev.rev;
+      if (onRows(ev)) gate.moved();
     }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     // …and on the mail a card carries (§4.5 screen 12, TD-771): the Inbox's counts moved, so a question
     // was asked or answered — read again, as the Inbox does
@@ -11819,8 +12088,8 @@
       panel.innerHTML = `<div class="${err ? "st err" : ""}" role="status">${esc(words)}</div>`;
       panel.hidden = false;
     };
-    const press = (button, body) => AO.timePress(button, async (clock) => {
-      button.disabled = true;
+    const press = (btn, body) => AO.timePress(btn, async (clock) => {
+      btn.disabled = true;
       try {
         const got = await AO.teamPost(homesUrl, body, { clock, op: true, running: () => say("writing…") });
         say(got.change || "done");
@@ -11889,6 +12158,7 @@
     const loading = () => { const w = wider(loaded(), store.get("win", "day")); return w === loaded() || w === short ? "" : w; };
     let busy = false;
     let inflight = "";
+    // oxlint-disable-next-line complexity -- TD-3740
     async function reread() {
       const win = wider(loaded(), store.get("win", "day")), asked = want;
       const q = AO.withPress(new URLSearchParams({ part: "1", win }));
@@ -11902,7 +12172,7 @@
         const res = await fetch(`/repo/${encodeURIComponent(repo)}?${q}`);
         if (res.ok) {
           read = true;
-          const kept = AO.denyWhys(lists), open = $$(".secinfo:not([hidden])", lists).map((el) => el.id);
+          const whys = AO.denyWhys(lists), open = $$(".secinfo:not([hidden])", lists).map((el) => el.id);
           const errs = AO.rowErrs(lists);  // as the Inbox's swap (rule 4, TD-1321)
           lists.innerHTML = await res.text();
           AO.restoreRowErrs(lists, errs); AO.remarkPresses(lists);
@@ -11912,7 +12182,7 @@
           // the size line comes the same way, into the repo's line
           const size = $("#sizeline", lists), had = $("#sizeline", groups);
           if (size && had) had.replaceWith(size); else if (size) size.remove();
-          AO.restoreDenyWhys(lists, kept);
+          AO.restoreDenyWhys(lists, whys);
           AO.reopenFolds(lists);  // the board's *not shown* fold, opened for this page view (TD-220)
           open.forEach((id) => { const el = document.getElementById(id); if (el) el.hidden = false; });
           opened.forEach((k) => unfold(k, true));
@@ -11960,10 +12230,11 @@
     // The Technical debt cards (§4.5 screen 11 item 2, TD-770): the Queue's own, folded, opened and moved
     // as on the Queue page (`AO.qcards`)
     const qc = AO.qcards(box);
-    const applyFolds = qc.applyFolds, toggleFold = qc.toggleFold;
+    const applyFolds = qc.applyFolds, toggleSec = qc.toggleFold;
     // A link to an entry (`/repo/<name>#TD-227`, the Inbox's team start row) names a row its list may
     // have folded, and a hidden row cannot be scrolled to: unfold that list, then go to the row. On the
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
+    // oxlint-disable-next-line complexity -- TD-3737
     function showHash() {
       const id = AO.hashId(location.hash);
       // the row that has the id, or the one it names by another of the repo's prefixes (`TD-4` for `SL-004`)
@@ -11991,7 +12262,7 @@
       }
       if (!row || !box.contains(row)) return;
       const card = row.closest(".qcard");
-      if (card && card.classList.contains("folded")) toggleFold(card);
+      if (card && card.classList.contains("folded")) toggleSec(card);
       else if (!card && !row.dataset.list && !row.closest("#board")) return;
       else if (!card && row.dataset.list && row.classList.contains("folded")) unfold(row.dataset.list);
       const fold = row.closest("details.bfold"); if (fold && !fold.open) $("summary", fold).click();  // For you's *no lane takes these*
@@ -12000,6 +12271,7 @@
     // `#debt-<kind>`: the board names the column or the fold that holds that kind, and its first row there
     // (`data-lands`); a row not sent is read once, its column or *blocked* fold whole, and kept by each read
     // (`opened`). A kind with no entry lands on the section.
+    // oxlint-disable-next-line complexity -- TD-3740
     function landKind(hash, kind) {
       let to = null;
       try { to = JSON.parse($("#debtlands", lists).dataset.lands)[kind]; } catch (e) { /* no ledger drawn */ }
@@ -12013,7 +12285,7 @@
       if (at.tagName === "DETAILS" && !at.open) $("summary", at).click();
       at.scrollIntoView({ block: "start" });
       const card = row && row.closest(".qcard.folded");
-      if (card) toggleFold(card);
+      if (card) toggleSec(card);
       if (row) row.scrollIntoView({ block: "nearest" });
     }
     // a segment pressed again on this page changes no hash, and lands all the same
@@ -12045,6 +12317,7 @@
         } catch (err) { said("The host agent did not answer, so nothing was changed."); }
       });
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     box.addEventListener("click", (e) => {
       const about = e.target.closest("[data-about-edit]");
       if (about) return editAbout(about);
@@ -12063,7 +12336,7 @@
       const badge = e.target.closest(".mailrow .badge.team[data-team]");
       if (badge && badge.dataset.team) { location.href = "/?team=" + encodeURIComponent(badge.dataset.team); return; }
       const i = e.target.closest(".rsec .imark");
-      if (i) { const panel = document.getElementById(i.getAttribute("aria-controls")); if (panel) { panel.hidden = !panel.hidden; i.setAttribute("aria-expanded", panel.hidden ? "false" : "true"); } }
+      if (i) { const helpPanel = document.getElementById(i.getAttribute("aria-controls")); if (helpPanel) { helpPanel.hidden = !helpPanel.hidden; i.setAttribute("aria-expanded", helpPanel.hidden ? "false" : "true"); } }
     });
     // the *not shown* fold sent closed with no rows: its opening (a press on it, or **show**) reads them (TD-3362)
     box.addEventListener("toggle", (e) => {
@@ -12082,8 +12355,7 @@
     // deltas is one re-read of the lists, a second and a half after the last
     // Only this repo's news re-reads the lists: its `repos` push, a doing call or a delta of a card on the
     // page — the full stream carries every repo's — and a burst waits at most five seconds (`first`)
-    let soon = null, first = 0;
-    const root = box.dataset.root || "";
+    let soonTimer = null, first = 0;
     // the repo's reading and the Queue's are drawn from the UI's kept rows: read again on their `rows`, after the
     // build, never on the `repos` or `queue` event before it (§4.4 *The rows a page draws*, TD-3217)
     let rowsRev = null;
@@ -12095,9 +12367,9 @@
       const ours = mine(ev);  // before the delta: a card that leaves is still on the page
       groupsEvent(ev, repo);
       if (!ours && !((ev.event === "session") && $(`#card-${CSS.escape(String(ev.id || ""))}`))) return;
-      if (!soon) first = Date.now();
-      clearTimeout(soon);
-      soon = setTimeout(() => { soon = null; reread(); }, Math.max(0, Math.min(1500, first + 5000 - Date.now())));
+      if (!soonTimer) first = Date.now();
+      clearTimeout(soonTimer);
+      soonTimer = setTimeout(() => { soonTimer = null; reread(); }, Math.max(0, Math.min(1500, first + 5000 - Date.now())));
     });
   };
 
@@ -12128,6 +12400,7 @@
       }).then((got) => { if (!got) { busy = false; start.disabled = false; } });
     });
   };
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.newSession = function () {
     AO.wireStartWindow();
     // the form's own Directory field: the top bar's Shell form carries a hidden `dir` of its own, first
@@ -12196,15 +12469,15 @@
     // Team narrows the list to its checkouts (its change, or the directory's, re-reads it); a choice
     // it leaves out moves to the first kept. A Team's checkouts are its host's, which the Team pick sets.
     // There is no Project picker (§4.9 *Home and reach*, TD-722): the badge is the directory's repo's.
-    function kept() {
-      let keep = null;
+    function keptRead() {
+      let keptPick = null;
       const t = teamSel && teamSel.selectedOptions[0];
-      if (t && t.value) { try { keep = JSON.parse(t.dataset.dirs || "[]"); } catch (e) { keep = []; } }
-      return { keep, names: null };
+      if (t && t.value) { try { keptPick = JSON.parse(t.dataset.dirs || "[]"); } catch (e) { keptPick = []; } }
+      return { keep: keptPick, names: null };
     }
     function narrowRepos() {
       if (!repoSel) return;
-      const { keep: paths, names } = kept();
+      const { keep: paths, names } = keptRead();
       for (const o of repoSel.options) {
         if (!o.dataset.other) o.hidden = (!!paths && !paths.includes(o.value)) || (!!names && !names.includes(o.dataset.name));
       }
@@ -12286,30 +12559,31 @@
     // by hand, or a record's, stays until the host moves to one without it (§4.9e, TD-3418)
     let loginLocked = false, loginKept = onLogin && !!profSel.dataset.kept;
     const ownNote = $("#loginown");
-    function teamLogin(here) {
+    function teamLogin(atHere) {
       const t = teamSel && teamSel.selectedOptions[0];
       let order = [];
       if (t && t.value) { try { order = JSON.parse(t.dataset.logins || "[]"); } catch (e) { order = []; } }
-      for (const key of order) { const hit = here.find((x) => x.value === key); if (hit) return hit; }
+      for (const key of order) { const hit = atHere.find((x) => x.value === key); if (hit) return hit; }
       return null;
     }
+    // oxlint-disable-next-line complexity -- TD-3737
     function applyLogin() {
       if (!onLogin) return;
       // two hosts may each hold a login of one key, so an option is picked by itself, never by its value
       const host = hostSel ? hostSel.value : "", first = hostSel ? hostSel.options[0].value : "";
       const listed = [...profSel.options].filter((x) => x.dataset.host);
-      const here = listed.filter((x) => !hostSel || x.dataset.host === (host || first));
+      const hostRows = listed.filter((x) => !hostSel || x.dataset.host === (host || first));
       const typed = [...profSel.options].find((x) => x.dataset.typed);
-      for (const x of listed) { x.hidden = !here.includes(x); x.disabled = x.hidden; }
-      if (typed) typed.hidden = here.length > 0;
+      for (const x of listed) { x.hidden = !hostRows.includes(x); x.disabled = x.hidden; }
+      if (typed) typed.hidden = hostRows.length > 0;
       const cur = profSel.selectedOptions[0];
       if (loginKept && (!cur || cur.hidden)) {  // the host moved: the same login there, where it holds one
-        const same = cur && here.find((x) => x.value === cur.value);
+        const same = cur && hostRows.find((x) => x.value === cur.value);
         if (same) same.selected = true; else loginKept = false;
       }
       if (!loginKept) {
-        const open = profSel.dataset.open && here.find((x) => x.value === profSel.dataset.open);
-        const to = teamLogin(here) || open || here[0] || typed; if (to) to.selected = true;
+        const open = profSel.dataset.open && hostRows.find((x) => x.value === profSel.dataset.open);
+        const to = teamLogin(hostRows) || open || hostRows[0] || typed; if (to) to.selected = true;
       }
       const o = profSel.selectedOptions[0], isTyped = !!(o && o.dataset.typed);
       profSel.disabled = loginLocked;
@@ -12321,6 +12595,7 @@
     }
     if (profSel) profSel.addEventListener("change", () => { loginKept = true; applyShell(); check(); });
     let seq = 0;
+    // oxlint-disable-next-line complexity -- TD-3740
     async function check() {
       const v = dir.value.trim(); const my = ++seq;
       if (!v) { note.textContent = ""; here.disabled = false; herechoice.classList.remove("taken"); inuse.hidden = true; dirBlocked = false; gate(); return; }
@@ -12357,6 +12632,8 @@
     const role = $("#role"), rnote = $("#rolenote"), picker = $("#controllers"), grants = $("#grants");
     let rseq = 0;
     function tickControllers(names) {
+      // **Tell me more**'s landing (§4.9i, TD-4169) ticks nobody: a session with a controller cannot lift a gate
+      if (picker.dataset.nobody) return;
       for (const c of picker.querySelectorAll("[name=controller]")) c.checked = names.includes(c.dataset.name) || names.includes(c.value);
     }
     // design §4.5a New session **Grants** checkboxes: the preset's grants used to apply unseen.
@@ -12378,7 +12655,7 @@
       try {
         const o = await (await fetch(`/api/roles?dir=${encodeURIComponent(v)}${hq()}`)).json();
         if (my !== rseq) return;
-        const keep = role.value;
+        const roleWas = role.value;
         role.innerHTML = `<option value="" data-interactive="1">Interactive</option>`;
         for (const r of o.roles) {
           const opt = document.createElement("option");
@@ -12388,7 +12665,7 @@
           opt.title = `${r.source}` + (r.grants.length ? ` · grants ${r.grants.join(", ")}` : "");
           role.appendChild(opt);
         }
-        role.value = [...role.options].some((x) => x.value === keep) ? keep : "";
+        role.value = [...role.options].some((x) => x.value === roleWas) ? roleWas : "";
         picker.dataset.default = (o.controllers || []).join(",");
         rnote.textContent = o.error ? `⚠ ${o.error}` : (o.file ? `roles from ${o.file}` : "a role fills the brief, lane, grants and profile it names; each can be edited before Start");
         teamRoles();
@@ -12425,6 +12702,7 @@
     // this, and At and Until are drawn only for an unattended pick.
     const unIn = $("[name=unattended]"), when = $("#whenfields"), rmode = $("#rolemode");
     let underMe = !!(unIn && unIn.dataset.under);
+    // oxlint-disable-next-line complexity -- TD-3740
     function applyMode() {
       if (!unIn) return;
       const o = role.selectedOptions[0], interactive = !o || !o.value, shell = isShell(), outside = other();
@@ -12451,6 +12729,7 @@
     const keepIn = $("#keep"), mnote = $("#membernote");
     const laneIn = $("[name=lane]"), promptIn = $("[name=prompt]");
     let lineKey = "", lineGot = null, lseq = 0;
+    // oxlint-disable-next-line complexity -- TD-3740
     function memberLines() {
       const o = teamSel && teamSel.selectedOptions[0];
       // *another directory…* runs under you only, and a Resume is its record's: neither starts a member
@@ -12480,6 +12759,7 @@
       syncTeamPresses();  // drawn again under a Start still out: its word stays
       gate();
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     async function loadLine(team, line) {
       const my = ++lseq;
       lineGot = null; memberNote(); memberBlocked = true; gate();  // Start waits for the line's reading
@@ -12506,9 +12786,9 @@
         lockLine(false); memberBlocked = false; gate();
         return;
       }
-      const keep = [...linePick.options].map((x) => x.value).join(",") === ls.map((l) => l.line).join(",") ? linePick.value : ls[0].line;
+      const lineWas = [...linePick.options].map((x) => x.value).join(",") === ls.map((l) => l.line).join(",") ? linePick.value : ls[0].line;
       linePick.innerHTML = ls.map((l) => `<option value="${esc(l.line)}">${esc(l.role)} · ${esc(l.line)}</option>`).join("");
-      linePick.value = keep; linePick.hidden = ls.length < 2;
+      linePick.value = lineWas; linePick.hidden = ls.length < 2;
       lineIn.value = linePick.value;
       lockLine(!!(keepIn && keepIn.checked));
       const key = `${teamSel.value}|${lineIn.value}`;
@@ -12546,6 +12826,7 @@
     // pressed — a live holder is a refusal, so offer Switch to instead; an exited one is replaced
     // and its run log kept. Same texts as `ao new` prints: the agent composes them (TD-030).
     let nseq = 0;
+    // oxlint-disable-next-line complexity -- TD-3740
     async function nameCheck() {
       const mine = ++nseq, n = nm.value.trim(), d = dir.value.trim();
       const worktree = $("[name=where][value=worktree]").checked;
@@ -12578,6 +12859,7 @@
     // cleared to its first, or to *another directory…* — then all that follow the directory (TD-294)
     const rnoteRepo = $("#reponote");
     let hseq = 0;
+    // oxlint-disable-next-line complexity -- TD-3740
     async function loadRepos() {
       if (!repoSel) return;
       const my = ++hseq, h = hostSel.value;
@@ -12632,9 +12914,9 @@
     let tseq = 0;
     function teamRoles() {
       const o = teamSel && teamSel.selectedOptions[0];
-      const keep = o && o.value ? ["", "plain", ...(o.dataset.roles || "").split(",").filter(Boolean)] : null;
-      for (const r of role.options) r.hidden = !!keep && !keep.includes(r.value);
-      if (keep && !keep.includes(role.value)) { role.value = ""; applyRole(); applyMode(); }
+      const offered = o && o.value ? ["", "plain", ...(o.dataset.roles || "").split(",").filter(Boolean)] : null;
+      for (const r of role.options) r.hidden = !!offered && !offered.includes(r.value);
+      if (offered && !offered.includes(role.value)) { role.value = ""; applyRole(); applyMode(); }
     }
     async function teamLine() {
       const o = teamSel.selectedOptions[0]; const my = ++tseq;
@@ -12649,8 +12931,10 @@
     // (TD-296 #8: the async `loadRoles` cleared the tick `applyTeam` had just set)
     function tickTeamManager() {
       const o = teamSel && teamSel.selectedOptions[0];
+      if (picker.dataset.nobody) return;  // **Tell me more**'s landing: no controller (TD-4169)
       if (o && o.value && o.dataset.manager) for (const c of picker.querySelectorAll("[name=controller]")) if (c.value === o.dataset.manager) c.checked = true;
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     function applyTeam() {
       if (!teamSel) return;
       const o = teamSel.selectedOptions[0];
@@ -12708,6 +12992,7 @@
   };
   // One entry of the Sent card: its recipients (ids on hover), kind, subject, `about` and age, the
   // body folded as an Inbox entry's is, and a question's state. Display only: no Reply, no Delete.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.sentEntry = function (e) {
     const st = AO.sentState(e);
     const to = (e.to_names || e.to || []).join(", ");
@@ -12737,6 +13022,7 @@
   // The rail's glyphs (§4.5 *The panel put away*, TD-412): one per side card that has something to
   // say, in the panel's order — `card` is the `data-side` a press opens ("" for needs-you, whose
   // prompt is the identity line's, never the panel's), `title` the card's heading and its line.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.railGlyphs = function (v, ready, inboxN, lines, editor) {
     const g = [], ln = lines || {};
     if (v.state === "needs-you") g.push({ card: "", text: "!", title: "Needs you — the prompt is on the identity line" });
@@ -12820,6 +13106,7 @@
   // and a `#`, `,` or `=` outside it makes pieces as above, each expanded. The tail strip spares the set's own `}`.
   // A second set, a nested one, a set before the first `/` or a stray brace cuts the run at its first brace, the part
   // before it, its trailing `/` dropped, a candidate where it holds a `/`.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.pathRuns = function (text) {
     const urls = [];
     for (const m of String(text).matchAll(/[A-Za-z][A-Za-z0-9+.-]*:\/\/\S+/g)) urls.push([m.index, m.index + m[0].length]);
@@ -12830,6 +13117,7 @@
     const strip = (p) => p.replace(/[.,;:)\]}'"]+$/, "");
     // a path's one valid set (`set`: [open, close, choices]) with what follows it stripped where the run has no
     // `:line` tail; or the path cut at its first brace (`cut`); or, with no brace, the path stripped as ever
+    // oxlint-disable-next-line complexity -- TD-3741
     const braces = (path, tail) => {
       const open = path.search(/[{}]/);
       if (open < 0) return { path: tail ? path : strip(path) };
@@ -12843,6 +13131,7 @@
     };
     const expand = (r, set) => set[2].map((c, k) => ({ ...r,
       path: r.path.slice(0, set[0]) + c + r.path.slice(set[1] + 1), expansion: true, choice: k }));
+    // oxlint-disable-next-line complexity -- TD-3741
     const scan = (s, re, base) => {
       const got = [];
       for (const m of s.matchAll(re)) {
@@ -12906,6 +13195,7 @@
   // …the Focus page's editor object, which the pane's provider holds, given the record's `cwd`, `cwd_root` and the
   // top level (`git.top`, else `dir`) beside the view's `cwd_url`, so the provider's cache keys on `cwd` and a
   // press picks its folder by `AO.pressEditor`; true when `cwd` changed, so the page drops the provider's cache
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.focusCwd = function (ed, v) {
     if (!ed || !v) return false;
     const was = ed.cwd || "";
@@ -13073,6 +13363,7 @@
   };
   // …the texts under `box` (a row, or a fold's body inside one), their runs asked — or, `cacheOnly`, read
   // from what the row's context already knows — and linked
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.linkItem = function (row, box, cacheOnly) {
     const ctx = row && row.dataset && row.dataset.pathsCtx, cwd = (row && row.dataset && row.dataset.pathsCwd) || "";
     if (!ctx || (cacheOnly && !itemAskers.has(itemKey(ctx, cwd)))) return null;
@@ -13101,6 +13392,7 @@
   // form at line 1 — the `a.editor` handler opens it on a
   // plain click, after the session's folder unless the person turned that off (`editor.first`, TD-536).
   // No file form, no links: the paths are text. "" when the work has changed nothing.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.recentFiles = function (v, editor) {
     const files = v.files || [];
     if (!files.length) return "";
@@ -13112,6 +13404,7 @@
     const file = editor && editor.file;
     const folder = editor && editor.url && editor.first !== false
       ? ` data-folder="${esc(editor.url)}"${typeof editor.wait === "number" ? ` data-wait="${editor.wait}"` : ""}` : "";
+    // oxlint-disable-next-line complexity -- TD-3741
     return files.map((f) => {
       const p = String(f.path || ""), rel = under(p, v.dir) ?? under(p, v.repo) ?? p;
       const mark = v.dir && isChanged(p) ? '<span class="fmark" title="changed in the worktree">M</span> ' : "";
@@ -13129,6 +13422,7 @@
   // recent files' form — the porcelain path joined to the worktree's top level (`root`, which the page
   // was served; the directory where it was not), no line. A deletion (a code ending in `D`) and a new
   // directory (`dir/`) stay text, with why on hover; no file form, every line text. "clean" for none.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.gitFiles = function (v, editor, root) {
     const lines = (v.git && v.git.files) || [];
     if (!lines.length) return '<div class="muted">clean</div>';
@@ -13136,6 +13430,7 @@
     const folder = editor && editor.url && editor.first !== false
       ? ` data-folder="${esc(editor.url)}"${typeof editor.wait === "number" ? ` data-wait="${editor.wait}"` : ""}` : "";
     const top = String(root || v.dir || "").replace(/\/+$/, "");
+    // oxlint-disable-next-line complexity -- TD-3741
     return lines.map((f) => {
       const line = String(f), at = line.indexOf(" ");
       const code = at < 0 ? "" : line.slice(0, at), p = at < 0 ? line : line.slice(at + 1);
@@ -13175,6 +13470,7 @@
   // A commit's or Session's lines, `{code, path, gone}` from the read: git's letter and the path, a link by
   // *changed files*' form where that row draws one; text where there is nothing to open — a `D` and a path
   // the read marks `gone` — with why on hover; Session's *n more* past the hundred.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.gitPickLines = function (answer, pick, editor, root) {
     const files = (answer && answer.files) || [];
     const more = pick === "session" && answer && answer.more ? `<div class="muted">${answer.more} more</div>` : "";
@@ -13183,6 +13479,7 @@
     const folder = editor && editor.url && editor.first !== false
       ? ` data-folder="${esc(editor.url)}"${typeof editor.wait === "number" ? ` data-wait="${editor.wait}"` : ""}` : "";
     const top = String(root || "").replace(/\/+$/, "");
+    // oxlint-disable-next-line complexity -- TD-3741
     return files.map((f) => {
       const code = String(f.code || ""), p = String(f.path || "");
       const why = code === "D" ? (pick === "session" ? "deleted since the base" : "deleted by this commit")
@@ -13245,6 +13542,7 @@
     els.down.addEventListener("click", () => choose(AO.gitPickStep(st.commits, st.pick, 1)));
     return {
       state: st,
+      // oxlint-disable-next-line complexity -- TD-3741
       update(v, editor, root) {
         st.v = v; st.editor = editor; st.root = root;
         const oid = (v.git && v.git.oid) || "", porcelain = JSON.stringify((v.git && v.git.files) || []);
@@ -13308,6 +13606,7 @@
     }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))));
     return {
       clear: () => { known.clear(); era += 1; },
+      // oxlint-disable-next-line complexity -- TD-3741
       provideLinks(y, callback) {
         const buf = AO.cutRows(term).buffer.active;
         const line = (i) => (i >= 0 ? buf.getLine(i) : undefined);
@@ -13454,6 +13753,7 @@
   // Transcript alone. Pure, for a test.
   AO.promptsHtml = function (prompts, id, missed, gone) {
     const pad = (n) => String(n).padStart(2, "0");
+    // oxlint-disable-next-line complexity -- TD-3741
     return (prompts || []).map((p, i) => {
       const at = String(p.at || ""), d = new Date(Date.parse(at));
       const time = isNaN(d) ? "" : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -13537,6 +13837,7 @@
   // follows `html.phonefocus`, and `relaid` tells the page so it refits once. Drawn on a scheduled record too,
   // which has no terminal. `opened()` is what the grid reads: while a sheet is open none is sent.
   const SHEET_MARKS = ["#fready", "#fsuspended", "#fstop", "#foow", "#fwait", "#frw", "#fbc", "#frestarted", "#fgated", "#fbrief", "#fnoadapter", "#fneedsok"];
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.phoneFocus = function (s, popped) {
     const root = document.documentElement, body = document.body;
     const mq = window.matchMedia ? window.matchMedia(AO.NARROW_Q) : null;
@@ -13637,6 +13938,7 @@
       if (chips) chips.replaceChildren(...SHEET_MARKS.map((sel) => $(sel)).filter(shown).map((m) => {
         const c = m.cloneNode(true); c.removeAttribute("id"); return c;
       }));
+      // oxlint-disable-next-line complexity -- TD-3737
       $$("#fsheet [data-for]").forEach((b) => {
         const src = document.getElementById(b.dataset.for);
         // the sheet's toggle sits after Paste whichever way it points, and its first, filled act is Take over
@@ -13675,8 +13977,8 @@
     if (more) more.addEventListener("click", () => { fill(); show($("#fsheet")); });
     const sheet = $("#fsheet");
     if (sheet) sheet.addEventListener("click", (e) => {
-      const act = e.target.closest("[data-for]");
-      if (act) { const src = document.getElementById(act.dataset.for); close(); if (src && !src.disabled) src.click(); return; }
+      const forEl = e.target.closest("[data-for]");
+      if (forEl) { const src = document.getElementById(forEl.dataset.for); close(); if (src && !src.disabled) src.click(); return; }
       const row = e.target.closest("[data-card]");
       if (!row) return;
       // the side panel's very card, moved into a sheet of its own while it is open, and put back after
@@ -13726,6 +14028,7 @@
       show, close,
       relaid: (f) => hooks.relaid.push(f),
       closed: (f) => hooks.closed.push(f),
+      // oxlint-disable-next-line complexity -- TD-3741
       render(v) {
         const d = $("#fwhodot"); if (d) d.className = `sdot s-${v.state_class || AO.stateClass(v.state)}`;
         const st = $("#fwhost"); if (st) st.textContent = `${v.state_label || v.state || ""}${v.age ? ` ${v.age}` : ""}`;
@@ -13780,6 +14083,7 @@
       catch (e) { said.textContent = e.message; b.disabled = false; }
     });
   };
+  // oxlint-disable-next-line complexity -- TD-3737
   AO.focus = function (s, popped) {
     const phone = AO.phoneFocus(s, popped);
     // the terminal takes focus from ⌨ alone on a phone, so nothing raises the keyboard unasked (§4.5 *Phone layout*)
@@ -13806,10 +14110,10 @@
       // position the person gives the window, per session, as a team's fold is kept.
       AO.poppedId = id;
       if (popChan()) popChan().postMessage({ open: id });
-      const keep = () => store.set(`win.${id}`, { w: window.outerWidth, h: window.outerHeight, x: window.screenX, y: window.screenY });
+      const saveWindow = () => store.set(`win.${id}`, { w: window.outerWidth, h: window.outerHeight, x: window.screenX, y: window.screenY });
       let t = null;
-      window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(keep, 500); });
-      window.addEventListener("pagehide", () => { keep(); if (popChan()) popChan().postMessage({ closed: id }); });
+      window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(saveWindow, 500); });
+      window.addEventListener("pagehide", () => { saveWindow(); if (popChan()) popChan().postMessage({ closed: id }); });
     }
     // scrollback: 0 — tmux owns the history (TD-022), and the mouse is the browser's (TD-174): the
     // attach sets no mouse option, so tmux asks for no tracking, a plain drag selects here and
@@ -13886,12 +14190,12 @@
     // font changes the grid with no new measurement; until some are kept it reads the live box.
     const orient = () => (window.screen && screen.orientation && screen.orientation.type)
       || (typeof window.orientation === "number" ? `deg${window.orientation}` : "");
-    let kept = null, fitHold = null;  // the hold of a Fit to window press (below)
+    let keptFit = null, fitHold = null;  // the hold of a Fit to window press (below)
     const pxNow = () => { const r = boxEl.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? { width: r.width, height: r.height, type: orient() } : null; };
-    const keptNow = () => { if (kept && kept.type !== orient()) kept = null; return kept; };
+    const keptNow = () => { if (keptFit && keptFit.type !== orient()) keptFit = null; return keptFit; };
     const keepBox = () => {
       if (!phone.narrow() || phone.editing() || phone.opened() || fitHold) return;
-      const p = pxNow(); if (p) kept = p;
+      const p = pxNow(); if (p) keptFit = p;
     };
     const gridOfPx = (p) => (p ? AO.gridOf(p, boxEdges(), cell()) : null);
     AO.boxGrid = () => gridOfPx((phone.narrow() && keptNow()) || boxEl.getBoundingClientRect());
@@ -13969,41 +14273,43 @@
     // the disconnect card is never drawn.
     const endEl = $("#fend"), wrapEl = $("#termwrap");
     let endFor = null, endGot = null, endAt = null, endShown = false;
+    // oxlint-disable-next-line complexity -- TD-3741
     const endPaint = (v) => {
       const c = AO.endCard(endGot, v, endAt, Date.now());
-      const node = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+      const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
       const kids = [];
       if (!c || c.none) {
-        kids.push(node("div", "ecnone dim", "no reading"));
+        kids.push(el("div", "ecnone dim", "no reading"));
       } else {
-        const head = node("div", "echead");
-        const money = node("span", "ecmoney", c.money);
-        money.title = "API-equivalent at your weights where it reads ≈$ — a subscription's turns, never a bill; $ is a metered profile's bill (design §4.4 Spend per seat)";
-        const tok = node("span", "", c.tok); tok.title = c.kinds;
-        const rest = node("span", "ecmeta dim");
+        const head = el("div", "echead");
+        const moneyEl = el("span", "ecmoney", c.money);
+        moneyEl.title = "API-equivalent at your weights where it reads ≈$ — a subscription's turns, never a bill; $ is a metered profile's bill (design §4.4 Spend per seat)";
+        const tok = el("span", "", c.tok); tok.title = c.kinds;
+        const rest = el("span", "ecmeta dim");
         rest.append(tok, ` in ${c.turns}` + (c.run ? `; ${c.run}` : ""));
-        head.append(money, node("span", "ecwho", `spent by ${v.name || v.id}` + (c.since ? ` since ${c.since}` : "")), rest);
+        head.append(moneyEl, el("span", "ecwho", `spent by ${v.name || v.id}` + (c.since ? ` since ${c.since}` : "")), rest);
         kids.push(head);
         if (c.entries.length) {
-          const by = node("div", "ecby");
-          by.append(node("div", "ecbyh", "By entry"));
+          const by = el("div", "ecby");
+          by.append(el("div", "ecbyh", "By entry"));
           for (const e of c.entries) {
-            const row = node("div", "ecrow");
-            const bar = node("span", "ecbar"); bar.style.width = `${e.pct}%`;
-            const track = node("span", "ectrack"); track.append(bar);
-            row.append(node("span", e.between ? "ecref dim" : "ecref mono", e.ref), track, node("span", "ecfig mono", e.figure));
+            const row = el("div", "ecrow");
+            const bar = el("span", "ecbar"); bar.style.width = `${e.pct}%`;
+            const track = el("span", "ectrack"); track.append(bar);
+            row.append(el("span", e.between ? "ecref dim" : "ecref mono", e.ref), track, el("span", "ecfig mono", e.figure));
             by.append(row);
           }
           kids.push(by);
         }
       }
-      const foot = node("div", "ecfoot dim", c && c.asof ? `as of ${c.asof} · ` : "");
-      const link = node("a", "", `Open ${v.name || v.id} in Spend`);
+      const foot = el("div", "ecfoot dim", c && c.asof ? `as of ${c.asof} · ` : "");
+      const link = el("a", "", `Open ${v.name || v.id} in Spend`);
       link.href = v.team ? `/spend?team=${encodeURIComponent(v.team)}` : "/spend";
       foot.append(link);
       kids.push(foot);
       endEl.replaceChildren(...kids);
     };
+    // oxlint-disable-next-line complexity -- TD-3741
     const drawEnd = (v) => {
       if (!endEl) return;
       const ended = !!v && AO.ended(v) && v.agent !== false;
@@ -14022,6 +14328,7 @@
       }
       if (endAt !== null) endPaint(v);
     };
+    // oxlint-disable-next-line complexity -- TD-3741
     const drawDrop = (on) => {
       if (on && endShown) on = false;  // the ending card stands: the disconnect card is never drawn
       if (!dropEl || (!on && !dropShown)) return;
@@ -14029,29 +14336,30 @@
       dropEl.classList.toggle("hidden", !on);
       if (!on) return;
       const c = AO.dropCard(AO.dropHeld(id), id, s.team || "", Date.now());
-      const node = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-      const head = node("div", "dchead");
+      const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+      const head = el("div", "dchead");
       // §4.5 *On the home screen* (TD-1299): a phone's first suspect, said first
-      head.append(node("b", "", AO.dropHead(mk.down)), node("span", "dim", "the spend this page last held"));
+      head.append(el("b", "", AO.dropHead(mk.down)), el("span", "dim", "the spend this page last held"));
       const kids = [head];
       const fig = (says, word) => {
-        const span = node("span", "dcfig");
-        if (!says) { span.append(node("span", "dim", "no reading"), ` ${word}`); return span; }
-        const tok = node("span", "", says.tok); tok.title = says.kinds;
-        span.append(says.money, node("span", "dim", " · "), tok, ` ${word}`);
+        const span = el("span", "dcfig");
+        if (!says) { span.append(el("span", "dim", "no reading"), ` ${word}`); return span; }
+        const tok = el("span", "", says.tok); tok.title = says.kinds;
+        span.append(says.money, el("span", "dim", " · "), tok, ` ${word}`);
         return span;
       };
       for (const r of c.rows) {
-        const val = node("div", "dcval");
-        val.append(fig(r.day, "today"), node("span", "dim", " · "), fig(r.week, "this week"));
-        kids.push(node("div", "dclab", r.label), val);
+        const val = el("div", "dcval");
+        val.append(fig(r.day, "today"), el("span", "dim", " · "), fig(r.week, "this week"));
+        kids.push(el("div", "dclab", r.label), val);
       }
-      const wins = node("div", "dcwin");
-      for (const w of c.windows) wins.append(node("span", "", w));
+      const wins = el("div", "dcwin");
+      for (const w of c.windows) wins.append(el("span", "", w));
       if (c.windows.length) kids.push(wins);
-      kids.push(node("div", "dcfoot dim", c.asof ? `as of ${c.asof}` : "as of — no reading"));
+      kids.push(el("div", "dcfoot dim", c.asof ? `as of ${c.asof}` : "as of — no reading"));
       dropEl.replaceChildren(...kids);
     };
+    // oxlint-disable-next-line complexity -- TD-3741
     const drawMark = () => {
       if (softEl) softEl.classList.toggle("dim", !(ws && ws.readyState === 1) || readOnly);
       if (!markEl) return;
@@ -14098,6 +14406,7 @@
       };
       // The backoff resets on pane output, never on open (TD-029): a connection the server accepts
       // and then ends is not a working terminal, and resetting there retried twice a second forever.
+      // oxlint-disable-next-line complexity -- TD-3737
       ws.onmessage = (m) => {
         if (typeof m.data === "string" && m.data.startsWith("{")) {
           // The attach's own word, not pane output: it does not reset the backoff (TD-029).
@@ -14142,6 +14451,7 @@
       };
       let opened = false;
       ws.addEventListener("open", () => { opened = true; });
+      // oxlint-disable-next-line complexity -- TD-3741
       ws.onclose = (e) => {
         jumper.closed();
         if (fitWait) fitEnd();  // a closed socket cancels a waiting fit (§4.6)
@@ -14228,6 +14538,7 @@
     };
     // the keys' paste: the browser's own event, read where it lands (TD-523)
     AO.wireTermPaste($("#term"), { readOnly: () => readOnly, text: pasteText, file: pasteFile, toast: AO.toast });
+    // oxlint-disable-next-line complexity -- TD-3741
     term.attachCustomKeyEventHandler((e) => {
       if (e.type !== "keydown") return true;
       if (e.ctrlKey && e.shiftKey && (e.key === "C" || e.key === "c")) { copySel(); return false; }
@@ -14343,6 +14654,7 @@
       e.preventDefault(); e.stopPropagation();
       scrollFrame();
     }, { capture: true, passive: false });
+    // oxlint-disable-next-line complexity -- TD-3741
     const touchEnd = (e) => {
       if (e.type === "touchcancel") press.cancel(); else if (e.targetTouches.length === 0) press.end(e);
       if (!touch) return;
@@ -14398,7 +14710,7 @@
     // and **‹** flip the page; **⌄** blurs the terminal so the phone's keyboard goes; **the drag pad** keeps its pointer
     // and sends arrows from its slide, with no test at `pointerup`. Nothing moves focus.
     if (softEl) {
-      const keyOf = (e) => e.target.closest && e.target.closest("button[data-key], button[data-ctrl], button[data-page], button[data-blur]");
+      const barKeyOf = (e) => e.target.closest && e.target.closest("button[data-key], button[data-ctrl], button[data-page], button[data-blur]");
       const padEl = $("button[data-pad]", softEl), ctrlEl = $("button[data-ctrl]", softEl);
       const up = (k) => k && k.classList.remove("down");
       drawCtrl = () => {
@@ -14416,7 +14728,7 @@
       let held = null;  // ctrl's 500 ms
       softEl.addEventListener("pointerdown", (e) => {
         const p = e.target.closest && e.target.closest("button[data-pad]");
-        const k = p || keyOf(e); if (!k) return;
+        const k = p || barKeyOf(e); if (!k) return;
         e.preventDefault();
         let captured = true;
         try { k.setPointerCapture(e.pointerId); } catch (_) { captured = false; /* a pointer already gone */ }
@@ -14434,9 +14746,9 @@
         for (const k of ["pointerup", "pointercancel"]) document.addEventListener(k, () => pad.up(), true);
       }
       // WebKit moves focus on the emulated mousedown a prevented pointerdown does not stop
-      softEl.addEventListener("mousedown", (e) => { if (keyOf(e) || e.target.closest("button[data-pad]")) e.preventDefault(); });
+      softEl.addEventListener("mousedown", (e) => { if (barKeyOf(e) || e.target.closest("button[data-pad]")) e.preventDefault(); });
       softEl.addEventListener("pointerup", (e) => {
-        const k = keyOf(e); if (!k) return;
+        const k = barKeyOf(e); if (!k) return;
         up(k);
         const fired = k === ctrlEl && held === "fired";
         if (k === ctrlEl) { clearTimeout(held); held = null; }
@@ -14451,8 +14763,8 @@
       // that follows lands on ⌨, which focuses the terminal again
       const blurEl = $("button[data-blur]", softEl);
       if (blurEl) blurEl.addEventListener("click", () => term.blur());
-      softEl.addEventListener("pointercancel", (e) => { const k = keyOf(e); up(k); if (k === ctrlEl) { clearTimeout(held); held = null; } });
-      softEl.addEventListener("lostpointercapture", (e) => up(keyOf(e)));
+      softEl.addEventListener("pointercancel", (e) => { const k = barKeyOf(e); up(k); if (k === ctrlEl) { clearTimeout(held); held = null; } });
+      softEl.addEventListener("lostpointercapture", (e) => up(barKeyOf(e)));
     }
     // Copy on select (§4.5a, TD-174): the person's, in settings.yml, on by default. A selection ended —
     // the mouse released, which a Shift+click is too — is copied when it is on, and says so with
@@ -14612,12 +14924,12 @@
       if (!fitWait || !fitWait.px || phone.editing() || phone.opened()) return;
       const p = pxNow(); if (p) fitWait.px = p;
     }
-    function fitPress(g, px) {
+    function fitPress(g, toPx) {
       if (!g) return;  // no size, or a proposal that is not finite: nothing sent
       if (AO.sameGrid(g, [term.cols, term.rows])) { AO.toast("already this size", true); return; }
       const refused = AO.fitRefused(g);
       if (refused) { AO.toast(refused); return; }
-      fitWait = { since: Date.now(), px: px || null };
+      fitWait = { since: Date.now(), px: toPx || null };
       mk.fitting = true; drawMark(); drawFit();
       fitTick = setInterval(fitRun, 250);
       fitRun();
@@ -14644,7 +14956,7 @@
       let p = got.do === "keep" ? pxNow() : null;
       // the phone's hold keeps the phone's pixels, its fallback the pixels kept before; a coarse-pointer wide page's
       // are this fit's alone, and it keeps none before its hold
-      if (!wide) { if (p) kept = p; p = keptNow(); }
+      if (!wide) { if (p) keptFit = p; p = keptNow(); }
       if (!p) { pinchNote(AO.FIT_NO_BOX); return; }
       fitPress(gridOfPx(p), wide ? p : null);
     }
@@ -14655,15 +14967,15 @@
       phone.hold(true);
       const r = boxEl.getBoundingClientRect();
       fitHold = { h: AO.holdStart(Date.now(), focused, r.height, vScale()), wide: !phone.narrow(), raf: 0 };
-      const frame = () => { if (!fitHold) return; holdTick("frame"); if (fitHold) fitHold.raf = requestAnimationFrame(frame); };
-      fitHold.raf = requestAnimationFrame(frame);
+      const onFrame = () => { if (!fitHold) return; holdTick("frame"); if (fitHold) fitHold.raf = requestAnimationFrame(onFrame); };
+      fitHold.raf = requestAnimationFrame(onFrame);
     }
     if (vvp) vvp.addEventListener("resize", () => holdTick("resize"));
     // a turn of the phone (`screen.orientation`'s `change`, read on a coarse pointer alone; `orientationchange` where
     // it is absent) drops the kept pixels and ends a hold or a waiting fit with its note
     const turned = () => {
       if (!coarse()) return;
-      kept = null;  // kept again by the box observer once the turned box is laid out
+      keptFit = null;  // kept again by the box observer once the turned box is laid out
       if (fitHold) holdEnd(AO.FIT_TURNED);
       if (fitWait) fitEnd(AO.FIT_TURNED);
       drawFit();
@@ -14715,7 +15027,7 @@
       AO.TERM_OPTS.fontSize = size; term.options.fontSize = size;  // this terminal only; no other is this layout's
       relayout();  // the grid stays the pane's
       // it drops the phone's kept pixels too, and cancels a waiting fit (TD-1948)
-      kept = null; if (fitWait) fitEnd(AO.FIT_TURNED);  // kept again by the box observer
+      keptFit = null; if (fitWait) fitEnd(AO.FIT_TURNED);  // kept again by the box observer
       drawFit();
     });
     // the soft-key row's height is one variable (`--softh` on the wrap, 0 while it is hidden), which `fill()`
@@ -14829,24 +15141,24 @@
     const pcard = $("#promptscard"), TAB_KEY = "focus.tab.prompts";
     const savedWhy = () => (compose.disabled ? ($("#composehint").textContent || "nothing can be put in the composer now") : "");
     // the filter over a tab of more than eight rows: rows hidden, never dropped, so a redraw applies it again
-    function applyFilter(field, list, texts) {
+    function applyListFilter(field, list, texts) {
       if (!field || !list) return;
       const on = texts.length > AO.PROMPT_FILTER_PAST;
       if (!on && field.value) field.value = "";
       field.hidden = !on;
-      const keep = AO.filterKeep(texts, on ? field.value : "");
-      $$(".prow", list).forEach((r, i) => { r.hidden = !keep[i]; });
+      const matches = AO.filterKeep(texts, on ? field.value : "");
+      $$(".prow", list).forEach((r, i) => { r.hidden = !matches[i]; });
     }
     function drawSent() {
       $("#promptlist").innerHTML = AO.promptsHtml(promptsV, id, promptsMissed, promptsGone || paneGone);
-      applyFilter($("#pfsent"), $("#promptlist"), AO.sentFilterTexts(promptsV));
+      applyListFilter($("#pfsent"), $("#promptlist"), AO.sentFilterTexts(promptsV));
     }
     function drawSaved() {
       const list = $("#savedlist"); if (!list) return;
       if (!savedRead) { list.innerHTML = `<span class="note">reading…</span>`; return; }
       list.innerHTML = AO.savedHtml(savedRead.rows, savedRead.more, savedPicked, savedWhy());
       $("#savedfoot").innerHTML = AO.savedFoot(savedRead);
-      applyFilter($("#pfsaved"), list, AO.savedFilterTexts(savedRead.rows));
+      applyListFilter($("#pfsaved"), list, AO.savedFilterTexts(savedRead.rows));
     }
     async function readSaved() {
       try {
@@ -14873,9 +15185,9 @@
         $(`#pp${t}`).hidden = tabShown !== t;
       }
       $("#promptscount").textContent = sentOn ? AO.promptsSummary(promptsV) : "";  // the Sent tab's, empty with none
-      const seen = !!(pcard.open && tabShown === "saved");
-      if (seen && !savedSeen) readSaved();
-      savedSeen = seen;
+      const savedInView = !!(pcard.open && tabShown === "saved");
+      if (savedInView && !savedSeen) readSaved();
+      savedSeen = savedInView;
     }
     function renderPrompts(v) {
       if (!pcard) return;
@@ -14901,7 +15213,7 @@
       for (const [field, list, texts, draw] of [["#pfsent", "#promptlist", () => AO.sentFilterTexts(promptsV), drawSent],
         ["#pfsaved", "#savedlist", () => AO.savedFilterTexts(savedRead ? savedRead.rows : []), drawSaved]]) {
         const f = $(field);
-        f.addEventListener("input", () => applyFilter(f, $(list), texts()));
+        f.addEventListener("input", () => applyListFilter(f, $(list), texts()));
         f.addEventListener("keydown", (e) => {
           if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); f.value = ""; draw(); }
           else if (e.key === "Enter") {
@@ -14917,9 +15229,9 @@
       const b = e.target.closest("button.prbtn"); if (!b || b.disabled || jumper.busy()) return;
       const p = promptsV[+b.dataset.i]; if (!p) return;
       const ops = AO.jumpOpenings(promptsV, +b.dataset.i);
-      const landed = ops ? await jumper.press(ops) : false;
-      if (landed === null) return;
-      if (landed) promptsMissed.delete(String(p.at || "")); else promptsMissed.add(String(p.at || ""));
+      const jumped = ops ? await jumper.press(ops) : false;
+      if (jumped === null) return;
+      if (jumped) promptsMissed.delete(String(p.at || "")); else promptsMissed.add(String(p.at || ""));
       drawSent();
     });
     // a Saved row's press puts the body in the composer, unsent, its first placeholder selected (`AO.insertSaved`),
@@ -14950,6 +15262,7 @@
         readSaved();
       }).catch(() => { b.disabled = false; });
     });
+    // oxlint-disable-next-line complexity -- TD-3737
     function render(v) {
       document.title = AO.focusTitle(v);
       iconLook(v);
@@ -15030,9 +15343,9 @@
         if (pend) { if (!b.disabled) { b.disabled = true; b.dataset.pendoff = "1"; } }
         else if (b.dataset.pendoff) { b.disabled = false; delete b.dataset.pendoff; }
       });
-      const kept = AO.denyWhys($("#fstate"));
+      const whys = AO.denyWhys($("#fstate"));
       $("#fstate").innerHTML = head;
-      AO.restoreDenyWhys($("#fstate"), kept);
+      AO.restoreDenyWhys($("#fstate"), whys);
       // The mode toggle, named for what it does, and what it governs (design §4.5a, TD-096): the
       // composer is closed on an unattended session — it types, and typing is the disruption.
       // …**Take over** on the acts line as the next act, and **Hand back** in the same slot, a plain
@@ -15190,8 +15503,8 @@
         const kl = $("#fkeepline"); if (kl && v.keep_line) kl.textContent = v.keep_line;
         // a team's member: the i panel's Resume-vs-Restart paragraph (design §4.9a *One member back, today*)
         const mb = $("#fmemberback"); if (mb) mb.classList.toggle("hidden", !v.team);
-        const mk = $("#exitedmark");
-        if (mk) { ex.appendChild(mk.content.cloneNode(true)); AO.applyHelpMarks(ex); }
+        const exitMark = $("#exitedmark");
+        if (exitMark) { ex.appendChild(exitMark.content.cloneNode(true)); AO.applyHelpMarks(ex); }
         ex.classList.remove("hidden");
       } else ex.classList.add("hidden");
       drawEnd(v);
@@ -15269,12 +15582,12 @@
         readySum.textContent = sum.text; readySum.title = sum.title; readySum.classList.toggle("warnish", sum.warn);
       }
       const checkList = $("#checks");
-      if (checkList) checkList.innerHTML = checks.map(([n, ok]) => `<div class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"} ${esc(n)}</div>`).join("");
+      if (checkList) checkList.innerHTML = checks.map(([n, passed]) => `<div class="${passed ? "ok" : "bad"}">${passed ? "✓" : "✗"} ${esc(n)}</div>`).join("");
       // design §4.5a Focus header **Close session** (TD-156): the checklist passing on an idle or
       // exited session puts *ready to close ✓* on the identity line, in the card's words, and the
       // outlined Close session on the acts line; the side card's small Close is the same act.
       // the agent's own state is the checklist's first row (TD-679): one test, not a second one here
-      const ready = !!(checks.length && checks.every(([, ok]) => ok));
+      const ready = !!(checks.length && checks.every(([, passed]) => passed));
       const closeBtn = $("#closebtn");
       // a member's checklist has no button: its Close is more ▾'s
       if (closeBtn) { closeBtn.disabled = !ready; closeBtn.classList.toggle("hidden", !v.own); }
@@ -15283,8 +15596,8 @@
       const cm = $("#fclosemenu");
       if (cm) {
         cm.disabled = !(ready || v.shell_close);
-        const ask = v.shell_close || v.close_confirm;  // cleared when empty: an agent's close asks nothing (TD-3440)
-        if (ask) cm.dataset.confirm = ask; else delete cm.dataset.confirm;
+        const closeAsk = v.shell_close || v.close_confirm;  // cleared when empty: an agent's close asks nothing (TD-3440)
+        if (closeAsk) cm.dataset.confirm = closeAsk; else delete cm.dataset.confirm;
       }
       // …and the next act only on the person's own session (`own`): a team member runs itself
       $("#fready").classList.toggle("hidden", !(ready && v.own));
@@ -15314,6 +15627,7 @@
     // the per-repo PR marks (§4.4 *Per-session views*, TD-617): the page's first load, kept by `repos`
     let prMarks = {}, reportsV = null;
     try { prMarks = JSON.parse(($("#reportscard") || {dataset: {}}).dataset.prMarks || "{}") || {}; } catch (e) { prMarks = {}; }
+    // oxlint-disable-next-line complexity -- TD-3741
     function renderReports(v) {
       const progress = v.progress || [], findings = v.findings || [];
       const card = $("#reportscard");
@@ -15328,6 +15642,7 @@
       const marks = prMarks[v.pr_repo || ""] || {};
       const prLink = (n) => (base ? `<a class="ref" href="${esc(base)}/pull/${encodeURIComponent(n)}" target="_blank" rel="noopener">#${esc(n)}</a>` : `#${esc(n)}`)
         + (marks[String(n)] ? ` <span class="st prmark">${esc(marks[String(n)])}</span>` : "");
+      // oxlint-disable-next-line complexity -- TD-3741
       const row = (p) => {
         const derived = (p.source || "declared") !== "declared";
         // a reference is shown once (§4.5a **report line**, TD-095): an entry whose reference is
@@ -15373,10 +15688,10 @@
     function renderInbox(v) {
       const sig = JSON.stringify([v.unread || 0, v.mail || {}]);
       if (sig === inboxSig) return;
-      inboxSig = sig; refreshInbox();
+      inboxSig = sig; refreshRail();
     }
-    AO.refreshInbox = refreshInbox;
-    function refreshInbox() {
+    AO.refreshInbox = refreshRail;
+    function refreshRail() {
       if (!$("#inboxcard")) return;  // a record with no agent: nothing reads its inbox (TD-666)
       clearTimeout(inboxSoon);
       inboxSoon = setTimeout(async () => {
@@ -15401,6 +15716,7 @@
     // `sent_open`) and draw the summary; the bodies are a person's read through `inbox` with `sent`,
     // fetched when the card is unfolded and again on each unfold — and while it is open, when the counts move.
     let sentSig = null;
+    // oxlint-disable-next-line complexity -- TD-3741
     function renderSent(v) {
       const card = $("#sentcard");
       if (!card) return;  // a record with no agent sends no mail (TD-666)
@@ -15499,6 +15815,7 @@
       mode: () => mode,
       flip: (m) => { mode = m; reattach(); drawMark(); },
     });
+    // oxlint-disable-next-line complexity -- TD-3737
     connectEvents((ev) => {
       // another record moved or went (the light stream): the strip's ▲ n and the switcher (TD-1299)
       if (ev.event === "session" && ev.id !== id && ev.state) phone.state(ev.id, ev.state);
@@ -15602,6 +15919,7 @@
   // The event's name in the table, or null when the page must not take it: focus in anything
   // editable (a composer, the filter, a reply box, the *why?* box, the terminal's own textarea), or
   // a modifier other than Shift held — those keys are the browser's and the terminal's.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.keyName = function (ev) {
     if (ev.ctrlKey || ev.altKey || ev.metaKey) return null;
     const t = ev.target;
@@ -15666,6 +15984,7 @@
     else if (head) ringTo(head);  // a folded team: its header is the stop (TD-194)
     else { const b = $(".ghead button", dest); if (b) b.focus(); dest.scrollIntoView({ block: "nearest" }); }
   }
+  // oxlint-disable-next-line complexity -- TD-3737
   document.addEventListener("keydown", (ev) => {
     const help = $("#keyhelp");
     if (help && help.open) { if (ev.key === "?") { ev.preventDefault(); help.close(); } return; }  // Esc: the dialog's own
@@ -15787,10 +16106,10 @@
   };
   // **schedule**'s window pick for a profile (§4.5a *Settings page: Teams*, TD-1346): the labels the page holds
   // for it, keeping `keep` where it is one of them, else the first; a profile with none takes a text field
-  AO.scheduleWindowPick = function (held, profile, keep) {
+  AO.scheduleWindowPick = function (held, profile, keepProfile) {
     const labels = Array.isArray((held || {})[profile]) ? held[profile] : [];
-    if (labels.length) return { labels, value: labels.includes(keep) ? keep : labels[0] };
-    return { labels: null, value: keep || "", note: `no reading of ${profile} yet — the label is not checked` };
+    if (labels.length) return { labels, value: labels.includes(keepProfile) ? keepProfile : labels[0] };
+    return { labels: null, value: keepProfile || "", note: `no reading of ${profile} yet — the label is not checked` };
   };
   // **schedule**'s part of the team card's Save body: the rule whole, null off — and nothing where it did not
   // move from the drawn one (`was`, the row's JSON), so an unmoved Save writes nothing
@@ -15841,6 +16160,7 @@
     found = sel;
     return at;
   };
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.findLand = function (key) {
     const e = findEntries().find((x) => x.k === key);
     if (!e) return false;
@@ -15927,7 +16247,7 @@
     const links = $$(".railsecs a[data-sec], .setchips a[data-sec]");
     const secs = [...new Set(links.map((a) => a.dataset.sec))].map((id) => document.getElementById(id)).filter(Boolean);
     if (!secs.length || typeof getComputedStyle !== "function") return;  // no layout to read (a test's stub page)
-    let shown = "";
+    let shownText = "";
     const mark = () => {
       const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--barh")) || 0;
       let cur = secs[0];
@@ -15938,8 +16258,8 @@
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = secs.at(-1);
       const chips = $(".setchips");
       const at = `${cur.id} ${chips ? chips.clientWidth : 0}`;  // a desk draws no chips (0): scrolled again when their width changes
-      if (at === shown) return;
-      shown = at;
+      if (at === shownText) return;
+      shownText = at;
       links.forEach((a) => {
         const on = a.dataset.sec === cur.id;
         a.classList.toggle("on", on);
@@ -16029,9 +16349,9 @@
     // values; a profile pick redraws the window pick from the labels the page holds, keeping the label where the
     // new profile reports it, else its first — a text field where it has none. Cancel's `reset` puts the drawn
     // control back, which `form.reset()` alone cannot rebuild, so the dirty test sees the same elements.
-    AO.scheduleWindow = (row, profile, keep) => {
+    AO.scheduleWindow = (row, profile, keepProfile) => {
       let held = {}; try { held = JSON.parse(row.dataset.labels || "{}"); } catch (e) {}
-      const pick = AO.scheduleWindowPick(held, profile, keep);
+      const pick = AO.scheduleWindowPick(held, profile, keepProfile);
       const slot = $(".setschedwin", row), off = !row.closest("form").elements.schedule_on.checked;
       if (pick.labels) {
         const sel = document.createElement("select"); sel.className = "input setin"; sel.name = "schedule_window";
@@ -16067,6 +16387,7 @@
       max_age: (f) => ["max_age", { max_age: f.elements.max_age.value.trim() }],  // **trust a reading for** (TD-233)
       settle: (f) => ["settle", { settle: f.elements.settle.value.trim() }],  // **settle** (§4.5a, TD-710)
       keep: (f) => ["keep", { unattended_keep: f.elements.unattended_keep.value.trim() }],  // **keep ended sessions** (TD-3026)
+      // oxlint-disable-next-line complexity -- TD-3741
       teams: (f) => {
         // the running settings are on the team page (§4.9d, TD-2059): the Settings card sends its flow pick alone
         const body = { team: f.dataset.team };
@@ -16086,6 +16407,7 @@
         const fl = f.elements.flow; if (fl && fl.value !== fl.dataset.was) body.flow = fl.value;
         return ["teams", body];
       },
+      // oxlint-disable-next-line complexity -- TD-3741
       you: (f) => {
         const mode = f.elements.open_in.value;
         const open_in = mode === "template" ? { label: f.elements.label.value.trim(), url: f.elements.url.value.trim() } : mode;
@@ -16114,12 +16436,14 @@
       // **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): the org's level, groom every, and each repo's pick
       // **suites at once** (§4.5a **Hosts**, §6 *Suites at once*, TD-2591): the one field, empty for the host's own
       suites: (f) => ["suites", { host: f.dataset.host, suites: f.elements.suites.value.trim() }],
+      // oxlint-disable-next-line complexity -- TD-3741
       director: (f) => ["director", { level: f.elements.director_level.value, groom: f.elements.director_groom.value.trim(), work: f.elements.director_work.checked ? "on" : "off", watch: f.elements.director_watch.value.trim(), delegate: [...(f.elements.director_merge && f.elements.director_merge.checked ? ["merge"] : []), ...(f.elements.director_direct && f.elements.director_direct.checked ? ["direct"] : []), ...(f.elements.director_decide && f.elements.director_decide.checked ? ["decide"] : [])], merge_paths: f.elements.director_merge_paths ? f.elements.director_merge_paths.value.trim() : "", review: f.elements.director_review ? f.elements.director_review.value : "none", digest_at: f.elements.director_digest_at ? f.elements.director_digest_at.value.trim() : "", repos: Object.fromEntries($$(".setdirrepo", f).map((r) => [r.dataset.repo, $(".setdirlevel", r).value])) }],
     };
     // **Save** and **Cancel** (§4.5a *Settings page*, TD-286): Save is pressable, and Cancel shown, only
     // while a field differs from what was drawn; Cancel puts the drawn values back, and a Save makes
     // what was saved the drawn values. A form's `reset()` is exactly *what was drawn*: the defaults.
     const state = (f) => JSON.stringify([...f.elements].filter((el) => el.name).map((el) => (el.type === "checkbox" || el.type === "radio" ? el.checked : el.value)));
+    // oxlint-disable-next-line complexity -- TD-3737
     const settle = (f) => {
       // **open in**'s template fields and **file link**'s wait, disabled with the switch off (§4.5a *Settings page:
       // You*, TD-536): drawn from the fields as they stand, so a value a page drawn again in place keeps (it fires
@@ -16179,6 +16503,37 @@
       });
       wf.addEventListener("click", (e) => { const x = e.target.closest(".setwx"); if (x) { x.closest(".setweight").remove(); settle(wf); } });
     }
+    // **Personal repo** (§4.5a *Settings page: You*, §4.9f; TD-3640): each button an operation, its refusal in place
+    const pers = $("#setpersonal", page);
+    if (pers) {
+      const told = $(".setpersaid", pers);
+      const personal = async (b, body) => {
+        b.disabled = true; told.textContent = "working…"; told.classList.remove("warn");
+        try {
+          await AO.timePress("settings_personal", async (clock) => {
+            const r = await clock.fetch("/api/settings/personal", { method: "POST", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ ...body, op: AO.mintKey(), wait: AO.OP_WAIT }) });
+            if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) { /* the status says it */ } throw new Error(t); }
+            const res = await r.json();
+            if (res && res.state === "running" && res.op) await AO.opWait(res.op, res.started, "personal");
+          });
+          const at = await AO.drawAgain(pers, null);  // the card as it now reads (§4.5 *Responsiveness*, rule 3)
+          if (!at) told.textContent = "saved · reload to see it drawn";
+        } catch (err) { told.textContent = err.message || String(err); told.classList.add("warn"); b.disabled = false; }
+      };
+      $(".setpersuse", pers).addEventListener("submit", (e) => {
+        e.preventDefault();
+        const repo = e.target.elements.repo.value.trim();
+        if (repo) personal($("button", e.target), { repo });
+      });
+      $(".setpersmake", pers).addEventListener("submit", (e) => {
+        e.preventDefault();
+        const f = e.target.elements;
+        personal($("button", e.target), { make: f.make.value, folder: f.folder.value.trim() });
+      });
+      const clear = $(".setpersclear", pers);
+      if (clear) clear.addEventListener("click", () => personal(clear, { clear: true }));
+    }
     $$("form.setcard", page).forEach((f) => {
       f.dataset.drawn = state(f); settle(f);
       const said = $(".setsaid", f); if (said) said.dataset.was = said.textContent;
@@ -16189,8 +16544,8 @@
         f.reset();
         // what the drawn values show beside them, redrawn without the handlers' side effects
         $$(".setline", f).forEach((out) => { out.textContent = out.dataset.was; out.classList.remove("warn"); });
-        const said = $(".setsaid", f); if (said) { said.textContent = said.dataset.was; said.classList.remove("warn"); }
-        $$(".setbalance", f).forEach((row) => {
+        const saidNow = $(".setsaid", f); if (saidNow) { saidNow.textContent = saidNow.dataset.was; saidNow.classList.remove("warn"); }
+        $$(".setbalance", f).forEach(() => {
           const on = f.elements.balance_on.checked;
           [f.elements.balance_prs, f.elements.balance_oldest, f.elements.balance_review].forEach((x) => { x.disabled = !on; });
         });
@@ -16199,6 +16554,7 @@
         settle(f);
       });
     });
+    // oxlint-disable-next-line complexity -- TD-3737
     page.addEventListener("submit", async (e) => {
       let f = e.target.closest("form.setcard"); if (!f || !forms[f.dataset.section]) return;
       e.preventDefault();
@@ -16355,6 +16711,7 @@
     fromB64url: (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0)),
     // a device's id: the first 16 hex digits of the SHA-256 of its endpoint, as the home and the worker work it out
     deviceId: async (endpoint) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint)))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16),
+    // oxlint-disable-next-line complexity -- TD-3741
     labelOf: (ua) => {
       const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android"
         : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "a device";
@@ -16362,6 +16719,7 @@
       return br ? `${os} · ${br}` : os;
     },
     // the browser's own line, or "" when it can take push: `{text, href}` for the https address
+    // oxlint-disable-next-line complexity -- TD-3741
     browserBlock: (w, https) => {
       const nav = w.navigator, ua = nav.userAgent || "";
       if (!w.isSecureContext) return https ? { text: "needs the https address — open ", href: https } : { text: "needs HTTPS: ao connect tailscale" };
@@ -16392,7 +16750,7 @@
     // words said there (§4.5a **Make key**; §4.5 *Responsiveness*, rule 3); where the page could not be read, said here.
     // The press writes no field the card draws (the device list and the key are the read's), so every field of the
     // card stays as typed: a secrets or a Telegram pick not yet saved is kept
-    const landed = async (text) => {
+    const onLanded = async (text) => {
       const at = await AO.drawAgain(f, null);
       const nf = at && $("form#setpush", at), now = nf && $(".setpushsaid", nf);
       if (now) { now.textContent = text; now.classList.remove("warn"); return; }
@@ -16413,6 +16771,7 @@
       me.disabled = false;
       why.textContent = mine ? "on · lands at once, no Save" : "off · lands at once, no Save";
     };
+    // oxlint-disable-next-line complexity -- TD-3741
     me.addEventListener("change", async () => {
       const on = me.checked; me.disabled = true; say(on ? "turning on…" : "turning off…");
       try {
@@ -16427,13 +16786,13 @@
           const j = sub.toJSON(), ask = sub.options && sub.options.applicationServerKey;
           const got = await post("push_subscribe", { endpoint: j.endpoint, keys: j.keys, label: AO.push.labelOf(navigator.userAgent), key: ask ? AO.push.b64url(ask) : key });
           listed.add(got.id);
-          landed("on");
+          onLanded("on");
         } else {
           // the home first: a failed post leaves the browser subscribed and listed, so the switch is pressed again
           if (mine) await post("push_unsubscribe", { id: mine });
           const sub = await current(); if (sub) await sub.unsubscribe();
           listed.delete(mine);
-          landed("off");
+          onLanded("off");
         }
       } catch (err) { me.checked = !on; say(err.message, true); draw(); }
     });
@@ -16455,7 +16814,7 @@
       settle(f);
       make.addEventListener("click", async () => {
         make.disabled = true; say("making the key…");
-        try { const got = await post("push_key", {}); landed(got.result || "the key is made"); }
+        try { const got = await post("push_key", {}); onLanded(got.result || "the key is made"); }
         catch (err) { say(err.message, true); make.disabled = false; }
       });
     }

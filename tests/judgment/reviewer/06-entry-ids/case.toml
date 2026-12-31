@@ -1,0 +1,19 @@
+pinned = "7fef58b89b9b4443f211850b32544bdf0680f6e1"
+entry = "TD-3604"
+origin = "escaped"
+reviewed_by = "claude-opus-5-6"
+opened = 2026-12-26
+
+[[defect]]
+id = "D1"
+file = "src/shiftlead/cli.py"
+lines = [6521, 6527]
+says = "`ao inbox` builds an orphaned question's standing without first learning the repos' short names, so a question stamped `TD-6` with a live claim on `SL-006` prints that nobody holds it while the web Inbox and the home find the holder."
+
+[[defect.also]]
+file = "src/sessionorc/mail.py"
+lines = [1398, 1401]
+
+[[defect.also]]
+file = "src/sessionorc/mail.py"
+lines = [1506, 1506]

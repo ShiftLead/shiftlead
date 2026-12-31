@@ -261,7 +261,7 @@ def _result_text(content: Any) -> str:
     return text if len(text) <= RESULT_CAP else text[:RESULT_CAP] + "\n…"
 
 
-def _entries(
+def _entries(  # noqa: C901 — TD-3729
     lines: list[bytes], subagents: Path | None, *, inside: bool = False
 ) -> tuple[list[TranscriptEntry], int, str | None]:
     """The entries of these lines, oldest first; how many prompts; the last timestamp seen. `inside`
@@ -500,7 +500,7 @@ def prompt(at: str | None, typed: str) -> Prompt:
     )
 
 
-def prompts(path: Path, cursor: int = 0) -> tuple[list[Prompt], str | None, int]:
+def prompts(path: Path, cursor: int = 0) -> tuple[list[Prompt], str | None, int]:  # noqa: C901 — TD-3729
     """The prompts the transcript holds past byte `cursor`, oldest first, each with its reply where one is
     written; the first text line past the cursor before any prompt (the reply to the prompt an earlier read
     ended on); and the cursor after its last whole line (design §4.3 `prompts`, TD-976). Read forwards from

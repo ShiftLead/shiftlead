@@ -396,6 +396,7 @@ async def _member(person, tmp_path, name="w"):
     )["id"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_member_killed_and_restarted_in_one_tick_is_on_its_incident_with_what_it_held(agent, tmp_path):
     """The pass runs before §6's rules: rule 1 restarts the killed member in the tick that saw it die, and the line is

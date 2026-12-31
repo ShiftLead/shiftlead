@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -97,6 +97,14 @@ def split_address(address: str) -> tuple[str, str | None]:
     if not sep:
         return text, None
     return sid.strip(), (host.strip() or None)
+
+
+def other_hosts_address(record: Mapping[str, Any], *, local: str) -> str | None:
+    """`<id>@<host>` for a record of a host other than `local`, None for `local`'s own."""
+    host = record.get("host")
+    if not host or host == local:
+        return None
+    return f"{split_address(str(record['id']))[0]}@{host}"
 
 
 def qualify(address: str, *, local: str) -> str:

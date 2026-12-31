@@ -625,7 +625,7 @@ def _listed_round(
     return stage_audit.next_listed(every, s, team, owner, f.now)
 
 
-def audit_rounds(
+def audit_rounds(  # noqa: C901 — TD-3726
     team: str,
     flow_doc: Any,
     store: StageStore | None,

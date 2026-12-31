@@ -174,7 +174,7 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
        this one once it starts. The candidates are the sessions holding `control` — nothing
        else could act on it anyway — and none is selected by default: an empty list means nobody
        may act on it, which is the explicit default, so the note states it rather than warning. #}
-    <div class="field" id="controllers" data-default="{{ default_controllers|join(',') }}">
+    <div class="field" id="controllers" data-default="{{ default_controllers|join(',') }}"{% if prefill.nobody %} data-nobody="1"{% endif %}>
       <label>Controllers</label>
       {% if control_holders %}
         <div class="row gap wrap">

@@ -184,6 +184,17 @@ def _row_places(r: Mapping[str, Any], card_repo: str, top: bool) -> list[Place]:
     return out
 
 
+def _synopsis_places(src: Mapping[str, Any], repo: str) -> list[Place]:
+    """An item's synopsis, a place for each of its words and one for its design PR."""
+    pr = str(src.get("pr") or "")
+    key = (str(src.get("root") or ""), str(src.get("sha") or ""), str(src.get("path") or ""))
+    out = [_place(SYNOPSIS, text, text, repo, raw) for text, raw in _synopsis_words(*key)]
+    if pr:
+        number = rendermod.pr_ref(repo, int(pr)).lower() if pr.isdigit() else ""
+        out.append(_place(SYNOPSIS, f"Design PR #{pr}", f"#{pr}", repo, None, *filter(None, [number])))
+    return out
+
+
 def card_places(c: Mapping[str, Any], step: bool = False) -> list[Place]:
     """A card's words by place, in the page's order. `step`: a grouped step's line, which draws no consequence and no
     second sentence (`inbox.row_places`)."""
@@ -202,13 +213,7 @@ def card_places(c: Mapping[str, Any], step: bool = False) -> list[Place]:
         for p in _item_places(m, repo, step, False):
             by.setdefault(p[0], []).append(p)
         if isinstance(src := m.get("synopsis_src") or row.get("synopsis_src"), Mapping):
-            pr = str(src.get("pr") or "")
-            key = (str(src.get("root") or ""), str(src.get("sha") or ""), str(src.get("path") or ""))
-            for text, raw in _synopsis_words(*key):
-                syns.append(_place(SYNOPSIS, text, text, item_repo, raw))
-            if pr:
-                number = rendermod.pr_ref(item_repo, int(pr)).lower() if pr.isdigit() else ""
-                syns.append(_place(SYNOPSIS, f"Design PR #{pr}", f"#{pr}", item_repo, None, *filter(None, [number])))
+            syns += _synopsis_places(src, item_repo)
     entries = _row_places(top, repo, True) if top else []
     rows = ticket.page_rows(c)
     for r in [*rows["open"], *rows["done"]]:

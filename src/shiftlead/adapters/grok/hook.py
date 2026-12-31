@@ -97,7 +97,7 @@ def _get(payload: dict[str, Any], camel: str, snake: str) -> Any:
     return payload.get(snake) if v is None else v
 
 
-def translate(payload: dict[str, Any]) -> dict[str, Any] | None:
+def translate(payload: dict[str, Any]) -> dict[str, Any] | None:  # noqa: C901 — TD-3729
     """Hook payload → agent `hook` params (without the session). None = nothing to report."""
     ev = payload.get("hook_event_name") or ""
     child = not _main_thread(payload)

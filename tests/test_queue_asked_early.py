@@ -9,6 +9,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from attached import drawn as drawn_attach
 from test_queue import NOW, _entry, _repo
 from test_queue_board_hold import HELD, _read, _row
 
@@ -272,12 +273,12 @@ def _early_row(tmp_path) -> dict:
 def test_an_early_ledger_item_is_grey_counted_on_no_pill_and_counts_for_start_session(tmp_path):
     from test_queue_covers_once import ledger_row
 
-    from shiftlead.ui.queue import answered_case, attach, card_wants, items_n
+    from shiftlead.ui.queue import answered_case, card_wants, items_n
 
     assert answered_case({"row": "ledger", "early": True}) == "early"
     assert answered_case({"row": "ledger", "early": True, "then_yours": ["r#TD-9"]}) == "then_yours"
     marked = {**ledger_row(1), "early": True, "early_line": "once TD-002 closes"}
-    got = attach({}, lambda e, sec: e.get("id"), [marked], lambda c, ref, on: {"repo": "r", "ref": ref})
+    got = drawn_attach({}, lambda e, sec: e.get("id"), [marked], lambda c, ref, on, *_: {"repo": "r", "ref": ref})
     items = got["cards"]["r#TD-001"]["needs"]
     assert [(m["item"], m["want"]) for m in items] == [("r#TD-001", "answered")] and items[0]["starts"]
     w = card_wants({"needs": items}, "r#TD-001", True)
@@ -312,13 +313,15 @@ def test_the_later_row_draws_the_early_line_with_its_question_whole(tmp_path):
 def test_a_covering_line_stands_in_an_early_entrys_place():
     from test_queue_covers_once import ENTRIES, index, ledger_row, line
 
-    from shiftlead.ui.queue import attach, item_home
+    from shiftlead.ui.queue import item_home
 
     idx = index(("r#TD-050", [50, 51, 52]))
     placed = {**line(), **item_home(line(), idx, entries=ENTRIES)}
     later = [ledger_row(n, "r#TD-050") for n in (50, 52)]
     later.append({**ledger_row(51, "r#TD-050"), "early": True, "early_line": "once TD-055 closes"})
-    got = attach({"needs": [placed]}, lambda e, sec: e.get("key") or e.get("id"), later)["cards"]["r#TD-050"]["needs"]
+    got = drawn_attach({"needs": [placed]}, lambda e, sec: e.get("key") or e.get("id"), later)["cards"]["r#TD-050"][
+        "needs"
+    ]
     assert [m["html"] for m in got] == ["board:k1"], "the line alone, no early item beside it"
 
 

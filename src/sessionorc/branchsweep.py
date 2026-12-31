@@ -246,7 +246,7 @@ def _forge_prs(ctx: _Repo, branch: str) -> list[dict] | None:
     return [p for p in got if isinstance(p, dict)] if isinstance(got, list) else None
 
 
-def _proof(ctx: _Repo, branch: str, tip: str) -> tuple[str | None, str | None]:
+def _proof(ctx: _Repo, branch: str, tip: str) -> tuple[str | None, str | None]:  # noqa: C901 — TD-3727
     """Step 6: `(proof, None)` where the branch has landed, else `(None, why)`."""
     on = _on_default(ctx, tip)
     if on is None:
@@ -334,7 +334,7 @@ def _delete(ctx: _Repo, branch: str, tip: str, commits: list[str], hold: Hold | 
         release()
 
 
-def sweep(
+def sweep(  # noqa: C901 — TD-3727
     repos: Iterable[Path | str],
     *,
     cursor: tuple[str, str] | None,

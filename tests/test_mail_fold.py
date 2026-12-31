@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from conftest import park_ticks
 from test_handed_entry import _registry
+from test_seat_policy import seats_run
 
 from sessionorc import store as store_mod
 from sessionorc.agent_common import RpcError
@@ -24,6 +25,14 @@ from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import PERSON
 from sessionorc.store import PersonInboxStore, SessionStore
 from shiftlead import cli
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
+
 
 INBOX = "person_inbox.json"
 
@@ -90,8 +99,8 @@ def _limited(agent, sid: str) -> None:
 
 
 async def _team(person, tmp_path):
-    tl = await _mk(person, tmp_path, "tl", seat={"trigger": "asks", "tags": True})
-    rv = await _mk(person, tmp_path, "rv", seat={"trigger": "asks"})
+    tl = await _mk(person, tmp_path, "tl", builtin="techlead", seat={"trigger": "asks", "tags": True})
+    rv = await _mk(person, tmp_path, "rv", builtin="techlead", seat={"trigger": "asks"})
     w = await _mk(person, tmp_path, "w")
     return tl, rv, w
 
@@ -465,8 +474,8 @@ async def test_a_handed_entry_moved_to_another_team_killed_at_its_save_is_never_
     _registry(tmp_path, repo)
     await park_ticks(agent)
     async with LocalClient() as person:
-        first = await _seat_session(person, tmp_path / "a")
-        second = await _seat_session(person, tmp_path / "b")
+        first = await _seat_session(person, tmp_path / "a", team="db", repo=str(repo), name="tl-a")
+        second = await _seat_session(person, tmp_path / "b", repo=str(repo), name="tl-b")
         teams = [{"team": "db", "seat": first}, {"team": "ao-grind", "seat": second}]
         _limited(agent, second)
         blank = await person.call("entry_add", repo="shiftlead", type="debt", text="blank", teams=teams)

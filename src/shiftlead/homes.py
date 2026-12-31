@@ -576,7 +576,7 @@ def step(
     return out
 
 
-def _step(
+def _step(  # noqa: C901 — TD-3726
     store: StageStore,
     me: Me,
     state: dict[str, Any],
@@ -697,7 +697,7 @@ def _taken(
     return doc
 
 
-def _settle(
+def _settle(  # noqa: C901 — TD-3726
     out: StepResult,
     store: StageStore,
     me: Me,
@@ -773,7 +773,7 @@ def _settle(
 QUIET_HOME = timedelta(hours=24)  # a home unheard from this long, with something waiting for it, is told of once
 
 
-def _tell(
+def _tell(  # noqa: C901 — TD-3726
     out: StepResult,
     store: StageStore,
     me: Me,
@@ -876,7 +876,7 @@ def _open_of(store: StageStore, team: str) -> bool:
     return any(r.get("team") == team and not r.get("closed_at") for r in records)
 
 
-def start_refusal(
+def start_refusal(  # noqa: C901 — TD-3726
     store: StageStore,
     me: Me,
     state: Mapping[str, Any],
@@ -915,7 +915,7 @@ def start_refusal(
     return None
 
 
-def start(
+def start(  # noqa: C901 — TD-3726
     store: StageStore,
     me: Me,
     state: dict[str, Any],
@@ -1043,7 +1043,7 @@ class _Plan:
     candidates: tuple[str, ...]
 
 
-def _plan(
+def _plan(  # noqa: C901 — TD-3726
     branch: Branch,
     me: Me,
     state: Mapping[str, Any],
@@ -1534,7 +1534,7 @@ def press_names(branch: Branch, me: str, now: datetime) -> tuple[str, dict[str, 
 # -- the host agent's one way in (`shiftlead.home_calls` `homes`) ------------------------------------------
 
 
-def call(
+def call(  # noqa: C901 — TD-3726
     op: str,
     *,
     root: str | Path,

@@ -136,7 +136,7 @@ ENTRY_PLACEHOLDER = "{entry}"
 # not a brief — its first sentence `WORK_OPENING`'s by the chosen entry's `why_key` (its own slots the page it
 # was pressed on, the id, the repo and the ledger file), then the card's ids, waits on me and the rest.
 WORK_TEMPLATE = "work.md"
-WORK_SLOTS = ("{opening}", "{mine}", "{rest}", "{held}")
+WORK_SLOTS = ("{opening}", "{mine}", "{rest}", "{held}", "{close}")
 WORK_CARD = "{card}"  # filled last, after `WORK_SLOTS` (TD-1903)
 WORK_OPENING = {
     "yours": "I opened this session from the {where} to work {id} of {repo}'s ledger ({ledger}) myself: it waits "
@@ -372,7 +372,7 @@ def moved_repo(cfg: RepoConfig) -> bool:
     return text is not None and ledger_mod.is_moved(text)
 
 
-def layout(cfg: RepoConfig, guide: str | None = None) -> dict[str, str]:
+def layout(cfg: RepoConfig, guide: str | None = None) -> dict[str, str]:  # noqa: C901 — TD-3725
     """Each of `LAYOUT_SLOTS` for `cfg`'s repo (design §5 *The seams*, TD-1011): the cadence's slots
     agent-cadence's paths — under `files/` in agent-cadence's own source (`cadence.is_source`'s test, read with
     `there`),
@@ -476,6 +476,31 @@ def merge_line(check: str, squash: str) -> str:
     )
 
 
+# **Tell me more** (design §4.9i *Tell me more*, TD-4169): the opening sentences in place of `WORK_OPENING`'s on a
+# question's button, `{item}` the question's item id and `{id}` the entry it is about
+WORK_TELL = (
+    "I opened this session from the Queue with Tell me more on {item}, a question about {id} of {repo}'s ledger "
+    "({ledger}). First explain the question to me in under 150 words, checked against the entry, its pull request "
+    "and its last review, and say where you disagree with the card. Then answer what I ask. Change nothing but the "
+    "answer I give you."
+)
+# …the closing paragraph of `work.md` on any other press, and Tell me more's in its place: how the answer is recorded
+WORK_CLOSE = (
+    "Read the entry, check the code and the design for what is already built or decided, and tell me in a few lines "
+    "what it asks of me and what you would do first."
+)
+WORK_TELL_CLOSE = (
+    "When I give you my answer, repeat its label back to me and then record it with `agent-cadence lift {id} --answer "
+    '"<label>"`, and land it as cadence §2.4.7 has a person\'s own session do, on the branch you are on. For *Not '
+    "yet*, or where the lift is refused, tell me which button on the card to press instead."
+)
+# …and its holder sentence: the answer is still this session's to record, the holder's work still its own
+WORK_TELL_HELD = (
+    "{id} is held by {name}{branch}{review}, so the work on it is that session's: read its branch and its PR, but "
+    "never push to them. Recording my answer is still yours to do."
+)
+
+
 def work_text(
     id_: str,
     repo: str,
@@ -491,6 +516,7 @@ def work_text(
     added: str = "",
     held: Mapping[str, Any] | None = None,
     steps: Sequence[str] = (),
+    tell: str = "",
 ) -> str:
     """`work.md` filled: the opening prompt **Start session** sends (TD-678, TD-912). `why` a key of
     `WORK_OPENING` — *yours* (`Owner: paul`), *decision* (`decision (paul)`), *step* (a moved repo's `step (paul)`),
@@ -522,15 +548,21 @@ def work_text(
         opening = (WORK_STEPS_ENTRIES if lines else WORK_STEPS).replace("{steps}", ", ".join(steps))
     for slot, value in (("{where}", where), ("{id}", id_), ("{repo}", repo), ("{ledger}", ledger)):
         opening = opening.replace(slot, value)
+    close = WORK_CLOSE
+    if tell:  # **Tell me more**: the question first, and the answer recorded (§4.9i, TD-4169)
+        opening, close = WORK_TELL.replace("{item}", tell), WORK_TELL_CLOSE.replace("{id}", id_)
+        for slot, value in (("{id}", id_), ("{repo}", repo), ("{ledger}", ledger)):
+            opening = opening.replace(slot, value)
     ids = [", ".join(mine) or "none", ", ".join(rest) or "none"]
-    for slot, value in zip(WORK_SLOTS, (opening, *ids, _held(held, id_, kept)), strict=True):
+    holder = _held(held, id_, kept, WORK_TELL_HELD if tell else "")
+    for slot, value in zip(WORK_SLOTS, (opening, *ids, holder, close), strict=True):
         text = text.replace(slot, value)
     # no card: the slot and its blank lines go, one paragraph as before the slot (TD-1903)
     text = text.replace(WORK_CARD, "\n".join(card)) if card else text.replace(f"\n\n{WORK_CARD}\n\n", " ")
     return _with(text.strip(), added)
 
 
-def _held(held: Mapping[str, Any] | None, id_: str, kept: bool) -> str:
+def _held(held: Mapping[str, Any] | None, id_: str, kept: bool, sentence: str = "") -> str:
     """`{held}` filled: `" "` and `WORK_HELD` where another session holds `id_`, else `""` (TD-1984)."""
     held = held or {}
     name = str(held.get("name") or "")
@@ -538,7 +570,7 @@ def _held(held: Mapping[str, Any] | None, id_: str, kept: bool) -> str:
         return ""
     branch = str(held.get("branch") or held.get("git_branch") or "")
     pr = held.get("pr") or held.get("review_pr")
-    text = WORK_HELD + ("" if kept else WORK_HELD_TAKE)
+    text = sentence or WORK_HELD + ("" if kept else WORK_HELD_TAKE)
     for slot, value in (
         ("{branch}", f" on its branch {branch}" if branch else ""),
         ("{review}", f", in review #{pr}" if pr else ""),
@@ -831,7 +863,7 @@ class Role:
             lane, read=read, techlead=techlead, context=context, manager=manager, supplement=supplement
         )[0]
 
-    def compose(
+    def compose(  # noqa: C901 — TD-3725
         self,
         lane: list[str] | None = None,
         *,
@@ -1156,7 +1188,7 @@ def discover(start: Path | str) -> RepoConfig:
     return RepoConfig(root=here)
 
 
-def _apply(cfg: RepoConfig, key: str, value: Any, path: Path) -> None:
+def _apply(cfg: RepoConfig, key: str, value: Any, path: Path) -> None:  # noqa: C901 — TD-3725
     where = f"{path}: `{key}`"
     if key == "ledger":
         if not isinstance(value, str) or not value.strip():
@@ -1306,7 +1338,7 @@ def _commands(value: Any, where: str) -> dict[str, str]:
     return out
 
 
-def _role_block(name: str, raw: Any, where: str) -> dict[str, Any]:
+def _role_block(name: str, raw: Any, where: str) -> dict[str, Any]:  # noqa: C901 — TD-3725
     """One `roles.<name>:` entry, checked per key; only the keys given are kept, so the merge in
     `resolve_role` overrides exactly what the file says and nothing more."""
     here = f"{where}.{name}"
@@ -1535,7 +1567,7 @@ def role_names(cfg: RepoConfig, roles_overlay: dict[str, dict[str, Any]] | None 
     return list(dict.fromkeys([*PRESETS, *_dir_names(org_roles_dir()), *repo, *named]))
 
 
-def resolve_role(cfg: RepoConfig, name: str, roles_overlay: dict[str, dict[str, Any]] | None = None) -> Role:
+def resolve_role(cfg: RepoConfig, name: str, roles_overlay: dict[str, dict[str, Any]] | None = None) -> Role:  # noqa: C901 — TD-3725
     """The role's definition — a preset, else the org's role directory, else the repo's (§4.9c,
     TD-313), whole — then `roles_overlay` (`org.yml`'s `roles:`) < the repo's `roles:`, per key.
     An unknown name — a key no preset and no directory defines among them — is a `KeyError` naming

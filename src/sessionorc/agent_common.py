@@ -121,6 +121,7 @@ LOG_RETRY = timedelta(seconds=60)
 SEND_STALL_SECONDS = 5.0  # `send(wait=True)`: no sign of the prompt being taken within this → prompt-stalled
 PASTE_SHOW_SECONDS = 1.0  # `send`: how long the pasted text gets to appear in the composer before Enter (TD-027)
 SUBMIT_SECONDS = 1.5  # `send`: how long the composer gets to empty after Enter, per try (TD-027)
+TYPING_THREADS = 8  # prompts typed at once, each holding a thread to its end (§4.2, TD-4790)
 COMPOSER_LINES = 12  # raw rows an adapter's `composer` reads (the composer sits above a status line or two)
 LIMIT_DIALOG_LINES = 20  # raw rows an adapter's `limit_dialog` reads (§4.3 *The limit's dialog*, TD-3626)
 LIMIT_DIALOG_TRIES = 3  # the tick's closing keys for one dialog, one a tick, before it is left to the person
@@ -1101,7 +1102,7 @@ def permission_word(word: Any, switched: bool) -> str | None:
     return str(word)
 
 
-def _on_login(
+def _on_login(  # noqa: C901 — TD-3723
     login: Any,
     adapter: str,
     profile: str,
@@ -1212,11 +1213,6 @@ def _grants(names: list[str], allowed: tuple[str, ...] = GRANTS) -> list[str]:
     if bad:
         raise RpcError(f"unknown grant {', '.join(map(str, bad))}; grants are: {', '.join(allowed)}")
     return [g for g in allowed if g in names]
-
-
-async def _falsy(coro: Any) -> bool:
-    """`not await coro`: a composer that reads empty ("") or unreadable (None) counts as emptied."""
-    return not await coro
 
 
 def _pane_title(adapter: Any, pane_title: str) -> str | None:

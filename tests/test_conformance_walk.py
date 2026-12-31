@@ -284,7 +284,7 @@ class FakeAgent:
     def _settle(self, **kw):
         self.rec.update(state="idle", confidence="hook", pending=None, **kw)
 
-    def __call__(self, method: str, **p):
+    def __call__(self, method: str, **p):  # noqa: C901 — TD-3730
         self.calls.append(method)
         if method == "create":
             assert not self.ending, "resumed before the killed process's own end hook landed"

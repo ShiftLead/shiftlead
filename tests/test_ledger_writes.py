@@ -142,7 +142,9 @@ def test_no_code_writes_ledger_text_by_its_own_file_handling():
         if VENDORED in path.parents:
             continue
         found += _ledger_writers(path.relative_to(SRC), path.read_text(encoding="utf-8"))
-    assert found == []
+    # the one writer of a ledger's header where no ledger is (§4.9f *The Personal repo*, TD-3640): no entry text
+    started = [f for f in found if f.startswith("sessionorc/personal.py:") and " _start_ledger " in f]
+    assert len(started) == 1 and [f for f in found if f not in started] == []
 
 
 def test_the_grep_finds_no_entry_text_written_outside_the_writer():

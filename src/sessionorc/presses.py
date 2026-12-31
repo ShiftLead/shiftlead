@@ -85,7 +85,7 @@ class Presses:
             self._write()
 
 
-def target_of(kind: str, params: dict[str, Any]) -> str:
+def target_of(kind: str, params: dict[str, Any]) -> str:  # noqa: C901 — TD-3723
     """What a press is on, from its own parameters, before anything runs: the key a mark has, else the mail entry."""
     if kind in ("board_edit", "board_reply"):
         if entry := str(params.get("entry") or ""):

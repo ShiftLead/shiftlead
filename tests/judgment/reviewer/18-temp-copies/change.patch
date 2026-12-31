@@ -1,0 +1,707 @@
+diff --git a/docs/design/4.6-transport.md b/docs/design/4.6-transport.md
+index ec0a027efa1c7ad9b88db4289ad6a7daf40e1659..c11349ffb6525860f10c286ea96ab4787f0f358d 100644
+--- a/docs/design/4.6-transport.md
++++ b/docs/design/4.6-transport.md
+@@ -1567,7 +1567,14 @@
+     Without them `git status` skips the folder with only a warning, so its files would go unsaved, and the walks raise.
+     So its files are weighed, saved and removed like any other, and a change of a folder's owner bits is no write to the
+     comparison below. A folder that still cannot be listed, another user's say, keeps the directory. A dry run gives no
+-    bit. Any removal of a scratch directory gets through such a folder of this uid. Refused: **naming its files in
++    bit. Any removal of a scratch directory gets through such a folder of this uid.
++    **Every rule that takes a directory opens one the same way** (TD-3989): the hourly release of test runs and of
++    `copies/`, the pressure pass's rules 1, 3 and 4, and *tool temp* give the bits where they read for a write, weigh
++    git work or remove, so a tree holding such a folder of this uid ages and goes as any other. A folder lacking those
++    bits has its change time left out where a rule reads one (part 4, *tool temp*), since giving the bits and putting
++    them back moves it, and a tree opened each pass would never read as quiet; its modification time and everything in
++    it are read as ever. Where a folder still cannot be listed, `copies/` and *tool temp* list the entry in the
++    reading's kept directories with the why *unreadable: '<folder>'*. Refused: **naming its files in
+     `work.json` as not saved**, which the save cannot list.
+   - **A shallow store's** history is cut, so it holds commits without their parents. Its `shallow` file is saved beside
+     its bundle as `<n>/shallow` and `work.json` marks it `shallow`; no other store's bundle leaves anything out on its
+diff --git a/docs/history/TD-3989.md b/docs/history/TD-3989.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..9aec62e286bf82d6eac613f92037774465982972
+--- /dev/null
++++ b/docs/history/TD-3989.md
+@@ -0,0 +1,7 @@
++## §4.6
++
++- 2026-12-25 (TD-3989; §4.6 *A folder that cannot be listed*): the hourly release of test runs and copies, the pressure
++  pass's rules 1, 3 and 4 and *tool temp* open a folder of this uid with no read or search permission, as the scratch
++  rule does since TD-3985. Before, such a folder read as written now or as git work, so its tree was never taken. A shut
++  folder's change time is left out: putting its mode back moves it, so a tree opened each pass would never read as quiet.
++  Remembering the pass's own changes was refused, since a pass keeps no such state.
+diff --git a/docs/ledger/TD-3989.md b/docs/ledger/TD-3989.md
+deleted file mode 100644
+index d2d6c46ecdf41123c9322b45cc887a953965da88..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-3989.md
++++ /dev/null
+@@ -1,18 +0,0 @@
+-## TD-3989: A folder that cannot be listed keeps a session's copy from being released
+-
+-**Priority:** Low
+-**Type:** debt
+-**Added:** 2026-12-25
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** b48b57aa4c114b59bd85c58502fb2784
+-**Part of:** TD-3844
+-
+-**Why:** The scratch rule and the save of an ended run's work now open a folder of this uid that cannot be listed. The other rules that take directories do not: a copy in a live session's scratch with such a folder reads as holding git work and is never released, the pressure reclaim reads it as written now and never takes it, and the tool temp rule (`src/sessionorc/tempsweep.py`) reads an entry holding one as git work and keeps it. A removal that gets that far now goes through. No real case has been seen.
+-
+-**Location:** src/sessionorc/scratch.py
+-
+-**Fix:** Decide whether the copies, reclaim and tool temp rules open such a folder as the scratch rule does, and change the design with the build.
+-
+-**Done when:** A test shows a quiet copy holding a folder of mode 000 released or kept with a why that names the folder.
+diff --git a/docs/ledger/TD-4026.md b/docs/ledger/TD-4026.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..9ed506e7a116577e30556402be0a9d4f67fd3f0c
+--- /dev/null
++++ b/docs/ledger/TD-4026.md
+@@ -0,0 +1,17 @@
++## TD-4026: A browser test of the page's own clock failed once on a loaded machine
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-25
++**Owner:** grinder
++**Kind:** build
++**Status:** Open
++**Id take:** 1d1393e8134040d9ab2309695856ef7d
++
++**Why:** A full test run on #18's branch (2026-12-25), whose change touches no page, failed on this test with three other browser tests, and all four passed when run alone. The failing lines were not kept.
++
++**Location:** tests/test_help_tip_browser.py
++
++**Fix:** Find what test_what_the_pages_clock_writes_is_no_change_and_a_new_word_or_instant_is waits on, and wait on the condition in place of any fixed sleep.
++
++**Done when:** The test waits on conditions only, and passes twenty runs in a row beside a loaded suite.
+diff --git a/docs/ledger/TD-4027.md b/docs/ledger/TD-4027.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..3bb8c192471f8f4250fa3a0325afac2540551823
+--- /dev/null
++++ b/docs/ledger/TD-4027.md
+@@ -0,0 +1,17 @@
++## TD-4027: A browser test of a board line's address failed once on a loaded machine
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-25
++**Owner:** grinder
++**Kind:** build
++**Status:** Open
++**Id take:** 1d1393e8134040d9ab2309695856ef7d
++
++**Why:** A full test run on #18's branch (2026-12-25), whose change touches no page, failed on this test with three other browser tests, and all four passed when run alone. The failing lines were not kept. TD-3860 names another test of the same file.
++
++**Location:** tests/test_ui_repo_waiting_browser.py
++
++**Fix:** Find what test_a_board_lines_address_lands_on_its_row_and_the_line_and_the_fold_read_the_panel waits on, and wait on the condition in place of any fixed sleep, beside TD-3860.
++
++**Done when:** The test waits on conditions only, and passes twenty runs in a row beside a loaded suite.
+diff --git a/docs/ledger/archive/TD-3989.md b/docs/ledger/archive/TD-3989.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..c2c22a99dcf110e98814a212df8d83cb3cade566
+--- /dev/null
++++ b/docs/ledger/archive/TD-3989.md
+@@ -0,0 +1,21 @@
++## TD-3989: A folder that cannot be listed keeps a session's copy from being released
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-25
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-25
++**Id take:** b48b57aa4c114b59bd85c58502fb2784
++**Part of:** TD-3844
++
++**Why:** The scratch rule and the save of an ended run's work now open a folder of this uid that cannot be listed. The other rules that take directories do not: a copy in a live session's scratch with such a folder reads as holding git work and is never released, the pressure reclaim reads it as written now and never takes it, and the tool temp rule (`src/sessionorc/tempsweep.py`) reads an entry holding one as git work and keeps it. A removal that gets that far now goes through. No real case has been seen.
++
++**Location:** src/sessionorc/scratch.py
++
++**Resolved:** 2026-12-25 (PR #18) — design §4.6 *A folder that cannot be listed*; tests/test_shut_folders.py
++
++**Done when:** A test shows a quiet copy holding a folder of mode 000 released or kept with a why that names the folder.
++
++**Log:**
++- 2026-12-25: archived: Resolved — the copies, test-run, pressure and tool temp rules open a folder of this uid that cannot be listed, and name one that stays shut
+diff --git a/src/sessionorc/scratch.py b/src/sessionorc/scratch.py
+index 086a36ce2fd90b7c11c807010958283093d0e861..27a0a8362786d635db7f48bba44fc5a0d2864158 100644
+--- a/src/sessionorc/scratch.py
++++ b/src/sessionorc/scratch.py
+@@ -626,6 +626,29 @@ def _store_holds(kind: str, d: Path, merges: bool = True) -> bool:
+ OPEN_BITS = stat.S_IRUSR | stat.S_IXUSR  # what listing a folder and reading in it takes
+ 
+ 
++def _shut(st: os.stat_result) -> bool:
++    """A folder of this uid lacking the owner's read or search bit."""
++    return stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid() and not st.st_mode & OPEN_BITS
++
++
++def _give(d: str | Path, st: os.stat_result, given: list[tuple[str, int]]) -> None:
++    """Give a shut folder its read and search bits, noting in `given` the mode `_put_back` returns it to."""
++    if _shut(st):
++        mode = stat.S_IMODE(st.st_mode)
++        os.chmod(d, mode | OPEN_BITS)
++        given.append((str(d), mode))
++
++
++def _put_back(given: list[tuple[str, int]]) -> None:
++    for d, mode in reversed(given):  # a folder's own before its parent's
++        try:
++            os.chmod(d, mode)
++        except FileNotFoundError:  # removed
++            pass
++        except OSError as err:
++            logging.getLogger(__name__).warning("could not put back the mode of %s: %s", d, err)
++
++
+ @contextlib.contextmanager
+ def opened(path: str | Path) -> Iterator[None]:
+     """Give every folder of this uid under `path`, itself included, the owner's read and search bits where it lacks
+@@ -640,23 +663,14 @@ def opened(path: str | Path) -> Iterator[None]:
+                 st = os.lstat(d)
+                 if not stat.S_ISDIR(st.st_mode):
+                     continue
+-                mode = stat.S_IMODE(st.st_mode)
+-                if st.st_uid == os.getuid() and mode & OPEN_BITS != OPEN_BITS:
+-                    os.chmod(d, mode | OPEN_BITS)
+-                    given.append((d, mode))
++                _give(d, st, given)
+                 with os.scandir(d) as it:
+                     todo += [e.path for e in it if e.is_dir(follow_symlinks=False)]
+             except OSError:
+                 continue
+         yield
+     finally:
+-        for d, mode in reversed(given):  # a folder's own before its parent's
+-            try:
+-                os.chmod(d, mode)
+-            except FileNotFoundError:  # removed
+-                pass
+-            except OSError as err:
+-                logging.getLogger(__name__).warning("could not put back the mode of %s: %s", d, err)
++        _put_back(given)
+ 
+ 
+ def git_work(path: str | Path, weigh_tests: bool = True, limit: float | None = None, merges: bool = True) -> bool:
+@@ -968,6 +982,7 @@ _PYTEST_RUN = re.compile(r"pytest-\d+")
+ TEST_KEEP_S = 7200  # a live seat's ended test run stays readable this long (§4.6 *A live seat's rebuildable copies*)
+ RELEASE_WALK_S = 60.0  # the bound on one candidate's walk: the hourly release's, and rule 1's on a test run (TD-3379)
+ WALK_CUT = "walk cut short"
++UNREADABLE = "unreadable: "
+ TEST_RUNS_DIR = ".shiftlead-test-runs"  # in a seat: one file per hand-run suite with its own `--basetemp`
+ RUN_LIST_MAX = 4096  # bytes read of a list file or a mark; a longer one is not ours
+ _RUN_FILE = re.compile(r"(\d+)-\d+")
+@@ -1028,9 +1043,10 @@ def _quiet_reading(
+     changed: bool = False,
+     walk_s: float | None = None,
+     dirs_changed: bool = False,
++    give: bool = False,
+ ) -> str:
+     """`_quiet_walk`'s reading alone."""
+-    return _quiet_walk(path, now, quiet_s, changed, walk_s, dirs_changed)[0]
++    return _quiet_walk(path, now, quiet_s, changed, walk_s, dirs_changed, give)[0]
+ 
+ 
+ def _quiet_walk(
+@@ -1040,6 +1056,7 @@ def _quiet_walk(
+     changed: bool = False,
+     walk_s: float | None = None,
+     dirs_changed: bool = False,
++    give: bool = False,
+ ) -> tuple[str, str]:
+     """A reading of `path`, and for `written` the entry that decided it, in words (`_decided`): `quiet` where nothing
+     under `path` was written for `quiet_s`, each time read by `_written_at`; `cut` where the walk passed its bound
+@@ -1047,20 +1064,26 @@ def _quiet_walk(
+     reads each entry's change time, which a copy or a move into the tree cannot set back (§4.6 *tool temp*);
+     `dirs_changed` reads only each directory's (part 4 of *A live seat's rebuildable copies*), since a file's change
+     time moves with its link count, which each `git clone` that hardlinks the same objects bumps in every earlier
+-    clone (TD-2626)."""
++    clone (TD-2626). `give` opens each shut folder of this uid for the walk and puts its mode back after (§4.6 *A
++    folder that cannot be listed*, TD-3989); a shut folder's change time is never read, since that putting back moves
++    it."""
+     cut = now - quiet_s
+     limit = diskbook.deadline() if walk_s is None else time.monotonic() + walk_s
+ 
+     def at(st: os.stat_result) -> float:
+         written = _written_at(st.st_mtime, now)
+-        if changed or (dirs_changed and stat.S_ISDIR(st.st_mode)):
++        if (changed or (dirs_changed and stat.S_ISDIR(st.st_mode))) and not _shut(st):
+             return max(written, st.st_ctime)
+         return written
+ 
+     here = path  # the entry being read, named where it decides the reading
++    given: list[tuple[str, int]] = []
+     try:
+-        if (t := at(path.lstat())) > cut:
++        top = path.lstat()
++        if (t := at(top)) > cut:
+             return "written", _decided(path, here, t)
++        if give:
++            _give(path, top, given)
+         todo = [path]
+         while todo:
+             if time.monotonic() > limit:
+@@ -1068,14 +1091,19 @@ def _quiet_walk(
+             here = todo.pop()
+             for e in list(os.scandir(here)):
+                 try:
+-                    if (t := at(e.stat(follow_symlinks=False))) > cut:
++                    st = e.stat(follow_symlinks=False)
++                    if (t := at(st)) > cut:
+                         return "written", _decided(path, Path(e.path), t)
+                     if e.is_dir(follow_symlinks=False):
++                        if give:
++                            _give(e.path, st, given)
+                         todo.append(Path(e.path))
+                 except FileNotFoundError:
+                     continue
+     except OSError:
+         return "written", _decided(path, here, None)
++    finally:
++        _put_back(given)
+     return "quiet", ""
+ 
+ 
+@@ -1084,7 +1112,7 @@ def _decided(root: Path, path: Path, at: float | None) -> str:
+     test may name a file with bytes no terminal or JSON reader takes."""
+     name = repr(os.path.relpath(path, root))
+     if at is None:
+-        return f"unreadable: {name}"
++        return f"{UNREADABLE}{name}"
+     return f"written: {name} dated {datetime.fromtimestamp(at, UTC).strftime('%Y-%m-%dT%H:%M:%SZ')}"
+ 
+ 
+@@ -1103,9 +1131,22 @@ def _past_keep(run: Path, now: float, keep_s: float) -> bool:
+     return now - end > keep_s
+ 
+ 
+-def _quiet(path: Path, now: float, quiet_s: float, changed: bool = False, walk_s: float | None = None) -> bool:
++def _quiet(
++    path: Path,
++    now: float,
++    quiet_s: float,
++    changed: bool = False,
++    walk_s: float | None = None,
++    give: bool = False,
++) -> bool:
+     """Whether `_quiet_reading` reads `path` as quiet; a walk cut short is not."""
+-    return _quiet_reading(path, now, quiet_s, changed, walk_s) == "quiet"
++    return _quiet_reading(path, now, quiet_s, changed, walk_s, give=give) == "quiet"
++
++
++def _size_opened(path: Path, dry: bool = False) -> int | None:
++    """`diskbook.size_of` with shut folders opened, unless a dry run; None past its bound."""
++    with contextlib.nullcontext() if dry else opened(path):
++        return diskbook.size_of(path, diskbook.deadline())
+ 
+ 
+ def _seats(root: str | Path, home: str | Path) -> list[Path]:
+@@ -1277,7 +1318,7 @@ def release(
+             if any(overlaps(run, t) for t in transcript_roots):
+                 continue
+             walk_s = RELEASE_WALK_S if left is None else min(RELEASE_WALK_S, left)
+-            reading, why = _quiet_walk(run, now_s, TEST_KEEP_S, walk_s=walk_s)
++            reading, why = _quiet_walk(run, now_s, TEST_KEEP_S, walk_s=walk_s, give=not dry)
+             if reading == "cut":
+                 why = WALK_CUT
+             if reading == "cut" or (reading == "written" and _past_keep(run, now_s, TEST_KEEP_S)):
+@@ -1286,7 +1327,7 @@ def release(
+                     tally.keep(run, why)
+             if reading != "quiet":
+                 continue
+-            size = diskbook.size_of(run, diskbook.deadline()) if tally is not None else None
++            size = _size_opened(run, dry) if tally is not None else None
+             if dry:
+                 if tally is not None:
+                     tally.gone(run, size)
+@@ -1520,24 +1561,30 @@ def held_paths(proc: str = "/proc") -> set[str] | None:
+ 
+ 
+ def _copy_reading(
+-    path: Path, now_s: float, quiet_s: float, walk_s: float | None, held: Callable[[], set[str] | None]
++    path: Path,
++    now_s: float,
++    quiet_s: float,
++    walk_s: float | None,
++    held: Callable[[], set[str] | None],
++    give: bool = True,
+ ) -> str:
+     """`take` where a copy may go; `written` where something under it was written within `quiet_s`, by modification
+-    and directory change times; else why it is kept: the walk cut short, a process in it, `/proc` unreadable, git
+-    work."""
+-    reading = _quiet_reading(path, now_s, quiet_s, walk_s=walk_s, dirs_changed=True)
++    and directory change times; else why it is kept: the walk cut short, an entry that cannot be read (named), a
++    process in it, `/proc` unreadable, git work. `give`, false in a dry run, opens shut folders for what it reads."""
++    reading, why = _quiet_walk(path, now_s, quiet_s, walk_s=walk_s, dirs_changed=True, give=give)
+     if reading == "cut":
+         return WALK_CUT
+     if reading != "quiet":
+-        return "written"
++        return why if why.startswith(UNREADABLE) else "written"
+     got = held()
+     if got is None:
+         return PROC_UNREAD
+     real = os.path.realpath(path)
+     if any(p == real or p.startswith(real + os.sep) for p in got):
+         return IN_USE
+-    if git_work(path, limit=time.monotonic() + (RELEASE_WALK_S if walk_s is None else walk_s)):
+-        return GIT_WORK  # past its bound too: a read cut short holds the copy
++    with opened(path) if give else contextlib.nullcontext():
++        if git_work(path, limit=time.monotonic() + (RELEASE_WALK_S if walk_s is None else walk_s)):
++            return GIT_WORK  # past its bound too: a read cut short holds the copy
+     return "take"
+ 
+ 
+@@ -1553,7 +1600,8 @@ def _gone_to(copies: Path, name: str) -> Path:
+ 
+ def _drop_copy(path: Path, copies: Path) -> None:
+     """Rename a copy to a free `.gone-*`, remove it, then `git worktree prune` where it carried a worktree."""
+-    mains = _worktree_mains(path)
++    with opened(path):
++        mains = _worktree_mains(path)
+     gone = _gone_to(copies, path.name)
+     os.rename(path, gone)
+     try:
+@@ -1629,7 +1677,7 @@ def release_copies(
+             if any(overlaps(copy, t) for t in transcript_roots):
+                 continue
+             walk_s = RELEASE_WALK_S if left is None else min(RELEASE_WALK_S, left)
+-            reading = _copy_reading(copy, now_s, COPY_KEEP_S, walk_s, held)
++            reading = _copy_reading(copy, now_s, COPY_KEEP_S, walk_s, held, give=not dry)
+             if reading == "written":
+                 continue
+             if reading != "take":
+@@ -1637,7 +1685,7 @@ def release_copies(
+                 if tally is not None:
+                     tally.keep(copy, reading)
+                 continue
+-            size = diskbook.size_of(copy, diskbook.deadline()) if tally is not None else None
++            size = _size_opened(copy, dry) if tally is not None else None
+             if not dry:
+                 try:
+                     _drop_copy(copy, copies)
+@@ -1687,7 +1735,7 @@ def reclaim(
+         if any(overlaps(path, t) for t in transcript_roots):
+             return
+         # a whole suite's tree is about 220,000 entries, past `diskbook.WALK_S` on a busy machine (TD-3379)
+-        reading, why = _quiet_walk(path, now_s, quiet_s, walk_s=RELEASE_WALK_S if run else None)
++        reading, why = _quiet_walk(path, now_s, quiet_s, walk_s=RELEASE_WALK_S if run else None, give=True)
+         if reading == "cut":
+             log.warning("reclaim kept %s: %s", path, WALK_CUT)
+         elif reading == "written" and run and _past_keep(path, now_s, quiet_s):
+@@ -1695,7 +1743,7 @@ def reclaim(
+         if reading != "quiet":
+             return
+         try:
+-            size = diskbook.size_of(path, diskbook.deadline()) or 0
++            size = _size_opened(path) or 0
+             _remove(path)
+         except OSError as err:
+             log.warning("could not reclaim %s: %s", path, err)
+@@ -1741,12 +1789,12 @@ def reclaim(
+             if any(overlaps(copy, t) for t in transcript_roots):
+                 continue
+             reading = _copy_reading(copy, now_s, COPY_PRESSURE_S, None, held)
+-            if reading == WALK_CUT:
+-                log.warning("reclaim kept %s: %s", copy, WALK_CUT)
++            if reading == WALK_CUT or reading.startswith(UNREADABLE):
++                log.warning("reclaim kept %s: %s", copy, reading)
+             if reading != "take":
+                 continue
+             try:
+-                size = diskbook.size_of(copy, diskbook.deadline()) or 0
++                size = _size_opened(copy) or 0
+                 _drop_copy(copy, copies)
+             except OSError as err:
+                 log.warning("could not reclaim %s: %s", copy, err)
+diff --git a/src/sessionorc/tempsweep.py b/src/sessionorc/tempsweep.py
+index 1abb38e182e5b3c924fbcb96d80be27b64d35ad9..b797d869556f3fd7655cdf01b617beb1f1a8b13d 100644
+--- a/src/sessionorc/tempsweep.py
++++ b/src/sessionorc/tempsweep.py
+@@ -5,6 +5,7 @@ real `/tmp` and this module imports no `Agent`."""
+ 
+ from __future__ import annotations
+ 
++import contextlib
+ import logging
+ import os
+ import stat
+@@ -98,15 +99,20 @@ def _candidate(e: os.DirEntry[str]) -> bool | None:
+     return False if stat.S_ISREG(st.st_mode) else None
+ 
+ 
+-def _quiet(path: Path, is_dir: bool, now: float, age: float) -> bool:
+-    """Nothing written for `age`, by the newer of the modification and change times."""
++def _unquiet(path: Path, is_dir: bool, now: float, age: float, give: bool) -> str | None:
++    """None where nothing was written for `age`, by the newer of the modification and change times; else `_YOUNG`, or
++    the why naming an entry that cannot be read. `give` opens shut folders for the walk (§4.6 *A folder that cannot be
++    listed*)."""
+     if is_dir:
+-        return scratch._quiet(path, now, age, changed=True)
++        reading, why = scratch._quiet_walk(path, now, age, changed=True, give=give)
++        if reading == "quiet":
++            return None
++        return why if why.startswith(scratch.UNREADABLE) else _YOUNG
+     try:
+         st = path.lstat()
+     except OSError:
+-        return False
+-    return max(scratch._written_at(st.st_mtime, now), st.st_ctime) <= now - age
++        return _YOUNG
++    return None if max(scratch._written_at(st.st_mtime, now), st.st_ctime) <= now - age else _YOUNG
+ 
+ 
+ def sweep(
+@@ -144,7 +150,7 @@ def sweep(
+         named += 1
+ 
+     def take(path: Path, is_dir: bool) -> None:
+-        size = diskbook.size_of(path, diskbook.deadline())  # None past it: counted as last measured
++        size = scratch._size_opened(path, dry)  # None past it: counted as last measured
+         if not dry:
+             try:
+                 if is_dir:
+@@ -163,8 +169,9 @@ def sweep(
+     def held(path: Path, is_dir: bool, adapter: str, seen: _Seen) -> str | None:
+         """Why the entry stays, the tests in the design's order; None where it can go."""
+         age = max(TOOL_TEMP_QUIET_S, now - seen.oldest.get(adapter, now))
+-        if not _quiet(path, is_dir, now, age):
+-            return _YOUNG
++        why = _unquiet(path, is_dir, now, age, give=not dry)
++        if why:
++            return why
+         why = idle(path)
+         if why:
+             return why
+@@ -172,8 +179,10 @@ def sweep(
+             return "session names unreadable"
+         if path.name in seen.names:
+             return "live session"
+-        if is_dir and scratch.git_work(path, limit=diskbook.deadline()):
+-            return scratch.GIT_WORK
++        if is_dir:
++            with contextlib.nullcontext() if dry else scratch.opened(path):
++                if scratch.git_work(path, limit=diskbook.deadline()):
++                    return scratch.GIT_WORK
+         return None
+ 
+     def read() -> _Seen:
+@@ -185,7 +194,10 @@ def sweep(
+         if not e.name.startswith(scratch.BUILD_LEFTOVERS) or _candidate(e) is not True:
+             continue
+         path = Path(e.path)
+-        if _quiet(path, True, now, scratch.BUILD_QUIET_S):
++        why = _unquiet(path, True, now, scratch.BUILD_QUIET_S, give=not dry)
++        if why and why != _YOUNG:
++            keep(path, why)
++        elif why is None:
+             if stored(path):
+                 keep(path, "transcripts")
+             else:
+diff --git a/tests/test_seat_release.py b/tests/test_seat_release.py
+index 7269151856c9320fe37aaf7d79a9d66d31e36263..44fd24c10b8e4f6e7b2f638526b8d8906341601c 100644
+--- a/tests/test_seat_release.py
++++ b/tests/test_seat_release.py
+@@ -241,12 +241,13 @@ def test_a_finished_run_kept_as_written_past_its_keep_is_named_with_the_path(sea
+ 
+ 
+ @pytest.mark.unit
+-def test_a_finished_run_with_a_directory_that_cannot_be_read_is_named(seat, dead_pid):
++def test_a_finished_run_with_a_directory_that_cannot_be_read_is_named(seat, dead_pid, monkeypatch):
+     root, home, s = seat
+     run = s / "a" / "run"
+     (run / "shut").mkdir(parents=True)
+     _listed(s, run, dead_pid)
+     (run / "shut").chmod(0)
++    monkeypatch.setattr(scratch, "_give", lambda *_a: None)  # as for another uid's: not ours to open
+     try:
+         assert _release(root, home) == [(str(run.resolve()), "unreadable: 'shut'")]
+     finally:
+diff --git a/tests/test_shut_folders.py b/tests/test_shut_folders.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..d7835a4f919a17983be9588f45e979c7ea4394ec
+--- /dev/null
++++ b/tests/test_shut_folders.py
+@@ -0,0 +1,177 @@
++"""TD-3989, design §4.6 *A folder that cannot be listed*: the copies, test-run, pressure and *tool temp* rules open a
++folder of this uid with no read permission as the scratch rule does, put its mode back, and name one they cannot."""
++
++from __future__ import annotations
++
++import os
++import stat
++import subprocess
++import threading
++import time
++from pathlib import Path
++
++import pytest
++
++from sessionorc import diskbook, scratch, tempsweep
++
++DAY = 86_400
++
++
++@pytest.fixture
++def seat(short, tmp_path, monkeypatch):
++    p = scratch.ensure_parent(short) / "aaaaaaaa"
++    p.mkdir(mode=0o700)
++    scratch.write_owner(p, "ao-x", tmp_path)
++    (p / scratch.COPIES_DIR).mkdir(mode=0o700)
++    monkeypatch.setattr(scratch, "held_paths", lambda proc="/proc": set())
++    yield short, tmp_path, p
++    subprocess.run(["chmod", "-R", "u+rwX", str(p)], check=False)
++
++
++def shut(d: Path) -> Path:
++    """`d` holding `locked/inner/g`, both folders of mode 000."""
++    (d / "locked" / "inner").mkdir(parents=True)
++    (d / "locked" / "f").write_text("f")
++    (d / "locked" / "inner" / "g").write_text("g")
++    os.chmod(d / "locked" / "inner", 0)
++    os.chmod(d / "locked", 0)
++    return d
++
++
++def mode(p: Path) -> int:
++    return stat.S_IMODE(p.stat().st_mode)
++
++
++def assert_still_shut(d: Path) -> None:
++    assert mode(d / "locked") == 0
++    os.chmod(d / "locked", 0o700)
++    assert mode(d / "locked" / "inner") == 0
++    os.chmod(d / "locked", 0)
++
++
++def reclaim(root, home):
++    named = {str(p): ("ao-x", None) for p in scratch._seats(root, home)}
++    return scratch.reclaim(root, home, named, lambda _p: True, [], lambda: 0.1, time.time() + DAY, threading.Lock())
++
++
++@pytest.mark.unit
++@pytest.mark.parametrize("how", ["hourly", "pressure"])
++def test_a_quiet_copy_holding_a_folder_of_mode_000_is_released(how, seat):
++    root, home, s = seat
++    c = shut(s / scratch.COPIES_DIR / "review")
++    if how == "hourly":
++        assert scratch.release_copies(root, home, [], time.time() + DAY + 60) == []
++    else:
++        reclaim(root, home)
++    assert not c.exists() and not list((s / scratch.COPIES_DIR).iterdir())
++
++
++@pytest.mark.unit
++def test_a_kept_copy_is_named_each_pass_and_its_folders_stay_shut(seat):
++    root, home, s = seat
++    c = s / scratch.COPIES_DIR / "work"
++    c.mkdir()
++    subprocess.run(["git", "init", "-q", str(c / "r")], check=True)
++    (c / "r" / "new").write_text("x")
++    shut(c)
++    for _ in range(2):
++        assert scratch.release_copies(root, home, [], time.time() + DAY + 60) == [(str(c), scratch.GIT_WORK)]
++    assert_still_shut(c)
++
++
++@pytest.mark.unit
++def test_a_write_inside_a_shut_folder_still_counts(seat):
++    root, home, s = seat
++    c = shut(s / scratch.COPIES_DIR / "young")
++    at = time.time() + 2 * DAY
++    with scratch.opened(c):
++        os.utime(c / "locked" / "inner" / "g", (at, at))
++    assert scratch.release_copies(root, home, [], at + 60) == []
++    assert c.exists()
++    assert_still_shut(c)
++
++
++@pytest.mark.unit
++def test_putting_a_mode_back_is_no_write(seat):
++    """Giving the bits and putting them back moves the folder's change time, which would hold a tree read each pass."""
++    _root, _home, s = seat
++    c = shut(s / scratch.COPIES_DIR / "read")
++    time.sleep(1.5)
++    with scratch.opened(c / "locked"):  # moves the shut folder's change time alone
++        pass
++    assert scratch._quiet_walk(c, time.time(), 1, dirs_changed=True, give=True) == ("quiet", "")
++
++
++@pytest.mark.unit
++@pytest.mark.parametrize("dry", [False, True])
++def test_a_folder_that_stays_shut_keeps_the_copy_with_why_that_names_it(dry, seat, monkeypatch):
++    root, home, s = seat
++    c = shut(s / scratch.COPIES_DIR / "other")
++    if not dry:  # as for another uid's folder: no bit is ours to give
++        monkeypatch.setattr(scratch, "_give", lambda *_a: None)
++    got = scratch.release_copies(root, home, [], time.time() + DAY + 60, diskbook.Tally(), dry=dry)
++    assert got == [(str(c), "unreadable: 'locked'")] and c.exists() and mode(c / "locked") == 0
++
++
++@pytest.mark.unit
++@pytest.mark.parametrize("how", ["hourly", "pressure"])
++def test_an_ended_test_run_holding_a_folder_of_mode_000_is_released(how, seat):
++    root, home, s = seat
++    run = shut(s / "pytest-of-u" / "pytest-0")
++    if how == "hourly":
++        assert scratch.release(root, home, [], time.time() + DAY) == []
++    else:
++        reclaim(root, home)
++    assert not run.exists()
++
++
++def sweep(tmp: Path, root: Path, tally: diskbook.Tally, dry: bool = False) -> None:
++    tempsweep.sweep(
++        tmp,
++        [("claude-code", root)],
++        [],
++        tally,
++        now=time.time() + 4 * DAY,
++        idle=lambda _p: None,
++        externals=lambda: {"items": []},
++        tool_ids=set,
++        live_cwds=lambda: [],
++        namers=[],
++        dry=dry,
++    )
++
++
++@pytest.fixture
++def temp_roots(tmp_path):
++    tmp, root = tmp_path / "t", tmp_path / "tool"
++    tmp.mkdir()
++    root.mkdir()
++    yield tmp, root
++    subprocess.run(["chmod", "-R", "u+rwX", str(tmp_path)], check=False)
++
++
++@pytest.mark.unit
++def test_tool_temp_takes_a_quiet_entry_holding_a_folder_of_mode_000(temp_roots):
++    tmp, root = temp_roots
++    entry = shut(root / "-w-project")
++    leftover = shut(tmp / "pdm-build-x")
++    sweep(tmp, root, diskbook.Tally())
++    assert not entry.exists() and not leftover.exists()
++
++
++@pytest.mark.unit
++@pytest.mark.parametrize("why", ["git work", "unreadable: 'locked'"])
++def test_tool_temp_names_what_keeps_an_entry_holding_a_shut_folder(why, temp_roots, monkeypatch):
++    tmp, root = temp_roots
++    entry = root / "-w-project"
++    entry.mkdir()
++    if why == "git work":
++        subprocess.run(["git", "init", "-q", str(entry / "r")], check=True)
++        (entry / "r" / "new").write_text("x")
++    else:
++        monkeypatch.setattr(scratch, "_give", lambda *_a: None)
++    shut(entry)
++    tally = diskbook.Tally()
++    sweep(tmp, root, tally)
++    assert entry.exists() and why in str(tally.kept)
++    assert mode(entry / "locked") == 0

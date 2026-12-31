@@ -65,7 +65,7 @@ def sorter_brief() -> str:
 
 
 def sorter_create(directory: Path) -> dict[str, Any]:
-    """The `create` arguments that write the sorter's record (§4.9d *A sixth, the sorter*): held, unattended and
+    """The `create` arguments that write the sorter's record (§4.9d *A seventh, the sorter*): held, unattended and
     supervised, on a `notes` trigger, in its own empty directory, holding no grant, no controller and no team. The
     home writes it whether or not any team is started, and fills it (`sessionorc.agent_sorter`)."""
     return {
@@ -434,7 +434,7 @@ def _rewrite_director(
     return [f"{name}: written again {why}"]
 
 
-def write_director(
+def write_director(  # noqa: C901 — TD-3724
     call: Callable[..., Any], org: orgmod.Org | None, graph: Mapping[str, Session] | None = None
 ) -> list[str]:
     """The org's director record after the cut-over (§4.9d *How each one runs*): where `org.yml` has `director:` and no

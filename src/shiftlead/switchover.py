@@ -155,7 +155,7 @@ def _offer(adapter: Any, folder: Path, plan: Any) -> list[str]:
     return [str(f) for f in families] if isinstance(families, list) else []
 
 
-def host_logins(
+def host_logins(  # noqa: C901 — TD-3726
     host: str,
     profiles: Mapping[str, Profile],
     *,
@@ -572,7 +572,7 @@ def _count(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 1
 
 
-def teams(
+def teams(  # noqa: C901 — TD-3726
     org: Any,
     answers: Mapping[str, Any] | None,
     here: str,
@@ -727,7 +727,7 @@ class SetPlan:
 SET = "the built-in set"  # a set blocker's `where`
 
 
-def builtin_set(
+def builtin_set(  # noqa: C901 — TD-3726
     answers: Mapping[str, Any] | None,
     made: Iterable[Login],
     plans: Iterable[TeamPlan],
@@ -957,7 +957,7 @@ def uncarried(login: Login) -> list[str]:
     return out
 
 
-def report(
+def report(  # noqa: C901 — TD-3726
     host: str,
     made: Iterable[Login],
     blockers: Iterable[Blocker],
@@ -1040,7 +1040,7 @@ def _build_role(team: Any) -> str:
     return stage.role if stage is not None else "grinder"
 
 
-def suggest(
+def suggest(  # noqa: C901 — TD-3726
     org: Any,
     here: str,
     made: Iterable[Login],
@@ -1177,7 +1177,7 @@ def _job_prs(root: str) -> frozenset[int]:
         return frozenset()
 
 
-def in_flight(
+def in_flight(  # noqa: C901 — TD-3726
     readings: Mapping[str, Mapping[str, Any]],
     org: Any,
     *,

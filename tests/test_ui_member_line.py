@@ -52,6 +52,7 @@ def _option(html: str) -> str:
     return html.split('<option value="dc-grind"')[1].split(">")[0]
 
 
+@pytest.mark.first_shape
 def test_the_team_pick_carries_its_member_lines_and_whether_it_runs(world, client):  # noqa: F811
     tmp_path, fleet = world
     _dc_team(tmp_path)
@@ -67,6 +68,7 @@ def test_the_team_pick_carries_its_member_lines_and_whether_it_runs(world, clien
     assert '<input type="checkbox" name="keep" id="keep"> keep as a team member' in html
 
 
+@pytest.mark.first_shape
 def test_a_member_line_fills_the_form_as_its_next_member(world, client):  # noqa: F811
     tmp_path, fleet = world
     _dc_team(tmp_path)
@@ -83,6 +85,7 @@ def test_a_member_line_fills_the_form_as_its_next_member(world, client):  # noqa
     assert "no member line 'mill'" in bad["why"]
 
 
+@pytest.mark.first_shape
 def test_start_makes_a_run_only_member_from_the_line(world, client):  # noqa: F811
     tmp_path, fleet = world
     _dc_team(tmp_path)
@@ -100,6 +103,7 @@ def test_start_makes_a_run_only_member_from_the_line(world, client):  # noqa: F8
     assert (press["word"], press["target"]) == ("new-session", "dc-grind") and press["dir"]
 
 
+@pytest.mark.first_shape
 def test_what_the_person_typed_over_the_line_is_the_records_for_its_run(world, client):  # noqa: F811
     tmp_path, fleet = world
     _dc_team(tmp_path)
@@ -110,6 +114,7 @@ def test_what_the_person_typed_over_the_line_is_the_records_for_its_run(world, c
     assert "prompt_from" not in made and made["worktree"] == "dc-extra"
 
 
+@pytest.mark.first_shape
 def test_a_profile_picked_over_the_lines_is_the_records_with_its_adapter(world, client):  # noqa: F811
     """TD-1185: a Profile unlike the line's `paul` reaches the create, and its adapter with it."""
     tmp_path, fleet = world
@@ -122,6 +127,7 @@ def test_a_profile_picked_over_the_lines_is_the_records_with_its_adapter(world, 
     assert (made["profile"], made["adapter"], made["run_only"]) == ("gem", "gemini", True)
 
 
+@pytest.mark.first_shape
 def test_shell_no_agent_picked_over_a_member_line_keeps_the_lines_profile(world, client):  # noqa: F811
     """TD-1191: *shell (no agent)* is no member's: the line's profile stands, and its adapter."""
     tmp_path, fleet = world
@@ -132,6 +138,7 @@ def test_shell_no_agent_picked_over_a_member_line_keeps_the_lines_profile(world,
     assert (made["profile"], made["adapter"], made["run_only"]) == ("paul", "claude-code", True)
 
 
+@pytest.mark.first_shape
 def test_a_member_start_on_a_team_not_running_is_refused(world, client):  # noqa: F811
     tmp_path, fleet = world
     _dc_team(tmp_path)
@@ -147,6 +154,7 @@ def test_a_member_start_on_a_team_not_running_is_refused(world, client):  # noqa
     assert '"a kept member is the line\'s: change the line in the definition"' in js
 
 
+@pytest.mark.first_shape
 def test_keep_as_a_team_member_is_the_lines_plus(world, client):  # noqa: F811
     tmp_path, fleet = world
     _dc_team(tmp_path)
@@ -158,6 +166,7 @@ def test_keep_as_a_team_member_is_the_lines_plus(world, client):  # noqa: F811
     assert "You are a dc grinder" in made["prompt"]
 
 
+@pytest.mark.first_shape
 def test_a_team_a_person_leads_runs_while_any_crew_record_is_live(world, client):  # noqa: F811
     tmp_path, fleet = world
     _dc_team(tmp_path, manager={"role": orgmod.PERSON})
@@ -171,6 +180,7 @@ def test_a_team_a_person_leads_runs_while_any_crew_record_is_live(world, client)
     assert made["controllers"] == [] and made["run_only"] is True, "no manager to tick"
 
 
+@pytest.mark.first_shape
 def test_run_it_under_me_instead_is_the_persons_own_session_in_the_team(world, client):  # noqa: F811
     """No `unattended`: the form's *run it under me instead* — the person's session, `ao new --team`'s,
     which needs no running team; the line's brief and lane, as the fill left them, kept."""
@@ -183,6 +193,7 @@ def test_run_it_under_me_instead_is_the_persons_own_session_in_the_team(world, c
     assert (made["prompt"], made["lane"]) == ("the line's brief", ["TD-7"])
 
 
+@pytest.mark.first_shape
 def test_next_members_reads_every_line_in_one_plan(world):  # noqa: F811
     tmp_path, fleet = world
     _dc_team(tmp_path)
@@ -192,6 +203,7 @@ def test_next_members_reads_every_line_in_one_plan(world):  # noqa: F811
     assert {k: v.name for k, v in got.items()} == {"dc-grinder": "dc-grinder-2", "dc-hunter": "dc-hunter-3"}
 
 
+@pytest.mark.first_shape
 def test_a_resume_with_a_member_line_is_the_records_never_a_new_member(world, client):  # noqa: F811
     tmp_path, fleet = world
     _dc_team(tmp_path)
@@ -201,6 +213,7 @@ def test_a_resume_with_a_member_line_is_the_records_never_a_new_member(world, cl
     assert made["resume"] == "abc-123" and made["name"] == "dc-grinder" and "run_only" not in made
 
 
+@pytest.mark.first_shape
 def test_a_line_the_current_flow_sits_out_fills_with_why_and_start_is_refused(world, client):  # noqa: F811
     """`next_members`' other answer (TD-1186): under `build-review`, a designer line sits out, so the fill answers
     its `why` (the form's Start blocked) and a `/new` post for it creates nothing; the grinder lines still fill."""

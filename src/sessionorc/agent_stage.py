@@ -53,6 +53,7 @@ STAGE_CALL_WAIT = ACT_TIMEOUT * 4  # a pass's call on the home's loop: a create 
 # a job's work order (`workorders.PREFIX`, `PR_PREFIX`) or an audit run's lease, as its session holds it
 HELD = re.compile(
     rf"{re.escape(workorders.PREFIX)}[0-9a-f]{{8}}|{re.escape(workorders.PR_PREFIX)}[1-9]\d{{0,6}}|audit:[^/\s]+/[^/\s]+"
+    rf"|explain:{entryid.ID}"
 )
 STAGE_POOL = 4  # the pass's own threads, apart from `to_thread`'s pool, which the RPCs it waits on use
 
@@ -352,12 +353,14 @@ class StageMixin:
         fix_pr: int | None = None,
         question: str | None = None,
         can_ask: bool = False,
+        explanation: str | None = None,
     ) -> dict[str, Any]:
         """`ao stage end <outcome> [--reason] [--question <file>] [--findings <n> [--blocking <m>]] [--filing <n>]
         [--waive <file>] [--fix-pr <n>]`: only the session itself may end its stage, and the entry is the one it holds.
         The body checks the outcome's fact, a review's counts, an audit's filing and fix pull requests (TD-3038,
         TD-3039) and its waivers (`waive`, the file's text), the question an end to the person carries (`question`, the
-        file's text, asked for only of a client that says it can send one, `can_ask`, TD-3413), and writes the move; a
+        file's text, asked for only of a client that says it can send one, `can_ask`, TD-3413), and writes the move;
+        `explanation` is the explainer's file (§4.9i, TD-4167); a
         refusal changes nothing."""
         s = self._find(id)  # type: ignore[attr-defined]
         if not self._is_self(s, caller):  # type: ignore[attr-defined]
@@ -397,6 +400,7 @@ class StageMixin:
             **({"fix_pr": fix_pr} if fix_pr is not None else {}),
             **({"question": question} if question is not None else {}),
             **({"can_ask": True} if can_ask else {}),
+            **({"explanation": explanation} if explanation is not None else {}),
         )
         # on its origin's own thread, so ends waiting for one repo's lock hold no thread a create or another repo needs
         got = await asyncio.get_running_loop().run_in_executor(pool, body)
@@ -738,7 +742,7 @@ class StageMixin:
         self._host_rec["room_waits"] = new  # type: ignore[attr-defined]
         return True
 
-    async def _stage_repo(
+    async def _stage_repo(  # noqa: C901 — TD-3724
         self, calls: Any, root: str, args: dict[str, Any], began: datetime | None = None, name: str | None = None
     ) -> None:
         """One repo's pass in a thread, then the person told once of each team whose flow newly fails its check, of

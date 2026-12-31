@@ -41,6 +41,7 @@ async def _kill_all(person, agent) -> None:
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_renamed_live_member_relaunches_under_the_new_name_with_its_mail(agent, tmp_path):
     await park_ticks(agent)
@@ -148,6 +149,7 @@ async def test_a_relaunchs_name_and_dropped_are_refused_out_of_place(agent, tmp_
         await _kill_all(person, agent)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_seat_the_definition_drops_is_marked_and_never_filled(agent, tmp_path, monkeypatch):
     await park_ticks(agent)

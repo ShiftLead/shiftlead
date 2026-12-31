@@ -412,7 +412,7 @@ def persons_own(need: Mapping[str, Any]) -> bool:
     return str(need.get("person") or "").strip().lower() == PERSON_OWNER
 
 
-def _not_clear(need: Mapping[str, Any]) -> bool:
+def not_clear(need: Mapping[str, Any]) -> bool:
     """An `answered` record whose answer asked for other words and answered nothing: its controls stay (§4.4b)."""
     got = need.get("answered")
     words = str(got.get("words") or "") if isinstance(got, Mapping) else ""
@@ -442,7 +442,7 @@ def put_off(entry: Mapping[str, Any]) -> str:
         return ""
     if n.get("state") == "waiting":
         return f"you said not yet, asks again {n.get('asks_again')}"
-    return "being rewritten — you can still answer it as it was" if _not_clear(n) else ""
+    return "being rewritten — you can still answer it as it was" if not_clear(n) else ""
 
 
 def item_kind(entry: Mapping[str, Any]) -> str | None:
@@ -535,7 +535,7 @@ NO_LANE = "no lane takes an evaluation — write it as a build whose Fix is the 
 TAKEN_KINDS = ("", "build", "live-check", "design-first")  # the `Kind:` words a session takes; '' is `build`
 
 
-def classify(entry: dict[str, Any], now: datetime | None = None) -> dict[str, str]:
+def classify(entry: dict[str, Any], now: datetime | None = None) -> dict[str, str]:  # noqa: C901 — TD-3722
     """Whether a session can take an entry, the one answer (design §4.4 *Whether a session can take an entry is one
     answer*, TD-3417): `{page, counts, held, why}` of one entry of the marked reading — its header, with the home's
     `settling`, `waiting`, `needs_team` and `taken` marks. `page` is the page's kind (`_page`, stamped `for_page`);
@@ -947,7 +947,7 @@ def kept_waiting_of(section: str) -> dict[str, str]:
     return out
 
 
-def entries(
+def entries(  # noqa: C901 — TD-3722
     text: str,
     archive: str | None = None,
     resolve: Resolve | None = None,
@@ -1202,7 +1202,7 @@ def common_parent(rel: str) -> str:
     return "" if parent == "." else parent
 
 
-def git_io(root: Path | str, ref: str, under: str = "", timeout: float = 10.0, rel: str = "") -> Io | None:
+def git_io(root: Path | str, ref: str, under: str = "", timeout: float = 10.0, rel: str = "") -> Io | None:  # noqa: C901 — TD-3722
     """(ls, read) over the tree at `ref` in `root`, or None when it cannot be listed: one `git ls-tree` of
     `under` (empty: the top level, and there `ledger/` and `rel` — the ledger asked for, where it is a
     directory — never the tree recursively), and a
@@ -1416,7 +1416,7 @@ def _batch(root: Path | str, blobs: Mapping[str, str], timeout: float) -> dict[s
     return out
 
 
-def compare(root: Path | str, rel: str, branch: str | None = None, timeout: float = 10.0) -> Compare:
+def compare(root: Path | str, rel: str, branch: str | None = None, timeout: float = 10.0) -> Compare:  # noqa: C901 — TD-3722
     """The ledger at `rel` read against `origin/<default>` as last fetched (§4.4 *The ledger is read against
     origin, as the board is*, TD-1471), fetching nothing: origin's changes since the merge-base of `HEAD` and it
     (`theirs`) and the checkout's, committed, staged, unstaged or untracked (`ours`), over both layouts' paths,

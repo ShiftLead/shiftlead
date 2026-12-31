@@ -393,6 +393,6 @@ def test_the_patch_and_the_whole_draw_carry_the_line():
     assert "diff.new += pd.new; diff.done += pd.done;" in q[q.index("    function count(own) {") :]
     assert "const own = AO.qPromoteSettle(lists, reading);" in p and "if (!r && own(k)) return;" in pp
     assert 'if (!quiet(el) || el.matches(":hover")) {' in pp  # held as a card's values are
-    assert 'applied.delete("promote:" + k)' in pp and "AO.qPromoteRestore(n);" in pp  # a re-read keeps a refusal
+    assert 'recs.delete("promote:" + k)' in pp and "AO.qPromoteRestore(n);" in pp  # a re-read keeps a refusal
     w = js[js.index("    function drawWhole(opts) {") :]
     assert "AO.qPromoteReapply(lists);" in w[: w.index("    function slide(was)")]

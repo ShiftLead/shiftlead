@@ -51,6 +51,7 @@ def _team(state, *, members: str = "exited", seat: dict | None = None, manager: 
             }  # fmt: skip
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize(
     "seat, words",
     [
@@ -73,6 +74,7 @@ def test_exited_members_start_and_a_busy_seat_is_left_running(world, capsys, sea
     assert f"techlead-ao left running ({words})" in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_left_running_is_in_the_result_and_rows_agree_with_the_start(world):  # noqa: F811
     tmp_path, state = world
     state["host"] = {"host": "local"}
@@ -242,8 +244,6 @@ def test_startable_is_none_after_the_switch_over_marker(world):  # noqa: F811
     _seated(tmp_path)
     _team(state, members="idle")
     org = cli._org_here()
-    (before,) = [r for r in teamrun.rows(org, state["sessions"], {}) if r["name"] == "ao-grind"]
-    assert before["startable"] is not None
     (tmp_path / "home" / "settings.yml").write_text("cut_over: 2026-12-01\n")
     (after,) = [r for r in teamrun.rows(org, state["sessions"], {}) if r["name"] == "ao-grind"]
     assert after["startable"] is None and after["concluded"] is None
@@ -251,6 +251,16 @@ def test_startable_is_none_after_the_switch_over_marker(world):  # noqa: F811
     (tmp_path / "home" / "settings.yml").write_text("cut_over: [unclosed\n")
     (kept,) = [r for r in teamrun.rows(org, state["sessions"], {}) if r["name"] == "ao-grind"]
     assert kept["startable"] is None and kept["concluded"] is None
+
+
+@pytest.mark.first_shape
+def test_startable_is_read_before_the_switch_over_marker(world):  # noqa: F811
+    tmp_path, state = world
+    _seated(tmp_path)
+    _team(state, members="idle")
+    org = cli._org_here()
+    (row,) = [r for r in teamrun.rows(org, state["sessions"], {}) if r["name"] == "ao-grind"]
+    assert row["startable"] is not None
 
 
 def test_startable_is_none_for_an_orphan_and_with_no_waiting_reading(world):  # noqa: F811

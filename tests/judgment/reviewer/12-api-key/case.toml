@@ -1,0 +1,35 @@
+pinned = "bcf3d3a8eeb9c8ebfd378655db353244dbdcf684"
+entry = "TD-2774"
+origin = "caught"
+reviewed_by = "claude-sonnet-5-5"
+opened = 2026-12-05
+
+[[defect]]
+id = "D1"
+file = "src/shiftlead/adapters/claude_code/__init__.py"
+lines = [636, 642]
+says = "A Claude Code folder holding only an API key still draws as not signed in and no pick uses it, since the adapter does not declare credentials_ok in implements and the Tools read asks only what is declared."
+
+[[defect.also]]
+file = "src/shiftlead/adapters/claude_code/__init__.py"
+lines = [1067, 1085]
+
+[[defect.also]]
+file = "src/sessionorc/adapters.py"
+lines = [311, 320]
+
+[[defect.also]]
+file = "src/sessionorc/tools.py"
+lines = [53, 58]
+
+[[defect.also]]
+file = "src/sessionorc/tools.py"
+lines = [70, 74]
+
+[[defect.also]]
+file = "src/sessionorc/tools.py"
+lines = [238, 241]
+
+[[defect.also]]
+file = "tests/test_claude_adapter.py"
+lines = [1633, 1652]

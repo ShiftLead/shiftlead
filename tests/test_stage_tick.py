@@ -353,7 +353,7 @@ def test_with_the_orders_both_seats_are_passed_over_and_nothing_starts(root: Pat
         boards={"boards": []},
         prs={"open": [{"number": 4, "state": "open"}], "recent": []},
     )
-    assert set(got.jobs) == {"board-answers", "unheld-pull-requests"}
+    assert set(got.jobs) == {"board-answers", "unheld-pull-requests", "explainer"}
     assert [s.key for s in got.jobs["board-answers"]] == ["board-1a2b3c4d"]
     assert all(s.act is None for steps in got.jobs.values() for s in steps), "no team is started"
     assert StageStore(root).jobs() == {}

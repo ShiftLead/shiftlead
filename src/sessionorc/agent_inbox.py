@@ -222,7 +222,7 @@ class InboxMixin(OpsMixin):
         await self._witness_press_of("send-to-reviewer", e.id, getattr(sender, "dir", None))
         return {"id": PERSON, "msg": e.id, "handed": mid, "to": to, "read_when": self._entry_read_when(to, sent)}
 
-    async def rpc_inbox_dismiss(self, msg: list[str] | str, caller: Any = None) -> dict[str, Any]:
+    async def rpc_inbox_dismiss(self, msg: list[str] | str, caller: Any = None) -> dict[str, Any]:  # noqa: C901 — TD-3722
         """**Dismiss** and **Dismiss all** (design §4.10 *The Inbox is a queue*, TD-079): the one
         way a `note` or a trail entry leaves the person's Inbox — *reading never removes a row; an
         answer does, and dismissing is an answer.*
@@ -823,7 +823,7 @@ class InboxMixin(OpsMixin):
         got = e.entry or {}
         return {"id": e.id, "to": holder, "team": got.get("team"), "doer": got.get("doer"), "existing": True}
 
-    async def _entry_send(
+    async def _entry_send(  # noqa: C901 — TD-3722
         self,
         repo: str,
         type: str,
@@ -1438,7 +1438,7 @@ class InboxMixin(OpsMixin):
             return False
         return self._live_check(str(root), str(o.get("ref") or e.about or ""))
 
-    async def _answer_orphan_one(self, e: MailEntry, answer: str, reason: str, picked: int | None) -> dict[str, Any]:
+    async def _answer_orphan_one(self, e: MailEntry, answer: str, reason: str, picked: int | None) -> dict[str, Any]:  # noqa: C901 — TD-3722
         o = dict(e.orphaned or {})
         ref = str(o.get("ref") or e.about or "")
         # a build stage's look (§4.10 *A build stage's look is read by a job*, TD-2562): Works closes it, before any
@@ -1633,7 +1633,7 @@ class InboxMixin(OpsMixin):
             "note": "written on the board: a session picks it up",
         }
 
-    async def rpc_ledger_decide(
+    async def rpc_ledger_decide(  # noqa: C901 — TD-3722
         self,
         repo: str,
         id: str,
@@ -1923,7 +1923,7 @@ class InboxMixin(OpsMixin):
             refs_open=linked,
         )
 
-    async def _press_lift(
+    async def _press_lift(  # noqa: C901 — TD-3722
         self,
         root: str,
         id: str,
@@ -2190,7 +2190,7 @@ class InboxMixin(OpsMixin):
         boards = {n: list((r.get("boards") or {}).get("boards") or ()) for n, r in readings.items()}
         return queue_mod.open_decided_covers(boards, opens, queue_mod.open_refs(opens, origins))
 
-    async def _ledger_road(
+    async def _ledger_road(  # noqa: C901 — TD-3722
         self, root: str, name: str, view: dict[str, Any], id: str, road: str, words: str, caller: Any
     ) -> dict[str, Any]:
         """**Done…** and **Back to design…** on any open ledger row (design §4.5 screen 12 *any open row*,
@@ -2376,7 +2376,7 @@ class InboxMixin(OpsMixin):
         except Exception:  # noqa: BLE001
             log.exception("pushing the press mark of %s failed", root)
 
-    async def _reread_board(self, root: str | Path, *, fetch: bool = False) -> bool:
+    async def _reread_board(self, root: str | Path, *, fetch: bool = False) -> bool:  # noqa: C901 — TD-3722
         """The repo's board and ledger read again at once after a write-back the host agent made (§4.4 *Each
         reading has one owner*, *The boards*, TD-615; *Every write the home lands is read at once*, TD-1471), so a
         Snooze, a Done, a Decide, a Reply or an add is in the next `repos` push and not a minute later, and a
@@ -2598,7 +2598,7 @@ class InboxMixin(OpsMixin):
         self._system_note(passer, text, wake="person", ends=e)
         await self._push_changes()
 
-    async def _sweep_mail(self, now: datetime) -> None:
+    async def _sweep_mail(self, now: datetime) -> None:  # noqa: C901 — TD-3722
         """Once a tick: an `ask` past its bound expires on every copy and a `steer` past its bound
         **lapses**; an addressee that exited leaves the `ask`s addressed to it pending, a closed one
         expires them — but for a **seat**, which is closed whenever it is empty and keeps them
@@ -2814,7 +2814,7 @@ class InboxMixin(OpsMixin):
             return True
         return _parse(since) + mail.MAIL_RETENTION > now
 
-    async def rpc_clear_work(self, team: str = "", caller: Any = None) -> dict[str, Any]:
+    async def rpc_clear_work(self, team: str = "", caller: Any = None) -> dict[str, Any]:  # noqa: C901 — TD-3722
         """Dismiss's half of the **Inbox row: team start** (design §6 rule 8, §4.5a, TD-227): the ids
         of the team's `work_waiting` are added to each named member's `lane_seen`, so those entries
         do not ask again and a later one does, and the mark is removed. A person's own, refused to a

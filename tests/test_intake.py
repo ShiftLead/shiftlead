@@ -11,10 +11,18 @@ from pathlib import Path
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import seats_run
 
 from sessionorc import agent_common, intake, mail, paths, presses
 from sessionorc.agent_common import RpcError
 from sessionorc.client import AgentError, LocalClient
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
 
 
 def _registry(tmp_path: Path, *names: str) -> dict[str, Path]:
@@ -42,6 +50,7 @@ async def _techlead(agent, person, repo: Path, team: str = "grind") -> str:
             unattended=True,
             supervised=True,
             prompt="the seat's brief",
+            builtin="techlead",
             seat={"trigger": "asks", "tags": True},
         )  # fmt: skip
     )["id"]
@@ -460,10 +469,15 @@ async def test_two_teams_take_a_part_with_no_team_picked_in_the_ledgers_order(ag
 async def test_a_blank_pick_passes_over_a_stopped_first_team(agent, tmp_path):
     repos = _registry(tmp_path, "shop")
     await park_ticks(agent)
+    del agent._builtin_hold  # the hold is this test's subject: each team's started or stopped mark
+    agent._host_rec["teams"] = {
+        t: {"started": {"since": "2026-12-01T09:00:00Z", "by": "person"}} for t in ("alpha", "beta")
+    }
     async with LocalClient() as c:
         first = await _techlead(agent, c, repos["shop"], team="alpha")
         second = await _techlead(agent, c, repos["shop"], team="beta")
         await c.call("kill", id=first)  # the person stops alpha: its seat is held, and still able
+        agent._host_rec["teams"]["alpha"] = {"stopped": {"at": "2026-12-01T10:00:00Z", "by": "person"}}
         assert agent._seat_held(agent.sessions[first], list(agent._graph().values()))
         got = await c.call("intake_add", words="either", place="shop")
         assert got["handed"], got

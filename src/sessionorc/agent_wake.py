@@ -133,7 +133,7 @@ class WakeMixin:
                 return True
         return getattr(adapter, "composer", None) is not None
 
-    def _bell_blocked(self, s: Session, now: datetime) -> str | None:
+    def _bell_blocked(self, s: Session, now: datetime) -> str | None:  # noqa: C901 — TD-3723
         """Why the doorbell may not ring for `s` now, or None when it may. The order is the
         design's: a session that cannot be rung at all, then a pending stop, then — in `_ring`, the
         wake decision — the budget and new mail."""
@@ -444,7 +444,7 @@ class WakeMixin:
         finally:
             self._prompting.pop(sid, None)
 
-    async def _first_prompt_typing(self, sid: str) -> None:
+    async def _first_prompt_typing(self, sid: str) -> None:  # noqa: C901 — TD-3723
         """One try, under the pane's typing lock. The composer must read empty — a dialog (None) or
         someone's words wait for the next tick, uncounted — unless an earlier try left the brief
         there, when only Enter is pressed again (the text is never typed twice, §4.2). A try the

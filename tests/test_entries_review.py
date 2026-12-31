@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from sessionorc import intake
 from shiftlead.ui import entries_review
 
@@ -115,9 +117,18 @@ def test_a_part_that_is_no_repos_is_asked_where_it_is_kept_while_no_personal_rep
     none = view(note(mine))["groups"]
     (card,) = none["clarify"]
     assert card["question"]["text"] == entries_review.NO_PERSONAL_Q and card["block"]["word"] == "Not sure"
-    assert "Approve" not in labels(card) and filled(card) == []
+    assert "Approve" not in labels(card) and filled(card) == ["Set up Personal…"]
     (card,) = view(note(mine), personal=True)["groups"]["ready"]
     assert card["block"]["word"] == "Personal" and filled(card) == ["Approve"]
+
+
+@pytest.mark.parametrize("refused", [False, True])
+def test_a_personal_part_not_filed_yet_fills_try_again_or_where_ledgerboard_refused_fix_it(refused):
+    p = part(1, "buy milk", state="failed", place="personal", why="no", refused=refused)
+    (card,) = view(note(p), personal=True)["groups"]["ready"]
+    assert labels(card) == ["Try again", "Fix it", "Drop it", "Start session"]
+    assert filled(card) == (["Fix it"] if refused else ["Try again"])
+    assert card["notes"][0]["text"].startswith("Not filed yet: no")
 
 
 def test_a_part_with_no_place_names_its_best_guess():
@@ -182,3 +193,15 @@ def test_a_part_done_past_the_fourteen_days_leaves_earlier():
     old = part(1, "a", state="dropped", done_at=(NOW - timedelta(days=15)).isoformat())
     assert view(note(old, part(2, "b")))["earlier"][0]["title"] == "b"
     assert len(view(note(old, part(2, "b")))["earlier"]) == 1
+
+
+@pytest.mark.parametrize("personal", [False, True])
+def test_a_personal_part_that_may_be_an_entry_offers_what_its_place_takes(personal):
+    answers = [{"label": "File it later", "kind": "as_is", "place": ""}]
+    plain = part(1, "a", state="clarify", place="personal", seen="errands#ME-009")
+    asks = part(2, "b", state="clarify", place="personal", seen="errands#ME-009", question="When?", answers=answers)
+    only = part(3, "c", state="clarify", place="personal", question="When?", answers=answers)
+    a, b, c = view(note(plain, asks, only), personal=personal)["groups"]["clarify"]
+    assert [x["label"] for x in a["answers"]] == ["Yes, drop it", "No, send it" if personal else "No, it is new"]
+    assert [x["label"] for x in b["answers"]] == ["Yes, drop it", "No, it is new"]
+    assert [x["label"] for x in c["answers"]] == (["File it later"] if personal else [])

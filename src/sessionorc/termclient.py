@@ -1,5 +1,5 @@
 """A client's end of a terminal over a node's link (design §4.6 *At the home*): `term_open` on a connection of its
-own, then that terminal's messages. The web pages' `/term` route uses it."""
+own, then that terminal's messages. The web pages' `/term` route and `ao focus` use it."""
 
 from __future__ import annotations
 
@@ -29,11 +29,13 @@ class TermClient:
         self._over = False
 
     @classmethod
-    async def open(cls, id: str, kind: str, cols: int, rows: int, *, sock: Path | None = None) -> TermClient:
+    async def open(
+        cls, id: str, kind: str, cols: int, rows: int, *, sock: Path | None = None, caller: str | None = None
+    ) -> TermClient:
         """Raises `AgentError` in the home's words, `data["waits"]` true where trying again helps, and
         `AgentUnavailable` for an agent that does not answer. Cancelled, it closes the connection, which is how the
         home learns the terminal is no longer wanted."""
-        client = LocalClient(sock=sock)
+        client = LocalClient(sock=sock, caller=caller)
         await client.__aenter__()
         try:
             await client.call("term_open", _timeout=3 * termwire.OPEN_WITHIN, id=id, kind=kind, cols=cols, rows=rows)

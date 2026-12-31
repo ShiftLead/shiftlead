@@ -46,7 +46,7 @@ def main(argv: list[str]) -> int:
         return _call(argv, origin, Path(origin) / "fake-gh.json")
 
 
-def _call(argv: list[str], origin: str, state_file: Path) -> int:
+def _call(argv: list[str], origin: str, state_file: Path) -> int:  # noqa: C901 — TD-3730
     state = json.loads(state_file.read_text()) if state_file.exists() else {"prs": {}}
     fail = os.environ.get("FAKE_GH_FAIL", "")
     state.setdefault("calls", []).append(argv)  # every call, so a test can read what each one named

@@ -257,7 +257,7 @@ def merging_prs(records: Iterable[Any]) -> list[int]:
     )
 
 
-def with_merging(
+def with_merging(  # noqa: C901 — TD-3724
     prs: Mapping[str, Any] | None,
     records: Iterable[Any],
     read_one: Callable[[int], Mapping[str, Any] | None],
@@ -610,6 +610,8 @@ def started_by_pass(name: str, lane: list[Any], team: str, doc: Mapping[str, Any
             return True
         stage = name[: -len(f"-job-{key}")] if name.endswith(f"-job-{key}") else ""
         return _key_form(stage)
+    if ref.startswith("explain:"):
+        return name == f"job-explain-{ref.removeprefix('explain:').lower()}"
     if ref.startswith(stage_audit.LEASE_PREFIX):
         for a in doc.get("audits") or []:
             if not isinstance(a, Mapping):

@@ -1,0 +1,602 @@
+diff --git a/docs/design/4.9d-teams.md b/docs/design/4.9d-teams.md
+index 3169f7ee9a3123aa65c5ddb76506c1a96c8bbeff..fdcf02b216a74e67a646acb8bb9e0690d4792b93 100644
+--- a/docs/design/4.9d-teams.md
++++ b/docs/design/4.9d-teams.md
+@@ -815,7 +815,11 @@ for each on `shiftlead/state`, beside the stage records (§4.9c *The stage recor
+   takes that stage's `work-pushed` destination, the flow's review stages read the pull request with
+   fresh sessions of their own (counted as their stages' are), and `merge` is the home's (§4.9c *The
+   merge gate under a flow*). A move back to that stage starts a fresh job session, on the seat's
+-  model, told of the review as a session of a stage entered again is. **A job goes only to that
++  model, told of the review as a session of a stage entered again is. **A review stage with
++  `only-when: protected-files` passes a job's pull request that touches no protected file** with no
++  session, as it passes an entry's and by the same test (§4.9c *A review that runs only sometimes*,
++  and act 3): `{head, passed}` written and the stage's `ship` move taken, its limits and the cap
++  counted. Unread protected files, head or file list keep the review. **A job goes only to that
+   stage, to a review stage and to `merge`**: a move the flow sends to any other stage — a second
+   build stage, a design stage — sends the job to the person instead, since such a stage's session
+   is told an entry. The flow's limits and its cap on moves count as for an entry. Where the flow's
+diff --git a/docs/history/TD-3508.md b/docs/history/TD-3508.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..e95128e64cfc2857612358874b0bc8de95fec74e
+--- /dev/null
++++ b/docs/history/TD-3508.md
+@@ -0,0 +1,7 @@
++## §4.9c
++
++- 2026-12-22 (TD-3508): design §4.9c already said a job's pull request passes an `only-when: protected-files` review stage that has nothing to read, but the jobs' pass had no act for it: on 2026-12-21 all 18 of the 120 newest merges that a job carried and that touched no protected file had had a *Protected read* session. The jobs' pass now takes the pass act, by the entry's own test and its own reading of the files.
++
++## §4.9d
++
++- 2026-12-22 (TD-3508): *Its pull request is reviewed and merged by the team's flow* says so of a job's review stage.
+diff --git a/docs/ledger/TD-3508.md b/docs/ledger/TD-3508.md
+deleted file mode 100644
+index f2d1efd192ca51ae63b4e5356fd811bdedca06ee..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-3508.md
++++ /dev/null
+@@ -1,19 +0,0 @@
+-## TD-3508: The review meant only for protected files also reads job pull requests that touch none
+-
+-**Priority:** High
+-**Type:** debt
+-**Added:** 2026-12-21
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** f83b90e15b154d238ae2e399f4b6767a
+-
+-**Why:** The review that is only for protected files is run on pull requests that touch none. On 2026-12-21, of the 120 newest merges, all 18 that a job carried and that touched no path of `.shiftlead.yml`'s `held:` had a *Protected read* by a Fable session (#6427, #6405, #6365, #6342 among them), and none of the 86 that an entry carried did. Design §4.9c says such a pull request passes that stage with no session, and says it of a job's too (*a flow whose review stages are `only-when: protected-files` passes those that touch no protected file*).
+-
+-An entry's pass reads it (`stage_read.nothing_to_read_on`, `stage_make._pass`). The files and the protected paths it judges by are read in `stage_fetch.py` (`_files_for`). None of the `stage_job*.py` modules names either, so a job's record at that stage is offered a session like any other.
+-
+-**Location:** src/shiftlead/stage_job.py, stage_job_tick.py, stage_read.py, stage_fetch.py, stage_make.py; design §4.9c
+-
+-**Fix:** Have the job's pass ask the same function before it offers a review stage: where the stage is `only-when: protected-files` and the pull request's files, read at its head now, touch no protected path, write the stage's `{head, passed}` and move on, with no session. One rule for both roads, not a second copy. An unread head, file list or `held:` keeps the review, as it does for an entry.
+-
+-**Done when:** A test has a job's pull request that touches no protected file pass *Protected read* with no session and reach the merge, one that touches a protected file read as now, and one whose files could not be read keep its review.
+diff --git a/docs/ledger/archive/TD-3508.md b/docs/ledger/archive/TD-3508.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..b897d7b11d3306b023d0f3db9c66769839134e91
+--- /dev/null
++++ b/docs/ledger/archive/TD-3508.md
+@@ -0,0 +1,22 @@
++## TD-3508: The review meant only for protected files also reads job pull requests that touch none
++
++**Priority:** High
++**Type:** debt
++**Added:** 2026-12-21
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-22
++**Id take:** f83b90e15b154d238ae2e399f4b6767a
++
++**Why:** The review that is only for protected files is run on pull requests that touch none. On 2026-12-21, of the 120 newest merges, all 18 that a job carried and that touched no path of `.shiftlead.yml`'s `held:` had a *Protected read* by a Fable session (#6427, #6405, #6365, #6342 among them), and none of the 86 that an entry carried did. Design §4.9c says such a pull request passes that stage with no session, and says it of a job's too (*a flow whose review stages are `only-when: protected-files` passes those that touch no protected file*).
++
++An entry's pass reads it (`stage_read.nothing_to_read_on`, `stage_make._pass`). The files and the protected paths it judges by are read in `stage_fetch.py` (`_files_for`). None of the `stage_job*.py` modules names either, so a job's record at that stage is offered a session like any other.
++
++**Location:** src/shiftlead/stage_job.py, stage_job_tick.py, stage_read.py, stage_fetch.py, stage_make.py; design §4.9c
++
++**Resolved:** 2026-12-22 (PR #19) — src/shiftlead/stage_job_end.py pass_review, tests/test_stage_job_pass.py, design §4.9d
++
++**Done when:** A test has a job's pull request that touches no protected file pass *Protected read* with no session and reach the merge, one that touches a protected file read as now, and one whose files could not be read keep its review.
++
++**Log:**
++- 2026-12-22: archived: Resolved — The jobs' pass passes an only-when review stage with nothing to read, by the entry road's test.
+diff --git a/src/shiftlead/stage_fetch.py b/src/shiftlead/stage_fetch.py
+index c311b1f47970d4a16c6870ef2dfdc63743e957e4..c1140055b6618561fe55cff0a820ad662df334f0 100644
+--- a/src/shiftlead/stage_fetch.py
++++ b/src/shiftlead/stage_fetch.py
+@@ -604,13 +604,20 @@ class RepoFacts:
+         return index_ledger(self.read.text, self.read.archive)
+ 
+ 
+-def _files_for(repo: RepoFacts, live: Mapping[str, Any] | None) -> tuple[str | None, list[str] | None]:
+-    """The head and files an `only-when` stage is judged on. Nothing is asked of the forge for any other record."""
+-    if live is None or repo.protected is None or not live.get("pr") or not only_when_protected(live, repo.doc):
++def judged_files(
++    root: Path | str,
++    record: Mapping[str, Any],
++    doc: Mapping[str, Any],
++    rows: Iterable[Mapping[str, Any]],
++    protected: Collection[str] | None,
++) -> tuple[str | None, list[str] | None]:
++    """The head and files an `only-when` stage is judged on, for an entry's record or a job's. Nothing is asked of the
++    forge for any other record."""
++    if protected is None or not record.get("pr") or not only_when_protected(record, doc):
+         return None, None
+-    row = next((r for r in repo.rows if r.get("number") == live["pr"]), None)
++    row = next((r for r in rows if r.get("number") == record["pr"]), None)
+     head = row.get("head") if row is not None and row.get("state") == "open" else None
+-    return (head, files_at(repo.root, live["pr"], head)) if head else (None, None)
++    return (head, files_at(root, record["pr"], head)) if head else (None, None)
+ 
+ 
+ def _row_of(entries: Iterable[dict[str, Any]], tid: str) -> dict[str, Any] | None:
+@@ -649,7 +656,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
+         return None
+     on = entry_on(repo.root, repo.ref, repo.read, tid, repo.index)
+     row = _row_of(repo.entries, tid)
+-    read_at, files = _files_for(repo, live)
++    read_at, files = judged_files(repo.root, live, repo.doc, repo.rows, repo.protected) if live else (None, None)
+     written_under = live.get("flow") if live else None
+     return EntryFacts(
+         tid=tid,
+diff --git a/src/shiftlead/stage_job.py b/src/shiftlead/stage_job.py
+index 94f594f06c24b6779d9a4a174b5db53ad5ca9d2e..77be985abdd0c861f02db2a94f645df661400d6f 100644
+--- a/src/shiftlead/stage_job.py
++++ b/src/shiftlead/stage_job.py
+@@ -35,7 +35,7 @@ from shiftlead.stagerecord import JOB_KEY
+ 
+ SEATS = ("board-answers", "unheld-pull-requests")
+ 
+-JobActName = Literal["reconcile", "offer", "offer-again", "nudge"]
++JobActName = Literal["reconcile", "pass", "offer", "offer-again", "nudge"]
+ PR_KINDS = ("red", "filing", "handed", "sync", "lift", "sweep", "record", "fix")  # a pull request's job's (§4.9c)
+ FIX = "fix"  # an audit's fix pull request's job, written at the run's end, never by the trigger (TD-3039)
+ 
+@@ -90,6 +90,8 @@ class JobReading:
+     job_stage: str | None = None  # the key of the job's own stage in the record's flow, where it was read
+     may_start: bool = False  # the team is started, inside its schedule and not held by the usage gate
+     seat_busy: bool = False
++    nothing_to_read: bool = False  # at an `only-when` review stage, its pull request touching no protected file
++    head: str | None = None  # that pull request's head, as the files were read at
+ 
+ 
+ @dataclass(frozen=True)
+@@ -214,6 +216,8 @@ def choose(record: Mapping[str, Any] | None, s: JobReading) -> JobAct | None:
+         if h is not None and (h.lost or h.silent or h.ended_by_stop or h.stuck):
+             return _offer_again(record, h, s)
+         return JobAct("nudge") if h is not None and h.nudge_due and s.may_start else None  # §4.9c act 4, TD-3459
++    if s.nothing_to_read:  # an `only-when` review stage: passed with no session, as an entry's is (§4.9c act 3)
++        return JobAct("pass")
+     if not s.at_job_stage:  # at a review stage, a cleared wait among them: that stage's fresh session reads it
+         return JobAct("offer", "review") if s.may_start else None
+     return JobAct("offer") if s.may_start and not s.seat_busy else None
+diff --git a/src/shiftlead/stage_job_end.py b/src/shiftlead/stage_job_end.py
+index 7ffee4f979a8f29c050064c20fc1658599e82c5c..f54e198c7e3fa4eef6bea7f1e20ad2bde3afacec 100644
+--- a/src/shiftlead/stage_job_end.py
++++ b/src/shiftlead/stage_job_end.py
+@@ -215,6 +215,88 @@ def _counted(record: dict[str, Any], doc: Mapping[str, Any], at: str, outcome: s
+     return ""
+ 
+ 
++def _route(
++    record: dict[str, Any],
++    doc: Mapping[str, Any],
++    stage: Mapping[str, Any],
++    here: str,
++    at: str,
++    outcome: str,
++    said: str,
++) -> tuple[str, str]:
++    """Where `outcome` at stage `at` takes the job, its move counted, and why, for the home's line when it is the
++    person's."""
++    where = destination(stage, outcome)
++    target = fix_target(record, doc, here, at, outcome) or str(where["to"])  # a fix job's two moves (TD-3039)
++    went, why = _where(doc, here, target), said
++    if went == "person" and target != "person":
++        why = f"the flow sends {outcome} from {at} to {target}, a stage a job never goes to"
++    elif went == "person":
++        why = f"the flow sends {outcome} from {at} to the person"
++    elif went != "merge":  # a move to merge is no stage's, so never counted, as an entry's is not
++        why = _counted(record, doc, at, outcome, where)
++        went = "person" if why else went
++    return went, why
++
++
++def _write_move(
++    store: StageStore,
++    record: dict[str, Any],
++    at: str,
++    outcome: str,
++    said: str,
++    by: str,
++    head: str | None,
++    went: str,
++    why: str,
++    line: Callable[[Mapping[str, Any], str], str | None],
++) -> None:
++    """Write the move from `at` on the record: its history row, no holder, and `merging`, the person or the stage. The
++    home's line for the person is written first, so a record that then fails to be written leaves a line the retry
++    writes again. `Refused` where the line could not be written, with nothing else written."""
++    step = {"from": at, "outcome": outcome, "reason": said, "by": by, "to": went, "head": head, "at": _now()}
++    record["history"] = [*(record.get("history") or []), step]
++    record["holder"] = None
++    record["stage"] = at if went in ("person", "merge") else went
++    record["entered_at"] = _now()
++    record["offers"] = 0
++    if went == "merge":
++        record["waits"] = "merging"
++        record["merging"] = {"head": head, "stage": at, "outcome": outcome}
++        store.put_job(record, f"{outcome}: merging")
++    elif went == "person":
++        try:
++            got = line(record, why)
++        except Exception as e:  # noqa: BLE001 — nothing is written, and the session tries again
++            raise Refused(f"the home's board line could not be written ({e}): try again") from None
++        if not got:
++            raise Refused("the home's board line could not be written: try again")
++        store.put_job(stage_job.to_person(record, got), f"{outcome}: to the person")
++    else:
++        store.put_job(record, f"{outcome}: to {went}")
++
++
++def pass_review(
++    store: StageStore,
++    record: dict[str, Any],
++    doc: Mapping[str, Any],
++    head: str | None,
++    line: Callable[[Mapping[str, Any], str], str | None],
++) -> None:
++    """Pass the `only-when` review stage the job stands at, with no session (§4.9c *A review that runs only
++    sometimes*): `{head, passed}` written and the stage's `ship` move taken, no review posted. `Refused` with nothing
++    written where the stage is not one, or `head` was not read."""
++    here, at = job_stage(doc), str(record.get("stage"))
++    stage = _stage(doc, at)
++    if here is None or stage is None or not stage.get("only-when"):
++        raise Refused(f"{at} is not an only-when stage of the flow")
++    if not head:
++        raise Refused("the pull request's head was not read")
++    record.setdefault("verdicts", {})[at] = {"head": head, "passed": True}
++    went, why = _route(record, doc, stage, here, at, "ship", "passed: nothing for this stage to read")
++    _write_move(store, record, at, "ship", "passed: nothing for this stage to read", "home", head, went, why, line)
++
++
+ def _close_unmerged(
+     store: StageStore, record: dict[str, Any], ref: str, caller: str, at: str, said: str, facts: Any
+ ) -> dict[str, Any]:
+@@ -307,36 +389,6 @@ def end_job(
+             facts.post_review(pr.number, _review_body(stage, caller, verdict, head, pr.files, said, n))
+             record.setdefault("verdicts", {})[at] = {"head": head, "stage": at, "outcome": outcome}
+         if outcome != flow3.OTHER:
+-            where = destination(stage, outcome)
+-            target = fix_target(record, doc, here, at, outcome) or str(where["to"])  # a fix job's two moves (TD-3039)
+-            went = _where(doc, here, target)
+-            if went == "person" and target != "person":
+-                why = f"the flow sends {outcome} from {at} to {target}, a stage a job never goes to"
+-            elif went == "person":
+-                why = f"the flow sends {outcome} from {at} to the person"
+-            elif went != "merge":  # a move to merge is no stage's, so never counted, as an entry's is not
+-                why = _counted(record, doc, at, outcome, where)
+-                went = "person" if why else went
+-        record["history"] = [
+-            *(record.get("history") or []),
+-            {"from": at, "outcome": outcome, "reason": said, "by": caller, "to": went, "head": head, "at": _now()},
+-        ]
+-        record["holder"] = None
+-        record["stage"] = at if went in ("person", "merge") else went
+-        record["entered_at"] = _now()
+-        record["offers"] = 0
+-        if went == "merge":
+-            record["waits"] = "merging"
+-            record["merging"] = {"head": head, "stage": at, "outcome": outcome}
+-            store.put_job(record, f"{outcome}: merging")
+-        elif went == "person":
+-            try:
+-                got = line(record, why)
+-            except Exception as e:  # noqa: BLE001 — nothing is written, and the session tries again
+-                raise Refused(f"the home's board line could not be written ({e}): try again") from None
+-            if not got:
+-                raise Refused("the home's board line could not be written: try again")
+-            store.put_job(stage_job.to_person(record, got), f"{outcome}: to the person")
+-        else:
+-            store.put_job(record, f"{outcome}: to {went}")
++            went, why = _route(record, doc, stage, here, at, outcome, said)
++        _write_move(store, record, at, outcome, said, caller, head, went, why, line)
+     return {"entry": lane_of(record), "outcome": outcome, "went": went, "repeat": False}
+diff --git a/src/shiftlead/stage_job_make.py b/src/shiftlead/stage_job_make.py
+index be1ca317f1cd058ae8baab90b1f2b3ee0995ac7c..5a0e003fbb65adeda372debc9dbf81ec81aaef21 100644
+--- a/src/shiftlead/stage_job_make.py
++++ b/src/shiftlead/stage_job_make.py
+@@ -15,7 +15,8 @@ from copy import deepcopy
+ from dataclasses import dataclass
+ from typing import Any
+ 
+-from shiftlead import stage_job
++from shiftlead import stage_job, stage_job_end
++from shiftlead.stage_end import Refused
+ from shiftlead.stage_job import JobAct, JobReading
+ from shiftlead.stage_job_start import lane_of
+ from shiftlead.stage_make import CREATE_MOVED, MOVED, Made, _came, pr_open
+@@ -121,6 +122,15 @@ def _gone(store: StageStore, record: dict[str, Any], reach: JobReach) -> Made:
+     return Made(True)
+ 
+ 
++def _pass(store: StageStore, record: dict[str, Any], s: JobReading, doc: Mapping[str, Any], reach: JobReach) -> Made:
++    """An `only-when` review stage with nothing to read counts as `ship` at its head, with no session (§4.9c)."""
++    try:
++        stage_job_end.pass_review(store, record, doc, s.head, reach.line)
++    except Refused as e:  # nothing was written: the next pass tries again
++        return Made(False, str(e))
++    return Made(True)
++
++
+ def make(
+     store: StageStore,
+     key: str,
+@@ -134,6 +144,7 @@ def make(
+     opened_at: str,
+     kind: str = "",
+     reason: str = "",
++    doc: Mapping[str, Any] | None = None,
+ ) -> Made:
+     """Write `act` on the job `key`, if a fresh read under the lock still chooses it. `seat`, `obj`, `team` and
+     `opened_at` make the record of an object with none, or one whose record closed (a new job, written over it), and a
+@@ -156,7 +167,9 @@ def make(
+         else:
+             record = dict(found)
+         held = record.get("holder")
+-        if act.name == "offer":
++        if act.name == "pass":
++            got = _pass(store, record, s, doc or {}, reach)
++        elif act.name == "offer":
+             offering = (record, deepcopy(found), held)
+         elif act.name == "offer-again" and act.case == "to-person":
+             pr = stage_job.open_pr(record, s)  # the work is not lost (§4.9c *A second loss names the pull request*)
+diff --git a/src/shiftlead/stage_job_pass.py b/src/shiftlead/stage_job_pass.py
+index d806b51566ce0eeecf830e711a6d6a97c9a1a7f6..edff18a3012cb13c4fef69964fe6a2509391b18a 100644
+--- a/src/shiftlead/stage_job_pass.py
++++ b/src/shiftlead/stage_job_pass.py
+@@ -16,17 +16,19 @@ import logging
+ from collections.abc import Collection, Iterable, Mapping
+ from dataclasses import dataclass, field, replace
+ from datetime import datetime
++from pathlib import Path
+ from typing import Any
+ 
+ from sessionorc import workorders
+ from sessionorc.models import Session, is_ended
+ from shiftlead import flow3, stage_job, stage_job_make, stage_start
+ from shiftlead.stage_acts import cannot_nudge
++from shiftlead.stage_fetch import judged_files
+ from shiftlead.stage_job import SEATS, JobAct, JobReading
+ from shiftlead.stage_job_make import JobReach
+ from shiftlead.stage_job_start import job_stage, lane_of
+ from shiftlead.stage_make import Made
+-from shiftlead.stage_read import holder_on
++from shiftlead.stage_read import holder_on, nothing_to_read_on
+ from shiftlead.stagerecord import StageStore, StateError, StateMoved
+ 
+ log = logging.getLogger(__name__)
+@@ -41,7 +43,9 @@ class JobFacts:
+     must hold each open board answer's own (`stage_fetch.rows_of`, its `wanted`), else that job has no reading.
+     `lines_open` the ids of the board's open items, for the home's line a job waits on (None: not read). `sessions` the
+     sessions by address, of the nodes in `read_nodes`, and `open_asks` those with an open ask of their own. `started`
+-    the repo's started teams and `docs` each one's flow; `may_start` whether the first of them may start a session."""
++    the repo's started teams and `docs` each one's flow; `may_start` whether the first of them may start a session.
++    `root` is the repo, whose pull request files an `only-when` review stage is judged on, and `protected` its
++    protected files (`stage_fetch.protected_at`)."""
+ 
+     now: datetime
+     live: Collection[str]
+@@ -53,6 +57,8 @@ class JobFacts:
+     started: Collection[str] = ()
+     docs: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+     may_start: bool = False
++    root: Path | str | None = None
++    protected: Collection[str] = ()
+ 
+     @property
+     def first_started(self) -> str | None:
+@@ -136,7 +142,13 @@ def reading_on(record: Mapping[str, Any] | None, key: str, f: JobFacts, *, seat_
+         if not read:
+             return None
+         holder = holder_on(s, lane_of(record), f.now, open_ask=h in f.open_asks)
++    head, nothing = None, False
++    if doc is not None and f.root is not None and not record.get("holder") and not record.get("waits"):
++        head, files = judged_files(f.root, record, doc, f.rows, f.protected)
++        nothing = nothing_to_read_on(record, doc, head, head, files, f.protected)
+     return JobReading(
++        nothing_to_read=nothing,
++        head=head,
+         own_pr=own_pr,
+         person_line=person_line,
+         team_started=team in f.started,
+@@ -196,7 +208,7 @@ def step(
+     try:
+         pr = asked_at if isinstance(asked_at, stage_job.PrObject) else None
+         made = stage_job_make.make(
+-            store, key, act, s, reach, seat=seat, obj=_object_of(key), team=team,
++            store, key, act, s, reach, seat=seat, obj=_object_of(key), team=team, doc=f.docs.get(team),
+             opened_at=stage_job.since_of(asked_at), kind=pr.kind if pr else "", reason=pr.reason if pr else "",
+         )  # fmt: skip
+     except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
+diff --git a/src/shiftlead/stage_job_tick.py b/src/shiftlead/stage_job_tick.py
+index 2e9249bf35465ae1b15e221332456c91ce00cd21..fdfdb2140e8be447186b2604fd94b367056cfcee 100644
+--- a/src/shiftlead/stage_job_tick.py
++++ b/src/shiftlead/stage_job_tick.py
+@@ -477,6 +477,8 @@ def run(
+     waits: list[dict[str, dict[str, Any]] | None] | None = None,
+     cannot: Callable[[], str | None] = lambda: None,
+     reread: Head | None = None,
++    root: Path | str | None = None,
++    protected: Collection[str] | None = None,
+ ) -> dict[str, tuple[JobStep, ...] | None]:
+     """Both seats' passes, then the merges (`merges`, with `gate_land`). `entries` are the ledger's rows, for which
+     pull requests are a pickable entry's work; `started` the repo's started teams and `docs` their flows. A seat whose
+@@ -519,6 +521,8 @@ def run(
+         started=tuple(started),
+         docs=docs,
+         may_start=may_start,
++        root=root,
++        protected=protected or (),
+     )
+     out: dict[str, tuple[JobStep, ...] | None] = {}
+     for seat in stage_job.SEATS:
+diff --git a/src/shiftlead/stage_tick.py b/src/shiftlead/stage_tick.py
+index 1d77c4f874874cec9493c19c31a469f706437765..adfa2655ffffcc39ff5b64960334adbba4a3dbe2 100644
+--- a/src/shiftlead/stage_tick.py
++++ b/src/shiftlead/stage_tick.py
+@@ -443,6 +443,7 @@ def run(
+                 waits=waits,
+                 ref=ref,
+                 room_out=room_out,
++                protected=protected,
+             )
+         except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
+             log.exception("the job pass of %s failed", root)
+@@ -659,6 +660,7 @@ def _jobs(
+     waits: list[dict[str, dict[str, Any]] | None] | None = None,
+     ref: str = "",
+     room_out: dict[str, dict[str, Any]] | None = None,
++    protected: Collection[str] | None = None,
+ ) -> dict[str, Any]:
+     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
+     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
+@@ -710,6 +712,8 @@ def _jobs(
+         waits=waits,
+         cannot=lambda: board_cannot_run(call, repo, hosts.get(started[0], "") if started else "", local),
+         reread=stage_merge.head_of(root),
++        root=root,
++        protected=protected,
+     )
+ 
+ 
+diff --git a/tests/test_stage_job_pass.py b/tests/test_stage_job_pass.py
+index efd7e69d60b6055e1ec856d39c643276ce4ffa1b..76ea442824a5d4fc0c12d040a398090fac627f8f 100644
+--- a/tests/test_stage_job_pass.py
++++ b/tests/test_stage_job_pass.py
+@@ -10,7 +10,7 @@ from pathlib import Path
+ import pytest
+ 
+ from sessionorc.models import ProgressEntry, Session
+-from shiftlead import stage_job, stage_job_make, stage_job_pass
++from shiftlead import stage_fetch, stage_job, stage_job_make, stage_job_pass
+ from shiftlead.stage_job_pass import JobFacts
+ from shiftlead.stagerecord import StageStore
+ 
+@@ -382,3 +382,79 @@ def test_a_failed_act_is_that_jobs_and_the_pass_goes_on(store, monkeypatch):
+ def test_an_unknown_seat_is_refused(store):
+     with pytest.raises(ValueError):
+         stage_job_pass.seat_pass(store, "sweeper", {}, facts(), World().reach())
++
++
++# -- an `only-when` review stage with nothing to read is passed with no session (§4.9c, TD-3508) ----------------------
++
++GUARDED = {
++    "stages": [
++        {"name": "build", "does": "build", "takes": "other", "work-pushed": "protected read"},
++        {
++            "name": "protected read",
++            "does": "review",
++            "takes": "none",
++            "only-when": "protected-files",
++            "ship": "merge",
++            "changes-wanted": "build",
++        },
++    ]
++}
++
++
++def a_pr_job(store, monkeypatch, files, *, protected=("src/**",), flow=GUARDED):
++    """A pull request's job standing at `protected read`, its pull request #4's files read as `files`, one pass."""
++    asked: list[tuple[int, str]] = []
++    monkeypatch.setattr(stage_fetch, "files_at", lambda _r, pr, head: asked.append((pr, head)) or files)
++    put(store, "pr-4", "unheld-pull-requests", stage="protected-read", pr=4)
++    f = facts(
++        live={"pr-4"},
++        rows=({"number": 4, "state": "open", "head": "abc"},),
++        docs={"t": flow},
++        root="/r",
++        protected=None if protected is None else list(protected),
++    )
++    w = World()
++    stage_job_pass.seat_pass(store, "unheld-pull-requests", {"pr-4": "2026-11-20"}, f, w.reach())
++    return store.job("pr-4"), w, asked
++
++
++def test_a_jobs_pull_request_touching_no_protected_file_passes_with_no_session_and_waits_on_the_merge(
++    store, monkeypatch
++):
++    record, w, asked = a_pr_job(store, monkeypatch, ["docs/a.md"])
++    assert w.started == [] and w.claims == [] and asked == [(4, "abc")]
++    assert record["verdicts"]["protected-read"] == {"head": "abc", "passed": True}
++    assert record["waits"] == "merging" and record["holder"] is None
++    assert record["merging"] == {"head": "abc", "stage": "protected-read", "outcome": "ship"}
++    last = record["history"][-1]
++    assert (last["outcome"], last["by"], last["to"], last["head"]) == ("ship", "home", "merge", "abc")
++
++
++@pytest.mark.parametrize(
++    ("files", "protected"),
++    [
++        (["docs/a.md", "src/x.py"], ("src/**",)),  # touches a protected file
++        (None, ("src/**",)),  # the files were not read
++        ([], ("src/**",)),
++        (["docs/a.md"], None),  # `held:` was not read
++    ],
++)
++def test_a_jobs_protected_read_is_kept_where_it_has_something_to_read_or_could_not_be_read(
++    store, monkeypatch, files, protected
++):
++    record, w, _ = a_pr_job(store, monkeypatch, files, protected=protected)
++    assert w.started == ["pr-4"] and record["holder"] == "s-1" and not record.get("waits")
++    assert record["verdicts"] == {}
++
++
++def test_a_passed_jobs_move_to_a_further_review_stage_is_counted(store, monkeypatch):
++    further = {
++        "stages": [
++            GUARDED["stages"][0],
++            {**GUARDED["stages"][1], "ship": "second look"},
++            {"name": "second look", "does": "review", "takes": "none", "ship": "merge"},
++        ]
++    }
++    record, w, _ = a_pr_job(store, monkeypatch, ["docs/a.md"], flow=further)
++    assert w.started == [] and record["stage"] == "second-look" and not record.get("waits")
++    assert record["moves"] == 1 and record["counts"] == {"protected-read:ship": 1} and record["offers"] == 0
+diff --git a/tests/test_stage_job_tick.py b/tests/test_stage_job_tick.py
+index 40432525f10e80522cdb8e992e9d47d139aa54e3..fcd0b0327bd3f55a6ed1e352d55fa00b1969396f 100644
+--- a/tests/test_stage_job_tick.py
++++ b/tests/test_stage_job_tick.py
+@@ -9,7 +9,7 @@ from typing import Any
+ 
+ import pytest
+ 
+-from shiftlead import stage_job, stage_job_make, stage_job_tick
++from shiftlead import stage_fetch, stage_job, stage_job_make, stage_job_tick
+ from shiftlead.stage_fetch import SessionsRead
+ from shiftlead.stagerecord import StageStore
+ 
+@@ -646,3 +646,30 @@ def test_a_pickable_entrys_pull_request_waits_at_its_way_in_stage_and_for_a_star
+     assert pr_waits(f=facts(started=(), rows=(row,)), entries=entries) == {}, "with no team started it is nobody's"
+     got = pr_waits(f=facts(started=(), rows=(row,)), entries=entries, orders=[red_order()])
+     assert got == {"5": {"why": "no_team"}}, "and a red one the seat has an order for is the seat's"
++
++
++def test_the_run_passes_an_only_when_stage_and_merges_the_job_the_same_tick(store, monkeypatch):
++    """TD-3508: the tick hands the jobs' pass the repo and its protected files."""
++    flow = {
++        "stages": [
++            {"name": "build", "does": "build", "takes": "other", "work-pushed": "protected read"},
++            {"name": "protected read", "does": "review", "only-when": "protected-files", "ship": "merge"},
++        ]
++    }
++    monkeypatch.setattr(stage_fetch, "files_at", lambda *_: ["docs/a.md"])
++    record = stage_job.new_job("unheld-pull-requests", 4, "t", "2026-11-20")
++    store.put_job({**record, "stage": "protected-read", "pr": 4}, "test")
++    gated: list[tuple[int, str]] = []
++    landed: list[tuple[int, str]] = []
++    started: list[str] = []
++    a_run(
++        store,
++        started,
++        orders=[],
++        docs={"t": flow},
++        rows=[{"number": 4, "state": "open", "head": "abc"}],
++        root=store.root,
++        protected=["src/**"],
++        gate_land=a_gate_land(gated, landed),
++    )
++    assert started == [] and gated == [(4, "abc")] and landed == [(4, "abc")]
+diff --git a/tests/test_stage_tick.py b/tests/test_stage_tick.py
+index c3007d174d551d9e62380ea9b14a573e307a238c..1e365ad0d0f90f3f565c6fdd5734cd212ebfe60c 100644
+--- a/tests/test_stage_tick.py
++++ b/tests/test_stage_tick.py
+@@ -472,6 +472,7 @@ def test_the_jobs_reach_is_given_each_teams_flow_place_and_directory(
+     teams = {"t": TEAM, "m": {**TEAM, "flow": "jobs-own"}, "n": {**TEAM, "flow": "nowhere"}}
+     a_pass(root, Kept(), teams=teams, orders=[], pr_orders=[], boards={"boards": []})
+     assert callable(ran[0]["reread"]), "a job's merge reads a lagging head again by its number (TD-2772)"
++    assert ran[0]["root"] == root and ran[0]["protected"] == stage_tick.protected_at(root, "origin/main") is not None
+     assert given[0]["flows_at"] == {
+         "t": ("package", flow3.PACKAGE_DIR / "build"),
+         "m": ("repo", mine),

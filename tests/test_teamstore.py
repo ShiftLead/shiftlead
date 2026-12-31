@@ -31,6 +31,7 @@ def _row(account="acct", models=("opus",), state="signed_in", **more):
     return {"account": account, "models": list(models), "state": state, **more}
 
 
+@pytest.mark.first_shape
 def test_every_write_is_refused_before_the_marker():
     doc = _doc()
     del doc["cut_over"]
@@ -283,7 +284,7 @@ def test_team_show_reads_this_hosts_logins_with_the_teams_reserve(agent, monkeyp
 
 def test_after_the_cut_over_a_switched_teams_head_reads_its_started_mark(agent):
     """§4.9d *The page*, *Start and Wind down* (TD-2065): running while started, else who stopped it, with the
-    sessions still ending as `finishing`; before the cut-over the head is read off the records as it was."""
+    sessions still ending as `finishing`."""
     from sessionorc.models import Session
 
     live = Session(id="ao-x-s", name="s", kind="agent", adapter="shell", dir="/tmp/x", team="a", state="idle")
@@ -298,10 +299,6 @@ def test_after_the_cut_over_a_switched_teams_head_reads_its_started_mark(agent):
     # a person's own, a superseded one and a seat, built-in or not: none counted, live or finishing (§4.9d)
     agent._graph = lambda: {r.id: r for r in (live, mine, gone, lead, seat)}
     doc = settings_mod.load()
-    cut = doc.pop("cut_over")
-    agent._host_rec = {"teams": {"a": {"stopped": {"at": "t", "by": "person"}}}}
-    assert agent._team_head("a", doc)["word"] == "running", "before the cut-over the mark is not read"
-    doc["cut_over"] = cut
     agent._host_rec = {"teams": {"a": {"started": {"since": "t", "by": "person"}}}}
     assert agent._team_head("a", doc) == {"word": "running", "sessions": 1, "by": None}
     agent._host_rec = {"teams": {"a": {"stopped": {"at": "t", "by": "person"}}}}
@@ -310,6 +307,19 @@ def test_after_the_cut_over_a_switched_teams_head_reads_its_started_mark(agent):
     assert agent._team_head("a", doc) == {"word": "stopped", "sessions": 0, "by": "person"}, "a filled seat: none"
     agent._host_rec = {}
     assert agent._team_head("a", doc)["by"] is None, "never started: Stopped"
+
+
+@pytest.mark.first_shape
+def test_before_the_cut_over_a_teams_head_is_read_off_its_records(agent):
+    from sessionorc.models import Session
+
+    live = Session(id="ao-x-s", name="s", kind="agent", adapter="shell", dir="/tmp/x", team="a", state="idle")
+    live.unattended = True
+    agent._graph = lambda: {live.id: live}
+    doc = settings_mod.load()
+    doc.pop("cut_over", None)
+    agent._host_rec = {"teams": {"a": {"stopped": {"at": "t", "by": "person"}}}}
+    assert agent._team_head("a", doc)["word"] == "running", "before the cut-over the mark is not read"
 
 
 # -- New team and Delete (design §4.9d *New team*, *Delete*, TD-2063) ------------------------------------------------
@@ -329,7 +339,7 @@ def test_a_new_team_is_stopped_with_an_empty_login_list():
 @pytest.mark.parametrize(
     ("doc", "name", "words"),
     [
-        ({"teams": {}}, "db", ts.BEFORE),
+        pytest.param({"teams": {}}, "db", ts.BEFORE, marks=pytest.mark.first_shape),
         (_cut(), "no spaces", "not a team's name"),
         (_cut(DB={"repo": "r"}), "db", "already a team"),
     ],
@@ -344,10 +354,14 @@ def test_delete_takes_the_version_and_the_marker():
     for bad, words in ((None, "changed since"), ("old", "changed since")):
         with pytest.raises(ts.TeamError, match=words):
             ts.delete(doc, "a", bad)
+    assert ts.delete(doc, "a", ts.version(doc, "a")) == "a deleted" and list(doc["teams"]) == ["b"]
+
+
+@pytest.mark.first_shape
+def test_delete_is_refused_before_the_marker():
     before = {"teams": {"a": {"repo": "r"}}}
     with pytest.raises(ts.TeamError, match=ts.BEFORE):
         ts.delete(before, "a", ts.version(before, "a"))
-    assert ts.delete(doc, "a", ts.version(doc, "a")) == "a deleted" and list(doc["teams"]) == ["b"]
 
 
 def _agent_on(monkeypatch, body, live=()):
@@ -506,7 +520,7 @@ def test_team_mark_starts_and_winds_down_a_switched_team_and_saves_the_record(ag
     asyncio.run(go())
 
 
-def test_team_mark_is_refused_before_the_cut_over_for_an_unswitched_team_and_without_a_word(agent, monkeypatch):
+def test_team_mark_is_refused_for_an_unswitched_team_and_without_a_word(agent, monkeypatch):
     a = _agent_on(monkeypatch, SimpleNamespace())
 
     async def go():
@@ -514,14 +528,20 @@ def test_team_mark_is_refused_before_the_cut_over_for_an_unswitched_team_and_wit
             await a.rpc_team_mark(team="zz", started=True)
         with pytest.raises(RpcError, match="started: true"):
             await a.rpc_team_mark(team="a", started="yes")
-        doc = settings_mod.load()
-        del doc["cut_over"]
-        settings_mod.save(doc)
-        with pytest.raises(RpcError, match=ts.BEFORE):
-            await a.rpc_team_mark(team="a", started=True)
         assert a._host_rec == {} and not a.__dict__.get("host_saves")
 
     asyncio.run(go())
+
+
+@pytest.mark.first_shape
+def test_team_mark_is_refused_before_the_cut_over(agent, monkeypatch):
+    a = _agent_on(monkeypatch, SimpleNamespace())
+    doc = settings_mod.load()
+    del doc["cut_over"]
+    settings_mod.save(doc)
+    with pytest.raises(RpcError, match=ts.BEFORE):
+        asyncio.run(a.rpc_team_mark(team="a", started=True))
+    assert a._host_rec == {} and not a.__dict__.get("host_saves")
 
 
 def test_a_mark_that_cannot_be_saved_is_put_back(agent, monkeypatch):

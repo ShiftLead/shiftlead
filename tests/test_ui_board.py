@@ -195,8 +195,12 @@ def test_a_repo_maps_to_the_first_team_whose_repo_it_is(tmp_path):
     assert repo_teams(org, "kmaster") == {str(here.resolve()): "ao-grind"}
 
 
+@pytest.mark.parametrize(
+    "session_do",  # no lane takes the work before the cut-over; after it no road is refused (§4.9e)
+    [pytest.param(False, marks=pytest.mark.first_shape, id="first"), pytest.param(True, id="switched")],
+)
 @pytest.mark.unit
-def test_a_board_row_names_its_repo_and_every_team_that_works_it(tmp_path):
+def test_a_board_row_names_its_repo_and_every_team_that_works_it(tmp_path, session_do):
     """§4.5 screen 6, §4.5a *the rail* (TD-722, built by TD-741): the board is the repo's — a row of it
     names the repo, *ContractMatch · samscrape* where its project has several repos, else the repo's
     name, and carries every team whose `repo:` it is in definition order; a checkout no team works is
@@ -228,15 +232,15 @@ def test_a_board_row_names_its_repo_and_every_team_that_works_it(tmp_path):
             "name": "shiftlead",
             "label": "shiftlead",
             "teams": ["ao-grind", "ao-audit"],
-            "session_do": False,
+            "session_do": session_do,
         },
         str(sam.resolve()): {
             "name": "samscrape",
             "label": "ContractMatch · samscrape",
             "teams": ["sam-grind"],
-            "session_do": False,
+            "session_do": session_do,
         },
-        str(solo.resolve()): {"name": "solo", "label": "solo", "teams": [], "session_do": False},
+        str(solo.resolve()): {"name": "solo", "label": "solo", "teams": [], "session_do": session_do},
     }
 
 

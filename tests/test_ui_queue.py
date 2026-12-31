@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import pytest
+from attached import drawn as drawn_attach
 from fastapi.testclient import TestClient
 
 from sessionorc.client import AgentError
@@ -20,7 +21,6 @@ from shiftlead.ui.inbox import horizon_left, inbox_sections, rail_rows
 from shiftlead.ui.queue import (
     apply_picks,
     asked_entries,
-    attach,
     card_index,
     filter_chips,
     item_home,
@@ -418,18 +418,18 @@ def test_a_board_line_naming_a_held_entry_is_on_its_own_repos_card_in_the_entrys
     other = {**held, "id": "TD-21", "row_id": "ledger:db:TD-21", "on_row": "db#TD-21"}
     drawn = lambda e, sec: e.get("key") or e.get("row_id")  # noqa: E731
     on = {"home": "queue", "on_card": "db#TD-20", "on_row": "db#TD-20"}
-    got = attach({"needs": [{**line, **on}]}, drawn, [held, other])["cards"]["db#TD-20"]["needs"]
+    got = drawn_attach({"needs": [{**line, **on}]}, drawn, [held, other])["cards"]["db#TD-20"]["needs"]
     assert [m["html"] for m in got] == ["ledger:db:TD-21", "k1"]  # the line in TD-20's place, TD-21's own kept
     # an entry with the person in their own session, or one whose question they answered, is no question to draw over
-    mine = attach({"needs": [{**line, **on}]}, drawn, [held], None, lambda c, item: {"name": "ao-paul"})
+    mine = drawn_attach({"needs": [{**line, **on}]}, drawn, [held], None, lambda c, item: {"name": "ao-paul"})
     assert [m["html"] for m in mine["cards"]["db#TD-20"]["needs"]] == ["ledger:db:TD-20", "k1"]
-    told = attach({"needs": [{**line, **on}]}, drawn, [{**held, "answered": {"asker": "g"}}])["cards"]["db#TD-20"]
+    told = drawn_attach({"needs": [{**line, **on}]}, drawn, [{**held, "answered": {"asker": "g"}}])["cards"]["db#TD-20"]
     assert [m["html"] for m in told["needs"]] == ["ledger:db:TD-20", "k1"]
     # a bare id is the line's own repo's alone (TD-1400): one only another repo holds on a card leaves it off
     assert item_home({**line, "repo_name": "s", "text": "Context: TD-9."}, two)["on_row"] == "s#TD-9"
     assert item_home({**line, "repo_name": "db", "text": "Context: TD-9."}, two)["home"] == "inbox"
     assert item_home({**line, "repo_name": None, "text": "Context: TD-9."}, two)["on_row"] == "s#TD-9"
-    fyi = attach({"fyi": [{**line, "kind": "fyi", **on}]}, drawn, [held])["cards"]["db#TD-20"]
+    fyi = drawn_attach({"fyi": [{**line, "kind": "fyi", **on}]}, drawn, [held])["cards"]["db#TD-20"]
     assert [m["html"] for m in fyi["needs"]] == ["ledger:db:TD-20"]  # a line for reading asks nothing in its place
 
 
@@ -524,10 +524,10 @@ def test_a_question_about_a_td_is_on_its_card_and_still_counted():
     assert [e["home"] for e in plain["needs"]] == ["inbox", "inbox"]
     # the rail counts what the Inbox draws
     assert len([r for r in rail_rows(secs) if r["section"] == "needs"]) == 1
-    got = attach(secs, lambda e, sec: f"<{e['id']}>")
+    got = drawn_attach(secs, lambda e, sec: f"<{e['id']}>")
     # TD-828: by card and section, not by row — TD-21 is a row of TD-20's card
     assert got["cards"]["s#TD-20"]["needs"] == [
-        {"section": "needs", "id": "m1", "item": "", "html": "<m1>", "kind": "decide", "want": "decide", "red": False, "fork": False,
+        {"section": "needs", "id": "m1", "item": "", "key": "m1", "page": True, "html": "<m1>", "kind": "decide", "want": "decide", "red": False, "fork": False,
          "running": False, "on_row": "s#TD-21"}
     ]  # fmt: skip
     assert got["cards"]["s#TD-20"]["steering"][0]["on_row"] == "s#TD-20"
@@ -538,7 +538,7 @@ def test_a_question_about_a_td_is_on_its_card_and_still_counted():
 
 def test_a_steer_alone_raises_the_card_to_steer():
     secs = inbox_sections([mail("m3", "TD-20 steer", kind="steer", bound=at(-1))], now=NOW, cards=card_index(queue()))
-    view = queue_view(queue(), NOW, attach(secs, lambda e, sec: ""))
+    view = queue_view(queue(), NOW, drawn_attach(secs, lambda e, sec: ""))
     assert {c["id"]: c["status"] for c in view["up_next"]}["s#TD-20"] == "steer"
 
 
@@ -692,9 +692,9 @@ def test_a_board_line_not_yet_due_is_under_its_cards_needs_you_and_leaves_later(
         ("b1", "s#TD-21", "coming"),
         ("b3", "s#TD-30", "coming"),
     ]
-    got = attach({}, lambda e, sec: f"<{e['id']}:{sec}>", moved)
+    got = drawn_attach({}, lambda e, sec: f"<{e['id']}:{sec}>", moved)
     assert got["cards"]["s#TD-20"] == {
-        "needs": [{"section": "needs", "id": "b1", "item": "", "html": "<b1:coming>", "kind": "decide", "want": "decide",
+        "needs": [{"section": "needs", "id": "b1", "item": "", "key": "b1", "page": False, "html": "<b1:coming>", "kind": "decide", "want": "decide",
                    "red": False, "board_kind": "", "fork": False, "running": False, "on_row": "s#TD-21"}]
     }  # fmt: skip
     v = queue_view(queue(), NOW, got)
@@ -828,12 +828,16 @@ def test_the_needs_you_switch_filters_the_cards_and_hides_the_completed():
     assert all(ln["off"] for ln in v["completed"]["lines"]) and all(o["off"] for o in v["other"])
     # a running steer about TD-21 makes its card *steer*, outside the switch; `filter=steering` picks nothing
     secs = inbox_sections([mail("m3", "TD-21 steer", kind="steer", bound=at(-1))], now=NOW, cards=card_index(queue()))
-    v = apply_picks(queue_view(queue(), NOW, attach(secs, lambda e, sec: "")), queue_picks({"filter": "steering"}), {})
+    v = apply_picks(
+        queue_view(queue(), NOW, drawn_attach(secs, lambda e, sec: "")), queue_picks({"filter": "steering"}), {}
+    )
     assert len(shown(v)) == 3 and not v["filtered"]
     # a running steer is Decide, on the pill, and leaves the status *steer* (§4.5 screen 12 *Three wants*)
-    c20 = queue_view(queue(), NOW, attach(secs, lambda e, sec: ""))["up_next"][0]
+    c20 = queue_view(queue(), NOW, drawn_attach(secs, lambda e, sec: ""))["up_next"][0]
     assert c20["status"] == "steer" and c20["wants"]["n"]["decide"] == 1 and "kinds" not in c20
-    v = apply_picks(queue_view(queue(), NOW, attach(secs, lambda e, sec: "")), queue_picks({"filter": "needs-you"}), {})
+    v = apply_picks(
+        queue_view(queue(), NOW, drawn_attach(secs, lambda e, sec: "")), queue_picks({"filter": "needs-you"}), {}
+    )
     assert "s#TD-20" not in shown(v)
 
 
@@ -906,7 +910,7 @@ def test_a_find_naming_an_id_an_open_card_holds_offers_no_archive():
 def test_a_card_with_a_steering_item_keeps_its_status_and_is_under_the_switch():
     # a running steer about TD-30: its card stays *needs you* (held by the person), so the switch keeps it
     secs = inbox_sections([mail("m3", "TD-30 steer", kind="steer", bound=at(-1))], now=NOW, cards=card_index(queue()))
-    v = queue_view(queue(), NOW, attach(secs, lambda e, sec: ""))
+    v = queue_view(queue(), NOW, drawn_attach(secs, lambda e, sec: ""))
     assert [c["status"] for c in v["up_next"] if c["id"] == "s#TD-30"] == ["needs you"]
     assert shown(apply_picks(v, queue_picks({"filter": "needs-you"}), {})) == ["s#TD-30"]
 

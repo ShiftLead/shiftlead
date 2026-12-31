@@ -107,7 +107,7 @@ def always_the_person(strings: list[str], dir: str, repo: str | None) -> str | N
     return None
 
 
-def _one(text: str, place: _Place) -> str | None:
+def _one(text: str, place: _Place) -> str | None:  # noqa: C901 — TD-3723
     cwd = place.own or Path("/")
     after_cd = False
     for raw in _words(_HOME_VAR.sub("~", text)):

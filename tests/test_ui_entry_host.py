@@ -55,7 +55,7 @@ def world(tmp_path, *, container=False, node_path=True, team_extra=None, repo_te
     return repo
 
 
-def fake(*, calls, created=None, handed=None, held=(), worktrees=(), branches=(), silent=(), branch_unknown=False):
+def fake(*, calls, created=None, handed=None, held=(), worktrees=(), branches=(), silent=(), branch_unknown=False):  # noqa: C901 — TD-3730
     class Fake:
         def __init__(self, *a, **k):
             pass
@@ -111,6 +111,7 @@ def plan(c, **q):
     return c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt", **q}).json()
 
 
+@pytest.mark.first_shape
 def test_a_container_nodes_team_plans_and_creates_on_its_host(tmp_path, monkeypatch):
     """(a) a container node: the host, the org file's path for it, the line *…on node1*, and the press
     routed there; the name tests routed, the branch the home's own read of the shared directory."""
@@ -134,6 +135,7 @@ def test_a_container_nodes_team_plans_and_creates_on_its_host(tmp_path, monkeypa
     assert kw["team"] == "sam-grind" and kw["project"] == "sam"
 
 
+@pytest.mark.first_shape
 def test_a_machine_nodes_team_reads_its_role_reader_and_ledger_there(tmp_path, monkeypatch):
     """(a) a machine node's org-file path; (c) its ledger and role read through `host_files`, and an
     existing branch there refused in the Name row's words, the plan and the press alike."""
@@ -169,6 +171,7 @@ def test_a_machine_nodes_team_reads_its_role_reader_and_ledger_there(tmp_path, m
     assert cfg is not None and cfg.ledger == "docs/node-ledger.md", "the reader is given the node's config"
 
 
+@pytest.mark.first_shape
 def test_a_repos_team_placed_on_a_node_takes_the_path_that_hosts_registry_gives(tmp_path, monkeypatch):
     """(a) a repo's team `place:` lands on node1 with no org-file path: the node's registry gives it."""
     world(tmp_path, node_path=False, repo_team=True)
@@ -180,6 +183,7 @@ def test_a_repos_team_placed_on_a_node_takes_the_path_that_hosts_registry_gives(
     assert (got["host"], got["dir"], got["team"], got["why"]) == ("node1", NODE_DIR, "sam-grind", "")
 
 
+@pytest.mark.first_shape
 def test_a_held_name_on_the_node_is_refused_in_the_name_checks_words(tmp_path, monkeypatch):
     """(b) a typed `entry-1` held by a suspended session in the node's checkout: the routed check's words."""
     world(tmp_path)
@@ -189,6 +193,7 @@ def test_a_held_name_on_the_node_is_refused_in_the_name_checks_words(tmp_path, m
     assert ("name_check", {"dir": NODE_DIR, "name": "entry-1", "repo": NODE_DIR, "host": "node1"}) in calls
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("silent", ["host_worktrees", "name_check", "host_branch", "host_dir"])
 def test_a_node_that_does_not_answer_disables_the_session_way_and_hand_still_answers(tmp_path, monkeypatch, silent):
     """(d) whichever read met the silent host: *node1 did not answer*, no default, the press refused,
@@ -204,12 +209,14 @@ def test_a_node_that_does_not_answer_disables_the_session_way_and_hand_still_ans
     assert plan(c)["teams"][0]["team"] == "sam-grind"  # the Team pick still reads it
 
 
+@pytest.mark.first_shape
 def test_a_branch_the_node_cannot_tell_disables_the_session_way(tmp_path, monkeypatch):
     world(tmp_path)
     got = plan(client(monkeypatch, tmp_path, fake(calls=[], branch_unknown=True)))
     assert got["why"] == "node1 did not say whether entry-1 is free" and got["default"] == ""
 
 
+@pytest.mark.first_shape
 def test_a_team_with_no_checkout_on_its_host_is_refused_in_the_starts_words(tmp_path, monkeypatch):
     """(d) an org-file team with no path on its host: `_checkout`'s sentence; a repo's team whose
     landing cannot be told: `org.unlanded`'s — neither creating on the home's path."""
@@ -234,6 +241,7 @@ def test_a_team_with_no_checkout_on_its_host_is_refused_in_the_starts_words(tmp_
     assert got["why"].startswith("team sam-grind: `place:` puts it on node1, whose registry could not be read")
 
 
+@pytest.mark.first_shape
 def test_a_plan_on_a_node_lists_its_worktrees_once(tmp_path, monkeypatch):
     """(f) three live entries on the node: one `host_worktrees`, and no name check for a listed one."""
     world(tmp_path)
@@ -244,6 +252,7 @@ def test_a_plan_on_a_node_lists_its_worktrees_once(tmp_path, monkeypatch):
     assert [kw["name"] for m, kw in calls if m == "name_check"] == ["entry-4"]
 
 
+@pytest.mark.first_shape
 def test_a_typed_name_the_nodes_worktrees_list_is_refused_in_the_name_rows_words(tmp_path, monkeypatch):
     """TD-1123: a typed name, unlike the default search's candidates, reaches the listed-worktree test."""
     world(tmp_path)
@@ -259,6 +268,7 @@ def test_a_typed_name_that_is_not_a_slug_is_refused_on_the_node(tmp_path, monkey
     assert got["name_why"] == ENTRY_SLUG_WHY and got["why"] == ""
 
 
+@pytest.mark.first_shape
 def test_a_node_that_stops_answering_between_the_plan_and_the_press_creates_nothing(tmp_path, monkeypatch):
     """TD-1123: the press's plan reads the node, then its reader's read over the link (the press's
     alone) meets a silent node: 409 in the host's words, nothing created."""
@@ -278,6 +288,7 @@ def test_a_node_that_stops_answering_between_the_plan_and_the_press_creates_noth
     assert created == []
 
 
+@pytest.mark.first_shape
 def test_a_machine_nodes_session_carries_the_nodes_path_as_its_repo(tmp_path, monkeypatch):
     """TD-1126 (1): the create's `repo` is the node's checkout, as its `dir` is, never the home's path."""
     world(tmp_path)
@@ -289,6 +300,7 @@ def test_a_machine_nodes_session_carries_the_nodes_path_as_its_repo(tmp_path, mo
     assert (kw["dir"], kw["repo"]) == (NODE_DIR, NODE_DIR)
 
 
+@pytest.mark.first_shape
 def test_a_feature_on_a_machine_node_opens_the_nodes_flows_design_role(tmp_path, monkeypatch):
     """TD-1126 (2): a feature with no `entries:` word takes the role of the current flow's
     `design-first` stage, its flow read against the node's checkout through `host_files`."""
@@ -310,6 +322,7 @@ def test_a_container_nodes_ledger_is_the_shared_checkouts(tmp_path, monkeypatch)
     assert created[0]["ledger"] == "docs/shared-ledger.md"
 
 
+@pytest.mark.first_shape
 def test_a_machine_node_whose_config_is_invalid_disables_the_session_way(tmp_path, monkeypatch):
     """TD-1126 (4): the node's `.shiftlead.yml` that does not load is the plan's `why`, in the loader's
     words — the plan still answers, so **Hand to the techlead** reads it."""
@@ -323,6 +336,7 @@ def test_a_machine_node_whose_config_is_invalid_disables_the_session_way(tmp_pat
     assert c.post("/api/entry/session", json={"repo": "samscrape", "type": "debt"}).status_code == 409
 
 
+@pytest.mark.first_shape
 def test_a_node_with_every_entry_name_taken_is_refused_naming_its_host(tmp_path, monkeypatch):
     """TD-1126 (5): no `entry-<n>` free on the node up to `ENTRY_TRIES`: 409 naming the repo and host."""
     from shiftlead.ui.repo import ENTRY_TRIES

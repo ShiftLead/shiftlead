@@ -319,7 +319,7 @@ def max_warnings(team: orgmod.TeamDef, plan: teams.Plan | None = None) -> list[s
     ]
 
 
-def check(  # noqa: PLR0913 — each argument is one thing the verdict reads
+def check(  # noqa: C901 — TD-3726
     org: orgmod.Org,
     notes: Collection[str],
     here: str,

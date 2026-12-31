@@ -44,7 +44,7 @@ def org_doc(root: Path, *, two_repos: bool = False) -> dict:
 
 
 @pytest.fixture
-def world(tmp_path, monkeypatch):
+def world(tmp_path, monkeypatch):  # noqa: C901 — TD-3730
     """A temp SHIFTLEAD_HOME with `org.yml`, `profiles.yml` and two checkouts, plus a mocked RPC."""
     home = tmp_path / "home"
     home.mkdir()
@@ -71,10 +71,12 @@ def world(tmp_path, monkeypatch):
 
     state: dict = {"sessions": [], "calls": [], "verdicts": {}}
 
-    def fake_call(method, **params):
+    def fake_call(method, **params):  # noqa: C901 — TD-3730
         state["calls"].append((method, params))
         if method == "list":
             return state["sessions"]
+        if method == "last_login":  # `ao new` with no login named takes the last used (§4.9e)
+            return {"claude-code": "claude-code:test"}
         if method == "host":  # the build line `ao team start` ends with (design §4.7, TD-132 slice 5)
             if "host" not in state:
                 raise cli.AgentError("unknown method: host")  # a stub agent that answers no `host`
@@ -156,6 +158,9 @@ def world(tmp_path, monkeypatch):
     return tmp_path, state
 
 
+SHAPES = [pytest.param(False, marks=pytest.mark.first_shape, id="before"), pytest.param(True, id="after")]
+
+
 def creates(state):
     return [p for m, p in state["calls"] if m == "create"]
 
@@ -172,6 +177,7 @@ def write_org(tmp_path, doc):
 # ── pre-flight: everything is checked before anything is created ──────────────────────────────
 
 
+@pytest.mark.first_shape
 def test_a_live_name_holder_aborts_the_whole_start_and_names_it(world, capsys):
     tmp_path, state = world
     state["host"] = {"host": "local"}  # a Start on a concluded team reads `waiting` from it, refusing without (TD-274)
@@ -190,6 +196,7 @@ def test_a_live_name_holder_aborts_the_whole_start_and_names_it(world, capsys):
     assert json.loads(capsys.readouterr().out)["holders"][0]["holder"] == "ao-shiftlead-hunt"
 
 
+@pytest.mark.first_shape
 def test_a_suspended_holder_aborts_the_whole_start_too(world, capsys):
     """§4.8a *An alarm's answers* (TD-077 a2): a record a person suspended over an identity alarm
     refuses every session's create under its name — **the one exception to §4.1's rule that an
@@ -208,6 +215,7 @@ def test_a_suspended_holder_aborts_the_whole_start_too(world, capsys):
     assert "was not started" in err and "hunt is suspended as ao-shiftlead-hunt — a person lifts it" in err
 
 
+@pytest.mark.first_shape
 def test_a_start_refused_by_an_idle_holder_names_the_cure(world, capsys):
     """§4.9, TD-1080: a name held by a session merely sitting there names how to free it — its own one-session
     cure, never a team stop (§4.9a *A refused start says why*, TD-1569); a holder the list does not hold reads
@@ -223,6 +231,7 @@ def test_a_start_refused_by_an_idle_holder_names_the_cure(world, capsys):
     assert "ao team stop" not in err
 
 
+@pytest.mark.first_shape
 def test_an_exited_holder_is_superseded_and_the_start_goes_ahead(world):
     tmp_path, state = world
     state["verdicts"]["grind-1"] = {"name": "grind-1", "verdict": "supersede", "holder_state": "exited"}
@@ -230,6 +239,7 @@ def test_an_exited_holder_is_superseded_and_the_start_goes_ahead(world):
     assert [p["name"] for p in creates(state)] == ["orc-ao", "grind-1", "grind-2", "hunt"]
 
 
+@pytest.mark.first_shape
 def test_a_start_under_a_closed_members_name_asks_keep_mail_for_that_create_alone(world):
     """§4.10 *The name coming back adopts it* (TD-274): a member whose name a **closed** record holds
     is created with `keep_mail`, so the note left in that mailbox is its successor's; an exited
@@ -244,6 +254,7 @@ def test_a_start_under_a_closed_members_name_asks_keep_mail_for_that_create_alon
     }  # fmt: skip
 
 
+@pytest.mark.first_shape
 def test_a_sessions_start_asks_keep_mail_only_for_a_closed_record_it_controls(world, monkeypatch, capsys):
     """§4.9b, §9 invariant 9 (TD-274, the techlead's read of #932): the host agent hands a closed
     record's mailbox on only to a person or that record's controllers, so a session's `ao team start`
@@ -270,6 +281,7 @@ def test_a_sessions_start_asks_keep_mail_only_for_a_closed_record_it_controls(wo
     assert "grind-1 starts with an empty mailbox" not in out
 
 
+@pytest.mark.first_shape
 def test_a_start_ends_with_the_build_line_once_and_never_refuses_on_it(world, capsys):
     """Design §4.7 `ao team start`, TD-132 slice 5 (TD-062): what the team runs under is said once,
     after the members — a build behind main is the person's to promote, and the start goes on."""
@@ -282,6 +294,7 @@ def test_a_start_ends_with_the_build_line_once_and_never_refuses_on_it(world, ca
     assert [m for m, _ in state["calls"]].count("host") == 1
 
 
+@pytest.mark.first_shape
 def test_a_missing_checkout_aborts_naming_it(world, capsys):
     tmp_path, state = world
     doc = org_doc(tmp_path)
@@ -293,6 +306,7 @@ def test_a_missing_checkout_aborts_naming_it(world, capsys):
     assert not creates(state) and not [m for m, _ in state["calls"] if m == "name_check"]
 
 
+@pytest.mark.first_shape
 def test_an_unresolvable_role_or_profile_aborts(world, capsys):
     tmp_path, state = world
     doc = org_doc(tmp_path)
@@ -316,6 +330,7 @@ def write_profiles(tmp_path, extra):
     (tmp_path / "home" / "profiles.yml").write_text(yaml.safe_dump(doc))
 
 
+@pytest.mark.first_shape
 def test_a_shell_profile_aborts_the_start_for_a_member_or_the_manager(world, capsys):
     # TD-329: a team session runs a brief, which a shell cannot — refused before anything starts,
     # whatever the role, and in the words `ao team start`, Start and `ao org check` share (all `plan`)
@@ -357,6 +372,7 @@ def test_a_planned_member_carries_its_profiles_adapter(world):
     assert by["orc-ao"].create_params([])["adapter"] == "claude-code"
 
 
+@pytest.mark.first_shape
 def test_a_team_member_is_refused_when_the_file_is_read_and_nothing_starts(world, capsys):
     """§4.9 *Teams* (TD-775): no team holds another — `{team: …}` fails the load, naming the key."""
     tmp_path, state = world
@@ -369,6 +385,7 @@ def test_a_team_member_is_refused_when_the_file_is_read_and_nothing_starts(world
     assert "members[2].team: no team holds another" in err and not creates(state)
 
 
+@pytest.mark.first_shape
 def test_an_unknown_team_names_the_defined_ones(world, capsys):
     assert cli.main(["team", "start", "nope"]) == 1
     assert "unknown team 'nope'; defined: ao-grind" in capsys.readouterr().err
@@ -377,6 +394,7 @@ def test_an_unknown_team_names_the_defined_ones(world, capsys):
 # ── the create sequence ───────────────────────────────────────────────────────────────────────
 
 
+@pytest.mark.first_shape
 def test_the_lead_is_created_first_and_members_carry_controllers_lead(world, capsys):
     tmp_path, state = world
     assert cli.main(["team", "start", "ao-grind"]) == 0
@@ -399,6 +417,7 @@ def test_the_lead_is_created_first_and_members_carry_controllers_lead(world, cap
     assert "member grinder" in out
 
 
+@pytest.mark.first_shape
 def test_a_definition_still_carrying_the_lead_key_is_refused(world, capsys):
     """TD-107: `lead:` is no longer read as `manager:` — it is a stray key, refused by name like any
     other, and nothing is started."""
@@ -411,6 +430,7 @@ def test_a_definition_still_carrying_the_lead_key_is_refused(world, capsys):
     assert "unknown key(s) ['lead']" in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 def test_an_interactive_member_is_started_but_said_to_be_out_of_its_leads_reach(world, capsys):
     """§9 invariant 5 is a gate since TD-041: no session acts on an interactive one. A member the
     definition starts interactive keeps its `controllers: [lead]`, and they are inert until someone
@@ -429,6 +449,7 @@ def test_an_interactive_member_is_started_but_said_to_be_out_of_its_leads_reach(
     assert "grind-1" not in err  # the unattended members say nothing
 
 
+@pytest.mark.first_shape
 def test_a_person_lead_starts_no_lead_session_and_members_are_controlled_by_nobody(world):
     tmp_path, state = world
     doc = org_doc(tmp_path)
@@ -440,6 +461,7 @@ def test_a_person_lead_starts_no_lead_session_and_members_are_controlled_by_nobo
     assert all(p["controllers"] == [] for p in made)
 
 
+@pytest.mark.first_shape
 def test_the_project_block_names_every_repo_of_the_heading_on_this_host_and_which_is_the_teams(world):
     """§4.9 *Home and reach* (TD-722): every session of a team works its one repo; the Project block
     lists each repo of that repo's heading and marks the team's, the same in every brief."""
@@ -460,6 +482,7 @@ def test_the_project_block_names_every_repo_of_the_heading_on_this_host_and_whic
     assert f"- ao-api: {tmp_path / 'ao-api'}  — your repo" in made["hunt"]["prompt"]
 
 
+@pytest.mark.first_shape
 def test_a_repo_on_another_host_is_a_note_not_a_failure(world):
     tmp_path, state = world
     doc = org_doc(tmp_path, two_repos=True)
@@ -483,6 +506,7 @@ def on_devenv(tmp_path):
     return str(tmp_path / "shiftlead")
 
 
+@pytest.mark.first_shape
 def test_a_team_with_a_host_is_checked_there_and_created_there(world, capsys):
     tmp_path, state = world
     checkout = on_devenv(tmp_path)
@@ -499,6 +523,7 @@ def test_a_team_with_a_host_is_checked_there_and_created_there(world, capsys):
     assert order[0] == "host_dir" and order.index("create") > order.index("name_check")
 
 
+@pytest.mark.first_shape
 def test_a_team_whose_host_is_unreachable_is_refused_whole(world, capsys):
     tmp_path, state = world
     on_devenv(tmp_path)
@@ -510,6 +535,7 @@ def test_a_team_whose_host_is_unreachable_is_refused_whole(world, capsys):
     assert "does not exist on devenv" in capsys.readouterr().err and not creates(state)
 
 
+@pytest.mark.first_shape
 def test_a_machine_nodes_roles_and_briefs_are_read_on_that_node(world, capsys):
     """TD-057 step 4b.3: a checkout that is not a directory here — a machine node's — has its
     `.shiftlead.yml` and its briefs read on that node (`host_files`), by the same loader; the start
@@ -553,6 +579,7 @@ def test_a_machine_nodes_roles_and_briefs_are_read_on_that_node(world, capsys):
     assert "has no checkout on devenv (declared on kmaster)" in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 def test_a_container_nodes_member_is_told_the_nodes_own_launcher(world, monkeypatch):
     """TD-1014 (5), design §5 *The layout slots*: a container node shares the checkout's path, so its
     briefs are read here, but the home's Python and launcher are not in the node — a pinned repo's
@@ -587,6 +614,7 @@ def test_a_container_nodes_member_is_told_the_nodes_own_launcher(world, monkeypa
     assert f"gate {cadence.typed('run', 'check_cadence.py')} --pr <n>;" in prompt and node not in prompt
 
 
+@pytest.mark.first_shape
 def test_stop_degrades_per_member_when_one_is_refused(world, capsys):
     """The 3b leftover: a member whose host is unreachable is named with the reason, and the rest
     are still wrapped up — the stop never aborts on the first refusal."""
@@ -602,6 +630,7 @@ def test_stop_degrades_per_member_when_one_is_refused(world, capsys):
     assert out.count("wrap-up sent") == 3 and "still working" not in out  # the refused one is not waited on
 
 
+@pytest.mark.first_shape
 def test_a_members_brief_is_a_supplement_in_the_templates_repo_slot(world, capsys):
     """Design §4.8 *A repo's brief is a supplement, never a replacement* (TD-114): a member's `brief:`
     is filled into the role template's *This repo's rules*, the template's mechanics survive it, and
@@ -664,6 +693,7 @@ def test_a_template_with_no_supplement_reads_none_and_a_role_without_one_takes_t
     assert "inspector: free-pick" in given and "the role's own" not in given and "**grinder**" in given
 
 
+@pytest.mark.first_shape
 def test_a_repos_own_teams_are_folded_in_and_the_org_file_wins(world):
     tmp_path, state = world
     (tmp_path / "shiftlead" / ".shiftlead.yml").write_text(
@@ -675,6 +705,7 @@ def test_a_repos_own_teams_are_folded_in_and_the_org_file_wins(world):
     assert made[0]["project"] == "ao"  # its repo's project: the org file's heading that lists it (TD-722)
 
 
+@pytest.mark.first_shape
 def test_the_org_is_one_aggregate_of_the_registered_checkouts(world, capsys, monkeypatch):
     """TD-229 slice 1, design §4.9 *The org is an aggregate*: `ao team` reads every registered
     checkout's `teams:` from any directory, as the pages do; a name two repos define is refused in
@@ -729,6 +760,7 @@ def started(state):
     return state
 
 
+@pytest.mark.first_shape
 def test_stop_wraps_the_members_up_before_the_lead_and_now_kills(world, capsys):
     tmp_path, state = world
     started(state)
@@ -752,6 +784,7 @@ def test_stop_wraps_the_members_up_before_the_lead_and_now_kills(world, capsys):
     assert not [m for m, _ in state["calls"] if m == "send"]
 
 
+@pytest.mark.first_shape
 def test_a_lead_stopping_its_own_team_is_the_wind_down_and_is_never_typed_at(world, capsys, monkeypatch):
     """Design §4.9a, TD-053 step 3: the same sequence under a different trigger. The lead's own
     command never sends to the lead or kills it, and `--close` closes what settled with nothing to
@@ -784,6 +817,7 @@ def test_a_lead_stopping_its_own_team_is_the_wind_down_and_is_never_typed_at(wor
     assert [p["id"] for m, p in state["calls"] if m == "kill"] == ["ao-shiftlead-grind-2"]
 
 
+@pytest.mark.first_shape
 def test_a_finished_member_gets_no_wrap_up_prompt_and_is_closed(world, capsys, monkeypatch):
     """§4.9a *Finished means declared, not gone*: out of work and settled — nothing to wrap up."""
     tmp_path, state = world
@@ -804,6 +838,7 @@ def test_a_finished_member_gets_no_wrap_up_prompt_and_is_closed(world, capsys, m
     assert "finished (out of work), marked, closed" in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_a_wind_down_names_a_brief_kill_and_a_refused_mark_apart(world, capsys, monkeypatch):
     """§4.9a *A wind-down closes its members* (TD-1898): a member whose brief was not in is killed by the
     send itself and reads *killed (brief not in)*, never *wrap-up sent*; a finished member whose mark is
@@ -838,6 +873,7 @@ def test_the_design_words_a_brief_kill_in_a_team_stop_as_it_reads():
     assert entry["action"] == "killed (brief not in)"
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("close", [False, True])
 def test_an_out_of_work_member_with_unread_mail_is_not_called_finished(world, capsys, monkeypatch, close):
     """§4.9, TD-1080: its mail is the doorbell's, and under `--close` the name's next start keeps it."""
@@ -863,6 +899,7 @@ def test_an_out_of_work_member_with_unread_mail_is_not_called_finished(world, ca
     assert [p["id"] for m, p in state["calls"] if m == "mark_wind_down"] == ["ao-shiftlead-grind-1"]
 
 
+@pytest.mark.first_shape
 def test_close_needs_proof_of_pushed_not_an_absent_count(world, capsys):
     """Review of PR #192, and design §4.2's **one measure** (TD-080): a record with no `git` yet is
     unknown, not clean, and *pushed* is `git.unpushed` — computed once by the host agent, against
@@ -890,6 +927,7 @@ def test_close_needs_proof_of_pushed_not_an_absent_count(world, capsys):
     assert "1 unpushed (vs remote branches)" in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_a_persons_stop_without_close_closes_nothing(world, capsys):
     tmp_path, state = world
     started(state)
@@ -898,12 +936,14 @@ def test_a_persons_stop_without_close_closes_nothing(world, capsys):
     assert "still working" not in capsys.readouterr().out  # every member settled; the lead's `?` is not a miss
 
 
+@pytest.mark.first_shape
 def test_stop_with_no_live_session_says_so(world, capsys):
     tmp_path, state = world
     assert cli.main(["team", "stop", "ao-grind"]) == 1
     assert "no live session carries the team ao-grind badge" in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 def test_status_lists_the_members_with_state_lane_and_report_line(world, capsys):
     tmp_path, state = world
     started(state)
@@ -921,6 +961,7 @@ def test_status_lists_the_members_with_state_lane_and_report_line(world, capsys)
     assert rows[-1]["running"] is False
 
 
+@pytest.mark.first_shape
 def test_status_marks_a_persons_session_in_the_team(world, capsys):
     """§4.9, TD-1080: a person's own session holds no seat whatever preset it runs; its row says so."""
     tmp_path, state = world
@@ -937,6 +978,7 @@ def test_status_marks_a_persons_session_in_the_team(world, capsys):
     assert rows["hunt"]["person"] is True and rows["grind-1"]["person"] is False
 
 
+@pytest.mark.first_shape
 def test_status_json_carries_what_the_homes_reading_reads_and_the_reading(world, capsys):
     """TD-241 slice 2, design §4.9: under `--json` each row has `unattended`, `seat`, `out_of_work`
     and `restart_wanted` as the record has them, and the reply `finished` — `work.finished` over
@@ -972,6 +1014,7 @@ def test_status_json_carries_what_the_homes_reading_reads_and_the_reading(world,
     assert got["sessions"][0]["running"] is False and got["sessions"][0]["out_of_work"] is None
 
 
+@pytest.mark.first_shape
 def test_list_shows_every_definition_its_source_and_whether_it_is_live(world, capsys, monkeypatch):
     tmp_path, state = world
     (tmp_path / "shiftlead" / ".shiftlead.yml").write_text(
@@ -1043,6 +1086,7 @@ def test_list_shows_every_definition_its_source_and_whether_it_is_live(world, ca
     assert "4 live, concluded" in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_a_live_team_is_concluded_when_every_live_session_is_idle_and_declared(world):
     """TD-099, design §4.5a **team groups** and §4.9a *A person's Start on a concluded team*: the
     team's word, taking either declaration; the state is part of the test; the dead are ignored; a
@@ -1090,6 +1134,7 @@ def test_a_live_team_is_concluded_when_every_live_session_is_idle_and_declared(w
     assert row["concluded"] is None and row["wound_down"] == out["at"]
 
 
+@pytest.mark.first_shape
 def test_a_member_waiting_on_the_person_keeps_its_team_from_concluded(world, capsys):
     """TD-274's client half (design §4.9a *Waiting is read, never declared*): with the home's
     `host` reading naming a member's open question, the team is not concluded — on the row, in a
@@ -1133,6 +1178,7 @@ def test_a_member_waiting_on_the_person_keeps_its_team_from_concluded(world, cap
     capsys.readouterr()
 
 
+@pytest.mark.first_shape
 def test_a_start_on_a_concluded_team_closes_its_sessions_first(world, capsys):
     """TD-099 step (1), design §4.9a *A person's Start on a concluded team*: the names its concluded
     sessions hold do not refuse the start — each of them is closed, a seat with them, under the
@@ -1210,6 +1256,7 @@ def test_a_start_on_a_concluded_team_closes_its_sessions_first(world, capsys):
 # ── the profile precedence chain, and `ao new`'s project badge ──────────────────────────────────────
 
 
+@pytest.mark.first_shape
 def test_profile_precedence_built_in_org_repo_member_flag(world):
     tmp_path, state = world
 
@@ -1240,6 +1287,7 @@ def test_profile_precedence_built_in_org_repo_member_flag(world):
     assert profile_of("orc-ao", argv=("team", "start", "ao-grind", "-p", "org-grind")) == "org-grind"
 
 
+@pytest.mark.first_shape
 def test_ao_new_and_ao_roles_read_the_org_overlay_too(world, capsys):
     tmp_path, state = world
     assert cli.main(["new", "g1", "--role", "grinder"]) == 0
@@ -1319,6 +1367,7 @@ def test_a_dated_adr_link_is_not_a_run_and_a_fenced_example_is_not_a_clock():
     assert teams.unrepeatable("**Stop when the list is done, or at 05:30 MDT on 2026-09-12**")
 
 
+@pytest.mark.first_shape
 def test_a_team_start_says_when_a_brief_names_one_run_and_starts_it_anyway(world, capsys):
     """A warning, never a refusal: the team starts, and the finding names the session and the line."""
     tmp_path, state = world
@@ -1350,6 +1399,7 @@ def test_a_shell_redirect_is_not_a_run_number():
     assert teams.unrepeatable("this is run 2 of the night")
 
 
+@pytest.mark.first_shape
 def test_a_partial_start_still_says_the_brief_names_one_run(world, capsys, monkeypatch):
     """The sessions that *did* start are running on that brief, so the warning matters here most."""
     tmp_path, state = world
@@ -1384,6 +1434,7 @@ def test_a_partial_start_still_says_the_brief_names_one_run(world, capsys, monke
     assert "has no `context:`" in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 def test_on_a_node_the_org_lives_on_the_home_and_status_says_what_the_listing_is(world, capsys):
     """Design §4.4a, TD-057 step 2: `org.yml` lives on the home, so a node reads no local copy; and
     what `ao status` shows there is this host's sessions only, labelled — on stderr, so `--json`
@@ -1407,7 +1458,7 @@ def test_on_a_node_the_org_lives_on_the_home_and_status_says_what_the_listing_is
 # ── ao focus on a container node's session (design §4.4a "Reach", TD-057 3c.5) ───────────────
 
 
-def test_focus_on_a_container_nodes_session_runs_docker_exec_and_a_machine_nodes_is_refused(world, capsys, monkeypatch):
+def test_focus_on_a_container_nodes_session_runs_docker_exec_and_a_machine_nodes_the_link(world, capsys, monkeypatch):
     tmp_path, state = world
     records = {
         "ao-repo-w@cm": {
@@ -1419,6 +1470,7 @@ def test_focus_on_a_container_nodes_session_runs_docker_exec_and_a_machine_nodes
         "ao-repo-l@laptop": {"id": "ao-repo-l@laptop", "state": "working", "host": "laptop", "host_link": {"up": True}},
     }
     monkeypatch.setattr(cli, "call_sync", lambda method, **p: records[p["id"]] if method == "get" else None)
+    monkeypatch.setattr("sessionorc.containers.container_nodes", lambda: {"cm": None})
     assert cli.main(["--json", "focus", "ao-repo-w@cm"]) == 0
     argv = json.loads(capsys.readouterr().out)["attach"]
     assert argv[:6] == ["docker", "exec", "-u", "developer", "-it", "abc123def456"] and argv[6:9] == [
@@ -1427,10 +1479,8 @@ def test_focus_on_a_container_nodes_session_runs_docker_exec_and_a_machine_nodes
         "-t",
     ]
     assert argv[9] == "=ao-repo-w:"
-    assert cli.main(["focus", "ao-repo-l@laptop"]) == 1
-    err = capsys.readouterr().err
-    assert "runs on laptop: no terminal reaches it from here" in err
-    assert "`ao focus` over the link is not built)" in err and "TD-057" not in err
+    assert cli.main(["--json", "focus", "ao-repo-l@laptop"]) == 0  # a machine node's: over its link
+    assert json.loads(capsys.readouterr().out)["attach"] == ["ao", "focus", "ao-repo-l@laptop"]
 
 
 # ── `ao team --skill`: the recipe for standing a team up (TD-067) ────────────────────────────────
@@ -1652,6 +1702,7 @@ def test_the_recipes_list_of_repo_file_keys_is_the_loaders(tmp_path):
     repoconfig._apply(repoconfig.RepoConfig(root=tmp_path), "anchor", False, tmp_path / ".shiftlead.yml")
 
 
+@pytest.mark.first_shape
 def test_a_techlead_seat_starts_under_the_manager_and_every_brief_names_it(world, capsys, monkeypatch):
     """TD-075 step 1, design §4.9b *The seat*: a definition's `techlead:` starts after the manager
     and before the members, as the `techlead` preset — no lane, no grants — with the manager as its
@@ -1703,6 +1754,7 @@ def test_a_techlead_seat_starts_under_the_manager_and_every_brief_names_it(world
     assert all("techlead is `none`" in p["prompt"] for p in made)
 
 
+@pytest.mark.first_shape
 def test_every_members_brief_names_its_manager(world, capsys, monkeypatch):
     """TD-113 (a): `{manager}` in a brief is the id the team's manager takes, worked out before
     anything is created as `{techlead}` is, so a grinder's `done` line goes to it without reading
@@ -1748,6 +1800,7 @@ def test_every_members_brief_names_its_manager(world, capsys, monkeypatch):
             assert "Your manager is `none` (where it reads `none`, a person leads your team)" in p["prompt"]
 
 
+@pytest.mark.first_shape
 def test_a_techlead_seat_reads_its_primer_first_and_the_start_warns_without_one(world, capsys):
     """TD-075 step 1b, design §4.9b *Its standing context*: `context:` on the seat is its primer —
     a path in its home checkout, filled into the seat's brief as `{context}` — and `ao team start`
@@ -1811,6 +1864,7 @@ def test_the_techlead_seat_is_not_counted_when_a_team_winds_down(world):
     }
 
 
+@pytest.mark.first_shape
 def test_a_seat_with_a_trigger_starts_with_the_team_and_is_a_seat_everywhere(world, capsys):
     """TD-098 step 1, design §4.9b *Seats with a trigger*: each of `seats:` starts with the team,
     after the techlead and before the members, under the manager and with no grants whatever its
@@ -1871,6 +1925,7 @@ def test_a_seat_with_a_trigger_starts_with_the_team_and_is_a_seat_everywhere(wor
     assert teamrun.seat_ids(org, sessions) == {"b": "comes on the next question", "c": "runs every 6h"}
 
 
+@pytest.mark.first_shape
 def test_a_sweeper_seat_starts_with_the_built_in_brief_and_its_swept_trigger(world, capsys):
     """TD-1090, design §4.9b *The sweep*: one `seats:` line with no `brief:` starts a seat on the built-in
     `sweeper.md`, its record carrying `{trigger: swept, after}`, no lane and no grants."""
@@ -1890,6 +1945,7 @@ def test_a_sweeper_seat_starts_with_the_built_in_brief_and_its_swept_trigger(wor
     assert teamrun.seat_ids(org, gone) == {"s": "sweeps when unswept 7 d"}
 
 
+@pytest.mark.first_shape
 def test_a_fact_checker_seat_starts_on_the_built_in_brief_filled_by_an_ask(world, capsys):
     """TD-1212, design §4.9b *The fact-check*: one `seats:` line `{role: fact-checker, profile, trigger: asks}`
     starts a seat on the built-in `fact-checker.md`, no lane and no grants, its brief saying what the seat does:
@@ -1940,6 +1996,7 @@ def test_a_fact_checker_seat_starts_on_the_built_in_brief_filled_by_an_ask(world
         assert slot not in prompt, slot
 
 
+@pytest.mark.first_shape
 def test_the_sweep_switch_gives_a_started_team_its_sweeper_seat(world, capsys):
     """TD-1091, design §4.9b *The switch*: while the Settings switch is on, `ao team start` adds a seat
     `sweep-<team>`, role `sweeper`, the built-in brief and the switch's profile, its mark `{trigger: swept,
@@ -1978,6 +2035,7 @@ def test_the_sweep_switch_gives_a_started_team_its_sweeper_seat(world, capsys):
     assert "sweep: the switch not read — no sweep seat" in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 def test_every_unattended_member_carries_the_usage_gates_two_texts(world):
     """Design §6 *Usage gate* (TD-100 slice 2): the host agent types the record's `pause_prompt` and
     `resume_prompt`, so a team's unattended members get both at create, in `shiftlead.teams`' words."""
@@ -2018,6 +2076,7 @@ def test_members_on_a_stopped_team_edit_the_definition_only(world):
     assert [m.name for m in orgmod.load(path).teams["ao-grind"].members] == ["grind", "grind-3"]
 
 
+@pytest.mark.first_shape
 def test_a_live_add_of_a_role_the_current_flow_does_not_use_is_written_and_sits_out(world):
     """§4.5a Members dialog under flows (TD-309 slice 3a review): Add writes a designer while
     `build-review` is current, and says it sits out rather than starting it."""
@@ -2033,6 +2092,7 @@ def test_a_live_add_of_a_role_the_current_flow_does_not_use_is_written_and_sits_
     assert not creates(state)
 
 
+@pytest.mark.first_shape
 def test_a_live_add_reads_the_flow_the_person_picked(world):
     """§4.9c *What this replaces*, the first shape's "the person picks one": with `td` first and `build-review` picked
     in the home's
@@ -2049,6 +2109,7 @@ def test_a_live_add_reads_the_flow_the_person_picked(world):
     assert got["created"] == [] and "sits out under build-review: not started" in got["text"]
 
 
+@pytest.mark.first_shape
 def test_members_on_a_live_team_start_one_under_the_manager_and_wind_one_down(world):
     tmp_path, state = world
     path = _flow_org(tmp_path, off=True)
@@ -2067,6 +2128,7 @@ def test_members_on_a_live_team_start_one_under_the_manager_and_wind_one_down(wo
     assert "grind-3 is wound down by the home" in got["text"]
 
 
+@pytest.mark.first_shape
 def test_remove_marks_an_ended_member_sat_out_and_says_a_refusal(world):
     """§4.5a *Members dialog: Remove* (TD-706): an ended member is marked sat out as it stands, so a
     start by the tick never brings it back; a refused mark leaves the file edited and says so."""
@@ -2092,6 +2154,7 @@ def test_remove_marks_an_ended_member_sat_out_and_says_a_refusal(world):
     assert "grind-2 could not be marked sat out (the link is down)" in got["text"]
 
 
+@pytest.mark.first_shape
 def test_members_default_to_a_free_name_and_remove_of_a_duplicate_keeps_the_live_session(world):
     """TD-268: the dialog offers the next free name; a definition that already names a live member
     twice says so, and Remove on either line takes the line out without winding the session down."""
@@ -2118,6 +2181,7 @@ def test_members_default_to_a_free_name_and_remove_of_a_duplicate_keeps_the_live
     assert orgmod.load(path).teams["ao-grind"].twice_named() == []
 
 
+@pytest.mark.first_shape
 def test_members_refuse_a_repo_defined_team_and_a_held_name(world):
     tmp_path, state = world
     path = _flow_org(tmp_path, off=True)
@@ -2168,6 +2232,7 @@ def test_team_review_is_the_union_of_the_member_roles_held_when_the_team_has_a_s
     assert teams.team_review(org.teams["ao-grind"], teams.team_roles(team, cfg, org.roles)) is None
 
 
+@pytest.mark.first_shape
 def test_new_with_a_team_takes_its_reader_and_its_live_manager(world, capsys):
     tmp_path, state = world
     _reader_org(tmp_path)
@@ -2179,6 +2244,7 @@ def test_new_with_a_team_takes_its_reader_and_its_live_manager(world, capsys):
     assert "held PRs read by team ao-grind's techlead on docs/briefs/**" in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_new_with_a_team_takes_its_manager_when_it_is_a_seat_on_call(world, capsys):
     """TD-276: `teamrun.live` dropped a manager on call, so `ao new --team` named no controller."""
     tmp_path, state = world
@@ -2196,6 +2262,7 @@ def test_new_with_a_team_takes_its_manager_when_it_is_a_seat_on_call(world, caps
     assert creates(state)[0]["controllers"] == []
 
 
+@pytest.mark.first_shape
 def test_new_with_a_team_keeps_a_roles_own_review_and_a_typed_controller(world):
     tmp_path, state = world
     _reader_org(tmp_path)
@@ -2209,6 +2276,7 @@ def test_new_with_a_team_keeps_a_roles_own_review_and_a_typed_controller(world):
     assert made["controllers"] == ["ao-shiftlead-boss"]
 
 
+@pytest.mark.first_shape
 def test_new_with_a_team_and_no_seat_or_no_live_manager_says_no_reader(world, capsys):
     tmp_path, state = world
     _reader_org(tmp_path, seat=False)
@@ -2218,6 +2286,7 @@ def test_new_with_a_team_and_no_seat_or_no_live_manager_says_no_reader(world, ca
     assert "no reader: team ao-grind has no techlead seat" in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_new_with_an_undefined_team_is_the_badge_alone(world, capsys):
     tmp_path, state = world
     assert cli.main(["new", "me", "--team", "nope"]) == 0
@@ -2226,6 +2295,7 @@ def test_new_with_an_undefined_team_is_the_badge_alone(world, capsys):
     assert "--team nope: no such team in the org" in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 def test_new_with_a_team_and_a_role_names_the_teams_seat_and_manager_in_the_brief(world):
     """TD-253: `ao new --role --team` fills `{techlead}` and `{manager}` as a team start does, and
     stores them in `prompt_from`, so a replay of the record (§6 rule 7) names both too."""
@@ -2252,6 +2322,7 @@ def test_new_with_a_team_and_a_role_names_the_teams_seat_and_manager_in_the_brie
         assert (slots["{techlead}"]["text"], slots["{manager}"]["text"]) == ("none", manager)
 
 
+@pytest.mark.first_shape
 def test_stop_leaves_a_persons_session_alone_and_names_it(world, capsys):
     tmp_path, state = world
     started(state)
@@ -2270,6 +2341,7 @@ def test_stop_leaves_a_persons_session_alone_and_names_it(world, capsys):
     assert "no live unattended session carries the team ao-grind badge" in err and "your session me stays" in err
 
 
+@pytest.mark.first_shape
 def test_new_with_a_team_keeps_a_roles_deliberately_empty_controllers(world):
     tmp_path, state = world
     _reader_org(tmp_path)
@@ -2287,6 +2359,23 @@ def test_new_with_a_team_keeps_a_roles_deliberately_empty_controllers(world):
 
 
 # ── ao td add: the terminal's Hand to the techlead (design §4.7 *Entries*, TD-218 slice 4) ─────
+
+
+def _resolved_at_home(params):
+    """`entry_add` with no `teams`: the home resolves the repo and its seat itself."""
+    # a registered checkout here, sent by its path: after the cut-over the home picks its built-in tech lead (§4.9e)
+    if params["repo"].startswith("/"):
+        return {
+            "id": "m-1",
+            "to": "ao-shiftlead-techlead-ao",
+            "repo": Path(params["repo"]).name,
+            "type": params["type"],
+            "read_when": "fills this seat",
+        }
+    # a call by name, resolved at the home (a session's, TD-995; a node's, TD-1404)
+    if params["repo"] not in ("samscrape", "contractmatch"):  # the home's registry
+        raise cli.AgentError(f"no registered repo is {params['repo']!r} (the home's repos registry lists 2)")
+    return {"id": "m-1", "to": "ao-seat", "repo": params["repo"], "type": params["type"]}
 
 
 def _td_world(world, monkeypatch, *, seat=True, declared=None):
@@ -2309,10 +2398,8 @@ def _td_world(world, monkeypatch, *, seat=True, declared=None):
             return {root: {"name": "shiftlead", "root": root, "ledger": {"declared_teams": declared}}}
         assert method == "entry_add", method
         handed.append(params)
-        if "teams" not in params:  # a call by name, resolved at the home (a session's, TD-995; a node's, TD-1404)
-            if params["repo"] not in ("samscrape", "contractmatch"):  # the home's registry
-                raise cli.AgentError(f"no registered repo is {params['repo']!r} (the home's repos registry lists 2)")
-            return {"id": "m-1", "to": "ao-seat", "repo": params["repo"], "type": params["type"]}
+        if "teams" not in params:
+            return _resolved_at_home(params)
         if not params["teams"]:
             raise cli.AgentError("no team services shiftlead: there is no techlead seat to hand it to (design §4.10)")
         if not params["teams"][0]["seat"]:
@@ -2331,7 +2418,8 @@ def _td_world(world, monkeypatch, *, seat=True, declared=None):
     return tmp_path, handed
 
 
-def test_td_add_hands_the_words_to_the_repos_techlead_seat(world, capsys, monkeypatch):
+@pytest.mark.parametrize("cut", SHAPES)
+def test_td_add_hands_the_words_to_the_repos_techlead_seat(world, capsys, monkeypatch, cut):
     tmp_path, handed = _td_world(world, monkeypatch)
     assert cli.main(["td", "add", "--repo", "shiftlead", "--type", "feature", "a", "picker for the lane"]) == 0
     assert handed == [
@@ -2339,13 +2427,15 @@ def test_td_add_hands_the_words_to_the_repos_techlead_seat(world, capsys, monkey
             "repo": str(tmp_path / "shiftlead"),
             "type": "feature",
             "text": "a picker for the lane",
-            "teams": [{"team": "ao-grind", "seat": "ao-shiftlead-techlead-ao"}],
             "team": "",
             "priority": "medium",  # the form's **Priority** pick, *medium* when absent (TD-851)
+            # before the cut-over the definitions' seats go with the call
+            **({} if cut else {"teams": [{"team": "ao-grind", "seat": "ao-shiftlead-techlead-ao"}]}),
         }
     ]
     out = capsys.readouterr().out.splitlines()
-    assert out == ["m-1 handed to techlead-ao (shiftlead, feature)", "ao-shiftlead-techlead-ao: fills this seat"]
+    seat = "ao-shiftlead-techlead-ao" if cut else "techlead-ao"  # a definition's seat is named by its name
+    assert out == [f"m-1 handed to {seat} (shiftlead, feature)", "ao-shiftlead-techlead-ao: fills this seat"]
     # standard input when there are no words, the Type debt unless said, and the result under --json
     monkeypatch.setattr(sys, "stdin", io.StringIO("  the parser drops\na trailing line\n"))
     assert cli.main(["--json", "td", "add", "--repo", "shiftlead"]) == 0
@@ -2363,6 +2453,7 @@ def test_td_add_hands_the_words_to_the_repos_techlead_seat(world, capsys, monkey
     assert "no registered repo is 'shiftlead'" in capsys.readouterr().err and "teams" not in handed[-1]
 
 
+@pytest.mark.first_shape
 def test_td_add_team_hands_to_that_teams_seat_and_a_blank_one_takes_the_ledgers_order(world, capsys, monkeypatch):
     """`ao td add --team` (§4.7 *Entries*, §4.10 *An entry handed to a seat*, TD-764): the named team's
     seat takes it and `team` carries it; without it the first team with a seat in the ledger's `Team`
@@ -2494,6 +2585,7 @@ def test_td_add_from_a_worktree_hands_the_main_checkout(world, capsys, monkeypat
     assert "not in a registered repo" in capsys.readouterr().err and len(handed) == 1
 
 
+@pytest.mark.first_shape
 def test_td_add_is_refused_in_words_where_the_forms_button_is_disabled(world, capsys, monkeypatch):
     tmp_path, handed = _td_world(world, monkeypatch, seat=False)
     assert cli.main(["td", "add", "--repo", "shiftlead", "words"]) == 1
@@ -2529,6 +2621,7 @@ def test_td_add_is_a_persons_only_and_a_session_is_refused_before_stdin_is_read(
 # ── the balance rule's words in the terminal (design §4.7, §6 *Balance*, TD-239 slice 4) ───────
 
 
+@pytest.mark.first_shape
 def test_team_list_and_repo_say_a_team_is_over_its_line(world, capsys):
     tmp_path, state = world
     started(state)
@@ -2614,15 +2707,21 @@ def test_balance_now_reads_the_numbers_as_the_tick_gathers_them():
     assert (none["members"], none["prs"], none["oldest"], none["review"], none["bound"]) == (0, None, None, None, 7200)
 
 
-def test_a_role_with_no_context_takes_300k_and_a_seat_and_a_persons_own_session_none(world, capsys):
-    """TD-249 slice 4, design §4.8 *The bound has two layers*: 300k is the default of every role that
-    sets no `context:` — the manager's and an attended member's included in a team start — while a
-    seat's record takes none, and neither does a session a person starts for themselves."""
-    tmp_path, state = world
+@pytest.mark.first_shape
+def test_a_team_start_plans_300k_for_every_role_and_none_for_a_seat(world):
+    tmp_path, _ = world
     _reader_org(tmp_path)
     planned = teams.plan(orgmod.load(), "ao-grind", HOST)
     assert planned.lead.context_bound == 300_000 and planned.techlead.context_bound is None
     assert {m.context_bound for m in planned.members} == {300_000}
+
+
+def test_a_role_with_no_context_takes_300k_and_a_seat_and_a_persons_own_session_none(world, capsys):
+    """TD-249 slice 4, design §4.8 *The bound has two layers*: 300k is the default of every role that
+    sets no `context:` — an attended member's included — while a session a person starts for themselves
+    takes none."""
+    tmp_path, state = world
+    _reader_org(tmp_path)
     assert cli.main(["new", "me", "--team", "ao-grind", "--unattended"]) == 0  # no role, so no role's bound
     assert cli.main(["new", "mine", "--team", "ao-grind", "--role", "plain"]) == 0  # attended: a person's own
     assert cli.main(["new", "bot", "--team", "ao-grind", "--role", "plain", "--unattended"]) == 0
@@ -2637,6 +2736,7 @@ def test_a_role_with_no_context_takes_300k_and_a_seat_and_a_persons_own_session_
     assert "context bound: 300k" in lines["grinder"] and "(default)" not in lines["grinder"]
 
 
+@pytest.mark.first_shape
 def test_a_manager_on_call_starts_as_a_seat_with_the_team_trigger(world, capsys):
     """TD-259 slice 1, design §6 rule 3 *A manager on call is a seat of this rule*: `ao team start`
     writes `seat: {trigger: team}` on a manager whose definition says `on_call: true` — still first,
@@ -2678,6 +2778,7 @@ def test_a_manager_on_call_starts_as_a_seat_with_the_team_trigger(world, capsys)
     assert "(on call)" not in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_a_start_says_what_the_lanes_hold_and_stops_at_empty_lanes_unless_anyway(world, capsys):
     """design §4.5a team card **Start**, *What the lanes hold, before the start*, and §4.7 (TD-262,
     built by TD-265): the first line reads each role's lane against its checkout's ledger, as rules
@@ -2718,6 +2819,7 @@ def test_a_start_says_what_the_lanes_hold_and_stops_at_empty_lanes_unless_anyway
     assert capsys.readouterr().out.splitlines()[0] == "grinder: ledger unreadable · hunter: ledger unreadable"
 
 
+@pytest.mark.first_shape
 def test_a_start_counts_every_lane_it_creates_by_kind_the_managers_too(world, capsys):
     """design §4.5a team card **Start**, *What the lanes hold, before the start* (TD-558, built by
     TD-563): the line reads every lane the start creates — the manager's where it carries one and each
@@ -2769,6 +2871,7 @@ def test_a_start_counts_every_lane_it_creates_by_kind_the_managers_too(world, ca
     assert picks["ids"] == []
 
 
+@pytest.mark.first_shape
 def test_the_lanes_line_counts_only_the_teams_own_entries(world, capsys):
     """§4.4 *An entry names its team* (TD-730, TD-762; TD-773): the pre-start count reads each entry's
     `team` against the team starting — an entry tagged for another team is not its lane's, one tagged for
@@ -2850,6 +2953,7 @@ def _two_teams(tmp_path, state, declared):
         state["repos"] = {str(tmp_path / "shiftlead"): {"name": "shiftlead", "ledger": led}}
 
 
+@pytest.mark.first_shape
 def test_a_start_is_refused_for_a_team_a_two_team_repos_ledger_does_not_declare(world, capsys):
     tmp_path, state = world
     _two_teams(tmp_path, state, ["ao-grind"])
@@ -2860,6 +2964,7 @@ def test_a_start_is_refused_for_a_team_a_two_team_repos_ledger_does_not_declare(
     assert creates(state) == [], "refused before anything is created"
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("declared", [["ao-grind", "OPS"], None])
 def test_a_declared_team_or_a_repo_with_no_reading_starts(world, declared):
     tmp_path, state = world
@@ -2879,6 +2984,7 @@ UNSERVED = {
 }
 
 
+@pytest.mark.first_shape
 def test_a_start_is_refused_for_a_team_of_an_unserved_repo_naming_each_lack(world, capsys):
     tmp_path, state = world
     grinders = [{"id": "TD-1", "pickable": "yes", "kind": "build", "owner": "grinder", "for_page": "pickable"}]
@@ -2906,6 +3012,7 @@ def test_a_start_is_refused_for_a_team_of_an_unserved_repo_naming_each_lack(worl
     assert creates(state)
 
 
+@pytest.mark.first_shape
 def test_a_one_team_repo_starts_with_nothing_declared(world):
     tmp_path, state = world
     state["repos"] = {str(tmp_path / "shiftlead"): {"name": "shiftlead", "ledger": {"declared_teams": []}}}
@@ -2913,6 +3020,7 @@ def test_a_one_team_repo_starts_with_nothing_declared(world):
     assert creates(state)
 
 
+@pytest.mark.first_shape
 def test_no_agent_cadence_to_list_the_persons_layers_is_said_once_and_the_team_starts(world, capsys, monkeypatch):
     """Design §4.8 *The person's own additions* (TD-1016): a layer named on the machine, and agent-cadence neither
     under the team's repo nor among the home's: the start names it once for its members and goes on."""
@@ -2930,6 +3038,7 @@ def test_no_agent_cadence_to_list_the_persons_layers_is_said_once_and_the_team_s
     assert creates(state)
 
 
+@pytest.mark.first_shape
 def test_close_says_a_member_the_tick_closed_after_the_wind_down(world, capsys, monkeypatch):
     """§4.9a *What it leaves* (TD-1898): under `--close` the tick may close a marked member first; that close
     stands, and the entry reads *closed by the tick after the wind-down*."""

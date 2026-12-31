@@ -1,0 +1,194 @@
+diff --git a/docs/design/4.5a-controls.md b/docs/design/4.5a-controls.md
+index 3af5add219230389361cc13872a142674279d3fe..2db88b28555daf21547fcdc0ee44d9b8c170e982 100644
+--- a/docs/design/4.5a-controls.md
++++ b/docs/design/4.5a-controls.md
+@@ -182,7 +182,7 @@ noted). If a control is not in this table it does not exist.
+ | Tools page: an account | **keep back** | (TD-1975; §4.2b *The gauge*, §6 *Usage gate*) under each of an account's gauges, on a switched host — one per window its reading reports, the week's first, the use filled from the left and the reserve a hatched bay from the right, *room for unattended work: N%* under the bar beside the use and the reserve (§4.5 screen 16); a metered account's one per window it sums, its spend against that window's *amount*; with no reading an empty striped gauge, *No usage reading yet*, the field all the same and *no reading yet, so the labels are not checked*; a reading older than `usage.max_age` *stale*; an account whose logins disagree on billing no field, saying so; a reserve on a window the reading no longer reports its value with **Remove** — a field taking `ao gate`'s forms (`30`, `10/day`, a metered `$5` or `20M tok`, empty to clear) whose Enter or leaving it sends `set_settings {account, reserves: {label: text}}` (`/api/settings/usage`, the Settings card's own write), a person's own act; the page then draws afresh. `ao gate`. A refusal is the host agent's words, in place |
+ | Tools page | *trust a reading for* | (TD-2894; §4.5 screen 16 *What moves*, §6 *Usage gate*) on a switched host, in the page's head: the Settings card's `usage.max_age` field moved here, one value for every account — an age such as `90m`, `off` to never project, empty for the default `1h` — whose Enter or leaving it sends `set_settings {usage: {max_age}}` (`/api/settings/max_age`, the Settings card's own write), a person's own act, as **keep back** sends; the page then draws afresh. Refused in place out of its bounds, in the host agent's words |
+ | Flows page | flow list: a flow's name; **+ New flow** | (TD-1954; §4.9c *The Flows page*) the left column lists the built-in flows, then the person's own, each with a dot where its check fails; a press shows that flow. **+ New flow** makes a flow of the person's with one build stage that takes every new entry. Display and client state until **Save** |
+-| Flows page | **Copy**, **Delete**, **Save**; the flow's name; *comes to you after n moves* | (TD-1954) **Copy** makes a flow of the person's from the one shown, a built-in included, which is how a built-in is changed; **Delete** (a second press, *Really delete?*) removes a flow of the person's that no team runs, refused naming the team otherwise; **Save** writes the flow's directory whole under the org's flows (`flow_save`, a person's own act, `mail.PERSON_ONLY`; the page's alone, with no `ao` command), disabled while the check fails and refused by the host agent on the same check. The name is the flow's directory, a built-in's name refused; the number is `max-moves`. A built-in and a repo's flow are drawn read-only; a repo's is changed by a pull request, for which **The file** tab is the text to copy |
++| Flows page | **Copy**, **Delete**, **Save**; the flow's name; *comes to you after n moves* | (TD-1954) **Copy** makes a flow of the person's from the one shown, a built-in included, which is how a built-in is changed; **Delete** (a second press, *Really delete?*) removes a flow of the person's that no team runs (one the org or a repo defines that lists or picks it, or one whose `settings.yml` entry picks it, a switched team only the setting holds among them) and no open record was written under, refused naming the team or the entries otherwise, and refused while `settings.yml`, the org file or a registered repo cannot be read (TD-2583); **Save** writes the flow's directory whole under the org's flows (`flow_save`, a person's own act, `mail.PERSON_ONLY`; the page's alone, with no `ao` command), disabled while the check fails and refused by the host agent on the same check. The name is the flow's directory, a built-in's name refused; the number is `max-moves`. A built-in and a repo's flow are drawn read-only; a repo's is changed by a pull request, for which **The file** tab is the text to copy |
+ | Flows page | tabs **Stages**, **Walk an entry**, **The file** | (TD-1954) client state. **The file** shows the `flow.yml` that Save would write, display only |
+ | Flows page: Stages | **Kinds of stage** (Design, Build, Review): click or drag | (TD-1954) on a flow of the person's: a click adds a stage of that kind after the open stage (the one last clicked, outlined), a drag adds it after the stage it is dropped on; **+ Add a stage** under the list does the same from a pick |
+ | Flows page: a stage | name, **Does**, **Model**, **Takes**, **Runs**, **Prompts**, **brief**, ▲ ▼, **Remove stage** | (TD-1954; §4.9c) the name re-keys every Next that names the stage; **Does** is the kind, and changing it clears the stage's outcomes; **Model** a family the Tools page's read lists (§4.2b `models`); **Prompts** (TD-2813, TD-2973) a pick of *skip them* (the default, written as no key), *ask what the tool's mode asks* (`ask`) and *ask every one* (`all`), the stage's `prompts`; **Takes** which new entries start here, offered only to a design or build stage; **Runs** on a review stage, *every time* or *only when the work touches protected files*; **brief** opens what the session is told, in place, (row *a stage, an audit*: **brief**); ▲ ▼ move the card, which changes reading order only. **Remove stage** and a change of **Does** are refused while entries are in the stage, naming them; a rename saved on an org flow re-keys those entries' records in the same save (§4.9c *A switch or a rename re-keys the records*) |
+diff --git a/docs/history/TD-2583.md b/docs/history/TD-2583.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..cc245e99f0efeb129987070a889a163c5cccae60
+--- /dev/null
++++ b/docs/history/TD-2583.md
+@@ -0,0 +1,3 @@
++## §4.5a
++
++- 2026-12-09 (TD-2583): the Flows page's **Delete** reads `settings.yml`'s every `teams.<team>.flow`, so a switched team only the setting holds, which `with_home_settings` passed over, refuses it, and a settings file that is there but cannot be read refuses it rather than answering no team; and an open stage record written under the flow, in any registered repo, refuses it too, naming the entries.
+diff --git a/docs/ledger/TD-2583.md b/docs/ledger/TD-2583.md
+deleted file mode 100644
+index 0cbbd42b02cfea6ea143443986d33fc4d8a729ae..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-2583.md
++++ /dev/null
+@@ -1,17 +0,0 @@
+-## TD-2583: A flow that a live team runs can be deleted
+-
+-**Priority:** Low
+-**Type:** debt
+-**Added:** 2026-12-01
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** 48dc12b73b2043c1a7c17c60b3a4da93
+-
+-**Why:** `flow_save.running` does not see a team that only `settings.yml` holds, so a flow a live team runs, or that open records were written under, can be deleted. Latent on 2026-12-01: the teams it misses (agent-cadence's, ledgerboard's and samscrape's) have no flow of their own.
+-
+-**Location:** src/shiftlead/flow_save.py (running)
+-
+-**Fix:** Read every switched team's setting and each open record's `flow`, and refuse where the settings cannot be read.
+-
+-**Done when:** A flow that a switched team or an open record uses cannot be deleted, and a test holds each case.
+diff --git a/docs/ledger/archive/TD-2583.md b/docs/ledger/archive/TD-2583.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..5088e0dedb08e8f7db806a24c4fd938019e74a3d
+--- /dev/null
++++ b/docs/ledger/archive/TD-2583.md
+@@ -0,0 +1,20 @@
++## TD-2583: A flow that a live team runs can be deleted
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-01
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-09
++**Id take:** 48dc12b73b2043c1a7c17c60b3a4da93
++
++**Why:** `flow_save.running` does not see a team that only `settings.yml` holds, so a flow a live team runs, or that open records were written under, can be deleted. Latent on 2026-12-01: the teams it misses (agent-cadence's, ledgerboard's and samscrape's) have no flow of their own.
++
++**Location:** src/shiftlead/flow_save.py (running)
++
++**Resolved:** 2026-12-09 (PR #23) — src/shiftlead/flow_save.py (running, picked, held); tests/test_flow_save.py
++
++**Done when:** A flow that a switched team or an open record uses cannot be deleted, and a test holds each case.
++
++**Log:**
++- 2026-12-09: archived: Resolved — Delete on the Flows page reads settings.yml's every team pick and each repo's open records, and refuses where settings.yml cannot be read
+diff --git a/src/shiftlead/flow_save.py b/src/shiftlead/flow_save.py
+index 54c4afaaa6b6d5321dd2ace57c9899e1c23d3c76..9770386d19bbb1152b399baf6ede58b4ca0f6b8a 100644
+--- a/src/shiftlead/flow_save.py
++++ b/src/shiftlead/flow_save.py
+@@ -19,6 +19,7 @@ from typing import Any
+ import yaml
+ 
+ from sessionorc import briefs, paths
++from sessionorc import settings as settings_mod
+ from shiftlead import flow3, flowdefs, repoconfig
+ from shiftlead import org as orgmod
+ from shiftlead.stagerecord import StageStore, StateError
+@@ -198,14 +199,17 @@ def save(
+     return {"name": name, "version": briefs.version_of(text), "moved": moved, "renames": moves}
+ 
+ 
+-def delete(name: str, version: str | None, running: Iterable[str] = ()) -> dict[str, Any]:
+-    """Remove a flow of the person's that no team runs (§4.5a), its directory whole."""
++def delete(name: str, version: str | None, running: Iterable[str] = (), held: Iterable[str] = ()) -> dict[str, Any]:
++    """Remove a flow of the person's that no team runs and no open record was written under (§4.5a), its directory
++    whole. `held` is those records' entry ids."""
+     path = _path(name)
+     was = _read(path)
+     if was is None or version is None or briefs.version_of(was) != version:
+         raise FlowError(briefs.STALE)
+     if teams := sorted(running):
+         raise FlowError(f"{name} is run by {', '.join(teams)}")
++    if ids := sorted(set(held)):
++        raise FlowError(f"{name} still holds {', '.join(ids)}: their records were written under it")
+     shutil.rmtree(path.parent)
+     return {"name": name, "deleted": True}
+ 
+@@ -225,7 +229,28 @@ def running(name: str, roots: Iterable[str | Path]) -> list[str]:
+     if unread:
+         raise FlowError(f"cannot tell which teams run {name}: {'; '.join(unread)}")
+     org = orgmod.with_home_settings(org)
+-    return sorted(t.name for t in org.teams.values() if name in {*t.flows, t.flow})
++    teams = {t.name for t in org.teams.values() if name in {*t.flows, t.flow}}
++    return sorted(teams | set(picked(name)))
++
++
++def picked(name: str) -> list[str]:
++    """The teams whose `settings.yml` entry picks `name` (`teams.<team>.flow`), a switched team that only the setting
++    holds among them (§4.9d *A switched team is its setting*), which `with_home_settings` passes over. A settings file
++    that is there but cannot be read refuses rather than answering none."""
++    doc = settings_mod.read()
++    if doc is None:
++        if settings_mod.settings_file().exists():
++            raise FlowError(f"cannot tell which teams run {name}: {settings_mod.settings_file()} cannot be read")
++        return []
++    teams = doc.get("teams")
++    if not isinstance(teams, Mapping):
++        return []
++    return sorted(str(t) for t, entry in teams.items() if isinstance(entry, Mapping) and entry.get("flow") == name)
++
++
++def held(name: str, roots: Iterable[str | Path]) -> list[str]:
++    """The entries whose open record in a repo at `roots` was written under `name`."""
++    return sorted({str(record.get("id") or "?") for _root, record in open_records(roots, name)})
+ 
+ 
+ class _Dumper(yaml.SafeDumper):
+@@ -328,7 +353,7 @@ def call(
+     try:
+         with _SAVING:
+             if delete:
+-                return _delete(name, version, running(name, where))
++                return _delete(name, version, running(name, where), held(name, where))
+             return save(name, text, version, renames, where)
+     except (ValueError, StateError, yaml.YAMLError, OSError) as e:  # FlowError and a bad org file are ValueErrors
+         return {"refused": str(e)}
+diff --git a/tests/test_flow_save.py b/tests/test_flow_save.py
+index 3f4007c893440a70a9df8033e4522fe0c5c84770..300585a47b9c8392a931aecf5b982e471bbf5284 100644
+--- a/tests/test_flow_save.py
++++ b/tests/test_flow_save.py
+@@ -284,3 +284,47 @@ def test_a_flow_saved_before_the_rule_is_read_as_usable_and_its_next_save_names_
+     with pytest.raises(FlowError, match="second-build-readings` is 21 characters"):
+         flow_save.save("mine", edited, version=briefs.version_of(text))
+     assert path.read_text() == text
++
++
++def _no_defined_team(monkeypatch):
++    org = SimpleNamespace(teams={}, unlanded={})
++    monkeypatch.setattr(flow_save.orgmod, "load", lambda: org)
++    monkeypatch.setattr(flow_save.orgmod, "with_repos", lambda o, roots: (o, []))
++
++
++def test_a_delete_is_refused_while_a_team_only_the_setting_holds_picks_the_flow(home, monkeypatch):
++    """TD-2583: a switched team that no org file or repo defines is read from `settings.yml` itself."""
++    v = _call(text=_flow())["version"]
++    _no_defined_team(monkeypatch)
++    teams = "teams:\n  beta: {repo: shiftlead, flow: mine}\n  gamma: {repo: x, flow: build}\n"
++    (home / "settings.yml").write_text(teams)
++    got = _call(delete=True, version=v)["refused"]
++    assert "run by beta" in got and "gamma" not in got
++    assert (home / "flows" / "mine").exists()
++    (home / "settings.yml").write_text("teams:\n  gamma: {repo: x, flow: build}\n")
++    assert _call(delete=True, version=v) == {"name": "mine", "deleted": True}
++
++
++def test_a_delete_is_refused_while_the_settings_cannot_be_read(home, monkeypatch):
++    v = _call(text=_flow())["version"]
++    _no_defined_team(monkeypatch)
++    (home / "settings.yml").write_text("teams: [unclosed\n")
++    assert "settings.yml cannot be read" in _call(delete=True, version=v)["refused"]
++    assert (home / "flows" / "mine").exists()
++
++
++def test_a_delete_is_refused_while_an_open_record_was_written_under_the_flow(home, monkeypatch, records, tmp_path):
++    v = _call(text=_flow())["version"]
++    _no_defined_team(monkeypatch)
++    repo = tmp_path / "repo"
++    repo.mkdir()
++    records[str(repo)] = {
++        "TD-7": new_record("TD-7", "mine", "build"),
++        "TD-8": {**new_record("TD-8", "mine", "build"), "closed_at": "2026-12-01T00:00:00"},
++        "TD-9": new_record("TD-9", "other", "build"),
++    }
++    got = _call(delete=True, version=v, roots=[repo])["refused"]
++    assert "still holds TD-7:" in got and "TD-8" not in got and "TD-9" not in got
++    assert (home / "flows" / "mine").exists()
++    records[str(repo)]["TD-7"]["closed_at"] = "2026-12-02T00:00:00"
++    assert _call(delete=True, version=v, roots=[repo]) == {"name": "mine", "deleted": True}

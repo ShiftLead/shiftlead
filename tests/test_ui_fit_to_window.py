@@ -157,7 +157,7 @@ def test_the_press_waits_cancels_and_folds_the_menu():
         < press.index("fitPress(AO.boxGrid());")
     )
     # the press checks the equal grid and the bounds before any wait
-    measured = fit[fit.index("function fitPress(g, px)") :]
+    measured = fit[fit.index("function fitPress(g, toPx)") :]
     assert measured.index('AO.toast("already this size", true)') < measured.index("fitWait = { since: Date.now(), px")
     assert measured.index("AO.fitRefused(g)") < measured.index("fitWait = { since: Date.now(), px")
     # the mark stands for it; no pending mark, no disabled or aria-busy on it
@@ -234,19 +234,19 @@ def test_the_phone_keeps_its_pixels_and_a_turn_or_a_crossing_drops_them():
     # kept on the phone layout alone, with the keyboard and every sheet down, never during a press's hold
     assert "!phone.narrow() || phone.editing() || phone.opened() || fitHold" in keep
     # pixels of another orientation than the screen's are stale; the phone's helper divides the kept pixels
-    assert "if (kept && kept.type !== orient()) kept = null;" in focus
+    assert "if (keptFit && keptFit.type !== orient()) keptFit = null;" in focus
     assert "AO.boxGrid = () => gridOfPx((phone.narrow() && keptNow()) || boxEl.getBoundingClientRect());" in focus
     assert "keeper.release(); schedule(); keepBox(); fitRekeep(); drawFit();" in focus  # on any box change
     fit = _focus()
     turn = fit[fit.index("    const turned = () => {") :]
     turn = turn[: turn.index("    };")]
-    assert "if (!coarse()) return;" in turn and "kept = null;" in turn  # a coarse pointer alone
+    assert "if (!coarse()) return;" in turn and "keptFit = null;" in turn  # a coarse pointer alone
     assert "holdEnd(AO.FIT_TURNED)" in turn and "fitEnd(AO.FIT_TURNED)" in turn
     assert 'screen.orientation.addEventListener("change", turned)' in fit
     assert 'window.addEventListener("orientationchange", turned)' in fit  # where screen.orientation is absent
     js = APP.read_text()
     relaid = js[js.index("    phone.relaid(() => {\n      fill();") :]
-    assert "kept = null; if (fitWait) fitEnd(AO.FIT_TURNED);" in relaid[: relaid.index("\n    });\n")]
+    assert "keptFit = null; if (fitWait) fitEnd(AO.FIT_TURNED);" in relaid[: relaid.index("\n    });\n")]
 
 
 @pytest.mark.unit
@@ -259,7 +259,7 @@ def test_a_phone_or_coarse_press_blurs_holds_then_fits():
     assert "holdEnd(null, true);" in tick and "try { fitKept(got, wide); } finally { phone.hold(false); }" in tick
     assert "if (document.hidden) { holdEnd(); return; }" in tick  # a hidden page: nothing kept, no note
     # the phone's hold keeps the phone's pixels and falls back to those kept before; a wide page's are its own
-    assert "if (!wide) { if (p) kept = p; p = keptNow(); }" in tick
+    assert "if (!wide) { if (p) keptFit = p; p = keptNow(); }" in tick
     assert "if (!p) { pinchNote(AO.FIT_NO_BOX); return; }" in tick  # over the terminal, where the pinch's note shows
     assert "fitPress(gridOfPx(p), wide ? p : null);" in tick
     rekeep = fit[fit.index("function fitRekeep()") :]

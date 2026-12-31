@@ -64,7 +64,7 @@ def blank_bodies(command: str, i: int, out: list[str], pending: list[tuple[str, 
     return i
 
 
-def mask(command: str) -> str:
+def mask(command: str) -> str:  # noqa: C901 — TD-3729
     """The command with quoted text blanked to `_`, so a word only echoed or matched is no command;
     a `$( … )` or backtick substitution and a `$NAME` inside double quotes are kept, since they run.
     A here-document's body and a `#` comment are blanked too: text a command reads, never runs."""

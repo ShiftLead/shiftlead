@@ -1,0 +1,241 @@
+diff --git a/docs/design/4.5b-reachability.md b/docs/design/4.5b-reachability.md
+index 860c3d5aaf38915f950f64b5709dc4fbcf6b3061..f9bd1aaff78d9df9871ef81e6a77b804704a60a6 100644
+--- a/docs/design/4.5b-reachability.md
++++ b/docs/design/4.5b-reachability.md
+@@ -135,8 +135,10 @@ says (that flag is the plain port's); `--route-port 0` runs no route listener (a
+ tests); with no `reach:` set it refuses everything, naming `ao connect`. A route port that cannot
+ bind — another process holds it — leaves the plain port serving: the UI logs it, tries again each
+ minute, and `ao doctor`'s **route** line is *lacking*, naming the holder. **The ports are the
+-defaults** (8765, 8766) or what `--route-port` names, and `ao connect` and `ao doctor` learn a port's
+-state by asking it: `GET http://127.0.0.1:<port>/` refused means *the UI is not running*; an answer
++defaults** (8765, 8766) or what `--route-port` names — on `ao connect` its own flag, and for `ao doctor`
++the `--port` and `--route-port` the installed UI unit's `ExecStart` names, each its default where the unit
++names none (TD-2925); a unit with `--route-port 0` has no route port to ask, and the **route** line is
++*lacking*, saying so — and `ao connect` and `ao doctor` learn a port's state by asking it: `GET http://127.0.0.1:<port>/` refused means *the UI is not running*; an answer
+ with `X-Shiftlead-Listener` is the UI's own; an answer without it is another process, named by `ss
+ -lptn`. The app learns which listener serves a request from the layer
+ (the ASGI scope's `shiftlead` key: the listener and the origin its links use). **What it is not**: a wall
+diff --git a/docs/design/4.7-cli.md b/docs/design/4.7-cli.md
+index 5a3894d77318c7bbb36f8d5390c2523868f1b9ba..0682175f4b213ab04a7298831db39ea0d67173f9 100644
+--- a/docs/design/4.7-cli.md
++++ b/docs/design/4.7-cli.md
+@@ -1645,8 +1645,9 @@ command or the step that cures it, since the command itself never does. The chec
+   https://kmaster.tail1234.ts.net, allows paul@…*; *warning: route — none set; the UI is reached
+   over `ssh -L` (`ao connect tailscale`)*; *lacking: route — tailscale serve no longer points at the
+   route port (`ao connect tailscale`)*; *lacking: route — port 8766 not bound: held by pid 4121
+-  (python3)*; *lacking: route — the UI is not running (`ao service install`)* — each read by asking
+-  the port (§4.5b). For `cloudflare` (with TD-656) it repeats `ao connect`'s cookieless fetch and certs fetch: *lacking: route — <hostname> answers
++  (python3)*; *lacking: route — the UI is not running (`ao service install`)*; *lacking: route — the UI
++  runs no route listener (`--route-port 0`; `ao service install` without it)* — each read by asking
++  the port, the ports the installed UI unit names (§4.5b). For `cloudflare` (with TD-656) it repeats `ao connect`'s cookieless fetch and certs fetch: *lacking: route — <hostname> answers
+   without Access*. The line ends with the refusals the UI has logged since it started (§4.5b), *·
+   3 refused since 09:12*, which say nothing about health and are never a warning. No route is a warning, since `ssh -L` may be meant. The
+   client's own read, as org is; on a node, *home only*.
+diff --git a/docs/history/TD-2925.md b/docs/history/TD-2925.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..d172c41e239c178bc3d4e289a6d15394fea780b6
+--- /dev/null
++++ b/docs/history/TD-2925.md
+@@ -0,0 +1,7 @@
++## §4.5b
++
++- 2026-12-09 (TD-2925): `ao doctor`'s **route** line asks the ports the installed UI unit's `ExecStart` names (`--port`, `--route-port`, each its default where unnamed), not always the defaults; a unit with `--route-port 0` reads *lacking: route — the UI runs no route listener*. Found by the docs audit of 2026-12-04: an install with `--route-port` was asked on 8766.
++
++## §4.7
++
++- 2026-12-09 (TD-2925): the **route** check's lines gain *the UI runs no route listener*, and each is read on the installed unit's ports.
+diff --git a/docs/ledger/TD-2925.md b/docs/ledger/TD-2925.md
+deleted file mode 100644
+index edb63cae2018522cc1a969261c5baf0a002affcd..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-2925.md
++++ /dev/null
+@@ -1,17 +0,0 @@
+-## TD-2925: The health check always asks the default port for the phone route, though the design says it uses a chosen one
+-
+-**Priority:** Medium
+-**Type:** debt
+-**Added:** 2026-12-05
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** cba82ac287b4418493d899d58e9e69c9
+-
+-**Why:** Found by the docs audit of 2026-12-04, read at `d7a04d232260`. §4.5b says the ports are the defaults *or what `--route-port` names, and `ao connect` and `ao doctor` learn a port's state by asking it*. `ao connect` takes the flag. The `doctor` parser in `src/shiftlead/cli.py` has no port option, and `cmd_doctor` calls `connect.route_line(_reach(), node=node)`, which asks the default route port. `ao service install --route-port` can put the UI's route listener on another port, and on such an install `ao doctor`'s **route** line asks the wrong one and, from the code, would report a lack that is not there. Not run on such an install.
+-
+-**Location:** docs/design/4.5b-reachability.md (The ports are the defaults); src/shiftlead/cli.py (cmd_doctor, the doctor parser); src/shiftlead/connect.py (route_line); src/shiftlead/service.py
+-
+-**Fix:** Have the route line ask the port the installed UI listens on (read from the installed unit, or `--route-port` on `ao doctor`), and word §4.5b to match. If that is not wanted, say in §4.5b that `ao doctor` asks the default port only. A dated line in this entry's `docs/history/` file.
+-
+-**Done when:** On an install with a non-default route port `ao doctor route` asks that port, or §4.5b says it does not; a test holds the choice where it is code.
+diff --git a/docs/ledger/archive/TD-2925.md b/docs/ledger/archive/TD-2925.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..32d30ef238039b1af1f5f39c30cfdba7409b4933
+--- /dev/null
++++ b/docs/ledger/archive/TD-2925.md
+@@ -0,0 +1,20 @@
++## TD-2925: The health check always asks the default port for the phone route, though the design says it uses a chosen one
++
++**Priority:** Medium
++**Type:** debt
++**Added:** 2026-12-05
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-09
++**Id take:** cba82ac287b4418493d899d58e9e69c9
++
++**Why:** Found by the docs audit of 2026-12-04, read at `d7a04d232260`. §4.5b says the ports are the defaults *or what `--route-port` names, and `ao connect` and `ao doctor` learn a port's state by asking it*. `ao connect` takes the flag. The `doctor` parser in `src/shiftlead/cli.py` has no port option, and `cmd_doctor` calls `connect.route_line(_reach(), node=node)`, which asks the default route port. `ao service install --route-port` can put the UI's route listener on another port, and on such an install `ao doctor`'s **route** line asks the wrong one and, from the code, would report a lack that is not there. Not run on such an install.
++
++**Location:** docs/design/4.5b-reachability.md (The ports are the defaults); src/shiftlead/cli.py (cmd_doctor, the doctor parser); src/shiftlead/connect.py (route_line); src/shiftlead/service.py
++
++**Resolved:** 2026-12-09
++
++**Done when:** On an install with a non-default route port `ao doctor route` asks that port, or §4.5b says it does not; a test holds the choice where it is code.
++
++**Log:**
++- 2026-12-09: archived: Resolved — ao doctor's route line asks the ports the installed UI unit names; §4.5b and §4.7 say so
+diff --git a/src/shiftlead/cli.py b/src/shiftlead/cli.py
+index c3c0aefaaf3546873c9409d8dc5927780c485d10..461bcda918cff074f40fd222153b667f9edee832 100644
+--- a/src/shiftlead/cli.py
++++ b/src/shiftlead/cli.py
+@@ -4201,7 +4201,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
+         elif check == "suites":
+             rows += doctor.suites(reading.get("suites"))  # §6 *Suites at once*, TD-2591
+         elif check == "route":
+-            rows += connect.route_line(_reach(), node=node)
++            rows += connect.route_line(_reach(), *service.unit_ports(), node=node)  # TD-2925
+         elif check == "repos":
+             rows += doctor.repos(_doctor_repos(node))
+         else:
+diff --git a/src/shiftlead/connect.py b/src/shiftlead/connect.py
+index 1b249e5ea9593500823d4e02894ef34a762ec424..ad16facfd1dc40215db7613ef5014facf81210f4 100644
+--- a/src/shiftlead/connect.py
++++ b/src/shiftlead/connect.py
+@@ -362,6 +362,9 @@ def route_line(
+     p = ask(plain)
+     if p["state"] == "down":
+         return [doctor._row("route", doctor.LACKING, "route — the UI is not running (`ao service install`)")]
++    if route == 0:  # the unit says `--route-port 0`: nothing to ask (§4.5b, TD-2925)
++        text = "route — the UI runs no route listener (`--route-port 0`; `ao service install` without it)"
++        return [doctor._row("route", doctor.LACKING, text)]
+     r = ask(route)
+     tail = _refused(r if r["state"] == "ui" else p)
+     if r["state"] != "ui" or r.get("listener") != "route":
+diff --git a/src/shiftlead/service.py b/src/shiftlead/service.py
+index 735cb03e2e95011fcab2a40b2e4affc02ec40796..8ba12cb648d416b08edd06afeb6ad26f1658f82b 100644
+--- a/src/shiftlead/service.py
++++ b/src/shiftlead/service.py
+@@ -83,6 +83,32 @@ def unit_home(name: str) -> Path | None:
+     return Path(home or str(paths.DEFAULT_HOME)).expanduser().resolve()
+ 
+ 
++def unit_ports(name: str = "shiftlead-ui") -> tuple[int, int]:
++    """The UI's plain and route ports as its installed unit's `ExecStart` names them (design §4.5b *The ports
++    are the defaults*, TD-2925): `--port` and `--route-port`, each its default where the unit is absent,
++    unreadable or names none; `--route-port 0` is read as 0, no route listener."""
++    import shlex
++
++    try:
++        text = (UNIT_DIR / f"{name}.service").read_text()
++    except OSError:
++        text = ""
++    line = next((ln.split("=", 1)[1] for ln in text.splitlines() if ln.startswith("ExecStart=")), "")
++    try:
++        argv = shlex.split(line)
++    except ValueError:
++        argv = line.split()
++
++    def opt(flag: str, default: int) -> int:
++        for i, a in enumerate(argv):
++            value = argv[i + 1] if a == flag and i + 1 < len(argv) else a.removeprefix(flag + "=")
++            if (a == flag or a.startswith(flag + "=")) and value.isdigit():
++                return int(value)
++        return default
++
++    return opt("--port", DEFAULT_PORT), opt("--route-port", DEFAULT_ROUTE_PORT)
++
++
+ def unit_text(
+     name: str,
+     *,
+diff --git a/tests/test_cli_doctor.py b/tests/test_cli_doctor.py
+index ad0ba7a204f63def76473fbbb1968c855e2df784..f388d583295ee16ff804343691aabdb920974b8c 100644
+--- a/tests/test_cli_doctor.py
++++ b/tests/test_cli_doctor.py
+@@ -268,6 +268,7 @@ def agent(monkeypatch):
+     monkeypatch.setattr(cli.service, "watch_reading", lambda: state["watch"])
+     # the route line asks the UI's ports: never this machine's (its own test is test_connect.py)
+     monkeypatch.setattr(cli, "_reach", lambda: None)
++    monkeypatch.setattr(cli.service, "unit_ports", lambda: (8765, 8766))
+     monkeypatch.setattr(
+         cli.connect, "route_line", lambda reach, *a, node=False, **k: [doctor._row("route", doctor.OK, "route — faked")]
+     )
+@@ -506,3 +507,18 @@ def test_the_agent_line_says_whether_the_watch_stands(agent, capsys):
+     assert doctor.agent("0.3.1", None, {}, True, None)[0]["verdict"] == "home only", "a node reads no watch"
+     standing = {"loaded": True, "active": "active", "last": "n/a"}
+     assert doctor.agent("0.3.1", None, {"ahead": 0}, False, standing)[0]["text"].endswith("last run none yet")
++
++
++def test_the_route_line_asks_the_ports_the_installed_unit_names(agent, monkeypatch, capsys):
++    """TD-2925: `ao doctor route` passes the installed UI unit's ports, so a `--route-port` install is asked
++    on its own port."""
++    got = {}
++    monkeypatch.setattr(cli.service, "unit_ports", lambda: (8765, 9123))
++
++    def line(reach, plain=0, route=0, *, node=False, **k):
++        got.update(plain=plain, route=route)
++        return [doctor._row("route", doctor.OK, "route — faked")]
++
++    monkeypatch.setattr(cli.connect, "route_line", line)
++    assert cli.main(["doctor", "route"]) == 0
++    assert got == {"plain": 8765, "route": 9123}
+diff --git a/tests/test_connect.py b/tests/test_connect.py
+index ddbe1d3fc76d655d201178bbe5a6bee962586168..a1108022f92498b8dd958beb97214f9050c27777 100644
+--- a/tests/test_connect.py
++++ b/tests/test_connect.py
+@@ -431,3 +431,21 @@ def test_a_lack_is_one_line_and_json_carries_it(monkeypatch, capsys):
+         "no route: the UI is reached over `ssh -L` — `ao connect tailscale`",
+         "warning: route — none set",
+     ]
++
++
++def test_the_route_line_asks_the_port_it_is_given_and_none_at_route_port_0():
++    """TD-2925: on an install with `--route-port 9123` the line asks 9123, never the default; with
++    `--route-port 0` there is no listener to ask, and the line says so."""
++    asked = []
++    tailscale = {"route": "tailscale", "url": f"https://{DNS}", "allow": ["paul@example.com"]}
++
++    def ask(port: int) -> dict:
++        asked.append(port)
++        listener = "plain" if port == 8765 else "route"
++        return {"port": port, "state": "ui", "status": 200, "listener": listener, "refused": None}
++
++    (row,) = connect.route_line(tailscale, 8765, 9123, ask=ask, run=Tailscale(serve=_serve("http://127.0.0.1:9123")))
++    assert asked == [8765, 9123] and row["verdict"] == "ok"
++    asked.clear()
++    (row,) = connect.route_line(tailscale, 8765, 0, ask=ask, run=Tailscale())
++    assert asked == [8765] and row["verdict"] == "lacking" and "no route listener" in row["text"]
+diff --git a/tests/test_service.py b/tests/test_service.py
+index 48b814c7630a2206537b8b394dd5ca3a5e9f18b8..fca9334dc9ce4804ec9d940a6ea5edc3f418ccff 100644
+--- a/tests/test_service.py
++++ b/tests/test_service.py
+@@ -331,3 +331,20 @@ def test_status_names_the_watch_timer(monkeypatch):
+     assert service.status().endswith("tmux: no server\nshiftlead-watch.timer: active")
+     shown = "LoadState=not-found\nActiveState=inactive\nLastTriggerUSec=n/a\n"
+     assert service.status().endswith("shiftlead-watch.timer: not installed")
++
++
++@pytest.mark.parametrize(
++    ("exec_args", "ports"),
++    [
++        (None, (8765, 8766)),  # no unit installed
++        ("--bind 127.0.0.1 --port 8765", (8765, 8766)),  # the unit names no route port
++        ("--bind 127.0.0.1 --port 9000 --route-port 9123 --allow-host x.ts.net", (9000, 9123)),
++        ("--bind 127.0.0.1 --port=8765 --route-port=0", (8765, 0)),
++    ],
++)
++def test_the_ui_units_ports_are_read_from_its_exec_start(tmp_path, monkeypatch, exec_args, ports):
++    """TD-2925: `ao doctor`'s route line asks the ports the installed UI unit names, each its default unnamed."""
++    monkeypatch.setattr(service, "UNIT_DIR", tmp_path)
++    if exec_args is not None:
++        (tmp_path / "shiftlead-ui.service").write_text(f"[Service]\nExecStart=/v/bin/shiftlead-ui {exec_args}\n")
++    assert service.unit_ports() == ports

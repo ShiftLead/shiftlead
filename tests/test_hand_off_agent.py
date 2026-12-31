@@ -14,10 +14,19 @@ from _v3board import item, ref_of, write_board
 from conftest import park_ticks
 from test_board import BOARD_TEXT, git, origin_item, repo  # noqa: F401 — `repo` a fixture
 from test_handed_entry import _registry, _seat_session
+from test_seat_policy import seats_run
 
 from sessionorc import board, mail
 from sessionorc.agent_inbox import HAND_OFF_ONLY
 from sessionorc.client import AgentError, AgentStuck, LocalClient
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
+
 
 ACT = (
     "act 2026-11-05 (session `grinder-ao-2` on kmaster) — **Bump the pin.** Context: TD-190, PR #12, "

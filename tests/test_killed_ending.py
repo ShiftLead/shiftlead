@@ -230,6 +230,7 @@ async def _member(person, tmp_path, name="w"):
     )["id"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_rule_one_restarts_a_signal_ended_member_and_counts_it_but_not_a_gone_one(agent, tmp_path):
     """§6 rule 1 reads `pane`, so a signal ending (its pane kept) is a crash to it, counted toward the ceiling; a

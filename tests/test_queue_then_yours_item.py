@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 import pytest
+from attached import drawn as drawn_attach
 from markupsafe import Markup
 from test_queue_answer_bar import RIGHT, slots
 from test_queue_covers_once import ENTRIES, index, ledger_row, line
@@ -20,7 +21,6 @@ from shiftlead.ui.app import ledger_for_you, templates
 from shiftlead.ui.common import asked_once_words
 from shiftlead.ui.queue import (
     answered_case,
-    attach,
     card_wants,
     item_home,
     items_n,
@@ -72,11 +72,11 @@ def test_a_marked_ledger_item_is_grey_counted_nowhere_and_starts_nothing():
     plain = ledger_row(3, "r#TD-001")
     started = []
 
-    def start(card_id, ref, on_row):
+    def start(card_id, ref, on_row, *_):
         started.append(ref)
         return {"repo": "r", "ref": ref}
 
-    got = attach({}, drawn, [marked, plain], start)["cards"]["r#TD-001"]["needs"]
+    got = drawn_attach({}, drawn, [marked, plain], start)["cards"]["r#TD-001"]["needs"]
     assert [(m["item"], m["want"], m["kind"]) for m in got] == [
         ("r#TD-001", "answered", ""),
         ("r#TD-003", "decide", got[1]["kind"]),
@@ -96,10 +96,10 @@ def test_a_covering_line_stands_in_each_covered_entrys_place():
     assert home["then_yours"] == ["r#TD-055"]
     placed = {**line(), **home}
     later = [ledger_row(n, "r#TD-050") for n in (50, 52)] + [ledger_row(51, "r#TD-050", then_yours=["r#TD-055"])]
-    got = attach({"needs": [placed]}, drawn, later)["cards"]["r#TD-050"]["needs"]
+    got = drawn_attach({"needs": [placed]}, drawn, later)["cards"]["r#TD-050"]["needs"]
     assert [(m["html"], m["want"]) for m in got] == [("board:k1", "answered")], "one grey item, nothing beside it"
     # a line covering no marked member is asked as any
-    plain = attach({"needs": [{**line(), **item_home(line(), idx, entries=ENTRIES)}]}, drawn, [])
+    plain = drawn_attach({"needs": [{**line(), **item_home(line(), idx, entries=ENTRIES)}]}, drawn, [])
     assert [m["want"] for m in plain["cards"]["r#TD-050"]["needs"]] == ["decide"]
 
 
@@ -118,7 +118,7 @@ def test_an_open_lifting_ask_on_a_marked_entry_is_grey():
     assert mail_then_yours(_lift_ask(closed_reason="replied"), {}, work) is None, "answered already"
     home = item_home(_lift_ask(), index(("r#TD-050", [50, 51])), entries=work)
     assert (home["on_row"], home["then_yours"], home["then_repo"]) == ("r#TD-051", ["r#TD-055"], "r")
-    got = attach({"needs": [{**_lift_ask(), **home}]}, drawn, [])["cards"]["r#TD-050"]["needs"]
+    got = drawn_attach({"needs": [{**_lift_ask(), **home}]}, drawn, [])["cards"]["r#TD-050"]["needs"]
     assert [m["want"] for m in got] == ["answered"]
 
 

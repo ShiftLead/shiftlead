@@ -210,7 +210,7 @@ def way_in(doc: Mapping[str, Any] | None, design: bool) -> str | None:
     return flow3.way_in(doc, design) if doc is not None else None
 
 
-def step(
+def step(  # noqa: C901 — TD-3724
     store: StageStore,
     record: Mapping[str, Any] | None,
     f: EntryFacts,
@@ -437,7 +437,7 @@ def read_rooms(
     return rooms
 
 
-def open_sweep(
+def open_sweep(  # noqa: C901 — TD-3724
     store: StageStore,
     repo: RepoFacts,
     read: SessionsRead,
@@ -855,7 +855,7 @@ class Carry:
 FactsFor = Callable[[str, TeamFlow, Mapping[str, Any]], RepoFacts | None]
 
 
-def repo_pass(
+def repo_pass(  # noqa: C901 — TD-3724
     store: StageStore,
     state: RepoState,
     flows: Mapping[str, tuple[str | None, Collection[str]]],

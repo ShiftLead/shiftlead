@@ -254,7 +254,10 @@ async def test_work_a_paused_session_holds_is_served_at_waiting(home):  # noqa: 
 
 
 @pytest.mark.integration
-async def test_the_gates_mark_carries_the_account_whether_switched_and_when_a_projection_was_read(agent, tmp_path):
+@pytest.mark.parametrize("switched", [pytest.param(False, marks=pytest.mark.first_shape, id="before"), True])
+async def test_the_gates_mark_carries_the_account_whether_switched_and_when_a_projection_was_read(
+    agent, tmp_path, switched
+):
     from test_usage_gate import _worker
 
     await park_ticks(agent)
@@ -264,7 +267,7 @@ async def test_the_gates_mark_carries_the_account_whether_switched_and_when_a_pr
         await person.call("set_settings", profile="", reserves={"5h": 30})
         await agent._enforce_usage_gate(datetime.now(UTC))
         mark = agent.sessions[sid].gated
-        assert mark["switched"] is False and mark["account"] == agent._account_key("")
+        assert mark["switched"] is switched and mark["account"] == agent._account_key("")
         assert "read_at" not in mark
         await person.call("kill", id=sid)
         await person.call("remove", id=sid)

@@ -60,6 +60,7 @@ def test_compose_says_what_the_brief_was_made_from_and_filling_it_gives_the_text
     assert repoconfig.prefixed(made, "B")["prefix"] == "B"
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_team_start_hands_each_member_its_prompt_from(world):  # noqa: F811
     tmp_path, state = world
@@ -79,8 +80,12 @@ def test_a_team_start_hands_each_member_its_prompt_from(world):  # noqa: F811
 
 
 @pytest.mark.unit
-def test_ao_new_sends_prompt_from_with_a_role_and_never_with_a_typed_prompt(world):  # noqa: F811
+def test_ao_new_sends_prompt_from_with_a_role_and_never_with_a_typed_prompt(world, monkeypatch):  # noqa: F811
     tmp_path, state = world
+    fake = cli.call_sync  # plus the last used login, which a launch that names none reads (§4.9e)
+    monkeypatch.setattr(
+        cli, "call_sync", lambda m, **p: {"claude-code": "claude-code:test"} if m == "last_login" else fake(m, **p)
+    )
     write_org(tmp_path, org_doc(tmp_path, two_repos=True))
     assert cli.main(["new", "solo", "--role", "hunter"]) == 0  # in shiftlead: its project's block
     p = creates(state)[0]

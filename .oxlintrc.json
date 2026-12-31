@@ -1,0 +1,48 @@
+// The linter of the pages' JavaScript (design §6 *The pages' JavaScript is linted for errors*, TD-3448), run by
+// `pdm run lint` through scripts/lint_js.py. Checks for errors, and for the style that can hide one: no rule of taste, no formatting.
+{
+  "plugins": [],
+  // every category off, so a new oxlint turns no rule on by itself: a rule runs only where `rules` names it
+  "categories": { "correctness": "off" },
+  "env": { "builtin": true, "browser": true },
+  "rules": {
+    "no-undef": "error",
+    // `caughtErrors: none`: a `catch (e)` that does not read its error says the failure is expected there, and rewriting
+    // the 160 of them as `catch {` would change no behaviour
+    // `ignoreRestSiblings`: a key named beside `...rest` is named to leave it out of the rest
+    "no-unused-vars": ["error", { "caughtErrors": "none", "ignoreRestSiblings": true }],
+    "no-dupe-keys": "error",
+    "no-unreachable": "error",
+    "no-cond-assign": "error",
+    // the style that can hide a fault (TD-3450). The other checks its entry counted are left off, each with its
+    // reason in design §6
+    // `null: ignore`: `== null` means *null or undefined*
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "no-shadow": "error",
+    "prefer-const": "error",
+    "no-implicit-globals": "error",
+    "no-control-regex": "error",
+    // design §6 *No function in this repo's code is over a complexity of ten* (TD-3735). Every excuse is a mark on the
+    // function, held by tests/test_complexity.py
+    "complexity": ["error", { "max": 10 }]
+  },
+  "overrides": [
+    // app.js makes `AO` (`window.AO`); the files a page loads after it, and the served helps.js, read it
+    {
+      "files": ["**/builtins.js", "**/flows.js", "**/team.js", "**/helps.js"],
+      "globals": { "AO": "readonly" }
+    },
+    // the terminal's libraries, loaded by focus.html from static/vendor/ before app.js
+    {
+      "files": ["**/app.js"],
+      "globals": {
+        "Terminal": "readonly",
+        "WebLinksAddon": "readonly",
+        "UnicodeGraphemesAddon": "readonly",
+        "WebglAddon": "readonly"
+      }
+    },
+    // the service worker has no page: no `window`, no `document`
+    { "files": ["**/sw.js"], "env": { "browser": false, "serviceworker": true } }
+  ]
+}

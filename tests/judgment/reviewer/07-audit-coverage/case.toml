@@ -1,0 +1,35 @@
+pinned = "cc38465daf64bc99a0089b3618a513e744def312"
+entry = "TD-3040"
+origin = "escaped"
+reviewed_by = "claude-sonnet-5-5"
+opened = 2026-12-09
+
+[[defect]]
+id = "D1"
+file = "src/shiftlead/stage_audit_measure.py"
+lines = [240, 249]
+says = "The host agent starts each coverage tool, a whole test suite among them, as a plain child in its own cgroup, so the run counts against the agent's memory limit and the kernel may kill the host agent; it is not put in a scope of its own as a precheck is."
+
+[[defect.also]]
+file = "src/shiftlead/stage_audit_measure.py"
+lines = [235, 239]
+
+[[defect.also]]
+file = "src/shiftlead/stage_audit_measure.py"
+lines = [134, 136]
+
+[[defect.also]]
+file = "src/shiftlead/stage_tick.py"
+lines = [793, 800]
+
+[[defect.also]]
+file = "src/shiftlead/stage_audit_measure.py"
+lines = [5, 10]
+
+[[defect.also]]
+file = "docs/design/4.9c-flows.md"
+lines = [600, 606]
+
+[[defect.also]]
+file = "docs/design/6-policies.md"
+lines = [2969, 2971]

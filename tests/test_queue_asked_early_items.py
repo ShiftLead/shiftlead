@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
+from attached import drawn as drawn_attach
 from markupsafe import Markup
 from test_queue import NOW, _entry
 from test_queue_asked_early import LATER, _gated, _one
@@ -20,7 +21,6 @@ from shiftlead.ui.inbox import inbox_sections
 from shiftlead.ui.queue import (
     answered_case,
     asked_once,
-    attach,
     card_edge,
     card_wants,
     item_home,
@@ -67,7 +67,7 @@ def test_an_early_line_is_grey_on_its_card_on_no_pill_and_counts_for_the_header(
     assert home["early"] and home["early_line"] == EARLY and "then_yours" not in home
     placed = {**line(), **home}
     assert answered_case(placed) == "early"
-    got = attach({"needs": [placed]}, drawn, [], lambda c, ref, on: {"repo": "r", "ref": ref})
+    got = drawn_attach({"needs": [placed]}, drawn, [], lambda c, ref, on, *_: {"repo": "r", "ref": ref})
     items = got["cards"]["r#TD-050"]["needs"]
     assert [(m["html"], m["want"]) for m in items] == [("board:k1", "answered")]
     assert items[0]["early"] and items[0]["starts"]
@@ -84,7 +84,7 @@ def test_an_open_lifting_ask_on_an_early_entry_is_drawn_early():
     assert mail_early(_lift_ask(closed_reason="replied"), {}, work) is None, "answered already"
     home = item_home(_lift_ask(), index(("r#TD-050", [50, 51])), entries=work)
     assert (home["on_row"], home["early"], home["early_line"]) == ("r#TD-051", True, EARLY)
-    got = attach({"needs": [{**_lift_ask(), **home}]}, drawn, [])["cards"]["r#TD-050"]["needs"]
+    got = drawn_attach({"needs": [{**_lift_ask(), **home}]}, drawn, [])["cards"]["r#TD-050"]["needs"]
     assert [(m["want"], m.get("early")) for m in got] == [("answered", True)]
     html = card({**_lift_ask(), **home}, "answered")
     assert f'<div class="qpress qp-idle qearly" role="status">Asked early: your answer acts {EARLY}.</div>' in html

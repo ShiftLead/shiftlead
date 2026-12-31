@@ -183,6 +183,7 @@ async def _sweeper(person, tmp_path, name="sweep", after="7d"):
         "supervised": True,
         "prompt": "the sweeper's brief",
         "seat": {"trigger": "swept", "after": after},
+        "builtin": "sweeper",  # after the cut-over a built-in seat is the only seat rule 3 reads (§4.9e)
     }
     return (await person.call("create", **params))["id"]
 
@@ -239,6 +240,18 @@ async def test_a_swept_fill_is_remembered_and_not_due_again_within_its_duration(
         sid = await _sweeper(person, tmp_path)
         first = agent.sessions[sid]
         _end(agent, sid)
+        # a repo's built-in seat is filled while one of the repo's teams is started (§4.9d *When they run*); its login
+        # is test_builtin_fill_login.py's subject
+        paths.home().joinpath("settings.yml").write_text(
+            yaml.safe_dump({"cut_over": "2026-12-01", "teams": {"t": {"repo": tmp_path.name}}})
+        )
+        agent._host_rec["teams"] = {"t": {"started": {"since": "2026-12-01T00:00:00Z", "by": "person"}}}
+
+        async def no_login(s, shared=False):
+            return {}
+
+        agent._builtin_login = no_login
+        agent._shared_asked = lambda *a: True  # this home holds the repo's shared work (§4.4c)
         _board(agent, tmp_path, {"at": _ago(8), "deep_at": None})
         await agent._keep_running(now)
         new = agent.sessions[sid]

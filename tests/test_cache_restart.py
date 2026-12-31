@@ -56,6 +56,7 @@ async def _lead(c, tmp_path, worker: str) -> str:
     return lead
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_lapsed_cache_is_restarted_on_its_brief_and_nothing_is_typed(
     agent, composerstubs, tmp_path, monkeypatch
@@ -134,6 +135,7 @@ async def test_a_member_that_fails_the_precondition_is_rung(agent, composerstubs
         await c.call("kill", id=w)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_cache_restart_whose_replay_failed_is_retried_by_the_tick(agent, composerstubs, tmp_path, monkeypatch):
     """A replay that fails leaves the record closed under the tick's `cache` mark with the entry's

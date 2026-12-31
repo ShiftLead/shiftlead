@@ -144,7 +144,11 @@ def test_focus_is_served_the_worktrees_top_level_for_a_directory_below_it(client
     want = subprocess.run(
         ["git", "-C", str(sub), "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
     ).stdout.strip()
-    r = client.post("/new", data={"name": "gf", "dir": str(sub), "adapter": "hookstub"}, follow_redirects=False)
+    r = client.post(
+        "/new",
+        data={"name": "gf", "dir": str(sub), "adapter": "hookstub", "login": "hookstub:test"},
+        follow_redirects=False,
+    )
     sid = r.headers["location"].rsplit("/", 1)[-1]
     html = client.get(f"/focus/{sid}").text
     served = json.loads(html[html.index("AO.focus(") + len("AO.focus(") : html.index(", false);</script>")])

@@ -141,7 +141,7 @@ def ours(target: str | None, route: int) -> bool:
     return loop and port == route
 
 
-def tailscale(
+def tailscale(  # noqa: C901 — TD-3729
     allow: list[str],
     route: int,
     plain: int,

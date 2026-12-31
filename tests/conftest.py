@@ -56,6 +56,8 @@ if not os.environ.get("PYTEST_XDIST_WORKER") and (
     print(f"ERROR: {_foreign}", file=sys.__stderr__, flush=True)
     raise SystemExit(int(pytest.ExitCode.USAGE_ERROR))
 
+import _homes  # after the check above: it imports `sessionorc`
+from _hang_dump import pytest_runtest_setup  # noqa: F401 — a hook: the dump follows a test's time limit
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
 
 from sessionorc import ledgerreader, paths, person_words, queuereader, scratch
@@ -220,6 +222,33 @@ def _no_extras_unless_asked(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 CHILD = HERE / "_agent_child.py"
+
+
+def _old_shape(request: pytest.FixtureRequest) -> bool:
+    """Did this test (or, for a module's fixture, its module) ask for a home of the first shape by name?"""
+    return request.node.get_closest_marker("first_shape") is not None
+
+
+@pytest.fixture(autouse=True)
+def _switched_by_default(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, _never_this_machines_home: Path
+) -> Iterator[None]:
+    """A test runs on a switched home unless it is marked `first_shape` (tests/README.md, TD-4747). What it seeds
+    in the session's shared unit home is this test's alone."""
+    if _old_shape(request):
+        yield
+        return
+    _homes.switched_reading(monkeypatch.setattr)
+    _homes.no_sorter_record(monkeypatch.setattr)
+    home = _never_this_machines_home
+    made = [home / name for name in (*_homes.SEEDED, "host.json") if not (home / name).exists()]
+    _homes.seed_switched(home)
+    yield
+    for p in made:  # `os`, not `Path`: the test's own patch of a `Path` method may still stand
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(p)
+
+
 FAST_TICK = 0.3
 
 
@@ -721,7 +750,7 @@ def _run_lock_holder(path: Path) -> str:
     return f"pid {pid}, {_age(start)} ({rec.get('argv') or '?'})"
 
 
-def _take_run_lock(config: pytest.Config, sleep: Callable[[float], None] = time.sleep) -> None:
+def _take_run_lock(config: pytest.Config, sleep: Callable[[float], None] = time.sleep) -> None:  # noqa: C901 — TD-3730
     """A session's test runs go one at a time, whatever their size (design §6 *Suites at once*, *A session runs one
     test run at a time*, TD-2871): a run as a session's (`SHIFTLEAD_SESSION` and `SHIFTLEAD_SCRATCH` set, not inside a
     test, not inside a live suite slot holder) takes an exclusive `flock` on the scratch's `.test-run.lock`, waiting
@@ -1415,8 +1444,10 @@ def _short_home(tmp_path: Path, homes_root: str) -> Iterator[Path]:
 
 
 @pytest.fixture
-async def agent(tmp_path, monkeypatch, _homes_root):
+async def agent(request, tmp_path, monkeypatch, _homes_root):
     with _short_home(tmp_path, _homes_root) as home:
+        if not _old_shape(request):
+            _homes.seed_switched(home)
         async for a in _agent_on(home, tmp_path, monkeypatch):
             yield a
 
@@ -1525,38 +1556,67 @@ class ChildAgent(NamedTuple):
 
 
 @pytest.fixture(scope="module")
-def subprocess_agent(tmp_path_factory):
-    """One child agent for the whole module: its home holds what every test before this one left."""
+def _switched_child(tmp_path_factory):
     with _child_agent(tmp_path_factory.mktemp("home")) as child:
         yield child
 
 
-@pytest.fixture
-def own_subprocess_agent(tmp_path_factory):
-    """A child agent and a home for this test alone (TD-3093): for a test that reads a count of the whole home.
-    In the module's home another test's leaving moves such a count at any tick (a pane found gone becomes a
-    *sessions killed* row seconds later), so no baseline read there holds until the next read."""
-    with _child_agent(tmp_path_factory.mktemp("own-home")) as child:
+@pytest.fixture(scope="module")
+def _first_shape_child(tmp_path_factory):
+    with _child_agent(tmp_path_factory.mktemp("first-home"), old_shape=True) as child:
         yield child
 
 
+@pytest.fixture
+def subprocess_agent(request, monkeypatch):
+    """One child agent for the whole module, one more for its `first_shape` tests: each home holds what every test
+    of its shape before this one left."""
+    child = request.getfixturevalue("_first_shape_child" if _old_shape(request) else "_switched_child")
+    for name, value in _child_env(child.home, child.sock_name).items():  # the other shape's child may have set its own
+        monkeypatch.setenv(name, value)
+    return child
+
+
+@pytest.fixture
+def own_subprocess_agent(request, tmp_path_factory):
+    """A child agent and a home for this test alone (TD-3093): for a test that reads a count of the whole home.
+    In the module's home another test's leaving moves such a count at any tick (a pane found gone becomes a
+    *sessions killed* row seconds later), so no baseline read there holds until the next read."""
+    with _child_agent(tmp_path_factory.mktemp("own-home"), _old_shape(request)) as child:
+        yield child
+
+
+def _child_env(home: Path, sock_name: str) -> dict[str, str]:
+    """What a child agent and the test process that talks to it both read."""
+    path = os.environ.get("PATH", "").split(os.pathsep)
+    fake = str(home / "fake-bin")
+    return {
+        "SHIFTLEAD_HOME": str(home),
+        "CLAUDE_CONFIG_DIR": str(home / "claude"),  # never this machine's live registry
+        "SHIFTLEAD_TMUX_SOCKET": sock_name,
+        "SHIFTLEAD_TICK": str(FAST_TICK),
+        "PATH": os.pathsep.join([fake, *(p for p in path if p != fake)]),
+    }
+
+
 @contextlib.contextmanager
-def _child_agent(home: Path) -> Iterator[ChildAgent]:
+def _child_agent(home: Path, old_shape: bool = False) -> Iterator[ChildAgent]:
     """The child agent on `home`, its env set in the test process AND the child by a manual MonkeyPatch, undone at
     the end: `subprocess_agent` is module-scoped, so it cannot take the function-scoped `monkeypatch`."""
     mp = pytest.MonkeyPatch()
     sock_name = private_socket_name()
+    if not old_shape:
+        _homes.seed_switched(home)
+    mp.setenv("AO_TEST_SWITCHED", "0" if old_shape else "1")  # the other shape's child may still be open
     proc: subprocess.Popen | None = None
     try:
-        mp.setenv("SHIFTLEAD_HOME", str(home))
-        mp.setenv("CLAUDE_CONFIG_DIR", str(home / "claude"))  # never this machine's live registry
-        mp.setenv("SHIFTLEAD_TMUX_SOCKET", sock_name)
-        mp.setenv("SHIFTLEAD_TICK", str(FAST_TICK))
+        for name, value in _child_env(home, sock_name).items():
+            mp.setenv(name, value)
         # `ao` sends SHIFTLEAD_SESSION as the caller (design §4.8); a test run from inside an ao
         # session would otherwise be gated as a session acting on another one
         mp.delenv("SHIFTLEAD_SESSION", raising=False)
         # the board write-back lands an edit through `gh` (§4.4, TD-264): the child gets the fake
-        mp.setenv("PATH", f"{fake_gh_bin(home / 'fake-bin')}{os.pathsep}{os.environ.get('PATH', '')}")
+        fake_gh_bin(home / "fake-bin")
         # its stderr goes to a file, never an unread pipe (TD-2037): the agent lives for the whole module and logs
         # as it goes, and a pipe nobody drains blocks its next write once full, which freezes every request to it
         err_path = home / "agent.stderr"

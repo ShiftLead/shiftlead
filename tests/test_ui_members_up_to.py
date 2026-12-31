@@ -38,6 +38,7 @@ def _max(client, line, n):  # noqa: F811
     return client.post("/api/teams/ao-grind/members", json={"action": "max", "line": line, "n": n})
 
 
+@pytest.mark.first_shape
 def test_each_line_and_seat_reads_its_ceiling_and_why_it_may_not_scale(world, client):  # noqa: F811
     tmp_path, fleet = world
     _seated(tmp_path)
@@ -63,6 +64,7 @@ def test_each_line_and_seat_reads_its_ceiling_and_why_it_may_not_scale(world, cl
     assert v["members"][0]["up_to"]["value"] is None and v["members"][0]["up_to"]["extras"] == []
 
 
+@pytest.mark.first_shape
 def test_a_number_writes_the_setting_and_a_refused_one_says_why(world, client):  # noqa: F811
     tmp_path, fleet = world
     _seated(tmp_path)
@@ -82,6 +84,7 @@ def test_a_number_writes_the_setting_and_a_refused_one_says_why(world, client): 
     assert (tmp_path / "home" / "org.yml").read_bytes() == defs  # writes no definition
 
 
+@pytest.mark.first_shape
 def test_the_field_and_a_lowered_ones_confirm_name_the_live_extras(world, client):  # noqa: F811
     tmp_path, fleet = world
     _seated(tmp_path)
@@ -140,6 +143,7 @@ console.log(JSON.stringify({
     assert w["up"] == "" and w["stopped"] == ""
 
 
+@pytest.mark.first_shape
 def test_an_area_lanes_up_to_reads_disabled_with_its_reason(world, client):  # noqa: F811
     """TD-1633: the members read takes `lane_refusals` (#3366) — an area lane's line is in no stage."""
     tmp_path, _ = world
@@ -151,6 +155,7 @@ def test_an_area_lanes_up_to_reads_disabled_with_its_reason(world, client):  # n
     assert ups["grind"]["why"] == "" and ups["grind"]["value"] == 4
 
 
+@pytest.mark.first_shape
 def test_a_true_up_to_is_refused_at_the_endpoint(world, client):  # noqa: F811
     """TD-1633: `true` is an int to Python; the endpoint refuses it in its own words before `set_max` reads it."""
     _seated(world[0])

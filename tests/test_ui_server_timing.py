@@ -170,8 +170,16 @@ def test_settings_reads_each_rpc_once_all_at_once_and_times_its_files(tmp_path, 
     # each once (an empty fleet is the one read the usage chip makes again: no session to name an account)
     # and `whoami` before the route, as before every page (§4.8a, TD-2456)
     assert calls[0] == "whoami"
-    assert sorted(m for m in calls[1:] if m != "list") == ["gate", "host", "repos", "settings", "tools", "usage"]
-    assert live["most"] == 7  # the seven the route makes, all in flight at once
+    assert sorted(m for m in calls[1:] if m != "list") == [
+        "gate",
+        "host",
+        "personal_read",
+        "repos",
+        "settings",
+        "tools",
+        "usage",
+    ]
+    assert live["most"] == 8  # the eight the route makes, all in flight at once
     steps = _steps(r.headers["server-timing"])
     assert "files" in steps and "flows" in steps
 
@@ -255,7 +263,8 @@ def test_the_repo_page_reads_at_once_names_its_steps_and_reads_each_once(tmp_pat
     live["most"] = 0
     r = c.get("/repo/samscrape")
     assert r.status_code == 200
-    assert all(calls.count(m) == 1 for m in ("list", "host", "usage", "gate", "queue")), calls
+    assert all(calls.count(m) == 1 for m in ("host", "usage", "gate", "queue")), calls
+    assert calls.count("list") == 2, calls  # once over on a switched home: TD-4767
     # no seat's mail is read (the standing is `pr_orders.reads`, TD-704); the person inbox once, for For you's
     # held rows (TD-1331)
     assert calls.count("inbox") == 1 and live["inbox_most"] == 0
@@ -705,3 +714,50 @@ def test_every_write_the_page_sends_is_timed_or_named_as_no_press():
     js = (static / "app.js").read_text()
     tail = js[js.index("clock.refused = refusedOn; clock.moving = moving;") :]
     assert tail.index("AO.pressTimed(clock);") < tail.index("\n  });")  # in the handler's own `finally`
+
+
+def test_a_send_leaves_its_server_figures_in_the_press_file_and_no_other_route_does(tmp_path, monkeypatch):
+    """§4.5 *A send's own time* (TD-4790): the session route's `send` alone leaves a line `{at, route, ms}` with the
+    steps of its `Server-Timing`, a refused one too; no `control`, so the presses `GET /api/timing` answers and the
+    smoke's medians are the same with it there."""
+    monkeypatch.setattr(timing, "PRESSES", {})
+    monkeypatch.setattr(timing, "_LOADED", {})
+    c = _client(monkeypatch, tmp_path, [])
+    assert _beacon(c, control="send", answer_ms=1500.0).status_code == 200
+    press = tmp_path / "home" / timing.FILE
+    from test_smoke import sm
+
+    before = c.get("/api/timing").json()["presses"], sm.slow_presses(press)
+    c.post("/api/sessions/ao-x/kill", json={})
+    c.post("/api/rank/move", content=b"not json")
+    assert len(press.read_text().splitlines()) == 1, "only the beacon's line"
+    r = c.post("/api/sessions/ao-x/send", json={"text": "go"})
+    header = _steps(r.headers["server-timing"])
+    assert {"rpc_send", "lag", "total"} <= set(header)
+    lines = [json.loads(ln) for ln in press.read_text().splitlines()]
+    assert len(lines) == 2
+    assert set(lines[1]) == {"at", "route", "ms"} and lines[1]["route"] == "POST /api/sessions/{sid}/send"
+    assert set(lines[1]["ms"]) == set(header) and "control" not in lines[1]
+    assert (c.get("/api/timing").json()["presses"], sm.slow_presses(press)) == before
+    # a restart's read passes over it too
+    timing.PRESSES.clear()
+    timing._LOADED.clear()
+    assert (c.get("/api/timing").json()["presses"], sm.slow_presses(press)) == before
+
+    async def refused(scope, receive, send):
+        await send({"type": "http.response.start", "status": 409, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    route = next(r for m, p, r in _press_routes(c.app) if p == "/api/sessions/{sid}/{action}")
+    monkeypatch.setattr(route, "app", refused)
+    assert c.post("/api/sessions/ao-x/send", json={}).status_code == 409, "a refused send is timed and kept too"
+    assert len(press.read_text().splitlines()) == 3
+
+
+def test_a_press_file_that_cannot_be_written_is_logged(tmp_path, monkeypatch):
+    said: list[str] = []  # uvicorn's logger may not propagate to `caplog` once a server has configured it
+    monkeypatch.setattr(timing.log, "warning", lambda msg, *a, **k: said.append(msg % a))
+    monkeypatch.setattr(timing, "_LOADED", {})
+    (tmp_path / "home").write_text("a file where the home should be")
+    timing.keep_route(tmp_path / "home", "POST /api/sessions/{sid}/send", {"total": 1.0})
+    assert len(said) == 1 and "were not kept" in said[0]

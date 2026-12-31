@@ -39,7 +39,7 @@ def name_of(team: str, audit: Mapping[str, Any]) -> str:
     return f"audit-{flow3.key_of(team)}-{flow3.key_of(audit.get('name'))}"
 
 
-def told(
+def told(  # noqa: C901 — TD-3724
     audit: Mapping[str, Any],
     *,
     team: str,

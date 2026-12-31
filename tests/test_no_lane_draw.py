@@ -28,6 +28,7 @@ def _marked(*ents, lanes=((GRINDER, "lb"),)):
     return ledger.mark_no_lane({"entries": list(ents), "by_kind": by_kind, "needs_team": []}, list(lanes))
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_ao_repo_counts_lists_and_carries_an_entry_no_lane_takes(tmp_path, monkeypatch, capsys):
     from shiftlead import cli
@@ -149,6 +150,7 @@ def test_the_lanes_line_ends_with_what_no_lane_takes_in_both_forms():
     )
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_the_repo_page_lists_a_marked_entry_under_no_lane_and_folds_it_with_its_why(tmp_path, monkeypatch):
     from test_ui_repo_page import client, fake

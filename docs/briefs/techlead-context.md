@@ -61,9 +61,12 @@ person is on the ledger entry it is about, as a `decision` or `step` gate (this 
   is §4.9c's *Lost* or *Silent*, offered again once by the home — at a second loss an entry or a job
   goes to the person, and an audit waits for its next clock and the person is told — never restarted
   as a crash.
+- **A question explained** (§4.9i, TD-4167): the built-in seat **explainer** starts sessions by itself, from the tick,
+  one at a time in a repo, for each question that waits on the person. It reads and writes the explanation onto the
+  question's own job record, holds `explain:TD-<n>` and never the entry, and opens no pull request.
 - **Adding entries** (§4.9f, TD-3500; `ao entry add`, the sorter and the Queue's review are built, the rest designed,
   not built): one form on every page takes the person's words for any repo or
-  none; a sixth built-in seat, the **sorter**, filled by the tick like the three above and started with no tools, splits
+  none; a seventh built-in seat, the **sorter**, filled by the tick like the three above and started with no tools, splits
   them and proposes a place for each; the person approves each on the Queue before it reaches a techlead. A techlead may
   then be handed words for several entries at once, and sends back a part that is another project's (`ao entry back`).
   What is no project's goes to the person's own **Personal** repo, the one repo whose ledger the home commits and pushes
@@ -259,7 +262,7 @@ the old errors (design §6 *This repo's types are checked before every code merg
 | what the techlead may answer, and what always goes up | §4.9b |
 | who answers an identity alarm, and with what | §4.8a *An alarm's answers*, *Who answers first* |
 | observe before enforce; how to go back | §4.8a |
-| secrets are Doppler's, never printed | the person's cross-repo convention (`~/.claude/CLAUDE.md`) |
+| secrets are never printed; they are Doppler's, save the notification key and Telegram's token and chat, which ShiftLead keeps itself where no Doppler config is named (*designed, not built*, TD-4720; waits on Paul's Go) | the person's cross-repo convention (`~/.claude/CLAUDE.md`); §4.10 *Kept without Doppler*; TD-4702 |
 | who reads a PR before it merges | §4.9c (the team's flow); with no stage held, a protected change waits for the person (§4.9c *The merge gate under a flow*) |
 | what is the tick's and what is the manager's; a manager on call is the default from the build (Paul, 2026-10-01) | §6 *What is left is judgement*, §4.9 `on_call`; TD-247 |
 

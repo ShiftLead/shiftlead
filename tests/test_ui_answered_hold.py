@@ -8,12 +8,13 @@ from __future__ import annotations
 import re
 from datetime import UTC, date, timedelta
 
+from attached import drawn as drawn_attach
 from conftest import plain_ages
 from markupsafe import Markup
 from test_queue import NOW
 
 from sessionorc.queue import REASK_DAYS
-from shiftlead.ui.queue import attach, branch, item_start, qid, queue_view
+from shiftlead.ui.queue import branch, item_start, qid, queue_view
 
 ANSWERED = NOW - timedelta(minutes=30)
 
@@ -141,11 +142,11 @@ def _world(tmp_path, inbox, asks=(), fleet=FLEET):
     reading = {"at": NOW.isoformat(), "cards": [card]}
     item = {**row, "home": "queue", "on_card": q, "on_row": q}
     drawn: list[dict] = []
-    got = attach(
+    got = drawn_attach(
         {"needs": [item, *asks]},
         lambda e, sec: drawn.append(e) or Markup(f'<div class="mailrow">{e.get("id")}</div>'),
         (),
-        lambda c, i, on_row: item_start(card, i, fleet, on_row),
+        lambda c, i, on_row, *_: item_start(card, i, fleet, on_row),
         lambda c, i: _with_you(card, i),
     )
     return queue_view(reading, NOW, got, fleet=fleet), drawn
@@ -223,7 +224,7 @@ def test_on_a_card_it_is_drawn_whole_its_details_folded_and_with_you_wins(tmp_pa
 
     item = {**row, "home": "queue", "on_card": "r#TD-060", "on_row": "r#TD-060"}
     drawn: list[dict] = []
-    attach({"needs": [item]}, lambda e, sec: drawn.append(e) or Markup(""), (), None, lambda c, i: "p")
+    drawn_attach({"needs": [item]}, lambda e, sec: drawn.append(e) or Markup(""), (), None, lambda c, i: "p")
     assert drawn[0]["want"] == "with_you"
     html = templates.get_template("queue_mail.html").render(e={**drawn[0], "with_you": "p"}, section="needs")
     assert "with you in p" in html and "answered — waiting on" not in html
@@ -421,7 +422,7 @@ def test_an_undecided_covering_line_stands_in_the_rows_place_on_later_and_the_ca
     item = {**row, "home": "queue", "on_card": "r#TD-60", "on_row": "r#TD-62", "later_section": "later"}
     board = {**line, "text": "Lift it? Context: TD-60.", "id": "b1", "home": "queue", "on_card": "r#TD-60",
              "on_row": "r#TD-60", "kind": "decide"}  # fmt: skip
-    got = attach({"needs": [board]}, lambda e, sec: Markup(""), [item])
+    got = drawn_attach({"needs": [board]}, lambda e, sec: Markup(""), [item])
     assert [m["id"] for m in got["cards"]["r#TD-60"]["needs"]] == ["b1"], "the build's block gives way"
 
 
@@ -526,6 +527,6 @@ def test_on_its_card_a_ledger_row_under_a_press_is_no_want(tmp_path):
     q = qid("r", "TD-60")
     item = {**row, "home": "queue", "on_card": q, "on_row": q}
     drawn: list[dict] = []
-    attach({"needs": [item]}, lambda e, sec: drawn.append(e) or Markup("<div></div>"), ())
+    drawn_attach({"needs": [item]}, lambda e, sec: drawn.append(e) or Markup("<div></div>"), ())
     (e,) = drawn
     assert e["want"] == "answered"
