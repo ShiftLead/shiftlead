@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4729",
+ "holder": null,
  "branch": "design-td-4729",
  "pr": 7453,
  "entered_at": "2026-12-31T17:49:38Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "958116eab10b68c5bbc5c74446106b913e9d10a1",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "958116eab10b68c5bbc5c74446106b913e9d10a1",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -878,6 +883,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T17:49:38Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #7453 at 958116eab1: nothing blocking; three minors, checked by reading, nothing run. 1: TD-4743 step 4 cuts Doing rows inside org.doing_rows, but the doer column width and the Repo page's Doing read the list whole; cut only where rows are sent (TD-4774 step 7). 2: TD-4745 lays out whole on a load with a scroll to go back to, but only the Queue records one; the build must say how the Sessions page's head script tells, and test it. 3: \u00a74.5a's Sessions: rollup and team card: Answer needed / Doing rows do not name TD-4743's two new occasions for re-rendering; the build adds them. Worth keeping and the synopsis hold.",
+   "by": "ao-shiftlead-fact-check-td-4729",
+   "to": "merge",
+   "head": "958116eab10b68c5bbc5c74446106b913e9d10a1",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4729",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T17:50:28Z",
+    "ended": "2026-12-31T17:52:16Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 628085,
+      "cache_write": 104868,
+      "input": 18,
+      "output": 3603,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5183
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T17:52:16Z"
   }
  ],
  "intent": null,
@@ -918,6 +964,10 @@
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "958116eab10b68c5bbc5c74446106b913e9d10a1",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
