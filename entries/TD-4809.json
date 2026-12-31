@@ -2,22 +2,29 @@
  "id": "TD-4809",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4809",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4809",
  "pr": 7536,
- "entered_at": "2026-12-31T18:53:01Z",
+ "entered_at": "2026-12-31T18:57:48Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "bf2ebf0a20e6fe70dd90c2812365f02ccff3d678",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:53:01Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at bf2ebf0a20. One finding must be fixed; four are minor. 1. build-changing: a commit that just failed can be started again by the home. \u00a76 *A number of entries sets off a promote* holds a start only for a failure whose `blocks` is the passed commit or a later one, and says \"no commit is tried twice by the home\"; the synopsis says a failed version \"is never tried again by itself\". But \u00a76 *It is a promote, not a rollback* (and `promote.fail`, `promote.start`) keeps an OLDER standing failure when a green press fails, and does not write the green run's own. Case: `auto` fails at W; main moves; X passes; the person presses Promote X and it fails; `failed.json` still says W, an ancestor of X, so the count starts X again and clears W. TD-4814's \"A failed run is not tried again at that commit\" cannot hold by this text. Say what records X's failure (or what else holds it), and put the case in TD-4814's Done when. 2. minor: the second half of *Not worth keeping if* (entry TD-4809) is hard to look up. `last.json` keeps only the newest run, the person's promote notes fold into one, and an `auto` start logs no line of its own (only a press logs \"pressed green by\"). Have TD-4814 log each start the number makes. 3. minor: \"setting a number never makes anything go live later\" is not always so. A number start moves `ahead_since` to past the passed commit and blocks the precheck on main while it runs, so a head that turns green soon after can wait for the settle, or a new 30 minutes, where the old 30-minute cap had already run out. 4. minor: the press case is half said. A refused press keeps a fresh survey as the held reading (`_fresh_reading`), which \"counts nothing\": `by_count` is gone and `stale` is computed without the third time, so the row can read \"auto has not promoted for 6h\" until the next full pass. Say the press carries the last count over. 5. minor: the *i* mark's words (\u00a74.5a row) say `auto` makes the head live once it has passed and \"main has been quiet a while\"; it also does after 30 minutes ahead whether or not main is quiet (\u00a76, TD-581).",
+   "by": "ao-shiftlead-first-read-td-4809",
+   "to": "design",
+   "head": "bf2ebf0a20e6fe70dd90c2812365f02ccff3d678",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4809",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:55:14Z",
+    "ended": "2026-12-31T18:57:48Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 865796,
+      "cache_write": 157105,
+      "input": 18,
+      "output": 8887,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8039
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T18:57:48Z"
   }
  ],
  "intent": null,
