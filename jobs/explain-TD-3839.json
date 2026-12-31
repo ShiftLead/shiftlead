@@ -2,16 +2,16 @@
  "id": "explain-TD-3839",
  "seat": "explainer",
  "object": "TD-3839",
- "team": null,
+ "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": null,
+ "holder": "ao-shiftlead-job-explain-td-3839",
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T17:38:06Z",
  "counts": {},
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "verdicts": {},
  "history": [],
@@ -21,5 +21,22 @@
  "words": null,
  "explained": null,
  "items": [],
- "given_up": null
+ "given_up": null,
+ "asked": {
+  "ask": "Are you ready to run the design round on several developers sharing one ShiftLead server?",
+  "answers": [
+   "Go \u2014 you and a session design it together",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days"
+  ],
+  "recommend": null,
+  "because": "Not yet, until the important backlog is done.",
+  "context": "Today a ShiftLead server has one person, and whoever reaches it is that person.\n\n- The design would settle sign-in, whose AI account a session spends, who may answer or approve what, and a record of who did it.\n- It is large. You wanted the important part of the backlog done first.",
+  "caveats": null,
+  "title": "Several developers cannot share one ShiftLead server",
+  "parent": null,
+  "parent_title": null,
+  "design_pr": null,
+  "waiting": [],
+  "given": []
+ }
 }
