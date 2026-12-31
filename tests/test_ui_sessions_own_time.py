@@ -750,3 +750,12 @@ def test_a_summary_that_shapes_only_the_rows_it_sends_draws_what_the_whole_one_d
     for key in ("doing_sent", "doing_more", "doer_w", "face"):
         assert cut[key] == whole[key], key
     assert len(cut["doing"]) == len(cut["doing_sent"]) < len(whole["doing"])
+
+
+def test_builds_failing_with_none_kept_make_the_sections_from_the_loads_inbox(home, drawn, monkeypatch):
+    monkeypatch.setattr(rows_mod, "WAIT", 0.5)
+    home.fail["ops"] = REFUSED  # the build's own read: every build fails, and no page read asks it
+    with TestClient(app()) as c:
+        assert c.get("/").status_code == 200
+    got = drawn[-1]
+    assert got["person_needs"] == 2 and waiting(got) == {"g3"} and [a["n"] for a in asked_of(got)] == [1]
