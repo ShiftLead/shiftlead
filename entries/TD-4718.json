@@ -2,21 +2,21 @@
  "id": "TD-4718",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-4718",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-4718",
  "pr": 7438,
- "entered_at": "2026-12-31T04:01:41Z",
+ "entered_at": "2026-12-31T05:11:45Z",
  "counts": {
-  "design:work-pushed": 4
+  "design:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix it and read again \u2014 A session says how build sessions learn not to add a gate that never lifts, fixes the two small points, and it is read again.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "87e9fed7ecc1ffd224bc9ae9d5b3e40e02bfd783",
@@ -421,6 +421,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-31T04:01:41Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-4718",
+   "to": "first-read",
+   "head": "0a7be3dd3a7bef36d90ebe952f6a2fb533941c82",
+   "run": {
+    "session": "ao-shiftlead-design-td-4718",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T04:45:55Z",
+    "ended": "2026-12-31T05:11:45Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 4665746,
+      "cache_write": 208495,
+      "input": 56,
+      "output": 26460,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1305
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 180,
+      "output": 94920,
+      "cache_read": 12722679,
+      "cache_write": 748738,
+      "turns": 82,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.4336
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T05:11:45Z"
   }
  ],
  "intent": null,
