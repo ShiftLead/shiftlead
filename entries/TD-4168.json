@@ -2,17 +2,17 @@
  "id": "TD-4168",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4168",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4168",
  "pr": 7525,
- "entered_at": "2026-12-31T18:18:04Z",
+ "entered_at": "2026-12-31T18:23:59Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "8af839b22209e64ce01f329ff447aa2641925ce5",
+   "head": "cc5050517dc1d65308ed623ddc8a6de1d2e277f2",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:18:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at cc5050517dc1. One finding blocks, three are minor. The rest holds: the digest test, the order of the parts, the waiting words, `ao card`, the screenshots and the UI check. The new tests and the three changed test files pass (223 tests). 1. build-changing: in a repo that has not moved, a board line can be drawn with another question's explanation. `src/shiftlead/ui/queue.py:1397` takes the first explained entry of `sorted(line_names(e))`, which is every entry in the line's `Context:` and `Parts:`, lowest number first. Run through `attach`: a decide line with `Context: TD-050 decision (paul). Parts: TD-048.`, where TD-048 holds an explained question of its own, carries TD-048's words, both when TD-050 has its own explanation and when it has none. The person then reads one question's words, and its recommended button, over the answers of another; the design (4.9i, How the words reach the card) says a line draws its entry's. The entry a line asks is already worked out by `question_of` in the same file (its third value), and `workorders.design_of` is what the explainer's own `items_of` uses: use one of those rather than a third rule. No test covers the board line's road at all; add one with a part that has its own explained question. 2. minor: where the asker recommends a form, the line naming the asker's answer is missing. The cadence has a recommended `Hold: <note>` stand first with no default and be named in Recommended. `recommended_first` (`src/shiftlead/ui/ticket.py`) knows the asker's answer only by the `rec` class, which a form never has, so with the explainer on Go the card says only `Recommended: Go.` and fills Go, and the asker's Hold is seen only inside How it got here. Point 3 of The card asks for the sentence. No entry in this ledger has that shape today. 3. minor (read, not run): on a card's page, How it got here does nothing on a second press. The address already ends in that `#how-...`, so no `hashchange` fires, and `AO.qOpenHow` has no other caller after the load. Closing the fold and pressing the link again leaves it closed. 4. minor (read, not run): Show them does nothing, and says nothing, while a words box is open in the same item (`app.js`, the `[data-xshow]` click handler returns on `AO.qBoxed`). Keeping the box is right; the button should be disabled or say why.",
+   "by": "ao-shiftlead-review-td-4168",
+   "to": "build",
+   "head": "cc5050517dc1d65308ed623ddc8a6de1d2e277f2",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4168",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:18:12Z",
+    "ended": "2026-12-31T18:23:59Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 537009,
+      "cache_write": 121115,
+      "input": 14,
+      "output": 5892,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1942
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 46,
+      "output": 14747,
+      "cache_read": 2991527,
+      "cache_write": 161861,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1883
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T18:23:59Z"
   }
  ],
  "intent": null,
