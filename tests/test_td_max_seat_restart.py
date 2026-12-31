@@ -94,6 +94,7 @@ async def test_a_seats_own_record_is_never_rule_1s(agent, tmp_path, replays):
         assert rec.state == "exited", "a seat's own record is no extra: its ending is its own"
 
 
+@pytest.mark.first_shape
 async def test_an_exited_extra_seat_with_nothing_waiting_is_closed_held_at_the_tick(agent, tmp_path, replays):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -246,6 +247,7 @@ async def test_a_killed_extra_waits_on_no_pause(agent, tmp_path, replays, monkey
         assert rec.state == "closed" and rec.scale["last"]["why"] == "killed"
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("mark", ["wrapup_at", "wind_down"])
 @pytest.mark.parametrize("held_by", ["restart_wanted", "paused"])
 async def test_a_wound_down_extra_that_exits_wanting_a_restart_is_held_at_the_tick(

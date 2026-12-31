@@ -78,6 +78,7 @@ def test_each_page_shows_one_form_and_the_client_toggles_the_compact():
     assert '$(".rcompact", line)' in sync and ".rsum" not in sync.split("//")[0]
 
 
+@pytest.mark.first_shape
 def test_the_compact_form_carries_the_repos_lanes_i_one_line_per_team(tmp_path, monkeypatch):
     from test_ui_org_layout import layout
 

@@ -140,6 +140,7 @@ def _stop(agent, sid: str, at: datetime, by: str = "person") -> None:
     agent.store.save(rec)
 
 
+@pytest.mark.first_shape
 async def test_a_held_seat_fills_for_no_cause_takes_no_unfillable_word_and_carries_stop_held(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -168,6 +169,7 @@ async def test_a_held_seat_fills_for_no_cause_takes_no_unfillable_word_and_carri
         await person.call("kill", id=seat)
 
 
+@pytest.mark.first_shape
 async def test_the_stop_time_holds_until_and_a_live_member_lifts_it_and_the_seat_fills(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -189,6 +191,7 @@ async def test_the_stop_time_holds_until_and_a_live_member_lifts_it_and_the_seat
         await person.call("kill", id=member)
 
 
+@pytest.mark.first_shape
 async def test_a_seat_with_no_team_and_a_team_ended_by_a_crash_are_filled_as_ever(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -215,6 +218,7 @@ async def test_a_seat_with_no_team_and_a_team_ended_by_a_crash_are_filled_as_eve
         await person.call("kill", id=lone)
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("trigger", ["every", "prs"])
 async def test_a_held_seat_on_any_trigger_is_not_filled(agent, tmp_path, trigger):
     await park_ticks(agent)

@@ -22,6 +22,9 @@ NODE_FILES = {
 }
 
 
+LOGIN = "claude-code:test"  # after the cut-over the form names a login (§4.9e)
+
+
 @pytest.fixture
 def form(tmp_path, monkeypatch):  # noqa: C901 — TD-3730
     from sessionorc.client import AgentError
@@ -154,7 +157,7 @@ def test_start_on_another_host_carries_that_hosts_brief_and_ledger(form):
     c, calls = form
     r = c.post(
         "/new",
-        data={"name": "w1", "dir": "/srv/node/alpha", "role": "hunter", "host": "node1"},
+        data={"name": "w1", "dir": "/srv/node/alpha", "role": "hunter", "host": "node1", "login": LOGIN},
         follow_redirects=False,
     )
     assert r.status_code == 303, r.text
@@ -181,7 +184,7 @@ def test_start_on_a_container_node_names_the_nodes_own_launcher(form, monkeypatc
         calls.clear()
         r = c.post(
             "/new",
-            data={"name": "w1", "dir": "/srv/node/alpha", "role": "hunter", "host": host},
+            data={"name": "w1", "dir": "/srv/node/alpha", "role": "hunter", "host": host, "login": LOGIN},
             follow_redirects=False,
         )
         assert r.status_code == 303, r.text
@@ -194,7 +197,7 @@ def test_a_brief_outside_the_checkout_on_another_host_stops_start(form):
     c, calls = form
     r = c.post(
         "/new",
-        data={"name": "w1", "dir": "/srv/node/alpha", "role": "grinder", "host": "node1"},
+        data={"name": "w1", "dir": "/srv/node/alpha", "role": "grinder", "host": "node1", "login": LOGIN},
         follow_redirects=False,
     )
     assert r.status_code == 400 and "outside the checkout" in r.text
@@ -204,7 +207,11 @@ def test_a_brief_outside_the_checkout_on_another_host_stops_start(form):
 @pytest.mark.unit
 def test_start_on_a_host_that_does_not_answer_creates_nothing(form):
     c, calls = form
-    r = c.post("/new", data={"name": "w1", "dir": "/x", "role": "scout", "host": "silent"}, follow_redirects=False)
+    r = c.post(
+        "/new",
+        data={"name": "w1", "dir": "/x", "role": "scout", "host": "silent", "login": LOGIN},
+        follow_redirects=False,
+    )
     assert r.status_code == 400 and "did not answer" in r.text
     assert "create" not in [m for m, _ in calls]
 
@@ -219,7 +226,7 @@ def test_a_role_the_other_hosts_checkout_defines_is_listed_and_started(form):
     assert warden["source"] == "repo role + repo" and warden["lane"] == ["watch"]
     r = c.post(
         "/new",
-        data={"name": "a1", "dir": "/srv/node/alpha", "role": "warden", "host": "node1"},
+        data={"name": "a1", "dir": "/srv/node/alpha", "role": "warden", "host": "node1", "login": LOGIN},
         follow_redirects=False,
     )
     assert r.status_code == 303, r.text

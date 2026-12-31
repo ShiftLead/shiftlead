@@ -43,6 +43,7 @@ def settings(tmp_path, teams_doc):
     (tmp_path / "home" / "settings.yml").write_text(yaml.safe_dump({"teams": teams_doc}))
 
 
+@pytest.mark.first_shape
 def test_a_start_on_the_default_ceilings_writes_two_held_extras_per_line(world, extras_on, capsys):  # noqa: F811
     tmp_path, state = world
     assert cli.main(["team", "start", "ao-grind"]) == 0
@@ -64,6 +65,7 @@ def test_a_start_on_the_default_ceilings_writes_two_held_extras_per_line(world, 
     assert "grind-3, grind-4, hunt-2, hunt-3: written held as extras" in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_a_written_max_and_off_and_a_zero_set_the_extras(world, extras_on):  # noqa: F811
     tmp_path, state = world
     settings(tmp_path, {"ao-grind": {"max": {"grind": 3, "hunt": 0}}})
@@ -76,6 +78,7 @@ def test_a_written_max_and_off_and_a_zero_set_the_extras(world, extras_on):  # n
     assert held(state) == {} and len(creates(state)) == 4  # the team alone
 
 
+@pytest.mark.first_shape
 def test_a_seats_extra_carries_its_trigger_alone(world, extras_on):  # noqa: F811
     tmp_path, state = world
     doc = org_doc(tmp_path)
@@ -97,6 +100,7 @@ def test_a_seats_extra_carries_its_trigger_alone(world, extras_on):  # noqa: F81
     assert got["techlead-ao-2"]["prompt"] == seat["prompt"] and got["techlead-ao-2"]["role"] == "techlead"
 
 
+@pytest.mark.first_shape
 def test_a_filled_extra_is_left_a_held_one_rewritten_and_a_live_holder_is_said(world, extras_on, capsys):  # noqa: F811
     tmp_path, state = world
     state["sessions"].append(
@@ -160,6 +164,7 @@ def extra(name, line, st="closed"):
     return {"id": f"ao-shiftlead-{name}", "name": name, "state": st, "team": "ao-grind", "scale": {"line": line}}
 
 
+@pytest.mark.first_shape
 def test_a_start_removes_the_held_extras_a_lowered_max_or_a_removed_line_leaves(world, extras_on, removes, capsys):  # noqa: F811
     tmp_path, state = world
     settings(tmp_path, {"ao-grind": {"max": {"grind": 3, "hunt": 0}}})
@@ -174,6 +179,7 @@ def test_a_start_removes_the_held_extras_a_lowered_max_or_a_removed_line_leaves(
     assert "hunt-3: a live extra of hunt the max no longer holds — left to its run" in err
 
 
+@pytest.mark.first_shape
 def test_max_off_removes_every_held_extra_and_a_refused_removal_is_said(world, extras_on, removes, capsys):  # noqa: F811
     tmp_path, state = world
     settings(tmp_path, {"ao-grind": {"max": "off"}})
@@ -184,6 +190,7 @@ def test_max_off_removes_every_held_extra_and_a_refused_removal_is_said(world, e
     assert "hunt-2: the held extra of hunt was not removed — suspended" in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 def test_a_held_extra_a_person_took_over_is_never_removed(world, extras_on, removes):  # noqa: F811
     """`_surplus_extras` reads a person's session (`unattended: false`) as no extra to remove (§4.9 *A person in the
     team*, TD-1615): past a lowered max, the person's grind-4 stays while the worker's grind-5 beside it goes."""
@@ -194,6 +201,7 @@ def test_a_held_extra_a_person_took_over_is_never_removed(world, extras_on, remo
     assert removed(state) == ["ao-shiftlead-grind-5"]
 
 
+@pytest.mark.first_shape
 def test_a_held_extra_with_mail_waiting_is_kept(world, extras_on, removes, capsys):  # noqa: F811
     tmp_path, state = world
     settings(tmp_path, {"ao-grind": {"max": "off"}})
@@ -203,6 +211,7 @@ def test_a_held_extra_with_mail_waiting_is_kept(world, extras_on, removes, capsy
     assert "hunt-2: the held extra of hunt kept — 2 unread message(s) wait for it" in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 def test_a_live_member_past_a_lowered_size_still_reads_removed(world, extras_on):  # noqa: F811
     """On a live team the record past the size is the −'s to turn into an extra: until then Apply reads it as
     the definition's removal, as before td-max."""
@@ -217,6 +226,7 @@ def test_a_live_member_past_a_lowered_size_still_reads_removed(world, extras_on)
     assert [r["name"] for r in removals] == ["grind-3"]
 
 
+@pytest.mark.first_shape
 def test_a_size_lowered_while_down_makes_the_record_past_it_an_extra(world, extras_on, removes):  # noqa: F811
     """A kept member's closed record past a size lowered while the team was down is no member the definition
     dropped: the Start supersedes it as the line's extra, its mail kept, and marks nothing sat out."""
@@ -242,6 +252,7 @@ def test_a_size_lowered_while_down_makes_the_record_past_it_an_extra(world, extr
     assert removed(state) == []
 
 
+@pytest.mark.first_shape
 def test_a_held_extra_at_a_name_the_plan_launches_is_no_surplus(world, extras_on, removes):  # noqa: F811
     """A name the plan launches is no surplus (TD-1613): on a live team whose size was raised 2 → 3 and whose third
     member is not started yet, the reconcile (`write_extras`, as `set_max`'s live half and Apply's starts run it)
@@ -261,6 +272,7 @@ def test_a_held_extra_at_a_name_the_plan_launches_is_no_surplus(world, extras_on
     assert "grind-3" not in held(state)  # nor rewritten as an extra: the line's extras are past it
 
 
+@pytest.mark.first_shape
 def test_a_refused_extra_is_said_and_the_start_stands(world, extras_on, monkeypatch, capsys):  # noqa: F811
     tmp_path, state = world
     real = cli.call_sync
@@ -275,6 +287,7 @@ def test_a_refused_extra_is_said_and_the_start_stands(world, extras_on, monkeypa
     assert "grind-3: the extra of grind was not written — no room" in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 def test_a_held_extra_is_no_member_the_definition_dropped(world, extras_on):  # noqa: F811
     """`renames` reads a record the definition does not name as a rename or a removal: an extra is named by no
     definition line, so a Start or Apply would mark it sat out — it is passed over."""
@@ -294,6 +307,7 @@ def orgmod_with_settings(tmp_path):
     return orgmod.with_home_settings(orgmod.load(tmp_path / "home" / "org.yml"))
 
 
+@pytest.mark.first_shape
 def test_apply_starting_a_seat_writes_the_missing_extras(world, extras_on):  # noqa: F811
     tmp_path, state = world
     doc = org_doc(tmp_path)
@@ -319,6 +333,7 @@ def test_the_rollup_never_counts_a_held_extra_on_call():
     assert [m["id"] for _, m in ui_org.rollup_counted(groups)] == ["a", "c"]
 
 
+@pytest.mark.first_shape
 def test_an_attended_line_writes_no_extra_and_a_failed_read_is_said(world, extras_on, monkeypatch, capsys):  # noqa: F811
     tmp_path, state = world
     doc = org_doc(tmp_path)
@@ -346,6 +361,7 @@ def test_a_held_seat_extra_is_never_on_call():
     assert not teamrun.on_call({"seat": {"trigger": "asks"}, "state": "closed", "scale": {"line": "tl"}})
 
 
+@pytest.mark.first_shape
 def test_with_no_flow_an_area_lane_writes_no_extra(world, extras_on):  # noqa: F811
     tmp_path, state = world
     assert cli.main(["team", "start", "ao-grind"]) == 0

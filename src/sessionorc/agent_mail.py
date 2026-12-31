@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import hashlib
 import json
 import logging
 import secrets
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -377,10 +378,427 @@ def _unserved_held(mark: Mapping[str, Any], r: Session) -> dict[str, Any]:
     }
 
 
+@dataclass
+class _Send:
+    """One `msg` on its way through `_msg`'s steps: the call as it was made, then what each step read of it for
+    the steps after. The fields to `remember` carry `_msg`'s own parameters' names."""
+
+    sender: str
+    text: str
+    to: list[str] | str | None
+    kind: str
+    about: str | None
+    reply_to: str | None
+    bound: float | None
+    cites: list[str] | None
+    default: str | None
+    answers: list[str] | str | None
+    answer: Any
+    outcome: str | None
+    for_: str | None
+    thread: str | None
+    source: str | None
+    pr: Any
+    shots: Any
+    verdict: Any
+    subject: str | None
+    shots_at: Any
+    shots_ref: Any
+    routed: dict[str, Any] | None
+    handed: bool
+    entry: dict[str, Any] | None  # a handed entry's fields, never the envelope
+    form: Any
+    lift: Any
+    lift_first: dict[str, Any] | None
+    builds: Any
+    director: dict[str, Any] | None
+    fp: str | None
+    fold: bool
+    remember: bool
+    dry: bool
+    lifting: dict[str, str] | None
+    records: dict[str, Session]
+    # -- the message by itself --
+    carried: dict[str, Any] | None = None  # `entry`, copied before the send's first `await`
+    me: Session | None = None
+    stamped_repo: str | None = None
+    looks: list[str] = field(default_factory=list)
+    named: list[str] = field(default_factory=list)  # the addressees: rewritten by the thread, forwarding and a seat
+    line: str = ""  # a steer's default, cleaned
+    src: str | None = None
+    picks: list[str] = field(default_factory=list)  # the suggested answers, cleaned
+    lifts: list[str] | None = None
+    # -- the thread it answers --
+    replied: MailEntry | None = None
+    copies: list[str] = field(default_factory=list)
+    overrule: str = ""  # the answerer, when this replies to an *answered for you* FYI (§4.9b)
+    remembered: dict[str, str] | None = None
+    picked: int | None = None
+    # -- what it follows up --
+    settle: MailEntry | None = None
+    taken: MailEntry | None = None  # the caller's own open question to a session, taken to the person
+    onto: MailEntry | None = None  # a handed entry whose thread a question joins, its debt left standing
+    direct: MailEntry | None = None  # the person's answer a director's `direct` send carries (§4.9b, TD-1938)
+    state: str = ""  # the outcome reported
+    warnings: list[str] = field(default_factory=list)  # said on the reply, never refused (§4.10, TD-1694)
+    # -- who takes it --
+    forwarded: dict[str, str] = field(default_factory=dict)
+    seated: dict[str, str] = field(default_factory=dict)  # the seat's own id written → the record that takes it
+    seat_words: dict[str, dict[str, Any]] = field(default_factory=dict)  # that record → `read_when`'s `extras`
+    seat_of: dict[str, str] = field(default_factory=dict)  # that record → the seat's own id, `read_when`'s key
+    to_fill: list[tuple[Session, str, str]] = field(default_factory=list)
+    cited: list[str] = field(default_factory=list)
+    # -- what it counts as --
+    closes: bool = False
+    counts: bool = False
+    on_thread: MailEntry | None = None
+    root: str = ""
+    now: datetime = field(default_factory=lambda: datetime.now(UTC))
+    advice: str | None = None
+    fyi: bool = False
+    fyi_id: str | None = None
+
+    @property
+    def held_first(self) -> bool:
+        """The outcome's lift already holds the key."""
+        return self.lift_first is not None and bool(self.lift_first.get("held"))
+
+
+def _check_kind(kind: str, pr: Any) -> None:
+    if kind in FOLDED_KINDS:
+        raise RpcError(CITES_ON_AN_ASK)
+    if kind not in MAIL_KINDS:
+        raise RpcError(f"unknown message kind {kind!r}; kinds are: {', '.join(MAIL_KINDS)}")
+    if pr is not None:
+        # §4.9b *The reader* (TD-093): a PR put in front of its reader is a question
+        if kind != "ask":
+            raise RpcError(f"a PR number rides only on an `ask` (design §4.9b *The reader*), not a {kind}")
+        if isinstance(pr, bool) or not isinstance(pr, int) or pr < 1:
+            raise RpcError(f"`pr` is a pull request's number, a positive integer, not {pr!r}")
+
+
+def _check_body(s: _Send) -> None:
+    if s.form is not None and not s.reply_to:
+        raise RpcError("a form is pressed on a reply: --reply-to <id> (design §4.10)")
+    if not s.text and s.form is None:  # a form's empty fill is refused in its own words, below (TD-1698)
+        raise RpcError("a message needs a body")
+    cap = mail.TEXT_CAP
+    if s.handed and str((s.entry or {}).get("key") or "").startswith("intake:"):
+        cap = mail.HANDED_TEXT_CAP  # a long note is handed over whole (§4.9f *The hand-off*, TD-3635)
+    if len(s.text.encode()) > cap:
+        raise RpcError(f"message body over {cap} bytes: cite a `sends` id or a reference instead (design §4.10)")
+
+
+def _sender_record(records: Mapping[str, Session], sender: str) -> Session | None:
+    """The sender's record, None for the person; a sender the home has no record of sends nothing."""
+    if sender == SYSTEM:
+        raise RpcError(
+            f"{SYSTEM!r} is the home's own name on a note about your message: no session sends as it (design §4.10)"
+        )
+    me = records.get(sender) if sender != PERSON else None
+    if sender != PERSON and me is None:
+        raise RpcError(f"{sender} cannot send mail: this host agent has no record of it (design §4.10)")
+    return me
+
+
+def _check_named(sender: str, named: list[str], looks: list[str]) -> None:
+    if PERSON in named and sender == PERSON:
+        raise RpcError("the person inbox is how a session reaches a person; a person's own note is a board line")
+    if SYSTEM in named:
+        raise RpcError(
+            f"{SYSTEM!r} is the home's own name on a note about your message: it addresses nobody (design §4.10)"
+        )
+    if looks and named != [PERSON]:
+        raise RpcError(
+            "screenshots ride only on a steer or an ask to the person: a look is the person's (design §4.10)"
+        )
+
+
+def _default_line(kind: str, default: str | None) -> str:
+    """A `steer` carries the one line it will go with, cleaned and capped as a `doing` line."""
+    line = _clean(str(default or "").split("\n", 1)[0]).strip()[: mail.DEFAULT_CAP]
+    if kind == "steer" and not line:
+        raise RpcError(
+            'a steer says what it will do unless told otherwise: --default "<the line you will go with>" (design §4.10)'
+        )
+    if kind != "steer" and line:
+        raise RpcError(f"only a steer carries a default: {kind} says what it says (design §4.10)")
+    if line and ledgerboard.is_form(line):
+        raise RpcError(FORM_NO_DEFAULT)
+    return line
+
+
+def _source_line(source: Any, reply_to: str | None, sender: str) -> str | None:
+    """Where a reply's answer is written down (§4.9b): one line, checked, never parsed."""
+    if source is None:
+        return None
+    if not isinstance(source, str):
+        raise RpcError("a source is one line of text (design §4.9b)")
+    raw = source.strip()
+    src = _clean(raw).strip()
+    # every line break Python knows — `\r`, `\u2028` too — not only `\n`: `_clean` would
+    # otherwise join two lines silently (review of PR #346)
+    if not src or len(raw.splitlines()) > 1 or len(raw) > mail.SOURCE_CAP:
+        raise RpcError(
+            f"a source is one line of at most {mail.SOURCE_CAP} characters: the file and section, or "
+            "the decision's date (design §4.9b)"
+        )
+    if not reply_to:
+        raise RpcError("a source says where a reply's answer is written down: --reply-to <id> (design §4.9b)")
+    if sender == PERSON:
+        raise RpcError("a person's answer needs no source: it is the person's word (design §4.9b)")
+    return src
+
+
+def _offered_answers(answers: Any) -> list[str]:
+    """The answers as sent, checked for shape and count before any of them is cleaned: RPC input is raw JSON from
+    any local process, so it is a list of strings, and no more of them than could ever matter (`ANSWERS_MAX` kept
+    plus as many again dropped as blanks or repeats)."""
+    if answers is not None and not isinstance(answers, (str, list)):
+        raise RpcError("answers must be a list of lines (design §4.10)")
+    offered = [answers] if isinstance(answers, str) else list(answers or [])
+    if any(not isinstance(a, str) for a in offered):
+        raise RpcError("answers must be a list of lines (design §4.10)")
+    if len(offered) > mail.ANSWERS_MAX * 2:
+        raise RpcError(f"an ask carries at most four answers: {len(offered)} given (design §4.10)")
+    return offered
+
+
+def _suggested_answers(answers: Any, kind: str) -> list[str]:
+    """The sender's likely answers: a field of its own, not counted toward `TEXT_CAP` (design §4.10 *Suggested
+    answers*, TD-070). Each is cleaned more strictly than displayed text is (`_clean_answer`); one that cleans to
+    nothing, or that repeats an earlier one exactly (compared after cleaning, case-sensitively), is dropped; a fifth
+    is refused."""
+    offered = _offered_answers(answers)
+    picks: list[str] = []
+    for raw in offered:
+        one = _clean_answer(raw)
+        if one and one not in picks:
+            picks.append(one)
+    if offered and kind not in ASK_KINDS:
+        raise RpcError(f"only a question carries answers: a {kind} says what it says (design §4.10)")
+    if len(picks) > mail.ANSWERS_MAX:  # the word below is `mail.ANSWERS_MAX`, which is 4
+        raise RpcError(f"an ask carries at most four answers: {len(picks)} given (design §4.10)")
+    for pick in picks:
+        bare, marked = mail.answer_mark(mail.split_answer(pick)[0])
+        if marked and ledgerboard.is_form(bare):
+            raise RpcError(FORM_NO_DEFAULT)
+    return picks
+
+
+def _check_orphan_answer(s: _Send, replied: MailEntry) -> None:
+    """The person's answer to a question whose asker is gone (§4.10 *A question about a reference outlives its
+    asker*): it goes to the board and to whoever holds the reference, never to a record that is not there."""
+    if s.kind != "reply" or s.named:
+        raise RpcError(f"{s.reply_to} is orphaned: the person answers it with a reply alone (design §4.10)")
+    answer = s.answer
+    if answer is not None and (
+        isinstance(answer, bool)
+        or not isinstance(answer, int)
+        or not 0 <= answer < len(replied.answers)
+        or not mail.picks_answer(s.text, replied.answers[answer])
+    ):
+        raise RpcError("that is not one of the suggested answers, word for word (design §4.10)")
+    if s.lifting is not None or s.dry or s.lift_first is not None:  # never the orphan road from a lift
+        raise RpcError(f"{s.reply_to}'s asker is gone (design §4.10)")
+    if s.remember:
+        # its answer goes to the board and the reference's holders, never the director: said, not dropped
+        # (§4.9b *Remember this*, review of #5163)
+        raise RpcError(
+            f"{s.reply_to}'s asker is gone, so its answer goes to the board and reaches no director: "
+            "Remember this is not kept on it — answer without the tick (design §4.9b *Remember this*)"
+        )
+
+
+def _thread_addressees(s: _Send, replied: MailEntry) -> None:
+    """Who a reply goes to where it names nobody, and who is copied."""
+    if not s.named and replied.answered:
+        # A reply to an *answered for you* FYI (§4.9b) — the Overrule path — goes to the
+        # asker with a copy to the answerer, on the question's own thread: the ordinary
+        # default below would send it to the answerer, who filed the FYI.
+        s.named = [str(replied.answered.get("asker") or "")]
+        s.overrule = str(replied.answered.get("answerer") or "")
+    if not s.named:
+        if replied.from_ == PERSON and s.sender == PERSON:
+            raise RpcError(f"{s.reply_to} is a person's own message: name the addressee")
+        s.named = [replied.from_]  # a session answering a person answers into the person inbox
+    # replies in a copied thread are copied to the same set (design §4.10): the thread's
+    # copies — a copy that failed to land included, so the set is the one meant — and its
+    # other addressees, so the other controller of an `ask` to two sees how it was settled
+    same_set = dict.fromkeys([*replied.copies, *replied.copies_failed, *replied.to, replied.from_])
+    if s.overrule:
+        same_set = {s.overrule: None}
+    s.copies = [x for x in same_set if x not in (s.sender, PERSON, *s.named)]
+
+
+def _picked(s: _Send) -> int | None:
+    """A reply may *pick* one of the answers the entry it answers carries (§4.10, TD-070). **The home checks it**:
+    `answer` must index the `answers` of the entry `reply_to` names and `text` must equal that answer exactly — or be
+    that answer, a blank line, and the replier's own words after it (`--pick <n> "text"`) — else the reply is
+    refused — a session can call this RPC directly, and a receiver must not be asked to trust an index the text does
+    not bear out. Everything else about the reply is unchanged: same gate, same tallies, same close (`replied`), same
+    wake."""
+    answer, replied = s.answer, s.replied
+    if answer is None:
+        return None
+    no = "that is not one of the suggested answers"
+    if replied is None:
+        raise RpcError(f"{no}: an answer picks one on an entry — name it with --reply-to <id> (design §4.10)")
+    if isinstance(answer, bool) or not isinstance(answer, int):
+        raise RpcError(f"{no}: the index is a whole number, counted from 0 (design §4.10)")
+    if not replied.answers:
+        raise RpcError(f"{no}: {replied.id} carries no answers at all (design §4.10)")
+    if not 0 <= answer < len(replied.answers):
+        raise RpcError(f"{no}: {replied.id} carries {len(replied.answers)} of them (design §4.10)")
+    said = replied.answers[answer]
+    # `text` is stripped above, so words after the blank line are never blank; the answer is the
+    # stored line or the label its reader drew (§4.10 *The answers' split*, TD-913)
+    if not mail.picks_answer(s.text.split("\n\n", 1)[0], said):
+        raise RpcError(f"{no}: the text of a picked answer is that answer, word for word (design §4.10)")
+    return answer
+
+
+def _check_lift_first(s: _Send) -> None:
+    if s.sender != PERSON or s.kind != "reply" or s.replied is None or s.answer is not None or s.form is not None:
+        raise RpcError("the outcome's lift and reply is the person's plain reply to its question alone")
+
+
+def _lifting_label(s: _Send) -> str | None:
+    """The person's lifting answer (§4.10 *An `ask` that lifts the person's gate*, TD-1833): the label, where this
+    is an open ask's answer whose label its `lift` names, on the first run of a send; else None."""
+    replied = s.replied
+    if (
+        s.lifting is None
+        and not s.dry
+        and s.sender == PERSON
+        and s.kind == "reply"
+        and replied is not None
+        and replied.kind == "ask"
+        and replied.open
+        and not replied.orphaned
+        and replied.lift
+        and s.picked is not None
+        and (label := mail.answer_labels([replied.answers[s.picked]])[0]) in replied.lift
+    ):
+        return label
+    return None
+
+
+def _check_verdict(s: _Send) -> None:
+    """A reader's verdict on a PR's ask (§4.9c, TD-315 slice 1): a word, never read from the text."""
+    replied, verdict = s.replied, s.verdict
+    reads_pr = s.kind == "reply" and replied is not None and replied.kind == "ask" and replied.pr is not None
+    three = " | ".join(VERDICTS)
+    if verdict is not None:
+        if not reads_pr:
+            raise RpcError(
+                f"a verdict rides only on a reply to an ask that carries a PR (design §4.9c), not this {s.kind}"
+            )
+        if verdict not in VERDICTS:
+            raise RpcError(f"a verdict is one of {three}, not {verdict!r} (design §4.9c)")
+    elif reads_pr and s.sender != PERSON:
+        raise RpcError(
+            f"a reply to PR #{replied.pr}'s ask says what the read came to: --verdict {three} — pass, nothing "
+            "against it and not merged; merged, you merged it; findings, the text says what (design §4.9c)"
+        )
+
+
+def _check_addressee_count(s: _Send) -> None:
+    """Some addressees and not too many; and what a person is asked (design §4.10, 2026-09-19): alone,
+    unbounded."""
+    if not s.named:
+        raise RpcError("a message names its addressees: there is no broadcast (design §4.10)")
+    if len(s.named) > mail.RECIPIENT_CAP:
+        raise RpcError(
+            f"{len(s.named)} addressees is more than the cap of {mail.RECIPIENT_CAP} (design §4.10: no broadcast)"
+        )
+    if PERSON in s.named:
+        if s.kind in ("ask", "steer") and len(s.named) > 1:
+            raise RpcError(
+                f"the person is asked alone: a {s.kind} naming the person names nobody else — send it to the "
+                f"person on its own, and a note to the others (design §4.10)"
+            )
+        if s.kind == "ask" and s.bound is not None:
+            raise RpcError(
+                "an ask to the person carries no bound and never expires: send a steer with --default "
+                "<the line you will go with> --bound <seconds> if you can go on without an answer "
+                "(design §4.10)"
+            )
+
+
+def _check_person_text(s: _Send) -> None:
+    """Text a person reads is checked at its writer (§4.10, TD-1846): an `ask` or `steer` the sender named to the
+    person, never one `_route_around` turned to the person (a seat's text, drawn folded); after the sender,
+    addressee and bounds checks and before the owed outcomes, the depths and one open copy, so one reply lists every
+    problem and a refused send counts nothing."""
+    if mail.PERSON_TEXT_CHECK and PERSON in s.named and s.kind in ("ask", "steer") and not s.routed:
+        if s.sender == PERSON:
+            return
+        problems = mail.person_text_problems(
+            s.text, kind=s.kind, answers=s.picks, default=s.line or None, look=bool(s.looks)
+        )
+        if refused := [p.line for p in problems if p.refuse]:
+            raise RpcError("\n".join(refused))
+        s.warnings.extend(p.line for p in problems if not p.refuse)
+
+
+def _set_on(e: MailEntry, fields: Mapping[str, Any]) -> None:
+    """One copy's part of `_mark`: `pending=<id>` appends to the list; anything else is set."""
+    for k, v in fields.items():
+        if k == "pending":
+            if v not in e.pending:
+                e.pending.append(v)
+        else:
+            setattr(e, k, v)
+
+
+def _pass_picks(recommend: str, answers: list[str] | str | None) -> tuple[str, list[str]]:
+    """A pass-up's recommendation and its suggested answers, the recommendation first (§4.9b)."""
+    line = _clean(str(recommend or "").split("\n", 1)[0]).strip()[: mail.DEFAULT_CAP]
+    if not line:
+        raise RpcError('a question goes up with your recommendation: --recommend "<one line>" (design §4.9b)')
+    if answers is not None and not isinstance(answers, (str, list)):
+        raise RpcError("answers must be a list of lines (design §4.10)")
+    offered = [answers] if isinstance(answers, str) else list(answers or [])
+    if any(not isinstance(a, str) for a in offered) or len(offered) > mail.ANSWERS_MAX * 2:
+        raise RpcError("answers must be a list of at most four lines (design §4.10)")
+    picks: list[str] = []
+    for raw in [line, *offered]:  # the recommendation is the first suggested answer (§4.9b)
+        one = _clean_answer(raw)
+        if one and one not in picks:
+            picks.append(one)
+    if len(picks) > mail.ANSWERS_MAX:
+        raise RpcError(
+            f"a question carries at most four answers, the recommendation among them: {len(picks)} given (design §4.10)"
+        )
+    return line, picks
+
+
+def _check_passed_question(asked: str, picks: list[str]) -> list[str]:
+    """The passer's question held to §4.10 *Text a person reads is checked at its writer*, rules 1, 2 and 4: a
+    problem of rules 1 and 2 refuses the pass, rule 4's lines come back as the warnings."""
+    if len(asked.encode()) > mail.TEXT_CAP:
+        raise RpcError(f"--question is over {mail.TEXT_CAP} bytes: say it shorter, never cut (design §4.9b)")
+    if not mail.PERSON_TEXT_CHECK:
+        return []
+    problems = mail.person_text_problems(asked, kind="ask", answers=picks)
+    if refused := [p.line for p in problems if p.refuse]:
+        raise RpcError("\n".join(refused))
+    return [p.line for p in problems if not p.refuse]
+
+
+def _not_the_directors(refs: list[str], shows: str | None) -> None:
+    """What the director seat's sends alone carry, refused on any other's."""
+    if shows is not None:
+        raise RpcError("--shows is the director seat's alone (design §4.9b *What it tells the person*)")
+    if len(refs) > 1:
+        raise RpcError("a second --about is the director seat's alone (design §4.9b, §4.7)")
+
+
 class MailMixin:
     # -- mail (design §4.10, TD-052 step 1) ------------------------------------------------------
 
-    async def rpc_msg(  # noqa: C901 — TD-3712
+    async def rpc_msg(
         self,
         text: str,
         to: list[str] | str | None = None,
@@ -459,13 +877,7 @@ class MailMixin:
         kind = kind or ("ask" if team or repo else "note")
         # TD-658: a PR handed to its reader is green first — read before anything is written
         if team or repo:
-            if to:
-                raise RpcError("a team or a repo is the whole address: name no addressee beside it (design §4.10)")
-            if team and repo:
-                raise RpcError("--team or --repo, not both: each is the whole address (design §4.10)")
-            if lift:
-                raise RpcError(LIFT_TO_PERSON)
-            to = [self._address(await self._question_seat(team=team, repo=repo))]
+            to = await self._seat_address(to, team, repo, lift)
         self._no_pr_to_a_fact_check_seat(kind, pr, to)
         about, extra = await self._director_checks(
             sender, self._reply_addressee(sender, to, reply_to), kind, about, shows, reply_to, answers, outcome
@@ -514,6 +926,23 @@ class MailMixin:
             raise
         if result.get("repeat"):
             return result
+        self._after_send(result, extra, routed, said)
+        return result
+
+    async def _seat_address(self, to: Any, team: str | None, repo: str | None, lift: Any) -> list[str]:
+        """The addressee of a send put to a team's or a repo's question seat, which is the whole address."""
+        if to:
+            raise RpcError("a team or a repo is the whole address: name no addressee beside it (design §4.10)")
+        if team and repo:
+            raise RpcError("--team or --repo, not both: each is the whole address (design §4.10)")
+        if lift:
+            raise RpcError(LIFT_TO_PERSON)
+        return [self._address(await self._question_seat(team=team, repo=repo))]
+
+    def _after_send(
+        self, result: dict[str, Any], extra: Mapping[str, Any], routed: Mapping[str, Any] | None, said: str | None
+    ) -> None:
+        """What a landed send's reply and records gain: a done note's wait ended, the route taken, the checks' line."""
         if extra.get("ends") and result.get("entry", {}).get("id"):
             # a done note ends its wait on the thread (§4.9b *a wait*): the wait and the note close, drawn nowhere
             at = now_iso()
@@ -524,7 +953,6 @@ class MailMixin:
         if said:  # one line from the home, not a refusal: the CLI prints `advice`
             result["checks_said"] = said
             result["advice"] = f"{result['advice']}\n{said}" if result.get("advice") else said
-        return result
 
     def _is_director_seat(self, sender: str) -> Session | None:
         """The director seat's record when `sender` is it (§4.9d *How each one runs*: the seat on `prompt` with no
@@ -596,7 +1024,7 @@ class MailMixin:
         log.info("%s: a send to the person refused for its depth — its watch reads again", r.id)
         self._save(r)
 
-    async def _director_checks(  # noqa: C901 — TD-3712
+    async def _director_checks(
         self,
         sender: str,
         to: Any,
@@ -629,55 +1057,72 @@ class MailMixin:
         named = [to] if isinstance(to, str) else list(to or [])
         me = self._is_director_seat(sender)
         if me is None:
-            if shows is not None:
-                raise RpcError("--shows is the director seat's alone (design §4.9b *What it tells the person*)")
-            if len(refs) > 1:
-                raise RpcError("a second --about is the director seat's alone (design §4.9b, §4.7)")
+            _not_the_directors(refs, shows)
             return first, {}
-        works = self._director_works(me)
-        if not works:
+        if self._no_item_of_the_seats(me, refs, shows, named, outcome):
+            return first, {}
+        if kind == "note" and shows is None and len(refs) == 1 and (held := self._graph().get(self._addr(refs[0]))):
+            return self._prompt_passed_up(held, refs[0]), {}
+        if shows is not None and (kind != "note" or shows not in director_work.SHOWS):
+            raise RpcError(f"--shows is {', '.join(director_work.SHOWS)} on a note (design §4.9b, §4.7)")
+        if shows == "done":
+            return self._done_note(me, refs, reply_to)
+        parsed = self._director_refs(refs, kind, shows, answers)
+        self._already_open(me, refs, parsed, kind, shows)
+        joins = self._recommend_joins(refs[0], reply_to) if shows == "recommend" else None
+        await self._refs_live(refs, parsed)
+        return refs[0], {"abouts": refs, "shows": shows, "joins": joins}
+
+    def _no_item_of_the_seats(
+        self, me: Session, refs: list[str], shows: str | None, named: list[Any], outcome: str | None
+    ) -> bool:
+        """Whether the director seat's send is no item of its own, so goes unchecked: `director.work` off, one not to
+        the person, or an outcome report; refused where it carries what only an item carries."""
+        if not self._director_works(me):
             if shows is not None or len(refs) > 1:
                 raise RpcError(director_work.WORK_OFF)
-            return first, {}
+            return True
         if PERSON not in named:
             if shows is not None:
                 raise RpcError("--shows is on the director's notes to the person (design §4.9b)")
             if len(refs) > 1:
                 raise RpcError("a second --about is on the director's sends to the person (design §4.9b)")
-            return first, {}
-        if outcome:
-            return first, {}  # an outcome report closes a debt: it is no item (§4.10 *Outcomes*)
-        if kind == "note" and shows is None and len(refs) == 1 and (held := self._graph().get(self._addr(refs[0]))):
-            # a prompt passed up (§4.9b *Checked against the live state*): --about the session whose permission prompt
-            # waits, read live from its record; a pass, drawn as any note is, and no item of the seat's
-            if not self._permission_pending(held):
-                raise RpcError(f"stale about: {refs[0]} has no prompt pending (design §4.9b): its prompt was answered")
-            return held.id, {}
-        if shows is not None and (kind != "note" or shows not in director_work.SHOWS):
-            raise RpcError(f"--shows is {', '.join(director_work.SHOWS)} on a note (design §4.9b, §4.7)")
-        if shows == "done":
-            # a done note ends one of the seat's open waits, named by --reply-to, on its thread, its refs unread
-            # (§4.9b *a wait*): its --about is the wait's where it names none
-            wait = next(
-                (
-                    e
-                    for e in self.person_inbox
-                    if e.id == reply_to and e.from_ == self._address(me) and e.shows == "watch" and not e.closed_reason
-                ),
-                None,
+            return True
+        return bool(outcome)  # an outcome report closes a debt: it is no item (§4.10 *Outcomes*)
+
+    def _prompt_passed_up(self, held: Session, ref: str) -> str:
+        """A prompt passed up (§4.9b *Checked against the live state*): --about the session whose permission prompt
+        waits, read live from its record; a pass, drawn as any note is, and no item of the seat's."""
+        if not self._permission_pending(held):
+            raise RpcError(f"stale about: {ref} has no prompt pending (design §4.9b): its prompt was answered")
+        return held.id
+
+    def _done_note(self, me: Session, refs: list[str], reply_to: str | None) -> tuple[str | None, dict[str, Any]]:
+        """A done note ends one of the seat's open waits, named by --reply-to, on its thread, its refs unread
+        (§4.9b *a wait*): its --about is the wait's where it names none."""
+        wait = next(
+            (
+                e
+                for e in self.person_inbox
+                if e.id == reply_to and e.from_ == self._address(me) and e.shows == "watch" and not e.closed_reason
+            ),
+            None,
+        )
+        if wait is None:
+            raise RpcError(
+                "a done note ends one of your open waits: --reply-to <the watch note's id>, from "
+                "`ao inbox --sent` (design §4.9b *a wait*)"
             )
-            if wait is None:
-                raise RpcError(
-                    "a done note ends one of your open waits: --reply-to <the watch note's id>, from "
-                    "`ao inbox --sent` (design §4.9b *a wait*)"
-                )
-            return (refs or wait.abouts or [wait.about])[0], {
-                "abouts": refs or list(wait.abouts or [wait.about]),
-                "shows": "done",
-                "joins": None,
-                "ends": wait.id,
-                "root": wait.root or wait.id,
-            }
+        return (refs or wait.abouts or [wait.about])[0], {
+            "abouts": refs or list(wait.abouts or [wait.about]),
+            "shows": "done",
+            "joins": None,
+            "ends": wait.id,
+            "root": wait.root or wait.id,
+        }
+
+    def _director_refs(self, refs: list[str], kind: str, shows: str | None, answers: Any) -> list[director_work.Ref]:
+        """A director send's refs parsed, after the refusals its own words settle."""
         if not refs:
             raise RpcError(
                 "the director's sends to the person name what they are about: --about board:<key>, <repo>#TD-n, "
@@ -686,7 +1131,8 @@ class MailMixin:
         parsed = [director_work.parse(r) for r in refs]
         if bad := [r for r, p in zip(refs, parsed, strict=True) if p is None]:
             raise RpcError(f"unknown about: {', '.join(bad)} (a board key, <repo>#TD-n, <repo>#<n>, <repo>#gap:<slug>)")
-        if shows == "watch" and all(p.kind == "gap" for p in parsed if p is not None):
+        known = [p for p in parsed if p is not None]
+        if shows == "watch" and all(p.kind == "gap" for p in known):
             raise RpcError("a watch names at least one ref that is not a gap key (design §4.9b *a wait*)")
         if kind == "ask" and not director_work.not_now_last(
             [answers] if isinstance(answers, str) else list(answers or [])
@@ -695,6 +1141,12 @@ class MailMixin:
                 "a director ask ends on the answer that does nothing: its last --answer labelled "
                 f"'{director_work.NOT_NOW} — …' (design §4.9b *a decision*)"
             )
+        return known
+
+    def _already_open(
+        self, me: Session, refs: list[str], parsed: list[director_work.Ref], kind: str, shows: str | None
+    ) -> None:
+        """One open copy of the seat's item, and a gap asked once in thirty days."""
         mine = [e for e in self.person_inbox if e.from_ == self._address(me) and not e.closed_reason]
         mine = [e for e in mine if e.kind in ASK_KINDS and e.open or e.kind == "note"]
 
@@ -704,7 +1156,7 @@ class MailMixin:
         same = [e for e in mine if e.kind == kind and e.shows == shows and first(e.abouts or [e.about]) == first(refs)]
         if same:
             raise RpcError(f"already open: {same[0].id} (design §4.9b *One open copy*)", open=same[0].id)
-        if kind == "ask" and parsed[0] is not None and parsed[0].kind == "gap":
+        if kind == "ask" and parsed[0].kind == "gap":
             month = datetime.now(UTC) - timedelta(days=30)
             asked = [
                 e
@@ -717,11 +1169,6 @@ class MailMixin:
             ]
             if asked:
                 raise RpcError(f"already asked: {asked[0].id} (design §4.9b *A gap*)", open=asked[0].id)
-        joins = None
-        if shows == "recommend":
-            joins = self._recommend_joins(refs[0], reply_to)
-        await self._refs_live(refs, [p for p in parsed if p is not None])
-        return refs[0], {"abouts": refs, "shows": shows, "joins": joins}
 
     def _reply_addressee(self, sender: str, to: Any, reply_to: str | None) -> Any:
         """The addressee a director send is checked against (§4.9b, review of #5164): `to` as given, else, on a
@@ -896,7 +1343,7 @@ class MailMixin:
         if id in self._board_adding:
             raise RpcError(f"{id} is already being answered")
 
-    def _lift_send(  # noqa: C901 — TD-3712
+    def _lift_send(
         self, lift: Any, kind: str, named: list[str], picks: list[str], about: str | None, repo: str | None
     ) -> list[str] | None:
         """`--lift`'s send checks (§4.10 *An `ask` that lifts the person's gate*, TD-1833), in the section's order:
@@ -910,6 +1357,12 @@ class MailMixin:
             raise RpcError(f"only an ask lifts the person's gate: a {kind} carries no --lift {LIFT_SECTION}")
         if named != [PERSON]:
             raise RpcError(LIFT_TO_PERSON)
+        kept = self._lift_labels(lines, picks)
+        self._lift_entry(about, repo)
+        return kept
+
+    def _lift_labels(self, lines: list[str], picks: list[str]) -> list[str]:
+        """Each `--lift` read as the label of one of the answers, which a press can name."""
         labels = mail.answer_labels(picks)
         if len(set(labels)) != len(labels):
             raise RpcError(f"a lifting ask's answers are told apart by their labels: two of them read the same "
@@ -926,6 +1379,10 @@ class MailMixin:
             if ledgerboard.waiting_only(lab):
                 raise RpcError(f"--lift {lab!r} reads as waiting, which never lifts {LIFT_SECTION}")
             kept.append(lab)
+        return kept
+
+    def _lift_entry(self, about: str | None, repo: str | None) -> None:
+        """The entry a lifting ask names, refused where it holds no gate of the person's that this ask may lift."""
         if not str(about or "").strip():
             raise RpcError(
                 f"a lifting ask names the entry it lifts: --about TD-n (a claim's is never read) {LIFT_SECTION}"
@@ -946,7 +1403,6 @@ class MailMixin:
         held = self._open_work()[3]  # a held build's hold is asked on its design's question (TD-2027)
         if design := held.get(queue_mod.qid(t["name"], tid)):
             raise RpcError(queue_mod.held_build_words(tid, design, t["name"]))
-        return kept
 
     async def _lifting_reply(self, call: dict[str, Any], replied: MailEntry, label: str) -> dict[str, Any]:
         """The person's answer `label` to an open `ask --lift` that names it (§4.10 *An `ask` that lifts the person's
@@ -1117,7 +1573,7 @@ class MailMixin:
         rank = {"exited": 1, "closed": 2}  # live first, then on call, then closed
         return min(leads, key=lambda r: (rank.get(r.state, 0), r.name))
 
-    async def _seat_move(self, now: datetime) -> None:  # noqa: C901 — TD-3712
+    async def _seat_move(self, now: datetime) -> None:
         """Once a tick, at the home, before routing around (§4.9 *Mail to a scaled seat*, §6 rule 3 *An extra seat*,
         TD-1547): an unread open `ask` on a scaled seat's record is chosen a record again by the send's rules
         (`_seat_pick`, `seat_send.choose`) and moved there where that is another record of the seat — mail left on
@@ -1141,24 +1597,33 @@ class MailMixin:
             extras = seat_send.extras_in_place(own, records.values())
             if not extras:
                 continue
-            own_live = own.state not in seat_send.DEAD
-            own_unable = mail.asks_seat(own) and seat_send.routes_to_extras(own, seat_unable(own, now, self.unfillable))
-            for r in [own, *extras]:
-                if r.id in self._send_filling or r.id in self._evicting:
-                    continue
-                if r is own and not own_live and not own_unable:
-                    continue  # filled on its cause, as today
-                if r is not own and (r.state not in seat_send.DEAD or (r.state == "exited" and self._crashed(r, now))):
-                    continue  # live, or rule 1's to restart: it reads its own mail
-                if self._seat_leftovers(records, [own, *extras], r):
-                    changed = True
-                # an `entry` envelope is a techlead seat's, routed by its own rules (§4.9b), never moved here
-                for e in [x for x in r.inbox if x.kind == "ask" and x.open and not x.read_at and not x.entry]:
-                    if self._seat_move_one(records, own, r, e):
-                        changed = True
-                        break  # the records changed: the next of this record's mail is chosen next tick
+            if self._seat_move_records(records, own, extras, now):
+                changed = True
         if changed:
             await self._push_changes()
+
+    def _seat_move_records(
+        self, records: dict[str, Session], own: Session, extras: list[Session], now: datetime
+    ) -> bool:
+        """The mail of one scaled seat's records that may move (`_seat_move`). Returns whether anything changed."""
+        own_live = own.state not in seat_send.DEAD
+        own_unable = mail.asks_seat(own) and seat_send.routes_to_extras(own, seat_unable(own, now, self.unfillable))
+        changed = False
+        for r in [own, *extras]:
+            if r.id in self._send_filling or r.id in self._evicting:
+                continue
+            if r is own and not own_live and not own_unable:
+                continue  # filled on its cause, as today
+            if r is not own and (r.state not in seat_send.DEAD or (r.state == "exited" and self._crashed(r, now))):
+                continue  # live, or rule 1's to restart: it reads its own mail
+            if self._seat_leftovers(records, [own, *extras], r):
+                changed = True
+            # an `entry` envelope is a techlead seat's, routed by its own rules (§4.9b), never moved here
+            for e in [x for x in r.inbox if x.kind == "ask" and x.open and not x.read_at and not x.entry]:
+                if self._seat_move_one(records, own, r, e):
+                    changed = True
+                    break  # the records changed: the next of this record's mail is chosen next tick
+        return changed
 
     def _seat_move_one(self, records: dict[str, Session], own: Session, r: Session, e: MailEntry) -> bool:
         """One unread ask on `r`, a record of the seat `own`, chosen again (`_seat_move`): moved to the chosen record,
@@ -1229,7 +1694,7 @@ class MailMixin:
             changed = True
         return changed
 
-    async def _reroute_waiting(self, now: datetime) -> None:  # noqa: C901 — TD-3712
+    async def _reroute_waiting(self, now: datetime) -> None:
         """Once a tick, at the home (§4.9b *A question already waiting*, TD-1480): an open `ask` already waiting on
         an `asks` seat that cannot answer is moved by the send's rules — a general question (no `pr`, no `entry`)
         on a pool member to the first able member after it whose counts take it (`_pool_next`, TD-1476), else to
@@ -1253,98 +1718,131 @@ class MailMixin:
             if not mail.asks_seat(seat) or seat.superseded_by:
                 continue
             why = seat_unable(seat, now, self.unfillable)
-            # a held seat is able (§4.9b): only a blank pick's handed entry leaves it, for another team (TD-1564)
+            # a held seat is able (§4.9b): only a blank pick's handed entry leaves it, for another team (TD-1564),
             # read once, and only for a seat holding a blank pick's entry: every other seat costs no scan
-            held: bool | None = None
-            files = (seat.seat or {}).get("tags") is True  # a techlead seat: the one that files an entry (TD-1565)
+            held = functools.cache(functools.partial(self._seat_held, seat, list(records.values())))
             for e in list(seat.inbox):
                 if not e.open or e.kind != "ask" or e.to != [key]:
                     continue
-                # an entry on a seat that cannot file it moves to its techlead seat, or waits on a count; with no
-                # techlead seat in its team, the rules below
-                if (
-                    e.entry is not None
-                    and not files
-                    and not e.outcome
-                    and self._move_entry(e, key, seat, records, now, stamp, touched)
-                ):
-                    continue
-                blank = e.handed_entry and isinstance(e.entry, dict) and not e.entry.get("picked") and not e.outcome
-                if (e.entry is not None or e.handed) and not blank:
-                    continue  # the person's pick, a session's own ledger request and a settled entry stay
-                if blank and why is None and held is None:
-                    held = self._seat_held(seat, list(records.values()))
-                if blank and why is None and held:
-                    self._move_handed(e, key, seat, "its team is stopped", stamp, touched)
-                    continue
-                if why is None:
-                    if e.waits:  # able again: it waits for nothing but its answer
-                        self._mark(e.id, waits=None)
-                    continue
-                if blank:
-                    self._move_handed(e, key, seat, why, stamp, touched)
-                    continue
-                sender = e.from_
-                me = records.get(sender) if sender != PERSON else None
-                lead = None
-                if e.pr is None and (sender == PERSON or me is not None):
-                    lead = self._pool_next(seat, records, now, sender, e) or self._route_lead(
-                        seat, records, now, sender
-                    )
-                if (sender != PERSON and me is None) or (lead is None and sender == PERSON):
-                    # an asker with no record (the asker-gone path closes it), or the person's own question with
-                    # no able member after it and no able techlead to go to: it stays, and says nothing it no
-                    # longer waits on
-                    if e.waits:
-                        self._mark(e.id, waits=None)
-                    continue
-                target = self._address(lead) if lead is not None else PERSON
-                moved = MailEntry(
-                    id="m-" + secrets.token_hex(6),
-                    from_=sender,
-                    to=[target],
-                    at=stamp,
-                    kind="ask",
-                    text=e.text,
-                    about=e.about,
-                    reply_to=e.reply_to,
-                    root=e.root,
-                )
-                moved.pr, moved.subject, moved.team, moved.draft = e.pr, e.subject, e.team, e.draft
-                moved.repo = e.repo  # a landing carries the entry's repo as its team (§4.10, TD-1467)
-                moved.answers = [] if e.pr is not None else list(e.answers)  # a reader's carries none (§4.9b)
-                moved.shots, moved.shots_at, moved.shots_ref = list(e.shots), e.shots_at, e.shots_ref
-                if target == PERSON and not moved.subject:
-                    moved.subject = mail.subject_of(e.text)  # mail the person reads has one (§4.10, TD-561)
-                moved.bound = None if target == PERSON else e.bound
-                moved.routed = {"seat": seat.id, "name": seat.name, "why": why, "at": stamp}
-                moved.fp = e.fp  # a retry of the send folds onto the moved copy while it stands (§4.10, TD-2541)
-                refusal = self._landing_refusal(records, sender, target, moved)
-                if refusal is not None:
-                    name = "the person" if target == PERSON else (records[target].name or target)
-                    line = f"waits on {name}: {refusal}"
-                    if e.waits != line:
-                        self._mark(e.id, waits=line)
-                    continue
-                # one move at a time, in the send's order (§4.10, TD-2541): the target's save, then the original's
-                # close, the sender's outbox copy last — a kill between leaves the question in both places, never
-                # neither
-                if target == PERSON:
-                    self.person_inbox.append(self._copy(moved))
-                    self.person_store.save(self.person_inbox)
+                if self._reroute_one(e, key, seat, records, now, stamp, touched, why=why, held=held):
                     person_changed = True
-                else:
-                    records[target].inbox.append(self._copy(moved))
-                    self._save(records[target], sync=True)
-                    touched[target] = records[target]
-                self._mark(e.id, waits=None)
-                self._close_entry(e.id, "rerouted", stamp)
-                if me is not None:
-                    me.outbox.append(self._copy(moved))
-                    self._save(me, sync=True)
-                    touched[sender] = me
         if touched or person_changed:
             await self._push_changes()
+
+    def _reroute_one(
+        self,
+        e: MailEntry,
+        key: str,
+        seat: Session,
+        records: dict[str, Session],
+        now: datetime,
+        stamp: str,
+        touched: dict[str, Session],
+        *,
+        why: str | None,
+        held: Callable[[], bool],
+    ) -> bool:
+        """One open ask on the seat at `key`: moved where `_reroute_waiting`'s rules send it, or left, `why` being
+        why the seat is unable (None: it is able). Returns whether the person inbox changed."""
+        # an entry on a seat that cannot file it moves to its techlead seat, or waits on a count; with no
+        # techlead seat in its team, the rules below. A techlead seat is the one that files an entry (TD-1565)
+        files = (seat.seat or {}).get("tags") is True
+        if (
+            e.entry is not None
+            and not files
+            and not e.outcome
+            and self._move_entry(e, key, seat, records, now, stamp, touched)
+        ):
+            return False
+        blank = e.handed_entry and isinstance(e.entry, dict) and not e.entry.get("picked") and not e.outcome
+        if (e.entry is not None or e.handed) and not blank:
+            return False  # the person's pick, a session's own ledger request and a settled entry stay
+        if why is None:
+            if blank and held():
+                self._move_handed(e, key, seat, "its team is stopped", stamp, touched)
+            elif e.waits:  # able again: it waits for nothing but its answer
+                self._mark(e.id, waits=None)
+            return False
+        if blank:
+            self._move_handed(e, key, seat, why, stamp, touched)
+            return False
+        return self._reroute_ask(e, seat, records, now, why, stamp, touched)
+
+    def _reroute_ask(
+        self,
+        e: MailEntry,
+        seat: Session,
+        records: dict[str, Session],
+        now: datetime,
+        why: str,
+        stamp: str,
+        touched: dict[str, Session],
+    ) -> bool:
+        """An ask an unable seat holds, landed with the pool's next member, the team's techlead seat or the person,
+        and closed where it was; where a count refuses the landing it stays, saying so. Returns whether the person
+        inbox changed."""
+        sender = e.from_
+        me = records.get(sender) if sender != PERSON else None
+        lead = None
+        if e.pr is None and (sender == PERSON or me is not None):
+            lead = self._pool_next(seat, records, now, sender, e) or self._route_lead(seat, records, now, sender)
+        if (sender != PERSON and me is None) or (lead is None and sender == PERSON):
+            # an asker with no record (the asker-gone path closes it), or the person's own question with
+            # no able member after it and no able techlead to go to: it stays, and says nothing it no
+            # longer waits on
+            if e.waits:
+                self._mark(e.id, waits=None)
+            return False
+        target = self._address(lead) if lead is not None else PERSON
+        moved = self._rerouted_copy(e, seat, target, why, stamp)
+        refusal = self._landing_refusal(records, sender, target, moved)
+        if refusal is not None:
+            name = "the person" if target == PERSON else (records[target].name or target)
+            line = f"waits on {name}: {refusal}"
+            if e.waits != line:
+                self._mark(e.id, waits=line)
+            return False
+        # one move at a time, in the send's order (§4.10, TD-2541): the target's save, then the original's
+        # close, the sender's outbox copy last — a kill between leaves the question in both places, never
+        # neither
+        if target == PERSON:
+            self.person_inbox.append(self._copy(moved))
+            self.person_store.save(self.person_inbox)
+        else:
+            records[target].inbox.append(self._copy(moved))
+            self._save(records[target], sync=True)
+            touched[target] = records[target]
+        self._mark(e.id, waits=None)
+        self._close_entry(e.id, "rerouted", stamp)
+        if me is not None:
+            me.outbox.append(self._copy(moved))
+            self._save(me, sync=True)
+            touched[sender] = me
+        return target == PERSON
+
+    def _rerouted_copy(self, e: MailEntry, seat: Session, target: str, why: str, stamp: str) -> MailEntry:
+        """The copy a routed-around ask lands as."""
+        moved = MailEntry(
+            id="m-" + secrets.token_hex(6),
+            from_=e.from_,
+            to=[target],
+            at=stamp,
+            kind="ask",
+            text=e.text,
+            about=e.about,
+            reply_to=e.reply_to,
+            root=e.root,
+        )
+        moved.pr, moved.subject, moved.team, moved.draft = e.pr, e.subject, e.team, e.draft
+        moved.repo = e.repo  # a landing carries the entry's repo as its team (§4.10, TD-1467)
+        moved.answers = [] if e.pr is not None else list(e.answers)  # a reader's carries none (§4.9b)
+        moved.shots, moved.shots_at, moved.shots_ref = list(e.shots), e.shots_at, e.shots_ref
+        if target == PERSON and not moved.subject:
+            moved.subject = mail.subject_of(e.text)  # mail the person reads has one (§4.10, TD-561)
+        moved.bound = None if target == PERSON else e.bound
+        moved.routed = {"seat": seat.id, "name": seat.name, "why": why, "at": stamp}
+        moved.fp = e.fp  # a retry of the send folds onto the moved copy while it stands (§4.10, TD-2541)
+        return moved
 
     def _move_entry(
         self, e: MailEntry, key: str, seat: Session, records: dict[str, Session], now: datetime, stamp: str,
@@ -1558,7 +2056,7 @@ class MailMixin:
         lead = self._route_lead(s, records, now)
         return {"seat_unable": why, "seat_routed_to": "the techlead" if lead is not None else "you"}
 
-    async def _question_seat(self, team: str | None = None, repo: str | None = None, entry: bool = False) -> Session:  # noqa: C901 — TD-3712
+    async def _question_seat(self, team: str | None = None, repo: str | None = None, entry: bool = False) -> Session:
         """The question seat `--team` or `--repo` names (§4.10 *A team or a repo as the address*,
         TD-1000), read from the org's records alone: a record of that team, or of a repo of that name
         (`Path(repo).name`), holding a seat whose trigger is `asks` and not superseded — live, on call,
@@ -1580,18 +2078,43 @@ class MailMixin:
         def able(r: Session) -> bool:  # a pool's first member is able when any member is: no sender, no counts
             return seat_able(r, now, self.unfillable) or self._pool_next(r, records, now) is not None
 
-        teams = sorted({r.team for _a, r in seats})
         if not repo:
-            mine = [(a, r) for a, r in seats if r.team == want]
-            if not mine:
-                # a team running with no `asks` seat; one whose records are all closed was never started, or stopped
-                if any(r.team == want and r.state != "closed" and not r.superseded_by for r in records.values()):
-                    raise RpcError(f'{want} has no question seat — ask the person: `ao msg person "…"` (design §4.10)')
-                raise RpcError(
-                    f"no team {want} has a seat record: the teams with one are {', '.join(teams) or 'none'} "
-                    "(a team never started has none; design §4.10)"
-                )
-            return self._one_seat(want, [r for _a, r in mine], now, self.unfillable, able, entry)
+            return self._seat_of_team(want, records, seats, able, now, entry)
+        return await self._seat_of_repo(team, want, records, seats, able, now, entry)
+
+    def _seat_of_team(
+        self,
+        want: str,
+        records: dict[str, Session],
+        seats: list[tuple[str, Session]],
+        able: Callable[[Session], bool],
+        now: datetime,
+        entry: bool,
+    ) -> Session:
+        """`--team`'s question seat."""
+        mine = [r for _a, r in seats if r.team == want]
+        if mine:
+            return self._one_seat(want, mine, now, self.unfillable, able, entry)
+        # a team running with no `asks` seat; one whose records are all closed was never started, or stopped
+        if any(r.team == want and r.state != "closed" and not r.superseded_by for r in records.values()):
+            raise RpcError(f'{want} has no question seat — ask the person: `ao msg person "…"` (design §4.10)')
+        teams = sorted({r.team for _a, r in seats})
+        raise RpcError(
+            f"no team {want} has a seat record: the teams with one are {', '.join(teams) or 'none'} "
+            "(a team never started has none; design §4.10)"
+        )
+
+    async def _seat_of_repo(
+        self,
+        team: str,
+        want: str,
+        records: dict[str, Session],
+        seats: list[tuple[str, Session]],
+        able: Callable[[Session], bool],
+        now: datetime,
+        entry: bool,
+    ) -> Session:
+        """`--repo`'s question seat, `team` choosing among the teams that serve it."""
         mine = [(a, r) for a, r in seats if r.repo and Path(r.repo).name == want]
         if not mine:
             await self._no_seat_for_repo(want, records)
@@ -1767,7 +2290,7 @@ class MailMixin:
             )
         return e
 
-    def _owing_question(self, sender: str, mid: str, intent: str = "") -> MailEntry:  # noqa: C901 — TD-3712
+    def _owing_question(self, sender: str, mid: str, intent: str = "") -> MailEntry:
         """The entry `mid` settles, checked to owe an outcome from this caller (design §4.10
         *Outcomes*). Every refusal says which of the five it is, because the remedy differs:
         wait, nothing, ask again, nothing, and it is not yours.
@@ -1781,21 +2304,8 @@ class MailMixin:
         recorded `blocked` outcome is not the last word (§4.10 *A `blocked` outcome is not the last
         word*, TD-1694): a newer `done` or `dropped`, or a question on its thread, takes its place; a
         second `blocked`, and any send on another recorded outcome, is refused as settled."""
-        s = self._graph().get(self._addr(sender))
-        if s is not None:
-            for e in s.inbox:
-                if e.id == mid and e.handed:
-                    if e.closed_reason == "rerouted":
-                        raise RpcError(
-                            f"{mid} was routed around while you could not answer: another seat holds it now, and "
-                            "nothing is owed on it here (design §4.9b)"
-                        )
-                    if e.outcome and not _replaces(e.outcome, intent):
-                        raise RpcError(
-                            f"{mid} is settled — its outcome is recorded as {e.outcome.get('state')}. If more is "
-                            "needed, ask again on the thread: --thread <id> (design §4.10 *Outcomes*)"
-                        )
-                    return e
+        if (handed := self._handed_owing(sender, mid, intent)) is not None:
+            return handed
         held = [e for e in self.person_inbox if e.id == mid]
         if not held or held[0].from_ != sender:
             raise RpcError(
@@ -1817,6 +2327,26 @@ class MailMixin:
                 f"{mid} closed as {e.closed_reason}: nothing is owed on a question nobody answered (design §4.10)"
             )
         return e
+
+    def _handed_owing(self, sender: str, mid: str, intent: str) -> MailEntry | None:
+        """The entry `mid` where it is work the person handed the caller, checked to owe; None where it is not."""
+        s = self._graph().get(self._addr(sender))
+        if s is None:
+            return None
+        for e in s.inbox:
+            if e.id == mid and e.handed:
+                if e.closed_reason == "rerouted":
+                    raise RpcError(
+                        f"{mid} was routed around while you could not answer: another seat holds it now, and "
+                        "nothing is owed on it here (design §4.9b)"
+                    )
+                if e.outcome and not _replaces(e.outcome, intent):
+                    raise RpcError(
+                        f"{mid} is settled — its outcome is recorded as {e.outcome.get('state')}. If more is "
+                        "needed, ask again on the thread: --thread <id> (design §4.10 *Outcomes*)"
+                    )
+                return e
+        return None
 
     def _chain_of(self, sender: str) -> set[str]:
         """The records whose `superseded_by` chain reaches the caller, the caller among them — the
@@ -1884,7 +2414,7 @@ class MailMixin:
         ]
         return out
 
-    async def _msg(  # noqa: C901 — TD-3711
+    async def _msg(
         self,
         sender: str,
         text: str,
@@ -1921,8 +2451,9 @@ class MailMixin:
         _dry: bool = False,
         _lifting: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        """One message, every rule of §4.10 in the order it applies. Long on purpose: the order is
-        the design (validate, resolve the thread, forward, gate all-or-nothing, cap, count, land).
+        """One message, every rule of §4.10 in the order it applies. **The order is the design** (validate, resolve
+        the thread, forward, gate all-or-nothing, cap, count, land): each step below is one of them, handed the send
+        (`_Send`) and writing on it what the later ones read.
         The records are the org's one graph (§4.4a, step 5): an addressee on another host is its
         record here, its inbox the home's copy — landed whether or not its link is up, and said so.
         `handed` and `entry` are a handed entry's mark and fields (§4.10 *An entry handed to a seat*), written
@@ -1937,369 +2468,202 @@ class MailMixin:
         for a repeat of it once more after the last `await` (§4.10 *What survives a restart and a dropped link*,
         TD-2541): the sender's outbox copy is written last, after every other save and mark of the send."""
         call = {k: v for k, v in locals().items() if k not in ("self", "_dry", "_lifting")}  # the lift's re-calls
-        carried = dict(entry) if entry else None
-        records = self._graph()
-        if kind in FOLDED_KINDS:
-            raise RpcError(CITES_ON_AN_ASK)
-        if kind not in MAIL_KINDS:
-            raise RpcError(f"unknown message kind {kind!r}; kinds are: {', '.join(MAIL_KINDS)}")
-        if pr is not None:
-            # §4.9b *The reader* (TD-093): a PR put in front of its reader is a question
-            if kind != "ask":
-                raise RpcError(f"a PR number rides only on an `ask` (design §4.9b *The reader*), not a {kind}")
-            if isinstance(pr, bool) or not isinstance(pr, int) or pr < 1:
-                raise RpcError(f"`pr` is a pull request's number, a positive integer, not {pr!r}")
-        looks = _shots(shots, kind)
-        text = str(text or "").strip()
-        if form is not None and not reply_to:
-            raise RpcError("a form is pressed on a reply: --reply-to <id> (design §4.10)")
-        if not text and form is None:  # a form's empty fill is refused in its own words, below (TD-1698)
-            raise RpcError("a message needs a body")
-        cap = mail.TEXT_CAP
-        if handed and str((entry or {}).get("key") or "").startswith("intake:"):
-            cap = mail.HANDED_TEXT_CAP  # a long note is handed over whole (§4.9f *The hand-off*, TD-3635)
-        if len(text.encode()) > cap:
-            raise RpcError(f"message body over {cap} bytes: cite a `sends` id or a reference instead (design §4.10)")
-        if sender == SYSTEM:
-            raise RpcError(
-                f"{SYSTEM!r} is the home's own name on a note about your message: no session sends as it (design §4.10)"
-            )
-        me = records.get(sender) if sender != PERSON else None
-        if sender != PERSON and me is None:
-            raise RpcError(f"{sender} cannot send mail: this host agent has no record of it (design §4.10)")
+        s = _Send(**call, dry=_dry, lifting=_lifting, records=self._graph())
+        s.carried = dict(entry) if entry else None
+        _check_kind(s.kind, s.pr)
+        s.looks = _shots(s.shots, s.kind)
+        s.text = str(s.text or "").strip()
+        _check_body(s)
+        s.me = _sender_record(s.records, s.sender)
         # the sender's repo for the envelope (§4.10, TD-1467), read here, before any count or gate is checked: from
         # the first check to the landing no `await` falls, so two sends can never both pass a cap one of them fills —
         # save a lifting reply's, whose lift is an `await` between two runs of these checks, the second landing it
         # (`_lifting_reply`, TD-1833)
-        stamped_repo = await self._record_repo(me)
-        if fold and (first := self._repeat(sender, fp)) is not None:
+        s.stamped_repo = await self._record_repo(s.me)
+        if s.fold and (first := self._repeat(s.sender, s.fp)) is not None:
             return first  # an identical send landed while this one was out: the last `await` before the landing
-        named = [self._addr(x) for x in ([to] if isinstance(to, str) else list(to or [])) if str(x).strip()]
-        named = list(dict.fromkeys(named))
-        if PERSON in named and sender == PERSON:
-            raise RpcError("the person inbox is how a session reaches a person; a person's own note is a board line")
-        if SYSTEM in named:
-            raise RpcError(
-                f"{SYSTEM!r} is the home's own name on a note about your message: it addresses nobody (design §4.10)"
-            )
-        if looks and named != [PERSON]:
-            raise RpcError(
-                "screenshots ride only on a steer or an ask to the person: a look is the person's (design §4.10)"
-            )
-        # -- a `steer` carries the one line it will go with, cleaned and capped as a `doing` line --
-        line = _clean(str(default or "").split("\n", 1)[0]).strip()[: mail.DEFAULT_CAP]
-        if kind == "steer" and not line:
-            raise RpcError(
-                'a steer says what it will do unless told otherwise: --default "<the line you will go with>" '
-                "(design §4.10)"
-            )
-        if kind != "steer" and line:
-            raise RpcError(f"only a steer carries a default: {kind} says what it says (design §4.10)")
-        if line and ledgerboard.is_form(line):
-            raise RpcError(FORM_NO_DEFAULT)
-        # -- where a reply's answer is written down (§4.9b): one line, checked, never parsed ------
-        src = None
-        if source is not None:
-            if not isinstance(source, str):
-                raise RpcError("a source is one line of text (design §4.9b)")
-            raw = source.strip()
-            src = _clean(raw).strip()
-            # every line break Python knows — `\r`, `\u2028` too — not only `\n`: `_clean` would
-            # otherwise join two lines silently (review of PR #346)
-            if not src or len(raw.splitlines()) > 1 or len(raw) > mail.SOURCE_CAP:
-                raise RpcError(
-                    f"a source is one line of at most {mail.SOURCE_CAP} characters: the file and section, or "
-                    "the decision's date (design §4.9b)"
-                )
-            if not reply_to:
-                raise RpcError("a source says where a reply's answer is written down: --reply-to <id> (design §4.9b)")
-            if sender == PERSON:
-                raise RpcError("a person's answer needs no source: it is the person's word (design §4.9b)")
-        # -- the sender's likely answers: a field of its own, not counted toward `TEXT_CAP` --------
-        # Design §4.10 *Suggested answers* (TD-070). Each is cleaned more strictly than displayed
-        # text is (`_clean_answer`); one that cleans to nothing, or that repeats an earlier one
-        # exactly (compared after cleaning, case-sensitively), is dropped; a fifth is refused.
-        # RPC input is raw JSON from any local process, so the shape is checked and the work bounded
-        # before any of it is cleaned: a list of strings, and no more of them than could ever matter
-        # (`ANSWERS_MAX` kept plus as many again dropped as blanks or repeats).
-        if answers is not None and not isinstance(answers, (str, list)):
-            raise RpcError("answers must be a list of lines (design §4.10)")
-        offered = [answers] if isinstance(answers, str) else list(answers or [])
-        if any(not isinstance(a, str) for a in offered):
-            raise RpcError("answers must be a list of lines (design §4.10)")
-        if len(offered) > mail.ANSWERS_MAX * 2:
-            raise RpcError(f"an ask carries at most four answers: {len(offered)} given (design §4.10)")
-        picks: list[str] = []
-        for raw in offered:
-            one = _clean_answer(raw)
-            if one and one not in picks:
-                picks.append(one)
-        if offered and kind not in ASK_KINDS:
-            raise RpcError(f"only a question carries answers: a {kind} says what it says (design §4.10)")
-        if len(picks) > mail.ANSWERS_MAX:  # the word below is `mail.ANSWERS_MAX`, which is 4
-            raise RpcError(f"an ask carries at most four answers: {len(picks)} given (design §4.10)")
-        for pick in picks:
-            bare, marked = mail.answer_mark(mail.split_answer(pick)[0])
-            if marked and ledgerboard.is_form(bare):
-                raise RpcError(FORM_NO_DEFAULT)
-        lifts = self._lift_send(lift, kind, named, picks, about, stamped_repo) if lift else None
+        self._check_words(s)
         # -- a reply belongs to its root's thread, and answers an entry the replier holds ----------
-        replied: MailEntry | None = None
-        copies: list[str] = []
-        overrule = ""  # the answerer, when this replies to an *answered for you* FYI (§4.9b)
-        if kind == "reply" and not reply_to:
+        if s.kind == "reply" and not s.reply_to:
             raise RpcError("a reply names the entry it answers: --reply-to <id> (design §4.10)")
-        held_first = lift_first is not None and bool(lift_first.get("held"))  # the outcome's lift holds the key
-        if reply_to:
-            if _lifting is None and not _dry and not held_first:
-                self._being_answered(reply_to)  # a lifting answer's road holds it (§4.10, TD-1833)
-            held = [e for e in me.inbox if e.id == reply_to] if me is not None else self._person_holds(reply_to)
-            if not held:
-                raise RpcError(
-                    f"{sender} holds no entry {reply_to} in its inbox: a reply names one it was addressed or "
-                    f"copied (design §4.10)"
-                )
-            replied = held[0]
-            if gone := mail.withdrawn_refusal(replied):  # first: its asker took it back (§4.10)
-                raise RpcError(gone)
-            if replied.answered and replied.answered.get("answerer") == mail.RULES:
-                # a prompt the person's own rules answered (§4.9b, TD-641): nobody asked and nobody
-                # answered who could take an Overrule — the rule is the person's to change
-                raise RpcError(
-                    "your permissions: rule answered that prompt: change the rule in settings.yml's permissions: "
-                    "(design §4.9b *The director seat*)"
-                )
-            if replied.from_ == SYSTEM:
-                raise RpcError(
-                    "a system note reports what happened to your own message; there is nobody to reply to "
-                    "(design §4.10)"
-                )
-            # a form is filled, never pressed (§4.10, TD-1698): ahead of the index check and the orphan road
-            text = _form_reply(replied, text, answer, form)
-            if len(text.encode()) > mail.TEXT_CAP:  # the head put back counts too (review of #3896)
-                raise RpcError(
-                    f"message body over {mail.TEXT_CAP} bytes once the form's head is put back (design §4.10)"
-                )
-            if sender == PERSON and replied.orphaned and not replied.open:
-                raise RpcError(
-                    f"{reply_to} is already closed ({replied.closed_reason}): its asker is gone (design §4.10)"
-                )
-            if sender == PERSON and replied.orphaned:
-                # §4.10 *A question about a reference outlives its asker*: the answer goes to the
-                # board and to whoever holds the reference, never to a record that is not there
-                if kind != "reply" or named:
-                    raise RpcError(f"{reply_to} is orphaned: the person answers it with a reply alone (design §4.10)")
-                if answer is not None and (
-                    isinstance(answer, bool)
-                    or not isinstance(answer, int)
-                    or not 0 <= answer < len(replied.answers)
-                    or not mail.picks_answer(text, replied.answers[answer])
-                ):
-                    raise RpcError("that is not one of the suggested answers, word for word (design §4.10)")
-                if _lifting is not None or _dry or lift_first is not None:  # never the orphan road from a lift
-                    raise RpcError(f"{reply_to}'s asker is gone (design §4.10)")
-                if remember:
-                    # its answer goes to the board and the reference's holders, never the director: said, not dropped
-                    # (§4.9b *Remember this*, review of #5163)
-                    raise RpcError(
-                        f"{reply_to}'s asker is gone, so its answer goes to the board and reaches no director: "
-                        "Remember this is not kept on it — answer without the tick (design §4.9b *Remember this*)"
-                    )
-                return await self._answer_orphan(replied, text, "replied", answer)
-            if not named and replied.answered:
-                # A reply to an *answered for you* FYI (§4.9b) — the Overrule path — goes to the
-                # asker with a copy to the answerer, on the question's own thread: the ordinary
-                # default below would send it to the answerer, who filed the FYI.
-                named = [str(replied.answered.get("asker") or "")]
-                overrule = str(replied.answered.get("answerer") or "")
-            if not named:
-                if replied.from_ == PERSON and sender == PERSON:
-                    raise RpcError(f"{reply_to} is a person's own message: name the addressee")
-                named = [replied.from_]  # a session answering a person answers into the person inbox
-            # replies in a copied thread are copied to the same set (design §4.10): the thread's
-            # copies — a copy that failed to land included, so the set is the one meant — and its
-            # other addressees, so the other controller of an `ask` to two sees how it was settled
-            same_set = dict.fromkeys([*replied.copies, *replied.copies_failed, *replied.to, replied.from_])
-            if overrule:
-                same_set = {overrule: None}
-            copies = [x for x in same_set if x not in (sender, PERSON, *named)]
-        remembered: dict[str, str] | None = None
-        if remember:
-            self._may_remember(sender, kind, replied, overrule, records)
-            remembered = self._remembered(replied, overrule, records)  # type: ignore[arg-type]
-        # -- a reply may *pick* one of the answers the entry it answers carries (§4.10, TD-070) ----
-        # **The home checks it**: `answer` must index the `answers` of the entry `reply_to` names
-        # and `text` must equal that answer exactly — or be that answer, a blank line, and the
-        # replier's own words after it (`--pick <n> "text"`) — else the reply is refused — a session can call
-        # this RPC directly, and a receiver must not be asked to trust an index the text does not
-        # bear out. Everything else about the reply is unchanged: same gate, same tallies, same
-        # close (`replied`), same wake.
-        picked: int | None = None
-        if answer is not None:
-            no = "that is not one of the suggested answers"
-            if replied is None:
-                raise RpcError(f"{no}: an answer picks one on an entry — name it with --reply-to <id> (design §4.10)")
-            if isinstance(answer, bool) or not isinstance(answer, int):
-                raise RpcError(f"{no}: the index is a whole number, counted from 0 (design §4.10)")
-            if not replied.answers:
-                raise RpcError(f"{no}: {replied.id} carries no answers at all (design §4.10)")
-            if not 0 <= answer < len(replied.answers):
-                raise RpcError(f"{no}: {replied.id} carries {len(replied.answers)} of them (design §4.10)")
-            said = replied.answers[answer]
-            # `text` is stripped above, so words after the blank line are never blank; the answer is the
-            # stored line or the label its reader drew (§4.10 *The answers' split*, TD-913)
-            if not mail.picks_answer(text.split("\n\n", 1)[0], said):
-                raise RpcError(f"{no}: the text of a picked answer is that answer, word for word (design §4.10)")
-            picked = answer
+        if s.reply_to:
+            replied = self._answered_entry(s)
+            if s.sender == PERSON and replied.orphaned:
+                _check_orphan_answer(s, replied)
+                return await self._answer_orphan(replied, s.text, "replied", s.answer)
+            _thread_addressees(s, replied)
+        self._note_remembered(s)
+        s.picked = _picked(s)
         # -- the outcome's lift and reply (§4.4 *The outcome's lift and reply*, TD-1879): the person's plain reply to
         # a `blocked` outcome's question, its entry's gate lifted first on the lifting answer's hold and re-check --
-        if lift_first is not None and not _dry and not held_first:
-            if sender != PERSON or kind != "reply" or replied is None or answer is not None or form is not None:
-                raise RpcError("the outcome's lift and reply is the person's plain reply to its question alone")
-            return await self._lift_first_reply(call, replied, lift_first)
-        # -- the person's lifting answer (§4.10 *An `ask` that lifts the person's gate*, TD-1833): an open ask's
-        # answer whose label its `lift` names lifts the gate before the reply is stored, the checks run on each side --
-        if (
-            _lifting is None
-            and not _dry
-            and sender == PERSON
-            and kind == "reply"
-            and replied is not None
-            and replied.kind == "ask"
-            and replied.open
-            and not replied.orphaned
-            and replied.lift
-            and picked is not None
-            and (label := mail.answer_labels([replied.answers[picked]])[0]) in replied.lift
-        ):
-            return await self._lifting_reply(call, replied, label)
-        if builds is not None and _lifting is None and not _dry:
+        if s.lift_first is not None and not s.dry and not s.held_first:
+            _check_lift_first(s)
+            return await self._lift_first_reply(call, s.replied, s.lift_first)
+        # -- the person's lifting answer lifts the gate before the reply is stored, the checks run on each side --
+        if (label := _lifting_label(s)) is not None:
+            return await self._lifting_reply(call, s.replied, label)
+        if s.builds is not None and s.lifting is None and not s.dry:
             # Go now's builds ride a lifting answer alone (§4.4 *Go now lifts the design and its builds*, TD-2027)
             raise RpcError("builds rides only on an answer that lifts the hold (design §4.4 Go now)")
-        # -- a reader's verdict on a PR's ask (§4.9c, TD-315 slice 1): a word, never read from the text ----
-        reads_pr = kind == "reply" and replied is not None and replied.kind == "ask" and replied.pr is not None
-        three = " | ".join(VERDICTS)
-        if verdict is not None:
-            if not reads_pr:
-                raise RpcError(
-                    f"a verdict rides only on a reply to an ask that carries a PR (design §4.9c), not this {kind}"
-                )
-            if verdict not in VERDICTS:
-                raise RpcError(f"a verdict is one of {three}, not {verdict!r} (design §4.9c)")
-        elif reads_pr and sender != PERSON:
+        _check_verdict(s)
+        _check_addressee_count(s)
+        self._what_it_follows(s)
+        self._resolve_addressees(s)
+        self._check_gate(s)
+        self._check_cites(s)
+        self._copy_controllers(s)
+        self._check_exchange(s)
+        _check_person_text(s)
+        self._check_person_room(s)
+        self._check_inbox_room(s)
+        self._default_about(s)
+        envelope = self._envelope(s)
+        if s.dry:
+            return {}  # every check held; nothing lands (`_lifting_reply`'s first run)
+        self._word_the_lift(s, envelope)
+        self._land(s, envelope)
+        await self._push_changes()
+        return self._sent_reply(s, envelope)
+
+    def _check_words(self, s: _Send) -> None:
+        """What is wrong with the message by itself: who it names and what it carries."""
+        named = [self._addr(x) for x in ([s.to] if isinstance(s.to, str) else list(s.to or [])) if str(x).strip()]
+        s.named = list(dict.fromkeys(named))
+        _check_named(s.sender, s.named, s.looks)
+        s.line = _default_line(s.kind, s.default)
+        s.src = _source_line(s.source, s.reply_to, s.sender)
+        s.picks = _suggested_answers(s.answers, s.kind)
+        s.lifts = self._lift_send(s.lift, s.kind, s.named, s.picks, s.about, s.stamped_repo) if s.lift else None
+
+    def _answered_entry(self, s: _Send) -> MailEntry:
+        """The entry `reply_to` names, held by the sender and open to a reply; a form filled into the text."""
+        reply_to = str(s.reply_to)
+        if s.lifting is None and not s.dry and not s.held_first:
+            self._being_answered(reply_to)  # a lifting answer's road holds it (§4.10, TD-1833)
+        held = [e for e in s.me.inbox if e.id == reply_to] if s.me is not None else self._person_holds(reply_to)
+        if not held:
             raise RpcError(
-                f"a reply to PR #{replied.pr}'s ask says what the read came to: --verdict {three} — pass, nothing "
-                "against it and not merged; merged, you merged it; findings, the text says what (design §4.9c)"
+                f"{s.sender} holds no entry {reply_to} in its inbox: a reply names one it was addressed or "
+                f"copied (design §4.10)"
             )
-        if not named:
-            raise RpcError("a message names its addressees: there is no broadcast (design §4.10)")
-        if len(named) > mail.RECIPIENT_CAP:
+        replied = s.replied = held[0]
+        if gone := mail.withdrawn_refusal(replied):  # first: its asker took it back (§4.10)
+            raise RpcError(gone)
+        if replied.answered and replied.answered.get("answerer") == mail.RULES:
+            # a prompt the person's own rules answered (§4.9b, TD-641): nobody asked and nobody
+            # answered who could take an Overrule — the rule is the person's to change
             raise RpcError(
-                f"{len(named)} addressees is more than the cap of {mail.RECIPIENT_CAP} (design §4.10: no broadcast)"
+                "your permissions: rule answered that prompt: change the rule in settings.yml's permissions: "
+                "(design §4.9b *The director seat*)"
             )
-        # -- what a person is asked (design §4.10, 2026-09-19): alone, unbounded --
-        if PERSON in named:
-            if kind in ("ask", "steer") and len(named) > 1:
-                raise RpcError(
-                    f"the person is asked alone: a {kind} naming the person names nobody else — send it to the "
-                    f"person on its own, and a note to the others (design §4.10)"
-                )
-            if kind == "ask" and bound is not None:
-                raise RpcError(
-                    "an ask to the person carries no bound and never expires: send a steer with --default "
-                    "<the line you will go with> --bound <seconds> if you can go on without an answer "
-                    "(design §4.10)"
-                )
-        # -- outcomes: an answer is followed to what became of it (§4.10 *Outcomes*, TD-079) -------
-        # `--outcome … --for <id>` settles a question the person answered; `--thread <id>` asks
-        # again on the same thread and settles the first as `asked_again`. Both name an entry the
-        # **home** verifies — unlike `--about`, which is free text nobody checks.
-        settle: MailEntry | None = None
-        warnings_ahead: list[str] = []  # said on the reply, never refused (§4.10 *Outcomes*, TD-1694)
-        taken: MailEntry | None = None  # the caller's own open question to a session, taken to the person
-        onto: MailEntry | None = None  # a handed entry whose thread a question joins, its debt left standing
-        state = str(outcome or "").strip()
-        if state and not for_:
+        if replied.from_ == SYSTEM:
+            raise RpcError(
+                "a system note reports what happened to your own message; there is nobody to reply to (design §4.10)"
+            )
+        # a form is filled, never pressed (§4.10, TD-1698): ahead of the index check and the orphan road
+        s.text = _form_reply(replied, s.text, s.answer, s.form)
+        if len(s.text.encode()) > mail.TEXT_CAP:  # the head put back counts too (review of #3896)
+            raise RpcError(f"message body over {mail.TEXT_CAP} bytes once the form's head is put back (design §4.10)")
+        if s.sender == PERSON and replied.orphaned and not replied.open:
+            raise RpcError(f"{reply_to} is already closed ({replied.closed_reason}): its asker is gone (design §4.10)")
+        return replied
+
+    def _note_remembered(self, s: _Send) -> None:
+        if not s.remember:
+            return
+        self._may_remember(s.sender, s.kind, s.replied, s.overrule, s.records)
+        s.remembered = self._remembered(s.replied, s.overrule, s.records)  # type: ignore[arg-type]
+
+    def _what_it_follows(self, s: _Send) -> None:
+        """Outcomes: an answer is followed to what became of it (§4.10 *Outcomes*, TD-079). `--outcome … --for <id>`
+        settles a question the person answered; `--thread <id>` asks again on the same thread and settles the first
+        as `asked_again`. Both name an entry the **home** verifies — unlike `--about`, which is free text nobody
+        checks."""
+        s.state = str(s.outcome or "").strip()
+        if s.state and not s.for_:
             raise RpcError("an outcome names the question it settles: --for <ask id> (design §4.10 *Outcomes*)")
-        direct: MailEntry | None = None  # the person's answer a director's `direct` send carries (§4.9b, TD-1938)
-        if for_ and not state:
-            direct = self._direct_for(sender, str(for_), kind, named, about, records)
-        if state:
-            if state not in mail.OUTCOME_STATES:
-                raise RpcError(
-                    f"unknown outcome {state!r}; an asker reports one of: {', '.join(mail.OUTCOME_STATES)} "
-                    "(design §4.10 *Outcomes*)"
-                )
-            if kind != "note":
-                raise RpcError(f"an outcome is a note about how the work went, not a {kind} (design §4.10)")
-            if named != [PERSON]:
-                raise RpcError(
-                    "an outcome is reported to the person who answered: ao msg person --outcome … --for <id>"
-                )
-            settle = self._owing_question(sender, str(for_), state)
-            if state == "blocked":
-                warnings_ahead.extend(self._blocked_names(sender, settle, text, str(for_)))
-        if thread:
-            if kind not in ("ask", "steer"):
-                raise RpcError(
-                    f"--thread asks again on a question's own thread: a {kind} settles nothing "
-                    "(design §4.10 *Outcomes*)"
-                )
-            if named != [PERSON]:
-                raise RpcError("--thread follows up a question put to the person: name `person` as the addressee")
-            taken = self._question_to_take_up(me, str(thread))
-            if taken is None:
-                owed = self._owing_question(sender, str(thread), "thread")
-                # a question about an entry the person handed the caller goes on its thread and settles
-                # nothing: the entry is the person's, not a question of the caller's, and it still owes
-                # its outcome (§4.10 *An entry handed to a seat*, TD-218 slice 3)
-                if owed.handed_entry:
-                    onto = owed
-                else:
-                    settle = owed
-        # -- forwarding: a closed record a live one superseded hands its mail on -------------------
-        forwarded: dict[str, str] = {}
+        if s.for_ and not s.state:
+            s.direct = self._direct_for(s.sender, str(s.for_), s.kind, s.named, s.about, s.records)
+        if s.state:
+            self._reports_outcome(s)
+        if s.thread:
+            self._asks_again(s)
 
-        def follow(ids: list[str]) -> list[str]:
-            resolved: list[str] = []
-            for asked in ids:
-                sid, seen = asked, {asked}
-                while (r := records.get(sid)) is not None and r.state == "closed" and r.superseded_by:
-                    sid = self._successor(sid, r) or sid
-                    if sid in seen:
-                        break
-                    seen.add(sid)
-                if sid != asked:
-                    forwarded[asked] = sid  # the id the sender wrote → the record continuing it, however many hops
-                if sid not in resolved:
-                    resolved.append(sid)
-            return resolved
+    def _reports_outcome(self, s: _Send) -> None:
+        if s.state not in mail.OUTCOME_STATES:
+            raise RpcError(
+                f"unknown outcome {s.state!r}; an asker reports one of: {', '.join(mail.OUTCOME_STATES)} "
+                "(design §4.10 *Outcomes*)"
+            )
+        if s.kind != "note":
+            raise RpcError(f"an outcome is a note about how the work went, not a {s.kind} (design §4.10)")
+        if s.named != [PERSON]:
+            raise RpcError("an outcome is reported to the person who answered: ao msg person --outcome … --for <id>")
+        s.settle = self._owing_question(s.sender, str(s.for_), s.state)
+        if s.state == "blocked":
+            s.warnings.extend(self._blocked_names(s.sender, s.settle, s.text, str(s.for_)))
 
-        named = follow(named)
-        # -- a scaled seat is one seat (§4.9 *Mail to a scaled seat*, TD-1547): the send picks its record, and
-        # from here to the landing no `await` falls, so the choice and the delivery are one step --------------
-        seated: dict[str, str] = {}  # the seat's own id the sender wrote → the record of the seat that takes it
-        seat_words: dict[str, dict[str, Any]] = {}  # the delivered record → `read_when`'s `extras`
-        seat_of: dict[str, str] = {}  # the delivered record → the seat's own id, which `read_when` is keyed by
-        to_fill: list[tuple[Session, str, str]] = []
-        if not routed:
-            picked_to: list[str] = []
-            for sid in named:
-                choice = self._seat_pick(records, sid, sender, kind, replied, pr)
-                if choice is None:
-                    picked_to.append(sid)
-                    continue
-                picked_to.append(choice.to)
-                if choice.to != sid:
-                    seated[sid] = choice.to
-                seat_of[choice.to] = sid
-                if choice.words:
-                    seat_words[choice.to] = choice.words
-                if choice.fill is not None:
-                    to_fill.append((choice.fill, records[sid].name, sid))
-            named = list(dict.fromkeys(picked_to))
-        # -- the gate, per addressee, all or nothing ------------------------------------------------
-        for sid in named:
+    def _asks_again(self, s: _Send) -> None:
+        if s.kind not in ("ask", "steer"):
+            raise RpcError(
+                f"--thread asks again on a question's own thread: a {s.kind} settles nothing (design §4.10 *Outcomes*)"
+            )
+        if s.named != [PERSON]:
+            raise RpcError("--thread follows up a question put to the person: name `person` as the addressee")
+        s.taken = self._question_to_take_up(s.me, str(s.thread))
+        if s.taken is not None:
+            return
+        owed = self._owing_question(s.sender, str(s.thread), "thread")
+        # a question about an entry the person handed the caller goes on its thread and settles
+        # nothing: the entry is the person's, not a question of the caller's, and it still owes
+        # its outcome (§4.10 *An entry handed to a seat*, TD-218 slice 3)
+        if owed.handed_entry:
+            s.onto = owed
+        else:
+            s.settle = owed
+
+    def _follow(self, s: _Send, ids: list[str]) -> list[str]:
+        """Forwarding: a closed record a live one superseded hands its mail on."""
+        resolved: list[str] = []
+        for asked in ids:
+            sid, seen = asked, {asked}
+            while (r := s.records.get(sid)) is not None and r.state == "closed" and r.superseded_by:
+                sid = self._successor(sid, r) or sid
+                if sid in seen:
+                    break
+                seen.add(sid)
+            if sid != asked:
+                s.forwarded[asked] = sid  # the id the sender wrote → the record continuing it, however many hops
+            if sid not in resolved:
+                resolved.append(sid)
+        return resolved
+
+    def _resolve_addressees(self, s: _Send) -> None:
+        """Forwarding, then a scaled seat as one seat (§4.9 *Mail to a scaled seat*, TD-1547): the send picks its
+        record, and from here to the landing no `await` falls, so the choice and the delivery are one step."""
+        s.named = self._follow(s, s.named)
+        if s.routed:
+            return
+        picked_to: list[str] = []
+        for sid in s.named:
+            choice = self._seat_pick(s.records, sid, s.sender, s.kind, s.replied, s.pr)
+            if choice is None:
+                picked_to.append(sid)
+                continue
+            picked_to.append(choice.to)
+            if choice.to != sid:
+                s.seated[sid] = choice.to
+            s.seat_of[choice.to] = sid
+            if choice.words:
+                s.seat_words[choice.to] = choice.words
+            if choice.fill is not None:
+                s.to_fill.append((choice.fill, s.records[sid].name, sid))
+        s.named = list(dict.fromkeys(picked_to))
+
+    def _check_gate(self, s: _Send) -> None:
+        """The gate, per addressee, all or nothing."""
+        records, me = s.records, s.me
+        for sid in s.named:
             if sid not in records and sid != PERSON:
                 raise RpcError(f"no session {sid}")
             if sid != PERSON and not adapters.has_agent(records[sid].adapter):
@@ -2307,291 +2671,366 @@ class MailMixin:
                 raise RpcError(f"nothing reads {records[sid].name or sid}'s inbox — it runs no agent (design §4.3)")
             reason = mail.message_gate(
                 records,
-                sender,
+                s.sender,
                 sid,
                 controllers=self._ctl,
-                kind=kind,
-                carries=pr is not None or bool(cites),
-                replied=replied,
+                kind=s.kind,
+                carries=s.pr is not None or bool(s.cites),
+                replied=s.replied,
                 successor=self._successor,
                 agentless=me is not None and not adapters.has_agent(me.adapter),
-                direct=direct is not None,
+                direct=s.direct is not None,
             )
             if reason is not None:
                 raise RpcError(reason)
-        cited: list[str] = []
-        if cites:
-            # an `ask` to two or more controllers names the `sends` it cannot reconcile (§4.10 *Two
-            # controllers disagree*, TD-462): accepted there and refused anywhere else
-            if kind != "ask" or len(named) < 2:
-                raise RpcError(CITES_ON_AN_ASK)
-            cited = [str(c) for c in cites]
-            known = {e.id for e in me.sends} if me is not None else set()
-            if any(c not in known for c in cited):
-                raise RpcError(
-                    "an ask cites the `sends` it cannot reconcile by id — the ids `ao status` prints for this "
-                    "session (design §4.10)"
-                )
-        # -- copies: a controller's mail `about` its member reaches the member's other controllers --
-        about_rec = records.get(self._addr(about)) if about and not reply_to and me is not None else None
+
+    def _check_cites(self, s: _Send) -> None:
+        """An `ask` to two or more controllers names the `sends` it cannot reconcile (§4.10 *Two controllers
+        disagree*, TD-462): accepted there and refused anywhere else."""
+        if not s.cites:
+            return
+        if s.kind != "ask" or len(s.named) < 2:
+            raise RpcError(CITES_ON_AN_ASK)
+        s.cited = [str(c) for c in s.cites]
+        known = {e.id for e in s.me.sends} if s.me is not None else set()
+        if any(c not in known for c in s.cited):
+            raise RpcError(
+                "an ask cites the `sends` it cannot reconcile by id — the ids `ao status` prints for this "
+                "session (design §4.10)"
+            )
+
+    def _copy_controllers(self, s: _Send) -> None:
+        """Copies: a controller's mail `about` its member reaches the member's other controllers."""
+        records, sender = s.records, s.sender
+        about_rec = records.get(self._addr(s.about)) if s.about and not s.reply_to and s.me is not None else None
         if about_rec is not None and sender in self._ctl(about_rec):
-            copies = [c for c in self._ctl(about_rec) if c not in (sender, *named)]
+            s.copies = [c for c in self._ctl(about_rec) if c not in (sender, *s.named)]
         # a copy follows a resume as an addressee does: a passer, or a thread's other controller,
         # resumed since the thread began gets its copy on the record that continues it
-        copies = [c for c in follow(copies) if c in records and c not in (sender, *named)]
-        # -- what this message counts as ------------------------------------------------------------
-        closes = replied is not None and kind == "reply" and replied.open
-        counts = sender != PERSON and not closes  # a person's message is never counted; a first reply is free
+        s.copies = [c for c in self._follow(s, s.copies) if c in records and c not in (sender, *s.named)]
+
+    def _check_exchange(self, s: _Send) -> None:
+        """What this message counts as, and the thread's and pair's exchange bounds."""
+        replied = s.replied
+        s.closes = replied is not None and s.kind == "reply" and replied.open
+        s.counts = s.sender != PERSON and not s.closes  # a person's message is never counted; a first reply is free
         # A reporting note and a follow-up both belong to the **question's own thread** (design
         # §4.10 *Outcomes*): the person reads the answer and what came of it in one place, and the
         # thread's exchange bound counts them where they belong (review of PR #267).
-        on_thread = settle or taken or onto
-        root = on_thread.root if on_thread is not None else (replied.root if replied is not None else "")
-        now = datetime.now(UTC)
-        if counts and (mail.THREAD_BOUND is not None or mail.PAIR_BOUND is not None):
-            self._check_bounds(sender, named, root, now)
-        # -- text a person reads is checked at its writer (§4.10, TD-1846): an `ask` or `steer` the sender named to
-        # the person, never one `_route_around` turned to the person (a seat's text, drawn folded); after the
-        # sender, addressee and bounds checks and before the owed outcomes, the depths and one open copy, so one
-        # reply lists every problem and a refused send counts nothing --
-        if mail.PERSON_TEXT_CHECK and PERSON in named and kind in ("ask", "steer") and not routed and sender != PERSON:
-            problems = mail.person_text_problems(text, kind=kind, answers=picks, default=line or None, look=bool(looks))
-            if refused := [p.line for p in problems if p.refuse]:
-                raise RpcError("\n".join(refused))
-            warnings_ahead.extend(p.line for p in problems if not p.refuse)
-        advice = None
-        if PERSON in named:
-            if kind in ("ask", "steer") and me is not None and mail.OUTCOMES_OWED_MAX is not None:
-                # The debt's own bound (design §4.10 *Outcomes*): it never holds the sender's slot
-                # in the person-inbox depths — a long night of answered questions must not cost a
-                # worker the ability to ask — but an asker that has stopped reporting is stopped.
-                owed = [x for x in me.owed() if x != (settle.id if settle is not None else None)]
-                if len(owed) >= mail.OUTCOMES_OWED_MAX:
-                    raise RpcError(
-                        f"you owe {len(owed)} outcomes to the person: report them first "
-                        f'(ao msg person --outcome done|blocked|dropped "<one line>" --for <id>): '
-                        f"{', '.join(owed[: mail.OUTCOMES_OWED_MAX])} (design §4.10 *Outcomes*)",
-                        owed=owed,
-                    )
-            self._check_person_depth(sender, question=kind in ASK_KINDS)
-            if kind == "ask":
-                # One line of advice from the home, not a gate — the per-sender depth is the gate
-                # (design §4.10 "Which to send is the brief's to teach"): counted before this send.
-                held = sum(1 for e in self.person_inbox if e.from_ == sender and e.kind == "ask" and e.open)
-                if held >= mail.OPEN_ASK_ADVICE:
-                    advice = f"you have {held} open asks to the person: is this one needed, or a steer?"
-        # -- answered from the record: the person is told (§4.9b *Everything answered for the person
-        # is told to the person*). A reply to the person needs no FYI — the person reads it. The FYI
-        # is a message to the person like any other, so a full person inbox refuses the reply rather
-        # than let an answer steer a team unseen.
-        fyi = bool(src) and replied is not None and PERSON not in named
-        if fyi:
-            self._check_person_depth(sender, question=False)
-        if mail.MAILBOX_DEPTH is not None:
-            for sid in named:
-                if sid != PERSON and records[sid].unread() >= mail.MAILBOX_DEPTH:
-                    raise RpcError(
-                        f"{sid}'s inbox holds {mail.MAILBOX_DEPTH} unread entries: the send is refused, not dropped "
-                        f"(design §4.10)"
-                    )
-        # -- `about` from the sender's one live claim, declared, else derived (§4.10, TD-748): what a
-        # Queue card reads to draw the message on its row; none, or several, and it stays empty. A
-        # reply keeps its thread's, so one thread is never about two entries --
+        s.on_thread = s.settle or s.taken or s.onto
+        s.root = s.on_thread.root if s.on_thread is not None else (replied.root if replied is not None else "")
+        s.now = datetime.now(UTC)
+        if s.counts and (mail.THREAD_BOUND is not None or mail.PAIR_BOUND is not None):
+            self._check_bounds(s.sender, s.named, s.root, s.now)
+
+    def _check_person_room(self, s: _Send) -> None:
+        """The outcomes the sender owes and the person inbox's depths, for a send that names the person."""
+        if PERSON not in s.named:
+            return
+        me, kind, sender = s.me, s.kind, s.sender
+        if kind in ("ask", "steer") and me is not None and mail.OUTCOMES_OWED_MAX is not None:
+            # The debt's own bound (design §4.10 *Outcomes*): it never holds the sender's slot
+            # in the person-inbox depths — a long night of answered questions must not cost a
+            # worker the ability to ask — but an asker that has stopped reporting is stopped.
+            owed = [x for x in me.owed() if x != (s.settle.id if s.settle is not None else None)]
+            if len(owed) >= mail.OUTCOMES_OWED_MAX:
+                raise RpcError(
+                    f"you owe {len(owed)} outcomes to the person: report them first "
+                    f'(ao msg person --outcome done|blocked|dropped "<one line>" --for <id>): '
+                    f"{', '.join(owed[: mail.OUTCOMES_OWED_MAX])} (design §4.10 *Outcomes*)",
+                    owed=owed,
+                )
+        self._check_person_depth(sender, question=kind in ASK_KINDS)
+        if kind == "ask":
+            # One line of advice from the home, not a gate — the per-sender depth is the gate
+            # (design §4.10 "Which to send is the brief's to teach"): counted before this send.
+            held = sum(1 for e in self.person_inbox if e.from_ == sender and e.kind == "ask" and e.open)
+            if held >= mail.OPEN_ASK_ADVICE:
+                s.advice = f"you have {held} open asks to the person: is this one needed, or a steer?"
+
+    def _check_inbox_room(self, s: _Send) -> None:
+        """Answered from the record: the person is told (§4.9b *Everything answered for the person is told to the
+        person*). A reply to the person needs no FYI — the person reads it. The FYI is a message to the person like
+        any other, so a full person inbox refuses the reply rather than let an answer steer a team unseen. Then each
+        addressee's mailbox depth."""
+        s.fyi = bool(s.src) and s.replied is not None and PERSON not in s.named
+        if s.fyi:
+            self._check_person_depth(s.sender, question=False)
+        if mail.MAILBOX_DEPTH is None:
+            return
+        for sid in s.named:
+            if sid != PERSON and s.records[sid].unread() >= mail.MAILBOX_DEPTH:
+                raise RpcError(
+                    f"{sid}'s inbox holds {mail.MAILBOX_DEPTH} unread entries: the send is refused, not dropped "
+                    f"(design §4.10)"
+                )
+
+    def _default_about(self, s: _Send) -> None:
+        """`about` from the sender's one live claim, declared, else derived (§4.10, TD-748): what a Queue card reads
+        to draw the message on its row; none, or several, and it stays empty. A reply keeps its thread's, so one
+        thread is never about two entries."""
         # an id typed as an id, `<repo>#` or not (§4.4 *An entry's id carries its repo's short name*)
-        if about and entryid.REF_RE.fullmatch(about.strip()):
-            about = self._typed_ref(about.strip(), self._claim_repo(me) if me else None)
-        if not about and replied is not None:
-            about = replied.about
-        if not about and me is not None:
-            about = _claim_about(me)
-        # -- land it ----------------------------------------------------------------------------------
+        if s.about and entryid.REF_RE.fullmatch(s.about.strip()):
+            s.about = self._typed_ref(s.about.strip(), self._claim_repo(s.me) if s.me else None)
+        if not s.about and s.replied is not None:
+            s.about = s.replied.about
+        if not s.about and s.me is not None:
+            s.about = _claim_about(s.me)
+
+    def _envelope(self, s: _Send) -> MailEntry:
+        """The entry as it will land. The last refusal is in it, one open copy of a question."""
         mid = "m-" + secrets.token_hex(6)
-        root = root or (director or {}).get("root") or mid  # a done note joins its wait's thread (§4.9b)
-        at = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        s.root = s.root or (s.director or {}).get("root") or mid  # a done note joins its wait's thread (§4.9b)
+        at = s.now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
         entry = MailEntry(
-            id=mid, from_=sender, to=list(named), at=at, kind=kind, text=text, about=about, reply_to=reply_to, root=root
+            id=mid,
+            from_=s.sender,
+            to=list(s.named),
+            at=at,
+            kind=s.kind,
+            text=s.text,
+            about=s.about,
+            reply_to=s.reply_to,
+            root=s.root,
         )
-        entry.cites = cited
-        entry.default = line or None
-        entry.source = src
-        entry.answers = list(picks)  # data the sender proposed, on the envelope (§4.10, TD-070)
-        entry.answer = picked
-        entry.pr = pr
-        entry.verdict = verdict
-        entry.shots = looks
+        entry.cites = s.cited
+        entry.default = s.line or None
+        entry.source = s.src
+        entry.answers = list(s.picks)  # data the sender proposed, on the envelope (§4.10, TD-070)
+        entry.answer = s.picked
+        entry.pr = s.pr
+        entry.verdict = s.verdict
+        entry.shots = s.looks
         # §4.10 *A look's shots are the pushed commit's* (TD-1303): taken as given, cleaned, no containment
         # checked — the home does not hold the sender's checkout; `ref` is read only with `at`
-        entry.shots_at = mail.shots_at(shots_at) if looks else None
-        entry.shots_ref = mail.shots_ref(shots_ref) if entry.shots_at else None
-        if director:
+        entry.shots_at = mail.shots_at(s.shots_at) if s.looks else None
+        entry.shots_ref = mail.shots_ref(s.shots_ref) if entry.shots_at else None
+        entry.team = (s.me.team or None) if s.me is not None else None  # the envelope carries its sender's team (§4.10)
+        entry.repo = s.stamped_repo  # and its sender's repo, beside it (§4.10, TD-1467)
+        entry.fp = s.fp  # the send's content, on every copy (§4.10, TD-2541)
+        self._stamp_origin(s, entry)
+        self._set_subject(s, entry)
+        self._set_bound_and_marks(s, entry)
+        return entry
+
+    def _stamp_origin(self, s: _Send, entry: MailEntry) -> None:
+        """What a director's send, a `direct` one and a question passed up carry from where they came."""
+        if s.director:
             # a director send to the person (§4.9b, TD-1934): its refs, its note's kind and a recommend's question
-            entry.abouts = list(director.get("abouts") or [])
-            entry.shows = director.get("shows")
-            entry.joins = director.get("joins")
-        if direct is not None:
-            entry.direct_for = direct.id  # printed in the mail's header (§4.9b *Acting by delegation*, TD-1938)
-        entry.team = (me.team or None) if me is not None else None  # the envelope carries its sender's team (§4.10)
-        entry.repo = stamped_repo  # and its sender's repo, beside it (§4.10, TD-1467)
-        entry.fp = fp  # the send's content, on every copy (§4.10, TD-2541)
-        if taken is not None and kind == "ask":
+            entry.abouts = list(s.director.get("abouts") or [])
+            entry.shows = s.director.get("shows")
+            entry.joins = s.director.get("joins")
+        if s.direct is not None:
+            entry.direct_for = s.direct.id  # printed in the mail's header (§4.9b *Acting by delegation*, TD-1938)
+        if s.taken is not None and s.kind == "ask":
             # a question passed up on its thread takes the `pr` of the ask it closes where it gives none, and that
             # ask's `repo` where its own stamp is empty: a merge settles it, and the person's reply is the PR's read
             # (§4.10 *A question the work settled closes itself*, §4.9b *The bound*, TD-1469)
-            if entry.pr is None and taken.pr is not None:
-                entry.pr = taken.pr
-            if not entry.repo and taken.repo:
-                entry.repo = taken.repo
-        # §4.10 *A subject on every entry* (TD-561): a thread has one subject, so an answer, an outcome
-        # and a follow-up carry their question's; mail the person reads is given one or warned, never
-        # refused; mail between sessions takes a given one and derives nothing (a session reads the text)
-        warnings: list[str] = list(warnings_ahead)
-        if PERSON in named and kind in ("ask", "steer") and not thread and sender != PERSON:
-            warnings.extend(
+            if entry.pr is None and s.taken.pr is not None:
+                entry.pr = s.taken.pr
+            if not entry.repo and s.taken.repo:
+                entry.repo = s.taken.repo
+
+    def _set_subject(self, s: _Send, entry: MailEntry) -> None:
+        """§4.10 *A subject on every entry* (TD-561): a thread has one subject, so an answer, an outcome and a
+        follow-up carry their question's; mail the person reads is given one or warned, never refused; mail between
+        sessions takes a given one and derives nothing (a session reads the text)."""
+        if PERSON in s.named and s.kind in ("ask", "steer") and not s.thread and s.sender != PERSON:
+            s.warnings.extend(
                 f"your blocked outcome on {b} is open: if this follows it, ask on its thread instead (--thread {b})"
-                for b in self._blocked_open(sender)
+                for b in self._blocked_open(s.sender)
             )
-        question = replied if replied is not None else on_thread
-        reads = PERSON in named or fyi
-        given = str(subject).strip() if subject is not None else ""
+        question = s.replied if s.replied is not None else s.on_thread
+        reads = PERSON in s.named or s.fyi
+        given = str(s.subject).strip() if s.subject is not None else ""
         if question is not None and question.subject:
             entry.subject = question.subject
         elif given:
             # a question sent with none (between sessions, or before subjects): the given one stands
             entry.subject = mail.clip_subject(given)
             if len(" ".join(given.split())) > mail.SUBJECT_CHARS:
-                warnings.append(f'--subject past {mail.SUBJECT_CHARS} characters: clipped to "{entry.subject}"')
+                s.warnings.append(f'--subject past {mail.SUBJECT_CHARS} characters: clipped to "{entry.subject}"')
         elif question is not None and reads:
             entry.subject = mail.subject_of(question.text)  # still the thread's: its question's first sentence
         elif reads:
-            entry.subject = mail.subject_of(text)
-            warnings.append(f'no --subject: "{entry.subject}" stands as one')
-        if kind in ASK_KINDS and not (kind == "ask" and PERSON in named):
+            entry.subject = mail.subject_of(s.text)
+            s.warnings.append(f'no --subject: "{entry.subject}" stands as one')
+
+    def _set_bound_and_marks(self, s: _Send, entry: MailEntry) -> None:
+        """An `ask`'s or `steer`'s bound, one open copy of a question, and what else the send marks on it."""
+        if s.kind in ASK_KINDS and not (s.kind == "ask" and PERSON in s.named):
             # `bound` is None exactly when the addressee is the person and the kind is `ask`: that
             # one never expires, and the person inbox's depths are what bound it instead (§4.10).
-            span = timedelta(seconds=float(bound)) if bound is not None else mail.ASK_BOUND
-            entry.bound = (now + span).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-        if PERSON in named and kind in ASK_KINDS and sender != PERSON:
+            span = timedelta(seconds=float(s.bound)) if s.bound is not None else mail.ASK_BOUND
+            entry.bound = (s.now + span).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        if PERSON in s.named and s.kind in ASK_KINDS and s.sender != PERSON:
             # §4.10 *One open copy of a question* (TD-1379): read here, once `about` has its default and
             # `subject` is derived, and before anything lands — no `await` falls between this and the landing
-            self._check_one_open_copy(records, sender, entry)
-        if taken is not None:
+            self._check_one_open_copy(s.records, s.sender, entry)
+        if s.taken is not None:
             # §4.9b *Why it did not answer* (TD-1430): the addressee's record as it stands, on every copy
-            entry.unanswered = self._unanswered(records, taken, now)
-        if routed:  # §4.9b *A seat that cannot answer is routed around* (TD-1443): the seat it was moved from
-            entry.routed = dict(routed)
-        if handed:
+            entry.unanswered = self._unanswered(s.records, s.taken, s.now)
+        if s.routed:  # §4.9b *A seat that cannot answer is routed around* (TD-1443): the seat it was moved from
+            entry.routed = dict(s.routed)
+        if s.handed:
             entry.handed = True
-        if carried is not None:
-            entry.entry = carried
-        if lifts:
-            entry.lift = lifts
-        entry.remember = bool(remember)  # the person's tick, on every copy (§4.9b *Remember this*, TD-663)
-        entry.remembered = remembered  # and what it answers, so the pass reads it alone (review of #5163)
-        if _dry:
-            return {}  # every check held; nothing lands (`_lifting_reply`'s first run)
-        if lift_first is not None:
+        if s.carried is not None:
+            entry.entry = s.carried
+        if s.lifts:
+            entry.lift = s.lifts
+        entry.remember = bool(s.remember)  # the person's tick, on every copy (§4.9b *Remember this*, TD-663)
+        entry.remembered = s.remembered  # and what it answers, so the pass reads it alone (review of #5163)
+
+    def _word_the_lift(self, s: _Send, entry: MailEntry) -> None:
+        """What a lift's press says on the reply it made."""
+        if s.lift_first is not None:
             # the text chosen after the lift (TD-1879): a plain reply, no `lifted`, no closing line
-            tid = str(lift_first.get("id") or "")
+            tid = str(s.lift_first.get("id") or "")
             entry.text = (
                 f"I lifted the hold on {tid} myself"
-                if lift_first.get("landed")
+                if s.lift_first.get("landed")
                 else f"{tid} was no longer held when I pressed Lift the hold"
             )
-        if _lifting is not None:
-            entry.lifted = _lifting.get("lifted")
-            entry.lifted_before = _lifting.get("lifted_before")
+        if s.lifting is not None:
+            entry.lifted = s.lifting.get("lifted")
+            entry.lifted_before = s.lifting.get("lifted_before")
             entry.text = f"{entry.text}\n\n{lift_closing(entry.lifted, entry.lifted_before)}"
-        landed: list[str] = []
-        failed: list[str] = []
-        for sid in copies:
-            if mail.MAILBOX_DEPTH is not None and records[sid].unread() >= mail.MAILBOX_DEPTH:
-                failed.append(sid)  # a copy never sinks a send: dropped and recorded (design §4.10)
-            else:
-                landed.append(sid)
-        entry.copies, entry.copies_failed = landed, failed
-        # The order of the writes is the design's (§4.10 *What survives a restart and a dropped link*, TD-2541): the
-        # addressees' and the copies' records, then the person inbox, then every mark and close the send makes, and
-        # the sender's outbox copy last — so a kill anywhere before it lands the retry again rather than folding it
-        # over mail that never landed, and a question at the person is refused on retry by its open copy.
-        touched: list[Session] = []
-        to_person = False
-        for sid in (*named, *landed):
-            if sid == PERSON:
-                to_person = True
-                if me is not None and kind in ("ask", "steer"):
-                    # counted as it lands, since a read entry of mail is kept twelve hours (§4.9c *What a run
-                    # records, for comparing flows*, TD-2158): a stage row's `run.asks`
-                    me.person_asks += 1
-                continue
-            r = records[sid]
-            r.inbox.append(self._copy(entry))
-            touched.append(r)
-        for extra, seat_name, seat_id in to_fill:
+
+    def _land(self, s: _Send, entry: MailEntry) -> None:
+        """Land it. The order of the writes is the design's (§4.10 *What survives a restart and a dropped link*,
+        TD-2541): the addressees' and the copies' records, then the person inbox, then every mark and close the send
+        makes, and the sender's outbox copy last — so a kill anywhere before it lands the retry again rather than
+        folding it over mail that never landed, and a question at the person is refused on retry by its open copy."""
+        self._set_copies(s, entry)
+        touched, to_person = self._deliver(s, entry)
+        for extra, seat_name, seat_id in s.to_fill:
             # marked before the first `await`, so a racing send takes it as filled and fills no second (TD-1547)
             self._send_filling[extra.id] = asyncio.create_task(self._send_fill(extra, seat_name, seat_id))
-        if counts:
-            for r in (*touched, *([me] if me is not None else [])):
-                r.threads.setdefault(root, Tally()).count += 1
-            if replied is None and me is not None:  # replying to nothing: counted under the pair too
-                for sid in named:
-                    if sid == PERSON:
-                        continue  # the person inbox keeps no tally: its depths bound it instead
-                    for t in (self._pair(me, sid, now), self._pair(records[sid], sender, now)):
-                        t.at.append(at)
-                        t.count = len(t.at)  # the window's count, kept as a field so pruning cannot reset it
-        if overrule and sender == PERSON:
+        if s.counts:
+            self._count_send(s, entry, touched)
+        if s.overrule and s.sender == PERSON:
             # An Overrule is work the person handed the asker (§4.9b, §4.8a *An alarm's answers*):
             # it owes an outcome — on the asker's copy only, never the answerer's.
-            for e in records[named[0]].inbox if named[0] in records else []:
-                if e.id == mid:
-                    e.handed = True
+            self._hand_to_asker(s, entry)
         for r in touched:
             self._save(r, sync=True)
         if to_person:
             self.person_inbox.append(self._copy(entry))
             self.person_store.save(self.person_inbox)
-        fyi_id = None
-        if fyi and replied is not None:
-            fyi_id = "m-" + secrets.token_hex(6)
-            note = MailEntry(
-                id=fyi_id,
-                from_=sender,
-                to=[PERSON],
-                at=at,
-                kind="note",
-                text=text,
-                about=replied.about,
-                root=root,
-            )
-            note.team, note.repo = entry.team, entry.repo
-            note.subject = entry.subject  # the question's (§4.10)
-            note.answered = {"question": replied.text, "asker": replied.from_, "answerer": sender, "source": src}
-            if me is not None and (me.seat or {}).get("trigger") == "prompt" and not me.builtin:
-                # the director answers at the level in force for the question's repo (§4.9b *A level the person
-                # sets*, TD-662): the repo's override, else the org's, drawn on the row (*at extrapolate*)
-                note.answered["level"] = settings_mod.level(settings_mod.load(), replied.repo or entry.repo)
-            self.person_inbox.append(note)
-            self.person_store.save(self.person_inbox)
-        if closes and replied is not None:
+        self._file_fyi(s, entry)
+        self._close_answered(s, entry)
+        self._write_outcomes(s, entry)
+        if s.sender == PERSON:
+            self._after_the_person(s, entry)
+        if s.me is not None:
+            # the sender's outbox copy, the send's last write (§4.10, TD-2541)
+            s.me.outbox.append(self._copy(entry))
+            self._save(s.me, sync=True)
+
+    def _set_copies(self, s: _Send, entry: MailEntry) -> None:
+        landed: list[str] = []
+        failed: list[str] = []
+        for sid in s.copies:
+            if mail.MAILBOX_DEPTH is not None and s.records[sid].unread() >= mail.MAILBOX_DEPTH:
+                failed.append(sid)  # a copy never sinks a send: dropped and recorded (design §4.10)
+            else:
+                landed.append(sid)
+        entry.copies, entry.copies_failed = landed, failed
+
+    def _deliver(self, s: _Send, entry: MailEntry) -> tuple[list[Session], bool]:
+        """A copy in each addressee's and each landed copy's inbox; the records touched, and whether the person is
+        one of them."""
+        touched: list[Session] = []
+        to_person = False
+        for sid in (*s.named, *entry.copies):
+            if sid == PERSON:
+                to_person = True
+                if s.me is not None and s.kind in ("ask", "steer"):
+                    # counted as it lands, since a read entry of mail is kept twelve hours (§4.9c *What a run
+                    # records, for comparing flows*, TD-2158): a stage row's `run.asks`
+                    s.me.person_asks += 1
+                continue
+            r = s.records[sid]
+            r.inbox.append(self._copy(entry))
+            touched.append(r)
+        return touched, to_person
+
+    def _count_send(self, s: _Send, entry: MailEntry, touched: list[Session]) -> None:
+        me = s.me
+        for r in (*touched, *([me] if me is not None else [])):
+            r.threads.setdefault(s.root, Tally()).count += 1
+        if s.replied is not None or me is None:  # replying to nothing is counted under the pair too
+            return
+        for sid in s.named:
+            if sid == PERSON:
+                continue  # the person inbox keeps no tally: its depths bound it instead
+            for t in (self._pair(me, sid, s.now), self._pair(s.records[sid], s.sender, s.now)):
+                t.at.append(entry.at)
+                t.count = len(t.at)  # the window's count, kept as a field so pruning cannot reset it
+
+    def _hand_to_asker(self, s: _Send, entry: MailEntry) -> None:
+        for e in s.records[s.named[0]].inbox if s.named[0] in s.records else []:
+            if e.id == entry.id:
+                e.handed = True
+
+    def _file_fyi(self, s: _Send, entry: MailEntry) -> None:
+        """The *answered for you* FYI a reply with a source files to the person."""
+        replied, me = s.replied, s.me
+        if not s.fyi or replied is None:
+            return
+        s.fyi_id = "m-" + secrets.token_hex(6)
+        note = MailEntry(
+            id=s.fyi_id,
+            from_=s.sender,
+            to=[PERSON],
+            at=entry.at,
+            kind="note",
+            text=s.text,
+            about=replied.about,
+            root=s.root,
+        )
+        note.team, note.repo = entry.team, entry.repo
+        note.subject = entry.subject  # the question's (§4.10)
+        note.answered = {"question": replied.text, "asker": replied.from_, "answerer": s.sender, "source": s.src}
+        if me is not None and (me.seat or {}).get("trigger") == "prompt" and not me.builtin:
+            # the director answers at the level in force for the question's repo (§4.9b *A level the person
+            # sets*, TD-662): the repo's override, else the org's, drawn on the row (*at extrapolate*)
+            note.answered["level"] = settings_mod.level(settings_mod.load(), replied.repo or entry.repo)
+        self.person_inbox.append(note)
+        self.person_store.save(self.person_inbox)
+
+    def _close_answered(self, s: _Send, entry: MailEntry) -> None:
+        """What this send closes or uses up: the question replied to, a `direct`'s answer, a question taken up."""
+        replied = s.replied
+        if s.closes and replied is not None:
             # a pressed answer is kept on the question too, which is where the person's Inbox reads
             # what was answered (§4.5a *Waiting on them*); a typed reply leaves it None (TD-296 #14)
-            typed = text if sender == PERSON and picked is None else None
+            typed = s.text if s.sender == PERSON and s.picked is None else None
             self._mark(
-                replied.id, closed_by=mid, closed_at=at, closed_reason="replied", answer=picked, answer_words=typed
+                replied.id,
+                closed_by=entry.id,
+                closed_at=entry.at,
+                closed_reason="replied",
+                answer=s.picked,
+                answer_words=typed,
             )
-        if direct is not None:
-            self._mark(direct.id, used_by=mid)  # each answer approves one send (§4.9b *already used*, TD-1938)
-        if taken is not None:
+        if s.direct is not None:
+            self._mark(s.direct.id, used_by=entry.id)  # each answer approves one send (§4.9b *already used*, TD-1938)
+        if s.taken is not None:
             # the question goes to the person, so the session it was put to is no longer asked it:
             # its seat stops counting it, and a late answer from it closes nothing (§4.9b)
-            self._close_entry(taken.id, "asked_person", at)
+            self._close_entry(s.taken.id, "asked_person", entry.at)
+
+    def _write_outcomes(self, s: _Send, entry: MailEntry) -> None:
+        settle, onto = s.settle, s.onto
         if settle is not None:
             # Written on every copy, as a close is: the person's Inbox lists it under the question,
             # and the asker's own card stops saying it owes one. `by` is this entry — an ordinary
             # note of the person inbox, listed under its question and pruned as any FYI entry is.
             # A `blocked` one it replaces is kept as `was`, as is one a handed entry carried while it
             # owed again (§4.10 *A `blocked` outcome is not the last word*, TD-1694).
-            new = {"state": state or "asked_again", "text": _clean(text)[: mail.DEFAULT_CAP], "at": at, "by": mid}
+            text = _clean(s.text)[: mail.DEFAULT_CAP]
+            new = {"state": s.state or "asked_again", "text": text, "at": entry.at, "by": entry.id}
             was = settle.outcome if settle.outcome else settle.was
             if was:
                 new["was"] = {k: v for k, v in was.items() if k != "was"}  # one `was`, never a chain (§4.10)
@@ -2599,13 +3038,17 @@ class MailMixin:
                 self._mark(settle.id, outcome=new, was=None)
             else:
                 self._mark(settle.id, outcome=new)
-            if settle.handed_entry and state == "done":
-                self._keep_pictures(settle, text)
+            if settle.handed_entry and s.state == "done":
+                self._keep_pictures(settle, s.text)
         if onto is not None and onto.outcome:
             # a question on a handed entry's thread takes its `blocked` outcome up: the entry owes again,
             # the outcome kept as the entry's own `was` for its next outcome to take (TD-1694)
             self._mark(onto.id, outcome=None, was={k: v for k, v in onto.outcome.items() if k != "was"})
-        if sender == PERSON and kind == "reply" and replied is not None:
+
+    def _after_the_person(self, s: _Send, entry: MailEntry) -> None:
+        """What a person's own message changes beside landing."""
+        replied = s.replied
+        if s.kind == "reply" and replied is not None:
             # The person's Reply on a `blocked` outcome answers it (§4.10 *`blocked` is not a dead end*,
             # TD-1694): stamped `replied` on every copy when the reply names the question or the outcome's
             # reporting note, a first reply only; a handed entry's outcome is never stamped.
@@ -2621,31 +3064,59 @@ class MailMixin:
                 None,
             )
             if q is not None and not q.outcome.get("replied"):
-                self._mark(q.id, outcome={**q.outcome, "replied": {"at": at, "by": mid}})
-        if sender == PERSON and reply_to:
+                self._mark(q.id, outcome={**q.outcome, "replied": {"at": entry.at, "by": entry.id}})
+        if s.reply_to:
             # A person's message into a thread resets it (design §4.10): tally and `bound_hit`
             # cleared on every record holding it, so the sessions may reply to the ruling.
-            for r in records.values():
-                if root in r.threads:
-                    r.threads[root] = Tally()
+            for r in s.records.values():
+                if s.root in r.threads:
+                    r.threads[s.root] = Tally()
                     self._save(r, sync=True)
-        if sender == PERSON:
-            for sid in named:  # a person's message, reply or not, refills each addressee's budget
-                if sid != PERSON:
-                    self._refill(records[sid], sync=True)
-        if me is not None:
-            # the sender's outbox copy, the send's last write (§4.10, TD-2541)
-            me.outbox.append(self._copy(entry))
-            self._save(me, sync=True)
-        await self._push_changes()
+        for sid in s.named:  # a person's message, reply or not, refills each addressee's budget
+            if sid != PERSON:
+                self._refill(s.records[sid], sync=True)
+
+    def _sent_reply(self, s: _Send, entry: MailEntry) -> dict[str, Any]:
+        """What the send answers its caller, once the entry has landed."""
+        records, named, landed = s.records, s.named, entry.copies
         now = datetime.now(UTC)
         away = {sid for sid in (*named, *landed) if sid != PERSON and self._away(records[sid])}
-        # §4.10 *When it is read* (TD-168): one sentence per addressee, after delivery — the kind a
-        # reply reads as a note does, an ask's own bound, a session's sender told of a spent budget
+        return {
+            # exhaustion is visible to the sender (design §4.10): the mail landed, and it wakes nobody
+            "wake_budget_spent": [
+                sid for sid in (*named, *landed) if sid != PERSON and mail.wake_budget_spent(records[sid], now)
+            ],
+            # landed at the home while its host's link is down (§4.4a "When the recipient's host is
+            # unreachable"): nothing waits anywhere but the mailbox, and the sender is told
+            "unreachable": [sid for sid in (*named, *landed) if sid in away],
+            "read_when": self._when_read(s, entry, now, away),
+            "entry": entry.to_dict(),
+            "delivered": list(named),
+            "copies": landed,
+            "copies_failed": entry.copies_failed,
+            "forwarded": s.forwarded,
+            "seated": s.seated,  # §4.9 *Mail to a scaled seat* (TD-1547): the seat's own id → the record that took it
+            # the delivered record → the seat it stands for and the choice's `read_when` words, so a caller that writes
+            # its own sentence (a handed entry's, with no bound) reads §4.10's scaled-seat rows as the send does
+            "seat_choice": {to: {"seat": own, "extras": s.seat_words.get(to)} for to, own in s.seat_of.items()},
+            "closed": s.replied.id if s.closes and s.replied is not None else None,
+            "lifted": entry.lifted,  # the person's lifting answer (§4.10, TD-1833): `<repo>#TD-n`, else None
+            "lifted_before": entry.lifted_before,
+            "answered_for_you": s.fyi_id,  # the FYI filed to the person for a reply with a source (§4.9b)
+            "warnings": s.warnings,  # §4.10 *A subject on every entry*: said on a line, never refused
+            # advice, not a refusal: the id comes back either way (design §4.10)
+            "advice": s.advice,
+        }
+
+    def _when_read(self, s: _Send, entry: MailEntry, now: datetime, away: set[str]) -> dict[str, str]:
+        """§4.10 *When it is read* (TD-168): one sentence per addressee, after delivery — the kind a reply reads as
+        a note does, an ask's own bound, a session's sender told of a spent budget."""
+        records, seat_of, seat_words = s.records, s.seat_of, s.seat_words
+        replied = s.replied
         span = None
         with contextlib.suppress(TypeError, ValueError):
             span = _parse(entry.bound) - _parse(entry.at) if entry.bound else None
-        read_when = {
+        return {
             seat_of.get(sid, sid): mail.read_when(
                 # a seat's fill or wait reads as the seat's own record; mail an extra took, as that extra (TD-1547)
                 records[seat_of[sid]]
@@ -2653,7 +3124,7 @@ class MailMixin:
                 else records[sid],
                 entry.kind,
                 now,
-                person=sender == PERSON,
+                person=s.sender == PERSON,
                 bound=span,
                 unreachable=sid in away,
                 extras=seat_words.get(sid),
@@ -2663,39 +3134,13 @@ class MailMixin:
                 # TD-1051; review of #760: an outcome note or a seat's FYI on the thread refills nothing)
                 # — but not on a handed entry's thread once it has its outcome, which `asks_waiting` leaves
                 refills=entry.kind == "reply"
-                and bool(closes)
+                and bool(s.closes)
                 and replied is not None
                 and replied.from_ == sid
-                and not any(e.id == root and e.handed_entry and not e.owes for e in records[sid].inbox),
+                and not any(e.id == s.root and e.handed_entry and not e.owes for e in records[sid].inbox),
             )
-            for sid in named
+            for sid in s.named
             if sid != PERSON and sid in records
-        }
-        return {
-            # exhaustion is visible to the sender (design §4.10): the mail landed, and it wakes nobody
-            "wake_budget_spent": [
-                sid for sid in (*named, *landed) if sid != PERSON and mail.wake_budget_spent(records[sid], now)
-            ],
-            # landed at the home while its host's link is down (§4.4a "When the recipient's host is
-            # unreachable"): nothing waits anywhere but the mailbox, and the sender is told
-            "unreachable": [sid for sid in (*named, *landed) if sid in away],
-            "read_when": read_when,
-            "entry": entry.to_dict(),
-            "delivered": list(named),
-            "copies": landed,
-            "copies_failed": failed,
-            "forwarded": forwarded,
-            "seated": seated,  # §4.9 *Mail to a scaled seat* (TD-1547): the seat's own id → the record that took it
-            # the delivered record → the seat it stands for and the choice's `read_when` words, so a caller that writes
-            # its own sentence (a handed entry's, with no bound) reads §4.10's scaled-seat rows as the send does
-            "seat_choice": {to: {"seat": own, "extras": seat_words.get(to)} for to, own in seat_of.items()},
-            "closed": replied.id if closes and replied is not None else None,
-            "lifted": entry.lifted,  # the person's lifting answer (§4.10, TD-1833): `<repo>#TD-n`, else None
-            "lifted_before": entry.lifted_before,
-            "answered_for_you": fyi_id,  # the FYI filed to the person for a reply with a source (§4.9b)
-            "warnings": warnings,  # §4.10 *A subject on every entry*: said on a line, never refused
-            # advice, not a refusal: the id comes back either way (design §4.10)
-            "advice": advice,
         }
 
     def _seat_pick(
@@ -2975,66 +3420,72 @@ class MailMixin:
         t = r.threads.get(f"pair:{other}")
         return None if t is None else _roll(t, now)
 
-    def _check_bounds(self, sender: str, named: list[str], root: str, now: datetime) -> None:  # noqa: C901 — TD-3712
+    def _check_bounds(self, sender: str, named: list[str], root: str, now: datetime) -> None:
         """A send is refused when the sender's tally, or any named addressee's, is at the bound —
         never a copy recipient's — and `bound_hit` is written on every record holding the thread
         so the other side learns the exchange stopped (design §4.10 "A bounded exchange")."""
         records = self._graph()
-        me = records[sender]
         if root:
-            limit = mail.THREAD_BOUND
-            if limit is None:
-                return
-            at_bound = [
-                sid
-                for sid in (sender, *named)
-                if sid != PERSON and records[sid].threads.get(root, Tally()).count >= limit
-            ]
-            if at_bound:
-                for r in records.values():
-                    if root in r.threads:
-                        r.threads[root].bound_hit = True
-                        self._save(r)
-                raise RpcError(
-                    f"thread {root} is at its bound of {limit} entries ({', '.join(at_bound)}): the send is "
-                    f"refused — ask the person, naming the thread's root {root} (`ao msg person --kind ask`), and "
-                    f"write the ruling as a `reply` on the thread; two peers ask their own team's techlead seat "
-                    f"first, where it has one (design §4.10)"
-                )
+            self._check_thread_bound(records, sender, named, root)
             return
         limit = mail.PAIR_BOUND
         if limit is None:
             return
         for sid in named:
-            if sid == PERSON:
-                continue
-            # a scaled seat is one end (§4.9 *A scaled seat's bounds*, TD-1728): each side's tallies summed over
-            # the two ends' seat records; mail within one seat read on its two records' tallies alone, by id
-            if sid != sender and sender in mail.seat_records(records, sid):
-                mine_side, their_side = [(me, sid)], [(records[sid], sender)]
-                x, y = sender, sid
-            else:
-                ends_a, ends_b = mail.seat_records(records, sender), mail.seat_records(records, sid)
-                mine_side = [(records[a], b) for a in ends_a for b in ends_b]
-                their_side = [(records[b], a) for b in ends_b for a in ends_a]
-                x, y = [mail.seat_name(records[k]) if records[k].seat is not None else k for k in (sender, sid)]
-            mine = [(r, t) for r, o in mine_side if (t := self._pair_peek(r, o, now)) is not None]
-            theirs = [(r, t) for r, o in their_side if (t := self._pair_peek(r, o, now)) is not None]
-            if sum(t.count for _, t in mine) >= limit or sum(t.count for _, t in theirs) >= limit:
-                marked: dict[str, Session] = {}
-                for r, t in (*mine, *theirs):
-                    if t.count > 0:
-                        t.bound_hit = True
-                        marked[r.id + "@" + r.host] = r
-                for r in marked.values():
-                    self._save(r)
-                raise RpcError(
-                    f"{x} and {y} have exchanged {limit} messages replying to nothing inside "
-                    f"{mail.PAIR_WINDOW}: the send is refused — ask the person, naming both ends "
-                    f"(`ao msg person --kind ask`), and write the ruling as a `reply` on the answer, to the other end "
-                    f"(`ao msg <the other end> --kind reply --reply-to <the answer>`); "
-                    f"two peers ask their own team's techlead seat first, where it has one (design §4.10)"
-                )
+            if sid != PERSON:
+                self._check_pair_bound(records, sender, sid, limit, now)
+
+    def _check_thread_bound(self, records: dict[str, Session], sender: str, named: list[str], root: str) -> None:
+        """The exchange bound per thread."""
+        limit = mail.THREAD_BOUND
+        if limit is None:
+            return
+        at_bound = [
+            sid for sid in (sender, *named) if sid != PERSON and records[sid].threads.get(root, Tally()).count >= limit
+        ]
+        if not at_bound:
+            return
+        for r in records.values():
+            if root in r.threads:
+                r.threads[root].bound_hit = True
+                self._save(r)
+        raise RpcError(
+            f"thread {root} is at its bound of {limit} entries ({', '.join(at_bound)}): the send is "
+            f"refused — ask the person, naming the thread's root {root} (`ao msg person --kind ask`), and "
+            f"write the ruling as a `reply` on the thread; two peers ask their own team's techlead seat "
+            f"first, where it has one (design §4.10)"
+        )
+
+    def _check_pair_bound(self, records: dict[str, Session], sender: str, sid: str, limit: int, now: datetime) -> None:
+        """The exchange bound per pair, of messages replying to nothing."""
+        # a scaled seat is one end (§4.9 *A scaled seat's bounds*, TD-1728): each side's tallies summed over
+        # the two ends' seat records; mail within one seat read on its two records' tallies alone, by id
+        if sid != sender and sender in mail.seat_records(records, sid):
+            mine_side, their_side = [(records[sender], sid)], [(records[sid], sender)]
+            x, y = sender, sid
+        else:
+            ends_a, ends_b = mail.seat_records(records, sender), mail.seat_records(records, sid)
+            mine_side = [(records[a], b) for a in ends_a for b in ends_b]
+            their_side = [(records[b], a) for b in ends_b for a in ends_a]
+            x, y = [mail.seat_name(records[k]) if records[k].seat is not None else k for k in (sender, sid)]
+        mine = [(r, t) for r, o in mine_side if (t := self._pair_peek(r, o, now)) is not None]
+        theirs = [(r, t) for r, o in their_side if (t := self._pair_peek(r, o, now)) is not None]
+        if sum(t.count for _, t in mine) < limit and sum(t.count for _, t in theirs) < limit:
+            return
+        marked: dict[str, Session] = {}
+        for r, t in (*mine, *theirs):
+            if t.count > 0:
+                t.bound_hit = True
+                marked[r.id + "@" + r.host] = r
+        for r in marked.values():
+            self._save(r)
+        raise RpcError(
+            f"{x} and {y} have exchanged {limit} messages replying to nothing inside "
+            f"{mail.PAIR_WINDOW}: the send is refused — ask the person, naming both ends "
+            f"(`ao msg person --kind ask`), and write the ruling as a `reply` on the answer, to the other end "
+            f"(`ao msg <the other end> --kind reply --reply-to <the answer>`); "
+            f"two peers ask their own team's techlead seat first, where it has one (design §4.10)"
+        )
 
     def _person_holds(self, msg_id: str) -> list[MailEntry]:
         """Where a person's `--reply-to` looks: the person inbox first (a session's message to the
@@ -3114,7 +3565,7 @@ class MailMixin:
                 "(design §4.10)"
             )
 
-    def _mark(self, msg_id: str, *, person: bool = True, **fields: Any) -> None:  # noqa: C901 — TD-3712
+    def _mark(self, msg_id: str, *, person: bool = True, **fields: Any) -> None:
         """Write the same fact on every copy of one message, so both cards show it: the home is
         the one writer (design §4.4a). `pending=<id>` appends to the list; anything else is set.
         `person=False` marks the copies in session records alone, leaving the person inbox unwritten and
@@ -3124,21 +3575,11 @@ class MailMixin:
             if not copies:
                 continue
             for e in copies:
-                for k, v in fields.items():
-                    if k == "pending":
-                        if v not in e.pending:
-                            e.pending.append(v)
-                    else:
-                        setattr(e, k, v)
+                _set_on(e, fields)
             self._save(r, sync=True)
         mine = [e for e in self.person_inbox if e.id == msg_id] if person else []
         for e in mine:
-            for k, v in fields.items():
-                if k == "pending":
-                    if v not in e.pending:
-                        e.pending.append(v)
-                else:
-                    setattr(e, k, v)
+            _set_on(e, fields)
         if mine:
             self.person_store.save(self.person_inbox)
         if fields.get("outcome"):
@@ -3318,7 +3759,7 @@ class MailMixin:
                 self.person_inbox[:] = [e for e in self.person_inbox if id(e) not in gone]
         self.person_store.save(self.person_inbox)
 
-    async def rpc_pass_up(  # noqa: C901 — TD-3712
+    async def rpc_pass_up(
         self,
         id: str,
         recommend: str,
@@ -3350,48 +3791,14 @@ class MailMixin:
         if me is None:
             raise RpcError(f"{caller} cannot pass anything up: this host agent has no record of it (design §4.10)")
         passer_repo = await self._record_repo(me)  # read before the checks, as a send's is (§4.10, TD-3998)
-        held = [e for e in me.inbox if e.id == id]
-        if not held:
-            raise RpcError(f"{me.id} holds no entry {id}: pass up a question addressed to you (design §4.9b)")
-        e = held[0]
-        if e.kind not in ("ask", "steer"):
-            raise RpcError(f"{id} is a {e.kind}: only an ask or a steer is passed up (design §4.9b)")
-        if me.id not in e.to:
-            raise RpcError(f"{id} was copied to you, not addressed to you: its addressee passes it up (design §4.9b)")
+        e = self._passable(me, id, self._addr(str(caller)))
         mine = self._addr(str(caller))
-        if me.id in e.passers() or mine in e.passers():
-            raise RpcError(f"{id} was passed up at {e.passed_up}: each seat passes a question up once (design §4.9b)")
-        if e.passed_up and e.passed_to != mine:
-            raise RpcError(
-                f"{id} was passed up at {e.passed_up}: {e.passed_to} holds it now, wait for their answer (design §4.9b)"
-            )
-        if not e.open:
-            raise RpcError(f"{id} is already closed ({e.closed_reason}): there is nothing to pass up (design §4.9b)")
-        if e.from_ == PERSON:
-            raise RpcError(f"{id} is the person's own question: answer it (design §4.9b)")
         if landed := self._landed_pass(id, {me.id, mine}):  # a retry after a kill between the two saves (§4.10)
             where, one = landed
             self._mark_pass(id, one)
             await self._push_changes()
             return {"id": where, "msg": id, "passed_up": one["at"], "recommend": dict(one["recommend"]), "repeat": True}
-        line = _clean(str(recommend or "").split("\n", 1)[0]).strip()[: mail.DEFAULT_CAP]
-        if not line:
-            raise RpcError('a question goes up with your recommendation: --recommend "<one line>" (design §4.9b)')
-        if answers is not None and not isinstance(answers, (str, list)):
-            raise RpcError("answers must be a list of lines (design §4.10)")
-        offered = [answers] if isinstance(answers, str) else list(answers or [])
-        if any(not isinstance(a, str) for a in offered) or len(offered) > mail.ANSWERS_MAX * 2:
-            raise RpcError("answers must be a list of at most four lines (design §4.10)")
-        picks: list[str] = []
-        for raw in [line, *offered]:  # the recommendation is the first suggested answer (§4.9b)
-            one = _clean_answer(raw)
-            if one and one not in picks:
-                picks.append(one)
-        if len(picks) > mail.ANSWERS_MAX:
-            raise RpcError(
-                f"a question carries at most four answers, the recommendation among them: {len(picks)} given "
-                "(design §4.10)"
-            )
+        line, picks = _pass_picks(recommend, answers)
         asked = _clean_question(question)
         if director := self._director_to_pass_to(mine, self._addr(e.from_)):
             if asked:
@@ -3399,14 +3806,7 @@ class MailMixin:
             return await self._pass_to_director(e, me.id, director, line, picks, passer_repo)
         if not asked:
             raise RpcError(PASS_UP_QUESTION)
-        if len(asked.encode()) > mail.TEXT_CAP:
-            raise RpcError(f"--question is over {mail.TEXT_CAP} bytes: say it shorter, never cut (design §4.9b)")
-        warnings: list[str] = []
-        if mail.PERSON_TEXT_CHECK:  # rules 1, 2 and 4 of §4.10 *Text a person reads is checked at its writer*
-            problems = mail.person_text_problems(asked, kind="ask", answers=picks)
-            if refused := [p.line for p in problems if p.refuse]:
-                raise RpcError("\n".join(refused))
-            warnings = [p.line for p in problems if not p.refuse]
+        warnings = _check_passed_question(asked, picks)
         self._check_person_depth(e.from_, question=True)  # it is the asker's question in the person inbox
         at = now_iso()
         rec = {"by": me.id, "text": line, "question": asked}
@@ -3424,6 +3824,28 @@ class MailMixin:
         if warnings:
             got["warnings"] = warnings
         return got
+
+    def _passable(self, me: Session, id: str, mine: str) -> MailEntry:
+        """The entry `id` in the passer's inbox, checked to be one it may pass up; `mine` is the caller's address."""
+        held = [e for e in me.inbox if e.id == id]
+        if not held:
+            raise RpcError(f"{me.id} holds no entry {id}: pass up a question addressed to you (design §4.9b)")
+        e = held[0]
+        if e.kind not in ("ask", "steer"):
+            raise RpcError(f"{id} is a {e.kind}: only an ask or a steer is passed up (design §4.9b)")
+        if me.id not in e.to:
+            raise RpcError(f"{id} was copied to you, not addressed to you: its addressee passes it up (design §4.9b)")
+        if me.id in e.passers() or mine in e.passers():
+            raise RpcError(f"{id} was passed up at {e.passed_up}: each seat passes a question up once (design §4.9b)")
+        if e.passed_up and e.passed_to != mine:
+            raise RpcError(
+                f"{id} was passed up at {e.passed_up}: {e.passed_to} holds it now, wait for their answer (design §4.9b)"
+            )
+        if not e.open:
+            raise RpcError(f"{id} is already closed ({e.closed_reason}): there is nothing to pass up (design §4.9b)")
+        if e.from_ == PERSON:
+            raise RpcError(f"{id} is the person's own question: answer it (design §4.9b)")
+        return e
 
     def _director_to_pass_to(self, passer: str, asker: str) -> str | None:
         """The org's director seat a pass goes to (design §4.9b *The director answers what is passed up to it*,
@@ -3551,7 +3973,7 @@ class MailMixin:
             await self._push_changes()
         return {"id": PERSON, "msg": id, "closed_reason": "withdrawn", "closed_at": e.closed_at}
 
-    async def rpc_inbox(  # noqa: C901 — TD-3712
+    async def rpc_inbox(
         self,
         id: str | None = None,
         unread: bool = False,
@@ -3595,97 +4017,7 @@ class MailMixin:
             return self._sent(id, caller)
         if mail.is_person(caller) or person_box:
             if not id or id == PERSON:
-                held = [e for e in self.person_inbox if not (unread and e.read_at) and (not only or e.id == only)]
-                # a handed entry still owed → its addressee, whose own open question on the thread
-                # the person's reply would close and so refill the seat
-                handed = {e.id: s.id for s in self.sessions.values() for e in s.inbox if e.handed_entry and e.owes}
-                # a seat's own question: the person's answer to it fills the seat too (§4.9b, TD-1051)
-                seats = {s.id for s in self.sessions.values() if s.seat}
-                inboxes: dict[str, dict[str, list[tuple[str, str]]] | None] = {}  # askers' replies, once a read
-                # a node's asker's board is the home's checkout of its repo, named at each read and never stored, so
-                # a checkout registered later is named at the next (§4.10, TD-2562): "" where the home holds none
-                boards: dict[str, str] = {}
-                # a build stage's look whose entry is a live check keeps the open line's road, so its standing is
-                # that road's (§4.10 *A live check's look keeps the road above*, TD-2562): read here, never stored
-                live: set[str] = set()
-                for e in held:
-                    if isinstance(e.orphaned, dict) and e.open and self._node_asker(e.orphaned):
-                        name, root = await self._orphan_board(e.orphaned, e.repo)
-                        boards[e.id] = name if root else ""
-                    if isinstance(e.orphaned, dict) and e.open and await self._orphan_live_check(e):
-                        live.add(e.id)
-                # the repo whose claims an orphaned question's answer reaches, as the press reads it (TD-4130): only
-                # where the stamp's path alone would name another
-                names = queue_mod.repo_roots(self._repos)
-                claims: dict[str, str] = {}
-                for e in held:
-                    if isinstance(e.orphaned, dict) and e.open:
-                        repo = boards.get(e.id) or mail.claim_repo(e.orphaned, names)
-                        if repo != mail.claim_repo(e.orphaned):
-                            claims[e.id] = repo
-                review = settings_mod.director(settings_mod.load())["review"]
-                box = {
-                    "id": PERSON,
-                    "entries": [
-                        {
-                            **mail.read_answers(e.to_dict()),  # labels and consequences (§4.10, TD-913)
-                            "from_role": mail.from_role(self._graph(), PERSON, e.from_, controllers=self._ctl),
-                            # the director's act record drawn as `director.review` says, read at this draw (§4.9b *How
-                            # the person sees the acts*, TD-1936)
-                            **({"review": review} if e.shows == "act" else {}),
-                            # a question a reply to which fills its seat — on a handed entry's thread
-                            # (TD-218) or a seat's own (TD-1051): the Reply composer's line is `refill`
-                            "on_handed": e.open
-                            and e.kind in ("ask", "steer")
-                            and (handed.get(e.root) == e.from_ or e.from_ in seats),
-                            # the person's newest reply on an answered question still owing (§4.5 screen 12 *A
-                            # press is never left stranded*, TD-1843): an exited asker's press line says it
-                            **(
-                                {"replied_at": self._person_replied_at(e, inboxes)}
-                                if e.kind in ("ask", "steer")
-                                and e.closed_reason in ("replied", "go_with_it")
-                                and not e.outcome
-                                else {}
-                            ),
-                            **(
-                                {
-                                    "orphaned": {
-                                        **(e.orphaned or {}),
-                                        **({"board": boards[e.id]} if e.id in boards else {}),
-                                        **({"live_check": True} if e.id in live else {}),
-                                        **({"claim_repo": claims[e.id]} if e.id in claims else {}),
-                                    }
-                                }
-                                if e.id in boards or e.id in live or e.id in claims
-                                else {}
-                            ),
-                        }
-                        for e in held
-                    ],
-                }
-                if only:
-                    return {**box, "handed": handed_list(self._graph(), only)}
-                return {
-                    **box,
-                    # work the person handed a session (§4.10 *An entry handed to a seat*, TD-218 slice 3):
-                    # its one copy is the holder's, so the person's read lists it beside the inbox —
-                    # while it owes its outcome, or came back `blocked` — for the row under *Waiting on
-                    # them*; Dismiss names its id, and its outcome is written on that copy
-                    "handed": handed_list(self._graph()),
-                    "threads": {},
-                    "sends": [],
-                    "unread": sum(1 for e in self.person_inbox if not e.read_at),
-                    "rev": self.person_store.rev,  # the revision the `inbox` push names (§4.4, TD-616)
-                    # design §4.10 *The Inbox is a queue* (TD-079): the endings of the state rows
-                    # the Inbox showed, newest first, and the person's *not now* on a state row.
-                    # Neither is mail and both belong to the home, so the person's read carries
-                    # them here rather than making the page ask twice.
-                    "trail": [dict(e) for e in self.trail],
-                    "attention_snoozed": dict(self.attention_snoozed),
-                    # the FYI heading's *· n moved to the archive this week* (§4.10 *The person inbox sheds its
-                    # own*, §4.5a *Inbox: FYI, the archive line*, TD-2639): by age or the cap, in the last 7 days
-                    "archived_week": self.person_archive.week(datetime.now(UTC)),
-                }
+                return await self._read_person_inbox(unread, only)
             s = self._find(self._addr(id))  # another host's too: the mailbox is the home's (step 5)
             mark = False
         else:
@@ -3720,6 +4052,98 @@ class MailMixin:
             "sends": [e.to_dict() for e in s.sends[-3:]],
             # a held read's count is as it stands once the shown entries are acked (§4.10, TD-2595)
             "unread": s.unread() - (shown if mark and hold else 0),
+        }
+
+    async def _read_person_inbox(self, unread: bool, only: str | None) -> dict[str, Any]:
+        """The person's read of the org's person inbox, which sets nothing (`rpc_inbox`)."""
+        held = [e for e in self.person_inbox if not (unread and e.read_at) and (not only or e.id == only)]
+        # a handed entry still owed → its addressee, whose own open question on the thread
+        # the person's reply would close and so refill the seat
+        handed = {e.id: s.id for s in self.sessions.values() for e in s.inbox if e.handed_entry and e.owes}
+        # a seat's own question: the person's answer to it fills the seat too (§4.9b, TD-1051)
+        seats = {s.id for s in self.sessions.values() if s.seat}
+        inboxes: dict[str, dict[str, list[tuple[str, str]]] | None] = {}  # askers' replies, once a read
+        # a node's asker's board is the home's checkout of its repo, named at each read and never stored, so
+        # a checkout registered later is named at the next (§4.10, TD-2562): "" where the home holds none
+        boards: dict[str, str] = {}
+        # a build stage's look whose entry is a live check keeps the open line's road, so its standing is
+        # that road's (§4.10 *A live check's look keeps the road above*, TD-2562): read here, never stored
+        live: set[str] = set()
+        for e in held:
+            if isinstance(e.orphaned, dict) and e.open and self._node_asker(e.orphaned):
+                name, root = await self._orphan_board(e.orphaned, e.repo)
+                boards[e.id] = name if root else ""
+            if isinstance(e.orphaned, dict) and e.open and await self._orphan_live_check(e):
+                live.add(e.id)
+        # the repo whose claims an orphaned question's answer reaches, as the press reads it (TD-4130): only
+        # where the stamp's path alone would name another
+        names = queue_mod.repo_roots(self._repos)
+        claims: dict[str, str] = {}
+        for e in held:
+            if isinstance(e.orphaned, dict) and e.open:
+                repo = boards.get(e.id) or mail.claim_repo(e.orphaned, names)
+                if repo != mail.claim_repo(e.orphaned):
+                    claims[e.id] = repo
+        review = settings_mod.director(settings_mod.load())["review"]
+        box = {
+            "id": PERSON,
+            "entries": [
+                {
+                    **mail.read_answers(e.to_dict()),  # labels and consequences (§4.10, TD-913)
+                    "from_role": mail.from_role(self._graph(), PERSON, e.from_, controllers=self._ctl),
+                    # the director's act record drawn as `director.review` says, read at this draw (§4.9b *How
+                    # the person sees the acts*, TD-1936)
+                    **({"review": review} if e.shows == "act" else {}),
+                    # a question a reply to which fills its seat — on a handed entry's thread
+                    # (TD-218) or a seat's own (TD-1051): the Reply composer's line is `refill`
+                    "on_handed": e.open
+                    and e.kind in ("ask", "steer")
+                    and (handed.get(e.root) == e.from_ or e.from_ in seats),
+                    # the person's newest reply on an answered question still owing (§4.5 screen 12 *A
+                    # press is never left stranded*, TD-1843): an exited asker's press line says it
+                    **(
+                        {"replied_at": self._person_replied_at(e, inboxes)}
+                        if e.kind in ("ask", "steer") and e.closed_reason in ("replied", "go_with_it") and not e.outcome
+                        else {}
+                    ),
+                    **(
+                        {
+                            "orphaned": {
+                                **(e.orphaned or {}),
+                                **({"board": boards[e.id]} if e.id in boards else {}),
+                                **({"live_check": True} if e.id in live else {}),
+                                **({"claim_repo": claims[e.id]} if e.id in claims else {}),
+                            }
+                        }
+                        if e.id in boards or e.id in live or e.id in claims
+                        else {}
+                    ),
+                }
+                for e in held
+            ],
+        }
+        if only:
+            return {**box, "handed": handed_list(self._graph(), only)}
+        return {
+            **box,
+            # work the person handed a session (§4.10 *An entry handed to a seat*, TD-218 slice 3):
+            # its one copy is the holder's, so the person's read lists it beside the inbox —
+            # while it owes its outcome, or came back `blocked` — for the row under *Waiting on
+            # them*; Dismiss names its id, and its outcome is written on that copy
+            "handed": handed_list(self._graph()),
+            "threads": {},
+            "sends": [],
+            "unread": sum(1 for e in self.person_inbox if not e.read_at),
+            "rev": self.person_store.rev,  # the revision the `inbox` push names (§4.4, TD-616)
+            # design §4.10 *The Inbox is a queue* (TD-079): the endings of the state rows
+            # the Inbox showed, newest first, and the person's *not now* on a state row.
+            # Neither is mail and both belong to the home, so the person's read carries
+            # them here rather than making the page ask twice.
+            "trail": [dict(e) for e in self.trail],
+            "attention_snoozed": dict(self.attention_snoozed),
+            # the FYI heading's *· n moved to the archive this week* (§4.10 *The person inbox sheds its
+            # own*, §4.5a *Inbox: FYI, the archive line*, TD-2639): by age or the cap, in the last 7 days
+            "archived_week": self.person_archive.week(datetime.now(UTC)),
         }
 
     def _person_questions(self, caller: Any) -> dict[str, Any]:

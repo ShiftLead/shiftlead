@@ -201,23 +201,50 @@ def test_the_re_read_carries_the_title_line_and_the_seams_and_never_the_cards(tm
 # -- TD-764: *needs a team*, the stale-team notes, and the hand's `entry.team` ------------------------
 
 
-def test_the_debt_heading_says_what_needs_a_team_and_what_is_stale_and_the_row_is_marked(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "first", [pytest.param(True, marks=pytest.mark.first_shape, id="first"), pytest.param(False, id="switched")]
+)
+def test_the_debt_heading_says_what_needs_a_team_and_what_is_stale_and_the_row_is_marked(tmp_path, monkeypatch, first):
     """§4.5 screen 11 *Technical debt*, §4.4 *An entry names its team* (TD-764): under the lanes lines,
     the repo's *needs a team* line as `ao repo` prints it, and a note for a declared name no definition
     holds (with the entries that carry it) and for a defined team the ledger leaves out; the row of an
     entry that needs a team says so after its owner."""
     two_team_world(tmp_path)
     root = str(tmp_path / "samscrape")
+    built_in = {} if first else {"builtin": "techlead", "repo": root}  # the seat after the cut-over (§4.9d)
     r = reading(root)
+
+    def page_reads(fleet):
+        Fake = fake({root: r}, fleet)
+        if first:
+            return Fake
+
+        class Switched(Fake):  # after the cut-over the definitions are the switched teams of `settings` (§4.4)
+            async def call(self, method, **kw):
+                if method == "settings":
+                    return {
+                        "cut_over": "2026-11-29",
+                        "switched_teams": dict.fromkeys(("sam-grind", "sam-db"), "samscrape"),
+                    }
+                return await super().call(method, **kw)
+
+        return Switched
+
     r["ledger"]["declared_teams"] = ["sam-grind", "db-old"]
     r["ledger"]["entries"] += [
         {"id": "TD-320", "title": "untagged", "for_page": "pickable", "priority": "medium", "owner": "grinder", "needs_team": {"why": "untagged"}},
         {"id": "TD-321", "title": "the old team's", "for_page": "pickable", "priority": "low", "owner": "grinder", "team": "db-old", "needs_team": {"why": "unknown"}},
     ]  # fmt: skip
     seat = rec(
-        "techlead-sam", root, team="sam-grind", state="idle", role="techlead", seat={"trigger": "asks", "tags": True}
+        "techlead-sam",
+        root,
+        team="sam-grind",
+        state="idle",
+        role="techlead",
+        seat={"trigger": "asks", "tags": True},
+        **built_in,
     )
-    html = client(monkeypatch, tmp_path, fake({root: r}, [seat])).get("/repo/samscrape?open=pickable").text
+    html = client(monkeypatch, tmp_path, page_reads([seat])).get("/repo/samscrape?open=pickable").text
     debt = html[html.index('<section class="rsec" id="debt">') : html.index('id="completed"')]
     head = debt[: debt.index('id="board"')]
     assert 'needs a team: <a href="#TD-320">TD-320</a>, <a href="#TD-321">TD-321</a> — handed to techlead-sam' in head
@@ -232,23 +259,30 @@ def test_the_debt_heading_says_what_needs_a_team_and_what_is_stale_and_the_row_i
     assert "needs a team</span>" not in row("TD-301")
     # nobody to hand them to: why, in `ao repo`'s words; a ledger that declares no teams has nothing stale
     r["ledger"]["declared_teams"] = []
-    html = client(monkeypatch, tmp_path, fake({root: r}, [])).get("/repo/samscrape").text
+    html = client(monkeypatch, tmp_path, page_reads([])).get("/repo/samscrape").text
     head = html[html.index('<section class="rsec" id="debt">') :]
     head = head[: head.index('class="rlist"')]
     assert "— no techlead seat to tag them</div>" in head
     assert "the ledger leaves out sam-db" in head and "the ledger leaves out sam-grind" in head
     # a reading with no `Team` vocabulary read (an older home) draws neither
     del r["ledger"]["declared_teams"]
-    html = client(monkeypatch, tmp_path, fake({root: r}, [])).get("/repo/samscrape?open=pickable").text
+    html = client(monkeypatch, tmp_path, page_reads([])).get("/repo/samscrape?open=pickable").text
     assert 'class="meta teamnote' not in html and "· needs a team</span>" in html
 
 
-def test_the_plan_lists_the_teams_in_the_ledgers_order(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "first", [pytest.param(True, marks=pytest.mark.first_shape, id="first"), pytest.param(False, id="switched")]
+)
+def test_the_plan_lists_the_teams_in_the_ledgers_order(tmp_path, monkeypatch, first):
     """§4.10 *An entry handed to a seat* (TD-764): the teams a hand-off is sent carry the ledger's `Team` order,
     which a blank pick takes — here sam-db, though sam-grind is defined first."""
     repo = two_team_world(tmp_path)
     handed: list[dict] = []
-    Base = entry_fake([], handed=handed)
+    seats = [  # after the cut-over the servicing teams are read from their built-in tech leads (§4.9d)
+        {"id": f"ao-{t}", "name": f"techlead-{t}", "team": t, "repo": str(repo), "builtin": "techlead"}
+        for t in ("sam-grind", "sam-db")
+    ]
+    Base = entry_fake([] if first else seats, handed=handed)
 
     class Fake(Base):
         async def call(self, method, **kw):

@@ -45,6 +45,7 @@ def _crash(agent, sid: str) -> None:
     agent.store.save(rec)
 
 
+@pytest.mark.first_shape
 async def test_a_member_that_exited_on_its_own_is_restarted_from_its_launch_record(agent, tmp_path):
     await park_ticks(agent)  # the test owns the clock: only the calls below act
     async with LocalClient() as person:
@@ -112,6 +113,7 @@ async def test_what_rule_one_leaves_alone(agent, tmp_path):
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_the_ceiling_stops_the_tick_and_a_failed_replay_counts(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -172,6 +174,7 @@ async def test_a_node_restarts_nothing_and_a_seat_is_refused_malformed(agent, tm
         await person.call("kill", id=ok)
 
 
+@pytest.mark.first_shape
 async def test_a_crash_on_a_paused_profile_waits_for_the_gate(agent, tmp_path):
     """The gate clears `gated` on an exited record, so rule 1 reads the profile's usage itself: a
     session is not restarted into a pause (§6 *Usage gate*), and is once the profile is under."""
@@ -189,6 +192,7 @@ async def test_a_crash_on_a_paused_profile_waits_for_the_gate(agent, tmp_path):
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_teams_reserve_priority_holds_its_crashed_member_where_a_plain_one_restarts(agent, tmp_path):
     """TD-146: the line rule 1 reads is the one the gate would pause at — grind at 30, ao-grind's
     priority 10, the profile at 65% — so a teamed member is not restarted into a pause on the next
@@ -208,6 +212,7 @@ async def test_a_teams_reserve_priority_holds_its_crashed_member_where_a_plain_o
         await person.call("kill", id=plain)
 
 
+@pytest.mark.first_shape
 async def test_a_replays_entry_carries_what_the_run_it_replaced_reported(agent, tmp_path):
     """TD-249 slice 1, design §4.9a *Early is decided from the record, not from the clock alone*, §6 rule 1:
     `done: [{ref, pr}]` since the record's `created` and `left: [ref]`, its declared claims not closed — on a
@@ -253,6 +258,7 @@ async def test_a_replays_entry_carries_what_the_run_it_replaced_reported(agent, 
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_the_ticks_restart_keeps_the_mail_so_an_earlier_runs_ask_is_still_read(agent, tmp_path):
     """TD-352, design §4.10 *The name coming back adopts it*: the tick's own restarts — rule 1's crash,
     rule 2's wanted, rule 7's brief changed — supersede in place with the closed record's mail, so

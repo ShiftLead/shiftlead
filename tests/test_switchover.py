@@ -557,6 +557,7 @@ def test_the_set_takes_the_packages_model_for_a_seat_left_out_and_reads_the_rest
         "board-answers": "sonnet",
         "unheld-pull-requests": "sonnet",
         "sweeper": "sonnet",
+        "explainer": "opus",
     }
     assert switchover.builtin_set(None, HOME, [], "h", nodes={}) == (None, []), "the file's own blocker stands"
 

@@ -137,6 +137,7 @@ async def _settled(agent, now: datetime) -> None:
     await agent._work_marks(now + WORK_SETTLE)
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("on_work", ["ask", "start"])
 async def test_a_team_the_person_stopped_is_marked_never_started_and_untold(agent, tmp_path, monkeypatch, on_work):
     await park_ticks(agent)
@@ -162,6 +163,7 @@ async def test_a_team_the_person_stopped_is_marked_never_started_and_untold(agen
     assert replays == []
 
 
+@pytest.mark.first_shape
 async def test_a_crash_stopped_team_is_told_with_the_stopped_words(agent, tmp_path):
     await park_ticks(agent)
     settings_mod.save({"teams": {"g": {"on_work": "start"}}})
@@ -194,6 +196,7 @@ def _commit(root, ids: list[str], when: str) -> None:
     _git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
 
 
+@pytest.mark.first_shape
 async def test_the_baseline_is_the_ledger_at_the_records_end(agent, tmp_path):
     """A member never read for news (stopped before it declared) gets `lane_seen` from the ledger as origin held
     it before its end: an entry there is not news, one filed after the stop is, even with the home down between;

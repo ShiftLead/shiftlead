@@ -430,9 +430,9 @@ async def test_the_moves_a_note_and_a_mark_sync_and_a_hook_does_not(agent, tmp_p
 async def test_a_reroute_syncs_the_record_it_lands_on(agent, tmp_path, writes):
     await park_ticks(agent)
     async with LocalClient() as person:
-        await _mk(person, tmp_path, "tl", team="beta", seat={"trigger": "asks", "tags": True})
-        m1 = await _mk(person, tmp_path, "qa", team="beta", seat={"trigger": "asks", "pool": "qa", "rank": 1})
-        m2 = await _mk(person, tmp_path, "qa-p2", team="beta", seat={"trigger": "asks", "pool": "qa", "rank": 2})
+        lead = {"trigger": "asks", "tags": True}
+        m2 = await _mk(person, tmp_path, "tl", team="beta", seat=lead, builtin="techlead")
+        m1 = await _mk(person, tmp_path, "qa", team="beta", seat={"trigger": "asks"}, builtin="sweeper")
         w = await _mk(person, tmp_path, "w", team="beta")
     async with LocalClient(caller=w) as c:
         await c.call("msg", to=m1, text="is this figure right?", kind="ask")

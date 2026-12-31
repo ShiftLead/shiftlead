@@ -414,7 +414,7 @@ def test_a_repos_name_goes_with_its_last_row_and_the_poll_puts_later_back():
     # …and the page calls them where the rules apply
     js = app_js.read_text()
     assert "AO.ledgerFilter(document);" in js
-    assert "if (AO.ledgerSwap(lf, got.html.ledger)) {" in js
+    assert "swapped = AO.ledgerSwap(lf, got.html.ledger);" in js
     # a ringed row holds no swap back, and the ring goes back on it (review of #1537), as a section's
     swap = js[js.index('const lf = $("#ledgerforyou");') :]
     swap = swap[: swap.index("AO.laterHas(lt)")]

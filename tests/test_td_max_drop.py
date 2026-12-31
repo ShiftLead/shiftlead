@@ -35,6 +35,7 @@ async def _extra(person, agent, tmp_path, name="grind-3"):
     return sid, rec
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_live_extra_is_wound_down_and_forgotten_once_closed_its_claims_dropped(agent, tmp_path):
     await park_ticks(agent)
@@ -63,6 +64,7 @@ async def test_a_live_extra_is_wound_down_and_forgotten_once_closed_its_claims_d
         assert not work.sat_out(rec)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_extra_with_unread_mail_is_closed_and_kept(agent, tmp_path):
     await park_ticks(agent)
@@ -103,6 +105,7 @@ async def test_drop_extra_is_refused_touching_nothing(agent, tmp_path):
                 await person.call("kill", id=x)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_dropped_extra_is_never_restarted_by_rule_1_or_2(agent, tmp_path):
     """Review of slice 13: rule 2's `restart_wanted`, and an exit the wrap-up never reached, restart nothing."""

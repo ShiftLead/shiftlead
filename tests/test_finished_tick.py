@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from conftest import park_ticks
 
 from sessionorc import work
@@ -64,6 +65,7 @@ class _Home:
         return [e.text for e in self.agent.person_inbox if e.from_ == SYSTEM]
 
 
+@pytest.mark.first_shape
 async def test_a_finished_team_is_wound_down_after_the_settle_and_the_person_told(agent, monkeypatch):
     await park_ticks(agent)
     g1 = _rec("g1", progress=[ProgressEntry(ref="TD-1", status="done", pr=812, at="2026-09-28T06:30:00Z")])
@@ -106,6 +108,7 @@ async def test_a_finished_team_is_wound_down_after_the_settle_and_the_person_tol
     assert len(home.notes()) == 1 and len(home.closed) == 3, "told once"
 
 
+@pytest.mark.first_shape
 async def test_a_member_with_work_left_stays_open_until_it_is_pushed(agent, monkeypatch):
     await park_ticks(agent)
     g1, g2 = _rec("g1"), _rec("g2", git={"branch": "w", "dirty": 0, "unpushed": 2})
@@ -123,6 +126,7 @@ async def test_a_member_with_work_left_stays_open_until_it_is_pushed(agent, monk
     assert home.closed == ["g1", "g2"], "closed once its work reads pushed; an unknown git state never"
 
 
+@pytest.mark.first_shape
 async def test_what_keeps_a_team_from_being_wound_down(agent, monkeypatch):
     await park_ticks(agent)
     g1, manager = _rec("g1"), _manager()
@@ -159,6 +163,7 @@ async def test_what_keeps_a_team_from_being_wound_down(agent, monkeypatch):
     assert home.closed == [], "the home's rule: a node's tick winds nothing down"
 
 
+@pytest.mark.first_shape
 async def test_the_managers_own_note_is_not_said_twice_and_a_busy_manager_is_left(agent, monkeypatch):
     await park_ticks(agent)
     g1, manager = _rec("g1"), _manager()
@@ -186,6 +191,7 @@ async def test_the_managers_own_note_is_not_said_twice_and_a_busy_manager_is_lef
     assert home.notes() == [], "the manager announced it: never told twice"
 
 
+@pytest.mark.first_shape
 async def test_a_manager_that_closed_itself_is_marked_and_the_person_told(agent, monkeypatch):
     await park_ticks(agent)
     g1, manager = _rec("g1", state="closed"), _manager()
@@ -203,6 +209,7 @@ async def test_a_manager_that_closed_itself_is_marked_and_the_person_told(agent,
     assert len(home.notes()) == 1 and home.closed == []
 
 
+@pytest.mark.first_shape
 async def test_a_member_at_work_again_takes_the_wind_down_back(agent, monkeypatch):
     await park_ticks(agent)
     g1, manager = _rec("g1", git={"branch": "w", "dirty": 1, "unpushed": 0}), _manager()
@@ -221,6 +228,7 @@ async def test_a_member_at_work_again_takes_the_wind_down_back(agent, monkeypatc
     assert manager.finished_sent_at is None and home.closed == [] and home.notes() == []
 
 
+@pytest.mark.first_shape
 async def test_a_killed_manager_is_not_marked_and_one_teams_surprise_is_not_anothers(agent, monkeypatch):
     await park_ticks(agent)
     g1, manager = _rec("g1", state="closed"), _manager()
@@ -246,6 +254,7 @@ async def test_a_killed_manager_is_not_marked_and_one_teams_surprise_is_not_anot
     assert home.closed == ["z1"] and h1.state == "idle", "z was read, and wound down a settle after its first tick"
 
 
+@pytest.mark.first_shape
 async def test_a_team_a_person_leads_is_closed_and_announced_with_nobody_to_tell(agent, monkeypatch):
     await park_ticks(agent)
     g1, g2 = _rec("g1", controllers=[]), _rec("g2", controllers=[])
@@ -260,6 +269,7 @@ async def test_a_team_a_person_leads_is_closed_and_announced_with_nobody_to_tell
     assert len(home.notes()) == 1
 
 
+@pytest.mark.first_shape
 async def test_a_member_left_with_work_is_closed_after_its_manager_is_gone_and_nothing_is_said_again(
     agent, monkeypatch
 ):
@@ -283,6 +293,7 @@ async def test_a_member_left_with_work_is_closed_after_its_manager_is_gone_and_n
     assert len(home.notes()) == 1, "never told twice"
 
 
+@pytest.mark.first_shape
 async def test_a_nodes_manager_closed_with_a_member_left_is_announced_once(agent, monkeypatch):
     await park_ticks(agent)
     g1, g2 = _rec("g1"), _rec("g2", git={"branch": "w", "dirty": 1, "unpushed": 0})
@@ -312,6 +323,7 @@ async def test_a_nodes_manager_closed_with_a_member_left_is_announced_once(agent
     assert home.closed == ["g1", "manager", "g2"] and len(home.notes()) == 1, "the member's close says nothing again"
 
 
+@pytest.mark.first_shape
 async def test_a_person_led_teams_last_member_closed_by_a_person_is_announced_once(agent, monkeypatch):
     """TD-256 (2): no manager carries `finished_sent_at`, so that the note is owed is the home's to
     keep — from the settle until the last member is gone, whoever closed it."""
@@ -335,6 +347,7 @@ async def test_a_person_led_teams_last_member_closed_by_a_person_is_announced_on
     assert len(home.notes()) == 1 and agent._finished_owed == {}, "never told twice"
 
 
+@pytest.mark.first_shape
 async def test_a_member_at_work_again_owes_no_note_and_one_member_alone_is_announced(agent, monkeypatch):
     await park_ticks(agent)
     g1 = _rec("g1", controllers=[], git={"branch": "w", "dirty": 3, "unpushed": 0})
@@ -392,6 +405,7 @@ async def test_a_resumed_manager_carries_neither_of_rule_9s_marks(agent, hookstu
         await person.call("kill", id=other["id"])
 
 
+@pytest.mark.first_shape
 async def test_a_member_waiting_on_the_persons_answer_keeps_the_team_live(agent, monkeypatch):
     """TD-274 slice 1, design §4.9a *Waiting is read, never declared*: a member that declared
     `none` with a steer about a reference open in the person inbox is not finished, so rule 9 never
@@ -416,6 +430,7 @@ async def test_a_member_waiting_on_the_persons_answer_keeps_the_team_live(agent,
     assert sorted(home.closed) == ["designer", "g1"]
 
 
+@pytest.mark.first_shape
 async def test_a_member_waiting_after_the_line_takes_the_wind_down_back(agent, monkeypatch):
     """TD-274 slice 1: once the manager has been told the team is finished, a member that now waits
     on the person takes the wind-down back."""
@@ -451,6 +466,7 @@ def _seat_holding(member: Session, pr: int) -> tuple[Session, MailEntry]:
     return seat, ask
 
 
+@pytest.mark.first_shape
 async def test_a_member_waiting_on_a_seats_held_ask_keeps_the_team_live(agent, monkeypatch):
     """§6 rule 9 *Which members count* (TD-854, built by TD-863): a member that declared `none` beside
     a PR its techlead holds is not finished, so rule 9 never settles and the reader stays up; the tick
@@ -474,6 +490,7 @@ async def test_a_member_waiting_on_a_seats_held_ask_keeps_the_team_live(agent, m
     assert "g1" in home.closed
 
 
+@pytest.mark.first_shape
 async def test_a_held_ask_after_the_line_takes_the_wind_down_back(agent, monkeypatch):
     """TD-863: once the manager has been told the team is finished, a member whose PR gets a held ask
     takes the wind-down back, as one with a person-inbox ask does."""

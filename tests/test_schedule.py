@@ -72,6 +72,7 @@ async def _setup(agent, monkeypatch, *recs: Session) -> _Replays:
     return replays
 
 
+@pytest.mark.first_shape
 async def test_the_reset_replays_a_wound_down_team_once(agent, monkeypatch):
     replays = await _setup(
         agent, monkeypatch,
@@ -112,6 +113,7 @@ async def test_the_reset_replays_a_wound_down_team_once(agent, monkeypatch):
     assert replays.calls == [], "once per reset"
 
 
+@pytest.mark.first_shape
 async def test_a_reading_not_rolled_past_its_reset_fires_it(agent, monkeypatch):
     replays = await _setup(agent, monkeypatch, _rec("grinder-ao-1"))
     now = datetime.now(UTC)
@@ -131,6 +133,7 @@ async def test_no_reading_no_fire(agent, monkeypatch):
     assert replays.calls == [] and "schedule_fired" not in _rec_of(agent)
 
 
+@pytest.mark.first_shape
 async def test_a_live_or_stopped_team_is_left_alone_and_the_reset_counted(agent, monkeypatch):
     now = datetime.now(UTC)
     past = now - timedelta(minutes=1)
@@ -141,6 +144,7 @@ async def test_a_live_or_stopped_team_is_left_alone_and_the_reset_counted(agent,
     assert replays.calls == [] and _rec_of(agent)["schedule_fired"] == _iso(past)
 
 
+@pytest.mark.first_shape
 async def test_a_team_a_person_stopped_is_never_started_by_its_schedule(agent, monkeypatch):
     now = datetime.now(UTC)
     replays = await _setup(agent, monkeypatch, _rec("grinder-ao-1", out_of_work=None))  # closed with nothing declared
@@ -151,6 +155,7 @@ async def test_a_team_a_person_stopped_is_never_started_by_its_schedule(agent, m
     assert "work_waiting" in _rec_of(agent), "nothing started: rule 8's mark (the card's Start row) stands"
 
 
+@pytest.mark.first_shape
 async def test_no_launch_record_starts_nothing(agent, monkeypatch):
     now = datetime.now(UTC)
     replays = await _setup(agent, monkeypatch, _rec("grinder-ao-1"))
@@ -160,6 +165,7 @@ async def test_no_launch_record_starts_nothing(agent, monkeypatch):
     assert replays.calls == [] and "schedule_fired" in _rec_of(agent), "a schedule never invents a team"
 
 
+@pytest.mark.first_shape
 async def test_a_cleared_schedule_forgets_its_upcoming_reset(agent, monkeypatch):
     now = datetime.now(UTC)
     replays = await _setup(agent, monkeypatch, _rec("grinder-ao-1"))
@@ -175,6 +181,7 @@ def test_a_schedules_start_is_no_restart_of_rule_9():
     assert "schedule" in NOT_RESTARTS
 
 
+@pytest.mark.first_shape
 async def test_a_reset_found_late_is_counted_and_starts_nothing(agent, monkeypatch):
     # a stale reading when the schedule is set, or an agent down across the reset: never an arbitrary hour
     now = datetime.now(UTC)
@@ -185,6 +192,7 @@ async def test_a_reset_found_late_is_counted_and_starts_nothing(agent, monkeypat
     assert replays.calls == [] and _rec_of(agent)["schedule_fired"] == _iso(old)
 
 
+@pytest.mark.first_shape
 async def test_a_stored_reset_fires_with_the_reading_gone_and_after_a_reload(agent, monkeypatch):
     # the profile's reading is dropped once no session runs under it: the reset read while it ran still fires,
     # from the host record as saved (an agent restart between the read and the reset)
@@ -199,6 +207,7 @@ async def test_a_stored_reset_fires_with_the_reading_gone_and_after_a_reload(age
     assert [c[0] for c in replays.calls] == ["grinder-ao-1"]
 
 
+@pytest.mark.first_shape
 async def test_one_reset_spelled_two_ways_fires_once(agent, monkeypatch):
     now = datetime.now(UTC)
     replays = await _setup(agent, monkeypatch, _rec("grinder-ao-1"))
@@ -221,6 +230,7 @@ async def test_a_changed_window_forgets_the_old_ones_reset(agent, monkeypatch):
     assert replays.calls == [], "the stored reset was read for the week, not for 5h"
 
 
+@pytest.mark.first_shape
 async def test_a_member_behind_a_down_link_holds_the_reset_to_the_next_tick(agent, monkeypatch):
     now = datetime.now(UTC)
     replays = await _setup(agent, monkeypatch, _rec("grinder-ao-1"))
@@ -242,6 +252,7 @@ async def test_a_member_behind_a_down_link_holds_the_reset_to_the_next_tick(agen
     assert [c[0] for c in replays.calls] == ["grinder-ao-1"] and _rec_of(agent)["schedule_fired"] == _iso(past)
 
 
+@pytest.mark.first_shape
 async def test_a_surprise_mid_pass_loses_no_reset(agent, monkeypatch):
     now = datetime.now(UTC)
     replays = await _setup(agent, monkeypatch, _rec("grinder-ao-1"))
@@ -466,6 +477,7 @@ async def test_the_rules_own_login_is_read_where_it_is_in_the_list_and_a_started
     assert rec["started"] == since and rec["schedule_fired"] == _iso(now - timedelta(minutes=1))
 
 
+@pytest.mark.first_shape
 async def test_a_login_rule_answers_no_next_reset_before_the_cut_over(agent, monkeypatch):
     await _switched(agent, monkeypatch)
     _acct(agent, "claude-code:acct", datetime.now(UTC) + timedelta(hours=1))

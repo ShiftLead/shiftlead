@@ -508,6 +508,7 @@ def _schedule_waiting(agent, past) -> dict:
     return rec
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_schedules_reset_waits_for_a_missing_adapter_and_fires_once_it_is_back(agent, monkeypatch):
     replays = await ts._setup(agent, monkeypatch, ts._rec("grinder-ao-1", adapter=GONE), ts._rec("grinder-ao-2"))
@@ -533,6 +534,7 @@ async def test_a_schedules_reset_waits_for_a_missing_adapter_and_fires_once_it_i
     assert ts._rec_of(agent)["schedule_fired"] == ts._iso(past)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_rule_8s_start_waits_for_a_missing_adapter_and_counts_no_start(agent, tmp_path, monkeypatch):
     await park_ticks(agent)

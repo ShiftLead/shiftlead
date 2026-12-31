@@ -9,11 +9,19 @@ from datetime import UTC, datetime
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import seats_run
 
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import PERSON
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
 
 
 async def _team(agent, tmp_path, person):
@@ -25,8 +33,8 @@ async def _team(agent, tmp_path, person):
             "id"
         ]
 
-    tl = await mk("tl", team="beta", seat={"trigger": "asks", "tags": True})
-    rv = await mk("rv", team="beta", seat={"trigger": "asks"})
+    tl = await mk("tl", team="beta", builtin="techlead", seat={"trigger": "asks", "tags": True})
+    rv = await mk("rv", team="beta", builtin="techlead", seat={"trigger": "asks"})
     w = await mk("w", team="beta")
     return tl, rv, w
 
@@ -205,7 +213,7 @@ async def test_an_entry_moved_off_a_fact_check_seat_takes_the_able_techlead_seat
         tl2 = (
             await person.call(
                 "create", name="tl2", dir=str(d), adapter="agentshell", argv=["bash", "--norc"], unattended=True,
-                team="beta", seat={"trigger": "asks", "tags": True},
+                team="beta", builtin="techlead", seat={"trigger": "asks", "tags": True},
             )
         )["id"]  # fmt: skip
         async with LocalClient(caller=w) as c:

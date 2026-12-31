@@ -412,7 +412,7 @@ def persons_own(need: Mapping[str, Any]) -> bool:
     return str(need.get("person") or "").strip().lower() == PERSON_OWNER
 
 
-def _not_clear(need: Mapping[str, Any]) -> bool:
+def not_clear(need: Mapping[str, Any]) -> bool:
     """An `answered` record whose answer asked for other words and answered nothing: its controls stay (§4.4b)."""
     got = need.get("answered")
     words = str(got.get("words") or "") if isinstance(got, Mapping) else ""
@@ -442,7 +442,7 @@ def put_off(entry: Mapping[str, Any]) -> str:
         return ""
     if n.get("state") == "waiting":
         return f"you said not yet, asks again {n.get('asks_again')}"
-    return "being rewritten — you can still answer it as it was" if _not_clear(n) else ""
+    return "being rewritten — you can still answer it as it was" if not_clear(n) else ""
 
 
 def item_kind(entry: Mapping[str, Any]) -> str | None:

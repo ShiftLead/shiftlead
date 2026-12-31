@@ -31,6 +31,8 @@ def repo(tmp_path, monkeypatch):
         calls.append((method, params))
         if method == "list":
             return FLEET
+        if method == "last_login":
+            return {"claude-code": "claude-code:test"}
         if method == "create":
             return {"id": "ao-repo-new", "name": params["name"], "adapter": params["adapter"], "dir": params["dir"],
                     "controllers": params.get("controllers") or [], "previous_run": None}  # fmt: skip
@@ -41,25 +43,32 @@ def repo(tmp_path, monkeypatch):
     return tmp_path, calls
 
 
+SHAPES = [pytest.param(False, marks=pytest.mark.first_shape, id="before"), pytest.param(True, id="after")]
+
+
 def created(calls):
     return next(p for m, p in calls if m == "create")
 
 
-def test_role_fills_brief_lane_grants_profile_and_the_record(repo, capsys):
+@pytest.mark.parametrize("cut", SHAPES)
+def test_role_fills_brief_lane_grants_profile_and_the_record(repo, capsys, cut):
     root, calls = repo
     (root / ".shiftlead.yml").write_text("roles: {grinder: {profile: grind}}\nledger: docs/debt.md\n")
     assert cli.main(["new", "g1", "--role", "grinder", "--lane", "TD-027,TD-019"]) == 0
     p = created(calls)
     assert p["role"] == "grinder" and p["lane"] == ["TD-027", "TD-019"] and p["capabilities"] == []
-    assert p["profile"] == "grind" and p["ledger"] == "docs/debt.md"
+    assert p["ledger"] == "docs/debt.md"
+    assert cut or p["profile"] == "grind"  # after the cut-over a session is launched on a login
     assert "## Lane: TD-027, TD-019" in p["prompt"] and p["controllers"] == []
     assert "starts with no controller" in capsys.readouterr().out  # the no-controller line still prints
 
     calls.clear()
     # the flags win: --profile, --prompt, --lane; --grant adds to the preset's grants
-    assert cli.main(["new", "o1", "--role", "manager", "-p", "paul", "--prompt", "hi", "--grant", "control"]) == 0
+    profile = [] if cut else ["-p", "paul"]
+    assert cli.main(["new", "o1", "--role", "manager", *profile, "--prompt", "hi", "--grant", "control"]) == 0
     p = created(calls)
-    assert p["profile"] == "paul" and p["prompt"] == "hi" and p["capabilities"] == ["control"]
+    assert p["prompt"] == "hi" and p["capabilities"] == ["control"]
+    assert cut or p["profile"] == "paul"
     assert p["role"] == "manager" and p["lane"] == []
 
     calls.clear()

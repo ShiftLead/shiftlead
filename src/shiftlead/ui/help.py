@@ -80,9 +80,10 @@ HELP: tuple[Help, ...] = (
         (
             "Marks the team started, so the home may start its sessions as work comes: a stage for one of its "
             "entries, one of its audits, its tech lead for a session's question, and, while any of the repo's teams "
-            "is started, the repo's own seats and jobs (the sweeper, board answers, pull requests nobody holds, and "
-            "prompts where the org has no director) and its tagging calls. Press it to let the team take work again — "
-            "after a wind-down or its stop time, or for a team never started. It starts, closes and messages no "
+            "is started, the repo's own seats and jobs (the sweeper, board answers, pull requests nobody holds, the "
+            "explainer, and prompts where the org has no director) and its tagging calls. Press it to let the team "
+            "take work again — after a wind-down or its stop time, or for a team never started. It starts, closes "
+            "and messages no "
             "session itself: the home starts each when its work is ready and the usage gate, and for a stage or an "
             "audit the team's sessions-at-once limits, allow; a stop time already passed does not stop the team "
             "again."
@@ -1411,6 +1412,15 @@ HELP: tuple[Help, ...] = (
             "restarted unattended on it. It stops no session already running, and Allow gives it again."
         ),
     ),
+    Help(
+        "inbox-more",
+        "+n more",
+        "Inbox: Answered for you and FYI",
+        (
+            "Draws the rest of this list. The newest ten are sent with the page, so it opens sooner; once drawn, the "
+            "rest stay until you load the page again."
+        ),
+    ),
 )
 
 BY_KEY: dict[str, Help] = {h.key: h for h in HELP}
@@ -1535,6 +1545,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "held-mail",
             "cadence-failed",
             "held-missed",
+            "inbox-more",
         ),
     ),
     ("repo", "Repo page", ("board", "live-divider")),

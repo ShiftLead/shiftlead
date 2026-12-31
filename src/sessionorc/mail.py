@@ -736,7 +736,7 @@ def _resolved_day(line: Any) -> Any:
         return None
 
 
-def work_settles(  # noqa: C901 — TD-3712
+def work_settles(
     e: Any, reading: Mapping[str, Any] | None, archived: Iterable[Mapping[str, Any]] | None
 ) -> tuple[str, int | None] | None:
     """What of its repo's work settled an open question to the person (§4.10 *A question the work settled closes
@@ -751,12 +751,27 @@ def work_settles(  # noqa: C901 — TD-3712
     no merge or archive answers, so it is None before either reading."""
     if not isinstance(reading, Mapping) or _get(e, "shots"):
         return None
+    if (merged := _settled_by_merge(e, reading)) is not None:
+        return merged
+    return _settled_by_archive(e, reading, archived)
+
+
+def _settled_by_merge(e: Any, reading: Mapping[str, Any]) -> tuple[str, int] | None:
+    """`("merged", n)` where the PR the question carries is `merged` in the reading's month of PRs."""
+    if (pr := question_pr(e)) is None:
+        return None
+    prs = reading.get("prs") or {}
+    for p in [*(prs.get("recent") or []), *(prs.get("open") or [])]:
+        if isinstance(p, Mapping) and p.get("number") == pr and p.get("state") == "merged":
+            return ("merged", pr)
+    return None
+
+
+def _settled_by_archive(
+    e: Any, reading: Mapping[str, Any], archived: Iterable[Mapping[str, Any]] | None
+) -> tuple[str, int | None] | None:
+    """`("settled", n)` where the entry the question is `about` was archived after it was asked."""
     at = str(_get(e, "at") or "")
-    if (pr := question_pr(e)) is not None:
-        prs = reading.get("prs") or {}
-        for p in [*(prs.get("recent") or []), *(prs.get("open") or [])]:
-            if isinstance(p, Mapping) and p.get("number") == pr and p.get("state") == "merged":
-                return ("merged", pr)
     about = " ".join(str(_get(e, "about") or "").split())
     if not at or not _TD_ABOUT.fullmatch(about):
         return None
@@ -765,18 +780,29 @@ def work_settles(  # noqa: C901 — TD-3712
     names = tuple(ledger.get("prefixes") or entryid.PREFIXES)
     if any(entryid.same(x.get("id"), ref, names) for x in ledger.get("entries") or () if isinstance(x, Mapping)):
         return None  # open again (reopened), whatever its history says
-    asked = must(at)
     closes = [
         c
         for c in reading.get("completed") or ()
         if isinstance(c, Mapping) and entryid.same(c.get("id"), ref, names) and c.get("closed")
     ]
     if closes:  # the closing commit's time is read: it alone decides
-        c = max(closes, key=lambda c: must(c["closed"]))
-        if must(c["closed"]) > asked:
-            pr = c.get("pr")
-            return ("settled", pr if isinstance(pr, int) and not isinstance(pr, bool) else None)
+        return _settled_by_commit(closes, must(at))
+    return _settled_by_day(archived, ref, names, at)
+
+
+def _settled_by_commit(closes: list[Mapping[str, Any]], asked: datetime) -> tuple[str, int | None] | None:
+    """The latest closing commit, where it is later than the question, with its PR."""
+    c = max(closes, key=lambda c: must(c["closed"]))
+    if must(c["closed"]) <= asked:
         return None
+    pr = c.get("pr")
+    return ("settled", pr if isinstance(pr, int) and not isinstance(pr, bool) else None)
+
+
+def _settled_by_day(
+    archived: Iterable[Mapping[str, Any]] | None, ref: str, names: tuple[str, ...], at: str
+) -> tuple[str, None] | None:
+    """With no closing commit read: the archive's `Resolved:` day, where later than the question's."""
     for a in archived or ():
         if isinstance(a, Mapping) and entryid.same(a.get("id"), ref, names):
             day = _resolved_day((a.get("fields") or {}).get("resolved"))
@@ -809,7 +835,7 @@ _CLOSED_WORDS = {
 }
 
 
-def closed_words(e: Any, *, sent: bool = False, sender: str = "", replier: str = "") -> str | None:  # noqa: C901 — TD-3712
+def closed_words(e: Any, *, sent: bool = False, sender: str = "", replier: str = "") -> str | None:  # noqa: C901 — whole: a list of cases, one per reason a question closed, each ending the function
     """What became of a closed question, in the words every surface draws (§4.10 *One place decides open, and one
     gives a closed question's words*, TD-3436); None while nothing has closed it. `e` is an entry or its dict.
     `sent` says the reader is its sender (the **Sent** card, `ao inbox --sent`), else a recipient (the Inbox row,
@@ -918,7 +944,7 @@ def act_gate(
     return reason
 
 
-def _act_gate(  # noqa: C901 — TD-3712
+def _act_gate(
     records: Mapping[str, Session],
     caller: Any,
     method: str,
@@ -932,37 +958,62 @@ def _act_gate(  # noqa: C901 — TD-3712
         return None
     me = records.get(str(caller))
     if method == "decide" and by_permit(records, caller, params, controllers=controllers):
-        # `permit` (§4.8, TD-642), the director seat's or a repo's prompts seat's: `decide` on an unattended
-        # record without being among its controllers — an interactive one stays out of reach (§9 invariant 5)
-        target_id = str(params.get("id", ""))
-        target = records.get(target_id)
-        if target is not None and target.kind == "interactive" and not target.unattended:
-            return (
-                f"{caller} cannot decide {target_id}: it is interactive, and no session acts on an "
-                f"interactive session — only a person does (design §9 invariant 5)"
-            )
-        if target is not None and not target.unattended:
-            return f"{caller} cannot decide {target_id}: `permit` answers an unattended record's prompt alone (§4.8)"
-        return None
+        return _permit_refusal(records, caller, params)
     if me is None or not has_control(me.capabilities):
-        target = "a new session" if method == "create" else params.get("id", "?")
-        # a person's session with an agent in it (§4.8a *A tool's shell escape is the session's*, TD-1051):
-        # what the person typed through the tool's `!` runs as the session, so the refusal names the way out
-        typed = me is not None and not me.unattended and adapters.has_agent(me.adapter)
-        hint = " — typed with the tool's `!`? It runs as this session; run it from your own shell or the page"
-        return f"{caller} cannot {method} {target}: needs the control grant (design §4.8)" + (hint if typed else "")
+        return _ungranted_refusal(me, caller, method, params)
     if method == "create":
-        # No target to be a member of yet. What create is gated on instead is attenuation: the
-        # child's grants must be a subset of the creator's (design §4.8, capability attenuation).
-        excess = [
-            g for g in dict.fromkeys(params.get("capabilities") or []) if g in ALL_GRANTS and g not in me.capabilities
-        ]
-        if excess:
-            return (
-                f"{caller} cannot create a session holding {', '.join(excess)}: "
-                f"a session it creates gets no grant it does not hold itself (design §4.8)"
-            )
+        return _create_refusal(me, caller, params)
+    return _target_refusal(records, caller, method, params, controllers=controllers)
+
+
+def _permit_refusal(records: Mapping[str, Session], caller: Any, params: Mapping[str, Any]) -> str | None:
+    """`permit` (§4.8, TD-642), the director seat's or a repo's prompts seat's: `decide` on an unattended record
+    without being among its controllers — an interactive one stays out of reach (§9 invariant 5)."""
+    target_id = str(params.get("id", ""))
+    target = records.get(target_id)
+    if target is not None and target.kind == "interactive" and not target.unattended:
+        return (
+            f"{caller} cannot decide {target_id}: it is interactive, and no session acts on an "
+            f"interactive session — only a person does (design §9 invariant 5)"
+        )
+    if target is not None and not target.unattended:
+        return f"{caller} cannot decide {target_id}: `permit` answers an unattended record's prompt alone (§4.8)"
+    return None
+
+
+def _ungranted_refusal(me: Session | None, caller: Any, method: str, params: Mapping[str, Any]) -> str:
+    """The refusal of a caller with no `control` grant."""
+    target = "a new session" if method == "create" else params.get("id", "?")
+    # a person's session with an agent in it (§4.8a *A tool's shell escape is the session's*, TD-1051):
+    # what the person typed through the tool's `!` runs as the session, so the refusal names the way out
+    typed = me is not None and not me.unattended and adapters.has_agent(me.adapter)
+    hint = " — typed with the tool's `!`? It runs as this session; run it from your own shell or the page"
+    return f"{caller} cannot {method} {target}: needs the control grant (design §4.8)" + (hint if typed else "")
+
+
+def _create_refusal(me: Session, caller: Any, params: Mapping[str, Any]) -> str | None:
+    """No target to be a member of yet. What create is gated on instead is attenuation: the child's grants must be a
+    subset of the creator's (design §4.8, capability attenuation)."""
+    excess = [
+        g for g in dict.fromkeys(params.get("capabilities") or []) if g in ALL_GRANTS and g not in me.capabilities
+    ]
+    if not excess:
         return None
+    return (
+        f"{caller} cannot create a session holding {', '.join(excess)}: "
+        f"a session it creates gets no grant it does not hold itself (design §4.8)"
+    )
+
+
+def _target_refusal(
+    records: Mapping[str, Session],
+    caller: Any,
+    method: str,
+    params: Mapping[str, Any],
+    *,
+    controllers: Controllers,
+) -> str | None:
+    """The refusal of a holder of `control` for the target it names: a person's session, or one it does not control."""
     target_id = str(params.get("id", ""))
     target = records.get(target_id)
     # An id this agent has no record of falls through to the method, which answers "no session
@@ -970,7 +1021,9 @@ def _act_gate(  # noqa: C901 — TD-3712
     # A missing `id` lands here as `None` too and is refused by the method rather than by this
     # gate: it is a required argument on every acting RPC and so fails as bad params (pinned by a
     # test; an acting RPC that ever gave `id` a default would need its own membership check here).
-    if target is not None and target.kind == "interactive" and not target.unattended:
+    if target is None:
+        return None
+    if target.kind == "interactive" and not target.unattended:
         # §9 invariant 5 (TD-041): a person's session — `kind: interactive` says conversation,
         # `unattended: false` says not a worker — is out of every session's reach, whatever the
         # grant and whatever `controllers` says, `set_controllers` included. Checked before
@@ -981,13 +1034,13 @@ def _act_gate(  # noqa: C901 — TD-3712
             f"{caller} cannot {method} {target_id}: it is interactive, and no session acts on an "
             f"interactive session — only a person does (design §9 invariant 5)"
         )
-    if target is not None and str(caller) not in (ctl := controllers(target)):
+    if str(caller) not in (ctl := controllers(target)):
         how = "nobody may act on it" if not ctl else "it is controlled by " + ", ".join(ctl)
         return f"{caller} cannot {method} {target_id}: not in its controllers — {how} (design §4.8)"
     return None
 
 
-def message_edge(  # noqa: C901 — TD-3712
+def message_edge(
     records: Mapping[str, Session],
     sender: str,
     target: str,
@@ -1027,30 +1080,11 @@ def message_edge(  # noqa: C901 — TD-3712
     me, it = records.get(sender), records.get(target)
     if me is None or it is None:
         return None
-    if target in controllers(me):
-        return "upward"
-    if sender in controllers(it):
-        return "downward"
-    if me.team and me.team == it.team:
-        return "team"
-    if me.project and me.project == it.project:
-        return "project"
-    if any(sender in (c := controllers(r)) and target in c for r in records.values()):
-        return "shared target"
-    if (
-        own_end(me, records)
-        and (own_end(it, records) or not controllers(me))
-        and not (kind == "ask" and (carries or asks_seat(it)))
-    ):
+    if standing := _standing_edge(records, me, it, sender, target, controllers):
+        return standing
+    if _from_own_end(records, me, it, controllers, kind, carries):
         return "own"
-    if (
-        kind == "reply"
-        and replied is not None
-        and (asker := records.get(replied.from_)) is not None
-        and own_end(asker, records)
-        and not controllers(asker)
-        and target in chain(records, replied.from_, successor)
-    ):
+    if kind == "reply" and _back_to_own_end(records, target, replied, controllers, successor):
         return "own"
     if direct and kind in ("steer", "note", "ask") and not (it.kind == "interactive" and not it.unattended):
         return "director"
@@ -1064,6 +1098,47 @@ def message_edge(  # noqa: C901 — TD-3712
     ):
         return "asked"
     return None
+
+
+def _standing_edge(
+    records: Mapping[str, Session], me: Session, it: Session, sender: str, target: str, controllers: Controllers
+) -> str | None:
+    """The edge the graph gives whatever is sent: upward, downward, team, project or shared target."""
+    if target in controllers(me):
+        return "upward"
+    if sender in controllers(it):
+        return "downward"
+    if me.team and me.team == it.team:
+        return "team"
+    if me.project and me.project == it.project:
+        return "project"
+    if any(sender in (c := controllers(r)) and target in c for r in records.values()):
+        return "shared target"
+    return None
+
+
+def _from_own_end(
+    records: Mapping[str, Session], me: Session, it: Session, controllers: Controllers, kind: str, carries: bool
+) -> bool:
+    """Whether the sender is an own end writing where its `own` edge reaches."""
+    return (
+        own_end(me, records)
+        and (own_end(it, records) or not controllers(me))
+        and not (kind == "ask" and (carries or asks_seat(it)))
+    )
+
+
+def _back_to_own_end(
+    records: Mapping[str, Session],
+    target: str,
+    replied: MailEntry | None,
+    controllers: Controllers,
+    successor: Successor,
+) -> bool:
+    """Whether a `reply` runs back along an `own` edge: to the asker it replies to, or a record that asker became."""
+    if replied is None or (asker := records.get(replied.from_)) is None:
+        return False
+    return own_end(asker, records) and not controllers(asker) and target in chain(records, replied.from_, successor)
 
 
 def message_gate(
@@ -1539,7 +1614,7 @@ def unserved_is(repo: Any, lack: Any) -> str:
     return f"{repo} is {text}" if text.startswith("unserved") else f"{repo} is unserved: {text}"
 
 
-def read_when(  # noqa: C901 — TD-3712
+def read_when(
     s: Session | None,
     kind: str,
     now: datetime,
@@ -1593,107 +1668,139 @@ def read_when(  # noqa: C901 — TD-3712
             "lands in its inbox and wakes nothing: a person's session is never rung (invariant 5)"
             " — the card's unread chip shows it" + tail
         )
-    if ask and extras and extras.get("fill"):
-        return f"fills {extras['fill']}, an extra of this seat, and lands there: it reads it first" + tail
-    if ask and extras and extras.get("waits") and s is not None:
-        return f"waits on {s.name}: {extras['waits']} — it moves to an extra once one fills" + tail
-    if ask and extras and extras.get("lands") and s is not None:
-        rest = read_when(
-            s,
-            kind,
-            now,
-            person=person,
-            seat=seat,
-            bound=bound,
-            unreachable=unreachable,
-            rings=rings,
-            refills=refills,
-            lapses=lapses,
-            cache=cache,
-            modal_limit=modal_limit,
-            held=held,
-        )
-        return f"lands on {s.name}, an extra of this seat, then {rest}"
+    if ask and extras:
+        if (words := _read_when_filling(s, extras)) is not None:
+            return words + tail
+        if extras.get("lands") and s is not None:
+            rest = read_when(
+                s,
+                kind,
+                now,
+                person=person,
+                seat=seat,
+                bound=bound,
+                unreachable=unreachable,
+                rings=rings,
+                refills=refills,
+                lapses=lapses,
+                cache=cache,
+                modal_limit=modal_limit,
+                held=held,
+            )
+            return f"lands on {s.name}, an extra of this seat, then {rest}"
     state = s.state if s is not None else "exited"
     if state == "unreachable" or unreachable:
         # before the seat and exited rows: a down host's record reads *unreachable* on its card
         # whatever its last state, so the sentence under that card must too (techlead, PR #583)
         return "lands at the home; its host cannot be reached, so it is delivered when the link is back" + tail
     if held:
-        after = " — Start the team to have it read" if person else " — `ao msg person` if it cannot wait"
-        if held.get("by") == "director":  # a prompts seat once the org has a director (§4.9d, TD-2065)
-            line = "waits in the seat's mailbox: the org's director answers in its place, so the seat is not filled"
-            return line + tail
-        if isinstance(unserved := held.get("unserved"), Mapping):  # its repo reads unserved (§4.9d, TD-2936)
-            repo = unserved.get("repo") or ""
-            is_ = unserved_is(repo, unserved.get("lack"))
-            line = f"waits in the seat's mailbox: {is_} — the seat is filled once it is cured"
-            return line + (f" — `ao repo {repo}` says the cure" if person else after) + tail
-        if held.get("repo"):  # a repo's built-in seat, held while none of the repo's teams is started (§4.9d)
-            line = (
-                "waits in the seat's mailbox: every team of its repo is stopped,"
-                " and the seat is filled at the next Start of one"
-            )
-            return line + (" — Start a team of the repo to have it read" if person else after) + tail
-        word = "wound down" if held.get("wound") else "stopped"
-        by = "by you" if held.get("by") == "person" else "at its stop time"
+        return _read_when_held(held, person) + tail
+    if (absent := _read_when_absent(s, state, seat=seat, fills=ask or refills)) is not None:
+        return absent + tail
+    assert s is not None  # an absent record is answered above
+    if (waits := _read_when_waiting(s, now, modal_limit)) is not None:
+        return waits + tail
+    return _read_when_running(s, now, person=person, rings=rings, cache=cache) + tail
+
+
+def _read_when_filling(s: Session | None, extras: Mapping[str, Any]) -> str | None:
+    """An `ask` to a scaled seat that fills an extra, or waits on its own record; None for any other choice."""
+    if extras.get("fill"):
+        return f"fills {extras['fill']}, an extra of this seat, and lands there: it reads it first"
+    if extras.get("waits") and s is not None:
+        return f"waits on {s.name}: {extras['waits']} — it moves to an extra once one fills"
+    return None
+
+
+def _read_when_held(held: Mapping[str, Any], person: bool) -> str:
+    """A seat held from being filled: what holds it, and what would have it read."""
+    after = " — Start the team to have it read" if person else " — `ao msg person` if it cannot wait"
+    if held.get("by") == "director":  # a prompts seat once the org has a director (§4.9d, TD-2065)
+        return "waits in the seat's mailbox: the org's director answers in its place, so the seat is not filled"
+    if isinstance(unserved := held.get("unserved"), Mapping):  # its repo reads unserved (§4.9d, TD-2936)
+        repo = unserved.get("repo") or ""
+        is_ = unserved_is(repo, unserved.get("lack"))
+        line = f"waits in the seat's mailbox: {is_} — the seat is filled once it is cured"
+        return line + (f" — `ao repo {repo}` says the cure" if person else after)
+    if held.get("repo"):  # a repo's built-in seat, held while none of the repo's teams is started (§4.9d)
         line = (
-            f"waits in the seat's mailbox: its team {held.get('team') or ''} is {word} ({by}),"
-            " and the seat is filled at its next Start"
+            "waits in the seat's mailbox: every team of its repo is stopped,"
+            " and the seat is filled at the next Start of one"
         )
-        return line + after + tail
-    on_call = (seat or (s is not None and bool(s.seat))) and state in DEAD
-    if on_call:
-        if ask or refills:
-            return "fills this seat: a session starts on the next tick and reads it first" + tail
+        return line + (" — Start a team of the repo to have it read" if person else after)
+    word = "wound down" if held.get("wound") else "stopped"
+    by = "by you" if held.get("by") == "person" else "at its stop time"
+    line = (
+        f"waits in the seat's mailbox: its team {held.get('team') or ''} is {word} ({by}),"
+        " and the seat is filled at its next Start"
+    )
+    return line + after
+
+
+def _read_when_absent(s: Session | None, state: str, *, seat: bool, fills: bool) -> str | None:
+    """A seat on call, a session not running or one not yet started; None for a live one. `fills` is whether this
+    message fills a seat on call: an `ask`, or a reply that closes its question."""
+    if (seat or (s is not None and bool(s.seat))) and state in DEAD:
+        if fills:
+            return "fills this seat: a session starts on the next tick and reads it first"
         return (
             "waits in the seat's mailbox: a note fills no seat, and is read at the next fill, which a question causes"
         )
     if s is None or state in DEAD:
-        return "read when this session is resumed, or started again under this name" + tail
+        return "read when this session is resumed, or started again under this name"
     if state == "scheduled":
         # §6 *Start time* (TD-152): its mail moves to the session it becomes, which reads it first
         at = start_note({"state": state, "start_at": s.start_at}).removeprefix("starts ") or "its start time"
-        return f"read when it starts, at {at}" + tail
+        return f"read when it starts, at {at}"
+    return None
+
+
+def _read_when_waiting(s: Session, now: datetime, modal_limit: bool) -> str | None:
+    """A live session that something keeps from reading now: a stop, a cap, a prompt or a turn; None where nothing."""
     stop = s.wrapup_sent_at or s.wrapup_at
     if not stop and (until := instant(s.run_until)) is not None:
         stop = until <= now
     if stop or s.gated:
         why = "it is wrapping up" if stop else "it is paused for usage"
-        return f"lands and waits: {why}, and mail never pushes a session past a stop" + tail
-    if state == "limited" and modal_limit:
-        return "lands and waits: the tool's usage-limit dialog is up; it is read once that is answered" + tail
-    if state == "limited":
+        return f"lands and waits: {why}, and mail never pushes a session past a stop"
+    if s.state == "limited":
+        if modal_limit:
+            return "lands and waits: the tool's usage-limit dialog is up; it is read once that is answered"
         cap = s.pending.text if s.pending and s.pending.text else "a usage cap"
-        return f"lands and waits: its account is capped ({cap}), and it is rung after" + tail
-    if state == "needs-you" and _held_by_subagents(s):
-        # only a subagent's prompt holds an idle main thread (§4.2 *A subagent's dialog is held back*,
-        # TD-950): the stack's restore brings back the `idle` beneath it, which the doorbell rings
-        return "rung on the restore to idle, once the subagent's prompt ends" + tail
-    if state == "needs-you":
+        return f"lands and waits: its account is capped ({cap}), and it is rung after"
+    if s.state == "needs-you":
+        if _held_by_subagents(s):
+            # only a subagent's prompt holds an idle main thread (§4.2 *A subagent's dialog is held back*,
+            # TD-950): the stack's restore brings back the `idle` beneath it, which the doorbell rings
+            return "rung on the restore to idle, once the subagent's prompt ends"
         what = "question" if s.pending and s.pending.kind == "question" else "permission"
-        return f"read once its {what} is answered and its turn ends" + tail
-    if state in ("working", "stalled?"):
-        return "read when its turn ends: it is rung on the tick after its Stop" + tail
-    if s.told and not rings:
-        return "lands; nothing is typed into this tool's pane — read on its next look or its next `ao` reply" + tail
-    if s.told:
-        # the budget gates the ring alone: a busy session reads its mail at its Stop regardless
-        # (review of PR #583)
-        if not person and wake_budget_spent(s, now):
-            return "lands without waking it: its wake budget is spent, read on its next look" + tail
-        if cache:
-            return "started again on its brief within a tick, and reads it first" + tail
-        failed = s.doorbell_failed or {}
-        if failed.get("at") and _at_or_after(failed["at"], s.since):
-            # this idle stretch's ring did not land (§4.10 *The doorbell*, TD-1079): never *rung*
-            return (
-                f"lands; its doorbell failed at {failed['at']} ({failed.get('error') or 'unknown'}), so nothing"
-                " was typed — tried again every 5 minutes while it stays idle with that mail unread, and read on"
-                " its next look or its next `ao` reply" + tail
-            )
-        return 'rung within a tick: the doorbell types "you have n unread" into its pane' + tail
-    return (
-        "lands; its idle is a guess from the screen, so nothing is typed into it"
-        " — read on its next look or its next `ao` reply" + tail
-    )
+        return f"read once its {what} is answered and its turn ends"
+    if s.state in ("working", "stalled?"):
+        return "read when its turn ends: it is rung on the tick after its Stop"
+    return None
+
+
+def _read_when_running(s: Session, now: datetime, *, person: bool, rings: bool, cache: bool) -> str:
+    """A session sitting idle: what the doorbell does about it."""
+    if not s.told:
+        return (
+            "lands; its idle is a guess from the screen, so nothing is typed into it"
+            " — read on its next look or its next `ao` reply"
+        )
+    if not rings:
+        return "lands; nothing is typed into this tool's pane — read on its next look or its next `ao` reply"
+    # the budget gates the ring alone: a busy session reads its mail at its Stop regardless
+    # (review of PR #583)
+    if not person and wake_budget_spent(s, now):
+        return "lands without waking it: its wake budget is spent, read on its next look"
+    if cache:
+        return "started again on its brief within a tick, and reads it first"
+    failed = s.doorbell_failed or {}
+    if failed.get("at") and _at_or_after(failed["at"], s.since):
+        # this idle stretch's ring did not land (§4.10 *The doorbell*, TD-1079): never *rung*
+        return (
+            f"lands; its doorbell failed at {failed['at']} ({failed.get('error') or 'unknown'}), so nothing"
+            " was typed — tried again every 5 minutes while it stays idle with that mail unread, and read on"
+            " its next look or its next `ao` reply"
+        )
+    return 'rung within a tick: the doorbell types "you have n unread" into its pane'

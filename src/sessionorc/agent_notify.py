@@ -28,7 +28,7 @@ from sessionorc import settings as settings_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import RpcError, _parse, log
 from sessionorc.mail import PERSON
-from sessionorc.models import now_iso, reference_of
+from sessionorc.models import Session, now_iso, reference_of
 
 PUSH_RETRY = timedelta(minutes=10)  # a key that could not be read, or is missing with devices listed, read again
 
@@ -76,13 +76,86 @@ def _work_ids(mark: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys(ids))
 
 
+def _person_rows(
+    e: Any, graph: Mapping[str, Session], index: dict[str, tuple[str, str]], askers: Mapping[str, str]
+) -> dict[str, _Row]:
+    """The rows one of the person inbox's entries stands as: an open `ask`, and a `blocked` outcome."""
+    card = _card(e, index, askers)
+    s = graph.get(e.from_)
+    name, team = (s.name or e.from_, s.team or "") if s is not None else (e.from_, e.team or "")
+    ref = reference_of(e.about, e.repo) or ""
+    rows: dict[str, _Row] = {}
+    if e.kind == "ask" and e.open:
+        line = notify.ask_line(name, team, ref)
+        ask_card = _card(e, index, askers, needs=True)  # its kept or loose card too (TD-1468)
+        at = e.passed_up or e.at
+        rows[e.id] = _Row(at, line, e.id, e.id, mail=True, until=e.snoozed_until, card=ask_card)
+    outcome = e.outcome or {}
+    if outcome.get("state") == "blocked" and not outcome.get("replied"):  # a replied one is FYI (TD-1694)
+        line = notify.blocked_line(name, team, ref)
+        rows[f"blocked:{e.id}"] = _Row(
+            str(outcome.get("at") or ""), line, e.id, e.id, mail=True, until=e.snoozed_until, card=card
+        )
+    return rows
+
+
+def _held_rows(team: str, mark: dict[str, Any], graph: Mapping[str, Session]) -> dict[str, _Row]:
+    """The questions on seats a team's stop time held (§6 rule 8, TD-1564): a row of their own, with lane ids or
+    without, whatever `on_work` and its bound — told once from `seats_held_at`, never again for a rising count or a
+    second seat; its link and snooze the team-start row's. A person's stop: never."""
+    held = mark.get("seats_held")
+    if not (isinstance(held, dict) and held and mark.get("seats_held_by") == "until"):
+        return {}
+    k = f"work:{team}"
+    seats = [(graph[a].name or a) if a in graph else a for a in held]
+    n = sum(v for v in held.values() if isinstance(v, int))
+    line = notify.held_line(team, n, seats)
+    return {f"held:{team}": _Row(str(mark.get("seats_held_at") or ""), line, k, f"{k}|work")}
+
+
+def _work_rows(team: str, mark: dict[str, Any], graph: Mapping[str, Session], on_work: str) -> dict[str, _Row]:
+    """The row of a team whose lanes gained work (§6 rule 8), where there is one to tell."""
+    stopped = mark.get("stopped") if isinstance(mark.get("stopped"), dict) else None
+    if stopped is not None:
+        # a stopped team is never started, so its row is told under `ask` and `start` alike — unless the
+        # person stopped it, which is a fact kept in view, not a question (§6 rule 8, TD-781)
+        if stopped.get("by") == "person":
+            return {}
+    elif mark.get("held") or on_work != "ask":
+        return {}  # under `on_work: start` a held mark is the home's own wait, and nobody's stop
+    ids = _work_ids(mark)
+    if not ids:
+        return {}
+    k = f"work:{team}"
+    if stopped is not None:
+        line = notify.work_line(team, len(ids), stopped=True)
+    else:
+        # a team that runs on names its finished members (TD-466): the home wrote the mark for them alone
+        # *runs on* as the home reads it: its crew alone, a person's session in it keeps nothing live
+        crew = work_mod.crew(r for r in graph.values() if r.team == team)
+        live = any(r.state not in work_mod.DEAD for r in crew)
+        finished = [str(m) for m in mark.get("members") or {}] if live else None  # keyed by name
+        line = notify.work_line(team, len(ids), finished)
+    return {k: _Row(str(mark.get("at") or ""), line, k, f"{k}|work")}
+
+
 class NotifyMixin:
-    def _notify_rows(self) -> dict[str, _Row]:  # noqa: C901 — TD-3712
+    def _notify_rows(self) -> dict[str, _Row]:
         """Every row standing now that is told when it stops someone, by a key of its own; each `line`
         built from structured fields alone (§4.10 *What a message says*)."""
         graph = self._graph()
-        rows: dict[str, _Row] = {}
         index = self._kept.index(self._queue)
+        rows = self._notify_state_rows(graph, index)
+        rows.update(self._notify_restart_rows(graph, index))
+        rows.update(self._notify_mail_rows(graph, index))
+        rows.update(self._notify_team_rows(graph))
+        rows.update(self._notify_spell_rows(datetime.now(UTC)))
+        rows.update(self._notify_killed_rows())
+        return rows
+
+    def _notify_state_rows(self, graph: Mapping[str, Session], index: dict[str, tuple[str, str]]) -> dict[str, _Row]:
+        """The state rows and identity alarms the attention pass stands on."""
+        rows: dict[str, _Row] = {}
         for key, (kind, began, _text) in self._attention.items():
             sid, slot = key.split("|", 1)
             s = graph.get(sid)
@@ -98,6 +171,11 @@ class NotifyMixin:
             elif slot == "alarm" and kind == "alarm":
                 k = f"{sid}|alarm"
                 rows[k] = _Row(began, notify.alarm_line(name, team), k, k)
+        return rows
+
+    def _notify_restart_rows(self, graph: Mapping[str, Session], index: dict[str, tuple[str, str]]) -> dict[str, _Row]:
+        """A record the tick could not restart."""
+        rows: dict[str, _Row] = {}
         for sid, s in graph.items():
             if at := _restart_at(s):
                 k = f"{sid}|restart"
@@ -105,30 +183,20 @@ class NotifyMixin:
                 card = index.get(queue_mod.HOLDER + sid)
                 link = f"{sid}:restart" if card else k
                 rows[k] = _Row(at, notify.restart_line(s.name or sid, s.team or ""), link, k, card=card)
+        return rows
+
+    def _notify_mail_rows(self, graph: Mapping[str, Session], index: dict[str, tuple[str, str]]) -> dict[str, _Row]:
+        """The person inbox's open questions and `blocked` outcomes, and those of work handed to a session."""
         # keyed by whole address against the home's host; an entry the person handed a session reads its first
         # addressee's repo, as the Inbox's rows read it (TD-1541)
         handed = [e for r in graph.values() for e in r.inbox if e.handed_entry]
         askers = queue_mod.asker_repos(
             [*self.person_inbox, *handed], graph.values(), queue_mod.repo_roots(self._repos), self.host
         )
+        rows: dict[str, _Row] = {}
         for e in self.person_inbox:
-            if e.from_ == PERSON:
-                continue
-            card = _card(e, index, askers)
-            s = graph.get(e.from_)
-            name, team = (s.name or e.from_, s.team or "") if s is not None else (e.from_, e.team or "")
-            ref = reference_of(e.about, e.repo) or ""
-            if e.kind == "ask" and e.open:
-                line = notify.ask_line(name, team, ref)
-                ask_card = _card(e, index, askers, needs=True)  # its kept or loose card too (TD-1468)
-                at = e.passed_up or e.at
-                rows[e.id] = _Row(at, line, e.id, e.id, mail=True, until=e.snoozed_until, card=ask_card)
-            outcome = e.outcome or {}
-            if outcome.get("state") == "blocked" and not outcome.get("replied"):  # a replied one is FYI (TD-1694)
-                line = notify.blocked_line(name, team, ref)
-                rows[f"blocked:{e.id}"] = _Row(
-                    str(outcome.get("at") or ""), line, e.id, e.id, mail=True, until=e.snoozed_until, card=card
-                )
+            if e.from_ != PERSON:
+                rows.update(_person_rows(e, graph, index, askers))
         # work the person handed a session (§4.10 *An entry handed to a seat*): its one copy is the
         # holder's, and the Inbox counts it under Needs you once it comes back `blocked`
         for addr, r in graph.items():
@@ -145,89 +213,62 @@ class NotifyMixin:
                         until=e.snoozed_until,
                         card=_card(e, index, askers),
                     )
+        return rows
+
+    def _notify_team_rows(self, graph: Mapping[str, Session]) -> dict[str, _Row]:
+        """A wound-down or stopped team whose lanes gained work, and the questions its stop time held."""
         doc = settings_mod.load()
         on_work = {
             name: (t or {}).get("on_work", settings_mod.ON_WORK_DEFAULT) for name, t in settings_mod.teams(doc).items()
         }
+        rows: dict[str, _Row] = {}
         for team, rec in (self._host_rec.get("teams") or {}).items():
             mark = rec.get("work_waiting") if isinstance(rec, dict) else None
             if not isinstance(mark, dict):
                 continue
-            held = mark.get("seats_held")
-            if isinstance(held, dict) and held and mark.get("seats_held_by") == "until":
-                # the questions on seats its stop time held (§6 rule 8, TD-1564): a row of their own, with lane ids
-                # or without, whatever `on_work` and its bound — told once from `seats_held_at`, never again for a
-                # rising count or a second seat; its link and snooze the team-start row's. A person's stop: never.
-                k = f"work:{team}"
-                seats = [(graph[a].name or a) if a in graph else a for a in held]
-                n = sum(v for v in held.values() if isinstance(v, int))
-                rows[f"held:{team}"] = _Row(
-                    str(mark.get("seats_held_at") or ""), notify.held_line(team, n, seats), k, f"{k}|work"
-                )
-            stopped = mark.get("stopped") if isinstance(mark.get("stopped"), dict) else None
-            if stopped is not None:
-                # a stopped team is never started, so its row is told under `ask` and `start` alike — unless the
-                # person stopped it, which is a fact kept in view, not a question (§6 rule 8, TD-781)
-                if stopped.get("by") == "person":
-                    continue
-            elif mark.get("held") or on_work.get(team, settings_mod.ON_WORK_DEFAULT) != "ask":
-                continue  # under `on_work: start` a held mark is the home's own wait, and nobody's stop
-            if ids := _work_ids(mark):
-                k = f"work:{team}"
-                if stopped is not None:
-                    rows[k] = _Row(
-                        str(mark.get("at") or ""), notify.work_line(team, len(ids), stopped=True), k, f"{k}|work"
-                    )
-                    continue
-                # a team that runs on names its finished members (TD-466): the home wrote the mark for them alone
-                # *runs on* as the home reads it: its crew alone, a person's session in it keeps nothing live
-                crew = work_mod.crew(r for r in graph.values() if r.team == team)
-                live = any(r.state not in work_mod.DEAD for r in crew)
-                finished = [str(m) for m in mark.get("members") or {}] if live else None  # keyed by name
-                line = notify.work_line(team, len(ids), finished)
-                rows[k] = _Row(str(mark.get("at") or ""), line, k, f"{k}|work")
-        # *CI not starting* for an account (§4.4 *Its spell*, TD-687): one row a spell, begun at its `since`, so
-        # it is told once per spell — a re-run that reads `not_run` again, or a snooze that runs out, is the same row
-        for key, spell in (self._host_rec.get("ci_spells") or {}).items():
-            if not isinstance(spell, dict) or not spell.get("since"):
-                continue
-            k = f"ci_not_run:{key}"
+            rows.update(_held_rows(team, mark, graph))
+            rows.update(_work_rows(team, mark, graph, on_work.get(team, settings_mod.ON_WORK_DEFAULT)))
+        return rows
+
+    def _notify_spells(self, name: str) -> list[tuple[str, dict[str, Any]]]:
+        """The spells the host record keeps under `name` that have begun."""
+        kept = (self._host_rec.get(name) or {}).items()
+        return [(key, spell) for key, spell in kept if isinstance(spell, dict) and spell.get("since")]
+
+    def _notify_spell_rows(self, now: datetime) -> dict[str, _Row]:
+        """One row a spell for what the host itself says, each begun at its `since`, so told once per spell; a
+        snoozed row is seen and never told."""
+        rows: dict[str, _Row] = {}
+
+        def row(k: str, since: Any, line: str, what: str) -> None:
+            rows[k] = _Row(str(since), line, k, f"{k}|{what}", snooze_is_seen=True)
+
+        # *CI not starting* for an account (§4.4 *Its spell*, TD-687): a re-run that reads `not_run` again, or a
+        # snooze that runs out, is the same row
+        for key, spell in self._notify_spells("ci_spells"):
             n = len((spell.get("row") or {}).get("items") or [])
-            line = notify.ci_line(str(spell.get("owner") or key), n)
-            rows[k] = _Row(str(spell["since"]), line, k, f"{k}|ci_not_run", snooze_is_seen=True)
-        # *temporary space low* for a host's pool (§4.6 *Told before the pool is full*, TD-2083): one row a spell, so
-        # told once per spell, and a snoozed row is seen and never told
-        for key, spell in (self._host_rec.get("disk_low") or {}).items():
-            if not isinstance(spell, dict) or not spell.get("since"):
-                continue
-            k = f"disk_low:{key}"
-            rows[k] = _Row(str(spell["since"]), notify.disk_low_line(spell), k, f"{k}|disk_low", snooze_is_seen=True)
+            row(f"ci_not_run:{key}", spell["since"], notify.ci_line(str(spell.get("owner") or key), n), "ci_not_run")
+        # *temporary space low* for a host's pool (§4.6 *Told before the pool is full*, TD-2083)
+        for key, spell in self._notify_spells("disk_low"):
+            row(f"disk_low:{key}", spell["since"], notify.disk_low_line(spell), "disk_low")
         # *memory low* for a host's half (§4.6 *Told when memory runs short*, TD-2136), likewise
-        for key, spell in (self._host_rec.get("memory_low") or {}).items():
-            if not isinstance(spell, dict) or not spell.get("since"):
-                continue
-            k = f"memory_low:{key}"
-            line = notify.memory_low_line(spell)
-            rows[k] = _Row(str(spell["since"]), line, k, f"{k}|memory_low", snooze_is_seen=True)
-        # *waiting for room* for a host (§4.9 *What waits is said*, TD-2887): one row a spell once its `since` is
-        # `ROOM_WAIT` old, begun at its `since`, so told once per spell; it ends when the wait lapses or is settled
-        now = datetime.now(UTC)
+        for key, spell in self._notify_spells("memory_low"):
+            row(f"memory_low:{key}", spell["since"], notify.memory_low_line(spell), "memory_low")
+        # *waiting for room* for a host (§4.9 *What waits is said*, TD-2887): one row once its `since` is
+        # `ROOM_WAIT` old; it ends when the wait lapses or is settled
         for host, wait in roomwait.standing(self._host_rec.get("room_waits"), now).items():
-            if not wait.get("since") or not roomwait.due(wait, now):
-                continue
-            k = f"room_wait:{host}"
-            line = notify.room_wait_line(host, wait)
-            rows[k] = _Row(str(wait["since"]), line, k, f"{k}|room_wait", snooze_is_seen=True)
+            if wait.get("since") and roomwait.due(wait, now):
+                row(f"room_wait:{host}", wait["since"], notify.room_wait_line(host, wait), "room_wait")
         # *processes left behind* for a host (§4.6 *Told what finished sessions left running*, TD-2137), likewise
-        for key, spell in (self._host_rec.get("left_behind") or {}).items():
-            if not isinstance(spell, dict) or not spell.get("since"):
-                continue
-            k = f"left_behind:{key}"
-            line = notify.left_behind_line(spell)
-            rows[k] = _Row(str(spell["since"]), line, k, f"{k}|left_behind", snooze_is_seen=True)
-        # *sessions killed* (§4.2 *A session the machine ended*, §4.10 *What is told*, TD-2820): one row an incident
-        # once it is told and while it is shown, begun at its `told`, so it is told once; the row has no Snooze, so
-        # its snooze key is one the store never holds
+        for key, spell in self._notify_spells("left_behind"):
+            row(f"left_behind:{key}", spell["since"], notify.left_behind_line(spell), "left_behind")
+        return rows
+
+    def _notify_killed_rows(self) -> dict[str, _Row]:
+        """*sessions killed* (§4.2 *A session the machine ended*, §4.10 *What is told*, TD-2820): one row an incident
+        once it is told and while it is shown, begun at its `told`, so it is told once; the row has no Snooze, so
+        its snooze key is one the store never holds."""
+        rows: dict[str, _Row] = {}
         for inc in killed_mod.standing(self._killed, datetime.now(UTC)):
             if not inc.get("told"):
                 continue
@@ -248,7 +289,7 @@ class NotifyMixin:
             return _parse(until) > now
         return False
 
-    def _notify_pass(self, now: datetime) -> None:  # noqa: C901 — TD-3712
+    def _notify_pass(self, now: datetime) -> None:
         """Once a tick, at the home: what to tell, while either channel is on (§4.10 *Told on the home-screen app
         too*). A told row's key is kept in `notified` until its row ends, so it is told once whichever channels
         carry it; a row that ends and begins again is a new row. Nothing is sent with both channels off or on a
@@ -263,37 +304,62 @@ class NotifyMixin:
         doc = settings_mod.load()
         tg = settings_mod.telegram(doc)
         pcfg = settings_mod.push(doc)
+        push_wanted, push_sends = self._notify_push_state(pcfg, now)
+        due_seen = self._notify_see_snoozed(rows, now)
+        due = self._notify_due(rows, now) if tg is not None or push_wanted else []
+        items = self._notify_take(due, now)
+        if gone or due or due_seen:
+            store.save(self.trail, self.attention_snoozed)
+        if items and (tg is not None or push_sends):
+            task = asyncio.create_task(self._notify_deliver(tg, pcfg if push_sends else None, items))
+            self._bg.add(task)
+            task.add_done_callback(self._bg.discard)
+
+    def _notify_push_state(self, pcfg: dict[str, Any], now: datetime) -> tuple[bool, bool]:
+        """Whether push is wanted and whether it sends now, the key read again where it is due."""
         pdoc = push_mod.load()
         self._push_keep_reading(pcfg, pdoc, now)
         # push is wanted while it is on and a device is listed; it sends only while the key reads *key* — paused
         # (*no key*, *unreadable*, or no reading yet) no child runs and every row is one no device took
-        push_wanted = pcfg["on"] and bool(pdoc["devices"])
-        push_sends = push_wanted and pdoc.get("key") == push_mod.KEY
-        if push_wanted and push_mod.paused(pdoc):
+        wanted = pcfg["on"] and bool(pdoc["devices"])
+        sends = wanted and pdoc.get("key") == push_mod.KEY
+        if wanted and push_mod.paused(pdoc):
             push_mod.save(pdoc)
-        due: list[tuple[str, _Row]] = []
-        due_seen = False
+        return wanted, sends
+
+    def _notify_see_snoozed(self, rows: dict[str, _Row], now: datetime) -> bool:
+        """A row snoozed before its first telling, where that means seen: kept as told. Says whether any was."""
+        notified = self.attention_store.notified
+        seen = False
         for key, row in rows.items():
-            if row.snooze_is_seen and key not in store.notified and self._notify_snoozed(row, now):
-                store.notified[key] = now_iso()  # seen, as if told, either channel on or off: never told in this life
-                due_seen = True
-        if tg is not None or push_wanted:
-            for key, row in sorted(rows.items(), key=lambda kv: kv[1].began):
-                if key in store.notified:
-                    continue
-                try:
-                    stood = now - _parse(row.began)
-                except (ValueError, TypeError):
-                    continue
-                if stood < notify.HOLD or stood > notify.HOLD + notify.LATE or self._notify_snoozed(row, now):
-                    continue  # not yet; or a backlog, never told (§4.10 *newly*); or the person's *not now*
-                due.append((key, row))
+            if row.snooze_is_seen and key not in notified and self._notify_snoozed(row, now):
+                notified[key] = now_iso()  # seen, as if told, either channel on or off: never told in this life
+                seen = True
+        return seen
+
+    def _notify_due(self, rows: dict[str, _Row], now: datetime) -> list[tuple[str, _Row]]:
+        """The rows to tell now, oldest first."""
+        due: list[tuple[str, _Row]] = []
+        for key, row in sorted(rows.items(), key=lambda kv: kv[1].began):
+            if key in self.attention_store.notified:
+                continue
+            try:
+                stood = now - _parse(row.began)
+            except (ValueError, TypeError):
+                continue
+            if stood < notify.HOLD or stood > notify.HOLD + notify.LATE or self._notify_snoozed(row, now):
+                continue  # not yet; or a backlog, never told (§4.10 *newly*); or the person's *not now*
+            due.append((key, row))
+        return due
+
+    def _notify_take(self, due: list[tuple[str, _Row]], now: datetime) -> list[tuple[str, _Row] | None]:
+        """The due rows marked told, and what is sent of them: none seen on a page, the burst bounded."""
         watched = self._notify_watched_at is not None and now - self._notify_watched_at <= notify.WATCHED
         items: list[tuple[str, _Row] | None] = []  # None is *and more need you*
         stamp = now_iso()
         for key, row in due:
             # told, or on a visible page, or held back by the burst, or paused: in each case never told afterwards
-            store.notified[key] = stamp
+            self.attention_store.notified[key] = stamp
             if watched:
                 continue  # it was on a screen, where the top bar's count rose (§4.10 *Looking*)
             self._notify_sent = [t for t in self._notify_sent if now - t < notify.BURST_WINDOW]
@@ -306,12 +372,7 @@ class NotifyMixin:
                 items.append(None)
                 self._notify_quiet_until = now + notify.BURST_WINDOW
             self._notify_sent.append(now)
-        if gone or due or due_seen:
-            store.save(self.trail, self.attention_snoozed)
-        if items and (tg is not None or push_sends):
-            task = asyncio.create_task(self._notify_deliver(tg, pcfg if push_sends else None, items))
-            self._bg.add(task)
-            task.add_done_callback(self._bg.discard)
+        return items
 
     @staticmethod
     def _notify_text(tg: dict[str, Any], item: tuple[str, _Row] | None) -> str:

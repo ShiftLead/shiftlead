@@ -8,6 +8,7 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
 from test_ui_repo_page import client, fake
 from test_ui_team_summary import NOW, member
 
@@ -120,7 +121,10 @@ def test_one_entry_of_each_kind_and_the_residue_flagged():
     assert ledger.flags(got) == [*FLAGS, EVAL_FLAG]
 
 
-def test_the_kind_bar_draws_the_seven_kinds_in_order_with_a_legend():
+@pytest.mark.parametrize(
+    "fifth", [pytest.param("no lane", marks=pytest.mark.first_shape, id="before"), "under way"]
+)  # the fifth kind's word: after the cut-over no lane is read, and an entry claimed is *under way*
+def test_the_kind_bar_draws_the_seven_kinds_in_order_with_a_legend(fifth):
     r = _reading("/r/samscrape")
     s = ui.team_summary("grind", [member("g1", "idle")], {"/r/samscrape": r}, {}, now=NOW)
     html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
@@ -137,7 +141,7 @@ def test_the_kind_bar_draws_the_seven_kinds_in_order_with_a_legend():
         "design",
         "for you",
         "live check",
-        "no lane",
+        fifth,
         "blocked",
         "evaluation",
         "other",
@@ -187,7 +191,10 @@ def test_the_repo_page_board_places_each_kind_and_flags_the_other(tmp_path, monk
     assert f'<span class="meta flag">· {ledger.NO_LANE}</span>' in row[: row.index("</div>")]
 
 
-def test_ao_repo_reads_the_seven_counts_and_lists_by_the_mapping(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize(
+    "fifth", [pytest.param("no lane", marks=pytest.mark.first_shape, id="before"), "under way"]
+)  # the fifth kind's word: after the cut-over no lane is read, and an entry claimed is *under way*
+def test_ao_repo_reads_the_seven_counts_and_lists_by_the_mapping(tmp_path, monkeypatch, capsys, fifth):
     """§4.7: pickable rows are *pickable* plus a live check nothing blocks; design rows *design*; the
     blocked rows what only waits, a live check behind its `event (live…)` gate among them (TD-3487); a live
     check blocked by a decision alone is listed nowhere; the *other* flags under the line."""
@@ -206,7 +213,7 @@ def test_ao_repo_reads_the_seven_counts_and_lists_by_the_mapping(tmp_path, monke
     assert cli.main(["repo"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].endswith(
-        "9 open entries: 1 pickable, 1 design, 1 for you, 1 live check, 0 no lane, 2 blocked, 1 evaluation,"
+        f"9 open entries: 1 pickable, 1 design, 1 for you, 1 live check, 0 {fifth}, 2 blocked, 1 evaluation,"
         " 2 other · read ? ago"
     )
     assert lines[1:4] == [*(f"  {x}" for x in FLAGS), f"  {EVAL_FLAG}"]

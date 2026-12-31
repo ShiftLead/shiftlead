@@ -54,6 +54,7 @@ def test_a_value_that_is_no_whole_number_is_read_as_with_settings_reads_it(world
     assert "set aside" not in cli._team_setting_line("ao-grind", {"max": {"mill": "two"}}, team)
 
 
+@pytest.mark.first_shape
 def test_the_settings_line_says_each_key_set_aside(world, capsys):  # noqa: F811
     tmp_path, state = world
     _file(tmp_path, {"grind": 4, **REFUSED})

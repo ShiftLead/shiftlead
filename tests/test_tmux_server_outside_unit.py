@@ -181,6 +181,7 @@ def _refusing(agent, monkeypatch, why: list[str | None]):
     monkeypatch.setattr(agent, "_server_refusal", lambda: why[0])
 
 
+@pytest.mark.first_shape
 async def test_a_schedules_reset_under_a_refusal_waits_and_fires_once_the_unit_runs(agent, monkeypatch):
     import test_schedule as ts
 
@@ -222,6 +223,7 @@ async def test_a_schedules_reset_under_a_refusal_waits_and_fires_once_the_unit_r
     assert [c[0] for c in replays.calls] == ["grinder-ao-1"] and ts._rec_of(agent)["schedule_fired"] == ts._iso(past)
 
 
+@pytest.mark.first_shape
 async def test_rule_8s_start_under_a_refusal_is_held_and_counts_no_start(agent, tmp_path, monkeypatch):
     import test_work_start as tw
     from conftest import park_ticks
@@ -472,6 +474,7 @@ async def test_an_agent_started_with_the_unit_installed_and_down_serves_and_refu
 # An unattended seat is written held, with none: a team whose only records here are seats starts under a refusal.
 
 
+@pytest.mark.first_shape
 async def test_a_team_whose_records_here_are_unattended_seats_alone_starts_under_a_refusal(agent, monkeypatch):
     import json
 
