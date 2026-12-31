@@ -51,3 +51,4 @@
 - [Check a survey's sweeping words first](check-a-surveys-sweeping-words-first.md) — "all", "never", "commonest": check each against its source, or narrow it
 - [Long pastes break in Paul's terminal](long-pastes-break-in-pauls-terminal.md) — give a script file and one short command; read the file back after a paste
 - [Ask in words, not letter codes](ask-in-words-not-letter-codes.md) — choices Paul can type back as they read
+- [Judge a suite worker change by its failures](judge-a-suite-worker-change-by-its-failures.md) — same hours, another machine beside it, and which tests failed
