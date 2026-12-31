@@ -27,6 +27,21 @@ def tree(tmp_path: Path) -> Path:
     return tmp_path
 
 
+def branches(name: str, ifs: int) -> str:
+    """A function of complexity `ifs` + 1."""
+    body = " ".join(f"if (a === {i}) return {i};" for i in range(ifs))
+    return f"const {name} = function (a) {{ {body} return 0; }}; void {name};"
+
+
+ELEVEN, TEN = branches("eleven", 10), branches("ten", 9)
+
+
+def test_a_complexity_of_ten_passes(tree: Path, capfd: pytest.CaptureFixture[str]) -> None:
+    plant(tree, "app.js", TEN)
+    code, out = run(tree, capfd)
+    assert code == 0, out
+
+
 def run(root: Path, capfd: pytest.CaptureFixture[str]) -> tuple[int, str]:
     code = lint_js.main(["--root", str(root)])
     got = capfd.readouterr()
@@ -67,6 +82,10 @@ def test_the_tree_passes(tree: Path, capfd: pytest.CaptureFixture[str]) -> None:
         ("sw.js", "function added() {} added();", "no-implicit-globals"),
         ("team.js", "void /\\x1b/;", "no-control-regex"),
         ("team.js", "// oxlint-disable-next-line no-undef -- excuses nothing\nvoid 0;", "Unused oxlint-disable"),
+        # a complexity of eleven fails (TD-3735), and so does a mark whose function is at ten or under
+        ("app.js", ELEVEN, "has a complexity of 11"),
+        ("sw.js", f"(function () {{ {ELEVEN} eleven(1); }})();", "has a complexity of 11"),
+        ("team.js", f"// oxlint-disable-next-line complexity -- TD-1\n{TEN}", "Unused oxlint-disable"),
     ],
 )
 def test_a_fault_fails_it(tree: Path, capfd: pytest.CaptureFixture[str], name: str, line: str, said: str) -> None:

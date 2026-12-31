@@ -74,7 +74,7 @@ _ID = re.compile(entryid.ID)
 CLOSED = "closed"
 _COPY = re.compile(rf"{CLOSED}/(?P<id>{entryid.ID})@(?P<day>\d{{4}}-\d\d-\d\d)(?:-(?P<n>[2-9]|[1-9]\d+))?\.json")
 # a built-in seat's job (§4.9d *How each one runs*)
-JOB_KEY = re.compile(rf"board-[0-9a-f]{{8}}|answer-{entryid.ID}|pr-[1-9]\d{{0,6}}")
+JOB_KEY = re.compile(rf"board-[0-9a-f]{{8}}|answer-{entryid.ID}|pr-[1-9]\d{{0,6}}|explain-{entryid.ID}")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
@@ -892,7 +892,7 @@ class StageStore:
     @staticmethod
     def _job_path(key: str) -> str:
         if not JOB_KEY.fullmatch(key):
-            raise ValueError(f"a job's key is board-<item id>, answer-TD-<n> or pr-<number>, not {key!r}")
+            raise ValueError(f"a job's key is board-<id>, answer-TD-<n>, pr-<number> or explain-TD-<n>, not {key!r}")
         return f"jobs/{key}.json"
 
     def job(self, key: str) -> dict[str, Any] | None:
