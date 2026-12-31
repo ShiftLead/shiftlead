@@ -342,6 +342,7 @@
  "merging": {
   "head": "6b33a465a076ec87b5b0d41c5a7d5c45e0feb2ba",
   "stage": "fact-check",
-  "outcome": "ship"
+  "outcome": "ship",
+  "unread_since": "2026-12-31T00:14:02Z"
  }
 }
