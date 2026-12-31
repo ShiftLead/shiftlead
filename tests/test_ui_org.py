@@ -2159,7 +2159,7 @@ def test_the_pages_script_writes_the_same_words_on_every_sync():
     sync = js.split("function syncTeams()")[1].split("\n  }\n")[0]
     assert "b.dataset.live" in sync and "b.dataset.ended" in sync and "b.dataset.n" not in sync
     assert "`${live} live`" in sync and "`${ended} ended`" in sync and '.join(" · ")' in sync and '"0 live"' in sync
-    assert "session" not in sync.split("b.textContent")[1].split(";")[0]
+    assert "session" not in sync.split('AO.put(b, "textContent"')[1].split(";")[0]
 
 
 def test_a_switched_teams_card_is_titled_and_explained_by_its_own_start_and_wind_down(monkeypatch):
