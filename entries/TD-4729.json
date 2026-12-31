@@ -2,17 +2,17 @@
  "id": "TD-4729",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4729",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4729",
  "pr": 7453,
- "entered_at": "2026-12-31T16:44:57Z",
+ "entered_at": "2026-12-31T16:47:51Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c69e434093759e2e709a82e0f02dd03dce04d717",
+   "head": "783e0196dda52c9ab6fbf41f3abc35eb7288d2a8",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -573,6 +573,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T16:44:57Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4729 (#7453) read at 783e0196: one build-changing finding, checked against the code by reading; nothing was run. The fifth read's three findings are answered. The kept-alive events run, as designed, drops the refresh a joining page gets today, and the design says nothing changes there. 1. build-changing (false statement): \u00a74.5 \"The Sessions page's own time\" item 1 says \"A stream that joins within the minute takes it over\", and that what moves between a load's reads and the stream's join is missed until the record's next delta \"as it is today for every field of every card\". With one page open that is not so today. The last stream's leaving cancels the run (ui/fanout.py Fanout.leave), so a reload or a move to another page starts a new one, whose subscribe the home answers by pushing every record and every repo's reading (sessionorc/agent_serve.py: the subscriber starts empty, then _push_changes); fan_step sends each to the joining page, card markup included, or Focus's own record in full. Run has no send of its own on a join: fan.join only appends the stream. Built as written, a reload or a Sessions-to-Focus click within the minute gets nothing until something else moves, so a session that went idle or started asking while the page was made stays drawn wrong on a quiet record, and the headers with it. TD-4743's test (\"one that joins within it on the same run\") passes on exactly that. TD-4731 would close it, but neither build waits on it. Say what a stream that takes over a lingering run is sent (for example every record from the run's fleet as a new subscribe gives it today, and the groups), and give TD-4743 the test: move a record between the load's list and a join within the minute and find the page redrawn. The same text is in \u00a74.4 \"Per-session views\".",
+   "by": "ao-shiftlead-first-read-td-4729",
+   "to": "design",
+   "head": "783e0196dda52c9ab6fbf41f3abc35eb7288d2a8",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4729",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T16:45:16Z",
+    "ended": "2026-12-31T16:47:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 978830,
+      "cache_write": 116879,
+      "input": 22,
+      "output": 7806,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6435
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 210,
+      "output": 112749,
+      "cache_read": 13981117,
+      "cache_write": 873922,
+      "turns": 105,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.0217
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T16:47:51Z"
   }
  ],
  "intent": null,
