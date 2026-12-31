@@ -2,18 +2,19 @@
  "id": "TD-4715",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4715",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4715",
  "pr": 7429,
- "entered_at": "2026-12-31T00:08:06Z",
+ "entered_at": "2026-12-31T00:10:57Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "6b33a465a076ec87b5b0d41c5a7d5c45e0feb2ba",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "6b33a465a076ec87b5b0d41c5a7d5c45e0feb2ba",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:08:06Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #7429 at 6b33a465a0. Ready. I checked the design against queue.py (apply_picks, promote_lines, line_stub, cut_lines), cardfind.py (index, match), queue_part.html, queue_review.html and entries_review.py: a completed line has one repo, its n and its windows, so counts by repo and window add up under chips; the find's index holds every completed line of the month; the picker's counts are drawn once by the server today; Entries to review sends every card, with its place or its maybe; every function TD-4717 and TD-4722 name exists. Worth keeping has three answers and the third can be looked up in the ledger. No work is given to a model. The docs precheck is green. I found nothing new that blocks, and confirm the first read's six minor findings, each against the head: 1. docs/history/TD-4715.md has no \u00a74.5a or \u00a74.5e heading though both sections change. 2. Synopsis: 'a go-live line shows only while that repo is picked' is false with nothing picked; and it names TD-4722, an id Paul does not know. 3. Synopsis: 'never lost behind a pick' overstates: a chip hides that Also for you row behind a count line, and a find hides it with no notice. 4. \u00a74.9f The filters does not say what Approve all does with one shown card; the template draws it only for two or more (queue_review.html), so TD-4722 could be built either way: carry this into the build. 5. TD-3902 Done when says the promote line is hidden 'with' a promote that needs the person, which has no line (\u00a74.5d). 6. 'A number is never drawn that the page only guesses' does not hold for a window held whole while an askable find's answer is out: it is counted by ids and titles and may rise.",
+   "by": "ao-shiftlead-second-read-td-4715",
+   "to": "fact-check",
+   "head": "6b33a465a076ec87b5b0d41c5a7d5c45e0feb2ba",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4715",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:08:52Z",
+    "ended": "2026-12-31T00:10:57Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 627449,
+      "cache_write": 88712,
+      "input": 18,
+      "output": 7867,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8597
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:10:57Z"
   }
  ],
  "intent": null,
