@@ -245,7 +245,7 @@ def test_the_debt_heading_says_what_needs_a_team_and_what_is_stale_and_the_row_i
         **built_in,
     )
     html = client(monkeypatch, tmp_path, page_reads([seat])).get("/repo/samscrape?open=pickable").text
-    debt = html[html.index('<section class="rsec" id="debt">') : html.index('id="completed"')]
+    debt = html[html.index('<section class="rsec" id="debt"') : html.index('id="completed"')]
     head = debt[: debt.index('id="board"')]
     assert 'needs a team: <a href="#TD-320">TD-320</a>, <a href="#TD-321">TD-321</a> — handed to techlead-sam' in head
     assert 'the ledger declares db-old, which no definition holds: <a href="#TD-321">TD-321</a>' in head
@@ -260,7 +260,7 @@ def test_the_debt_heading_says_what_needs_a_team_and_what_is_stale_and_the_row_i
     # nobody to hand them to: why, in `ao repo`'s words; a ledger that declares no teams has nothing stale
     r["ledger"]["declared_teams"] = []
     html = client(monkeypatch, tmp_path, page_reads([])).get("/repo/samscrape").text
-    head = html[html.index('<section class="rsec" id="debt">') :]
+    head = html[html.index('<section class="rsec" id="debt"') :]
     head = head[: head.index('class="rlist"')]
     assert "— no techlead seat to tag them</div>" in head
     assert "the ledger leaves out sam-db" in head and "the ledger leaves out sam-grind" in head

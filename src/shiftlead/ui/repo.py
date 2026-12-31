@@ -12,13 +12,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from markupsafe import Markup
+
 from sessionorc import entryid, ledger, reports, teamstore
 from sessionorc import settle as settle_mod
 from sessionorc.instants import instant
 from sessionorc.models import has_control, is_ended, stop_note
 from shiftlead import doctor, repoconfig, review, teamrun, teams
 from shiftlead import org as orgmod
-from shiftlead.homes import age_words
 
 from . import uiconf
 from .cards import (
@@ -31,7 +32,7 @@ from .cards import (
     state_counts,
     unseen_count,
 )
-from .common import _age, host_name, live_divider, promote_reading
+from .common import _age, aged, host_name, live_divider, promote_reading, said_text
 from .inbox import work_note, work_started
 from .org import (
     COMPLETED_WORD,
@@ -269,11 +270,14 @@ def pr_rows(
                 "url": str(p.get("url") or ""),
                 "author": {"id": who["id"], "name": who.get("name") or who["id"]} if who else None,
                 "login": str(p.get("author") or ""),
+                "at": str(p.get("created") or ""),
                 "age": _age(p.get("created"), now),
                 "draft": bool(p.get("draft")),
                 "standing": st,
                 "unasked": {
                     "word": f"unasked · {_age(tag['created'], now)}",
+                    "at": str(tag["created"] or ""),
+                    "age": _age(tag["created"], now),
                     "title": f"touches held paths ({', '.join(tag['paths'])}): {review.unasked_hint(p['number'], tag)}"
                     " — where your own ao pr held says held",
                 }
@@ -365,6 +369,7 @@ def completed_rows(
                     "url": str(c.get("url") or "") or (f"{web}/pull/{pr}" if web and pr is not None else ""),
                     "author": {"id": who["id"], "name": who.get("name") or who["id"]} if who else None,
                     "login": str(c.get("author") or ""),
+                    "at": str(c.get("closed") or ""),
                     "age": _age(c.get("closed"), now),
                     "sha": c.get("sha"),
                 }
@@ -411,7 +416,13 @@ def pr_standing(reads: dict[str, Any] | None, names: dict[str, str], now: dateti
     shown", TD-704): the repo
     reading's `pr_orders.reads` worded by `review.standing`, the words `ao repo` prints too, a seat
     named by `names`, aged against `now`."""
-    return review.standing(reads, names, lambda at: _age(at, now))
+    out: dict[int, dict[str, Any]] = {}
+    out.update(review.standing(reads, names, lambda at: f"\0{at}\0"))
+    for st in out.values():
+        # each instant an element of its own that the page's tick moves (§4.5 *The Repo page's own time*, TD-4775)
+        parts = [aged(x, now) if i % 2 else x for i, x in enumerate(st["word"].split("\0"))]
+        st["parts"], st["word"] = parts, said_text(parts)
+    return out
 
 
 def ledger_lists(
@@ -578,9 +589,10 @@ def debt_cards(queue: Mapping[str, Any] | None, name: str, lists: list[dict[str,
     what the ledger row carried beyond the Queue's (`ledger_lists`' row for the entry, its kind's `label`
     as `kind_label`): the owner, *needs a team*, the settle mark, the builds line,
     the live check's words. An open entry of the repo no card holds yet (filed since the home's last
-    reading) is drawn as a card of its own after them, with no moves. `upnext` is the whole Up next
-    order, every repo's — a move's neighbours are the adjacent cards in it (§4.4 *A move lands*) —
-    each card's id; `ids` on a card are its open members, which `rank_move` takes."""
+    reading) is drawn as a card of its own after them, with no moves. `upnext` is this repo's Up next
+    cards alone, each card's id, so another repo's move changes nothing drawn here (§4.5 *The Repo page's own
+    time*) — a move's neighbours are the adjacent cards in it (§4.4 *A move lands*); `ids` on a card are its
+    open members, which `rank_move` takes."""
     cards = [c for c in (queue or {}).get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
     if not cards:
         return None
@@ -619,7 +631,7 @@ def debt_cards(queue: Mapping[str, Any] | None, name: str, lists: list[dict[str,
         top = row({"qid": q, "repo": name, "id": i, "title": e.get("title") or "", "priority": e.get("priority"),
                    "state": "", "holder": None, "archived": False, "after": []})  # fmt: skip
         out.append({"id": q, "top": top, "rows": [], "ids": [q], "group": "", "place": None, "status": "", "new": True})
-    upnext = [str(c["id"]) for c in cards if c.get("group") == "up_next"]
+    upnext = [str(c["id"]) for c in out if c.get("group") == "up_next"]
     return {"cards": out, "upnext": upnext}
 
 
@@ -1282,6 +1294,14 @@ def org_layout(  # noqa: C901 — TD-3721
     return out
 
 
+def _seen_words(seen: datetime | None, stamp: str, now: datetime) -> str:
+    """*seen 12m ago* for another home of the band, the age an element of its own that the page's tick moves (§4.5
+    *The Repo page's own time*, TD-4775)."""
+    if not seen:
+        return "not heard from"
+    return Markup('seen <span class="age" data-since="{}">{}</span> ago').format(stamp, _age(stamp, now))
+
+
 def homes_band(r: Mapping[str, Any], now: datetime) -> dict[str, Any] | None:
     """The **Repo** page's band of homes (design §4.4c *On the pages*, §4.5a *Repo page: other homes*, TD-3960), from
     the homes' step's last reading on the repo (`homes.band`); None where there is nothing to draw."""
@@ -1293,7 +1313,7 @@ def homes_band(r: Mapping[str, Any], now: datetime) -> dict[str, Any] | None:
     for h in band.get("homes") or ():
         this = bool(h.get("this"))
         seen = instant(h.get("seen"))
-        who = "this home" if this else f"seen {age_words(now - seen)} ago" if seen else "not heard from"
+        who = "this home" if this else _seen_words(seen, str(h.get("seen")), now)
         teams = [t if how == "started" else f"{t} (stopped)" for t, how in (h.get("teams") or {}).items()]
         n = int(h.get("entries") or 0)
         facts = [who, ", ".join(teams) or "no team", f"{n} {'entry' if n == 1 else 'entries'}"]

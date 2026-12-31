@@ -8,7 +8,9 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import unaged
 from fastapi.testclient import TestClient
+from markupsafe import Markup
 
 pytestmark = pytest.mark.unit
 
@@ -132,7 +134,7 @@ def test_the_repo_page_draws_the_facets_and_the_four_lists(tmp_path, monkeypatch
         }
     }  # fmt: skip
     c = client(monkeypatch, tmp_path, fake({root: r}, fleet, doing))
-    html = c.get("/repo/samscrape").text
+    html = unaged(c.get("/repo/samscrape").text)
     assert 'class="tsum"' in html and "Technical debt (7 open)" in html  # the team's facets
     # Review (the board's, TD-903): newest last, the author the member whose branch it is, draft, the standing
     prs = html[html.index('id="prs"') : html.index('id="completed"')]
@@ -494,7 +496,8 @@ def test_the_band_of_other_homes_says_each_home_and_why_a_press_is_off():
     this, other, unlisted = homes_band({"homes": {"band": band}}, NOW)["lines"]
     assert this["facts"] == ["this home", "bo (stopped)", "1 entry", "account heather"]
     assert this["share"] == "start a team on x here first" and "take" not in this
-    assert other["facts"] == ["seen 12 min ago", "ao", "2 entries", "account paul", "does the shared work"]
+    assert Markup(other["facts"][0]).striptags() == "seen 12m ago"
+    assert other["facts"][1:] == ["ao", "2 entries", "account paul", "does the shared work"]
     assert other["take"] == "a" and other["blocked"] == "no team here"
     assert unlisted["take"] == "unlisted" and unlisted["facts"] == ["ghost", "1 entry"]
     assert homes_band({"homes": {}}, NOW) is None

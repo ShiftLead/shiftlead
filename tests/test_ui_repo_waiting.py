@@ -52,7 +52,7 @@ def _seed(items, doing=True):
 
 
 def _waiting(html: str) -> str:
-    return html[html.index('<section class="rsec" id="waiting">') : html.index('<section class="rsec" id="doing">')]
+    return html[html.index('<section class="rsec" id="waiting"') : html.index('<section class="rsec" id="doing"')]
 
 
 def _fold(html: str) -> str:

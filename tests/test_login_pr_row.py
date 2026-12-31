@@ -10,7 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from conftest import park_ticks, plain_ages
+from conftest import park_ticks, plain_ages, unaged
 from test_fork_pr_line import client, fake, fork_row, now, pinned_root, reading, rec
 
 from sessionorc import modes, reports, seams, workorders
@@ -143,7 +143,7 @@ def test_the_inbox_draws_and_counts_the_row_and_the_press_reaches_the_home(tmp_p
 def test_the_repo_page_tags_whose_it_is_then_handed(tmp_path, monkeypatch):
     root = str(tmp_path / "samscrape")
     long_red = {"checks": "red", "failing": ["test"], "red_since": (now() - timedelta(hours=3)).isoformat()}
-    html = (
+    html = unaged(
         client(monkeypatch, tmp_path, fake({root: reading(root, pr(**long_red))}, [rec("g1", root)]))
         .get("/repo/samscrape")
         .text
@@ -157,7 +157,7 @@ def test_the_repo_page_tags_whose_it_is_then_handed(tmp_path, monkeypatch):
         own = pr(
             outside=None, handed=True, handed_since=(now() - timedelta(hours=2)).isoformat(), precheck_line=None, **kw
         )
-        html = (
+        html = unaged(
             client(monkeypatch, tmp_path, fake({root: reading(root, own)}, [rec("g1", root)]))
             .get("/repo/samscrape")
             .text
