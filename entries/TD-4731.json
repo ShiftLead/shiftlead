@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4731",
+ "holder": null,
  "branch": "design-td-4731",
  "pr": 7482,
  "entered_at": "2026-12-31T16:42:20Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "aea65fa34cbcd56094729be46ecc6ee056aadfe7",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "aea65fa34cbcd56094729be46ecc6ee056aadfe7",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T16:42:20Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at head aea65fa34. Ready; both findings minor. (1) docs/design/4.4-host-agent.md lines 3482-3483, 'A press is drawn as it lands', still says unmarked that a page re-reads part=1 when its rows rev is behind, never on an event alone; under TD-4775 the Repo page re-reads on lists too. TD-4775's build should point that sentence at its rule. (2) 4.4 line 5367, 'A move lands': 'the card lands where it does today' holds for the Up next order, not for the key: with the top button now naming next alone, a Waiting or In progress card of the repo keyed between the old prev (another repo's card) and the repo's first Up next card stays ahead of the moved card, where today the moved card goes ahead of it (rank._between). TD-4775's build should say so there.",
+   "by": "ao-shiftlead-fact-check-td-4731",
+   "to": "merge",
+   "head": "aea65fa34cbcd56094729be46ecc6ee056aadfe7",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4731",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T16:43:12Z",
+    "ended": "2026-12-31T16:45:45Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1403808,
+      "cache_write": 122269,
+      "input": 28,
+      "output": 9515,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7247
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T16:45:45Z"
   }
  ],
  "intent": null,
@@ -611,6 +657,10 @@
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "aea65fa34cbcd56094729be46ecc6ee056aadfe7",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
