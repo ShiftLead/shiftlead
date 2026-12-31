@@ -6,16 +6,16 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7454",
+ "holder": null,
  "branch": "build-td-2056",
  "pr": 7454,
- "entered_at": "2026-12-31T04:06:26Z",
+ "entered_at": "2026-12-31T04:09:14Z",
  "counts": {
   "build:work-pushed": 1
  },
  "moves": 1,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "person",
  "verdicts": {},
  "history": [
   {
@@ -26,7 +26,19 @@
    "to": "review",
    "head": "0b99138d4b29071f19ba8f17227fb5cdd79bddcb",
    "at": "2026-12-31T04:06:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "other",
+   "reason": "The verdict is changes wanted, but the pull request merged during the review, so changes-wanted is refused (no open pull request). Read #7454 at 0b99138d. It merged as ce293b75 while this review was running, so the fix below is a follow-up ledger change. 1 finding, 1 blocking. 1 (blocking, build-changing) The slices that divide the host agent's tick can now start before the old design's code is out of the tick. TD-3689 to TD-3697 waited for the whole of TD-2056 through TD-3680. Now they reach only TD-4755, TD-4756 and TD-4758 and what those wait for (through TD-3680, TD-3681 and TD-3682). Followed through every Blocked by on main, none of them waits for TD-4752 (rule 14), TD-4757 (rules 1, 4, 5) or TD-4759 (stored fields and the marker's branches), and all three name agent_tick.py. Design 4.4 (The tick is divided into parts) says the first shape's code is removed first (TD-2056), never moved. As filed, TD-3692 could move _seat_prs with its caller in agent_scale.py, which TD-4752 deletes, and TD-3696 could move _stuck_order with the marker branch at agent_tick.py:1308, which TD-4759 removes. Fix: add TD-4759 to TD-3689's Blocked by; it waits for the other two, and the later slices follow TD-3689. The web page slices, TD-3680 to TD-3688, need no change for this. Checked and holding: no cycle among the 15 parts; each part of TD-2056's Fix has a part; the four findings of the review at 414cc728 are worked in; no entry but the parts' text still waits for TD-2056 whole; TD-3902 waits for TD-4749; the merged entry files are the ones I read. No code was run, since the change is ledger files alone.",
+   "by": "ao-shiftlead-review-job-pr-7454",
+   "to": "person",
+   "head": null,
+   "at": "2026-12-31T04:09:14Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "person_reason": "The verdict is changes wanted, but the pull request merged during the review, so changes-wanted is refused (no open pull request). Read #7454 at 0b99138d. It merged as ce293b75 while this review was running, so the fix below is a follow-up ledger change. 1 finding, 1 blocking. 1 (blocking, build-changing) The slices that divide the host agent's tick can now start before the old design's code is out of the tick. TD-3689 to TD-3697 waited for the whole of TD-2056 through TD-3680. Now they reach only TD-4755, TD-4756 and TD-4758 and what those wait for (through TD-3680, TD-3681 and TD-3682). Followed through every Blocked by on main, none of them waits for TD-4752 (rule 14), TD-4757 (rules 1, 4, 5) or TD-4759 (stored fields and the marker's branches), and all three name agent_tick.py. Design 4.4 (The tick is divided into parts) says the first shape's code is removed first (TD-2056), never moved. As filed, TD-3692 could move _seat_prs with its caller in agent_scale.py, which TD-4752 deletes, and TD-3696 could move _stuck_order with the marker branch at agent_tick.py:1308, which TD-4759 removes. Fix: add TD-4759 to TD-3689's Blocked by; it waits for the other two, and the later slices follow TD-3689. The web page slices, TD-3680 to TD-3688, need no change for this. Checked and holding: no cycle among the 15 parts; each part of TD-2056's Fix has a part; the four findings of the review at 414cc728 are worked in; no entry but the parts' text still waits for TD-2056 whole; TD-3902 waits for TD-4749; the merged entry files are the ones I read. No code was run, since the change is ledger files alone.",
+ "person_since": "2026-12-31T04:09:14Z",
+ "stops": 1
 }
