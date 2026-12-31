@@ -322,7 +322,7 @@ def test_a_join_is_sent_what_moved_since_its_page_was_asked_for(kept_run, alone,
         time.sleep(0.2)
         assert sorted(sessions_sent(page)) == ["g2", "g4"]
         assert [e["id"] for e in of(page, "gone")] == ["g3"]
-        assert [e["repo"]["n"] for e in of(page, "repos")] == [2]
+        assert [(e["root"], e["pr_marks"]) for e in of(page, "repos")] == [(alone.root, {})]
         g2 = next(e for e in of(page, "session") if e["id"] == "g2")
         assert "which?" in g2["html"]
         assert any("g4" in json.dumps(e.get("groups")) for e in page.got), "the new card with the groups placing it"
@@ -413,7 +413,7 @@ def test_a_record_that_changes_while_a_join_is_being_sent_is_sent_newest_last(ke
         page = Page(ws)
         assert until(lambda: "g3-newest" in json.dumps(of(page, "session")))
         time.sleep(0.3)
-        assert [e["session"]["name"] for e in of(page, "session") if e["id"] == "g3"][-1] == "g3-newest"
+        assert "g3-newest" in [e["html"] for e in of(page, "session") if e["id"] == "g3"][-1]
 
 
 def test_the_page_draws_what_a_join_sends(kept_run, alone, tmp_path):

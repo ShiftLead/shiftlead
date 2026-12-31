@@ -673,7 +673,7 @@ def test_with_no_other_page_open_a_join_is_sent_what_moved_while_the_page_loaded
             home.repos[home.root] = {**home.repos[home.root], "n": 2, "prs": {"open": [], "recent": merged}}
             home.push({"event": "session", "session": dict(home.fleet[0])})
             home.push({"event": "session", "session": dict(home.fleet[1])})
-            home.push({"event": "repos", "repos": {home.root: home.repos[home.root]}})
+            home.push({"event": "repos", "root": home.root, "repo": dict(home.repos[home.root])})
         with c.websocket_connect("/events") as ws:
             page = Page(ws)
             assert until(lambda: page.card("g2").get("state") == "idle")
