@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4168",
+ "holder": null,
  "branch": "build-td-4168",
  "pr": 7525,
  "entered_at": "2026-12-31T19:37:01Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "eee96da9045405710d30a9b8e3b7c6f9ff6c917c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "eee96da9045405710d30a9b8e3b7c6f9ff6c917c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T19:37:01Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at eee96da90454. Nothing blocks; two minor. 1. minor: docs/glossary.md:184 (*explanation*) still says \"drawn on the card (*designed, not built*, TD-4168)\", which this pull request builds. Drop the mark. 2. minor (read, not run; the review before this one raised it too): when a drawn Queue card gets a new top entry, the rename at app.js:8733 rewrites a `data-cardhref` link only where it equals the old address or goes on with `?`. The *How it got here* link goes on with `#how-`, so it keeps the old card's address, and the card page's road sends an old id with no `item=` or `row=` to the Queue's find, not to the fold, until the row is redrawn. Accept `#` there too. Checked: the digest mark in src/sessionorc and its carry after a restart, the re-mark and push after each stage pass, the removal of marks for a repo no team names, the parts' order, a form the asker recommends, a board line's own entry, the waiting words on the Queue and the card's page, `ao card`, the design, controls and help text, and the four screenshots against the UI check. In a clone at this head the new tests (the browser one among them), test_stage_pass_agent, test_ui_inbox, test_room_waits, test_moved_needs and test_queue_covers_once pass (288), and lint is clean. It merges into main with no conflict.",
+   "by": "ao-shiftlead-protected-read-td-4168",
+   "to": "merge",
+   "head": "eee96da9045405710d30a9b8e3b7c6f9ff6c917c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4168",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T19:37:12Z",
+    "ended": "2026-12-31T19:42:52Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 434562,
+      "cache_write": 114032,
+      "input": 12,
+      "output": 4497,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0892
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T19:42:52Z"
   }
  ],
  "intent": null,
@@ -346,5 +392,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "eee96da9045405710d30a9b8e3b7c6f9ff6c917c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
