@@ -2,19 +2,20 @@
  "id": "TD-4736",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4736",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4736",
  "pr": 7452,
- "entered_at": "2026-12-31T15:25:07Z",
+ "entered_at": "2026-12-31T15:32:55Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "af5ba872c11d44ff36f45bbd995d905fa4c78dc1",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "af5ba872c11d44ff36f45bbd995d905fa4c78dc1",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -355,6 +361,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T15:25:07Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at af5ba872. One thing to fix and one minor. 1. build-changing: \u00a74.9i 'Start session in the card's head' loses the person's steps. Today sessionorc/queue.py _start takes any item_kind entry, so on a card with two step (paul) gates and no question it opens the first step (run at this head's main: returns the step). In the new list rule 1 needs exactly one, rule 2 takes only a question (a step is none, \u00a74.4b), and rule 3 is 'the first person's step, once TD-1951 is built', which is TD-1920's Owner-owned step, not a gate. So rule 4 opens Next, a team's ready entry, while the header's prompt walks the person's steps and its claim lands on work they are not doing. TD-4737 says build the five rules as written. Fix in \u00a74.9i, the \u00a74.5a Start session row, the \u00a74.4 note and TD-4737's Done when: rule 3 is the first step by key that is the person's to do now, a step gate today and TD-1951's too once built; add a test with two gated steps. 2. minor: \u00a74.9i says 'ao feedback digest' gives the names written and sent back by week, but that command takes seat names and \u00a74.7 Feedback, which lists what its index carries, is not changed; say in \u00a74.7 where the two counts appear. Also checked: the second read's eight minors are still unfixed at this head, not counted here; on that day's ledger the TD-2215 card has 70 open, 5 done, 61 waiting on TD-2056 and nine Part of groups of 33, 20 and 10, as written.",
+   "by": "ao-shiftlead-fact-check-td-4736",
+   "to": "design",
+   "head": "af5ba872c11d44ff36f45bbd995d905fa4c78dc1",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4736",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T15:28:03Z",
+    "ended": "2026-12-31T15:32:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1589457,
+      "cache_write": 154138,
+      "input": 28,
+      "output": 14600,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9216
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T15:32:55Z"
   }
  ],
  "intent": null,
