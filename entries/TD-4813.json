@@ -2,20 +2,20 @@
  "id": "TD-4813",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4813",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4813",
  "pr": 7541,
- "entered_at": "2026-12-31T20:44:41Z",
+ "entered_at": "2026-12-31T20:48:18Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "319728ccd846f4d33c70adb9577fbc527104caa5",
+   "head": "5b1428400f6dea6130b6c27c86c812663e4cca9e",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -451,6 +451,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T20:44:41Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 5b1428400f. Ready: the figures recompute from docs/history/TD-4813.md, and the code claims checked hold. Five minor findings, none needing another read. 1. minor: TD-4813 Worth keeping, \"Not worth keeping if\", cannot judge the one new store, the kept boxes. TD-4817 alone is worked out at 669 ms (GETs, load 28-32) and 171 ms (server total, load 13-19), both already under the 780 and 338 thresholds, so it passes even if TD-4820 never serves a load. 2. minor: TD-4817 Why says the page asks \"four more reads in turn\". page_chips already gathers list, usage, gate and host at once (TD-4769); only settings, whoami and then that group are in turn. 3. minor: the cost of one drawing, 43 to 177 ms (and so 0.3 to 1.2 s a minute), was read at load 13-19. The design's own \"Read after it\" table has render at 56 to 314 ms at load 28-32, so the added work on a busy machine is up to nearly twice what is said. 4. minor: TD-4818 step 4 and the chip clause of \"Not worth keeping if\" need main ahead of live; nothing says what to do if it is level at the read, and the clause then passes unchecked. 5. minor: TD-4817 Fix 3 hands the shared function a resolved checkout. _root_of names the promote tree by the registry path's own basename (installread.py:104), as the promote does; taking the name from the resolved path would miss the tree of a checkout registered through a symlink of another name.",
+   "by": "ao-shiftlead-first-read-td-4813",
+   "to": "second-read",
+   "head": "5b1428400f6dea6130b6c27c86c812663e4cca9e",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T20:44:51Z",
+    "ended": "2026-12-31T20:48:18Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1921835,
+      "cache_write": 162821,
+      "input": 32,
+      "output": 19913,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0426
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 98,
+      "output": 65407,
+      "cache_read": 6113001,
+      "cache_write": 474776,
+      "turns": 49,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1647
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T20:48:18Z"
   }
  ],
  "intent": null,
