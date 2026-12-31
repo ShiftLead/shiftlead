@@ -2,16 +2,17 @@
  "id": "TD-4718",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4718",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4718",
  "pr": 7438,
- "entered_at": "2026-12-31T05:11:45Z",
+ "entered_at": "2026-12-31T05:18:32Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "87e9fed7ecc1ffd224bc9ae9d5b3e40e02bfd783",
+   "head": "0a7be3dd3a7bef36d90ebe952f6a2fb533941c82",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T05:11:45Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4718 first read of #7438 at 0a7be3dd3a. 4 findings, 1 blocking. 1. build-changing. In a typed repo, a check whose build is not live is meant to get a new session each day until the deploy (\u00a74.9b \"What is lost until TD-4765\", \u00a74.9c, the synopsis). The second-look rule says otherwise. \u00a74.4 (4.4-host-agent.md, about line 1076) and src/shiftlead/briefs/grinder.md:20 say a look that finds a \"looked:\" line already in the Log, and finds nothing, puts the entry to the person: decision (paul), \"keep watching, or drop it?\". The new words only say \"what was read is noted\", and TD-4725's Fix changes neither the rule nor that sentence of the brief. So on day two a session following its brief asks the person about each such check, where the design promises a silent daily retry. Say whether the second-look rule holds here. If it does not, say so in \u00a74.4 and \u00a74.9b/\u00a74.9c, give the words to the brief and LIVE_CHECK, and add it to TD-4725's Fix and Done when. If it does, correct what is said to be lost, in the design, synopsis and TD-4765. The same brief also says a claimed check found not live \"gains a fresh gate by the naming rule\". \u00a74.9b's list of three packaged texts and TD-4725's Fix leave that sentence out (only its Done when would catch it): name it in the same edit. 2. minor. Two other roads still send a build that waits for live code to an event gate, with no typed-repo exception. \u00a74.9c \"An entry that takes more than one merge\" says \"What waits for the code to be live takes an event gate\". \u00a74.9c \"A build whose entry has to wait\" (TD-4336, not built) accepts any event gate with a check line, and the new stage-end refusal names work-pushed and check-waits only, not build-waits. Say \"until\" there for a typed repo and name build-waits in the refusal, or in TD-4336's Fix. 3. minor. Synopsis: \"So no check is left waiting for good after you deploy.\" \u00a76 \"A block that turns from run to typed\" says a gate already waiting on the old tag \"waits until a person lifts it\". Narrow the sentence, or say what you must lift when a repo changes over. 4. minor. TD-4718 \"Worth keeping\" says \"No step is added to a change or a session\". The design adds a paragraph to every build stage's prompt in a typed repo, a refusal checked at stage end, and one session a day for each waiting live check. Name them. Otherwise checked against the code: the promote readers TD-4725 lists (promote.block/_parse_block, survey, the press paths, the build chip, ao doctor's _this_promote, the Inbox row, the two archive writers) are where the design says, and the Queue's existing promote line draws nothing for a reading with no green.",
+   "by": "ao-shiftlead-first-read-td-4718",
+   "to": "design",
+   "head": "0a7be3dd3a7bef36d90ebe952f6a2fb533941c82",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4718",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T05:12:47Z",
+    "ended": "2026-12-31T05:18:32Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2360349,
+      "cache_write": 201342,
+      "input": 32,
+      "output": 19916,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2406
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 126,
+      "output": 73658,
+      "cache_read": 8983812,
+      "cache_write": 736167,
+      "turns": 63,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5799
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T05:18:32Z"
   }
  ],
  "intent": null,
