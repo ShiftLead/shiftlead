@@ -2,17 +2,18 @@
  "id": "TD-4731",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4731",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4731",
  "pr": 7482,
- "entered_at": "2026-12-31T16:38:28Z",
+ "entered_at": "2026-12-31T16:42:20Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "aea65fa34cbcd56094729be46ecc6ee056aadfe7",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "aea65fa34cbcd56094729be46ecc6ee056aadfe7",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T16:38:28Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at head aea65fa34. Ready. The design's claims about today's code hold: the names it and its three builds cite exist (RowsKeeper.pair, one_reading, with_lanes, person_waits and its five-second reading, CLOCK_WORDS and CLOCKED, part_etag, letGoHave, rowsMoved, rankMoveScoped, at_or_past, live_divider); Fanout.leave cancels the run at once and join sends nothing; the events run is seeded with the same omit list the Repo page reads repos with, and keeps the Doing log by the home's own rule; _repo_view reads the description and the Personal repo from settings.yml as it answers, rpc_repo_about sends a repos event and _personal_write sends none; a move lands just after prev, else just before next, so one neighbour at an end lands where two do today. Worth keeping has its three answers, the third countable from TD-4776's Log; nothing on disk is stored twice. The synopsis keeps the shape (36 lines) and says nothing the design does not. No control, no work for a model, and nothing the primer covers changes. One minor finding, the first read's, still standing: docs/design/4.4-host-agent.md line 3483, in 'A press is drawn as it lands', says a page re-reads part=1 when its rows rev is behind, 'never on an event alone', unmarked; the Repo page re-reads on a card's event today and on lists under TD-4775. TD-4775's build should point that sentence at its rule, as this pull request did for the two others.",
+   "by": "ao-shiftlead-second-read-td-4731",
+   "to": "fact-check",
+   "head": "aea65fa34cbcd56094729be46ecc6ee056aadfe7",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4731",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T16:39:06Z",
+    "ended": "2026-12-31T16:42:20Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 882883,
+      "cache_write": 106557,
+      "input": 20,
+      "output": 9489,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2612
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T16:42:20Z"
   }
  ],
  "intent": null,
