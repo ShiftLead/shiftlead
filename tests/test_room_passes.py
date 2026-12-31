@@ -196,7 +196,7 @@ def test_an_offer_again_that_ended_a_live_holder_asks_its_create_freed(store):
             claim=lambda *_a: None,
             end=lambda _h, v=live: v,
         )
-        got = stage_job_make._offer(
+        got = stage_job_make.offer(
             store, {**record, "holder": None}, JobAct("offer-again", "silent"), reach, None, live
         )
         assert got.room == ROOM and not got.made
