@@ -2,16 +2,17 @@
  "id": "TD-4729",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4729",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4729",
  "pr": 7453,
- "entered_at": "2026-12-31T16:21:48Z",
+ "entered_at": "2026-12-31T16:25:03Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3916b8d55b92ad4d9439d4f873d541c463dbf47f",
+   "head": "c69e434093759e2e709a82e0f02dd03dce04d717",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T16:21:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4729 (#7453) read at c69e434093: two build-changing findings and one minor, checked against the code by reading; nothing was run. 1. build-changing: a failed inbox read on a load is not treated as the design says. \u00a74.5 The Sessions page's own time item 1 says a refused inbox \"is no waits, as now\", \"A failure of any one draws what it draws today\", and only list, usage or host unanswered is the host agent down. Today the / route (ui/app.py org) re-raises an inbox 503, which draws the host agent down, and re-raises any other refusal on the home with no not-the-person's banner, which is an error page. TD-4743 step 3 sends the read through person_waits, whose read() suppresses every exception. A builder who follows that draws the page with no waiting marks, and on the fallback road (sections made from the load's inbox) with no mail counted: a failure that reads as an empty Inbox. Say which failure does what, say that person_waits hands the load the failure and the handed list (the fallback's sections and ledger_view need it, and step 1 names only entries and waits), and add the test. 2. build-changing: the Doing log taken from the events run can be short and a reload no longer mends it. fan_seed reads through repo_facts, which turns a failed doing_log or repos into {}. The subscription is sent after the seed (sessionorc/client.py subscribe, ui/fanout.py Run.main), and on subscribe the agent sends usage, repos and sessions but no Doing log (agent_serve.py). So a failed doing_log seed, or an ao doing said between the seed and the subscribe, stays missing for the run's life. The load's test (run live, every repo's n at or past the request's) says nothing of this, and with {} repos from a failed seed it passes until the subscribe's repos are stepped. Today each load asks doing_log, so a reload mends it; with the design, any open page or the extra minute keeps the run. Say when the run's readings count as whole (for example, subscribe before the seed, and take from the run only a reading whose own read succeeded) and test a failed seed. 3. minor: \"those numbers can be one build behind until the counts its stream sends on joining\" is not borne out. CountsKeeper.join sends the reading it holds, from a recount at most once in five seconds, which can be as old as or older than the kept rows the load drew, or sends nothing before its first recount. Say the numbers follow at the next recount that moves them.",
+   "by": "ao-shiftlead-first-read-td-4729",
+   "to": "design",
+   "head": "c69e434093759e2e709a82e0f02dd03dce04d717",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4729",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T16:22:35Z",
+    "ended": "2026-12-31T16:25:03Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 762992,
+      "cache_write": 129479,
+      "input": 18,
+      "output": 6958,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6639
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 182,
+      "output": 97097,
+      "cache_read": 12394206,
+      "cache_write": 717646,
+      "turns": 91,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0813
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T16:25:03Z"
   }
  ],
  "intent": null,
