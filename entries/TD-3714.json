@@ -2,17 +2,18 @@
  "id": "TD-3714",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3714",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3714",
  "pr": 7507,
- "entered_at": "2026-12-31T18:05:55Z",
+ "entered_at": "2026-12-31T18:22:14Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "d0df061d9a00deee1eee8f0dd4bc1a1bf405aab1",
+   "head": "0002dc675fdcd8199a05f2f42f9be68eb6510bc2",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:05:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 0002dc675f. All 14 functions compared with main's text: no behaviour difference found, TD-4169's lines in attach carried over whole. The earlier blocking finding is met: the UI check now says what page_widths.py found. The earlier minor one is noted on TD-3720. The 8 new tests pass on the code before the cuts (f0b38e4e68) and on the head; 4636 non-browser tests over the Queue, card and ticket code and lint pass on the head; no C901 left in the five files with marks ignored; the head's precheck is green. Browser tests were not run here.",
+   "by": "ao-shiftlead-review-td-3714",
+   "to": "protected-read",
+   "head": "0002dc675fdcd8199a05f2f42f9be68eb6510bc2",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3714",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:06:53Z",
+    "ended": "2026-12-31T18:22:14Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 740783,
+      "cache_write": 136144,
+      "input": 16,
+      "output": 5758,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3525
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 46,
+      "output": 19488,
+      "cache_read": 3164431,
+      "cache_write": 166565,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3554
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T18:22:14Z"
   }
  ],
  "intent": null,
