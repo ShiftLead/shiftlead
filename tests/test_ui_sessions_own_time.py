@@ -760,3 +760,62 @@ def test_builds_failing_with_none_kept_make_the_sections_from_the_loads_inbox(ho
         assert c.get("/").status_code == 200
     got = drawn[-1]
     assert got["person_needs"] == 2 and waiting(got) == {"g3"} and [a["n"] for a in asked_of(got)] == [1]
+
+
+def test_a_load_just_after_a_press_counts_no_row_the_press_holds(home, drawn):
+    with TestClient(app()) as c:
+        built(c)
+        assert c.get("/").status_code == 200
+        before = drawn[-1]["person_needs"]
+        home.slow["queue"] = 30.0  # no build gets past the press, so the hold stands
+        assert c.post("/api/person/dismiss", json={"msg": "m-a"}).status_code == 200
+        assert c.get("/").status_code == 200
+    assert drawn[-1]["person_needs"] == before - 1 and not asked_of(drawn[-1])
+
+
+def test_under_the_banner_the_loads_inbox_is_counted_and_not_the_kept_rows(home, drawn):
+    home.who = {**UNKNOWN, "mode": "observe"}
+    with TestClient(app()) as c:
+        built(c)
+        assert c.get("/").status_code == 200
+        kept = drawn[-1]["person_needs"]
+        home.slow["queue"] = 30.0  # the rows keep the ask from here on
+        home.entries = []
+        assert c.get("/").status_code == 200
+    assert drawn[-1]["person_needs"] == kept - 1 and not asked_of(drawn[-1])
+
+
+async def test_the_seats_read_unanswered_keeps_the_last_spend():
+    async def down(method: str, **kw):
+        raise HTTPException(503, "down")
+
+    rd = ui.Readings(down)
+    held = {"grind": {"team": "grind"}}
+    rd.spend_cache.update(teams=held, at=float("-inf"))
+    assert await rd.team_spend() == held
+    await asyncio.sleep(0.05)  # a read beside the caller has ended
+    assert rd.spend_cache["teams"] == held
+
+
+def test_the_repo_page_takes_its_asked_rows_by_the_same_function_as_the_heads(home, monkeypatch):
+    """The copy (`needs_cache`) holds the ask; `asked_rows` gives none while a load's refused mail stands."""
+    made: list = []
+    real = ui.Readings.__init__
+    monkeypatch.setattr(ui.Readings, "__init__", lambda self, *a, **k: made.append(self) or real(self, *a, **k))
+    needs: list[list] = []
+    groups = ui.team_groups
+
+    def keep(*a, **k):
+        if k.get("repo_page"):
+            needs.append([e["id"] for e in a[7]])
+        return groups(*a, **k)
+
+    monkeypatch.setattr(ui, "team_groups", keep)
+    with TestClient(app()) as c:
+        built(c)
+        assert c.get("/repo/samscrape").status_code == 200
+        for rd in made:
+            rd.asks_refused, rd.needs_cache["rows"] = True, [ask("g3")]
+        assert c.get("/repo/samscrape").status_code == 200
+    first, refused = needs
+    assert "m-a" in first and refused == []

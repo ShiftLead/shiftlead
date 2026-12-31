@@ -2453,6 +2453,10 @@ def forge_rows(repos: Mapping[Any, Any] | None) -> list[tuple[str, str | None, s
 # Focus Inbox panel's, under 200 ms (§4.5 *Page loads*, TD-3917), and the Queue's find (screen 12 *The read*)
 _NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox|/api/queue/find")
 
+# the pages whose route asks `whoami` beside its own reads; every other page has it asked in front (§4.5 *The Sessions
+# page's own time*, TD-4743, and *The Inbox's own time*)
+_ASKS_WHOAMI = frozenset({"/"})
+
 
 # what a mail entry is drawn with, then what the Settings page reads of a session: the usage chip's hover, the
 # **Sweep** card's lines and the director seat's name (§4.5 *The Settings page's own time*, TD-4780)
@@ -3650,10 +3654,10 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
     @app.middleware("http")
     async def who_am_i(request: Request, call_next: Any) -> Any:
         """The `whoami` read before each page is drawn, never from a cache: the page the stream's return reloads
-        after a quick host agent restart has the new answer. A read that failed keeps the last note. The Sessions
-        page asks it beside its other reads (§4.5 *The Sessions page's own time*, TD-4743)."""
+        after a quick host agent restart has the new answer. A read that failed keeps the last note. A route in
+        `_ASKS_WHOAMI` asks it beside its other reads."""
         path = request.url.path
-        if request.method == "GET" and path != "/" and not path.startswith(("/static", "/api/", "/sw.js")):
+        if request.method == "GET" and path not in _ASKS_WHOAMI and not path.startswith(("/static", "/api/", "/sw.js")):
             await read_who(request)
         return await call_next(request)
 

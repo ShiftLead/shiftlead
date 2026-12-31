@@ -5,6 +5,17 @@
   const AO = (window.AO = {});
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  // A draw writes only what differs (design §4.5 *The Sessions page's own time* item 2, TD-4745): a write of what is
+  // already so still restyles. `classList.toggle(name, on)` already writes nothing then; these do the rest.
+  AO.put = (el, prop, v) => { if (el[prop] !== v) el[prop] = v; };
+  AO.putAttr = (el, name, v) => {
+    if (v === null) { if (el.getAttribute(name) !== null) el.removeAttribute(name); } else if (el.getAttribute(name) !== v) el.setAttribute(name, v);
+  };
+  // the markup is compared as the browser would write it back, which is not always as it was given
+  AO.putHtml = (el, html) => {
+    const t = document.createElement("template"); t.innerHTML = html;
+    if (el.innerHTML !== t.innerHTML) el.innerHTML = html;
+  };
   const store = {
     get(k, d) { try { const v = localStorage.getItem("ao." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem("ao." + k, JSON.stringify(v)); } catch (e) {} },
@@ -1519,6 +1530,7 @@
     AO.barDecide();  // + Session ▾ opened or shut: the bar is back in place before its menu is placed from it
     const d = ev.target;
     if (!d.matches || !d.matches("details.more[open]")) return;
+    if (d.closest?.("#groups")) AO.qLayRest();  // a unit still skipped would cut the menu off at its edge (TD-4745)
     $$("details.more[open]").forEach((o) => { if (o !== d) o.open = false; });
     AO.fillMenu(d);  // the last net: a menu opened by any road is filled before it is measured (TD-3299)
     placeMenu(d);
@@ -4640,7 +4652,7 @@
     const n = AO.answeredCounts(answeredMarks, store.get(ANSWERED_SEEN, ""));
     $$("[data-answered-team]").forEach((el) => {
       const k = n[el.dataset.answeredTeam] || 0;
-      el.textContent = k ? `${k} answered for you` : "";
+      AO.put(el, "textContent", k ? `${k} answered for you` : "");
       el.classList.toggle("hidden", !k);
     });
   }
@@ -5336,9 +5348,8 @@
   };
   function drawHostDown() {
     const box = $("#hostdown"); if (!box) return;
-    const html = AO.hostDownHtml(AO.hostDownRows($$("#groups .sc:not(.plus)").map((c) => c.dataset)));
-    if (box.innerHTML !== html) box.innerHTML = html;
-    box.hidden = downShown;
+    AO.putHtml(box, AO.hostDownHtml(AO.hostDownRows($$("#groups .sc:not(.plus)").map((c) => c.dataset))));
+    AO.put(box, "hidden", downShown);
   }
 
   // ---- Org (design §4.5 screen 1) ----
@@ -5364,11 +5375,11 @@
     applyFilter();
     const shown = $$("#groups .sc:not(.plus)").filter((c) => !c.hidden);
     // the Org's title line; the Repo page draws the cards without it (TD-740)
-    if ($("#count")) $("#count").textContent = `${shown.length} session${shown.length === 1 ? "" : "s"}`;
-    if ($("#empty")) $("#empty").hidden = shown.length > 0;
+    if ($("#count")) AO.put($("#count"), "textContent", `${shown.length} session${shown.length === 1 ? "" : "s"}`);
+    if ($("#empty")) AO.put($("#empty"), "hidden", shown.length > 0);
     const counts = {}; shown.forEach((c) => (counts[c.dataset.state] = (counts[c.dataset.state] || 0) + 1));
-    if ($("#badges")) $("#badges").innerHTML = [["needs-you", "needs", "needs you"], ["limited", "limited", "limited"], ["stalled?", "stalled", "stalled"]]
-      .filter(([k]) => counts[k]).map(([k, cls, l]) => `<span class="pill s-${cls}"><span class="dot"></span>${counts[k]} ${l}</span>`).join("");
+    if ($("#badges")) AO.putHtml($("#badges"), [["needs-you", "needs", "needs you"], ["limited", "limited", "limited"], ["stalled?", "stalled", "stalled"]]
+      .filter(([k]) => counts[k]).map(([k, cls, l]) => `<span class="pill s-${cls}"><span class="dot"></span>${counts[k]} ${l}</span>`).join(""));
     syncTeams();
     drawHostDown();
   }
@@ -5419,23 +5430,24 @@
     const raw = ($("#filter") ? $("#filter").value : "").trim(), words = AO.orgWords(raw);
     // `kind:command` alone shows more than the bare page, so it is no filter: the + card stays
     const filtering = words.team !== null || words.state !== null || words.mine || words.unseen || words.text.length > 0;
+    if (raw) AO.qLayRest();  // a word in the filter moves what it leaves (TD-4745)
     $$("#groups .sc").forEach((c) => {
-      if (c.classList.contains("plus")) { c.hidden = filtering; return; }  // a filter hides the + card (§4.5a)
-      c.hidden = !AO.orgPasses({ ...c.dataset, text: c.textContent }, words);
+      if (c.classList.contains("plus")) { AO.put(c, "hidden", filtering); return; }  // a filter hides the + card (§4.5a)
+      AO.put(c, "hidden", !AO.orgPasses({ ...c.dataset, text: c.textContent }, words));
     });
     // A group with nothing left to show goes away with its header; the empty page says so once.
     // A team's card stays while no filter is set, sessions or none: it is where Start lives.
     sections().forEach((sec) => {
-      sec.hidden = !$$(".sc", sec).some((c) => !c.hidden) && (filtering || !sec.dataset.team);
+      AO.put(sec, "hidden", !$$(".sc", sec).some((c) => !c.hidden) && (filtering || !sec.dataset.team));
       sec.classList.toggle("filtering", filtering);  // a filter shows what it matched, folded or not
     });
     // a repo's line, and a project's heading, hide when the filter hides everything under them
     // (§4.9 *The Sessions page*, TD-725), and show again with the first match
     $$("#groups .rline").forEach((line) => {
-      line.hidden = filtering && !sections().some((s) => s.dataset.repo === line.dataset.repo && !s.hidden);
+      AO.put(line, "hidden", filtering && !sections().some((s) => s.dataset.repo === line.dataset.repo && !s.hidden));
     });
     $$("#groups .phead").forEach((head) => {
-      head.hidden = filtering && !$$("#groups .rline").some((l) => l.dataset.project === head.dataset.project && !l.hidden);
+      AO.put(head, "hidden", filtering && !$$("#groups .rline").some((l) => l.dataset.project === head.dataset.project && !l.hidden));
     });
     syncLineFacets();
   }
@@ -5454,6 +5466,10 @@
     // What the last swap kept and no summary took back (a team whose summary went) is dropped first.
     Object.keys(scrollKept).forEach((k) => delete scrollKept[k]);
     $$(".tsum", box).forEach((sum) => (scrollKept[sum.dataset.team] = AO.scrolls(sum)));
+    // a message that moves an item (a new one, one gone, another order) lays the rest out first (TD-4745)
+    const unitKey = (el) => (el.dataset.key !== undefined ? el.dataset.key : el.dataset.team);
+    const was = $$(G_SOON).map(unitKey), is = wanted.map((g) => (g.key !== undefined ? g.key : g.team));
+    if (was.join("\n") !== is.join("\n")) AO.qLayRest();
     const keep = [], redrawn = [];
     let at = 0;  // where the next element goes among `#groups`' children: headings and lines count too
     const lines = $$("#groups .phead, #groups .rline"), kept = [];
@@ -5466,6 +5482,7 @@
         const ringBack = !!old && old.contains(document.activeElement);  // a ringed line keeps the ring
         // the Repo page's size line (TD-3676) is not in a delta's render: the page's own goes to the new line
         const size = old && $(".sizeline", old); if (size) fresh.appendChild(size);
+        if (old && old.dataset.laid !== undefined) fresh.dataset.laid = "";  // what was laid out is not skipped again
         if (old) old.remove();
         const fsum = $(".tsum", fresh); if (fsum) showSummary(fsum);
         AO.placeAt(box, fresh, at++); kept.push(fresh);
@@ -5640,10 +5657,11 @@
       const cards = sections().filter((s) => s.dataset.repo === line.dataset.repo).map((s) => ({
         hidden: s.hidden, folded: isFolded(s), filtering: s.classList.contains("filtering"), facet: !!$(".tsum > .frepo", s),
       }));
-      f.hidden = !AO.lineFacetShown(cards);
+      AO.put(f, "hidden", !AO.lineFacetShown(cards));
     });
   }
   function toggleFold(sec) {
+    AO.qLayRest();  // a fold moves what is under it (TD-4745)
     store.set(foldKey(sec.dataset.team), !isFolded(sec));
     syncTeams();
   }
@@ -5677,6 +5695,7 @@
   function rollupLand(key) {
     const find = () => $$("#groups [data-key]").find((el) => el.dataset.key === key);
     let el = find(); if (!el) return false;
+    AO.qLayRest();  // the landing reads places (TD-4745)
     const f = $("#filter");
     if (f && f.value && !el.getClientRects().length) { f.value = ""; layout(); el = find() || el; }
     if (el.classList.contains("tgroup") && isFolded(el)) { AO.rollupGo(el.dataset.team, null, true, store.set); layout(); el = find() || el; }
@@ -5772,6 +5791,7 @@
       e.preventDefault();
       const team = go.dataset.openTeam || "", sec = team ? sections().find((s) => s.dataset.team === team) : null;
       AO.rollupGo(team, $("#filter"), !!sec && isFolded(sec), store.set);
+      AO.qLayRest();
       layout();
       const at = document.getElementById(go.getAttribute("href").slice(1));
       if (at) at.scrollIntoView({ block: "start" });
@@ -5800,15 +5820,15 @@
         // live and ended apart, as the server drew it (§4.5a *team card: fold*, TD-3042; cards.fold_label)
         const live = +b.dataset.live || 0, ended = +b.dataset.ended || 0;
         const words = [live ? `${live} live` : "", ended ? `${ended} ended` : ""].filter(Boolean).join(" · ");
-        b.textContent = `${folded ? "▸" : "▾"} ${words || "0 live"}`;
-        b.setAttribute("aria-expanded", folded ? "false" : "true");
-        b.setAttribute("aria-controls", body.map((el) => el.id).join(" "));
+        AO.put(b, "textContent", `${folded ? "▸" : "▾"} ${words || "0 live"}`);
+        AO.putAttr(b, "aria-expanded", folded ? "false" : "true");
+        AO.putAttr(b, "aria-controls", body.map((el) => el.id).join(" "));
       }
       // a folded team's header is a stop in the ring in place of its cards (§4.5a *Sessions: keys*)
-      if (head) { if (b) head.tabIndex = folded ? 0 : -1; else head.removeAttribute("tabindex"); }
+      if (head) AO.putAttr(head, "tabindex", b ? (folded ? "0" : "-1") : null);
     });
     syncTeamPresses();
-    $$("#groups .ghead [data-forget-all]").forEach((b) => (b.disabled = pendingTeams.has(b.dataset.forgetAll)));
+    $$("#groups .ghead [data-forget-all]").forEach((b) => AO.put(b, "disabled", pendingTeams.has(b.dataset.forgetAll)));
     syncAnsweredMarks();  // …nor lose the answered-for-you mark the browser counted (§4.9b)
     syncSummaries();
     syncLineFacets();  // a fold or a swap may show or hide a card's Repo facet (TD-1189)
@@ -5820,7 +5840,7 @@
   function syncTeamPresses() {
     syncTeamDelete();
     $$("#groups .ghead [data-team-act], #teamhead [data-team-act], #memberteamstart").forEach((b) => {
-      b.disabled = pendingTeams.has(b.dataset.team);
+      AO.put(b, "disabled", pendingTeams.has(b.dataset.team));
       if (b.dataset.teamAct === "start" && startingTeams.has(b.dataset.team)) {
         if (b.textContent !== TEAM_STARTING) { b.dataset.startLabel = b.textContent; b.textContent = TEAM_STARTING; }
       } else if (b.dataset.startLabel !== undefined) {
@@ -5833,8 +5853,8 @@
     const word = deletingTeams.get(b.dataset.team);
     if (word !== undefined) {
       if (b.dataset.idle === undefined) b.dataset.idle = b.disabled ? "off" : "on";  // as the server drew it
-      b.disabled = true;
-      if (word) b.textContent = word;
+      AO.put(b, "disabled", true);
+      if (word) AO.put(b, "textContent", word);
     } else if (b.dataset.idle !== undefined) {
       b.disabled = b.dataset.idle === "off"; delete b.dataset.idle;
       b.textContent = `Delete ${b.dataset.team}`; b.dataset.armed = "";
@@ -5863,6 +5883,7 @@
   function syncSummaries() {
     AO.showDoingAges(); // the Doing rows just swapped in: their tooltips in the reader's clock (TD-232)
     syncRollup();
+    if (Object.values(scrollKept).some((k) => Object.keys(k || {}).length)) AO.qLayRest();  // a scroll is put back (TD-4745)
     $$(".tsum").forEach((sum) => {
       showSummary(sum);
       AO.restoreScrolls(sum, scrollKept[sum.dataset.team]); delete scrollKept[sum.dataset.team];
@@ -5874,27 +5895,27 @@
     const ro = $("#rollup .rollup");
     if (ro) {
       const win = store.get("win", "day");
-      $$(".wv", ro).forEach((el) => (el.hidden = el.dataset.wv !== win));
-      $$(".seg[data-pick=win] button", ro).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === win ? "true" : "false"));
+      $$(".wv", ro).forEach((el) => AO.put(el, "hidden", el.dataset.wv !== win));
+      $$(".seg[data-pick=win] button", ro).forEach((b) => AO.putAttr(b, "aria-pressed", b.dataset.v === win ? "true" : "false"));
       const n = $("#personneeds"), into = $("[data-inbox-needs]", ro);
-      if (n && into) into.textContent = n.textContent.trim() || "0";
+      if (n && into) AO.put(into, "textContent", n.textContent.trim() || "0");
       const q = $("#queueneeds"), qinto = $("[data-queue-needs]", ro);  // *q on the Queue*: the tab's number
-      if (q && qinto) qinto.textContent = q.textContent.trim() || "0";
+      if (q && qinto) AO.put(qinto, "textContent", q.textContent.trim() || "0");
       // …and *m overdue* beside it (§4.5 screen 1, TD-178), from the last poll; unknown keeps what it showed
       const od = $("[data-inbox-overdue]", ro);
-      if (od && overdueN !== null) { od.textContent = String(overdueN); od.parentElement.classList.toggle("hidden", !overdueN); }
+      if (od && overdueN !== null) { AO.put(od, "textContent", String(overdueN)); od.parentElement.classList.toggle("hidden", !overdueN); }
     }
   }
   function showSummary(sum) {
     const st = summaryState(sum);
-    $$(".lv", sum).forEach((el) => (el.hidden = el.dataset.lv !== st.led));
-    $$(".wv", sum).forEach((el) => (el.hidden = el.dataset.wv !== st.win));
-    $$(".fv", sum).forEach((el) => (el.hidden = el.dataset.fv !== st.face));
-    $$(".mv", sum).forEach((el) => (el.hidden = el.dataset.mv !== st.motion));
+    $$(".lv", sum).forEach((el) => AO.put(el, "hidden", el.dataset.lv !== st.led));
+    $$(".wv", sum).forEach((el) => AO.put(el, "hidden", el.dataset.wv !== st.win));
+    $$(".fv", sum).forEach((el) => AO.put(el, "hidden", el.dataset.fv !== st.face));
+    $$(".mv", sum).forEach((el) => AO.put(el, "hidden", el.dataset.mv !== st.motion));
     $(".fface", sum)?.classList.toggle("answering", st.face === "answer" && !!sum.dataset.answerKey);
     $$(".seg[data-pick]", sum).forEach((seg) => {
       const v = st[seg.dataset.pick];
-      $$("button", seg).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v ? "true" : "false"));
+      $$("button", seg).forEach((b) => AO.putAttr(b, "aria-pressed", b.dataset.v === v ? "true" : "false"));
     });
   }
   function pickSummary(b) {
@@ -7978,6 +7999,17 @@
     const landKey = AO.rollupKey(location.hash);
     if (landKey && !rollupLand(landKey)) history.replaceState(null, "", location.pathname + location.search);
     if (popChan()) popChan().postMessage({ who: true });  // the popped windows answer with their ids
+    // what else reads a place, scrolls to one or keeps the offset lays the rest out first (TD-4745): focus a key put
+    // on a card (it scrolls there), an in-page address, and leaving the page, which keeps the offset for the load that
+    // returns to it (the head's script lays that one out whole)
+    box.addEventListener("focusin", (e) => { if (e.target.matches?.(":focus-visible")) AO.qLayRest(); }, true);
+    window.addEventListener?.("hashchange", () => AO.qLayRest());
+    window.addEventListener?.("pagehide", () => {
+      AO.qLayRest();
+      try { history.replaceState({ ...history.state, oy: window.scrollY }, ""); } catch (e) { /* nothing kept */ }
+    });
+    // the load's own work after the first paint: what is out of the window (§4.5 *The Sessions page's own time*)
+    AO.idleSteps([AO.qLayStep]);
     connectEvents((ev) => groupsEvent(ev, ""));
   };
 
@@ -10636,23 +10668,32 @@
     requestAnimationFrame(() => ask(run));
   };
 
-  // **What is out of the window is laid out after the paint** (design §4.5 *Responsiveness* rule 4, TD-4495). While the
-  // root carries `data-soon` (the head's script, on a load that starts at the top) the stylesheet skips what is out of
-  // the window. `qLayStep` lays out some four cards or twelve lines, in the page's order, and answers whether any is
-  // left; at the end both marks go. `data-laid` is on drawn nodes alone, never in a reading, so no compare sees it
+  // **What is out of the window is laid out after the paint** (design §4.5 *Responsiveness* rule 4, TD-4495; *The
+  // Sessions page's own time* item 2, TD-4745). While the root carries `data-soon` (the head's script, on a load that
+  // starts at the top) the stylesheet skips what is out of the window. `qLayStep` lays out a few units, in the page's
+  // order, and answers whether any is left; at the end both marks go. `data-laid` is on drawn nodes alone, never in a
+  // reading, so no compare sees it. The Queue's units are its cards and completed lines, some four cards or twelve
+  // lines a step; the Sessions page's are `#groups`' children, one a step
   const Q_SOON = "#queuelists .qcards > .qcard, #queuelists .qdline";
-  const soon = () => document.documentElement.dataset.soon !== undefined;
+  const G_SOON = "#groups > .tgroup, #groups > .phead, #groups > .rline";
+  const LAY = {
+    queue: { units: Q_SOON, room: 12, cost: (el) => (el.classList.contains("qcard") ? 3 : 1), edge: () => AO.qbarEdge($("#qbar")) },
+    org: { units: G_SOON, room: 1, cost: () => 1, edge: () => { const b = $(".topbar"); return b ? Math.max(0, b.getBoundingClientRect().bottom) : 0; } },
+  };
+  const layPage = () => ($("#queuelists") ? LAY.queue : LAY.org);
+  const soon = () => !!document.documentElement && !!document.documentElement.dataset && document.documentElement.dataset.soon !== undefined;
   const unmark = () => {
     delete document.documentElement.dataset.soon;
-    $$("#queuelists [data-laid]").forEach((el) => { delete el.dataset.laid; });
+    $$("#queuelists [data-laid], #groups [data-laid]").forEach((el) => { delete el.dataset.laid; });
   };
-  // Run `lay` with the topmost card or line in the window held where it stands, whether or not the browser anchors its
+  // Run `lay` with the topmost unit in the window held where it stands, whether or not the browser anchors its
   // scroll (`lay` changes heights above it). At the page's top nothing lies above, so nothing is measured. A scroll
   // lands on a whole pixel, so the place asked for is kept from step to step: else the fractions add up
   let heldAt = null;  // {el, at}
   const holdingTop = (lay) => {
-    const edge = window.scrollY > 0 ? AO.qbarEdge($("#qbar")) : 0;
-    const top = window.scrollY > 0 && $$(Q_SOON).find((el) => { const b = el.getBoundingClientRect(); return b.height > 0 && b.bottom > edge && b.top < window.innerHeight; });
+    const { units, edge: edgeOf } = layPage();
+    const edge = window.scrollY > 0 ? edgeOf() : 0;
+    const top = window.scrollY > 0 && $$(units).find((el) => { const b = el.getBoundingClientRect(); return b.height > 0 && b.bottom > edge && b.top < window.innerHeight; });
     let was = top && top.getBoundingClientRect().top;
     if (heldAt && heldAt.el === top && Math.abs(heldAt.at - was) <= 1) was = heldAt.at;
     heldAt = top ? { el: top, at: was } : null;
@@ -10665,19 +10706,20 @@
     if (!soon()) return false;
     let left = false;
     holdingTop(() => {
-      let room = 12;  // a card takes three, a line one; a line the window holds back draws nothing and takes none
-      for (const el of $$(Q_SOON)) {
+      const page = layPage();
+      let room = page.room;  // a unit the window holds back (hidden) draws nothing and takes none
+      for (const el of $$(page.units)) {
         if (el.dataset.laid !== undefined) continue;
         if (room <= 0) { left = true; return; }
         el.dataset.laid = "";
-        if (!el.hidden) room -= el.classList.contains("qcard") ? 3 : 1;
+        if (!el.hidden) room -= page.cost(el);
       }
       unmark();
     });
     return left;
   };
-  // all that is left, at once, before anything reads a card's place, moves a card, scrolls to one or keeps the page's
-  // offset. Nothing on a page not `data-soon`
+  // the one function that lays all that is left out, at once, before anything reads a unit's place, moves it, scrolls
+  // to it or keeps the page's offset. Nothing on a page not `data-soon`
   AO.qLayRest = () => {
     if (soon()) holdingTop(unmark);
   };
@@ -16049,6 +16091,7 @@
   function jumpTeam(key) {
     const secs = sections().filter((s) => !s.hidden);
     let dest = null;
+    AO.qLayRest();
     if (/^[1-9]$/.test(key)) dest = secs[+key - 1];
     else if (/^[a-z]$/i.test(key)) {
       const cur = ringed("org"), at = cur ? secs.indexOf(cur.closest(".tgroup")) : -1;
@@ -16083,6 +16126,7 @@
     const k = AO.keyEntry(page, name, answers.length > 0);
     if (!k || (k.nth && !answers.length)) return;  // a digit on a row without answers is nobody's
     ev.preventDefault();
+    if (page === "org" && (k.move || k.ring)) AO.qLayRest();  // the ring's keys read places (TD-4745)
     if (k.nth) { const a = answers[Number(name) - 1]; if (a && !a.disabled) a.click(); return; }
     if (k.help) return keyHelp();
     if (k.g) { gUntil = Date.now() + 2000; return; }
