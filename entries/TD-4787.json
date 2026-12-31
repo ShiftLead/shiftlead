@@ -10,10 +10,42 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Go back to the check": "build",
+  "Skip the check": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "9cf751001661-f97c6d09409ea242",
+  "ask": "Should a session go back to the card page speed check and time the page once your live copy has the fix?",
+  "context": "Fit to merge once its conflict with main is resolved, but ship is refused: the build ended other, so this record names no pull request to give a verdict on (TD-4323; its build is TD-4337). The review, of #7506 at deb243b139: ledger only, 1 minor finding, 0 blocking. origin's promote/live is be4a5494d0, which holds TD-4786 still open, and #7503 is not in it, so the wait until 2027-01-01 is right; TD-4802's account of TD-4781, TD-4705, TD-4770, TD-4791 and design 4.9b holds. Minor: docs/ledger/TD-4787.md conflicts with main, where the person's question and answer were written after the branch was cut. Cure: take main's copy, run ledger.py set for Blocked by until 2027-01-01, and add the Step 0 Log line again with ledger.py note.",
+  "answers": {
+   "Go back to the check \u2014 a session clears the conflict on pull request 7506 and times the page there if your live copy has the fix by then; if not, you may be asked again.": "build",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Skip the check \u2014 the home archives TD-4787, and nobody confirms on your live copy that the card page became fast enough.": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A merged change should make a Queue card's page load faster. TD-4787 times that page on your live copy to confirm it. You chose to read it later, and a session reviewed the note that records the wait.",
+   "rounds": [],
+   "open": "The review found the note correct, but it cannot merge. It conflicts with main, and the home did not record which pull request belongs to TD-4787, a known fault that TD-4337 will fix. On 31 December your live copy still lacked the speed fix.",
+   "links": [],
+   "full": "Fit to merge once its conflict with main is resolved, but ship is refused: the build ended other, so this record names no pull request to give a verdict on (TD-4323; its build is TD-4337). The review, of #7506 at deb243b139: ledger only, 1 minor finding, 0 blocking. origin's promote/live is be4a5494d0, which holds TD-4786 still open, and #7503 is not in it, so the wait until 2027-01-01 is right; TD-4802's account of TD-4781, TD-4705, TD-4770, TD-4791 and design 4.9b holds. Minor: docs/ledger/TD-4787.md conflicts with main, where the person's question and answer were written after the branch was cut. Cure: take main's copy, run ledger.py set for Blocked by until 2027-01-01, and add the Step 0 Log line again with ledger.py note.",
+   "recommend": "Go back to the check",
+   "because": "The fix is merged and your live copy updates itself once main's checks pass, so a session can probably time the page soon and finish the check.",
+   "by": "ao-shiftlead-review-td-4787"
+  },
+  "at": "2026-12-31T15:55:48Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -101,34 +133,7 @@
    "at": "2026-12-31T15:55:48Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should a session go back to the card page speed check and time the page once your live copy has the fix?",
-  "context": "Fit to merge once its conflict with main is resolved, but ship is refused: the build ended other, so this record names no pull request to give a verdict on (TD-4323; its build is TD-4337). The review, of #7506 at deb243b139: ledger only, 1 minor finding, 0 blocking. origin's promote/live is be4a5494d0, which holds TD-4786 still open, and #7503 is not in it, so the wait until 2027-01-01 is right; TD-4802's account of TD-4781, TD-4705, TD-4770, TD-4791 and design 4.9b holds. Minor: docs/ledger/TD-4787.md conflicts with main, where the person's question and answer were written after the branch was cut. Cure: take main's copy, run ledger.py set for Blocked by until 2027-01-01, and add the Step 0 Log line again with ledger.py note.",
-  "answers": {
-   "Go back to the check \u2014 a session clears the conflict on pull request 7506 and times the page there if your live copy has the fix by then; if not, you may be asked again.": "build",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Skip the check \u2014 the home archives TD-4787, and nobody confirms on your live copy that the card page became fast enough.": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A merged change should make a Queue card's page load faster. TD-4787 times that page on your live copy to confirm it. You chose to read it later, and a session reviewed the note that records the wait.",
-   "rounds": [],
-   "open": "The review found the note correct, but it cannot merge. It conflicts with main, and the home did not record which pull request belongs to TD-4787, a known fault that TD-4337 will fix. On 31 December your live copy still lacked the speed fix.",
-   "links": [],
-   "full": "Fit to merge once its conflict with main is resolved, but ship is refused: the build ended other, so this record names no pull request to give a verdict on (TD-4323; its build is TD-4337). The review, of #7506 at deb243b139: ledger only, 1 minor finding, 0 blocking. origin's promote/live is be4a5494d0, which holds TD-4786 still open, and #7503 is not in it, so the wait until 2027-01-01 is right; TD-4802's account of TD-4781, TD-4705, TD-4770, TD-4791 and design 4.9b holds. Minor: docs/ledger/TD-4787.md conflicts with main, where the person's question and answer were written after the branch was cut. Cure: take main's copy, run ledger.py set for Blocked by until 2027-01-01, and add the Step 0 Log line again with ledger.py note.",
-   "recommend": "Go back to the check",
-   "because": "The fix is merged and your live copy updates itself once main's checks pass, so a session can probably time the page soon and finish the check.",
-   "by": "ao-shiftlead-review-td-4787"
-  },
-  "at": "2026-12-31T15:55:48Z",
-  "nonce": "9cf751001661-f97c6d09409ea242",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
