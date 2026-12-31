@@ -50,7 +50,9 @@ def client(monkeypatch, tmp_path, hold=0.0, moves=None):
                 return {"entries": []}
             return replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             await asyncio.sleep(hold)  # for the pages that join the one subscription before it pushes
             for s in pushed:
                 yield {"event": "session", "session": s}
@@ -158,9 +160,9 @@ def test_three_pages_share_one_subscription_and_each_delta_is_computed_once(tmp_
     Fake = ui.LocalClient
     real_sub = Fake.subscribe
 
-    def counting(self, omit=None):
+    def counting(self, omit=None, answered=None):
         subscribed.append(1)
-        return real_sub(self, omit)
+        return real_sub(self, omit, answered)
 
     monkeypatch.setattr(Fake, "subscribe", counting)
     got: dict[str, list] = {}
@@ -191,9 +193,11 @@ def test_three_pages_share_one_subscription_and_each_delta_is_computed_once(tmp_
     assert got["a"] == got["b"] and [e["id"] for e in got["a"] if e["event"] == "session"] == ["g1", "g2", "g1", "g1"]
     assert [e["id"] for e in got["f"]] == ["g1", "g2", "g1", "g1"] and "session" in got["f"][0]
     full_alone = received(client(monkeypatch, tmp_path), "/events")
-    assert [(e["event"], e.get("id"), "groups" in e) for e in got["a"]] == [
-        (e["event"], e.get("id"), "groups" in e) for e in full_alone
-    ]
+
+    def deltas(evs):  # the groups a join marks may go ahead of the first delta, which then carries none (TD-4743)
+        return [(e["event"], e.get("id")) for e in evs if e["event"] != "groups"]
+
+    assert deltas(got["a"]) == deltas(full_alone)
 
 
 def test_the_focus_and_inbox_pages_ask_for_the_light_stream():
@@ -236,7 +240,9 @@ def test_a_focus_page_takes_its_members_and_controllers_from_its_own_stream(tmp_
         async def call(self, method, **kw):
             return {"entries": []} if method == "inbox" else replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             for ev in pushed:
                 yield ev
                 await drawn(runs)
@@ -286,7 +292,9 @@ def test_a_members_redraw_from_a_moved_reading_sends_its_controllers_focus_page_
         async def call(self, method, **kw):
             return {"entries": []} if method == "inbox" else replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             from shiftlead.ui import fanout
 
             for ids in ({"x"}, {"w"}):  # a stranger's late reading, then the member's

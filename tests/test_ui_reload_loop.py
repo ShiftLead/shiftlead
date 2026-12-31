@@ -318,7 +318,9 @@ def _failing_client(monkeypatch, tmp_path):
         async def call(self, method, **kw):
             return {"entries": []} if method == "inbox" else {}
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             if False:
                 yield {}
 

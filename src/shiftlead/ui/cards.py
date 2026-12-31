@@ -44,6 +44,7 @@ from sessionorc.models import (
     tokens_short,
     turn_stamp,
 )
+from sessionorc.reading import resolved
 from sessionorc.reports import branch_ref
 from shiftlead import layers, repoconfig, teamrun, unattended
 from shiftlead import profiles as profiles_mod
@@ -220,12 +221,12 @@ def swept_words(s: Mapping[str, Any], repos: Mapping[str, Any] | None) -> str:
     got = ((repos or {}).get(root) or {}).get("boards") if root else None
     if not isinstance(got, dict) or got.get("error"):
         return ""
-    want = str(Path(root).resolve())
+    want = str(resolved(root))
     stamp = next(
         (
             b.get("swept")
             for b in got.get("boards") or ()
-            if isinstance(b, dict) and b.get("root") and str(Path(str(b["root"])).resolve()) == want
+            if isinstance(b, dict) and b.get("root") and str(resolved(b["root"])) == want
         ),
         None,
     )
@@ -1332,9 +1333,9 @@ def review_wait(
     the *review* phase's reading (`org.motion_rows`) — that the repo reading holds open, the seat
     named by its role. A bare open PR no reader holds is no wait: the author's next move is its own,
     so "" — as with no reading: never guessed."""
-    want = str(Path(str(s.get("repo") or "")).resolve()) if s.get("repo") else None
+    want = str(resolved(s.get("repo") or "")) if s.get("repo") else None
     # the record's repo's reading, `pr_marks`' lookup
-    r = next((r for root, r in (repos or {}).items() if want and str(Path(str(root)).resolve()) == want), None)
+    r = next((r for root, r in (repos or {}).items() if want and str(resolved(root)) == want), None)
     opened = [
         p for p in ((r if isinstance(r, dict) else {}).get("prs") or {}).get("open") or [] if isinstance(p, Mapping)
     ]

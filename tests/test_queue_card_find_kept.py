@@ -34,7 +34,9 @@ def _followed(monkeypatch, tmp_path, calls: list[str] | None = None, queue_down:
                 raise ui.HTTPException(502, "no queue here")
             return await super().call(method, **kw)
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             await asyncio.Event().wait()
             yield {}
 

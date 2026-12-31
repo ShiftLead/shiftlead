@@ -9,13 +9,13 @@ from __future__ import annotations
 import re
 from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 from sessionorc import entryid, ledger, teamstore, work, workorders
 from sessionorc.instants import instant
 from sessionorc.models import entry_open, open_prompts, pr_marks, stop_note
+from sessionorc.reading import resolved
 from sessionorc.reports import branch_ref
 from shiftlead import flowdefs, teamrun
 
@@ -88,11 +88,11 @@ def team_repo(members: Collection[dict[str, Any]], repos: Mapping[str, Any]) -> 
     """The repo a team services, as the home read it (§4.4 *Repo facts*): the registered checkout
     most of its members work in (`repo` on the record, a worktree's main checkout), or None when no
     member's repo is registered here — the facet then reads *no repo here*."""
-    by_root = {str(Path(root).resolve()): r for root, r in (repos or {}).items() if isinstance(r, dict)}
+    by_root = {str(resolved(root)): r for root, r in (repos or {}).items() if isinstance(r, dict)}
     tally: dict[str, int] = {}
     for m in members:
         if m.get("repo"):
-            key = str(Path(str(m["repo"])).resolve())
+            key = str(resolved(m["repo"]))
             if key in by_root:
                 tally[key] = tally.get(key, 0) + 1
     if not tally:
@@ -435,9 +435,9 @@ def _reading_of(m: Mapping[str, Any], repos: Mapping[str, Any] | None) -> Mappin
     """The reading of the record's own repo (`repo` on the record, a worktree's main checkout), or None."""
     if not m.get("repo"):
         return None
-    want = str(Path(str(m["repo"])).resolve())
+    want = str(resolved(m["repo"]))
     return next(
-        (r for root, r in (repos or {}).items() if isinstance(r, dict) and str(Path(str(root)).resolve()) == want),
+        (r for root, r in (repos or {}).items() if isinstance(r, dict) and str(resolved(root)) == want),
         None,
     )
 
@@ -679,6 +679,17 @@ def completed_faces(
     return out
 
 
+def open_asks(needs: Collection[dict[str, Any]] | None) -> list[Mapping[str, Any]]:
+    """The rows of `needs` (the Inbox's *Needs you*) that are an open `ask` to the person, never a `steer`, a board
+    row or a state row: what an *asked you* line is made from (`ask_blocks`), and what a build of the rows is read
+    for to see that the lines moved (§4.5 *The Sessions page's own time*, TD-4743)."""
+    return [
+        e
+        for e in needs or ()
+        if isinstance(e, Mapping) and not e.get("row") and e.get("kind") in PERSON_ASK_KINDS and entry_open(e)
+    ]
+
+
 def ask_blocks(
     members: Collection[dict[str, Any]], needs: Collection[dict[str, Any]], now: datetime | None = None
 ) -> list[dict[str, Any]]:
@@ -691,9 +702,7 @@ def ask_blocks(
     now = now or datetime.now(UTC)
     names = {str(m["id"]): str(m.get("name") or m["id"]) for m in members}
     out = []
-    for e in needs or ():
-        if not isinstance(e, Mapping) or e.get("row") or e.get("kind") not in PERSON_ASK_KINDS or not entry_open(e):
-            continue
+    for e in open_asks(needs):
         sid = str(e.get("from") or "")
         if sid not in names:
             continue
@@ -800,16 +809,20 @@ def doing_shown(rows: list[dict[str, Any]], members: Collection[str]) -> list[di
     return out
 
 
+def doing_entries(team: str, doing: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """The team's `ao doing` calls, newest first, as the home holds them: what `doing_rows` shapes."""
+    return [e for e in reversed(list((doing or {}).get(team) or [])) if isinstance(e, dict)]
+
+
 def doing_rows(
-    team: str, doing: Mapping[str, Any] | None, names: Mapping[str, str], now: datetime | None = None
+    entries: list[dict[str, Any]], names: Mapping[str, str], now: datetime | None = None
 ) -> list[dict[str, Any]]:
-    """**Doing** (§4.8 *the doing log*): the team's `ao doing` calls newest first — age, doer, words.
-    `age` is the short age (`_short_age`, TD-232), which the page keeps moving from `at`."""
+    """**Doing** (§4.8 *the doing log*): `entries` (`doing_entries`, or what `doing_shown` keeps of them) as the card
+    draws them — age, doer, words. `age` is the short age (`_short_age`, TD-232), which the page keeps moving from
+    `at`."""
     now = now or datetime.now(UTC)
     rows = []
-    for e in reversed(list((doing or {}).get(team) or [])):
-        if not isinstance(e, dict):
-            continue
+    for e in entries:
         at = instant(e.get("at"))
         rows.append(
             {
@@ -864,6 +877,7 @@ def team_summary(
     needs: Collection[dict[str, Any]] = (),
     fleet: list[dict[str, Any]] | None = None,
     repo: str = "",
+    shown_only: bool = False,
 ) -> dict[str, Any]:
     """A team's **summary** (§4.5a *team card: summary*): the Repo facet, TDs in motion, and Answer
     needed / Doing — the facet opening on *answer* while any member waits on one. A team with nothing
@@ -872,7 +886,9 @@ def team_summary(
     `repo` is the definition's (§4.9 *Teams*, TD-725): its reading is the
     team's, else the one its members sit in (`team_repo`, a badge no definition holds). Every Sessions
     card that draws a summary draws the Repo facet first, with the team's lanes; the Repo page's cards draw
-    none (`team_groups`' `repo_page`, TD-1189), and the rollup reads it here."""
+    none (`team_groups`' `repo_page`, TD-1189), and the rollup reads it here.
+    `shown_only` shapes only the Doing rows the card sends and counts the rest (§4.5 *The Sessions page's own time*,
+    TD-4743); the Repo page, which reads them all on its *+n more*, takes every one."""
     now = now or datetime.now(UTC)
     r = repo_named(repo, repos or {}) if repo else None
     r = r or team_repo(members, repos or {})
@@ -880,6 +896,10 @@ def team_summary(
     done = completed_faces(members, r, now)
     shown = [c for w in done.values() for c in w["rows"]]
     answers = answer_blocks(members)
+    ids = {str(m.get("id") or "") for m in members}
+    called = doing_entries(team, doing)
+    member_names = {m["id"]: str(m.get("name") or m["id"]) for m in members}
+    drows = doing_rows(doing_shown(called, ids) if shown_only else called, member_names, now)
     return {
         "team": team,
         "repo": repo_facet(
@@ -912,13 +932,16 @@ def team_summary(
         "n_answer": answer_members(answers),
         # the team's open asks to the person, one line under the facet's head in either face (TD-354)
         "asked": asked_line(members, needs, now),
-        "doing": (drows := doing_rows(team, doing, {m["id"]: str(m.get("name") or m["id"]) for m in members}, now)),
-        # the doer column's width, set here from the names in the list so a filter moves no column (§4.5a)
-        "doer_w": min(max((len(d["name"]) for d in drows), default=1), DOER_WIDTH),
+        "doing": drows,
+        # the doer column's width, set here from every name in the list so a filter moves no column (§4.5a)
+        "doer_w": min(
+            max((len(member_names.get(str(e.get("id") or ""), str(e.get("id") or ""))) for e in called), default=1),
+            DOER_WIDTH,
+        ),
         # only what is shown (§4.5 *Page loads*, TD-3197): the card sends the newest fifty and each member's newest
         # five, the rest a link to the Repo page's Doing, which reads them on its *+n more*
-        "doing_sent": (dsent := doing_shown(drows, {str(m.get("id") or "") for m in members})),
-        "doing_more": len(drows) - len(dsent),
+        "doing_sent": (dsent := doing_shown(drows, ids)),
+        "doing_more": len(called) - len(dsent),
         "doing_repo": str((r or {}).get("name") or ""),
         "face": "answer" if answers else "doing",
         # the facets drawn: all three on a live team and on the Repo page; `drawn_facets` narrows it

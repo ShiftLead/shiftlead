@@ -58,7 +58,9 @@ def test_a_delta_reaches_every_page_promptly_while_the_agent_answers_slowly(tmp_
                 return slow[method]
             return replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             # the first delta reads every reading once, cold: that one is waited on
             yield {"event": "session", "session": {**g1, "tail": ["warm"]}}
             await drawn(runs, timeout=8 * SLOW)
@@ -130,7 +132,8 @@ def test_a_usage_push_is_redrawn_beside_the_steps_and_holds_no_delta_behind_it(t
                 return usage if method == "usage" else {}
             return replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            (answered or (lambda: None))()
             yield {"event": "session", "session": {**g1, "tail": ["warm"]}}
             await drawn(runs, timeout=8 * SLOW)
             yield {"event": "usage", "profile": "grind"}
@@ -188,7 +191,9 @@ def test_a_reading_that_lands_after_a_delta_redraws_the_record_it_moved(tmp_path
                 return inbox
             return replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             yield {"event": "session", "session": {**g1, "tail": ["one"]}}
             await asyncio.sleep(1.5)  # quiet: every reading is past its time
             inbox["entries"] = [{**ask, "at": datetime.now(UTC).isoformat().replace("+00:00", "Z")}]
@@ -239,7 +244,9 @@ def test_a_stop_time_stamp_reads_the_settings_beside_the_steps(tmp_path, monkeyp
                 return {}
             return replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             yield {"event": "session", "session": {**g1, "tail": ["warm"]}}
             await drawn(runs, timeout=8 * SLOW)
             yield {"event": "session", "session": {**g2, "run_until": "2099-01-01T00:00:00Z"}}
@@ -294,7 +301,9 @@ def test_a_usage_push_during_the_redraws_read_is_read_again(tmp_path, monkeypatc
                 return got if method == "usage" else {}
             return replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             nonlocal usage
             yield {"event": "session", "session": {**g1, "tail": ["warm"]}}
             await drawn(runs, timeout=8 * SLOW)
@@ -355,7 +364,9 @@ def test_a_settings_only_change_read_beside_the_run_redraws_the_headers(tmp_path
                 return got
             return replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             yield {"event": "session", "session": {**g1, "tail": ["one"]}}
             await asyncio.sleep(1.5)  # quiet: every reading is past its time
             settings["teams"] = {"grind": {"until": "2099-01-01T00:00:00Z"}}
