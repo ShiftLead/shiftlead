@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-3839",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T17:38:06Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2026-12-31T17:38:06Z",
  "question": "556a1aaee623739c",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "Letting other developers use your ShiftLead server as themselves. Today anyone who reaches it acts as you: they can answer your questions and spend your AI accounts. This is one way to offer ShiftLead to a team, which you said you want.",
+  "matters": "Go starts a large design that needs your own time: who signs in, whose account pays, who may approve what. It builds nothing yet. Until it is designed and built, letting a colleague onto your server gives them everything you can do.",
+  "weigh": [
+   "Colleagues who each have their own machine are covered by a separate design, TD-4163. It is agreed but not built.",
+   "That design already settles whose question is whose, on a shared server too, so this round is a little smaller than it was."
+  ],
+  "recommend": "Not yet",
+  "because": "The first few colleagues could each run their own machine, and that plan only needs building. Finishing it first would show what sharing really needs. Choose Go sooner if someone you want in must use your server.",
+  "wait": "Little, unless a colleague needs your server soon: sharing it stays unsafe meanwhile. No other work is held up by this, and you are asked again in 30 days."
+ },
+ "explained": "2026-12-31T17:40:41Z",
  "items": [],
  "given_up": null,
  "asked": {
