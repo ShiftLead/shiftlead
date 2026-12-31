@@ -2,17 +2,18 @@
  "id": "TD-4718",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4718",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4718",
  "pr": 7438,
- "entered_at": "2026-12-31T07:28:34Z",
+ "entered_at": "2026-12-31T07:31:44Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b55e337602ce580a1af30f993373d5235e8a301d",
+   "head": "7d9228d43f237f582d5c8a5c7ed186e7b54304db",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -675,6 +676,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T07:28:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "TD-4718 first read of #7438 at 7d9228d43f. 3 findings, all minor; none changes what TD-4725 to TD-4727 build as their Fix sections are written. 1. minor. \u00a74.4c (4.4c-several-homes.md, \"Its own copy each\" and \"One for all\") is not amended for a typed repo. It still says a home with each_home offers a live check only where each event (live\u2026) section is in the file at its own live commit, unknown meaning left out, and \u00a75 says each_home \"means what it does beside run\". With several parts the reading has no one live commit, so as written a check filed with such a gate would never be offered, even after the person lifts it. TD-4725's Fix has stage_tick._not_live_checks ask whether the block has a run, so the build lifts this; say so in \u00a74.4c. The same passage's refusal \"<name> promotes <repo>: press it there\" names a press a typed repo does not have; say which refusal wins on a home that does not do the shared work. 2. minor. The design adds work for a model (a paragraph in every build stage's prompt, and one session a day for each waiting check) and does not answer the four questions of docs/briefs/designer-ao-1.md \"Work given to a model\" where it describes it (\u00a74.9b, \u00a74.9c): where it runs, what it needs of the tool, how it does on a smaller model, and what is lost with no login. 3. minor. \u00a76 \"When a merged change is live\" and the \u00a74.5a live divider row treat a close merged since the reading as \"not read yet\", but the keys \u00a76 gives the reading (main, pending) cannot tell such a close from a live one: common.close_state today reads any sha not in pending as live. Say what tells the page (a git ancestry read against the reading's main, or a key in the reading). TD-4726's Done when already tests the behaviour.",
+   "by": "ao-shiftlead-first-read-td-4718",
+   "to": "second-read",
+   "head": "7d9228d43f237f582d5c8a5c7ed186e7b54304db",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4718",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T07:29:06Z",
+    "ended": "2026-12-31T07:31:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1154057,
+      "cache_write": 182049,
+      "input": 20,
+      "output": 11964,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9633
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 190,
+      "output": 110657,
+      "cache_read": 13401559,
+      "cache_write": 1115383,
+      "turns": 94,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.9086
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T07:31:44Z"
   }
  ],
  "intent": null,
