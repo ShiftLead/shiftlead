@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4790",
+ "holder": null,
  "branch": "build-td-4790",
  "pr": 7504,
  "entered_at": "2026-12-31T14:45:36Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "3bf5929733c5d66d2164ab568608be87f1ec256b",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "3bf5929733c5d66d2164ab568608be87f1ec256b",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T14:45:36Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 3bf5929733. The typing keeps the old steps, order, waits, refusals and log lines, reads no record, and holds the pane's lock through repeated cancels. The send's line is written after the answer, and neither the smoke's medians nor GET /api/timing's presses count it. The two test files pass at the head (45), the five new tests all fail on main's src, the head's precheck is green, and it merges cleanly with main. No page's look changes, and the UI check says so. 1. minor: docs/design/4.5-ui.md:7351-7352 still says the route's Server-Timing 'is in memory and gone with each promote', which this change ends for a send; the bullet above it still says in the present tense that each step comes back to the loop, and the Inbox passage near 6769 names only page routes as answering lag. 2. minor, there before: agent_wake.py:520 _enter_again (a brief's retry) still hands over each step separately, so a cancel there can free the pane's lock with a key in flight, and it repeats the Enter/C-m loop of typist._submit_read; design 4.2 lists a session's brief under the one hand-off without excepting this retry.",
+   "by": "ao-shiftlead-protected-read-td-4790",
+   "to": "merge",
+   "head": "3bf5929733c5d66d2164ab568608be87f1ec256b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4790",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T14:45:59Z",
+    "ended": "2026-12-31T14:49:36Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 230255,
+      "cache_write": 79293,
+      "input": 8,
+      "output": 3011,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7406
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T14:49:36Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3bf5929733c5d66d2164ab568608be87f1ec256b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
