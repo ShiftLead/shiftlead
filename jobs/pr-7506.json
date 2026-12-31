@@ -5,18 +5,25 @@
  "object": "7506",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7506",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4787",
  "pr": 7506,
- "entered_at": "2026-12-31T16:47:26Z",
+ "entered_at": "2026-12-31T16:49:46Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9632ada4755f55fb27a7ad8904907a42eae45f8b",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "9632ada4755f55fb27a7ad8904907a42eae45f8b",
    "at": "2026-12-31T16:47:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #7506 at 9632ada475: ledger only. Origin's promote/live is be4a5494d0, where TD-4786 is still open, so the Step 0 line is true; main's event (live) gate is kept and no until date is added; what TD-4802 says of TD-4705, TD-4770, TD-4781, TD-4787, TD-4791 and design 4.9b holds. It merges cleanly with main. Minor: TD-4802's list of live reads still filed as builds lacks TD-4776 (Read a repo's page on the live copy again after its builds; Kind: build, blocked by TD-4774 and TD-4775), which reached main with #7482 after this branch last merged main. The Fix covers it in general words (the open reads that lack one), so nothing is built differently.",
+   "by": "ao-shiftlead-review-job-pr-7506",
+   "to": "protected-read",
+   "head": "9632ada4755f55fb27a7ad8904907a42eae45f8b",
+   "at": "2026-12-31T16:49:46Z"
   }
  ],
  "closed_at": null
