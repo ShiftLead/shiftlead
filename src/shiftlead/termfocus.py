@@ -1,6 +1,7 @@
 """`ao focus` of a machine node's session (design §4.6 *`ao focus`*, *When the link drops*): the person's terminal in
 raw mode, carried over the node's link through the home agent (`sessionorc.termclient`). The pane's bytes go to
-stdout, each acked once written; stdin and a window change go to the node. The terminal's settings are put back on
+stdout, each acked once written; stdin and a window change go to the node. The terminal's settings, and the screen
+tmux drew on, are put back on
 every way out, and a dropped link or a restarting home agent is waited out."""
 
 from __future__ import annotations
@@ -24,9 +25,9 @@ SEEN_EVERY = 600.0  # `seen` is said at most this often
 
 LOST_AGENT = "the host agent is not answering"
 
-# What tmux turns on in the person's terminal and, ending by itself, turns off again. A terminal that is lost or left
-# from here never gets tmux's own goodbye, so this is written instead: the alternate screen, the cursor, the mouse,
-# bracketed paste, focus reports, application keys, the scroll region and the colours
+# What tmux turns on in the person's terminal and, ending by itself, turns off again. A terminal that ends any other way
+# (lost, dead, or left from here) never gets tmux's own goodbye, so this is written instead: the alternate screen, the
+# cursor, the mouse, bracketed paste, focus reports, application keys, the scroll region and the colours
 RESTORE_SCREEN = (
     b"\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?1004l\x1b[?1l\x1b>\x1b[r\x1b[0m\x1b[?25h\x1b[?1049l"
 )
@@ -45,6 +46,7 @@ class _Focus:
         self.fd_in, self.fd_out = fd_in, fd_out
         self.saved = termios.tcgetattr(fd_in)
         self.raw = False
+        self.drawn = False  # this attach has written the pane's bytes, so tmux may have set modes on the screen
         self.resized = asyncio.Event()
         self.sized: tuple[int, int] = (0, 0)
         self.said_seen: float | None = None
@@ -63,17 +65,18 @@ class _Focus:
 
     def set_raw(self, *, discard: bool) -> None:
         """`discard`: throw away what was typed while nothing was attached."""
-        self.raw = True
+        self.raw, self.drawn = True, False
         if discard:
             termios.tcflush(self.fd_in, termios.TCIFLUSH)
         tty.setraw(self.fd_in, termios.TCSADRAIN)
 
-    def set_normal(self, *, screen: bool) -> None:
-        """The settings the terminal had; `screen`: tmux did not end by itself, so undo its modes on the screen too."""
+    def set_normal(self, *, said_goodbye: bool = False) -> None:
+        """The settings the terminal had, and, where the pane drew and tmux said no goodbye of its own, its modes on the
+        screen undone too. Before a draw there is nothing to undo, and the restore would move the cursor."""
         if not self.raw:
             return
         self.raw = False
-        if screen:
+        if self.drawn and not said_goodbye:
             with contextlib.suppress(OSError):
                 self.write(RESTORE_SCREEN)
         with contextlib.suppress(termios.error, OSError):
@@ -118,22 +121,24 @@ class _Focus:
         """Carry one terminal until it ends, and say how: `(ending, why)`, `lost` for the home agent going too.
         `("gone", …)` is the person's own terminal going."""
         attached = time.monotonic()
+        seen = not first  # an attach made again says `seen` at input alone
 
         async def down() -> tuple[str, str]:
-            drawn = False
+            nonlocal seen
             while True:
                 try:
                     event = await term.receive()
                 except AgentUnavailable:
                     return "lost", LOST_AGENT
                 if event.kind == "b":
+                    self.drawn = True  # before the write: a part of it may land
                     try:
                         self.write(event.data)
                     except OSError:
                         return "gone", ""
                     await term.ack(len(event.data))
-                    if first and not drawn:
-                        drawn = True
+                    if not seen:
+                        seen = True
                         await self.see(term)
                 elif event.kind == "end":
                     return (event.data if event.data in termwire.ENDINGS else "dead"), event.why
@@ -180,10 +185,9 @@ class _Focus:
             try:
                 self.set_raw(discard=not first)
                 ending, why = await self.relay(term, first=first)
-                # a `left` or a `dead` attach said its own goodbye to the screen
-                self.set_normal(screen=ending in ("lost", "gone"))
+                self.set_normal(said_goodbye=ending == "left")  # no other ending is one tmux ended by itself
             finally:
-                self.set_normal(screen=True)
+                self.set_normal()
                 await term.close()
             first = False
             if ending == "left":
@@ -237,7 +241,7 @@ class _Focus:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
-            self.set_normal(screen=True)
+            self.set_normal()
             for signum in (*signals, signal.SIGWINCH):
                 loop.remove_signal_handler(signum)
 

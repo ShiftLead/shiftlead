@@ -60,7 +60,7 @@ from sessionorc import settle as settle_mod
 from sessionorc import spend as spend_mod
 from sessionorc.agent_common import PATHS_RUN_CHARS, PATHS_RUNS_MAX
 from sessionorc.client import AgentError, AgentUnavailable, LocalClient
-from sessionorc.containers import container_nodes, terminal_road
+from sessionorc.containers import container_nodes, no_road_words, terminal_road, unreached_words
 from sessionorc.instants import instant
 from sessionorc.models import (
     GRANTS,
@@ -10145,18 +10145,13 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 await _term_over_link(ws, str(s["id"]), grid)
                 return
             link_state = s.get("host_link") or {}
-            if not link_state.get("up"):
-                await _term_waits(ws, f"{host} is not linked: {link_state.get('why') or 'no reason given'}")
-                return
             reach = link_state.get("reach") or {}
-            if not reach:
-                runtime = (await asyncio.to_thread(hosts.nodes)).get(host, {}).get("runtime")
-                box = "sandbox" if runtime == "sbx" else "container"
-                await _term_waits(ws, f"the home has not found {host}'s {box} yet")
+            if not link_state.get("up") or not reach:
+                await _term_waits(ws, await asyncio.to_thread(unreached_words, host, link_state))
                 return
             road = terminal_road(reach)
             if road is None:
-                await _term_line(ws, f"runs on {host}: its reach gives no command for a terminal.", 4404)
+                await _term_line(ws, f"{no_road_words(host)}.", 4404)
                 return
             sid, sock = naming.split_address(sid)[0], None  # the bare id, on the user's default server inside
             inside, inside_run, env = road.attach, road.run, road.env

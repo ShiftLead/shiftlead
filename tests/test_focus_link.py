@@ -286,6 +286,20 @@ async def test_a_signal_leaves_the_terminals_settings_as_they_were(pair, termina
     assert await wait_for(lambda: pair.node.helpers() == [], step=0.05), pair.node.helpers()
 
 
+async def test_the_nodes_tmux_server_killed_is_a_dead_end_that_puts_the_screen_back(pair, terminals):
+    """A server that is killed says no goodbye, so tmux's modes are undone from here."""
+    s = await pair.session()
+    server = int(pair.tmux("display-message", "-p", "#{pid}"))
+    t = run(pair, terminals, "focus", s)
+    await t.drawn()
+    t.send(b"echo up-$((1+1))\r")
+    await t.saw(b"up-2")
+    mark = len(t.seen)
+    os.kill(server, signal.SIGKILL)
+    assert await t.rc() == 1
+    assert b"the pane is gone" in t.seen[mark:] and termfocus.RESTORE_SCREEN in t.seen[mark:]
+
+
 async def test_a_dead_end_is_exit_1_with_the_settings_as_they_were(monkeypatch):
     master, slave = os.openpty()
     before = termios.tcgetattr(slave)
@@ -306,6 +320,9 @@ async def test_a_dead_end_is_exit_1_with_the_settings_as_they_were(monkeypatch):
         got = await termfocus._Focus("ao-x@laptop", None, slave, slave).run()
         assert got.code == 1 and "the pane is gone" in got.error and "the attach exited 1" in got.error
         assert termios.tcgetattr(slave) == before
+        os.set_blocking(master, False)
+        with pytest.raises(BlockingIOError):  # nothing drew, so there is nothing on the screen to undo
+            os.read(master, 1024)
     finally:
         os.close(master)
         os.close(slave)

@@ -1124,10 +1124,8 @@ def host_name() -> str:
 def attach_command(rec: Mapping[str, Any]) -> str:
     """What **Copy tmux command** copies (design §4.5a *more ▾*): `tmux attach` for this host's session, and
     `ao focus <id@host>` for any other's, since `tmux attach` here finds no such session."""
-    host = rec.get("host")
-    if host and host != host_name():
-        return f"ao focus {naming.split_address(str(rec['id']))[0]}@{host}"
-    return f"tmux attach -t {rec['id']}"
+    address = naming.other_hosts_address(rec, local=host_name())
+    return f"ao focus {address}" if address else f"tmux attach -t {rec['id']}"
 
 
 def rpc(method: str, **params: Any) -> Any:

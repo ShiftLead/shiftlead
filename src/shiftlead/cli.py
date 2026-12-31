@@ -536,11 +536,7 @@ def spend_line(reading: Any) -> str:
 
 
 def _address(record: dict[str, Any]) -> str | None:
-    """`<id>@<host>` for a record of another host than this one, None for this host's own."""
-    host = record.get("host")
-    if not host or host == hosts.local_host().name:
-        return None
-    return f"{naming.split_address(str(record['id']))[0]}@{host}"
+    return naming.other_hosts_address(record, local=hosts.local_host().name)
 
 
 def _attach(args: argparse.Namespace, sid: str, result: Any | None = None) -> int:
@@ -561,13 +557,10 @@ def _attach(args: argparse.Namespace, sid: str, result: Any | None = None) -> in
         link_state = result.get("host_link") or {}
         reach = link_state.get("reach") or {}
         if not reach:
-            if not link_state.get("up"):
-                return fail(args, f"{host} is not linked: {link_state.get('why') or 'no reason given'}", 1)
-            box = "sandbox" if hosts.nodes().get(host, {}).get("runtime") == "sbx" else "container"
-            return fail(args, f"the home has not found {host}'s {box} yet", 1)
+            return fail(args, containers.unreached_words(host, link_state), 1)
         road = containers.terminal_road(reach)
         if road is None:
-            return fail(args, f"{sid} runs on {host}: its reach gives no command for a terminal", 1)
+            return fail(args, f"{sid} {containers.no_road_words(host)}", 1)
         argv, env = containers.attach_argv_in(road, naming.split_address(sid)[0]), road.env
     if args.json:
         print(json.dumps({**(result or {"id": sid}), "attach": argv}, indent=1))
