@@ -204,14 +204,14 @@ def test_a_page_draws_from_the_omitted_reading_what_it_drew_from_the_whole_one(t
 
 
 @pytest.mark.unit
-def test_the_settings_page_reads_the_numbers_alone(tmp_path, monkeypatch):
+def test_the_settings_page_reads_what_its_cards_draw(tmp_path, monkeypatch):
     from shiftlead.ui import app as ui
 
     root = str(world(tmp_path))
     log: list[dict] = []
     c = client(monkeypatch, tmp_path, recording(log, {root: _reading(root)}))
     assert c.get("/settings").status_code == 200
-    assert log == [{"omit": [*ui.REPOS_OMIT_PAGE, "completed"]}]
+    assert log == [{"omit": list(ui.REPOS_OMIT_SETTINGS)}]
 
 
 @pytest.mark.unit
