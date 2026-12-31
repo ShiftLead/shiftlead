@@ -2,20 +2,20 @@
  "id": "TD-4736",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4736",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4736",
  "pr": 7452,
- "entered_at": "2026-12-31T16:09:13Z",
+ "entered_at": "2026-12-31T16:12:00Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "af5ba872c11d44ff36f45bbd995d905fa4c78dc1",
+   "head": "942f1209519a5506dccdc3458e5fc58852da2e76",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -504,6 +504,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T16:09:13Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 942f120951; the design, its six entries, the synopsis and three pictures checked against the code and sections 4.4, 4.5, 4.5a, 4.7. Six minor findings, none blocking; carry them into the builds. (1) minor: the old start rule still stands unmarked in 4.4 (the step passage: its Do entry, else first decision entry, else first step, else the top entry) and in 4.5 screen 12 Three verbs (its top entry where nothing is the person's); both go false with TD-4737. (2) minor: 4.9i says a card given up on is not tried again until due by the entries rule, but 'needs a name and has none' still holds, and the record's fields (due, entries, words, written, wrong) hold no such mark; nor is it said when 'A session is naming this again' goes after a second loss. TD-4739 and TD-4740 should name both. (3) minor: 4.9i, the entry's Worth keeping and the synopsis say more than one in five sent back means dropping is recommended; TD-4740's live check does so only with at least twenty names. (4) minor: a Send that only drops a small card's title is logged as a name-again press too, so by 4.9i's definition it counts that name as sent back in the measure, though nobody faulted it. TD-4740 should leave it out or give it another word. (5) minor: heading rule 4 reads 'the open entry that more than half of the others wait on, or the root of its group' and does not say which is taken when; only the archived-root sentence implies the root comes first. (6) minor: 'What it needs of the tool' answers 'what any job's session needs' and names no member of 4.3's contract, as the designer's brief asks; nothing new is needed beyond the question job already built, so it is thin, not untrue. Worth keeping answers all three and stores nothing twice; the pictures match the text; precheck is green on this head.",
+   "by": "ao-shiftlead-second-read-td-4736",
+   "to": "fact-check",
+   "head": "942f1209519a5506dccdc3458e5fc58852da2e76",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4736",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T16:09:31Z",
+    "ended": "2026-12-31T16:12:00Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 777586,
+      "cache_write": 87823,
+      "input": 20,
+      "output": 3960,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7192
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 34,
+      "output": 15437,
+      "cache_read": 1672944,
+      "cache_write": 114020,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7767
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T16:12:00Z"
   }
  ],
  "intent": null,
