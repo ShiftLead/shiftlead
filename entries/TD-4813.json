@@ -2,22 +2,29 @@
  "id": "TD-4813",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4813",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4813",
  "pr": 7541,
- "entered_at": "2026-12-31T19:38:12Z",
+ "entered_at": "2026-12-31T19:42:00Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "56a5c3b4740847489dc2995cc6f2ccd907a62aec",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T19:38:12Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 56a5c3b4. The four parts of the design hold against the code (the chip's path-only match, the promote tree, the serial reads, board_choices on the loop). Two statements do not. 1. build-changing: the expected figure does not follow from the design's own account. \u00a74.5 \"What is expected\" takes TD-4770's 638 ms and removes all 176 ms of unnamed time \"and most of render\" to reach 0.35-0.45 s. The same passage names only 57 ms of unnamed time as removable, says the rest goes with lag (the same work waiting for the interpreter), and its 24-load recalculation keeps that rest in. Redo the figure with only the removable part taken off, and say whether it still clears 500 ms. It is repeated in TD-4818's Why and the synopsis. 2. build-changing: a running UI does not make \"three runs of git\" a page. build.commit_at keeps each commit's time and subject for the life of the process (sessionorc/build.py, _COMMITS), so a load runs rev-list and, only when main is ahead, the range log: two at most. The 28 ms (10+7+9) reads as timed in a fresh process. Correct it and the 57 ms in the \u00a74.5 table and text, history/TD-4813, TD-4813's Replaces line, TD-4817's Why and the PR body. 3. minor: \"What the page draws does not change, but for the build chip\" leaves out the usage chip. From the kept records it can be a build old: a session started since is missing from its hover, and an account whose only session is that one has no chip. Say so; the \u00a74.5a usage chip row still says the Inbox reads it as the Sessions page does. 4. minor: \"Not worth keeping if\" needs a one-minute load of 25 to 36, but TD-4818 reads at any load up to 36, so below 25 nobody can answer it. Have TD-4818 require the window, or widen the test. 5. minor: TD-4817 part 3 writes a second time the rule that repo_dir(name)/\"tree\" is that repo's source; sessionorc/installread.py _root_of already has it. Name it, and share it. 6. minor: the synopsis says it assumes \"Nothing\". The speed rests on drawing on a thread beside the reads not slowing either on the shared interpreter; if wrong, the gain is smaller.",
+   "by": "ao-shiftlead-first-read-td-4813",
+   "to": "design",
+   "head": "56a5c3b4740847489dc2995cc6f2ccd907a62aec",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T19:39:21Z",
+    "ended": "2026-12-31T19:42:00Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 708635,
+      "cache_write": 112804,
+      "input": 18,
+      "output": 4151,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5636
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T19:42:00Z"
   }
  ],
  "intent": null,
