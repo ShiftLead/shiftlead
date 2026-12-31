@@ -2,22 +2,29 @@
  "id": "TD-4734",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4734",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4734",
  "pr": 7496,
- "entered_at": "2026-12-31T12:35:23Z",
+ "entered_at": "2026-12-31T12:37:54Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "c82a5e625f2eae7af31ad4490f01467cd2688304",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T12:35:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "All minor, read at c82a5e62. (1) TD-4734 'Worth keeping', Not worth keeping if (median under 870 ms): the step-by-step code already read 376 ms in the week to 2026-12-22, so a quieter week passes it without the build; TD-4791 records load but the test ignores it, and the new rpc_send/lag lines have no before figure. (2) TD-4790 Fix 4 appends the route line 'through _append', but timing._append needs _FILE_LOCK held and _LOADED[path] already seeded (keep_press does it with _load); called alone on a fresh UI it raises KeyError off the loop, so the builder must load first. (3) Design 4.4 'A press is an operation' now says 'where Send was under one ... (over one since, and still so ...)': a dated narrative in a present-tense design; say it stays answered at its end though over a second, and leave the history to docs/history/TD-4734.md.",
+   "by": "ao-shiftlead-first-read-td-4734",
+   "to": "second-read",
+   "head": "c82a5e625f2eae7af31ad4490f01467cd2688304",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4734",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T12:36:07Z",
+    "ended": "2026-12-31T12:37:54Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 205867,
+      "cache_write": 66359,
+      "input": 8,
+      "output": 1267,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2987
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T12:37:54Z"
   }
  ],
  "intent": null,
