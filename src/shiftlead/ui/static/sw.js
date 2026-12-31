@@ -61,6 +61,7 @@ async function deviceId(endpoint) {
 }
 
 // The device's label from the browser's user agent, as the page makes it: *iPhone · Safari*, *Linux · Firefox*.
+// oxlint-disable-next-line complexity -- TD-3741
 function labelOf(ua) {
   const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android"
     : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "a device";
