@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-answer-td-4742",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31",
@@ -15,7 +15,7 @@
  "waits": null,
  "verdicts": {},
  "history": [],
- "closed_at": null,
+ "closed_at": "2026-12-31T17:07:44Z",
  "asked": {
   "id": "TD-4742",
   "person": "paul",
@@ -60,5 +60,6 @@
   "scope": null,
   "covers": [],
   "title": "Work that shares only a blocker is on one card, and moves as one"
- }
+ },
+ "closed_holder": "ao-shiftlead-job-answer-td-4742"
 }
