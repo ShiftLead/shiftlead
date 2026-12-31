@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4713",
+ "holder": null,
  "branch": "design-td-4713",
  "pr": 7422,
  "entered_at": "2026-12-31T00:48:33Z",
@@ -16,7 +16,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
+   "head": "fd034681c6103df240721301ed32b050db9411a5",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -566,6 +566,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:48:33Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #7422 at fd034681: ready. Checked against the code: the archive as superseded refuses a successor that waits on a waiter, rewires this ledger's waiters and writes no live gate while the successor is open; the places TD-4714 names are there. Two minor findings, both also in the earlier read and both still true at this head. 1: neither design \u00a74.9c nor TD-4714 says what a session does with 'designed, not built' marks, or a test table, that name the entry it archives as superseded where the marked thing is in the rest; they should be pointed at the new entry. 2: design \u00a74.7's feedback sentence counts a superseded entry as built in part where it holds a What was done section, while \u00a74.5e, \u00a74.5f and \u00a74.5g require that section to be not out of date; TD-4714 should use the one condition.",
+   "by": "ao-shiftlead-fact-check-td-4713",
+   "to": "merge",
+   "head": "fd034681c6103df240721301ed32b050db9411a5",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4713",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:49:05Z",
+    "ended": "2026-12-31T00:50:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 513751,
+      "cache_write": 98013,
+      "input": 14,
+      "output": 3488,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4784
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 34,
+      "output": 12917,
+      "cache_read": 1621962,
+      "cache_write": 106827,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7187
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:50:26Z"
   }
  ],
  "intent": null,
@@ -630,5 +683,9 @@
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "fd034681c6103df240721301ed32b050db9411a5",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
