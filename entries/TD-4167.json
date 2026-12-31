@@ -2,17 +2,17 @@
  "id": "TD-4167",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4167",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4167",
  "pr": 7476,
- "entered_at": "2026-12-31T10:19:42Z",
+ "entered_at": "2026-12-31T10:33:04Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "0e5aa7e84751822c9dc337ff6ea0b7b52a9fb72e",
+   "head": "734172ffcffacc58cdcc882e34761fa85d7b0b9d",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T10:19:42Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 734172ffcf. The two faults of the last review are cured, and their tests hold; the related tests (526), lint and the precheck are green. One fault is left to fix. 1. build-changing: the explainer is not told its question's pull request in two common cases. Design 4.9i \"It is told\" lists \"its pull request and the synopsis at that head\". (a) Once the ledger reading shows a stage's question, `read_questions` takes it from `_moved_question`, whose `told` has no `pr`, and `told_of` adds only the entry's `design_pr`. The stage record's `pr` is dropped, though the record still waits on the person. So every session offered after that (the queue was busy, the first was lost, or the question was reworded after Not clear) gets a brief with no pull request line, while the next line still points at the synopsis \"at that pull request's head\". (b) `design_pr` is a list (`ledger.design_pr_of` returns list[int]), and `_explain_words` (stage_job_start.py:116) prints it with str(), so a design's question reads \"Its pull request: #[7069]\". Both were reproduced by running read_questions, told_of and brief_of on the branch. Cure: carry the open stage record's `pr` into what is told whichever source gave the question, and print the list's numbers as `#n`. Test: assert the brief's pull request line for a stage question the reading shows, and for an entry with a Design PR. 2. minor: two counts are left stale. docs/briefs/techlead-context.md:66 and docs/design/4.9f-adding-entries.md:187 still call the sorter \"a sixth built-in seat\"; it is now the seventh. The primer also says nothing of the explainer, a new seat that starts sessions by itself.",
+   "by": "ao-shiftlead-review-td-4167",
+   "to": "build",
+   "head": "734172ffcffacc58cdcc882e34761fa85d7b0b9d",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4167",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T10:19:54Z",
+    "ended": "2026-12-31T10:33:04Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1078668,
+      "cache_write": 152351,
+      "input": 20,
+      "output": 11094,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6565
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 26,
+      "output": 15179,
+      "cache_read": 1781473,
+      "cache_write": 189184,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1735
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T10:33:04Z"
   }
  ],
  "intent": null,
