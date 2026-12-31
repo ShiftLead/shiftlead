@@ -2,18 +2,19 @@
  "id": "TD-4809",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4809",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4809",
  "pr": 7536,
- "entered_at": "2026-12-31T19:17:31Z",
+ "entered_at": "2026-12-31T19:20:55Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "4a0911abfd2bdeaf31007c9c8d234c4cd9ed4877",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "4a0911abfd2bdeaf31007c9c8d234c4cd9ed4877",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T19:17:31Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 4a0911abfd. TD-4809's design is ready: no blocking finding, and its claims about promote.py, agent_promote.py and settings.merge hold at that commit (a green start and a green failure keep a failure at any other commit today, a repo's key is replaced whole, run logs go at runs_keep_days, the clocks are 10 and 30 minutes and the standing wait 2 hours). The first read's five minor findings still stand for TD-4814. Three more, all minor, for the builds. 1 minor: Worth keeping's Stores or adds names the number and the count, but not the first line every start by the number and every press of a passed commit writes into its run log, number set or not, nor the home's own kept copy of each commit's files and the entries' text, which the page's process keeps too (design 4.5e The reading); the reason given for the count covers the second, and the entry should say both. 2 minor: docs/promote.md says the home promotes by its own policy once main's head reads green; after TD-4814 that is untrue for a repo with a number, and neither TD-4814 nor TD-4815 names the file. 3 minor: by_count's key at holds the number, while at is a time on the reading itself, in green.json and in every promote file, so a reader of ao promote status --json would take it for one; TD-4814 could name it otherwise.",
+   "by": "ao-shiftlead-second-read-td-4809",
+   "to": "fact-check",
+   "head": "4a0911abfd2bdeaf31007c9c8d234c4cd9ed4877",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4809",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T19:17:40Z",
+    "ended": "2026-12-31T19:20:55Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1628074,
+      "cache_write": 107348,
+      "input": 36,
+      "output": 12139,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.529
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T19:20:55Z"
   }
  ],
  "intent": null,
