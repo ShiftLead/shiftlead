@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4702",
+ "holder": null,
  "branch": "design-td-4702",
  "pr": 7431,
  "entered_at": "2026-12-31T01:51:24Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "483f503c45b6946063f8546e6159db9e3fe8077a",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "483f503c45b6946063f8546e6159db9e3fe8077a",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T01:51:24Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read #7431 at 483f503c. Ready: 7 minor findings, none blocking; carry them into the builds. Checked against the code: backup and home git are allowlists, push.json keeps public_key while paused, no other code runs doppler, mockups match the rows, synopsis within shape, Worth keeping answers all three. (1) \u00a74.10 chat check 'a whole number, or @name': group ids are negative, so say it may be negative and hold that in TD-4720. (2) \u00a74.10 '--own reads nothing from its environment' but the child finds secrets/ by SHIFTLEAD_HOME: say it reads no value from there. (3) TD-4720 item 6's confirm function takes typed text, place and devices, but the rule also needs the saved secrets, else an unchanged empty field asks on every Save: add it and a Done-when line. (4) Between TD-4720 and TD-4721, a lost own key with devices listed still draws a disabled Make key and 'set notify.push.secrets' (settings.html setpushwhy): say what it shows. (5) Nothing says what push_key {own: true} does while notify.push.secrets is named. (6) docs/history/TD-4702.md has no heading for \u00a74.5a, \u00a74.8, \u00a74.9g, \u00a75. (7) New: TD-4720 item 1 says the replace flag is sent by Make a new key alone, but \u00a74.10's Let ShiftLead keep it is the same call push_key {own, was} and 'makes a new key': the home cannot tell them apart, and after secrets was removed by hand the own key file can exist; say every push_key {own} replaces.",
+   "by": "ao-shiftlead-fact-check-td-4702",
+   "to": "merge",
+   "head": "483f503c45b6946063f8546e6159db9e3fe8077a",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4702",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T01:52:54Z",
+    "ended": "2026-12-31T01:55:10Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 909626,
+      "cache_write": 159188,
+      "input": 18,
+      "output": 7922,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.807
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T01:55:10Z"
   }
  ],
  "intent": null,
@@ -496,5 +542,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "483f503c45b6946063f8546e6159db9e3fe8077a",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
