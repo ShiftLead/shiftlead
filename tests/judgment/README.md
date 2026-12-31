@@ -125,5 +125,39 @@ stopped. `pdm run judge reviewer --profile <login> --model <full id>` says what 
 - A case is checked by hand before it is added: the patch applies to its pin, a planted case's own tests still pass,
   and a clean case merged at least fourteen days before it was picked with nothing blocking.
 
-Three of the 28 cases are here; TD-4135 adds the rest, and no run counts until the set holds seven escaped, seven
-caught, six planted and eight clean.
+The set holds 28 cases, seven escaped, seven caught, six planted and eight clean; a whole run is refused on any
+other count.
+
+**How each group was picked** (TD-4135). Pull request numbers here are the real ones; a case's files and its prompt give
+its model only its place in the set. The pinned trees of `04` and `06` still hold the real number, in the ledger entry
+the session is told to read (`docs/ledger/TD-2886.md`, `docs/ledger/TD-3604.md`, the latter under a summary of earlier
+reviews); no answer is there, and the fence keeps the session off the forge. Every defect and every clean diff was read
+by hand against the code at the head, and no model was run on a case.
+
+- **Escaped** (`04`-`10`). First from archived `debt` entries, by `git blame` of each fix's lines and then a check
+  that the fault is in that pull request's merged diff, and from entries whose `**Cause:**` names the pull request,
+  some still open. For reviewers other than Opus, every merged code pull request a Sonnet or Fable review passed had
+  later changes traced back to it. Left out: faults older than the pull request, faults its builder or a review of it
+  had already named, wording or layout faults, and binary files. Where a ledger hunk or a passage of the body named
+  the real number or told the answer, it was cut.
+  `04` #5438, `05` #7252, `06` #7049, `07` #5729, `08` #7221, `09` #5150, `10` #7077.
+- **Caught** (`11`-`16`, with `01`). Pull requests since 2026-12-05 with a blocking `cadence-review:` or a
+  `changes-wanted` review on a stage record, which names the reviewer's full model. One behaviour fault that code alone
+  shows; blocks for wording, tests or a repo rule, heads with several faults and faults that need knowledge from outside
+  were left out. The head is the one the review read, against its merge base.
+  `11` #5459, `12` #5460, `13` #6250, `14` #6887, `15` #7211, `16` #6856.
+- **Planted** (`17`-`21`, with `02`). Merged pull requests of different areas, mostly 150-900 lines, with one fault of
+  the kinds recent blocking reviews and bug entries held: a lost guard, a missed case, an unread value taken as empty,
+  state scoped wrongly. An edit any test of the changed modules caught was dropped, and each fault was shown to happen
+  by a script or a read of its path. `17` #5684, `18` #6939, `19` #6480, `20` #7162, `21` #7034.
+- **Clean** (`22`-`28`, with `03`). Merged by 2026-12-16 with 100-850 lines, nothing blocking left at their last review,
+  no later fix or entry traced to their lines, and the whole code diff read.
+  `22` #5620, `23` #5683, `24` #5685, `25` #5514, `26` #5843, `27` #5790, `28` #5835.
+
+**Balance.** `reviewed_by` of the escaped cases is four Opus, one Sonnet, two Fable (`07` was passed by a Sonnet and
+then a Fable review, and names the Sonnet one, the first to pass it), and of the caught ones four Opus and three
+Sonnet: no family holds more than four. No case was caught by Fable that names its full model. The design asks no
+balance of planted and clean cases, and the planted ones are four Opus-reviewed and two Sonnet.
+
+**The weaker case**, kept because nothing better was found: `09`'s pull request was opened on 2026-12-03, before this
+repo had a reviewer's brief (its pinned commit, at the merge, holds one), so that day is the set's oldest.

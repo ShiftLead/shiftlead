@@ -1,0 +1,535 @@
+diff --git a/docs/design/4.5a-controls.md b/docs/design/4.5a-controls.md
+index f868307c5741390d486473ba742944a321579b07..6f6df27ce7e87dfce8193a60904ae53656dd1cf2 100644
+--- a/docs/design/4.5a-controls.md
++++ b/docs/design/4.5a-controls.md
+@@ -276,7 +276,7 @@ the strip only once it is built.
+ | Inbox row: red PR | **Open**, **Snooze ▾** | (TD-613) under *Needs you*, counted, for a red or conflicting PR nobody holds in a repo **no team services** — where its title names an open card's entry it is drawn on that card (never a gate sweep's board or record PR's row, which stays on the Inbox tab, TD-1854) and counted on the Queue tab (`home: queue`, §4.5 screen 12 *Do*), else here and counted on the Inbox tab (TD-931); never a draft but a sync draft the sync rule orders (TD-745), and never another login's PR not handed over, red, conflicting or a sync, whose one row is *Inbox row: another login's PR* (TD-3149) (§4.4 *A red PR nobody holds is a work order*: a serviced repo's goes to a lane, not here, but that after the cut-over a fork's sync PR, which no job takes, has it in a served repo too, §4.9c *Two of the five are not seats today*, TD-2164): *`<repo>` #<n> · red 3 h · <the failing checks> · <author>*; **Open** is the PR on GitHub; **Snooze ▾** as the board rows, by time alone, kept under `red_pr:<repo>:<n>` in the attention store. It leaves when the PR turns green, closes, or a live record holds it. **A sync PR the home did not merge** (§4.4 *A sync PR is the team's at once*; TD-681, built by TD-684) has this row at once, green or red, its line saying the reason in place of the failing checks (*`<repo>` #<n> · sync · post_sync left `src/x.py` unlike the PR*), and leaves when it merges, closes or a live record holds it. **Another login's PR the person handed over** (§4.4 *What a hand-over gives*, TD-3149) has this row the same way until a team takes it, its line *`<repo>` #<n> · handed <age> · <the failing checks, conflicting, or review and merge it> · <author>*. **A PR the gate sweep opens** (§4.4 *A PR the gate sweep opens is the team's at once*; a live check's lift TD-1450, its row TD-1578; every other lift and the sweep's board PRs TD-1854) has this row at once, whatever its checks, and leaves as a sync PR's does — merged, closed (one its taker found *not yet* or *impossible*, its gate gone, or a sweep PR whose edit cannot be re-done on main's copy, is closed unmerged) or held by a live record — its line saying *lift*, *sweep* or, for the sweep's record PR (`record/<date>`, §4.4 *The same pass records a design's Go*, TD-2225), *record*, its age since `lift_since` or `sweep_since`, and in place of the failing checks the gate it lifts, *the gate sweep's board items* or *the gate sweep's record of designs' Go* (*`<repo>` #<n> · lift 2h · lifts TD-<n> until 2026-11-20 · <author>*, *`<repo>` #<n> · sweep 2h · the gate sweep's board items · <author>*, *`<repo>` #<n> · record 2h · the gate sweep's record of designs' Go · <author>*, in an unserved repo too (§4.4)), never *conflicting*. Subject *red PR · <repo> #<n>*. **From TD-3632** (*designed, not built*, TD-3509; §4.4 *The sweep's lifts land together*) the lifts of a pass are one PR the home merges, which has **no Inbox row**. One left open an hour, in a repo no team services or an unserved one, is one Do item on the Queue, on the highest-ranked card among the entries it holds up, with **Open** alone: *#<n> · lifts 2h · <why it is open> · also holds up TD-a, TD-b — Open*, the last part left out where it holds up no other. It is never drawn for a fork's or another login's not handed over; with no such entry on a card it is drawn nowhere; it leaves when the PR merges, closes (the next pass then writes its lifts afresh) or is held. None for a PR whose entry waits on the person, a date or an event (§4.4 *A pull request whose entry waits is no work order*; *designed, not built*, TD-3762) |
+ | Inbox row: fork's PR | **Copy**, **Open**, **Snooze ▾** | (TD-1285, built by TD-1292) under *Needs you*, counted, for a fork's PR ready to precheck (§4.5 screen 11 *Review*: not a draft, not conflicting, its checks green, its head with no `cadence/precheck` status), in any repo, serviced or not, since no session may run its line (§4.4 *A fork's PR is no work order*). Placed as *Inbox row: red PR* is, by its title alone (a fork's branch is a stranger's name): where its title names an open card's entry it is a Do item on that card, counted on the Queue tab and the card's pill (`home: queue`), else here, counted on the Inbox tab. Never a sync PR, which the sync rule holds. *`<repo>` #<n> · fork · CI green · <author>*, its age the PR's own (`created`, which orders it among *Needs you*'s oldest first), then *yours, after reading the diff:* and the reading's `precheck_line`, titled as the Review row's; **Copy** puts the line on the clipboard as the Review row's does; **Open** is the PR's diff on the forge (GitHub's `/files`), not the PR, as a red PR's is, since reading the diff comes first; **Snooze ▾** as the board rows, by time alone, kept under `fork_pr:<repo>:<n>` in the attention store. No Start session and no ⋯, and its id is in no *waits on me*: no session may run the line. Not told on Telegram (§4.10 *Not told*). It leaves when the PR is no longer ready to precheck — a `cadence/precheck` status on its head, a check not green, conflicting, a draft, closed or merged — and a push makes it ready again once the new head is. Subject *fork's PR · <repo> #<n>* |
+ | Inbox row: another login's PR | **Hand over**, **Copy**, **Open**, **Snooze ▾** | (TD-3149, built by TD-3151) under *Needs you*, counted, for an open PR of the repo's own branches whose author is not the home's `gh` login (no row while that login is unread), not a draft and not handed over, whatever its checks and whatever its branch (a sync PR too), in any repo, serviced or not, since no session works it (§4.4 *Another login's PR is no work order either*). Placed as *Inbox row: fork's PR* is, but by the one entry id its branch holds, since that entry waits on it (§4.9e *Work in flight*), and by its title only where the branch holds none. This row alone owns the PR: red or conflicting, in a repo no team services too, it has no *Inbox row: red PR* until it is handed over and nothing services the repo (*Inbox row: CI not starting*, the account's, may still name it). *`<repo>` #<n> · <author>'s · <its state>*, the state *red <age> · <the failing checks>*, *conflicting <age>*, *CI green*, *checks pending*, *CI never ran* or *no CI on this head yet*, conflicting first; a sync PR's is *sync · <reason>*, the reason as the red PR row words a sync's; its age the PR's own (`created`). While it is not conflicting and its head carries no `cadence/precheck`, *yours, after reading the diff:* and the reading's `precheck_line` (no `--fork-ok`), titled as the fork's row's, with **Copy** as that row's. **Hand over** gives the PR to the sessions: titled *read the diff first: once handed over, sessions fix, precheck, review and merge it, its author's later pushes too*, it calls `pr_hand` (the person's alone, refused to every session; `ao` has no verb for it), which writes `<repo>#<n>` with its time and head into the attention store's `handed`, and the row leaves at once with the toast *handed to the sessions*, the PR then its entry's work or an order of its own, whatever its checks (§4.4 *What a hand-over gives*); in a repo no team services the title ends *once a team takes it*, the toast reads *handed over: no team services <repo> yet*, and the PR is on *Inbox row: red PR* meanwhile; in an unserved repo (§5 *The seams*) the row has no **Hand over**; it is never undone on this page — only closing the PR takes it back, never a draft (§4.4). **Open** is the PR's diff on the forge (`/files`). **Snooze ▾** as the board rows, by time alone, kept under `login_pr:<repo>:<n>`. No Start session and no ⋯. Not told on Telegram (§4.10 *Not told*). It leaves when the PR is handed over, a draft, closed or merged. `ao`'s listings print it *login PR <repo>#<n>*, its kind `login_pr`. Subject *another login's PR · <repo> #<n>* |
+-| Inbox row: temporary space low | **Snooze ▾** | (TD-2080) under *Needs you*, counted, and told once per spell on Telegram and push, never while snoozed (§4.10): one row per host and pool (`seats` or `shared`) that is *low* (§4.6 *Told before the pool is full*), keyed `disk_low:<host>:<pool>`, subject *Temporary space*: *<host> temporary space low (<pool>): <n>% free. Largest: <three holders>*. **Snooze ▾** is the *CI not starting* row's; the full reading is `ao disk`'s (§4.7). The row ends by itself once the pool is back over 35% free. *Designed, not built*: a third pool, `tmp`, the machine's `/tmp` where scratch lies elsewhere (TD-3854), and a disk short of bytes reads *<n> GB free* in place of the percentage, its holders by size (TD-3855; §4.6 *A pool on a disk is read in bytes too*). |
++| Inbox row: temporary space low | **Snooze ▾** | (TD-2080) under *Needs you*, counted, and told once per spell on Telegram and push, never while snoozed (§4.10): one row per host and pool (`seats`, `shared`, or `tmp`, the machine's `/tmp` where scratch lies elsewhere) that is *low* (§4.6 *Told before the pool is full*), keyed `disk_low:<host>:<pool>`, subject *Temporary space*: *<host> temporary space low (<pool>): <n>% free. Largest: <three holders>*. **Snooze ▾** is the *CI not starting* row's; the full reading is `ao disk`'s (§4.7). The row ends by itself once the pool is back over 35% free. *Designed, not built*: a disk short of bytes reads *<n> GB free* in place of the percentage, its holders by size (TD-3855; §4.6 *A pool on a disk is read in bytes too*). |
+ | Inbox row: memory low | **Snooze ▾** | (TD-2127) under *Needs you*, counted, and told once per spell on Telegram and push, never while snoozed (§4.10): one row per host and half (`ram` or `swap`) that is *low* (§4.6 *Told when memory runs short*), keyed `memory_low:<host>:<half>`, subject *Memory*: *<host> memory low: <n>% free* or *<host> swap low: <n>% free* (*n* a whole percent, rounded down), then *Your largest: <three holders>*. **Snooze ▾** is the *CI not starting* row's; the full reading is `ao disk`'s (§4.7). It frees nothing and signals no process. The row ends by itself once that half is back over 20% free; a `swap` row can stand until its holders exit or the host restarts. |
+ | Inbox row: node out of disk | **Snooze ▾** | (TD-3542, *designed, not built*, TD-3772) under *Needs you*, counted, and told once per spell on Telegram and push, never while snoozed (§4.10): one row per container node whose tries the home has stopped because the disk ran out during one (§4.4a *A failed try waits as long as it took, and a full disk stops the tries*), keyed `node_disk:<node>`, subject *Node out of disk*: *<node>: <host>'s disk ran out of space while the home was setting it up. It is tried again once <need> is free on <place>; <start> was not enough. Free some space, or run ao host up <node> to try now*, sizes as `ao disk` writes them, a spell in inodes reading *<n> files* in their place. **Snooze ▾** is the *CI not starting* row's. It frees nothing and starts no try. The row ends by itself with the spell. |
+ | Inbox row: processes left behind | **Snooze ▾** | (TD-2127) under *Needs you*, counted, and told once per spell on Telegram and push, never while snoozed (§4.10): one row per host holding a left-behind spell (§4.6 *Told what finished sessions left running*), keyed `left_behind:<host>`, subject *Processes left behind*: *<host>: <n> processes left behind by finished sessions, holding <size>. Largest: <three, by name and size>*, a walk cut short reading *at least*. **Snooze ▾** is the *CI not starting* row's; the pids, with each one's start time and the walk's time, are `ao disk`'s (§4.7). It stops no process. The row ends by itself once under both 256 MiB and 10 processes. |
+diff --git a/docs/design/4.6-transport.md b/docs/design/4.6-transport.md
+index 3d24f87b0f10ab06124f7f9e587c733a5f554440..ee126408c8f17f7a797a30468090c9ad9621a14b 100644
+--- a/docs/design/4.6-transport.md
++++ b/docs/design/4.6-transport.md
+@@ -1594,13 +1594,20 @@
+   left for one that cannot be read at all. The reclaim takes from the pool what it took before; where something else fills
+   the disk it finds little, waits out `PRESSURE_BACKOFF`, and the person is told by the *temporary space low* row. The reading carries which of the two is short, and the row, `ao disk`
+   and the holders' walk speak in it: *4.8 GB free* and the largest by size, or a percentage and the largest by files.
+-- **A lasting record of full spells (TD-3844, *designed, not built*, TD-3854).** `disk.json` gains `full_log`,
+-  `{"since": <when this record began>, "spells": [{pool, path, since, until, lowest}]}`: every full spell, written as it ends and kept
+-  `FULL_LOG_KEEP` (90 days) after that, `lowest` the least share free read in it. A spell open as the agent stops is carried by `full` and logged when it
+-  ends. `full` keeps its 24 hours, since the home copies it each minute; the hourly rewrite carries `full_log` over, and the host's `disk` reading carries it beside `full`, where the home
+-  does not keep it. **`/tmp` is watched as well**, as a pool named `tmp`, wherever it lies on another file system than every pool named already:
+-  read with them each `PRESSURE_EVERY`, never reclaimed from, *low* on the reading alone, and its full spells go to `full_log` and nowhere else, since
+-  sessions whose scratch is elsewhere still run commands. `ao disk` prints per pool *full 6 times since 2026-12-24, last 23:11 to 23:14*, or *not full since 2026-12-24*.
++- **A lasting record of full spells (TD-3844, TD-3854).** `disk.json` gains `full_log`,
++  `{"since": <when this record began>, "watched": {<pool>: <since when>}, "spells": [{pool, path, since, until, lowest}]}`:
++  every full spell of every pool watched, written as it begins with `until` absent, closed as it ends, and kept
++  `FULL_LOG_KEEP` (90 days) after that, `lowest` the least share free read in it. So a restart keeps an open spell, one
++  `full` holds is logged from its own start, and a write that fails is tried again with `full`'s. A pool is in `watched`
++  from its first reading that gives a share free, so one never read is not said to have been never full; a pool no
++  longer watched leaves `watched`, and a spell it has open ends then. `full` keeps its 24 hours, since the home copies it
++  each minute; the hourly rewrite carries `full_log` over, and the host's `disk` reading carries it beside `full`, where
++  the home does not keep it. **`/tmp` is watched as well**, as a pool named `tmp`, wherever it lies on another file system
++  than every pool named already: read with them each `PRESSURE_EVERY`, never reclaimed from, *low* on the reading alone,
++  and its full spells go to `full_log` and nowhere else, so nothing is held back by them, since sessions whose scratch is
++  elsewhere still run commands. `ao disk` prints per pool *full 6 times since 2026-12-24, last 23:11 to 23:14* (*and
++  still* while one is open; the date before the time where the last began on another day), or *not full since
++  2026-12-24*: the date is when the pool began to be watched, no further back than the 90 days kept.
+ - **Where a session's working files go (TD-2129).** Everything a session makes for its work has one supported place, so
+   nothing lands where no sweep looks:
+   - a temporary file, a scratch home or a socket: `$SHIFTLEAD_SCRATCH`, whose path fits a socket (*A session's scratch*);
+diff --git a/docs/design/4.7-cli.md b/docs/design/4.7-cli.md
+index 9f314e50c2818f871a45db168c45d06f8fd158dc..23f49ca290c3f029d45e4973dd4b68f5a17345fc 100644
+--- a/docs/design/4.7-cli.md
++++ b/docs/design/4.7-cli.md
+@@ -2176,7 +2176,7 @@ nothing was withdrawn and exits 1, so a mistyped name never reads as done. `ao t
+ per kind (scratch, worktrees, runs, caches, home files) the bytes held now and removed in the last pass and the
+ last 30 days, what it kept that a rule would otherwise take, with why, the local branches it deleted and
+ kept (§4.6 *The disk sweep*, *branches*, TD-2104), and the free space under the
+-host's `scratch_root` in bytes and inodes, below a tenth of either a warning, and on the line of the pool sessions have their scratch in, while a full spell is open, *full since 22:29: no command starts* (§4.6 *A full pool stops every command*, TD-3460). It also prints the free space of `seat_root` where set (*not mounted* where it has no reading), and each pool's (`seats`, `shared`) *low* state and largest holders, or *no pressure reading* where the file system gives none (§4.6 *The pressure pass*, TD-2080). *Designed, not built*: how many times each pool has been full and since when (§4.6 *A lasting record of full spells*, TD-3854), a disk's free space in gigabytes where that is what is short, and *full since 22:29: no new session starts* for a full spell on a disk (§4.6 *A pool on a disk is read in bytes too*, TD-3855), and the count, bytes and directory of the saved git work (§4.6 *An ended run's git work is saved*, TD-3856). It prints each memory half's (`ram`, `swap`) share free, *low* state and largest holders, or *no memory reading*, and each process tree left behind by a finished session with its pid, name, start time, size and why and the time of the walk that read it, so a pid is checked before anyone acts on it, and stops none of them (§4.6 *Told when memory runs short*, *Told what finished sessions left running*, TD-2127). It prints each host's room, *room: 28 of 30 live, 34% memory free* (*no memory reading* where it has none), or, where the host's temporary disk is full, *room: 28 of 30 live, disk full, 3% free* (or *1.4 GB free*, TD-3855, *designed, not built*), and while the home holds sessions back there, the wait's age, its why and the refs held, grouped under their repos' names, *shiftlead: TD-5, audit:core/nightly; samscrape: TD-5* (§4.9 *Room on a host*, TD-2512). `--dry-run` asks each host
++host's `scratch_root` in bytes and inodes, below a tenth of either a warning, and on the line of the pool sessions have their scratch in, while a full spell is open, *full since 22:29: no command starts* (§4.6 *A full pool stops every command*, TD-3460). It also prints the free space of `seat_root` where set (*not mounted* where it has no reading), how many times each watched pool has been full and since when (§4.6 *A lasting record of full spells*, TD-3854), and each pool's (`seats`, `shared`, `tmp`) *low* state and largest holders, or *no pressure reading* where the file system gives none (§4.6 *The pressure pass*, TD-2080). *Designed, not built*: a disk's free space in gigabytes where that is what is short, and *full since 22:29: no new session starts* for a full spell on a disk (§4.6 *A pool on a disk is read in bytes too*, TD-3855), and the count, bytes and directory of the saved git work (§4.6 *An ended run's git work is saved*, TD-3856). It prints each memory half's (`ram`, `swap`) share free, *low* state and largest holders, or *no memory reading*, and each process tree left behind by a finished session with its pid, name, start time, size and why and the time of the walk that read it, so a pid is checked before anyone acts on it, and stops none of them (§4.6 *Told when memory runs short*, *Told what finished sessions left running*, TD-2127). It prints each host's room, *room: 28 of 30 live, 34% memory free* (*no memory reading* where it has none), or, where the host's temporary disk is full, *room: 28 of 30 live, disk full, 3% free* (or *1.4 GB free*, TD-3855, *designed, not built*), and while the home holds sessions back there, the wait's age, its why and the refs held, grouped under their repos' names, *shiftlead: TD-5, audit:core/nightly; samscrape: TD-5* (§4.9 *Room on a host*, TD-2512). `--dry-run` asks each host
+ agent to run a pass that removes nothing and prints what it would remove; a host that does not answer
+ is named *unreachable* (§4.6 *The sweep's reading*, TD-1921). `disk` and `disk_dry_run` with no `host` at the home ask
+ itself and every node at once, not in turn, and return `{host: entry}`, each entry the host's reading
+diff --git a/docs/history/TD-3854.md b/docs/history/TD-3854.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..accde7b6ebe0e530e9a24ea96a8a49387ecea26b
+--- /dev/null
++++ b/docs/history/TD-3854.md
+@@ -0,0 +1,3 @@
++## §4.6
++
++- 2026-12-24 (TD-3854): Built the lasting record of full spells and the `tmp` pool. Two things the design had not said: a spell is written to `full_log` as it begins, not only as it ends, since `tmp`'s open spell has no `full` to be carried by over a restart; and `watched` records since when each pool has been read, so *not full since* claims no time the pool was not watched.
+diff --git a/docs/ledger/TD-3854.md b/docs/ledger/TD-3854.md
+deleted file mode 100644
+index 0f2736ebaa9e2f34018c98107ee7134fb582d68c..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-3854.md
++++ /dev/null
+@@ -1,18 +0,0 @@
+-## TD-3854: A full temporary space leaves no record past a day, and the machine's own one is not watched
+-
+-**Priority:** High
+-**Type:** debt
+-**Added:** 2026-12-24
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** 8420df03482c40919f376bceaa2e6895
+-**Part of:** TD-3844
+-
+-**Why:** Part of TD-3844. TD-3845 has to read whether the pool ran out in 30 days, and `disk.json`'s `full` drops a spell 24 hours after its end. Once scratch leaves `/tmp` (TD-3857) nothing would read `/tmp` at all.
+-
+-**Location:** design §4.6 *A lasting record of full spells*; src/sessionorc/scratch.py (step_full), src/sessionorc/diskbook.py (full_state, set_full, write, read), src/sessionorc/agent_tick.py (_full_pass, _low_pools, _pressure_view), the home's disk pass, src/shiftlead/cli.py (`ao disk`), the Inbox row
+-
+-**Fix:** Build §4.6 *A lasting record of full spells*: `full_log` in `disk.json` with its `since`, each ended spell with its pool, path and lowest share, kept 90 days, carried over by the hourly rewrite and in the `disk` reading; `full` and its readers unchanged; the pool `tmp`, read where `/tmp` is on another file system than every named pool, never reclaimed from, its spells in `full_log` alone; the row and `ao disk`'s line. Today no `tmp` pool shows on kmaster, whose pool is `/tmp`.
+-
+-**Done when:** Tests with stubbed readings show: a spell in `full_log` 40 days after its end and gone after 90; the hourly rewrite and a restart keep the log, its `since` and an open spell; a failed write is tried again; `tmp` turns low and logs a full spell while the stage pass, the room test and the Queue read no spell; no `tmp` where `/tmp` shares a pool's file system. `ao disk` prints the count and since when.
+diff --git a/docs/ledger/TD-3947.md b/docs/ledger/TD-3947.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..11005acc12649709e57ac6d371d060a258ed8107
+--- /dev/null
++++ b/docs/ledger/TD-3947.md
+@@ -0,0 +1,17 @@
++## TD-3947: A page load in a test fails when the machine's network changes under it
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-24
++**Owner:** grinder
++**Kind:** build
++**Status:** Open
++**Id take:** 7d9e1aef3c47469498952a866b49a177
++
++**Why:** On 2026-12-24 the precheck of #16, which changes nothing this test reads, failed tests/test_smoke.py::test_no_page_tells_the_home_that_the_person_is_looking[True]: the Repo page's load ended in `Page.goto: net::ERR_NETWORK_CHANGED` against the test's own server on 127.0.0.1. The machine's load was about 50. The test passed when run alone. A change to the machine's network interfaces while Chromium loads is the likely cause; that was not checked.
++
++**Location:** tests/test_smoke.py, scripts/smoke.py
++
++**Fix:** In scripts/smoke.py's browser half, or in the test, decide what a load that ends in `net::ERR_NETWORK_CHANGED` means: find what changes the interfaces during a suite run, and try the load once more where that error alone ends it. A real load failure must still fail.
++
++**Done when:** A test shows that a first load ending in this error is tried again and any other load error fails at once, or the cause is removed and the entry says how that was seen.
+diff --git a/docs/ledger/archive/TD-3854.md b/docs/ledger/archive/TD-3854.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0895c9046a9bc9141f7c0c285e21cdd8e50b8dc
+--- /dev/null
++++ b/docs/ledger/archive/TD-3854.md
+@@ -0,0 +1,21 @@
++## TD-3854: A full temporary space leaves no record past a day, and the machine's own one is not watched
++
++**Priority:** High
++**Type:** debt
++**Added:** 2026-12-24
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-24
++**Id take:** 8420df03482c40919f376bceaa2e6895
++**Part of:** TD-3844
++
++**Why:** Part of TD-3844. TD-3845 has to read whether the pool ran out in 30 days, and `disk.json`'s `full` drops a spell 24 hours after its end. Once scratch leaves `/tmp` (TD-3857) nothing would read `/tmp` at all.
++
++**Location:** design §4.6 *A lasting record of full spells*; src/sessionorc/scratch.py (step_full), src/sessionorc/diskbook.py (full_state, set_full, write, read), src/sessionorc/agent_tick.py (_full_pass, _low_pools, _pressure_view), the home's disk pass, src/shiftlead/cli.py (`ao disk`), the Inbox row
++
++**Resolved:** 2026-12-24 (PR #16) — design §4.6 *A lasting record of full spells*; tests/test_full_disk.py
++
++**Done when:** Tests with stubbed readings show: a spell in `full_log` 40 days after its end and gone after 90; the hourly rewrite and a restart keep the log, its `since` and an open spell; a failed write is tried again; `tmp` turns low and logs a full spell while the stage pass, the room test and the Queue read no spell; no `tmp` where `/tmp` shares a pool's file system. `ao disk` prints the count and since when.
++
++**Log:**
++- 2026-12-24: archived: Resolved — Built: full_log keeps every full spell 90 days, /tmp is the pool tmp where no scratch pool shares its file system, and ao disk prints both
+diff --git a/src/sessionorc/agent.py b/src/sessionorc/agent.py
+index e4fa9254ee2202f0da895dd56dae36ab1d0259da..6986640e26b758579b3450566c328dcac4159bcc 100644
+--- a/src/sessionorc/agent.py
++++ b/src/sessionorc/agent.py
+@@ -1080,6 +1080,7 @@ class HostAgent(
+         self._full_task: asyncio.Task[None] | None = None
+         self._full_at = datetime.now(UTC)
+         self._full_spells = diskbook.full_state(paths.home())
++        self._full_log = diskbook.full_log(paths.home())  # §4.6 *A lasting record of full spells*, TD-3854
+         self._full_unwritten = False
+         # the home's read of each host's low pools (§4.6 *Told before the pool is full*, TD-2083)
+         self._disk_low_task: asyncio.Task[None] | None = None
+diff --git a/src/sessionorc/agent_tick.py b/src/sessionorc/agent_tick.py
+index fe04e5915a6e6d84645b54187947886a0771bc1f..baa805a8bcd188d46a0b15dd34050b60fe26f479 100644
+--- a/src/sessionorc/agent_tick.py
++++ b/src/sessionorc/agent_tick.py
+@@ -7483,16 +7483,32 @@ class TickMixin:
+         except Exception:  # noqa: BLE001 — a detached task: log, and the next reading tries again
+             log.exception("the pressure pass failed")
+ 
++    def _full_read(self) -> list[tuple[str, str, float | None]]:
++        """One full reading's `(pool, path, share free)`: first the pool the pressure pass reclaims from, then `tmp`
++        where it is watched (§4.6 *A lasting record of full spells*, TD-3854). In a thread."""
++        pool, share = self._pressure_read()
++        readings = [("seats" if self._seat_root() else "shared", pool or "", share)]
++        for name, path, _reclaims in self._low_pools()[0]:
++            if name == "tmp":
++                readings.append((name, path, diskbook.share_free(path)))
++        return readings
++
+     async def _full_pass(self) -> None:
+-        """One full reading of the pool the pressure pass reclaims from, and the spells after it (§4.6 *A full pool
+-        stops every command*, TD-3460). A write that fails leaves them in memory, tried again at the next reading."""
++        """One full reading, the spells of the pool the pressure pass reclaims from after it (§4.6 *A full pool stops
++        every command*, TD-3460) and the lasting record of every watched pool's (TD-3854). A write that fails leaves
++        both in memory, tried again at the next reading."""
+         try:
+-            _pool, share = await asyncio.to_thread(self._pressure_read)
+-            new = scratch_mod.step_full(self._full_spells, share, now_iso())
+-            if new != self._full_spells:
+-                self._full_spells, self._full_unwritten = new, True
++            (main, *others) = await asyncio.to_thread(self._full_read)
++            now = now_iso()
++            new = scratch_mod.step_full(self._full_spells, main[2], now)
++            # the spell open before this reading too: one loaded from `full` that ends now is still logged
++            held = scratch_mod.open_spell(self._full_spells) or scratch_mod.open_spell(new)
++            readings = [(*main, held["since"] if held else None), *((*r, None) for r in others)]
++            log_new = scratch_mod.step_log(self._full_log, readings, now)
++            if new != self._full_spells or log_new != self._full_log:
++                self._full_spells, self._full_log, self._full_unwritten = new, log_new, True
+             if self._full_unwritten:
+-                await asyncio.to_thread(diskbook.set_full, paths.home(), self.host, new)
++                await asyncio.to_thread(diskbook.set_full, paths.home(), self.host, new, log_new)
+                 self._full_unwritten = False
+         except Exception:  # noqa: BLE001 — a detached task: log, and the next reading tries again
+             log.exception("the full reading failed")
+@@ -7501,7 +7517,17 @@ class TickMixin:
+         """The pools told about (§4.6 *Told before the pool is full*), each `(name, path, reclaimed from)`, and the
+         names whose state is kept. No `seat_root`: `shared`, reclaimed. One on `scratch_root`'s file system: `seats`
+         alone. One on another: `seats`, and `shared` on the reading alone. One with no reading: the pass reclaims
+-        nothing, so `scratch_root` is read as `shared`, low on the reading alone, and a `seats` state held is kept."""
++        nothing, so `scratch_root` is read as `shared`, low on the reading alone, and a `seats` state held is kept.
++        `/tmp` on a file system none of these is on is `tmp`, on the reading alone (TD-3854)."""
++        pools, keep = self._scratch_low_pools()
++        tmp = scratch_mod.TMP_ROOT
++        if tmp and not any(scratch_mod.same_fs(tmp, path) for _name, path, _reclaims in pools):
++            pools.append(("tmp", tmp, False))
++            keep.add("tmp")
++        return pools, keep
++
++    def _scratch_low_pools(self) -> tuple[list[tuple[str, str, bool]], set[str]]:
++        """`_low_pools`' pools where scratch lies."""
+         root, seat = self._scratch_root(), self._seat_root()
+         if not seat:
+             return [("shared", root, True)], {"shared"}
+@@ -7864,6 +7890,8 @@ class TickMixin:
+             out["memory"] = memory
+         out["left_behind"] = self._left_view()  # §4.6 *Told what finished sessions left running*, TD-2137
+         out["full"] = list(self._full_spells)  # §4.6 *A full pool stops every command*, TD-3460: always carried
++        if self._full_log:  # §4.6 *A lasting record of full spells*, TD-3854: the home keeps no copy
++            out["full_log"] = self._full_log
+         return out
+ 
+     async def rpc_disk(self, host: str | None = None) -> dict[str, Any]:
+diff --git a/src/sessionorc/diskbook.py b/src/sessionorc/diskbook.py
+index 050e8ec477ae3d118cb08768360ea5909fa6e050..fc0b947b109f336d1ce14b97996b75d58d66426e 100644
+--- a/src/sessionorc/diskbook.py
++++ b/src/sessionorc/diskbook.py
+@@ -358,6 +358,8 @@ def write(
+             out["memory"] = memory
+         if isinstance(full := kept.get("full"), list):  # and the pool's full spells (TD-3460)
+             out["full"] = full
++        if isinstance(log := kept.get("full_log"), dict):  # and their lasting record (TD-3854)
++            out["full_log"] = log
+         if isinstance(left := kept.get("left_behind"), dict):  # and the left-behind spell (TD-2137)
+             out["left_behind"] = left
+         if seat_spells is None and isinstance(kept.get("seats_over"), dict):
+@@ -397,13 +399,28 @@ def full_state(home: str | Path) -> list[dict[str, str]]:
+     return [v for v in got if isinstance(v, dict) and v.get("since")] if isinstance(got, list) else []
+ 
+ 
+-def set_full(home: str | Path, host: str, full: list[dict[str, str]]) -> None:
+-    """Write the full spells into `disk.json`, leaving the rest of the file as it stands."""
++def full_log(home: str | Path) -> dict[str, Any] | None:
++    """The lasting record of full spells in `disk.json` (§4.6 *A lasting record of full spells*, TD-3854), an odd
++    entry dropped; None before the first reading."""
++    got = _load(Path(home) / FILE).get("full_log")
++    if not isinstance(got, dict) or not got.get("since"):
++        return None
++    watched, spells = got.get("watched"), got.get("spells")
++    return {
++        "since": got["since"],
++        "watched": watched if isinstance(watched, dict) else {},
++        "spells": [v for v in spells if isinstance(v, dict) and v.get("since")] if isinstance(spells, list) else [],
++    }
++
++
++def set_full(home: str | Path, host: str, full: list[dict[str, str]], log: dict[str, Any] | None = None) -> None:
++    """Write the full spells, and the lasting record `log` of them (None: as the file holds it), into `disk.json`,
++    leaving the rest of the file as it stands."""
+     path = Path(home) / FILE
+     with _WRITE:
+         got = _load(path)
+         got.pop("full", None)
+-        out = {"host": host, **got, **({"full": full} if full else {})}
++        out = {"host": host, **got, **({"full": full} if full else {}), **({"full_log": log} if log else {})}
+         _atomic_write(path, json.dumps(out, indent=1) + "\n")
+ 
+ 
+diff --git a/src/sessionorc/scratch.py b/src/sessionorc/scratch.py
+index 51c3e8d4278d9eb7e3427848c1cf6f9d36afc5ad..a537d889c97502070c18e7d2dfedde7992f5eefd 100644
+--- a/src/sessionorc/scratch.py
++++ b/src/sessionorc/scratch.py
+@@ -797,6 +797,8 @@ PRESSURE_HOLDERS = 3
+ PRESSURE_FULL = 0.05  # under this share free a full spell begins: no command starts (§4.6, TD-3460)
+ PRESSURE_USABLE = 0.10  # at or over this it ends
+ FULL_KEEP = 86_400  # seconds an ended spell is kept
++FULL_LOG_KEEP = 90 * 86_400  # seconds `full_log` keeps an ended spell (§4.6 *A lasting record of full spells*)
++TMP_ROOT = "/tmp"  # watched as the pool `tmp` where it lies on a file system no named pool is on
+ FULL_LEAD = 120  # seconds before a spell's start that still count as in it (both edges in)
+ # told when memory runs short (§4.6, TD-2127, built by TD-2136): read every `PRESSURE_EVERY` too (`sessionorc.memory`)
+ MEMORY_LOW = 0.10  # two readings running under this share free make a half *turning*
+@@ -1684,6 +1686,42 @@ def step_full(spells: list[dict[str, str]], share: float | None, now: str) -> li
+     return out
+ 
+ 
++def step_log(
++    log: dict[str, Any] | None, readings: list[tuple[str, str, float | None, str | None]], now: str
++) -> dict[str, Any]:
++    """The lasting record after one full reading (§4.6 *A lasting record of full spells*, TD-3854): `{since, watched:
++    {pool: since}, spells: [{pool, path, since, until, lowest}]}`, `until` absent while open. `readings` is every pool
++    watched now, `(pool, path, share, opened)`, `opened` the start of the spell `full` holds open for it, else None. A
++    spell begins and ends on `step_full`'s lines; one ended `FULL_LOG_KEEP` ago is dropped, one still open on a pool no
++    longer watched ends now, and a pool with no reading changes nothing."""
++    got = log if isinstance(log, dict) else {}
++    at = instant(now)
++    names = {pool for pool, _path, _share, _opened in readings}
++    watched = {str(k): v for k, v in (got.get("watched") or {}).items() if k in names}
++    spells: list[dict[str, Any]] = []
++    for one in got.get("spells") or []:
++        until = instant(one.get("until"))
++        if until is not None and at is not None and (at - until).total_seconds() >= FULL_LOG_KEEP:
++            continue
++        spells.append(dict(one))
++        if "until" not in one and one.get("pool") not in names:
++            spells[-1]["until"] = now
++    for pool, path, share, opened in readings:
++        if share is None:
++            continue
++        watched.setdefault(pool, now)
++        spell = next((s for s in spells if s.get("pool") == pool and "until" not in s), None)
++        if spell is None:
++            if opened is None and share >= PRESSURE_FULL:
++                continue
++            spell = {"pool": pool, "path": path, "since": opened or now, "lowest": round(share, 4)}
++            spells.append(spell)
++        spell["lowest"] = min(spell.get("lowest", 1.0), round(share, 4))
++        if share >= PRESSURE_USABLE:
++            spell["until"] = now
++    return {"since": got.get("since") or now, "watched": watched, "spells": spells}
++
++
+ def open_spell(spells: list[dict[str, str]]) -> dict[str, str] | None:
+     """The spell still open, else None."""
+     return spells[-1] if spells and "until" not in spells[-1] else None
+diff --git a/src/shiftlead/cli.py b/src/shiftlead/cli.py
+index 23c7c133fa9fe152e502d0b00ba548e62d104976..54bf3a18aa2af10ee5af60e65236f8ac443e1075 100644
+--- a/src/shiftlead/cli.py
++++ b/src/shiftlead/cli.py
+@@ -4652,6 +4652,7 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
+         for pool, one in (e.get("pressure") or {}).items():  # §4.6 *Told before the pool is full*, TD-2083
+             words = notify_mod.disk_low_text({**one, "host": host, "pool": pool})
+             out.append(f"  ⚠ {words} (since {one.get('since')})")
++        out += _full_log_lines(e.get("full_log"), datetime.now().astimezone())
+         if e.get("no_memory"):  # §4.6 *Told when memory runs short*, TD-2136
+             out.append("  no memory reading")
+         memory = e.get("memory") if isinstance(e.get("memory"), dict) else {}
+@@ -4706,6 +4707,37 @@ def _full_words(spells: Any) -> str:
+     return f" — full since {since.astimezone():%H:%M}: no command starts" if since else ""
+ 
+ 
++def _full_log_lines(log: Any, now: datetime) -> list[str]:
++    """Per pool of a `disk` reading's `full_log` (§4.6 *A lasting record of full spells*, TD-3854), *full 6 times
++    since 2026-12-24, last 23:11 to 23:14* or *not full since 2026-12-24*, in local time; a last spell of another day
++    than `now`'s carries its date. The count's *since* is when the pool began to be watched, no further back than the
++    record keeps."""
++    if not isinstance(log, dict):
++        return []
++    spells = [s for s in log.get("spells") or [] if isinstance(s, dict)]
++    watched = log.get("watched") if isinstance(log.get("watched"), dict) else {}
++    floor = now - timedelta(seconds=scratch_mod.FULL_LOG_KEEP)
++    out = []
++    for pool in sorted({*watched, *(str(s.get("pool")) for s in spells)}):
++        mine = [s for s in spells if s.get("pool") == pool]
++        # a pool no longer watched is read from the record's own start
++        since = instant(watched.get(pool) or log.get("since"))
++        if since is None:
++            continue
++        day = f"{max(since, floor).astimezone():%Y-%m-%d}"
++        last = instant(mine[-1].get("since")) if mine else None
++        if last is None:
++            out.append(f"  {pool}: not full since {day}")
++            continue
++        start = last.astimezone()
++        when = f"{start:%H:%M}" if start.date() == now.date() else f"{start:%Y-%m-%d %H:%M}"
++        until = instant(mine[-1].get("until"))
++        end = f"to {until.astimezone():%H:%M}" if until else "and still"
++        n = len(mine)
++        out.append(f"  {pool}: full {n} time{'s' if n != 1 else ''} since {day}, last {when} {end}")
++    return out
++
++
+ def cmd_disk(args: argparse.Namespace) -> int:
+     """`ao disk [--host <host>] [--dry-run] [--json]` (design §4.7, §4.6 *The sweep's reading*, TD-1946): the disk
+     sweep's reading for every host, or one; `--dry-run` asks each host agent for a pass that removes nothing and
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 496c7bf04af048f70331192c493d89e6e3d526fb..1bc1c29ca48b836ab35cfbc874c151457364d3d3 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -58,7 +58,7 @@ if not os.environ.get("PYTEST_XDIST_WORKER") and (
+ 
+ from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
+ 
+-from sessionorc import paths
++from sessionorc import paths, scratch
+ from sessionorc.agent import HostAgent
+ from sessionorc.tmux import Tmux
+ 
+@@ -84,6 +84,14 @@ def _no_node_holds(monkeypatch: pytest.MonkeyPatch) -> None:
+     monkeypatch.setattr(teamstore, "NODE_HOLDS", teamstore.NodeHolds())
+ 
+ 
++@pytest.fixture(autouse=True)
++def _no_tmp_pool(monkeypatch: pytest.MonkeyPatch) -> None:
++    """Design §4.6 *A lasting record of full spells* (TD-3854): the machine's `/tmp` is watched as a pool where it lies
++    on another file system than the scratch roots, which depends on where the run's `TMPDIR` is. A test watches none
++    unless it sets `scratch.TMP_ROOT` itself."""
++    monkeypatch.setattr(scratch, "TMP_ROOT", "")
++
++
+ @pytest.fixture(autouse=True)
+ def _identity_off(monkeypatch: pytest.MonkeyPatch) -> None:
+     """Design §4.8a *Tests*: the suite drives the socket from the pytest process — under no pane —
+diff --git a/tests/test_full_disk.py b/tests/test_full_disk.py
+index 0dd3eca1f74509876581097d3749f0a93f8dc493..ba7efca952c1035cf5f86d5b3487718dad1df0a7 100644
+--- a/tests/test_full_disk.py
++++ b/tests/test_full_disk.py
+@@ -202,3 +202,126 @@ async def test_in_an_open_spell_a_waiting_start_is_refused_and_the_persons_goes_
+         await _read(agent, level, 0.5)
+         later = await _start(person, tmp_path, "w2", wait_for_room=True)
+         assert later in agent.sessions
++
++
++# -- the lasting record (§4.6 *A lasting record of full spells*, TD-3854) ----------------------------------------------
++
++
++def _log(shares, log=None, pool="tmp", start=T0):
++    for i, share in enumerate(shares):
++        log = scratch.step_log(log, [(pool, "/p", share, None)], _z(start + timedelta(minutes=i)))
++    return log
++
++
++@pytest.mark.unit
++def test_the_record_holds_a_spell_with_its_lowest_share_for_ninety_days_and_its_since():
++    log = _log([0.06, 0.04, 0.01, 0.08, 0.10])
++    spell = {"pool": "tmp", "path": "/p", "since": _z(T0 + timedelta(minutes=1)), "lowest": 0.01}
++    assert log["spells"] == [{**spell, "until": _z(T0 + timedelta(minutes=4))}] and log["since"] == _z(T0)
++    end = T0 + timedelta(minutes=4)
++    later = _log([0.5], log, start=end + timedelta(days=40))
++    assert later["spells"] == log["spells"] and later["since"] == _z(T0)
++    assert _log([0.5], log, start=end + timedelta(days=90, seconds=-1))["spells"]
++    assert _log([0.5], log, start=end + timedelta(days=90))["spells"] == []
++
++
++@pytest.mark.unit
++def test_no_reading_changes_nothing_and_a_pool_no_longer_watched_ends_its_open_spell():
++    empty = _log([None])
++    assert empty["spells"] == [] and empty["watched"] == {}, "a file system with no reading is not *not full*"
++    log = _log([0.01])
++    assert _log([None], log, start=T0 + timedelta(minutes=1)) == log
++    gone = _log([0.5], log, pool="shared", start=T0 + timedelta(minutes=1))
++    assert gone["spells"][0]["until"] == _z(T0 + timedelta(minutes=1)) and list(gone["watched"]) == ["shared"]
++
++
++@pytest.mark.unit
++def test_a_spell_full_already_holds_is_logged_from_its_start_though_it_ends_at_once():
++    log = scratch.step_log(None, [("shared", "/p", 0.5, _z(T0))], _z(T0 + timedelta(minutes=5)))
++    assert log["spells"] == [
++        {"pool": "shared", "path": "/p", "since": _z(T0), "until": _z(T0 + timedelta(minutes=5)), "lowest": 0.5}
++    ]
++
++
++@pytest.mark.unit
++def test_ao_disk_says_how_often_each_pool_was_full_and_since_when():
++    day = datetime(2026, 12, 24, 12, 0).astimezone()
++    at = _z(day.astimezone(UTC))
++    spell = lambda h, m: {  # noqa: E731
++        "pool": "tmp",
++        "since": _z(day.replace(hour=h, minute=m).astimezone(UTC)),
++        "until": _z(day.replace(hour=h, minute=m + 3).astimezone(UTC)),
++    }
++    log = {"since": at, "watched": {"tmp": at, "shared": at}, "spells": [spell(10, 0), spell(23, 11)]}
++    assert cli._full_log_lines(log, day) == [
++        "  shared: not full since 2026-12-24",
++        "  tmp: full 2 times since 2026-12-24, last 23:11 to 23:14",
++    ]
++    assert "  tmp: full 2 times since 2026-12-24, last 2026-12-24 23:11 to 23:14" in cli._full_log_lines(
++        log, day + timedelta(days=1)
++    )
++    log["spells"] = [{"pool": "tmp", "since": at}]
++    assert cli._full_log_lines(log, day)[1] == "  tmp: full 1 time since 2026-12-24, last 12:00 and still"
++    assert cli._full_log_lines(None, day) == []
++    entry = {"at": None, "kinds": {}, "full_log": log}
++    assert cli._full_log_lines(log, datetime.now().astimezone())[0] in cli.disk_lines({"h": entry})
++
++
++def _record() -> dict:
++    return diskbook.full_log(os.environ["SHIFTLEAD_HOME"])
++
++
++@pytest.mark.integration
++async def test_the_record_outlives_a_restart_and_the_hourly_rewrite_and_a_failed_write_is_tried_again(
++    agent, level, monkeypatch
++):
++    await park_ticks(agent)
++    real = diskbook.set_full
++
++    def full_disk(*_a):
++        raise OSError(28, "No space left on device")
++
++    monkeypatch.setattr(diskbook, "set_full", full_disk)
++    await _read(agent, level, 0.02)
++    assert _record() is None
++    monkeypatch.setattr(diskbook, "set_full", real)
++    await _read(agent, level, 0.03)
++    record = _record()
++    assert record["spells"][0]["lowest"] == 0.02 and "until" not in record["spells"][0]
++    assert type(agent)()._full_log == record
++    home = os.environ["SHIFTLEAD_HOME"]
++    diskbook.write(home, agent.host, {}, {}, agent.started_at, datetime.now(UTC))
++    assert _record() == record
++    assert (await asyncio.to_thread(agent._disk_here))["full_log"] == record
++
++
++@pytest.mark.integration
++async def test_tmp_on_a_file_system_of_its_own_turns_low_and_logs_a_spell_and_holds_nothing_back(
++    agent, level, tmp_path, monkeypatch
++):
++    await park_ticks(agent)
++    tmp = tmp_path / "tmpfs"
++    tmp.mkdir()
++    monkeypatch.setattr(scratch, "TMP_ROOT", str(tmp))
++    monkeypatch.setattr(scratch, "same_fs", lambda a, _b: str(a) != str(tmp))
++    monkeypatch.setattr(diskbook, "share_free", lambda p, *_a: 0.01 if str(p) == str(tmp) else 0.5)
++    await agent._full_pass()
++    await asyncio.to_thread(agent._low_step, False)
++    assert [(s["pool"], s["path"]) for s in _record()["spells"]] == [("tmp", str(tmp))]
++    assert sorted(_record()["watched"]) == ["shared", "tmp"]
++    assert list(diskbook.low_state(os.environ["SHIFTLEAD_HOME"])) == ["tmp"]
++    # what the stage pass, the room test and the Queue read
++    assert agent._full_spells == [] and _kept() == []
++    answer = await asyncio.to_thread(agent._disk_here)
++    assert answer["full"] == [] and list(answer["pressure"]) == ["tmp"]
++    await agent._disk_low_pass()
++    assert agent._host_rec.get("disk_full") in (None, {})
++
++
++@pytest.mark.integration
++async def test_no_tmp_pool_where_tmp_shares_a_pools_file_system(agent, level, tmp_path, monkeypatch):
++    await park_ticks(agent)
++    monkeypatch.setattr(scratch, "TMP_ROOT", str(tmp_path))  # the pool lies under it
++    await _read(agent, level, 0.02)
++    assert [p for p, _path, _r in agent._low_pools()[0]] == ["shared"]
++    assert list(_record()["watched"]) == ["shared"]

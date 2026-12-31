@@ -1,0 +1,2916 @@
+diff --git a/docs/briefs/auditor.md b/docs/briefs/auditor.md
+index a385337c3d3aff6d141712e4df7729fc0cf7e89d..f820821c962a7617f427bd33a60462fe15991836 100644
+--- a/docs/briefs/auditor.md
++++ b/docs/briefs/auditor.md
+@@ -32,6 +32,8 @@ This is the shiftlead repo's part of an audit run's brief (design §4.9d *Where
+ - **A slow or timing-shaped test the pull request added** — a sleep in place of a condition, a wall-clock assertion — and any test it made flaky in your runs (run the module three times).
+ - **A ledger entry or a `**Resolved:**` line that names a test the suite does not have.**
+ 
++**Under `coverage:`** (your run's part gives the home's figures and its result file, design §4.9c *Coverage finds the changed lines no test runs*) start from the result file, not from reading every diff for unheld lines: each uncovered changed line is a finding in a `<path>:<n>` or `<path>:<n>-<m>` no wider than it (a bare path only for a file its tool's report did not list), or a waiver in your `--waive` file, `<path>:<n>[-<m>] — <reason>`, for a line only the live system reaches (generated code belongs in `ignore:`), at most the run's `waive-max` lines; a line an open entry's finding already holds is not filed again. A goal below goes in one entry, `**Cause:** coverage goal`, Priority Medium, a `**Findings:**` line per goal below, unless one is open with that tool's line; a run whose only filing is its waivers files them as one `coverage waivers` entry, Priority Low. List every waiver under `Waived:` in the filing pull request's body and end `ao stage end findings-filed --filing <n> --waive <file> --reason "<the ids>"` (`nothing-found` is refused with `--waive`). Then the revert-and-rerun check above, on the changed lines a test runs. **The filing pull request's fact-check**, posted before the run ends, reads every waiver under `Waived:`, and every finding's line or range, against the code at the run's base: a waiver of a line a test could reach, or a range wider than the lines its finding names as unexercised, is a finding of the fact-check, fixed in the filing pull request (the line filed or the waiver dropped; the range cut to its finding) before the end.
++
+ A missing or weak test is `**Owner:** grinder`, `**Kind:** build`; one that needs the live system waits on an `event (<name>)` gate where a check can see the event, else `until` the day of the next look.
+ 
+ **Running the suite.** `pdm run test` and `pdm run lint` in your worktree. A scratch worktree's tests import the main checkout's package unless you say otherwise: `PYTHONPATH=$PWD/src pdm run pytest -q tests/<module>.py`. Never `pdm run fmt`: it formats the whole repo.
+diff --git a/docs/design/4.4-host-agent.md b/docs/design/4.4-host-agent.md
+index 7fc91094f1ab8d6fe9fbfd0e99f53230bc5c9328..4e5070dcf2df4a5b34763bb60812eb33a19aeefb 100644
+--- a/docs/design/4.4-host-agent.md
++++ b/docs/design/4.4-host-agent.md
+@@ -3480,12 +3480,14 @@ Python, one process per host, started by the same systemd user unit. Responsibil
+     the default branch's head then, and what the run ended as; `read_from`, the base its range reads from, and `handed`,
+     each fix or filing pull request a run handed on with that run's `read_from`, until it merges or closes (TD-3037);
+     `filing`, the filing pull request its end named under `batch:`, `filing_head`, the head the home merges it at,
+-    `filing_merge` while the gate is still to end and `filing_gate` once it has (TD-3038); and (TD-3036, *designed,
+-    not built*: TD-3039 and TD-3040) `fix_pr`, the fix pull request its end named, `measure` (`queued`,
+-    `running` or `done`, with `measure_by`, the host agent's start that began it, `slot_at`, each tool's figures and the
+-    counts of files left unmeasured and of report names that resolved to none, `unresolved`), `waived`, the waivers it
+-    accepted, and `person_line`, `person_reason` and `repeats`, the home's open line for its `other`, the reason it
+-    names and the `other`s of that reason since (§4.9c
++    `filing_merge` while the gate is still to end and `filing_gate` once it has (TD-3038); (TD-3040) `measure` (`queued`,
++    `running`, `done`, or `ended` where the run ended `other` before its session, with `measure_by`, the host agent's
++    start that began it, and `slot_at`), `coverage`, the measure's figures for the list and each tool, the goals below,
++    the counts of uncovered changed lines, of files left unmeasured (`ignored`, `unlisted`) and of report names that
++    resolved to none (`unresolved`), and `result`, the result file's path; `waived`, the waivers it accepted; and
++    `person_line`, `person_reason` and `repeats`, the home's open line for its `other`, the reason it names and the
++    `other`s of that reason since; and (*designed, not built*: TD-3039) `fix_pr`, the fix pull request its end named
++    (§4.9c
+     *Audits start on a clock*);
+   - `jobs/<key>.json` for each job of the two built-in seats that are jobs (§4.9d *How each one runs*), and for an
+     audit's fix pull request (its seat the one for pull requests nobody holds, with `audit`, the run's lease, and `paths`,
+diff --git a/docs/design/4.7-cli.md b/docs/design/4.7-cli.md
+index 0432ebae105eb6b7a1b9692da4101dcf55151d4f..14211565da639c6802f5aae7ea89aeac2cb5d4db 100644
+--- a/docs/design/4.7-cli.md
++++ b/docs/design/4.7-cli.md
+@@ -947,8 +947,8 @@ outcome but `work-pushed` and `ship` is refused without `--reason`; `findings-fi
+ `m` above 0 and without them reads 0, and `m` above `n` is refused, `--blocking` without `--findings` is refused, and `ship --findings <n>` alone reads `m` as 0 (§4.9c *What a run records, for comparing flows*).
+ `--fix-pr <n>`, `--filing <n>` and `--waive <file>` are an audit's, taken with `findings-filed` alone (`--waive` is
+ refused with `nothing-found`; under `batch:`, `--filing` goes with an entry named and its pull request still open), and checked as §4.9c's *An audit may fix the docs itself*, *Findings that share a cause
+-share an entry* (TD-3038) and *Coverage finds the changed lines no test runs* say (TD-3036; `--fix-pr` and `--waive`
+-*designed, not built*, TD-3039 and TD-3040).
++share an entry* (TD-3038) and *Coverage finds the changed lines no test runs* say (TD-3036; `--waive` TD-3040, which
++reads the file in the session and sends its text; `--fix-pr` *designed, not built*, TD-3039).
+ **`ao stage show [TD-n]`** prints an entry's stage record: with no id the one the session holds, and from a person's shell the named entry of the repo of the current checkout. **`ao stage show --closed TD-n`** prints that entry's closed copies in the order of their `closed_at`, from the head of the repo's `shiftlead/state` branch. **`ao flow check <file> [--repo <dir>]`** runs §4.9c's
+ check on a `flow.yml` and prints each problem, or what goes to the person and `OK`, exit 1 on a problem; `--repo` is the checkout to
+ check it against (a `merge` destination needs that repo's gate), a repo's own flow being checked against its repo without it; **`ao flow list`** lists the
+diff --git a/docs/design/4.9c-flows.md b/docs/design/4.9c-flows.md
+index 5fd6d20d4b301541202d02f75a3495a93e3f4fbd..4a0dab5581484cba5155f39bf26ab4fe8f8b14be 100644
+--- a/docs/design/4.9c-flows.md
++++ b/docs/design/4.9c-flows.md
+@@ -475,7 +475,7 @@ offered again once; lost again, the audit waits for its next clock, counted afre
+ loss and main's head then, and the person is told with one note. An audit's `other` has no entry to carry a decision, so the home adds one plain line to the board, of
+ the form the gate's append class accepts (a `Due:` and no detail block), naming the audit, the run and the `other`'s
+ reason; it offers no answers, and closing it does nothing more: the next run comes on the clock. **A repeat adds no
+-line** (*designed, not built*, TD-3040): the record keeps the line's id as `person_line` and its reason as
++line** (TD-3040): the record keeps the line's id as `person_line` and its reason as
+ `person_reason`. An `other` while that line is open whose reason is the same writes no second one and counts itself on
+ the record (`repeats`), so a configuration that fails every run puts one line before the person until they close it;
+ one whose reason differs closes the open line and writes one with its own reason, `repeats` begun again at 0, so the
+@@ -589,7 +589,7 @@ naming this rule; its run can end only `other`, and the next run, reading the sa
+ the ledger and files none of them again (the audit's brief: a finding an open entry already carries is not filed
+ twice).
+ 
+-**Coverage finds the changed lines no test runs** (*designed, not built*, TD-3040). `coverage:` holds a list of tools,
++**Coverage finds the changed lines no test runs** (TD-3040). `coverage:` holds a list of tools,
+ one per language, each `{name, paths: [<globs>], run: <command>, format: cobertura | lcov, timeout: <duration>}`
+ (`timeout` 30m when absent), and for the whole list `goal: {changed: <percent>, whole: <percent>}` (either or both),
+ `ignore: [<globs>]`, `unlisted: ignore | ask` (`ask` when absent) and `waive-max: <n>` (0 when absent); a tool may
+@@ -602,7 +602,9 @@ the start act it writes the run record with its base, `measure: queued`, `measur
+ and no holder, and in a thread of its own waits for a suite slot as the home's own runs do (§6 *Suites at once*).
+ Holding one, it writes `measure: running` and `slot_at`, the slot's take, checks the repo out detached at the base in
+ its own tree (`~/.shiftlead/audits/<team>/<audit>/tree`) and runs each tool's `run` there, with
+-`SHIFTLEAD_COVERAGE_REPORT` naming the file it writes. Done, it frees the slot, writes the result beside the tree and
++`SHIFTLEAD_COVERAGE_REPORT` naming the file it writes and the slot's own mark (agent-cadence's `CADENCE_SUITE_SLOT`)
++in its environment, so a suite the tool starts is inside the measure's slot and takes no second one. Done, it frees
++the slot, writes the result beside the tree and
+ `measure: done` with the figures on the record, and the next pass starts the session, told the figures and the
+ result's path. **A measure that waits is no failure**: one `queued` past 60 minutes, the bound §6 gives the home's runs
+ for a slot, and one `queued` or `running` whose `measure_by` is an earlier start of the host agent (a restart under
+@@ -649,7 +651,8 @@ goals, never by `batch:`' `max`. **A waiver** (a line only the live system reach
+ `ignore:`) is a line of the file `--waive <file>` gives, `<path>:<n>[-<m>] — <reason>`: each covers uncovered changed
+ lines alone and has a reason, the lines waived are at most `waive-max`, and the record lists them. **Every waiver is
+ read by a reviewer**: `nothing-found` is refused with `--waive`, so a run that waives ends `findings-filed`, and its
+-filing pull request's body lists the waivers under `Waived:` for that pull request's fact-check, which the end checks.
++filing pull request's body lists the waivers under `Waived:` for that pull request's fact-check, which the end checks:
++each waiver's `<path>:<n>[-<m>]` is the first word of a line of the list that follows the label, compared whole.
+ That fact-check, the one the auditor posts before it ends, is told by the audit's brief to
+ read each waiver, and each finding's range, against the code at the base: a waiver of a line a test could reach, or a
+ range wider than its finding, is a finding of the fact-check, fixed in the filing pull request before the run ends.
+diff --git a/docs/history/TD-3040.md b/docs/history/TD-3040.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..b59c5d601f540216e04ea6cb94a20bbe814d1ebc
+--- /dev/null
++++ b/docs/history/TD-3040.md
+@@ -0,0 +1,12 @@
++## §4.9c
++
++- 2026-12-09 (TD-3040): built *Coverage finds the changed lines no test runs* and *A repeat adds no line*. `coverage:` joins an audit's keys (rule 10, refused without `batch:`), and a flow carrying it reads *not followable* for a team on a node. A start under it writes the run `measure: queued` with no holder; a thread of the host agent takes a suite slot by agent-cadence's `suite_slot.take`, measures in `~/.shiftlead/audits/<team>/<audit>/tree` and writes `coverage.json` beside it (`stage_audit_measure`, figures and the end's check in `coverage`); the next pass starts the session, told the figures and the file. The end checks the uncovered changed lines against the findings of the run's entries, the entries open at the default branch's head and a `filing` job's pull request's, and `--waive`'s waivers against `waive-max` and the filing pull request's `Waived:`. An `other`, of every audit, keeps one board line open across repeats of one reason.
++- 2026-12-09 (TD-3040, review of #7 at 5541b85): the measure's tools run with the held slot's `CADENCE_SUITE_SLOT`, so a suite a tool starts takes no second slot (a host whose limit is 1 could never start it); the end reads each waiver in the `Waived:` list whole, where a substring anywhere in the body passed; a `coverage goal` entry counts for a goal only where the run names it or it is open at the default branch's head, as written, never where only a `filing` job's pull request adds it.
++
++## §4.7
++
++- 2026-12-09 (TD-3040): `ao stage end --waive <file>` is built; the client reads the file and sends its text.
++
++## §4.4
++
++- 2026-12-09 (TD-3040): an audit's run record keeps `measure`, `measure_by`, `slot_at`, `coverage`, `waived`, `person_line`, `person_reason` and `repeats`; `measure` also reads `ended` where the run ended `other` before its session.
+diff --git a/docs/ledger/TD-3040.md b/docs/ledger/TD-3040.md
+deleted file mode 100644
+index 36c7e2ce37dc75d6a6dff483484afd77020ab1f0..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-3040.md
++++ /dev/null
+@@ -1,27 +0,0 @@
+-## TD-3040: Coverage tools find the changed lines no test runs before a tests audit starts
+-
+-**Priority:** Medium
+-**Type:** feature
+-**Added:** 2026-12-09
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** d50465ba051d478b9dcd5f96f1b5c040
+-**Blocked by:** TD-3037, TD-3038
+-**Part of:** TD-3036
+-
+-**Why:** TD-3036's design runs coverage tools before a tests audit's session starts, so the session reads only the changed lines no test runs, and a goal bounds the figures. Today the tests auditor reads every diff by hand for unheld behaviour, filing about 25 Low *No test notices…* entries a day.
+-
+-**Location:** src/shiftlead/flow3.py; src/shiftlead/stage_audit*.py (told among them); tests/test_stage_audit_start.py; src/shiftlead/briefs/; docs/briefs/auditor.md
+-
+-**Fix:** Build design §4.9c *Coverage finds the changed lines no test runs* and the repeat rule of *Audits start on a clock*:
+-- `flow3.py`: `coverage:` (tools `{name, paths, run, format, timeout}`, `goal: {changed, whole}` on the list or a tool, `ignore`, `unlisted`, `waive-max`) in `AUDIT_KEYS`, rule 10's shape, refused without `batch:`; a flow whose audit has `coverage:` reads *not followable* for a team on a node, in the words §4.9c gives.
+-- The start act under `coverage:` writes `measure: queued`, `measure_by` (the host agent's start) and no holder; a thread waits for a suite slot as the home's runs do (§6 *Suites at once*), then writes `measure: running` and `slot_at`, checks the base out detached in `~/.shiftlead/audits/<team>/<audit>/tree`, runs each tool with `SHIFTLEAD_COVERAGE_REPORT`, parses Cobertura (`<class filename>`'s `<line number hits>`) and LCOV (`SF`/`DA`), resolving each file name to a repo path (a Cobertura name joined to each `<sources><source>` root in turn, or to the tree where none; an LCOV `SF` as written where absolute, from the tree where relative; the first that names a measured file under the tree, relative to it), leaving out and counting as `unresolved` a name that resolves to none, drops `ignore:`'s files, computes *whole* and *changed* (changed lines from `git diff -U0 <read_from> <base>`; a changed file its tool's report does not list counts each changed line as listed and not hit), frees the slot, writes the result file beside the tree and `measure: done` with the figures and the counts of files left unmeasured; the next pass starts the session with the figures and the result's path in its brief.
+-- A measure `queued` past 60 minutes, or `queued`/`running` under an earlier `measure_by`, is begun again at the next pass with main's head as its base, telling nobody; a `running` one past its tools' timeouts and ten minutes from `slot_at` ends `other`.
+-- The run ends `other` before any session for each case §4.9c lists; the board line carries the reason, and `person_line`, `person_reason` and `repeats` keep one line open across repeats of one reason (every audit's `other`, not only coverage's); an `other` of another reason closes the open line and writes one with its own reason, `repeats` at 0.
+-- `ao stage end findings-filed … --waive <file>` (refused with `nothing-found`); `findings-filed` and `nothing-found` refused unless every uncovered changed line is in a finding's line or range — a `**Findings:**` line of an entry the run names, of one open at the default branch's head (under `docs/ledger/`, not `archive/`), or of one a `filing` job's pull request adds, each `<where>` read at this run's base as written — (a bare path only for a changed file its report does not list) or a waiver, waived lines ≤ `waive-max`, each waiver only uncovered changed lines with a reason, each goal below has a `coverage goal` entry (Medium, a `**Findings:**` line per goal below, `<where>` the tool's name or `coverage`) named by the run or open at the default branch's head with that tool's line, and the filing pull request's body lists the waivers under `Waived:`; a run whose only filing is its waivers files a `coverage waivers` entry. The record keeps `waived`.
+-- `stage_audit_start.told()` (the `{flow}` of every audit prompt): under `coverage:`, the figures, the result file's path and `--waive <file>` among the end's options, refused with `nothing-found`; `tests/test_stage_audit_start.py` asserts them.
+-- The standard `tests` brief and the audit template: read the result file, file each uncovered changed line or waive it, then the revert-and-rerun check on those lines; `docs/briefs/auditor.md`'s tests part, and its filing pull request's fact-check, posted before the run ends, reads every waiver under `Waived:` against the code at the base, a waiver of a line a test could reach being a finding of the fact-check, fixed before the end.
+-Tests: each `other` case, among them a report none of whose names resolves; a Cobertura report with `--cov=src`'s names (`shiftlead/flow3.py` under a `<source>` ending `/src`) and an LCOV report with absolute `SF`s resolve to the repo's paths and give the same figures; a name outside the tree is counted `unresolved`; a run reading the same range as an entry open at the default branch's head, whose finding's range holds every uncovered changed line, ends `nothing-found` and is not refused, and one whose entry is in a `filing` job's open pull request likewise; a line moved since that open entry's range was written is uncovered; a queued measure past 60 minutes and one from an earlier agent start are begun again with no board line; Cobertura and LCOV fixtures give the same figures; `ignore:` drops a file from both figures; a changed file absent from its report is uncovered and a bare path covers it; a goal over no lines is met; an uncovered line in no finding, or only under a bare path of a listed file, refuses the end; an open `coverage goal` entry satisfies a goal below and `nothing-found` passes with it; `--waive` with `nothing-found` is refused; waivers over the cap refuse it; a second `other` of the same reason writes no second board line, and one of another reason closes the first and writes its own; a node team's flow pick reads not followable.
+-
+-**Done when:** An audit with `coverage:` is measured by the home before its session starts, ends `other` where a tool cannot answer (one open board line across repeats), and its end is refused for an uncovered changed line neither filed nor waived, for waivers past the cap and for a missing goal entry; `pdm run test` passes.
+diff --git a/docs/ledger/archive/TD-3040.md b/docs/ledger/archive/TD-3040.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..272d3b741b9dac9c353586e7ddfbaf1d3a71e981
+--- /dev/null
++++ b/docs/ledger/archive/TD-3040.md
+@@ -0,0 +1,22 @@
++## TD-3040: Coverage tools find the changed lines no test runs before a tests audit starts
++
++**Priority:** Medium
++**Type:** feature
++**Added:** 2026-12-09
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-09
++**Id take:** d50465ba051d478b9dcd5f96f1b5c040
++**Blocked by:** TD-3037, TD-3038
++**Part of:** TD-3036
++
++**Why:** TD-3036's design runs coverage tools before a tests audit's session starts, so the session reads only the changed lines no test runs, and a goal bounds the figures. Today the tests auditor reads every diff by hand for unheld behaviour, filing about 25 Low *No test notices…* entries a day.
++
++**Location:** src/shiftlead/flow3.py; src/shiftlead/stage_audit*.py (told among them); tests/test_stage_audit_start.py; src/shiftlead/briefs/; docs/briefs/auditor.md
++
++**Resolved:** 2026-12-09 (PR #7) — src/shiftlead/coverage.py; src/shiftlead/stage_audit_measure.py; tests/test_audit_coverage.py; design §4.9c *Coverage finds the changed lines no test runs*
++
++**Done when:** An audit with `coverage:` is measured by the home before its session starts, ends `other` where a tool cannot answer (one open board line across repeats), and its end is refused for an uncovered changed line neither filed nor waived, for waivers past the cap and for a missing goal entry; `pdm run test` passes.
++
++**Log:**
++- 2026-12-09: archived: Resolved — an audit with coverage: is measured by the home before its session, ends other where a tool cannot answer (one board line across repeats), and its end checks uncovered changed lines, waivers and goals
+diff --git a/src/sessionorc/agent_stage.py b/src/sessionorc/agent_stage.py
+index 48a82b61f291d30d9931ec7ca05f0a781d0d9bd9..8ff652e5d903ae66dcab3a8f7b1f82becb6a85bc 100644
+--- a/src/sessionorc/agent_stage.py
++++ b/src/sessionorc/agent_stage.py
+@@ -227,10 +227,12 @@ class StageMixin:
+         findings: int | None = None,
+         blocking: int | None = None,
+         filing: int | None = None,
++        waive: str | None = None,
+     ) -> dict[str, Any]:
+-        """`ao stage end <outcome> [--reason] [--findings <n> [--blocking <m>]] [--filing <n>]`: only the session
+-        itself may end its stage, and the entry is the one it holds. The body checks the outcome's fact, a review's
+-        counts and an audit's filing pull request, and writes the move; a refusal changes nothing."""
++        """`ao stage end <outcome> [--reason] [--findings <n> [--blocking <m>]] [--filing <n>] [--waive <file>]`: only
++        the session itself may end its stage, and the entry is the one it holds. The body checks the outcome's fact, a
++        review's counts, an audit's filing pull request and its waivers (`waive`, the file's text), and writes the
++        move; a refusal changes nothing."""
+         s = self._find(id)  # type: ignore[attr-defined]
+         if not self._is_self(s, caller):  # type: ignore[attr-defined]
+             raise RpcError("this entry is not yours: a stage is ended by the session that holds it")
+@@ -255,6 +257,7 @@ class StageMixin:
+             blocking=blocking,
+             leased=own_lease(s, tid),
+             **({"filing": filing} if filing is not None else {}),
++            **({"waive": waive} if waive is not None else {}),
+         )
+         # on its origin's own thread, so ends waiting for one repo's lock hold no thread a create or another repo needs
+         got = await asyncio.get_running_loop().run_in_executor(pool, body)
+diff --git a/src/shiftlead/briefs/audit.md b/src/shiftlead/briefs/audit.md
+index 4805eeb83d328614cb3f76fe27159a7dbc116b5a..9951320eff9f893d53b7be3a86d2d585e024eac2 100644
+--- a/src/shiftlead/briefs/audit.md
++++ b/src/shiftlead/briefs/audit.md
+@@ -1,4 +1,4 @@
+-You are a session started for **one run of an audit** of a flow (design §4.9c *Audits start on a clock*): **{lane}**. You are unattended. Nobody is driving you: never wait on a person in the pane; mail it, then end the turn. You look where your brief says, file each problem you find as an entry of its own (or, where this run's part below says your audit batches by cause, group the findings by cause, at most its cap an entry, in one filing pull request), fix nothing, end the run, and your run is over. You carry no entry and do no other kind of work.
++You are a session started for **one run of an audit** of a flow (design §4.9c *Audits start on a clock*): **{lane}**. You are unattended. Nobody is driving you: never wait on a person in the pane; mail it, then end the turn. You look where your brief says, file each problem you find as an entry of its own (or, where this run's part below says your audit batches by cause, group the findings by cause, at most its cap an entry, in one filing pull request; and where it says the home measured its coverage, file or waive every uncovered changed line its result names), fix nothing, end the run, and your run is over. You carry no entry and do no other kind of work.
+ 
+ First: read CLAUDE.md; {cadence_rules}; `ao --skill` and follow it; `git fetch origin`; `git status`. You run in your own worktree. Never touch the main checkout or another session's worktree.
+ 
+diff --git a/src/shiftlead/briefs/standard/tests.md b/src/shiftlead/briefs/standard/tests.md
+index 0afbb4961688dbd42d500aeaa0fa2df35ebd1376..aaab3180692558284f7ae3b1f7ad4e985185035d 100644
+--- a/src/shiftlead/briefs/standard/tests.md
++++ b/src/shiftlead/briefs/standard/tests.md
+@@ -1 +1 @@
+-Audit the repo's tests. Look for behaviour the design states that no test holds, a test that would pass with its code removed, and a test that depends on timing or on the machine it runs on. Confirm each problem by reading the code and the test, and file each as a ledger entry of its own, saying what is unheld and where. Fix nothing. Where your run's part says your audit batches by cause, group the findings that share a cause in one entry, at most its cap an entry, each entry's `**Cause:**` and `**Findings:**` written with `ledger.py edit` as it says, and file the run's entries in one pull request.
++Audit the repo's tests. Look for behaviour the design states that no test holds, a test that would pass with its code removed, and a test that depends on timing or on the machine it runs on. Confirm each problem by reading the code and the test, and file each as a ledger entry of its own, saying what is unheld and where. Fix nothing. Where your run's part says your audit batches by cause, group the findings that share a cause in one entry, at most its cap an entry, each entry's `**Cause:**` and `**Findings:**` written with `ledger.py edit` as it says, and file the run's entries in one pull request. Where your run's part says the home measured its coverage, read the result file it names first: file each uncovered changed line as a finding (a `<path>:<n>` or `<path>:<n>-<m>` no wider than the finding), or waive one only the live system reaches, with its reason, in the `--waive` file, listed under `Waived:` in the filing pull request's body; a goal below goes in its `coverage goal` entry. Then, on the lines a test does run, revert each changed line in your worktree and rerun its tests: a run that still passes is a finding that the test would not notice it going wrong.
+diff --git a/src/shiftlead/cli.py b/src/shiftlead/cli.py
+index 4ef7d4a8db49564f0577190bc82650afa0eb982d..00e89147e5ed904427ccf0250aff2df228135c37 100644
+--- a/src/shiftlead/cli.py
++++ b/src/shiftlead/cli.py
+@@ -1088,12 +1088,20 @@ def cmd_flow_check(args: argparse.Namespace) -> int:
+ 
+ 
+ def cmd_stage_end(args: argparse.Namespace) -> int:
+-    """`ao stage end <outcome> [--reason "…"] [--findings <n> [--blocking <m>]] [--filing <n>]` (design §4.7, §4.9c,
+-    TD-2050, TD-2159, TD-3038): a call to the home, which checks the outcome's fact, a review's counts and an audit's
+-    filing pull request. A refusal or an unreachable home is exit 1, and the session carries on or tries again."""
++    """`ao stage end <outcome> [--reason "…"] [--findings <n> [--blocking <m>]] [--filing <n>] [--waive <file>]`
++    (design §4.7, §4.9c, TD-2050, TD-2159, TD-3038, TD-3040): a call to the home, which checks the outcome's fact, a
++    review's counts, an audit's filing pull request and its waivers (the file read here and sent whole). A refusal or
++    an unreachable home is exit 1, and the session carries on or tries again."""
+     sid = _own_session(args)
+     if sid is None:
+         return 2
++    waive = None
++    if getattr(args, "waive", None) is not None:
++        try:
++            waive = pathlib.Path(args.waive).read_text(encoding="utf-8")
++        except OSError as e:
++            print(f"error: the waivers' file {args.waive} cannot be read: {e.strerror or e}", file=sys.stderr)
++            return 1
+     got = call_sync(
+         "stage_end",
+         id=sid,
+@@ -1102,6 +1110,7 @@ def cmd_stage_end(args: argparse.Namespace) -> int:
+         findings=args.findings,
+         blocking=args.blocking,
+         **({"filing": args.filing} if getattr(args, "filing", None) is not None else {}),
++        **({"waive": waive} if waive is not None else {}),
+     )
+     again = f" ({got.get('said') or 'already taken'})" if got.get("repeat") else ""
+     return emit(args, got, lambda: print(f"{got['entry']}: {got['outcome']} → {got['went']}{again}"))
+@@ -6973,6 +6982,11 @@ def build_parser() -> argparse.ArgumentParser:
+         type=int,
+         help="an audit's filing pull request under batch:, with findings-filed and the entries it adds",
+     )
++    q.add_argument(
++        "--waive",
++        metavar="FILE",
++        help="an audit's waivers under coverage:, one a line `<path>:<n>[-<m>] — <reason>`, with findings-filed",
++    )
+     q.set_defaults(fn=cmd_stage_end)
+     q = ssub.add_parser("show", help="print an entry's stage record")
+     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
+diff --git a/src/shiftlead/coverage.py b/src/shiftlead/coverage.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..43fc6887f18c950b30e85b2ff5edb8ad26966c14
+--- /dev/null
++++ b/src/shiftlead/coverage.py
+@@ -0,0 +1,511 @@
++"""Coverage finds the changed lines no test runs (design §4.9c *Coverage finds the changed lines no test runs*,
++TD-3040).
++
++An audit's `coverage:` holds a list of tools, one per language, each `{name, paths, run, format, timeout}` (`timeout`
++30m when absent), and for the whole list `goal: {changed, whole}`, `ignore:`, `unlisted: ignore | ask` and
++`waive-max: <n>`; a tool may carry a `goal` of its own, which reads its own lines in place of the list's.
++
++This module is pure: `problem` is the flow check's reading of the key; `assign` says which tool measures each file;
++`cobertura` and `lcov` parse a report into its file names and per-line hits; `resolve` turns a report's names into the
++repo's paths; `changed_lines` reads `git diff -U0`; `measured` computes the two figures and the uncovered changed lines
++from the reports; and `end_problem` is the end's check that every uncovered changed line lies in a finding's line or
++range or in a waiver, that the waivers stay under the cap, and that every goal below has its entry. The home's thread
++that runs the tools is `stage_audit_measure`'s.
++"""
++
++from __future__ import annotations
++
++import os
++import re
++import xml.etree.ElementTree as ET
++from collections.abc import Iterable, Mapping, Sequence
++from dataclasses import dataclass, field
++from typing import Any
++
++from shiftlead import audit_globs
++
++KEYS = ("tools", "goal", "ignore", "unlisted", "waive-max")
++TOOL_KEYS = ("name", "paths", "run", "format", "timeout", "goal")
++FORMATS = ("cobertura", "lcov")
++GOALS = ("changed", "whole")
++UNLISTED = ("ignore", "ask")
++TIMEOUT = 30 * 60  # a tool's `timeout` when absent, in seconds
++LIST = "coverage"  # the `<where>` of the list's own goal in a `coverage goal` entry
++REPORT_ENV = "SHIFTLEAD_COVERAGE_REPORT"
++DURATION = re.compile(r"([1-9]\d*)\s*(s|m|h)")
++WHERE = re.compile(r"(?P<path>[^\s:]+)(?::(?P<a>\d+)(?:-(?P<b>\d+))?)?")
++WAIVER = re.compile(r"(?P<where>[^\s:]+:\d+(?:-\d+)?)\s+—\s+(?P<reason>.*\S)")
++HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
++
++
++class Unanswered(Exception):
++    """A tool cannot answer: the run ends `other` before any session starts, with this reason."""
++
++
++@dataclass(frozen=True)
++class Tool:
++    name: str
++    paths: tuple[str, ...]
++    run: str
++    format: str
++    timeout: int = TIMEOUT
++    goal: Mapping[str, float] | None = None
++
++
++@dataclass(frozen=True)
++class Config:
++    tools: tuple[Tool, ...]
++    goal: Mapping[str, float] = field(default_factory=dict)
++    ignore: tuple[str, ...] = ()
++    unlisted: str = "ask"
++    waive_max: int = 0
++
++    @property
++    def timeout(self) -> int:
++        """The sum of its tools' timeouts, in seconds: past it and ten minutes from the slot's take a running measure
++        is stale."""
++        return sum(t.timeout for t in self.tools)
++
++
++def duration(raw: Any) -> int | None:
++    """A `timeout`, `30m`, `2h` or `90s`, in seconds; None for one written otherwise."""
++    m = DURATION.fullmatch(str(raw).strip()) if isinstance(raw, (str, int)) and not isinstance(raw, bool) else None
++    if m is None:
++        return None
++    return int(m.group(1)) * {"s": 1, "m": 60, "h": 3600}[m.group(2)]
++
++
++def _goal_problem(raw: Any) -> str | None:
++    if not isinstance(raw, Mapping) or not raw or set(raw) - set(GOALS):
++        return "`goal` is `{changed: <percent>, whole: <percent>}`, either or both"
++    for k, v in raw.items():
++        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 100:
++            return f"`goal`'s `{k}` is a percent from 0 to 100, not {v!r}"
++    return None
++
++
++def problem(raw: Any) -> str | None:
++    """Why an audit's `coverage:` is not as §4.9c writes it, or None."""
++    if not isinstance(raw, Mapping):
++        return "is `{tools: [...], goal, ignore, unlisted, waive-max}`"
++    if extra := [k for k in raw if k not in KEYS]:
++        return f"has no key `{extra[0]}`; it has {', '.join(KEYS)}"
++    tools = raw.get("tools")
++    if not isinstance(tools, list) or not tools:
++        return "`tools:` is a list of tools, one per language"
++    names: set[str] = set()
++    for i, t in enumerate(tools, 1):
++        if not isinstance(t, Mapping):
++            return f"tool {i} is `{{name, paths, run, format, timeout}}`"
++        if extra := [k for k in t if k not in TOOL_KEYS]:
++            return f"tool {i} has no key `{extra[0]}`; a tool has {', '.join(TOOL_KEYS)}"
++        name = t.get("name")
++        if not isinstance(name, str) or not name.strip() or name.strip() == LIST:
++            return f"tool {i} needs a `name` (not `{LIST}`, the list's own goal's)"
++        if name in names:
++            return f"two tools are named {name}"
++        names.add(name)
++        if why := audit_globs.problem(t.get("paths")):
++            return f"{name}'s `paths` {why}"
++        if not isinstance(t.get("run"), str) or not t["run"].strip():
++            return f"{name} needs a `run`, the command that writes its report"
++        if t.get("format") not in FORMATS:
++            return f"{name}'s `format` is {' or '.join(FORMATS)}"
++        if "timeout" in t and duration(t["timeout"]) is None:
++            return f"{name}'s `timeout` is written like `30m`, `2h` or `90s`"
++        if "goal" in t and (why := _goal_problem(t["goal"])):
++            return f"{name}: {why}"
++    if "goal" in raw and (why := _goal_problem(raw["goal"])):
++        return why
++    if "ignore" in raw and (why := audit_globs.problem(raw["ignore"])):
++        return f"`ignore:` {why}"
++    if "unlisted" in raw and raw["unlisted"] not in UNLISTED:
++        return f"`unlisted:` is {' or '.join(UNLISTED)}"
++    n = raw.get("waive-max", 0)
++    if isinstance(n, bool) or not isinstance(n, int) or n < 0:
++        return f"`waive-max` is a whole number from 0, not {n!r}"
++    return None
++
++
++def config_of(audit: Mapping[str, Any] | None) -> Config | None:
++    """An audit's `coverage:` read, or None where it has none or one the check refuses."""
++    raw = (audit or {}).get("coverage")
++    if raw is None or problem(raw) is not None:
++        return None
++    tools = tuple(
++        Tool(
++            name=str(t["name"]),
++            paths=tuple(str(g) for g in t["paths"]),
++            run=str(t["run"]),
++            format=str(t["format"]),
++            timeout=duration(t["timeout"]) or TIMEOUT if "timeout" in t else TIMEOUT,
++            goal=dict(t["goal"]) if "goal" in t else None,
++        )
++        for t in raw["tools"]
++    )
++    return Config(
++        tools=tools,
++        goal=dict(raw.get("goal") or {}),
++        ignore=tuple(str(g) for g in raw.get("ignore") or ()),
++        unlisted=str(raw.get("unlisted") or "ask"),
++        waive_max=int(raw.get("waive-max") or 0),
++    )
++
++
++@dataclass(frozen=True)
++class Assigned:
++    """Which tool measures each file at the base (`by_tool`), the files `ignore:` left out (`ignored`), the changed
++    files no tool takes that `unlisted: ignore` left out (`unlisted`)."""
++
++    by_tool: Mapping[str, tuple[str, ...]]
++    ignored: int
++    unlisted: int
++
++
++def assign(cfg: Config, files: Iterable[str], changed: Iterable[str]) -> Assigned:
++    """Each file at the base taken by the one tool whose `paths` match it, `ignore:` winning over every tool's.
++    Raises `Unanswered` for a file two tools match, and for a changed file no tool and no `ignore:` takes while
++    `unlisted` is `ask`."""
++    by: dict[str, list[str]] = {t.name: [] for t in cfg.tools}
++    ignored = 0
++    changed = set(changed)
++    unlisted = 0
++    for f in sorted(files):
++        if cfg.ignore and audit_globs.matches(f, cfg.ignore):
++            ignored += 1
++            continue
++        took = [t.name for t in cfg.tools if audit_globs.matches(f, t.paths)]
++        if len(took) > 1:
++            raise Unanswered(f"{f} is matched by two tools' `paths`, {took[0]} and {took[1]}")
++        if took:
++            by[took[0]].append(f)
++        elif f in changed:
++            if cfg.unlisted == "ask":
++                raise Unanswered(f"the changed file {f} matches no tool's `paths` and no `ignore:` glob")
++            unlisted += 1
++    return Assigned({k: tuple(v) for k, v in by.items()}, ignored, unlisted)
++
++
++Lines = dict[int, int]  # a file's listed lines, each with its hits
++
++
++def _add(into: dict[str, Lines], name: str, line: int, hits: int) -> None:
++    got = into.setdefault(name, {})
++    got[line] = max(got.get(line, 0), hits)
++
++
++def cobertura(text: str) -> tuple[list[str], dict[str, Lines]]:
++    """A Cobertura report's `<sources><source>` roots and each `<class filename>`'s `<line number hits>`. Raises
++    `ValueError` where it does not parse."""
++    try:
++        root = ET.fromstring(text)
++    except ET.ParseError as e:
++        raise ValueError(f"not XML ({e})") from None
++    if root.tag != "coverage":
++        raise ValueError("no `<coverage>` at its root")
++    sources = [str(s.text or "").strip() for s in root.iter("source") if str(s.text or "").strip()]
++    files: dict[str, Lines] = {}
++    for cls in root.iter("class"):
++        name = cls.get("filename")
++        if not name:
++            continue
++        files.setdefault(name, {})
++        for ln in cls.iter("line"):
++            try:
++                _add(files, name, int(ln.get("number") or ""), int(ln.get("hits") or "0"))
++            except ValueError:
++                raise ValueError(f"a `<line>` of {name} has no whole number and hits") from None
++    return sources, files
++
++
++def lcov(text: str) -> dict[str, Lines]:
++    """An LCOV report's `SF` names, each with its `DA` lines' hits. Raises `ValueError` where it does not parse."""
++    files: dict[str, Lines] = {}
++    name: str | None = None
++    for raw in text.splitlines():
++        line = raw.strip()
++        if line.startswith("SF:"):
++            name = line[3:].strip()
++            files.setdefault(name, {})
++        elif line.startswith("DA:"):
++            if name is None:
++                raise ValueError("a `DA` line before any `SF`")
++            parts = line[3:].split(",")
++            try:
++                _add(files, name, int(parts[0]), int(float(parts[1])))
++            except (ValueError, IndexError):
++                raise ValueError(f"`{line}` is no `DA:<line>,<hits>`") from None
++        elif line == "end_of_record":
++            name = None
++    if not files and text.strip():
++        raise ValueError("no `SF` line")
++    return files
++
++
++def _norm(path: str) -> str:
++    return os.path.normpath(path)
++
++
++def resolve(
++    names: Mapping[str, Lines], tree: str, measured: Iterable[str], roots: Sequence[str] | None = None
++) -> tuple[dict[str, Lines], list[str]]:
++    """A report's file names as the repo's paths, and the names that resolve to none (in the report's order). A
++    Cobertura name is joined to each of `roots` in turn (to `tree` where there are none); an LCOV `SF` (`roots` None)
++    is read as written where absolute and from `tree` where relative. The first result that names a measured file
++    under the tree, made relative to it, is the file's path."""
++    tree = _norm(tree)
++    known = set(measured)
++    out: dict[str, Lines] = {}
++    stray: list[str] = []
++    for name, lines in names.items():
++        if roots is None:
++            tries = [name if os.path.isabs(name) else os.path.join(tree, name)]
++        else:
++            tries = [os.path.join(r if os.path.isabs(r) else os.path.join(tree, r), name) for r in roots or [tree]]
++        path = None
++        for t in tries:
++            rel = os.path.relpath(_norm(t), tree)
++            if not rel.startswith("..") and rel.replace(os.sep, "/") in known:
++                path = rel.replace(os.sep, "/")
++                break
++        if path is None:
++            stray.append(name)
++            continue
++        got = out.setdefault(path, {})
++        for n, h in lines.items():
++            got[n] = max(got.get(n, 0), h)
++    return out, stray
++
++
++def changed_lines(diff: str) -> dict[str, set[int]]:
++    """The lines `git diff -U0 <read_from> <base>` adds or changes, by file and by their numbers at the base.
++
++    A `+++ ` line is the file's header only between its `diff --git` line and its first hunk: within a hunk it is an
++    added line whose text begins `++ `."""
++    out: dict[str, set[int]] = {}
++    path: str | None = None
++    header = False
++    for line in diff.splitlines():
++        if line.startswith("diff --git "):
++            header, path = True, None
++            continue
++        if header and line.startswith("+++ "):
++            target = line[4:].strip()
++            path = None if target == "/dev/null" else target[2:] if target.startswith("b/") else target
++            continue
++        if not (m := HUNK.match(line)):
++            continue
++        header = False
++        if path is None:
++            continue
++        start, count = int(m.group(1)), int(m.group(2)) if m.group(2) is not None else 1
++        if count:
++            out.setdefault(path, set()).update(range(start, start + count))
++    return out
++
++
++def _pct(hit: int, listed: int) -> float | None:
++    return None if listed == 0 else round(100.0 * hit / listed, 2)
++
++
++@dataclass
++class _Count:
++    hit: int = 0
++    listed: int = 0
++    changed_hit: int = 0
++    changed_listed: int = 0
++
++    def figures(self) -> dict[str, float | None]:
++        return {"changed": _pct(self.changed_hit, self.changed_listed), "whole": _pct(self.hit, self.listed)}
++
++
++def measured(
++    cfg: Config, assigned: Assigned, reports: Mapping[str, Mapping[str, Lines]], changed: Mapping[str, set[int]]
++) -> dict[str, Any]:
++    """The result: the two figures for the list and each tool, the goals below, and the uncovered changed lines.
++
++    `reports` is each tool's report as resolved, by path. A changed file its tool's report does not list counts each
++    of its changed lines, in both figures, as listed and not hit, and is named in `unlisted_files`, whose lines only
++    its bare path covers. A goal over no lines is met."""
++    counts: dict[str, _Count] = {t.name: _Count() for t in cfg.tools}
++    uncovered: dict[str, list[int]] = {}
++    absent: list[str] = []
++    for t in cfg.tools:
++        report = reports.get(t.name) or {}
++        c = counts[t.name]
++        for path in assigned.by_tool.get(t.name, ()):
++            lines = report.get(path)
++            moved = changed.get(path) or set()
++            if lines is None:
++                if moved:
++                    absent.append(path)
++                    uncovered[path] = sorted(moved)
++                    c.listed += len(moved)
++                    c.changed_listed += len(moved)
++                continue
++            c.listed += len(lines)
++            c.hit += sum(1 for h in lines.values() if h > 0)
++            for n in sorted(moved):
++                if n in lines:
++                    c.changed_listed += 1
++                    if lines[n] > 0:
++                        c.changed_hit += 1
++                    else:
++                        uncovered.setdefault(path, []).append(n)
++    whole = _Count()
++    for t in cfg.tools:
++        if t.goal is None:
++            c = counts[t.name]
++            whole.hit += c.hit
++            whole.listed += c.listed
++            whole.changed_hit += c.changed_hit
++            whole.changed_listed += c.changed_listed
++    below = []
++    for where, goal, got in [
++        (LIST, cfg.goal, whole.figures()),
++        *((t.name, t.goal or {}, counts[t.name].figures()) for t in cfg.tools if t.goal is not None),
++    ]:
++        for k in GOALS:
++            if k in goal and got[k] is not None and got[k] < float(goal[k]):
++                below.append({"where": where, "figure": k, "got": got[k], "goal": float(goal[k])})
++    total = _Count(
++        sum(c.hit for c in counts.values()),
++        sum(c.listed for c in counts.values()),
++        sum(c.changed_hit for c in counts.values()),
++        sum(c.changed_listed for c in counts.values()),
++    )
++    return {
++        "figures": total.figures(),
++        "tools": {t.name: counts[t.name].figures() for t in cfg.tools},
++        "below": below,
++        "uncovered": {p: v for p, v in sorted(uncovered.items())},
++        "unlisted_files": sorted(absent),
++        "ignored": assigned.ignored,
++        "unlisted": assigned.unlisted,
++    }
++
++
++def where_of(text: str) -> tuple[str, int | None, int | None] | None:
++    """A finding's `<where>`: `(path, first, last)`, the lines None for a bare path; None where it is none."""
++    m = WHERE.fullmatch(text.strip())
++    if m is None:
++        return None
++    if m.group("a") is None:
++        return m.group("path"), None, None
++    a = int(m.group("a"))
++    b = int(m.group("b")) if m.group("b") else a
++    return (m.group("path"), a, b) if b >= a else None
++
++
++def waivers(text: str) -> tuple[list[tuple[str, int, int, str]], str | None]:
++    """The waivers of a `--waive` file, one a line, `<path>:<n>[-<m>] — <reason>`, and why a line is none (None)."""
++    out = []
++    for raw in text.splitlines():
++        line = raw.strip().removeprefix("- ").strip()
++        if not line:
++            continue
++        m = WAIVER.fullmatch(line)
++        got = where_of(m.group("where")) if m else None
++        if m is None or got is None or got[1] is None:
++            return out, f"`{line}` is no waiver, `<path>:<n>[-<m>] — <reason>`"
++        out.append((got[0], int(got[1]), int(got[2] or got[1]), m.group("reason")))
++    return out, None
++
++
++def waived_listed(body: str) -> set[str] | None:
++    """The `<where>`s a filing pull request's body lists under `Waived:`, each the first word of a line of the list
++    that follows it (its `- ` or `* ` and backticks taken off; a waiver on the label's own line counts too), up to the
++    first blank line after an item or a heading; None where the body has no `Waived:` label."""
++    lines = body.splitlines()
++    for i, raw in enumerate(lines):
++        label = raw.strip().lstrip("#").strip().strip("*_").strip()
++        if not label.startswith("Waived:"):
++            continue
++        out: set[str] = set()
++        rest = label.removeprefix("Waived:").strip().strip("*_").strip()
++        items = [rest] if rest else []
++        for nxt in lines[i + 1 :]:
++            t = nxt.strip()
++            if t.startswith("#") or (not t and (items or out)):
++                break
++            if t:
++                items.append(t)
++        for item in items:
++            word = (item.removeprefix("- ").removeprefix("* ").split() or [""])[0].strip("`")
++            if where_of(word) is not None:
++                out.add(word)
++        return out
++    return None
++
++
++def end_problem(
++    result: Mapping[str, Any],
++    wheres: Iterable[str],
++    waived: Sequence[tuple[str, int, int, str]],
++    waive_max: int,
++    goal_wheres: Iterable[str],
++) -> str | None:
++    """Why the end is refused under `coverage:`, or None: every uncovered changed line lies in a finding's `<where>`
++    (a line or a range; a bare path only for a file its tool's report did not list) or in a waiver; each waiver covers
++    uncovered changed lines alone, has a reason, and the lines waived are at most `waive_max`; each goal below has a
++    `coverage goal` line for its tool (`goal_wheres`)."""
++    uncovered = {p: set(v) for p, v in (result.get("uncovered") or {}).items()}
++    absent = set(result.get("unlisted_files") or ())
++    count = 0
++    for path, a, b, reason in waived:
++        lines = set(range(a, b + 1))
++        if not reason.strip():
++            return f"the waiver of {path}:{a}-{b} gives no reason"
++        if stray := sorted(lines - uncovered.get(path, set())):
++            span = f"{path}:{a}{'-' + str(b) if b != a else ''}"
++            return f"the waiver of {span} waives line {stray[0]}, which is no uncovered changed line"
++        count += len(lines)
++    if count > waive_max:
++        return f"{count} lines waived, past `waive-max` of {waive_max}: file the rest as findings"
++    covered: dict[str, set[int]] = {}
++    for w in wheres:
++        got = where_of(w)
++        if got is None:
++            continue
++        path, a, b = got
++        if a is None:
++            if path in absent:
++                covered.setdefault(path, set()).update(uncovered.get(path, set()))
++            continue
++        covered.setdefault(path, set()).update(range(a, int(b or a) + 1))
++    for path, a, b, _ in waived:
++        covered.setdefault(path, set()).update(range(a, b + 1))
++    for path in sorted(uncovered):
++        if left := sorted(uncovered[path] - covered.get(path, set())):
++            return (
++                f"{path}:{left[0]} is an uncovered changed line in no finding's line or range and no waiver"
++                f"{f' ({len(left)} such in the file)' if len(left) > 1 else ''}: file it, or waive it with a reason"
++            )
++    goals = set(goal_wheres)
++    for b in result.get("below") or []:
++        if b["where"] not in goals:
++            return (
++                f"the {b['figure']} figure of `{b['where']}` is {b['got']}%, below its goal of {b['goal']}%, and no "
++                f"`coverage goal` entry, named or open, has a line for `{b['where']}`"
++            )
++    return None
++
++
++def summary(result: Mapping[str, Any]) -> str:
++    """The figures in words, for the session's brief and the record."""
++    f = result.get("figures") or {}
++
++    def pct(v: Any) -> str:
++        return "no lines" if v is None else f"{v}%"
++
++    lines = sum(len(v) for v in (result.get("uncovered") or {}).values())
++    return (
++        f"changed lines covered {pct(f.get('changed'))}, whole {pct(f.get('whole'))}; {lines} uncovered changed "
++        f"line{'' if lines == 1 else 's'} in {len(result.get('uncovered') or {})} file"
++        f"{'' if len(result.get('uncovered') or {}) == 1 else 's'}"
++        + (
++            f"; goals below: {', '.join(b['where'] + ' ' + b['figure'] for b in result['below'])}"
++            if result.get("below")
++            else ""
++        )
++    )
+diff --git a/src/shiftlead/flow3.py b/src/shiftlead/flow3.py
+index d9ad34c90a625f018727874bf6246cb212cdfcc5..0dcbc10ab0fc925925765a676707776f865f0b30 100644
+--- a/src/shiftlead/flow3.py
++++ b/src/shiftlead/flow3.py
+@@ -18,7 +18,7 @@ from typing import Any
+ import yaml
+ 
+ from sessionorc import adapters, briefs, cadence, paths, teamstore
+-from shiftlead import audit_globs, repoconfig
++from shiftlead import audit_globs, coverage, repoconfig
+ 
+ FORMAT = 3
+ FILE = "flow.yml"
+@@ -37,7 +37,7 @@ CAN_MERGE = ("work-pushed", "ship")
+ WRITES = ("design", "build")
+ TOP_KEYS = ("format", "name", "max-moves", "stages", "audits")
+ STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "prompts", "brief", "also")
+-AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "prompts", "brief", "also")
++AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "coverage", "prompts", "brief", "also")
+ # whether a stage's or an audit's session keeps its permission prompts (§4.9c, §4.2a, TD-2813), `skip` where left out
+ PROMPTS = ("skip", "ask", "all")
+ TAKES = ("design-first", "other", "any")
+@@ -237,6 +237,13 @@ def _audits(
+                 bad.append(f"{name}: `touching:` {why} (rule 10)")
+         if "batch" in a and (why := _batch_problem(a["batch"])) is not None:
+             bad.append(f"{name}: `batch:` {why} (rule 10)")
++        if "coverage" in a:
++            if why := coverage.problem(a["coverage"]):
++                bad.append(f"{name}: `coverage:` {why} (rule 10)")
++            elif "batch" not in a:
++                bad.append(
++                    f"{name}: `coverage:` stands only beside `batch:`: its findings are read line by line (rule 10)"
++                )
+         if not a.get("brief"):
+             bad.append(
+                 f"{name}: an audit needs a `brief:`: docs, tests, code, or a brief of the person's own (rule 10)"
+@@ -607,10 +614,22 @@ def builtins(used: bool | None = None) -> list[dict[str, Any]]:
+     return out
+ 
+ 
++def coverage_on_node(doc: Any, team: str, node: str) -> str | None:
++    """Why a team on `node` cannot follow a flow whose audit carries `coverage:` (§4.9c *Coverage*, TD-3040): the home
++    measures in a tree of its own and hands the session a file there, which a session on a node cannot read."""
++    for a in (doc.get("audits") or []) if isinstance(doc, Mapping) else []:
++        if isinstance(a, Mapping) and "coverage" in a:
++            return f"{a.get('name')} measures coverage on the home's host, and {team} runs on {node}"
++    return None
++
++
+ def node_reasons(doc: Any, place: str, flow_dir: Path, team: str, node: str, read: Reader) -> tuple[list[str], bool]:
+     """Why a team on `node` cannot follow this flow (§4.9c *An org flow or role is not usable by a team on a node*),
+     with whether the answer is known: an org flow never reaches a node, and a repo's is read from the node's checkout
+-    through `read`, so a file it does not hold is *not followable* and a node that does not answer is *unknown*."""
++    through `read`, so a file it does not hold is *not followable* and a node that does not answer is *unknown*. An
++    audit with `coverage:` is measured on the home's host, whatever the flow's place (TD-3040)."""
++    if measured := coverage_on_node(doc, team, node):
++        return [measured], True
+     if place == "org":
+         return [f"an org flow, and {team} runs on {node} — define it in the repo"], True
+     if place != "repo":
+diff --git a/src/shiftlead/stage_audit.py b/src/shiftlead/stage_audit.py
+index 8ca281cd75fe85b8712d545f59d897f4ab4db8ab..4db1f29bb01aa39fe0dd0953b5858ae0633219b0 100644
+--- a/src/shiftlead/stage_audit.py
++++ b/src/shiftlead/stage_audit.py
+@@ -40,7 +40,10 @@ FILING_GATE = "filing_gate"  # how that gate ended: `{outcome: merged | refused
+ FILING_UNREAD_FOR = timedelta(hours=1)  # a gate that reads nothing this long leaves the filing to the unheld seat
+ DAY_BEFORE = 24 * 3600  # a first run reads from the first-parent commit this many seconds before its base
+ 
+-AuditActName = Literal["start", "offer-again", "rest"]
++AuditActName = Literal["start", "offer-again", "rest", "measure", "measure-again", "measure-stale", "start-session"]
++QUEUED_FOR = timedelta(minutes=60)  # a measure queued this long is begun again (§6 *Suites at once*'s bound)
++STALE_PAST = timedelta(minutes=10)  # a running measure past its tools' timeouts and this, from its slot's take
++PERSON_KEYS = ("person_line", "person_reason", "repeats")  # the one open board line across repeats (TD-3040)
+ LEASE_PREFIX = "audit:"
+ 
+ 
+@@ -75,6 +78,9 @@ class AuditReading:
+     merged_since: int | None = None
+     may_start: bool = False  # the team is started, inside its schedule and not held by the usage gate
+     within_size: bool = True  # the team has room under its limit for one more session (§4.9d *Sessions at once*)
++    measures: bool = False  # the audit has `coverage:`: the home measures before its session starts (TD-3040)
++    agent_start: str = ""  # the host agent's own start, which a measure's `measure_by` names
++    measure_bound: float = 0.0  # a running measure's tools' timeouts, in seconds
+ 
+ 
+ @dataclass(frozen=True)
+@@ -128,6 +134,8 @@ def next_round(run: Mapping[str, Any] | None, every: Clock | None, merged_since:
+         return "due now"  # due at once: its first run sets the base
+     if run.get("holder"):
+         return "running now"
++    if measuring(run):
++        return "measuring now"
+     if every.unit == "merged-pull-requests":
+         if merged_since is None:
+             return ""
+@@ -152,6 +160,8 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading,
+     if every is None:
+         return None  # a clock the flow check would refuse starts nothing
+     if run is None:
++        if s.measures:  # the home measures first, and the session starts once it is done (TD-3040)
++            return AuditAct("measure", "first") if s.may_start else None
+         return AuditAct("start", "first") if s.may_start and s.within_size else None  # due at once: sets the base
+     if run.get("holder"):
+         h = s.holder  # None: the holder was not read, so the run waits for a pass that reads it
+@@ -167,11 +177,73 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading,
+         if int(run.get("offers") or 0) >= SECOND_LOSS:
+             return AuditAct("rest", case)
+         return AuditAct("offer-again", case)
+-    if not holds_lease(run, s) and s.may_start and s.within_size and due(run, every, s, now):
+-        return AuditAct("start")
++    if measuring(run):
++        return measure_act(run, s, now)
++    if run.get("measure") == "done" and not run.get("ended"):  # measured: its session starts (TD-3040)
++        return AuditAct("start-session") if s.may_start and s.within_size else None
++    if not holds_lease(run, s) and s.may_start and due(run, every, s, now):
++        if s.measures:
++            return AuditAct("measure")
++        return AuditAct("start") if s.within_size else None
+     return None
+ 
+ 
++def measure_act(run: Mapping[str, Any], s: AuditReading, now: datetime) -> AuditAct | None:
++    """The act on a run being measured (§4.9c *A measure that waits is no failure*, TD-3040): one `queued` past 60
++    minutes, or `queued` or `running` under an earlier start of the host agent, is begun again (`measure-again`); one
++    `running` past its tools' timeouts and ten minutes from `slot_at` is stale (`measure-stale`), ending `other`."""
++    if s.agent_start and run.get("measure_by") != s.agent_start:
++        return AuditAct("measure-again", "restart")
++    if run.get("measure") == "queued":
++        start = _at(run.get("started_at"))
++        return AuditAct("measure-again", "queued") if start is None or now - start >= QUEUED_FOR else None
++    took = _at(run.get("slot_at"))
++    if took is not None and now - took >= timedelta(seconds=s.measure_bound) + STALE_PAST:
++        return AuditAct("measure-stale")
++    return None
++
++
++def queued(
++    base: str, now: datetime, by: str, *, read_from: str | None = None, prior: Mapping[str, Any] | None = None
++) -> dict[str, Any]:
++    """The run record a start under `coverage:` writes (§4.9c *The home measures before the session starts*,
++    TD-3040): its base, `measure: queued`, `measure_by` the host agent's start, and no holder; what a start carries of
++    the last record (`started`) it carries too."""
++    out = started("", base, now, read_from=read_from, prior=prior)
++    out.update({"holder": None, "offers": 0, "measure": "queued", "measure_by": by})
++    return out
++
++
++def measure_running(run: Mapping[str, Any], now: datetime) -> dict[str, Any]:
++    """The record once its measure holds a suite slot: `measure: running` and `slot_at`, the slot's take."""
++    return {**run, "measure": "running", "slot_at": _stamp(now)}
++
++
++def measure_done(run: Mapping[str, Any], coverage: Mapping[str, Any]) -> dict[str, Any]:
++    """The record once its measure is done: `measure: done` and its figures, which the next pass's session is told."""
++    return {**run, "measure": "done", "coverage": dict(coverage)}
++
++
++def same_measure(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -> bool:
++    """Whether two records are the same measure: its start, base and `measure_by` (a re-queue writes another)."""
++    keys = ("started_at", "base", "measure_by")
++    return bool(a) and bool(b) and all(a.get(k) == b.get(k) for k in keys)  # type: ignore[union-attr]
++
++
++def person_fields(
++    run: Mapping[str, Any], reason: str, line_open: bool | None
++) -> tuple[Literal["write", "repeat", "replace"], dict[str, Any]]:
++    """How an `other` of `reason` treats the record's open board line (§4.9c *A repeat adds no line*, TD-3040):
++    `repeat` where the line is open (or unread) and its reason is the same, counting itself in `repeats`; `replace`
++    where an open line's reason differs, which is closed and one written with its own reason, `repeats` at 0; `write`
++    where there is none open. The fields are the record's once the line is written (`person_line` the caller's)."""
++    line = run.get("person_line")
++    if line and line_open is not False and run.get("person_reason") == reason:
++        return "repeat", {"repeats": int(run.get("repeats") or 0) + 1}
++    fields = {"person_reason": reason, "repeats": 0}
++    return ("replace" if line and line_open is not False else "write"), fields
++
++
+ def started(
+     holder: str, base: str, now: datetime, *, read_from: str | None = None, prior: Mapping[str, Any] | None = None
+ ) -> dict[str, Any]:
+@@ -185,6 +257,8 @@ def started(
+         out["handed"] = list(prior["handed"])
+     if prior and prior.get(FILING_MERGE):  # a filing the gate still holds is the gate's until it ends (TD-3038)
+         out.update({k: prior[k] for k in ("filing", "filing_head", FILING_MERGE) if k in prior})
++    if prior and prior.get("person_line"):  # one board line across repeats of one reason (TD-3040)
++        out.update({k: prior[k] for k in PERSON_KEYS if k in prior})
+     return out
+ 
+ 
+@@ -308,18 +382,25 @@ def finished(
+     line: str | None = None,
+     filing: int | None = None,
+     filing_head: str | None = None,
++    person: Mapping[str, Any] | None = None,
++    waived: Sequence[str] | None = None,
+ ) -> dict[str, Any]:
+     """The run ended by its session's outcome: no holder; its start and base stand, so the next clock runs from them.
+     `by` is the session that ended it (a repeat of its call is answered from it), `line` the home's board line an
+     `other` wrote. A `findings-filed` under `batch:` keeps its `filing` pull request and the head the end read,
+     `filing_head`, marks it for the merge gate (`filing_merge`, *Findings that share a cause share an entry*,
+-    TD-3038) and hands it on with the run's `read_from` (TD-3037)."""
++    TD-3038) and hands it on with the run's `read_from` (TD-3037). `person` is an `other`'s board-line fields
++    (`person_fields`, with `person_line`), `waived` the waivers an end under `coverage:` gave (TD-3040)."""
+     ended: dict[str, Any] = {"outcome": outcome, "reason": reason, "at": _stamp(now)}
+     if by:
+         ended["by"] = by
+     if line:
+         ended["line"] = line
+     out = {**run, "holder": None, "ended": ended}
++    if person:  # an `other`'s board line across repeats (TD-3040): `person_line`, `person_reason`, `repeats`
++        out.update(person)
++    if waived:  # the waivers the end accepted (*Coverage*, TD-3040)
++        out["waived"] = list(waived)
+     if filing is not None and filing_head:
+         out.update({"filing": filing, "filing_head": filing_head, FILING_MERGE: {"since": _stamp(now)}})
+         out.pop(FILING_GATE, None)
+diff --git a/src/shiftlead/stage_audit_end.py b/src/shiftlead/stage_audit_end.py
+index a07414ad20114dc092fbc685c687272525894d3c..2b849b4ec9a208a47ef1b0633e9c54527316bfeb 100644
+--- a/src/shiftlead/stage_audit_end.py
++++ b/src/shiftlead/stage_audit_end.py
+@@ -16,6 +16,7 @@ session's lane and releases its claim once the end is written (`sessionorc.agent
+ 
+ from __future__ import annotations
+ 
++import logging
+ import re
+ from collections.abc import Callable, Iterable, Mapping, Sequence
+ from datetime import UTC, datetime
+@@ -26,6 +27,7 @@ from shiftlead.stage_audit import LEASE_PREFIX
+ from shiftlead.stage_end import CLOSED_UNMERGED, NOT_RECORDED, PR_JOB_ALONE, Refused
+ from shiftlead.stagerecord import StageStore
+ 
++log = logging.getLogger(__name__)
+ TID = re.compile(r"\bTD-[1-9]\d*\b")
+ DONE = "done"  # where `findings-filed` and `nothing-found` take the run (§4.9c: both finish it, as `done`)
+ PERSON = "person"  # where `other` takes it: the home's board line
+@@ -108,6 +110,118 @@ def line_text(team: str, audit: str, run: Mapping[str, Any], reason: str) -> str
+     return f"The audit {audit} of team {team} stopped in its run{when}: {reason}. Its next run comes on its clock."
+ 
+ 
++def other_line(
++    owner: str,
++    key: str,
++    run: Mapping[str, Any],
++    reason: str,
++    line: Callable[[str], str | None],
++    line_open: Callable[[str], bool | None] | None = None,
++    close: Callable[[str, str], Any] | None = None,
++) -> dict[str, Any]:
++    """The board-line fields an `other` of `reason` writes on the record (§4.9c *A repeat adds no line*, TD-3040), the
++    line written first where one is due: a repeat of the open line's reason writes none and counts itself
++    (`repeats`); another reason closes the open line and writes its own, `repeats` at 0. Raises `Refused` where the
++    line could not be written, nothing changed."""
++    held = str(run.get("person_line") or "")
++    is_open = None
++    if held and line_open is not None:
++        try:
++            is_open = line_open(held)
++        except Exception:  # noqa: BLE001 — unread: an open line is kept rather than a second written
++            is_open = None
++    how, fields = stage_audit.person_fields(run, reason, is_open)
++    if how == "repeat":
++        return fields
++    try:
++        got = line(line_text(owner, key, run, reason))
++    except Exception as e:  # noqa: BLE001 — nothing is written, and the caller tries again
++        raise Refused(f"the home's board line could not be written ({e}): try again") from None
++    if not got:
++        raise Refused("the home's board line could not be written: try again")
++    if how == "replace" and close is not None:
++        try:
++            close(held, f"the audit {key} stopped again for another reason (board:{got})")
++        except Exception:  # noqa: BLE001 — a line not closed is the person's to close; the newest names the failure
++            log.exception("the audit %s/%s's earlier board line %s could not be closed", owner, key, held)
++    return {**fields, "person_line": got}
++
++
++def end_other(
++    store: StageStore,
++    owner: str,
++    key: str,
++    run: Mapping[str, Any],
++    reason: str,
++    line: Callable[[str], str | None],
++    line_open: Callable[[str], bool | None] | None = None,
++    close: Callable[[str, str], Any] | None = None,
++    now: Callable[[], datetime] = lambda: datetime.now(UTC),
++) -> dict[str, Any] | None:
++    """End a run under measure `other` before any session starts (§4.9c *The run ends `other` before any session
++    starts*, TD-3040), with the home's board line by the repeat rule (`other_line`): only where the record is still
++    `run`'s measure, unheld and not ended. Returns the record as written, or None."""
++    with store.locked():
++        cur = store.audit(owner, key)
++        if not stage_audit.same_measure(cur, run) or not cur or cur.get("holder") or cur.get("ended"):
++            return None
++        person = other_line(owner, key, cur, reason, line, line_open, close)
++        out = stage_audit.finished(
++            cur,
++            "other",
++            reason,
++            now(),
++            line=str(person.get("person_line") or cur.get("person_line") or "") or None,
++            person=person,
++        )
++        out["measure"] = "ended"
++        store.put_audit(owner, key, out)
++    return out
++
++
++def coverage_reading(
++    outcome: str,
++    waive: str | None,
++    run: Mapping[str, Any],
++    measures: bool,
++    waive_max: int,
++    read: Callable[[], tuple[list[str], set[str], str | None] | None] | None,
++) -> tuple[str | None, list[str]]:
++    """Why the end is refused under `coverage:` (§4.9c *Coverage*, TD-3040), and the waivers' lines it keeps.
++    `read()` gives the findings' `<where>`s (the run's named entries', the entries open at the default branch's head
++    and those a `filing` job's pull request adds), the tools a `coverage goal` entry names, and the filing pull
++    request's body (None: no filing); None where they could not be read."""
++    if waive is not None and outcome != "findings-filed":
++        return "`--waive` goes with `findings-filed` alone: the filing pull request's fact-check reads every waiver", []
++    if waive is not None and not measures:
++        return "`--waive` is for an audit with `coverage:`", []
++    if not measures or outcome not in stage_audit.READ:
++        return None, []
++    from shiftlead import coverage as cov
++    from shiftlead.stage_audit_measure import result_of
++
++    result = result_of(run)
++    if result is None:
++        return "the run's coverage result could not be read on the home: try again", []
++    waived, bad = cov.waivers(waive or "")
++    if bad:
++        return bad, []
++    got = read() if read is not None else None
++    if got is None:
++        return "the findings could not be read: try again", []
++    wheres, goals, body = got
++    if why := cov.end_problem(result, wheres, waived, waive_max, goals):
++        return why, []
++    said = [f"{p}:{a}{'-' + str(b) if b != a else ''} — {r}" for p, a, b, r in waived]
++    if said:
++        listed = cov.waived_listed(body or "")
++        if listed is None:
++            return "the filing pull request's body lists the waivers under `Waived:`, for its fact-check", []
++        if missing := [w for w in said if w.split(" — ")[0] not in listed]:
++            return f"the filing pull request's body does not list the waiver {missing[0]} under `Waived:`", []
++    return None, said
++
++
+ def end_audit(
+     store: StageStore,
+     ref: str,
+@@ -123,6 +237,11 @@ def end_audit(
+     filing: int | None = None,
+     cap: Callable[[str, str], int | None] = lambda _team, _key: None,
+     check_filing: Callable[[Sequence[str], int, Mapping[str, Any], int], tuple[str | None, str]] | None = None,
++    waive: str | None = None,
++    coverage_of: Callable[[str, str], tuple[bool, int]] = lambda _team, _key: (False, 0),
++    read_findings: Callable[[Sequence[str], int | None, str | None], Any] | None = None,
++    line_open: Callable[[str], bool | None] | None = None,
++    close_line: Callable[[str, str], Any] | None = None,
+ ) -> dict[str, Any]:
+     """Check an audit session's `outcome` and write the run's end: `{entry, outcome, went, repeat}`, `entry` the run's
+     lease, or `Refused` with nothing written. `team` is the calling session's; `given()` the home's handed-out ids of
+@@ -131,7 +250,12 @@ def end_audit(
+ 
+     `filing` is `--filing <n>`; `cap(team, key)` the audit's `batch:` cap (None: no `batch:`); `check_filing(named,
+     n, run, cap)` reads the filing pull request and returns `(why it is refused or None, the head it read)`
+-    (`stage_audit_filing.refusal`, TD-3038)."""
++    (`stage_audit_filing.refusal`, TD-3038).
++
++    `waive` is the text of `--waive <file>`; `coverage_of(team, key)` whether the audit has `coverage:` and its
++    `waive-max`; `read_findings(named, filing, filing_head)` the findings the coverage check reads
++    (`coverage_reading`). `line_open(id)` and `close_line(id, why)` read and close the home's board line, so an
++    `other` of the same reason adds none (`other_line`, TD-3040)."""
+     if outcome == CLOSED_UNMERGED:
+         raise Refused(PR_JOB_ALONE)
+     parts = split_ref(ref)
+@@ -173,19 +297,34 @@ def end_audit(
+             why, head = check_filing(filed, filing, run, batch)
+             if why:
+                 raise Refused(why)
+-        got = None
++        measures, waive_max = coverage_of(owner, key)
++        why, waived = coverage_reading(
++            outcome,
++            waive,
++            run,
++            measures,
++            waive_max,
++            (lambda: read_findings(filed, filing, head)) if read_findings is not None else None,
++        )
++        if why:
++            raise Refused(why)
++        person = None
+         if outcome == "other":
+-            try:
+-                got = line(line_text(owner, key, run, said))
+-            except Exception as e:  # noqa: BLE001 — nothing is written, and the session tries again
+-                raise Refused(f"the home's board line could not be written ({e}): try again") from None
+-            if not got:
+-                raise Refused("the home's board line could not be written: try again")
++            person = other_line(owner, key, run, said, line, line_open, close_line)
+         store.put_audit(
+             owner,
+             key,
+             stage_audit.finished(
+-                run, outcome, said, now(), by=caller, line=got, filing=filing if head else None, filing_head=head
++                run,
++                outcome,
++                said,
++                now(),
++                by=caller,
++                line=str((person or {}).get("person_line") or run.get("person_line") or "") or None if person else None,
++                filing=filing if head else None,
++                filing_head=head,
++                person=person,
++                waived=waived,
+             ),
+         )
+     return {"entry": ref, "outcome": outcome, "went": PERSON if outcome == "other" else DONE, "repeat": False}
+diff --git a/src/shiftlead/stage_audit_measure.py b/src/shiftlead/stage_audit_measure.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c1c73ba3904fcbdac29ea8e1f951b3b1d55335dc
+--- /dev/null
++++ b/src/shiftlead/stage_audit_measure.py
+@@ -0,0 +1,295 @@
++"""The home measures an audit's coverage before its session starts (design §4.9c *Coverage finds the changed lines no
++test runs*, TD-3040).
++
++At the start act under `coverage:` the run record is written with its base, `measure: queued`, `measure_by` (the host
++agent's own start, `AGENT_START`) and no holder (`stage_audit.queued`), and `measure` runs in a thread of its own: it
++waits for a suite slot as the home's runs do (§6 *Suites at once*, agent-cadence's `suite_slot.take`), writes `measure:
++running` and `slot_at` once it holds one, checks the repo out detached at the base in its own tree
++(`~/.shiftlead/audits/<team>/<audit>/tree`), runs each tool's `run` there with `SHIFTLEAD_COVERAGE_REPORT` naming the
++file it writes and the held slot's `env()` marking a suite it starts as nested, parses and resolves the reports
++(`coverage`), frees the slot, writes the result beside the tree (`coverage.json`) and `measure: done` with the figures
++on the record. The next pass starts the session, told the
++figures and the result's path.
++
++A tool that cannot answer (its command fails or outlasts its timeout, its report does not parse or lists no lines,
++none of its names resolves, a file two tools match, a changed file no tool takes while `unlisted` is `ask`) ends the
++run `other` before any session starts, with the home's one board line (`stage_audit_end.other_line`). Every write
++first reads the record again and writes only where it is still this measure (`stage_audit.same_measure`): one begun
++again meanwhile is the newer measure's.
++"""
++
++from __future__ import annotations
++
++import contextlib
++import importlib.util
++import json
++import logging
++import os
++import signal
++import subprocess
++import threading
++from collections.abc import Callable, Mapping
++from dataclasses import dataclass
++from datetime import UTC, datetime
++from pathlib import Path
++from typing import Any
++
++from sessionorc import paths
++from shiftlead import coverage as cov
++from shiftlead import stage_audit
++from shiftlead.stagerecord import StageStore
++
++log = logging.getLogger(__name__)
++AGENT_START = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")  # this host agent's own start: a measure's `measure_by`
++RESULT = "coverage.json"
++GIT_TIMEOUT = 120.0
++
++
++def place(team: str, key: str, home: Path | None = None) -> Path:
++    """The audit's own directory on the home, `~/.shiftlead/audits/<team>/<audit>`: its tree and its result."""
++    return (home or paths.home()) / "audits" / team / key
++
++
++@dataclass(frozen=True)
++class MeasureReach:
++    """How a measure reaches the world. `take_slot(what)` waits for a suite slot and returns it (an object with
++    `release()`), or None for a run uncounted; `files_at(base)` the repo's files at the base; `diff(a, b)` `git diff
++    -U0 a b`; `checkout(tree, base)` the tree detached at the base; `run_tool(tool, tree, report, slot_env)` runs a
++    tool with the held slot's `env()` in its environment, so a suite it starts is nested and takes no second slot
++    (agent-cadence's `CADENCE_SUITE_SLOT`), raising `coverage.Unanswered` where its command fails or outlasts its
++    timeout; `other(run, reason)` ends the run `other`
++    with the home's board line (where the record is still `run`'s measure)."""
++
++    take_slot: Callable[[str], Any]
++    files_at: Callable[[str], list[str]]
++    diff: Callable[[str, str], str]
++    checkout: Callable[[Path, str], None]
++    run_tool: Callable[[cov.Tool, Path, Path, Mapping[str, str]], None]
++    other: Callable[[Mapping[str, Any], str], Any]
++
++
++def measure(
++    store: StageStore,
++    team: str,
++    key: str,
++    cfg: cov.Config,
++    record: Mapping[str, Any],
++    r: MeasureReach,
++    *,
++    home: Path | None = None,
++    now: Callable[[], datetime] = lambda: datetime.now(UTC),
++) -> dict[str, Any] | None:
++    """Measure the run `record` names and write how it went; returns the record as written, or None where the record
++    had moved on (another measure's, or the run already ended)."""
++    slot = r.take_slot(f"audit {team}/{key}")
++    slot_env: dict[str, str] = dict(slot.env()) if slot is not None and hasattr(slot, "env") else {}
++    try:
++        with store.locked():
++            cur = store.audit(team, key)
++            if not stage_audit.same_measure(cur, record) or (cur or {}).get("measure") != "queued":
++                return None
++            running = stage_audit.measure_running(cur or {}, now())
++            store.put_audit(team, key, running)
++        try:
++            got = _measure(cfg, running, place(team, key, home), r, slot_env)
++        except cov.Unanswered as e:
++            r.other(running, str(e))
++            return None
++        except Exception as e:  # noqa: BLE001 — a measure that breaks is the run's `other`, never the thread's crash
++            log.exception("the measure of audit %s/%s failed", team, key)
++            r.other(running, f"the measure failed: {e}")
++            return None
++    finally:
++        if slot is not None:
++            slot.release()
++    with store.locked():
++        cur = store.audit(team, key)
++        if not stage_audit.same_measure(cur, running) or (cur or {}).get("measure") != "running":
++            return None
++        done = stage_audit.measure_done(cur or {}, got)
++        store.put_audit(team, key, done)
++    return done
++
++
++def _measure(
++    cfg: cov.Config, run: Mapping[str, Any], at: Path, r: MeasureReach, slot_env: Mapping[str, str]
++) -> dict[str, Any]:
++    """The figures of `run`'s range, the result written beside the tree; raises `coverage.Unanswered`."""
++    base = str(run["base"])
++    read_from = str(run.get("read_from") or base)
++    files = r.files_at(base)
++    changed = cov.changed_lines(r.diff(read_from, base))
++    known = set(files)
++    changed = {p: v for p, v in changed.items() if p in known}
++    assigned = cov.assign(cfg, files, changed)
++    tree = at / "tree"
++    at.mkdir(parents=True, exist_ok=True)
++    r.checkout(tree, base)
++    reports: dict[str, dict[str, cov.Lines]] = {}
++    unresolved = 0
++    for tool in cfg.tools:
++        mine = assigned.by_tool.get(tool.name) or ()
++        if not mine:
++            continue  # a tool that matches no measured file is not run
++        out = at / f"{tool.name}.report"
++        out.unlink(missing_ok=True)
++        r.run_tool(tool, tree, out, slot_env)
++        try:
++            text = out.read_text(encoding="utf-8", errors="replace")
++        except OSError:
++            raise cov.Unanswered(f"{tool.name} wrote no report at ${cov.REPORT_ENV}") from None
++        try:
++            if tool.format == "cobertura":
++                roots, names = cov.cobertura(text)
++            else:
++                roots, names = None, cov.lcov(text)
++        except ValueError as e:
++            raise cov.Unanswered(f"{tool.name}'s {tool.format} report does not parse: {e}") from None
++        if not any(names.values()):
++            raise cov.Unanswered(f"{tool.name}'s report lists no lines")
++        resolved, stray = cov.resolve(names, str(tree), mine, roots)
++        if not resolved:
++            raise cov.Unanswered(
++                f"none of {tool.name}'s report's file names resolves to a measured file (the first: {stray[0]})"
++            )
++        unresolved += len(stray)
++        reports[tool.name] = resolved
++    result = cov.measured(cfg, assigned, reports, changed)
++    result.update({"unresolved": unresolved, "base": base, "read_from": read_from})
++    path = at / RESULT
++    path.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8")
++    return {
++        "figures": result["figures"],
++        "tools": result["tools"],
++        "below": result["below"],
++        "uncovered_lines": sum(len(v) for v in result["uncovered"].values()),
++        "ignored": result["ignored"],
++        "unlisted": result["unlisted"],
++        "unresolved": unresolved,
++        "result": str(path),
++    }
++
++
++def result_of(run: Mapping[str, Any] | None) -> dict[str, Any] | None:
++    """The result file a run's measure wrote, read; None where it has none or it cannot be read."""
++    where = ((run or {}).get("coverage") or {}).get("result")
++    if not where:
++        return None
++    try:
++        got = json.loads(Path(str(where)).read_text(encoding="utf-8"))
++    except (OSError, ValueError):
++        return None
++    return got if isinstance(got, dict) else None
++
++
++# the world, as the home reaches it
++
++
++def _git(root: Path | str, *args: str) -> subprocess.CompletedProcess[str]:
++    return subprocess.run(
++        ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False
++    )
++
++
++def files_at(root: Path | str) -> Callable[[str], list[str]]:
++    def read(base: str) -> list[str]:
++        cp = _git(root, "ls-tree", "-r", "--name-only", base)
++        if cp.returncode != 0:
++            raise cov.Unanswered(f"the files at {base[:12]} could not be read")
++        return [line for line in cp.stdout.splitlines() if line]
++
++    return read
++
++
++def diff(root: Path | str) -> Callable[[str, str], str]:
++    def read(a: str, b: str) -> str:
++        if a == b:
++            return ""
++        cp = _git(root, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", a, b)
++        if cp.returncode != 0:
++            raise cov.Unanswered(f"the diff {a[:12]}..{b[:12]} could not be read")
++        return cp.stdout
++
++    return read
++
++
++def checkout(root: Path | str) -> Callable[[Path, str], None]:
++    """The measuring tree, a worktree of the home's checkout detached at the base; one already there is moved to it
++    and its tracked files put back, its ignored ones (a tool's own environment) kept."""
++
++    def check(tree: Path, base: str) -> None:
++        if (tree / ".git").exists():
++            cp = _git(tree, "checkout", "-q", "--force", "--detach", base)
++            if cp.returncode == 0:
++                _git(tree, "clean", "-fdq")
++                return
++            _git(root, "worktree", "remove", "--force", str(tree))
++        _git(root, "worktree", "prune")
++        cp = _git(root, "worktree", "add", "-q", "--force", "--detach", str(tree), base)
++        if cp.returncode != 0:
++            raise cov.Unanswered(f"the measuring tree could not be checked out at {base[:12]}: {cp.stderr.strip()}")
++
++    return check
++
++
++def run_tool(tool: cov.Tool, tree: Path, report: Path, slot_env: Mapping[str, str]) -> None:
++    """A tool's `run` in the tree, in a process group of its own, `SHIFTLEAD_COVERAGE_REPORT` naming its report and
++    the measure's slot (`slot_env`) marking a suite it starts as nested; past its timeout the group is killed."""
++    env = {**os.environ, **slot_env, cov.REPORT_ENV: str(report)}
++    env.pop("SHIFTLEAD_SESSION", None)
++    with subprocess.Popen(
++        tool.run,
++        shell=True,
++        cwd=tree,
++        env=env,
++        stdout=subprocess.DEVNULL,
++        stderr=subprocess.PIPE,
++        text=True,
++        start_new_session=True,
++    ) as p:
++        try:
++            _, err = p.communicate(timeout=tool.timeout)
++        except subprocess.TimeoutExpired:
++            with contextlib.suppress(OSError):
++                os.killpg(p.pid, signal.SIGKILL)
++            p.communicate()
++            raise cov.Unanswered(f"{tool.name} outlasted its timeout of {tool.timeout // 60} minutes") from None
++    if p.returncode != 0:
++        said = ((err or "").strip().splitlines() or ["no output"])[-1][:200]
++        raise cov.Unanswered(f"{tool.name}'s command failed (exit {p.returncode}: {said})")
++
++
++def slot_taker(root: Path | str) -> Callable[[str], Any]:
++    """A suite slot taken as the home's runs take one: agent-cadence's `suite_slot.take`, from the repo's pinned tree.
++    Where it cannot be loaded the measure runs uncounted, as a run with no slot directory does."""
++
++    def take(what: str) -> Any:
++        try:
++            from sessionorc import agent_cadence as launcher
++
++            pin = launcher.read_pin(str(root))
++            if pin is None:
++                return None
++            script = Path(launcher.ensure_tree(*pin)) / "files" / "scripts" / "suite_slot.py"
++            spec = importlib.util.spec_from_file_location("_cadence_suite_slot", script)
++            if spec is None or spec.loader is None:
++                return None
++            mod = importlib.util.module_from_spec(spec)
++            spec.loader.exec_module(mod)
++            return mod.take(what, repo=Path(root).name, sid="", say=log.info)
++        except Exception:  # noqa: BLE001 — an uncounted measure, said once in the log
++            log.exception("no suite slot could be taken for %s: it runs uncounted", what)
++            return None
++
++    return take
++
++
++def spawn(
++    store: StageStore, team: str, key: str, cfg: cov.Config, record: Mapping[str, Any], r: MeasureReach
++) -> threading.Thread:
++    """The measure in a thread of its own, so the pass goes on."""
++    t = threading.Thread(
++        target=measure, args=(store, team, key, cfg, dict(record), r), name=f"measure-{team}-{key}", daemon=True
++    )
++    t.start()
++    return t
+diff --git a/src/shiftlead/stage_audit_pass.py b/src/shiftlead/stage_audit_pass.py
+index 2fe6f95fe0bfd8ad8f7e7db423c24673a48bbb65..4bb61e0cb4a6bb424ae16283d27f5835ebcb9b6c 100644
+--- a/src/shiftlead/stage_audit_pass.py
++++ b/src/shiftlead/stage_audit_pass.py
+@@ -45,7 +45,7 @@ from typing import Any
+ 
+ from sessionorc import gitinfo
+ from sessionorc.models import Session
+-from shiftlead import audit_globs, flow3, stage_audit
++from shiftlead import audit_globs, coverage, flow3, stage_audit
+ from shiftlead.stage_audit import AuditAct, AuditReading
+ from shiftlead.stage_make import CREATE_MOVED, MOVED, Made
+ from shiftlead.stage_read import holder_on
+@@ -81,7 +81,9 @@ class AuditReach:
+     read); `pr_state(n)` a pull request's state on the forge, `MERGED`, `CLOSED` or `OPEN` (None: not read); `older(a,
+     b)` whether `a` is an ancestor of `b` (None: not read). `gate`, `land` and `reread` are the repo's merge gate, its
+     merge and a pull request's open head (`stage_merge`'s), with which an accepted filing pull request is merged
+-    (`land_filing`, TD-3038). Each left out reads nothing."""
++    (`land_filing`, TD-3038). `measure(team, key, audit, record)` begins the measure of a run under `coverage:` in a
++    thread of its own, and `other(team, key, run, reason)` ends a run `other` before any session, with the home's board
++    line (§4.9c *Coverage*, TD-3040). Each left out reads nothing."""
+ 
+     start: Callable[..., str | None]
+     claim: Callable[[str, str], str | None]
+@@ -95,6 +97,8 @@ class AuditReach:
+     gate: Callable[[int, str], Mapping[str, Any] | None] | None = None
+     land: Callable[[int, str], str | None] | None = None
+     reread: Callable[[int], str | None] | None = None
++    measure: Callable[[str, str, Mapping[str, Any], Mapping[str, Any]], Any] | None = None
++    other: Callable[[str, str, Mapping[str, Any], str], Any] | None = None
+ 
+ 
+ @dataclass(frozen=True)
+@@ -112,6 +116,7 @@ class AuditFacts:
+     docs: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+     may_start: bool = False
+     limits: Mapping[str, Limits] = field(default_factory=dict)
++    agent_start: str = ""  # the host agent's own start, which a measure's `measure_by` names (TD-3040)
+ 
+ 
+ @dataclass(frozen=True)
+@@ -227,6 +232,7 @@ def reading_on(
+     f: AuditFacts,
+     reach: AuditReach,
+     touching: Sequence[str] | None = None,
++    audit: Mapping[str, Any] | None = None,
+ ) -> AuditReading | None:
+     """The audit's `AuditReading`. None: its holder's node was not read. The count is read only where it can decide a
+     start: a `merged-pull-requests` clock, and a run with a base and no holder; with `touching`, only the merges that
+@@ -241,7 +247,15 @@ def reading_on(
+     count = None
+     if run and not run.get("holder") and every is not None and every.unit == "merged-pull-requests" and run.get("base"):
+         count = reach.merged_since(str(run["base"]), touching_of(touching))
+-    return AuditReading(holder=holder, merged_since=count, may_start=may_start)
++    cfg = coverage.config_of(audit)
++    return AuditReading(
++        holder=holder,
++        merged_since=count,
++        may_start=may_start,
++        measures=cfg is not None,
++        agent_start=f.agent_start,
++        measure_bound=float(cfg.timeout) if cfg is not None else 0.0,
++    )
+ 
+ 
+ def touching_of(raw: Any) -> list[str] | None:
+@@ -392,7 +406,9 @@ def _offer(
+     written only where its record still has the content `run` the act read (or is absent, as then) and the reach's
+     second look finds nothing moved; else nothing is written and the session is named, with `moved`, for the caller
+     to end. A session whose claim or record could not be written is named for the caller to end; the next pass offers
+-    afresh. `prior` is the audit's record a start read, whose `read_from` and `handed` the new run carries."""
++    afresh. `prior` is the audit's record a start read, whose `read_from` and `handed` the new run carries. A measured
++    run's session (`start-session`, TD-3040) is offered as an offer again is, its base the measure's, and told its
++    figures."""
+     fresh = run is None or act.name == "start"
+     if fresh:
+         base = r.head()
+@@ -403,8 +419,11 @@ def _offer(
+         base = str(run.get("base") or "") or None
+         read_from = stage_audit.read_from_of(run) or (_read_from(store, team, key, run, base, r) if base else None)
+     came = CAME.get(act.case) if act.name == "offer-again" else None
++    measured = (run or {}).get("coverage") if not fresh else None
+     try:
+-        holder = r.start(team, key, base, came, freed=freed, read_from=read_from)
++        holder = r.start(
++            team, key, base, came, freed=freed, read_from=read_from, **({"measured": measured} if measured else {})
++        )
+     except NoRoom as e:  # held for room: nothing written (§4.9 *Room on a host*, TD-2512)
+         return Made(False, "held for room on its host", room=e.room)
+     except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
+@@ -433,6 +452,51 @@ def _offer(
+     return Made(True)
+ 
+ 
++def _queue(
++    store: StageStore,
++    team: str,
++    key: str,
++    run: Mapping[str, Any] | None,
++    act: AuditAct,
++    f: AuditFacts,
++    reach: AuditReach,
++    audit: Mapping[str, Any] | None,
++) -> Made:
++    """A start under `coverage:`, or a measure begun again (§4.9c *The home measures before the session starts*,
++    TD-3040): the record written `measure: queued` at main's head with no holder, under the lock the caller holds, then
++    the measure begun in a thread of its own. A measure begun again tells nobody and keeps the run's `read_from`."""
++    if reach.measure is None or audit is None:
++        return Made(False, "no measure can be begun on this host")
++    base = reach.head()
++    if not base:
++        return Made(False, "the default branch's head could not be read")
++    if act.name == "measure-again":
++        read_from = stage_audit.read_from_of(run) or _read_from(store, team, key, run, base, reach)
++    else:
++        read_from = _read_from(store, team, key, run, base, reach)
++    record = stage_audit.queued(base, f.now, f.agent_start, read_from=read_from, prior=run)
++    store.put_audit(team, key, record)
++    try:
++        reach.measure(team, key, audit, record)
++    except Exception as e:  # noqa: BLE001 — a queued measure no thread took is begun again past its bound
++        log.exception("the measure of audit %s/%s could not be begun", team, key)
++        return Made(True, f"the measure could not be begun: {e}")
++    return Made(True)
++
++
++def _stale(team: str, key: str, run: Mapping[str, Any], reach: AuditReach, s: AuditReading) -> Made:
++    """A running measure past its tools' timeouts and ten minutes from its slot's take ends as a tool that outlasts
++    its timeout does: `other`, with the home's board line (TD-3040)."""
++    if reach.other is None:
++        return Made(False, "no board line can be written on this host")
++    mins = int((s.measure_bound + stage_audit.STALE_PAST.total_seconds()) // 60)
++    try:
++        reach.other(team, key, run, f"its measure outlasted its tools' timeouts, running {mins} minutes")
++    except Exception as e:  # noqa: BLE001 — the next pass tries again
++        return Made(False, f"the run could not be ended: {e}")
++    return Made(True)
++
++
+ def make(
+     store: StageStore,
+     team: str,
+@@ -444,6 +508,7 @@ def make(
+     reach: AuditReach,
+     *,
+     was: str = "",
++    audit: Mapping[str, Any] | None = None,
+ ) -> Made:
+     """Write `act` on the audit `key` of `team`, if a fresh read under the lock still chooses it and names the holder
+     `was` that `s` read. The old holder, ended or live, is ended before anything starts, as `stage_make.make` ends a
+@@ -472,7 +537,11 @@ def make(
+         if act.name == "rest":
+             store.put_audit(team, key, stage_audit.rested(run or {}, act, str(base), f.now))
+             return Made(True)
+-        if act.name not in ("start", "offer-again"):
++        if act.name in ("measure", "measure-again"):
++            return _queue(store, team, key, run, act, f, reach, audit)
++        if act.name == "measure-stale":
++            return _stale(team, key, run or {}, reach, s)
++        if act.name not in ("start", "offer-again", "start-session"):
+             return Made(False, f"{act.name} is no audit's act")
+         was = deepcopy(run)
+     # the lock is let go while the session is created (§4.9c act 5)
+@@ -510,7 +579,7 @@ def step(
+             run = back
+     except (StateError, ValueError):  # the record stands as read; the next pass tries again
+         log.exception("the handed pull requests of audit %s/%s could not be written", team, key)
+-    s = reading_on(team, key, run, every, f, reach, touching_of(audit.get("touching")))
++    s = reading_on(team, key, run, every, f, reach, touching_of(audit.get("touching")), audit)
+     if s is None or every is None:
+         return AuditStep(team, key, read=s is not None)
+     if not counted or room is not None:
+@@ -519,7 +588,7 @@ def step(
+     if act is None:  # with no room counted, whether it would have started is unread: no wait it holds is settled
+         return AuditStep(team, key, read=counted)
+     try:
+-        made = make(store, team, key, every, act, s, f, reach, was=str((run or {}).get("holder") or ""))
++        made = make(store, team, key, every, act, s, f, reach, was=str((run or {}).get("holder") or ""), audit=audit)
+     except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
+         log.info(
+             "the audit act %s %s on %s/%s found the state branch moved; chosen again", act.name, act.case, team, key
+@@ -532,7 +601,7 @@ def step(
+         log.info(
+             "the audit act %s %s on %s/%s found the state branch moved; chosen again", act.name, act.case, team, key
+         )
+-    if room is not None and act.name == "start" and (made.made or made.room is not None):
++    if room is not None and act.name in ("start", "start-session") and (made.made or made.room is not None):
+         room.take_audit()  # a start held for room keeps its place; an offer again's holder is counted already
+     if not made.end:
+         return AuditStep(team, key, act=act, made=made)
+diff --git a/src/shiftlead/stage_audit_start.py b/src/shiftlead/stage_audit_start.py
+index 72d3f25384d1569c6e8315cd78e2ac86cba16687..9667ae5543a97f8cf73dcffb0385db5bc8ae8a3a 100644
+--- a/src/shiftlead/stage_audit_start.py
++++ b/src/shiftlead/stage_audit_start.py
+@@ -15,7 +15,7 @@ from collections.abc import Mapping
+ from pathlib import Path
+ from typing import Any
+ 
+-from shiftlead import audit_globs, flow3, repoconfig, teams
++from shiftlead import audit_globs, coverage, flow3, repoconfig, teams
+ from shiftlead import org as orgmod
+ from shiftlead.stage_audit import lease_ref
+ from shiftlead.stage_start import StageLaunch, brief_for
+@@ -38,11 +38,20 @@ def name_of(team: str, audit: Mapping[str, Any]) -> str:
+ 
+ 
+ def told(
+-    audit: Mapping[str, Any], *, team: str, base: str | None, came: str | None = None, read_from: str | None = None
++    audit: Mapping[str, Any],
++    *,
++    team: str,
++    base: str | None,
++    came: str | None = None,
++    read_from: str | None = None,
++    measured: Mapping[str, Any] | None = None,
+ ) -> str:
+     """How the run is taken and ended: the `{flow}` of its session's prompt. Its range is said as both commits and the
+-    audit's `touching:` pathspecs (§4.9c *The run reads from `read_from` to its base*, TD-3037)."""
++    audit's `touching:` pathspecs (§4.9c *The run reads from `read_from` to its base*, TD-3037). Under `coverage:` the
++    figures the home measured, the result file's path and `--waive <file>` among the end's options (§4.9c *Coverage*,
++    TD-3040)."""
+     cap = flow3.batch_of(audit)
++    cfg = coverage.config_of(audit)
+     lines = [f"You hold one run of the audit **{audit['name']}** of team {team}, every {audit['every']}."]
+     if cap is None:
+         lines.append(
+@@ -66,6 +75,8 @@ def told(
+         lines.extend(_range(audit, base, read_from))
+     if came:
+         lines.append(f"It came back to you because the run's last session was {came}.")
++    if cfg is not None:
++        lines.extend(_coverage(cfg, measured))
+     lines.append(
+         f'A question goes to your team\'s tech lead: `ao msg --kind ask --team {team} "…"`. Nobody controls you.'
+     )
+@@ -85,7 +96,18 @@ def told(
+             "least one, each filed in it; `<n>` is your filing pull request, still open, adding the file of each "
+             "entry named and of no other, and each entry's cause and findings are as above."
+         )
+-    lines.append("- `nothing-found`: `--reason` says where you looked.")
++    if cfg is not None:
++        lines.append(
++            f"- `findings-filed … --waive <file>`: your waivers, one a line `<path>:<n>[-<m>] — <reason>`, each "
++            f"of uncovered changed lines alone, at most {cfg.waive_max} lines in all, listed under `Waived:` in the "
++            "filing pull request's body, a line each beginning with its `<path>:<n>[-<m>]`."
++        )
++        lines.append(
++            "- `nothing-found`: `--reason` says where you looked; refused with `--waive`, and refused while an "
++            "uncovered changed line is in no open entry's finding or a goal below has no open `coverage goal` entry."
++        )
++    else:
++        lines.append("- `nothing-found`: `--reason` says where you looked.")
+     lines.append(
+         "- `other`: a reason is given, and the home puts one plain line on the board naming the audit and the run; "
+         "the last choice."
+@@ -93,6 +115,36 @@ def told(
+     return "\n".join(lines)
+ 
+ 
++def _coverage(cfg: coverage.Config, measured: Mapping[str, Any] | None) -> list[str]:
++    """What a run under `coverage:` is told of its measure (§4.9c *Coverage*, TD-3040)."""
++    if not measured:
++        return ["The home measures this audit's coverage before its session starts, and its figures were not given."]
++    figures = measured.get("figures") or {}
++
++    def pct(v: Any) -> str:
++        return "no lines" if v is None else f"{v}%"
++
++    below = measured.get("below") or []
++    out = [
++        f"The home measured this run's coverage at its base: changed lines {pct(figures.get('changed'))}, whole "
++        f"{pct(figures.get('whole'))}; {measured.get('uncovered_lines', 0)} uncovered changed lines; "
++        f"{measured.get('ignored', 0)} files left out by `ignore:`, {measured.get('unlisted', 0)} by `unlisted: "
++        f"ignore`, {measured.get('unresolved', 0)} report names unresolved. The result, every uncovered changed line "
++        f"by file, is `{measured.get('result')}`.",
++        "Every uncovered changed line is in a finding's `<path>:<n>` or `<path>:<n>-<m>` (a bare path covers only a "
++        "file its tool's report did not list), of an entry you file or one open at the default branch's head, or "
++        f"in a waiver: at most {cfg.waive_max} lines waived, each a line only the live system reaches.",
++    ]
++    if below:
++        said = ", ".join(f"{b['where']} {b['figure']} {b['got']}% (goal {b['goal']}%)" for b in below)
++        out.append(
++            f"Goals below: {said}. Each needs an entry with `**Cause:** coverage goal`, Priority Medium, a "
++            "`**Findings:**` line per goal below, its `<where>` the tool's name (`coverage` for the list's goal): one "
++            "you file, or one open at the default branch's head with that tool's line."
++        )
++    return out
++
++
+ def _range(audit: Mapping[str, Any], base: str, read_from: str | None) -> list[str]:
+     """The pull requests the run reads, as a command its session runs: the first-parent commits after `read_from` up
+     to its base that its `touching:` counts, each squash one pull request."""
+@@ -124,6 +176,7 @@ def launch(
+     base: str | None = None,
+     came: str | None = None,
+     read_from: str | None = None,
++    measured: Mapping[str, Any] | None = None,
+     place: str = "package",
+     flow_dir: Path | None = None,
+     files: teams.Files | None = None,
+@@ -142,7 +195,7 @@ def launch(
+     line = next((m for m in team.members if m.role == role.name), None)
+     person, unlisted = teams._person(org, team.repo, role, here, where)
+     under = repoconfig.UnderFlow(
+-        told(audit, team=team.name, base=base, came=came, read_from=read_from),
++        told(audit, team=team.name, base=base, came=came, read_from=read_from, measured=measured),
+         brief=brief_for(audit, place, flow_dir, read),
+     )
+     try:
+diff --git a/src/shiftlead/stage_end.py b/src/shiftlead/stage_end.py
+index f48b292c2dbc725b69f1c7d86c66ac472882005b..6824d71e3b7ff3db2930871fb8f23011b3a836ca 100644
+--- a/src/shiftlead/stage_end.py
++++ b/src/shiftlead/stage_end.py
+@@ -638,6 +638,7 @@ def call(
+     blocking: int | None = None,
+     leased: bool = False,
+     filing: int | None = None,
++    waive: str | None = None,
+ ) -> dict:
+     """The `stage_end` RPC's body, in a thread of the host agent: a refusal is `{refused: <the fact>}`. `seen` is a
+     node session's worktree as its node read it; `root` is then the home's checkout of that repo. `tid` is the entry the
+@@ -647,7 +648,8 @@ def call(
+     rows carry none. `findings` and `blocking` are a review's counts (§4.9c *A review counts its findings*), checked
+     here before any route, so an entry's, a job's and an audit's call refuse them alike. `leased`: the caller holds a
+     live lease on `tid`, as the host agent read its claims (`_lease_holder`'s reading), for *run it again* (§4.9c act
+-    5). `filing` is an audit's `--filing <n>` (§4.9c *Findings that share a cause share an entry*, TD-3038)."""
++    5). `filing` is an audit's `--filing <n>` (§4.9c *Findings that share a cause share an entry*, TD-3038), `waive`
++    the text of its `--waive <file>` (§4.9c *Coverage*, TD-3040)."""
+ 
+     store = StageStore(root)
+     try:
+@@ -668,6 +670,7 @@ def call(
+                 blocking,
+                 leased,
+                 filing,
++                waive,
+             )
+     except StateMoved as e:
+         return {"refused": f"{e}: run `ao stage end` again"}
+@@ -689,6 +692,150 @@ def _audit_cap(store: StageStore, team: str, key: str) -> int | None:
+         return None
+ 
+ 
++def _audit_coverage(store: StageStore, team: str, key: str) -> tuple[bool, int]:
++    """Whether `team`'s audit `key` has `coverage:` in the team's flow on the state branch, and its `waive-max`
++    (TD-3040)."""
++    from shiftlead import coverage as cov
++
++    text = store.flow(team)
++    try:
++        doc = repoconfig.parse_yaml(text) if text is not None else None
++    except yaml.YAMLError:
++        return False, 0
++    for a in (doc or {}).get("audits") or []:
++        if isinstance(a, Mapping) and flow3.key_of(a.get("name")) == key:
++            got = cov.config_of(a)
++            return (got is not None, got.waive_max if got is not None else 0)
++    return False, 0
++
++
++def _findings_of(text: str | None) -> tuple[list[str], list[str]]:
++    """An entry's findings' `<where>`s, and those of a `coverage goal` entry of Priority Medium."""
++    from shiftlead import stage_audit_filing as sf
++
++    if not text:
++        return [], []
++    wheres = []
++    for line in sf.section(text, "Findings") or []:
++        if m := sf.FINDING.fullmatch(line.strip()):
++            wheres.append(m.group("where"))
++    cause = " ".join((sf.section(text, "Cause") or [""])[0].split())
++    medium = re.search(r"^\*\*Priority:\*\*\s*Medium\b", text, re.MULTILINE) is not None
++    return wheres, (wheres if cause == "coverage goal" and medium else [])
++
++
++def _open_entries(root: str, ledger_dir: str) -> list[str]:
++    """The text of each entry open at the default branch's head, as the home's checkout last fetched it: its file
++    under the ledger's directory, not `archive/`. A git that cannot list or read them is a refusal to try again, never
++    an answer of no open entry. The batch is read as bytes and each object decoded on its own, since git gives its
++    size in bytes."""
++    branch = board.default_branch(Path(root))
++    ref = f"refs/remotes/origin/{branch}"
++    unread = Refused("the ledger at the default branch's head could not be read: try again")
++    try:
++        cp = subprocess.run(
++            ["git", "-C", root, "ls-tree", "--name-only", ref, f"{ledger_dir}/"],
++            capture_output=True,
++            text=True,
++            timeout=GIT_TIMEOUT,
++            check=False,
++        )
++        if cp.returncode != 0:
++            raise unread
++        names = [n for n in cp.stdout.splitlines() if re.fullmatch(r".*/TD-[1-9]\d*\.md", n)]
++        if not names:
++            return []
++        got = subprocess.run(
++            ["git", "-C", root, "cat-file", "--batch"],
++            input="".join(f"{ref}:{n}\n" for n in names).encode(),
++            capture_output=True,
++            timeout=GIT_TIMEOUT,
++            check=False,
++        )
++    except (OSError, subprocess.TimeoutExpired):
++        raise unread from None
++    if got.returncode != 0:
++        raise unread
++    out, at, data = [], 0, got.stdout
++    while at < len(data):
++        end = data.find(b"\n", at)
++        if end < 0:
++            raise unread
++        parts = data[at:end].split()
++        at = end + 1
++        if len(parts) != 3 or not parts[2].isdigit():  # `<name> missing`: not there, so not open
++            continue
++        size = int(parts[2])
++        if at + size > len(data):
++            raise unread
++        out.append(data[at : at + size].decode("utf-8", errors="replace"))
++        at += size + 1
++    return out
++
++
++def _read_findings(
++    facts: Facts,
++    root: str,
++    store: StageStore,
++    named: list[str] | tuple[str, ...] | Any,
++    filing: int | None,
++    head: str | None,
++) -> tuple[list[str], set[str], str | None]:
++    """What the coverage check reads (§4.9c *Coverage*, TD-3040): the findings' `<where>`s of the entries the run
++    names (at its filing pull request's head), of those open at the default branch's head, and of those a `filing`
++    job's pull request adds; the tools a `coverage goal` entry of Priority Medium names, of the entries the run names
++    and those open at the default branch's head alone (a `filing` job's entries count for uncovered lines, never a
++    goal); the filing pull request's body."""
++    from shiftlead import stage_audit_filing as sf
++
++    ledger_dir = Records.of(root).ledger
++    texts: list[str | None] = []
++    if head:
++        texts += [facts.text_at(f"{ledger_dir}/{tid}.md", head) for tid in named]
++    texts += _open_entries(root, ledger_dir)
++    goal_texts = len(texts)
++    for job in store.jobs().values():
++        if job.get("kind") != "filing" or job.get("closed_at"):
++            continue
++        try:
++            number = int(str(job.get("object") or ""))
++        except ValueError:
++            continue
++        pr = facts.pull_request(None, number)
++        if pr is None or pr.state != "OPEN":
++            continue
++        for tid in sf.added_entries(pr.files, ledger_dir, lambda f, b=pr.base: facts.text_at(f, b) is not None):
++            texts.append(facts.text_at(f"{ledger_dir}/{tid}.md", pr.head))
++    wheres: list[str] = []
++    goals: set[str] = set()
++    for i, t in enumerate(texts):
++        w, g = _findings_of(t)
++        wheres += w
++        if i < goal_texts:
++            goals.update(g)
++    body = None
++    if filing is not None and isinstance(facts, ForgeFacts):
++        body = str(json.loads(facts._gh("pr", "view", str(filing), "--json", "body")).get("body") or "")
++    return wheres, goals, body
++
++
++def _line_open(root: str) -> Callable[[str], bool | None]:
++    """Whether the home's board line is still open, read on the board against origin (None: not read)."""
++
++    def is_open(line: str) -> bool | None:
++        from shiftlead.stage_job_tick import lines_open
++
++        got = lines_open(workorders.read_boards(root))
++        return None if got is None else line in got
++
++    return is_open
++
++
++def _close_line(root: str) -> Callable[[str, str], Any]:
++    """Close the home's board line, as a Done of it (§4.4's write-back)."""
++    return lambda line, why: board.write_back(root, None, "", "done", key=f"{workorders.PREFIX}{line}", why=why)
++
++
+ def _check_filing(
+     facts: Facts, root: str, named: list[str] | tuple[str, ...], number: int, run: Mapping[str, Any], cap: int
+ ) -> tuple[str | None, str]:
+@@ -747,6 +894,7 @@ def _call(
+     blocking: int | None,
+     leased: bool = False,
+     filing: int | None = None,
++    waive: str | None = None,
+ ) -> dict:
+     from shiftlead import stage_audit_end, stage_job_end, stage_job_tick  # each imports this module
+ 
+@@ -767,7 +915,16 @@ def _call(
+             check_filing=lambda named, n, run, cap: _check_filing(
+                 ForgeFacts(directory) if seen is None else NodeFacts(root, seen), root, named, n, run, cap
+             ),
++            waive=waive,
++            coverage_of=lambda owner, key: _audit_coverage(store, owner, key),
++            read_findings=lambda named, n, head: _read_findings(
++                ForgeFacts(directory) if seen is None else NodeFacts(root, seen), root, store, named, n, head
++            ),
++            line_open=_line_open(root),
++            close_line=_close_line(root),
+         )
++    if waive is not None:
++        return {"refused": "`--waive` is an audit's, under `coverage:`"}
+     if filing is not None:
+         return {"refused": "`--filing` is an audit's, ended with `findings-filed`"}
+     text = store.flow(team) if team else None
+diff --git a/src/shiftlead/stage_tick.py b/src/shiftlead/stage_tick.py
+index 914f93a618a579acba8d5c3f457495fb8564c89c..247ee372e9d5d39042f8284291c4a6636542ed4a 100644
+--- a/src/shiftlead/stage_tick.py
++++ b/src/shiftlead/stage_tick.py
+@@ -35,7 +35,9 @@ from sessionorc import builtinstore, gitinfo, ledger, paths, reports, teamstore,
+ from sessionorc import settings as settings_mod
+ from sessionorc.models import Session
+ from shiftlead import (
++    coverage,
+     flow3,
++    stage_audit_measure,
+     stage_audit_pass,
+     stage_audit_start,
+     stage_end,
+@@ -689,7 +691,13 @@ def _audits(
+     docs, copies = _docs(store, {t: flows[t] for t in started if t in flows})
+ 
+     def start(
+-        team: str, key: str, base: str | None, came: str | None, freed: bool = False, read_from: str | None = None
++        team: str,
++        key: str,
++        base: str | None,
++        came: str | None,
++        freed: bool = False,
++        read_from: str | None = None,
++        measured: Mapping[str, Any] | None = None,
+     ) -> str | None:
+         got_org = org()
+         teamdef = got_org.teams.get(team) if got_org is not None else None
+@@ -709,6 +717,7 @@ def _audits(
+             base=base,
+             came=came,
+             read_from=read_from,
++            measured=measured,
+             place=place,
+             flow_dir=flow_dir,
+         )
+@@ -737,6 +746,8 @@ def _audits(
+         gate=gate_land[0] if gate_land else None,
+         land=gate_land[1] if gate_land else None,
+         reread=stage_merge.head_of(root),
++        measure=lambda team, key, audit, record: _measure(store, root, team, key, audit, record),
++        other=lambda team, key, run, reason: _measure_other(store, root, team, key, run, reason),
+     )
+     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
+     f = stage_audit_pass.AuditFacts(
+@@ -748,6 +759,7 @@ def _audits(
+         docs=docs,
+         may_start=True,
+         limits={t: stage_size.limits(teams.get(t)) for t in started},
++        agent_start=stage_audit_measure.AGENT_START,
+     )
+     steps = stage_audit_pass.audit_pass(store, f, reach, rooms)
+     if visited is not None:  # a team with no room read had its audits' starts untested: its scope is not read in full
+@@ -755,6 +767,40 @@ def _audits(
+     return steps
+ 
+ 
++def _measure_other(store: StageStore, root: Path, team: str, key: str, run: Mapping[str, Any], reason: str) -> Any:
++    """A run under measure ended `other` before any session, with the home's board line (TD-3040)."""
++    from shiftlead import stage_audit_end
++
++    return stage_audit_end.end_other(
++        store,
++        team,
++        key,
++        run,
++        reason,
++        line=lambda text: stage_end._home_line(Path(root), text),
++        line_open=stage_end._line_open(str(root)),
++        close=stage_end._close_line(str(root)),
++    )
++
++
++def _measure(
++    store: StageStore, root: Path, team: str, key: str, audit: Mapping[str, Any], record: Mapping[str, Any]
++) -> Any:
++    """Begin a run's measure in a thread of its own (§4.9c *The home measures before the session starts*, TD-3040)."""
++    cfg = coverage.config_of(audit)
++    if cfg is None:
++        raise ValueError(f"the audit {key} has no `coverage:` the check accepts")
++    reach = stage_audit_measure.MeasureReach(
++        take_slot=stage_audit_measure.slot_taker(root),
++        files_at=stage_audit_measure.files_at(root),
++        diff=stage_audit_measure.diff(root),
++        checkout=stage_audit_measure.checkout(root),
++        run_tool=stage_audit_measure.run_tool,
++        other=lambda run, reason: _measure_other(store, root, team, key, run, reason),
++    )
++    return stage_audit_measure.spawn(store, team, key, cfg, record, reach)
++
++
+ def call(**kwargs: Any) -> RepoPass | None:
+     """The `shiftlead.home_calls` entry point's call, as every home call module has one: `run`."""
+     return run(**kwargs)
+diff --git a/src/shiftlead/team_show.py b/src/shiftlead/team_show.py
+index 524ca3f0c7fe0db2c352d1d4750a3b4b2e4d2b24..81ca0203f360998cb54f424f5975fb52c6efd3bd 100644
+--- a/src/shiftlead/team_show.py
++++ b/src/shiftlead/team_show.py
+@@ -481,6 +481,8 @@ def cannot_pick(
+         return f"cannot run here: {row['problems'][0]}"
+     node = str(entry.get("host") or here)
+     if node != here:
++        if measured := flow3.coverage_on_node(row.get("doc"), team, node):
++            return f"not followable: {measured}"
+         if row["place"] == "own":
+             return f"not followable: an org flow, and {team} runs on {node} — define it in the repo"
+         if row["place"] == "repo":
+diff --git a/tests/test_audit_coverage.py b/tests/test_audit_coverage.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..0e6b386a4d3ce40350c1fd282d1304c2d3a0028a
+--- /dev/null
++++ b/tests/test_audit_coverage.py
+@@ -0,0 +1,717 @@
++"""Coverage finds the changed lines no test runs (design §4.9c *Coverage*, TD-3040): the flow check, the measure and
++its `other`s, the figures from Cobertura and LCOV, and the end's check of uncovered lines, waivers and goals."""
++
++from __future__ import annotations
++
++import copy
++import json
++import threading
++from datetime import UTC, datetime, timedelta
++from pathlib import Path
++
++import pytest
++import yaml
++from test_suite_slots import slot_tree  # noqa: F401, F811  (a fixture)
++
++from shiftlead import coverage as cov
++from shiftlead import flow3, stage_audit, stage_audit_end, stage_audit_measure, stage_end
++from shiftlead.stage_audit import AuditReading, Clock
++from shiftlead.stage_audit_end import end_audit
++from shiftlead.stage_end import Refused
++
++pytestmark = pytest.mark.unit
++
++NOW = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
++ME = "ao-audit-core-tests"
++REF = "audit:core/tests"
++BASE = "b" * 40
++FROM = "a" * 40
++CFG = {"tools": [{"name": "pytest", "paths": ["src/**"], "run": "make cov", "format": "cobertura"}]}
++
++
++class Store:
++    def __init__(self, record=None):
++        self.record = record
++        self.writes: list[dict] = []
++
++    def locked(self):
++        return threading.RLock()
++
++    def audit(self, team, key):
++        return copy.deepcopy(self.record)
++
++    def put_audit(self, team, key, record):
++        self.record = copy.deepcopy(dict(record))
++        self.writes.append(self.record)
++
++
++# the flow check, and a team on a node
++
++
++def _flow(audit: dict) -> dict:
++    return {"name": "x", "audits": [{"name": "Tests", "model": "sonnet", "every": "1 days", "brief": "tests", **audit}]}
++
++
++def _problems(audit: dict) -> list[str]:
++    stage = {"name": "Build", "does": "build", "model": "opus", "takes": "any", "work-pushed": "merge"}
++    doc = {"format": 3, **_flow(audit), "stages": [stage]}
++    return [p for p in flow3.check_text(yaml.safe_dump(doc)).problems if "Tests" in p]
++
++
++def test_coverage_is_an_audit_key_and_is_refused_without_batch():
++    assert "coverage" in flow3.AUDIT_KEYS
++    assert any("stands only beside `batch:`" in p for p in _problems({"coverage": CFG}))
++    assert not _problems({"coverage": CFG, "batch": {"by": "cause", "max": 5}})
++
++
++@pytest.mark.parametrize(
++    "raw, words",
++    [
++        ({"tools": []}, "list of tools"),
++        ({"tools": [{**CFG["tools"][0], "format": "xml"}]}, "cobertura or lcov"),
++        ({**CFG, "goal": {"changed": 120}}, "percent"),
++        ({**CFG, "unlisted": "drop"}, "ignore or ask"),
++        ({**CFG, "waive-max": -1}, "waive-max"),
++        ({**CFG, "spare": 1}, "no key"),
++        ({"tools": [{**CFG["tools"][0], "timeout": "soon"}]}, "timeout"),
++    ],
++)
++def test_a_coverage_written_otherwise_is_refused(raw, words):
++    assert words in (cov.problem(raw) or "")
++
++
++def test_a_node_teams_flow_with_coverage_reads_not_followable():
++    doc = _flow({"coverage": CFG, "batch": {"by": "cause", "max": 5}})
++    got, known = flow3.node_reasons(doc, "package", Path("."), "core", "box2", lambda p: "")
++    assert known and got == ["Tests measures coverage on the home's host, and core runs on box2"]
++    assert flow3.coverage_on_node(_flow({}), "core", "box2") is None
++
++
++# the reports, resolved
++
++
++COBERTURA = """<?xml version="1.0" ?>
++<coverage><sources><source>{tree}/src</source></sources><packages><package><classes>
++<class filename="shiftlead/flow3.py"><lines><line number="1" hits="1"/><line number="2" hits="0"/>
++<line number="3" hits="0"/><line number="4" hits="2"/></lines></class>
++<class filename="shiftlead/other.py"><lines><line number="1" hits="1"/></lines></class>
++<class filename="../../elsewhere/x.py"><lines><line number="1" hits="1"/></lines></class>
++</classes></package></packages></coverage>"""
++
++LCOV = """SF:{tree}/src/shiftlead/flow3.py
++DA:1,1
++DA:2,0
++DA:3,0
++DA:4,2
++end_of_record
++SF:src/shiftlead/other.py
++DA:1,1
++end_of_record
++SF:/elsewhere/x.py
++DA:1,1
++end_of_record
++"""
++
++FILES = ["src/shiftlead/flow3.py", "src/shiftlead/other.py", "README.md"]
++DIFF = """diff --git a/src/shiftlead/flow3.py b/src/shiftlead/flow3.py
++--- a/src/shiftlead/flow3.py
+++++ b/src/shiftlead/flow3.py
++@@ -1,0 +2,3 @@
++"""
++
++
++def _figures(fmt: str, tree: str) -> dict:
++    cfg = cov.config_of({"coverage": {"tools": [{**CFG["tools"][0], "format": fmt}], "unlisted": "ignore"}})
++    assert cfg is not None
++    changed = cov.changed_lines(DIFF)
++    assigned = cov.assign(cfg, FILES, changed)
++    text = (COBERTURA if fmt == "cobertura" else LCOV).format(tree=tree)
++    roots, names = cov.cobertura(text) if fmt == "cobertura" else (None, cov.lcov(text))
++    resolved, stray = cov.resolve(names, tree, assigned.by_tool["pytest"], roots)
++    return {**cov.measured(cfg, assigned, {"pytest": resolved}, changed), "stray": stray}
++
++
++def test_cobertura_with_cov_src_names_and_lcov_with_absolute_sfs_give_the_same_figures(tmp_path):
++    a, b = _figures("cobertura", str(tmp_path)), _figures("lcov", str(tmp_path))
++    for k in ("figures", "uncovered", "below"):
++        assert a[k] == b[k]
++    assert a["uncovered"] == {"src/shiftlead/flow3.py": [2, 3]}
++    assert a["figures"] == {"changed": round(100 / 3, 2), "whole": 60.0}
++
++
++def test_a_name_outside_the_tree_is_counted_unresolved(tmp_path):
++    assert _figures("cobertura", str(tmp_path))["stray"] == ["../../elsewhere/x.py"]
++    assert _figures("lcov", str(tmp_path))["stray"] == ["/elsewhere/x.py"]
++
++
++def test_ignore_drops_a_file_from_both_figures():
++    cfg = cov.config_of({"coverage": {**CFG, "ignore": ["src/shiftlead/other.py"]}})
++    assert cfg is not None
++    changed = {"src/shiftlead/flow3.py": {2}, "src/shiftlead/other.py": {1}}
++    assigned = cov.assign(cfg, FILES[:2], changed)
++    assert assigned.ignored == 1 and assigned.by_tool["pytest"] == ("src/shiftlead/flow3.py",)
++    got = cov.measured(cfg, assigned, {"pytest": {"src/shiftlead/flow3.py": {1: 1, 2: 1}}}, changed)
++    assert got["figures"] == {"changed": 100.0, "whole": 100.0}
++
++
++def test_a_changed_file_its_report_does_not_list_is_uncovered_whole_and_a_bare_path_covers_it():
++    cfg = cov.config_of({"coverage": CFG})
++    assert cfg is not None
++    changed = {"src/shiftlead/new.py": {1, 2, 3}}
++    assigned = cov.assign(cfg, ["src/shiftlead/new.py", "src/shiftlead/flow3.py"], changed)
++    got = cov.measured(cfg, assigned, {"pytest": {"src/shiftlead/flow3.py": {1: 1}}}, changed)
++    assert got["uncovered"] == {"src/shiftlead/new.py": [1, 2, 3]}
++    assert got["unlisted_files"] == ["src/shiftlead/new.py"]
++    assert got["figures"] == {"changed": 0.0, "whole": 25.0}
++    assert cov.end_problem(got, ["src/shiftlead/new.py"], [], 0, []) is None
++
++
++def test_a_goal_over_no_lines_is_met():
++    cfg = cov.config_of({"coverage": {**CFG, "goal": {"changed": 90, "whole": 10}}})
++    assert cfg is not None
++    assigned = cov.assign(cfg, ["src/shiftlead/flow3.py"], {})
++    got = cov.measured(cfg, assigned, {"pytest": {"src/shiftlead/flow3.py": {1: 1}}}, {})
++    assert got["figures"]["changed"] is None and got["below"] == []
++
++
++def test_an_uncovered_line_in_no_finding_or_only_under_a_listed_files_bare_path_refuses():
++    result = {"uncovered": {"src/a.py": [4, 5]}, "unlisted_files": [], "below": []}
++    assert "src/a.py:4" in (cov.end_problem(result, [], [], 0, []) or "")
++    assert "src/a.py:4" in (cov.end_problem(result, ["src/a.py"], [], 0, []) or "")
++    assert "src/a.py:5" in (cov.end_problem(result, ["src/a.py:4"], [], 0, []) or "")
++    assert cov.end_problem(result, ["src/a.py:3-5"], [], 0, []) is None
++
++
++def test_a_line_moved_since_an_open_entry_was_written_is_uncovered():
++    result = {"uncovered": {"src/a.py": [14]}, "unlisted_files": [], "below": []}
++    assert "src/a.py:14" in (cov.end_problem(result, ["src/a.py:10-12"], [], 0, []) or "")
++
++
++def test_waivers_cover_uncovered_lines_alone_with_a_reason_and_under_the_cap():
++    result = {"uncovered": {"src/a.py": [4, 5, 6]}, "unlisted_files": [], "below": []}
++    waived, bad = cov.waivers("src/a.py:4-5 — only the live forge reaches it\n")
++    assert bad is None and waived == [("src/a.py", 4, 5, "only the live forge reaches it")]
++    assert "past `waive-max`" in (cov.end_problem(result, ["src/a.py:6"], waived, 1, []) or "")
++    assert cov.end_problem(result, ["src/a.py:6"], waived, 2, []) is None
++    stray, _ = cov.waivers("src/a.py:7 — nope")
++    assert "no uncovered changed line" in (cov.end_problem(result, ["src/a.py:4-6"], stray, 5, []) or "")
++    assert cov.waivers("src/a.py — no line")[1]
++
++
++def test_a_goal_below_needs_its_coverage_goal_line():
++    result = {"uncovered": {}, "below": [{"where": "coverage", "figure": "changed", "got": 50.0, "goal": 80.0}]}
++    assert "below its goal" in (cov.end_problem(result, [], [], 0, []) or "")
++    assert cov.end_problem(result, [], [], 0, ["coverage"]) is None
++
++
++# the measure
++
++
++class Slot:
++    released = 0
++
++    def env(self):
++        return {"CADENCE_SUITE_SLOT": "0:1:2"}
++
++    def release(self):
++        Slot.released += 1
++
++
++def _queued(**over) -> dict:
++    return {**stage_audit.queued(BASE, NOW, "agent-1", read_from=FROM), **over}
++
++
++def _reach(tmp_path, *, report=None, fails=None, files=FILES, diff=DIFF, ended=None, envs=None):
++    ended = [] if ended is None else ended
++    envs = [] if envs is None else envs
++
++    def run_tool(tool, tree, out, env):
++        envs.append(dict(env))
++        if fails:
++            raise cov.Unanswered(fails)
++        if report is not None:
++            out.write_text(report.format(tree=tree), encoding="utf-8")
++
++    return stage_audit_measure.MeasureReach(
++        take_slot=lambda what: Slot(),
++        files_at=lambda base: list(files),
++        diff=lambda a, b: diff,
++        checkout=lambda tree, base: tree.mkdir(parents=True, exist_ok=True),
++        run_tool=run_tool,
++        other=lambda run, reason: ended.append(reason),
++    )
++
++
++def _cfg(**over):
++    got = cov.config_of({"coverage": {**CFG, "unlisted": "ignore", **over}})
++    assert got is not None
++    return got
++
++
++def test_the_measure_runs_its_tools_in_a_slot_and_writes_its_figures_and_result(tmp_path):
++    store = Store(_queued())
++    Slot.released = 0
++    got = stage_audit_measure.measure(
++        store, "core", "tests", _cfg(), store.record, _reach(tmp_path, report=COBERTURA), home=tmp_path, now=lambda: NOW
++    )
++    assert got is not None and got["measure"] == "done" and Slot.released == 1
++    assert [w["measure"] for w in store.writes] == ["running", "done"] and store.writes[0]["slot_at"]
++    assert got["coverage"]["uncovered_lines"] == 2 and got["coverage"]["unresolved"] == 1
++    result = json.loads(Path(got["coverage"]["result"]).read_text())
++    assert result["uncovered"] == {"src/shiftlead/flow3.py": [2, 3]}
++    assert Path(got["coverage"]["result"]).parent == tmp_path / "audits" / "core" / "tests"
++
++
++@pytest.mark.parametrize(
++    "kw, words",
++    [
++        ({"fails": "pytest's command failed (exit 2: boom)"}, "command failed"),
++        ({"fails": "pytest outlasted its timeout of 30 minutes"}, "outlasted"),
++        ({"report": "<coverage"}, "does not parse"),
++        ({"report": "<coverage/>"}, "lists no lines"),
++        ({"report": '<coverage><class filename="/x/y.py"><line number="1" hits="1"/></class></coverage>'}, "resolves"),
++        ({}, "wrote no report"),
++    ],
++)
++def test_each_tool_that_cannot_answer_ends_the_run_other_before_any_session(tmp_path, kw, words):
++    store, ended = Store(_queued()), []
++    got = stage_audit_measure.measure(
++        store, "core", "tests", _cfg(), store.record, _reach(tmp_path, ended=ended, **kw), home=tmp_path
++    )
++    assert got is None and len(ended) == 1 and words in ended[0]
++
++
++def test_a_file_two_tools_match_and_a_changed_file_no_tool_takes_under_ask_end_other(tmp_path):
++    two = cov.config_of(
++        {"coverage": {"tools": [*CFG["tools"], {**CFG["tools"][0], "name": "again"}], "unlisted": "ignore"}}
++    )
++    store, ended = Store(_queued()), []
++    stage_audit_measure.measure(store, "core", "tests", two, store.record, _reach(tmp_path, ended=ended), home=tmp_path)
++    assert "two tools" in ended[0]
++    ask = cov.config_of({"coverage": CFG})
++    store, ended = Store(_queued()), []
++    readme = "diff --git a/README.md b/README.md\n+++ b/README.md\n@@ -1,0 +1,1 @@\n"
++    stage_audit_measure.measure(
++        store, "core", "tests", ask, store.record, _reach(tmp_path, ended=ended, diff=readme), home=tmp_path
++    )
++    assert "README.md matches no tool" in ended[0]
++
++
++def test_a_measure_begun_again_meanwhile_is_not_written(tmp_path):
++    store = Store(_queued(measure_by="agent-2"))
++    got = stage_audit_measure.measure(
++        store, "core", "tests", _cfg(), _queued(), _reach(tmp_path, report=COBERTURA), home=tmp_path
++    )
++    assert got is None and store.writes == []
++
++
++# the acts on a measured run
++
++
++def _reading(**over) -> AuditReading:
++    return AuditReading(may_start=True, measures=True, agent_start="agent-1", measure_bound=1800.0, **over)
++
++
++def test_a_start_under_coverage_measures_first_and_a_measured_run_starts_its_session():
++    day = Clock(1, "days")
++    assert stage_audit.choose(None, day, _reading(), NOW).name == "measure"
++    done = {**_queued(), "measure": "done", "coverage": {"figures": {}}}
++    assert stage_audit.choose(done, day, _reading(), NOW).name == "start-session"
++    assert stage_audit.choose(_queued(), day, _reading(), NOW) is None
++    rec = stage_audit.queued(BASE, NOW, "agent-1")
++    assert rec["holder"] is None and rec["measure"] == "queued" and rec["measure_by"] == "agent-1"
++
++
++def test_a_queued_measure_past_an_hour_and_one_from_an_earlier_agent_start_are_begun_again():
++    day = Clock(1, "days")
++    late = NOW + timedelta(minutes=61)
++    assert stage_audit.choose(_queued(), day, _reading(), late).name == "measure-again"
++    for state in ("queued", "running"):
++        old = _queued(measure=state, measure_by="agent-0", slot_at="2026-12-09T12:00:00Z")
++        assert stage_audit.choose(old, day, _reading(), NOW).case == "restart"
++
++
++def test_a_running_measure_is_stale_past_its_timeouts_and_ten_minutes():
++    day = Clock(1, "days")
++    running = _queued(measure="running", slot_at="2026-12-09T12:00:00Z")
++    assert stage_audit.choose(running, day, _reading(), NOW + timedelta(minutes=39)) is None
++    assert stage_audit.choose(running, day, _reading(), NOW + timedelta(minutes=40)).name == "measure-stale"
++
++
++def test_a_measure_begun_again_writes_main_head_and_tells_nobody():
++    from shiftlead import stage_audit_pass as sap
++
++    store, began, lines = Store(_queued(measure_by="agent-0")), [], []
++    reach = sap.AuditReach(
++        start=lambda *a, **k: None,
++        claim=lambda h, r: None,
++        end=lambda h: None,
++        head=lambda: "c" * 40,
++        merged_since=lambda *a: 0,
++        measure=lambda team, key, audit, record: began.append(record),
++        other=lambda *a: lines.append(a),
++    )
++    f = sap.AuditFacts(now=NOW, started=("core",), may_start=True, agent_start="agent-1")
++    audit = {"name": "tests", "every": "1 days", "coverage": CFG}
++    step = sap.step(store, "core", audit, f, reach)
++    assert step.act is not None and step.act.name == "measure-again" and step.made and step.made.made
++    assert store.record["base"] == "c" * 40 and store.record["measure_by"] == "agent-1"
++    assert store.record["read_from"] == FROM and len(began) == 1 and lines == []
++
++
++# the end
++
++
++def _measured_run(tmp_path, uncovered, below=(), unlisted=()):
++    result = tmp_path / "coverage.json"
++    result.write_text(json.dumps({"uncovered": uncovered, "unlisted_files": list(unlisted), "below": list(below)}))
++    return {
++        "started_at": "2026-12-09T10:00:00Z",
++        "holder": ME,
++        "base": BASE,
++        "read_from": FROM,
++        "offers": 1,
++        "ended": None,
++        "measure": "done",
++        "coverage": {"result": str(result)},
++    }
++
++
++def _end(store, outcome, reason="looked", *, wheres=(), goals=(), body="", waive=None, waive_max=0, filed=()):
++    return end_audit(
++        store,
++        REF,
++        ME,
++        outcome,
++        reason,
++        team="core",
++        given=lambda: [{"id": t, "by": ME, "at": "2026-12-09T10:30:00Z"} for t in filed],
++        line=lambda text: "1a2b3c4d",
++        now=lambda: NOW,
++        waive=waive,
++        coverage_of=lambda team, key: (True, waive_max),
++        read_findings=lambda named, n, head: (list(wheres), set(goals), body),
++        cap=lambda team, key: 5,
++        filing=7 if filed else None,
++        check_filing=lambda named, n, run, cap: (None, "f" * 40),
++    )
++
++
++def test_nothing_found_is_accepted_while_an_open_entrys_range_holds_every_uncovered_line(tmp_path):
++    store = Store(_measured_run(tmp_path, {"src/a.py": [4, 5]}))
++    got = _end(store, "nothing-found", wheres=["src/a.py:3-6"])
++    assert got["went"] == "done" and store.record["ended"]["outcome"] == "nothing-found"
++
++
++def test_an_uncovered_line_in_no_finding_refuses_the_end(tmp_path):
++    store = Store(_measured_run(tmp_path, {"src/a.py": [4, 5]}))
++    with pytest.raises(Refused, match="src/a.py:5"):
++        _end(store, "nothing-found", wheres=["src/a.py:4"])
++    assert store.writes == []
++
++
++def test_an_open_coverage_goal_entry_satisfies_a_goal_below(tmp_path):
++    below = [{"where": "pytest", "figure": "whole", "got": 40.0, "goal": 60.0}]
++    store = Store(_measured_run(tmp_path, {}, below))
++    with pytest.raises(Refused, match="below its goal"):
++        _end(store, "nothing-found")
++    assert _end(store, "nothing-found", goals=["pytest"])["went"] == "done"
++
++
++@pytest.mark.parametrize("outcome", ["nothing-found", "other"])
++def test_waive_with_any_end_but_findings_filed_is_refused(tmp_path, outcome):
++    store = Store(_measured_run(tmp_path, {"src/a.py": [4]}))
++    with pytest.raises(Refused, match="`--waive` goes with `findings-filed` alone"):
++        _end(store, outcome, waive="src/a.py:4 — live only", waive_max=1)
++    assert store.writes == []
++
++
++def test_waivers_over_the_cap_refuse_and_under_it_are_kept_on_the_record(tmp_path):
++    store = Store(_measured_run(tmp_path, {"src/a.py": [4, 5]}))
++    body = "Waived:\n- src/a.py:4-5 — live only\n"
++    with pytest.raises(Refused, match="past `waive-max`"):
++        _end(store, "findings-filed", "TD-9", waive="src/a.py:4-5 — live only", waive_max=1, body=body, filed=["TD-9"])
++    with pytest.raises(Refused, match="`Waived:`"):
++        _end(store, "findings-filed", "TD-9", waive="src/a.py:4-5 — live only", waive_max=2, filed=["TD-9"])
++    _end(store, "findings-filed", "TD-9", waive="src/a.py:4-5 — live only", waive_max=2, body=body, filed=["TD-9"])
++    assert store.record["waived"] == ["src/a.py:4-5 — live only"]
++
++
++def test_a_second_other_of_the_same_reason_writes_no_second_line_and_another_reason_replaces_it():
++    lines, closed = [], []
++    run = {"started_at": "2026-12-09T10:00:00Z", "base": BASE}
++
++    def line(text):
++        lines.append(text)
++        return f"line{len(lines)}"
++
++    first = stage_audit_end.other_line("core", "tests", run, "pytest failed", line, lambda i: True, None)
++    assert first == {"person_reason": "pytest failed", "repeats": 0, "person_line": "line1"}
++    again = stage_audit_end.other_line("core", "tests", {**run, **first}, "pytest failed", line, lambda i: True, None)
++    assert again == {"repeats": 1} and len(lines) == 1
++    other = stage_audit_end.other_line(
++        "core", "tests", {**run, **first, **again}, "lcov failed", line, lambda i: True, lambda i, w: closed.append(i)
++    )
++    assert other == {"person_reason": "lcov failed", "repeats": 0, "person_line": "line2"} and closed == ["line1"]
++    gone = stage_audit_end.other_line("core", "tests", {**run, **first}, "pytest failed", line, lambda i: False, None)
++    assert gone["person_line"] == "line3"
++
++
++def test_the_line_fields_ride_the_next_start_and_an_end_other_keeps_them(tmp_path):
++    prior = {"started_at": "x", "person_line": "line1", "person_reason": "r", "repeats": 2, "ended": {}}
++    assert stage_audit.started("h", BASE, NOW, prior=prior)["repeats"] == 2
++    store = Store({**stage_audit.queued(BASE, NOW, "agent-1", prior=prior), "measure": "running"})
++    got = stage_audit_end.end_other(
++        store, "core", "tests", store.record, "r", line=lambda t: "new", line_open=lambda i: True, now=lambda: NOW
++    )
++    assert got is not None and got["repeats"] == 3 and got["person_line"] == "line1"
++    assert got["ended"]["outcome"] == "other" and not stage_audit.measuring(got)
++
++
++def test_read_findings_reads_open_entries_and_a_filing_jobs_pull_request(monkeypatch, tmp_path):
++    entry = (
++        "## TD-5: x\n\n**Priority:** Medium\n\n**Cause:** coverage goal\n\n"
++        "**Findings:** - pytest — whole 40% below 60% (Cause: coverage goal)\n"
++    )
++    filed = "## TD-6: y\n\n**Cause:** #12\n\n**Findings:** - src/a.py:4-5 — no test (Cause: #12)\n"
++    monkeypatch.setattr(stage_end, "_open_entries", lambda root, d: [entry])
++    (tmp_path / "docs" / "ledger").mkdir(parents=True)
++    (tmp_path / "docs" / "ledger" / "README.md").write_text("# Ledger\n")
++
++    class PR:
++        number, head, base, state, files = 9, "h" * 40, "main", "OPEN", ("docs/ledger/TD-6.md",)
++
++    class Facts:
++        def pull_request(self, branch, number):
++            return PR()
++
++        def text_at(self, path, ref):
++            return filed if ref == PR.head and path.endswith("TD-6.md") else None
++
++    class Jobs:
++        def jobs(self):
++            return {"pr-9": {"kind": "filing", "object": "9", "closed_at": None}}
++
++    wheres, goals, body = stage_end._read_findings(Facts(), str(tmp_path), Jobs(), [], None, None)
++    assert "src/a.py:4-5" in wheres and goals == {"pytest"} and body is None
++
++
++def _git(*args, cwd):
++    import subprocess
++
++    subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True)
++
++
++def test_open_entries_reads_every_entry_at_the_head_of_a_real_repo(tmp_path):
++    """Git gives each object's size in bytes: an entry holding an em dash must not swallow the next one."""
++    ledger_dir = tmp_path / "docs" / "ledger"
++    (ledger_dir / "archive").mkdir(parents=True)
++    first = "## TD-5: x\n\n**Findings:** - src/a.py:4-5 — no test (Cause: #12)\n"
++    second = "## TD-6: y\n\n**Cause:** coverage goal\n"
++    (ledger_dir / "TD-5.md").write_text(first, encoding="utf-8")
++    (ledger_dir / "TD-6.md").write_text(second, encoding="utf-8")
++    (ledger_dir / "README.md").write_text("# Ledger\n")
++    (ledger_dir / "archive" / "TD-4.md").write_text("## TD-4: closed\n")
++    _git("init", "-q", "-b", "main", cwd=tmp_path)
++    _git("add", "-A", cwd=tmp_path)
++    _git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x", cwd=tmp_path)
++    _git("update-ref", "refs/remotes/origin/main", "HEAD", cwd=tmp_path)
++    assert stage_end._open_entries(str(tmp_path), "docs/ledger") == [first, second]
++
++
++def test_open_entries_refuses_where_git_cannot_list_the_ledger(tmp_path):
++    _git("init", "-q", "-b", "main", cwd=tmp_path)  # no origin/main: ls-tree fails
++    with pytest.raises(Refused, match="try again"):
++        stage_end._open_entries(str(tmp_path), "docs/ledger")
++
++
++def test_an_added_line_that_prints_as_a_header_keeps_its_files_later_hunks():
++    """Under -U0 an added line whose text begins `++ ` prints `+++ …`: it is a header only before the first hunk."""
++    diff = (
++        "diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n"
++        "@@ -1,0 +2 @@\n+++ x\n@@ -5,0 +7,2 @@\n+y\n+z\n"
++        "diff --git a/src/b.py b/src/b.py\nnew file mode 100644\n--- /dev/null\n+++ b/src/b.py\n@@ -0,0 +1 @@\n+w\n"
++    )
++    assert cov.changed_lines(diff) == {"src/a.py": {2, 7, 8}, "src/b.py": {1}}
++
++
++def test_the_measure_hands_each_tool_the_held_slots_env(tmp_path):
++    """A suite the tool starts is nested in the measure's slot, never waiting for a second one (§6 *Suites at once*)."""
++    store, envs = Store(_queued()), []
++    stage_audit_measure.measure(
++        store, "core", "tests", _cfg(), store.record, _reach(tmp_path, report=COBERTURA, envs=envs), home=tmp_path
++    )
++    assert envs == [{"CADENCE_SUITE_SLOT": "0:1:2"}]
++
++
++# the measure against the world: a real repo, a real tool, a real slot
++
++
++def _repo(tmp_path):
++    repo = tmp_path / "repo"
++    (repo / "src" / "shiftlead").mkdir(parents=True)
++    (repo / ".gitignore").write_text(".venv/\n")
++    (repo / "src" / "shiftlead" / "flow3.py").write_text("a = 1\n")
++    _git("init", "-q", "-b", "main", cwd=repo)
++    _git("add", "-A", cwd=repo)
++    _git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "one", cwd=repo)
++    first = _rev(repo)
++    (repo / "src" / "shiftlead" / "flow3.py").write_text("a = 1\nb = 2\nc = 3\nd = 4\n")
++    _git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "two", cwd=repo)
++    return repo, first, _rev(repo)
++
++
++def _rev(repo):
++    import subprocess
++
++    return subprocess.run(
++        ["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
++    ).stdout.strip()
++
++
++def _real_reach(repo, ended):
++    return stage_audit_measure.MeasureReach(
++        take_slot=stage_audit_measure.slot_taker(Path(__file__).parent.parent),
++        files_at=stage_audit_measure.files_at(repo),
++        diff=stage_audit_measure.diff(repo),
++        checkout=stage_audit_measure.checkout(repo),
++        run_tool=stage_audit_measure.run_tool,
++        other=lambda run, reason: ended.append(reason),
++    )
++
++
++def test_a_real_measure_takes_a_slot_its_tool_runs_nested_in_and_frees_it(tmp_path, slot_tree):  # noqa: F811
++    import sys
++
++    repo, first, second = _repo(tmp_path)
++    seen = tmp_path / "nested.txt"
++    script = (
++        f"import sys; sys.path.insert(0, {str(Path(slot_tree['mod'].__file__).parent)!r}); import suite_slot; "
++        f"open({str(seen)!r}, 'w').write(str(suite_slot.nested()))"
++    )
++    report = COBERTURA.replace("{tree}/src", "src")
++    (tmp_path / "report.xml").write_text(report)
++    run = f'{sys.executable} -c "{script}" && cp {tmp_path / "report.xml"} "$SHIFTLEAD_COVERAGE_REPORT"'
++    cfg = cov.config_of({"coverage": {**CFG, "tools": [{**CFG["tools"][0], "run": run}], "unlisted": "ignore"}})
++    store, ended = Store(stage_audit.queued(second, NOW, "agent-1", read_from=first)), []
++    got = stage_audit_measure.measure(
++        store, "core", "tests", cfg, store.record, _real_reach(repo, ended), home=tmp_path
++    )
++    assert ended == [] and got is not None and got["measure"] == "done"
++    assert seen.read_text() == "True"  # the tool's suite saw itself inside the measure's slot
++    assert slot_tree["mod"].holders(slot_tree["dir"]) == []  # freed once the measure ended
++    result = json.loads(Path(got["coverage"]["result"]).read_text())
++    assert result["uncovered"] == {"src/shiftlead/flow3.py": [2, 3]}
++    tree = tmp_path / "audits" / "core" / "tests" / "tree"
++    assert (tree / "src" / "shiftlead" / "flow3.py").read_text() == "a = 1\nb = 2\nc = 3\nd = 4\n"
++
++
++def test_the_real_checkout_moves_its_tree_to_the_base_and_keeps_ignored_files(tmp_path):
++    repo, first, second = _repo(tmp_path)
++    tree = tmp_path / "tree"
++    check = stage_audit_measure.checkout(repo)
++    check(tree, second)
++    (tree / ".venv").mkdir()
++    (tree / ".venv" / "kept").write_text("x")
++    (tree / "stray.txt").write_text("x")
++    (tree / "src" / "shiftlead" / "flow3.py").write_text("changed\n")
++    check(tree, first)
++    assert (tree / "src" / "shiftlead" / "flow3.py").read_text() == "a = 1\n"
++    assert (tree / ".venv" / "kept").exists() and not (tree / "stray.txt").exists()
++    assert stage_audit_measure.files_at(repo)(first) == [".gitignore", "src/shiftlead/flow3.py"]
++    assert cov.changed_lines(stage_audit_measure.diff(repo)(first, second)) == {"src/shiftlead/flow3.py": {2, 3, 4}}
++    with pytest.raises(cov.Unanswered, match="could not be checked out"):
++        check(tmp_path / "other", "0" * 40)
++
++
++def test_the_real_run_tool_says_a_failed_commands_exit_and_last_line(tmp_path):
++    tool = cov.Tool("pytest", ("src/**",), "echo first >&2; echo boom >&2; exit 3", "cobertura")
++    with pytest.raises(cov.Unanswered, match=r"pytest's command failed \(exit 3: boom\)"):
++        stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
++
++
++def test_the_real_run_tool_kills_the_whole_group_past_its_timeout(tmp_path):
++    import os
++    import time
++
++    pid_file = tmp_path / "pid"
++    tool = cov.Tool("pytest", ("src/**",), f"sleep 60 & echo $! > {pid_file}; wait", "cobertura", timeout=1)
++    with pytest.raises(cov.Unanswered, match="outlasted its timeout"):
++        stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
++    child = int(pid_file.read_text())
++    for _ in range(50):  # the kill is sent; the child's reaping by init can lag a moment
++        try:
++            os.kill(child, 0)
++        except ProcessLookupError:
++            break
++        with open(f"/proc/{child}/stat") as f:
++            if f.read().split(") ")[1].startswith("Z"):
++                break
++        time.sleep(0.1)
++    else:
++        pytest.fail("the tool's child outlived its group's kill")
++
++
++def test_the_real_run_tool_gives_the_tool_its_report_and_the_slot(tmp_path):
++    out = tmp_path / "env"
++    tool = cov.Tool("pytest", ("src/**",), f'echo "$SHIFTLEAD_COVERAGE_REPORT $CADENCE_SUITE_SLOT" > {out}', "lcov")
++    stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {"CADENCE_SUITE_SLOT": "1:2:3"})
++    assert out.read_text().split() == [str(tmp_path / "r"), "1:2:3"]
++
++
++# the body's `Waived:` list, read where whole
++
++
++@pytest.mark.parametrize(
++    "body, listed",
++    [
++        ("Waived:\n- src/a.py:45 — live only\n", {"src/a.py:45"}),
++        (
++            "**Waived:**\n\n- `src/a.py:4-5` — live only\n* src/b.py:1 — x\n\nsrc/c.py:9 — after\n",
++            {"src/a.py:4-5", "src/b.py:1"},
++        ),
++        ("## Waived: src/a.py:4 — x\n## Next\n- src/b.py:1 — y\n", {"src/a.py:4"}),
++        ("Nothing waived; src/a.py:4 is named here\n", None),
++    ],
++)
++def test_the_waived_list_is_the_lines_under_its_label(body, listed):
++    assert cov.waived_listed(body) == listed
++
++
++def test_a_waiver_named_only_as_part_of_another_or_outside_the_list_is_refused(tmp_path):
++    store = Store(_measured_run(tmp_path, {"src/a.py": [4]}))
++    kw = {"waive": "src/a.py:4 — live only", "waive_max": 1, "filed": ["TD-9"]}
++    for body in ("Waived:\n- src/a.py:45 — live only\n", "src/a.py:4 is waived.\n\nWaived:\n- src/b.py:1 — x\n"):
++        with pytest.raises(Refused, match="does not list the waiver src/a.py:4"):
++            _end(store, "findings-filed", "TD-9", body=body, **kw)
++    _end(store, "findings-filed", "TD-9", body="Waived:\n- src/a.py:4 — live only\n", **kw)
++    assert store.record["waived"] == ["src/a.py:4 — live only"]
++
++
++def test_a_coverage_goal_entry_only_a_filing_jobs_pull_request_adds_satisfies_no_goal(monkeypatch, tmp_path):
++    goal = (
++        "## TD-6: y\n\n**Priority:** Medium\n\n**Cause:** coverage goal\n\n"
++        "**Findings:** - pytest — whole 40% below 60% (Cause: coverage goal)\n"
++    )
++    monkeypatch.setattr(stage_end, "_open_entries", lambda root, d: [])
++    (tmp_path / "docs" / "ledger").mkdir(parents=True)
++    (tmp_path / "docs" / "ledger" / "README.md").write_text("# Ledger\n")
++
++    class PR:
++        number, head, base, state, files = 9, "h" * 40, "main", "OPEN", ("docs/ledger/TD-6.md",)
++
++    class Facts:
++        def pull_request(self, branch, number):
++            return PR()
++
++        def text_at(self, path, ref):
++            return goal if ref == PR.head and path.endswith("TD-6.md") else None
++
++    class Jobs:
++        def jobs(self):
++            return {"pr-9": {"kind": "filing", "object": "9", "closed_at": None}}
++
++    wheres, goals, _ = stage_end._read_findings(Facts(), str(tmp_path), Jobs(), [], None, None)
++    assert wheres == ["pytest"] and goals == set()  # its line is read, but meets no goal
++    monkeypatch.setattr(stage_end, "_open_entries", lambda root, d: [goal])
++    assert stage_end._read_findings(Facts(), str(tmp_path), Jobs(), [], None, None)[1] == {"pytest"}
+diff --git a/tests/test_docs_list.py b/tests/test_docs_list.py
+index 32c2a3f46f05326050752838cb9b18f74569de8f..da1b7b3e1888deff2510744ccbb953724f46cc3a 100644
+--- a/tests/test_docs_list.py
++++ b/tests/test_docs_list.py
+@@ -26,6 +26,7 @@ _SCRATCH = "its own checkout path reaches only {}; every docs path it names is a
+ 
+ # A test file this check flags that reads no file the docs globs match, each with why.
+ EXCUSED = {
++    "tests/test_audit_coverage.py": _SCRATCH.format("the pinned agent-cadence tree, through docs/cadence.toml"),
+     "tests/test_board_edit.py": _SCRATCH.format("src/shiftlead/briefs/"),
+     "tests/test_cadence_pin.py": _SCRATCH.format("pyproject.toml, and a shim's own directory"),
+     "tests/test_design_prep.py": _SCRATCH.format("scripts/design_prep.py"),
+diff --git a/tests/test_stage_audit_start.py b/tests/test_stage_audit_start.py
+index 925405dbcb0d509d602ac96c8005f68ef00eab8c..876d975822983249c96bd322ffbf661a1689400e 100644
+--- a/tests/test_stage_audit_start.py
++++ b/tests/test_stage_audit_start.py
+@@ -92,3 +92,21 @@ def test_a_batched_audit_groups_by_cause_and_ends_with_its_filing_pull_request(w
+     del doc["audits"][0]["batch"]
+     plain = made(world, doc=doc, base="c" * 40).launch.prompt
+     assert "file each problem you find as an entry of its own (its id" in plain and "--filing" not in plain
++
++
++def test_told_under_coverage_names_the_figures_the_result_and_waive():
++    tool = {"name": "pytest", "paths": ["src/**"], "run": "make cov", "format": "cobertura"}
++    audit = {"name": "Tests", "every": "1 days", "batch": {"by": "cause", "max": 5}}
++    audit["coverage"] = {"tools": [tool], "waive-max": 3}
++    measured = {
++        "figures": {"changed": 50.0, "whole": 80.0},
++        "uncovered_lines": 4,
++        "result": "/home/x/.shiftlead/audits/core/tests/coverage.json",
++        "below": [{"where": "coverage", "figure": "changed", "got": 50.0, "goal": 70.0}],
++    }
++    text = stage_audit_start.told(audit, team="core", base="b" * 40, read_from="a" * 40, measured=measured)
++    assert "changed lines 50.0%" in text and "whole 80.0%" in text
++    assert "/home/x/.shiftlead/audits/core/tests/coverage.json" in text
++    assert "--waive <file>" in text and "at most 3 lines" in text and "refused with `--waive`" in text
++    assert "coverage goal" in text
++    assert "--waive" not in stage_audit_start.told({**audit, "coverage": None}, team="core", base="b" * 40)
+diff --git a/tests/test_stagerecord.py b/tests/test_stagerecord.py
+index 00edfbaf222e644048e314f52b75b2de04379232..e7d051172018657540823d01543ec2980b8881a4 100644
+--- a/tests/test_stagerecord.py
++++ b/tests/test_stagerecord.py
+@@ -426,6 +426,7 @@ def test_only_the_stage_end_call_and_a_flows_save_read_the_store_so_far():
+         "flow_save.py",
+         "job_prs.py",
+         "stage_audit_end.py",
++        "stage_audit_measure.py",
+         "stage_audit_pass.py",
+         "stage_end.py",
+         "stage_job.py",
+@@ -441,7 +442,8 @@ def test_only_the_stage_end_call_and_a_flows_save_read_the_store_so_far():
+         "team_show.py",
+     ]  # stage_job takes only the job key's pattern, stage_job_make, stage_job_end and stage_job_merge write a job's
+     # record, stage_job_pass and stage_job_tick read the seats' records, stage_audit_pass reads and writes an audit's
+-    # run record, stage_audit_end writes a run's end, and team_show and job_prs only read
++    # run record, stage_audit_measure writes a measure's states (TD-3040), stage_audit_end writes a run's end, and
++    # team_show and job_prs only read
+ 
+ 
+ def test_the_home_archives_an_entry_in_one_pull_request_and_a_second_call_writes_nothing(repo):

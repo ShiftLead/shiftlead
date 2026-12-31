@@ -193,7 +193,7 @@
         <button data-act="shell-here" data-id="{{ s.id }}" data-dir="{{ s.dir }}" title="a shell session in this session's directory, in a new tab (Shift: a window)">Open shell here</button>
         {# design §4.5a **Pop out** (TD-046): client-side, nothing is written to the record #}
         <button data-act="popout" data-id="{{ s.id }}" title="open its Focus in its own browser window, for alt-tab — a second press raises it">Pop out</button>
-        <button data-copy="tmux attach -t {{ s.id }}">Copy tmux command</button>
+        <button data-copy="{{ attach_command(s) }}">Copy tmux command</button>
         {%- endif %}
         {%- endif %}
       </div>

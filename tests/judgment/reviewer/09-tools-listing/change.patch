@@ -1,0 +1,1940 @@
+diff --git a/docs/design/4.2b-tools.md b/docs/design/4.2b-tools.md
+index ebe1c0bdcfd8d471105ae6f974dc0a171230ccd0..e008b519b7f7faae71a81da13b0b568ff0889d69 100644
+--- a/docs/design/4.2b-tools.md
++++ b/docs/design/4.2b-tools.md
+@@ -61,7 +61,15 @@ on the Settings page's Usage card (`ao gate` unchanged). From the switch they mo
+   never offers to install what it cannot run).
+ 
+ Wherever a label is set the page, `ao` output and commit lines show it, the name beside it where both are
+-drawn (`ao tools`: `claude-paul (shown as "work laptop")`). The page has no Add tool (every supported tool is
++drawn (`ao tools`: `claude-paul (shown as "work laptop")`). In `ao` output that is every account and login `ao gate`,
++`ao settings`, `ao schedule`, `ao tools`, `ao team show` and `ao builtins show` name, and every team and built-in set
++`ao team list`, `ao team show`, `ao schedule`, `ao settings`, `ao tools` and `ao builtins show` name, a row it cannot
++read or a name it refuses among them; the `gate`, `settings`, `set_settings`, `team_show`, `builtins_show` and `tools`
++replies carry the labels (an account's `label`, a team's `label`, a switched team's schedule's `login_label`,
++`team_labels`, a team's set's `builtins_label`, each `sets` row's `label` and `repos` row's `set_label`, and in `tools`
++an account's `label_shown` beside the `label` its ✎ edits). An account takes a login's label only while it is that
++login's own account: one the login has left is bare until it is labelled. A *cannot run* line (`night cannot run the
++tech lead: its login list is empty`) is the page's words and names its team or set by name alone, as the page does. The page has no Add tool (every supported tool is
+ drawn already, and Check again re-reads the PATH), no default login list (*Not here*), no update check (the
+ version is the one found), and no host switch. It draws no smoke passes: a pass is a tool, a model and a
+ role, and part of whether a login is *usable* for a seat (the frame), so its record, seeding and drawing
+@@ -220,7 +228,7 @@ verb acts on the host it is run on; and the `ao login` and `ao account` verbs ar
+ 
+ | control | verb |
+ |---|---|
+-| the page | `ao tools [--json]`: the read below |
++| the page | `ao tools [--json]`: the read below; its text draws each card's login tree as the page does, less the gauges and model families: each account, each login with the teams and built-in sets whose list names it, every one by its label where one is set |
+ | Check again | `ao tools check` |
+ | ✎ on a login, on an account | `ao login label <login> [<label>]`, `ao account label <key> [<label>]` (a label only, names fixed; none clears it) |
+ | name its account, settle a mismatch | `ao login account <login> <key or new name>` |
+@@ -395,7 +403,9 @@ links, spend) and none is resumed until its take-back (TD-2280, §4.9e *A record
+ another account's transcripts (§4.3). It
+ is among the home's tracked definitions (§4.9 *What is left at the home has a history*), beside
+ `profiles.yml` until the switch-over takes that out: the host agent commits it after
+-each of its own writes, with the message `logins: <change>`. A verb's write (the Tools page's, `ao login`'s) is
++each of its own writes, with the message `logins: <change>`, which names each login and account by its
++label where one is set, the key beside it (`claude-code:claude-paul (shown as "work laptop") forgotten`), but a
++label's own write, which names the label it sets. A verb's write (the Tools page's, `ao login`'s) is
+ committed one git at a time with the home's other commits, and where the change moved a reserve the home commits `settings.yml`
+ after it, in a commit of its own (`settings: <change>`, as a settings write is), so one revert of the `logins:`
+ commit leaves the reserve moved, as it does for a join the `tools` read writes; a verb's write is never committed
+@@ -404,7 +414,14 @@ time (TD-2690):
+ it can meet another commit on git's lock and be lost, and the change is then committed later as *edited by hand*. It holds no secret and no identity, and a note must not hold one: which login is which account is each
+ login's `account`, and an identity is compared only in the host agent's memory (`identity`, below). Its reader and writer are `sessionorc`'s (data, no tool
+ name in them). A settings commit's change line is composed by `agent_settings` with labels, `defs` reading
+-no file for meaning.
++no file for meaning. A key is told by its label by its place alone: an account's key directly under `usage_gate`
++(its label from `logins.yml`, a login's own account with none taking the login's), a team's directly under `teams`
++and a built-in set's directly under `builtins` (each from the document), the name beside it (`usage_gate.claude-code:paul
++(shown as "work laptop").week 30 → 20`). A value is told by its label by its place too: each login a team's or a
++built-in set's `logins` lists and a switched team's `schedule.login` (its label from `logins.yml`), and the set a repo's
++`builtins` names (from the document) (`teams.night (shown as "Night").logins [] → [claude-code:claude-paul (shown as
++"work laptop")]`). The account a login's join leaves is told by the label read before the join, which drops its entry.
++The same word anywhere else, a repo or a stage named as a team, stays bare.
+ 
+ A login named outside its host — a team's login list, `director:`'s `logins:` — is resolved on the host
+ that launches, by its key `<tool>:<name>`, so a list naming `claude-code:claude-paul` takes each host's own
+diff --git a/docs/history/TD-2465.md b/docs/history/TD-2465.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..5b3b728fa9b7980e32e72b4fa3e684e859cd68d3
+--- /dev/null
++++ b/docs/history/TD-2465.md
+@@ -0,0 +1,12 @@
++## §4.2b
++
++- 2026-12-03 (TD-2465): `ao tools`' text draws each card's login tree (accounts, their logins, *Not signed in*, *Signed in, account not named*), every account and login by its label where one is set; it had printed no login or account at all. A settings commit's change line tells each login's, account's and team's key by its label (`usage_gate.claude-code:paul (shown as "work laptop").week 30 → 20`), composed by `agent_settings` and passed to `defs`, which had written raw key paths. `ao team show` and `ao builtins show` print each login, and the team or set, the same way.
++- 2026-12-03 (TD-2465, after the review of #9): a settings commit line tells a key by its label by its place alone (an account directly under `usage_gate`, a team under `teams`, a built-in set under `builtins`), since a flat map had told a repo or a stage key named as a team by that team's label; built-in sets are told by theirs. `logins: <change>` lines name each login and account by its label. `ao gate`, `ao settings` and `ao schedule` name each account, team and schedule login by its label, the `gate`, `settings` and `set_settings` replies carrying them; `ao tools`' login lines name the teams and built-in sets whose list holds each login, by label, and its sentence says it leaves out the gauges and model families.
++- 2026-12-03 (TD-2465, after the review at 3f776e7c): an account takes a login's label only while it is that login's own account (`logins.label_of`), since one a login had left still showed its label in `ao gate` and the settings commit line. `ao team show`'s schedule line names its login by its label, the `team_show` reply carrying `login_label`. A join's pin-cleared clause and the reserve-move sentences of `ao login account` name each account by its label, as the rest of the `<change>` did.
++- 2026-12-03 (TD-2465, after the review at d296bac1): `ao builtins show`'s `sets:` and `repo` rows and `ao team show`'s `built-in set:` name each set by its label (the `builtins_show` reply's `repos` rows carrying `set_label`, the `team_show` reply `builtins_label`), since only the page's head had. `ao tools`' account line reads an account's label as `ao gate` does, from the `tools` reply's new `label_shown` (its own, else its login's while it is that login's own account), `label` staying the one ✎ edits. A *cannot run* line is the page's words and keeps the team or set by name, now said in §4.2b.
++- 2026-12-09 (TD-2465, after the read at 3cd4b927): a settings commit line tells a value by its label by its place too, each login a team's or a built-in set's `logins` lists and a switched team's `schedule.login` by its `logins.yml` label and the set a repo's `builtins` names by the set's, since a login, never a key in `settings.yml`, was named bare on every line. The commit line of a reserve moved by a join tells the account left by the label read before the join, as its sentences do, since `logins.yml` no longer held it when the line was composed.
++
++## §4.7
++
++- 2026-12-03 (TD-2465): `ao team list` prints each team by its label where `settings.yml` holds one, the name beside it, and its `--json` rows carry `label`; it had printed the name alone.
++- 2026-12-03 (TD-2465, after the review at 3f776e7c): a switched team `ao team list` cannot read, and a name two repos define, are printed by their label too.
+diff --git a/docs/ledger/TD-2465.md b/docs/ledger/TD-2465.md
+deleted file mode 100644
+index 22f4c44f95247d51fc2dff5e276aff15e846fbef..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-2465.md
++++ /dev/null
+@@ -1,30 +0,0 @@
+-## TD-2465: A team's or login's label is promised in command output and history lines, and is not shown there
+-
+-**Priority:** Low
+-**Type:** debt
+-**Added:** 2026-11-29
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** ee5fb10018464baf9a75b22c64278d1d
+-
+-**Why:** Found by the docs audit of 2026-11-29, read at `060656798`. Design §4.2b: *Wherever a label is set the page, `ao` output and commit lines show it* (`ao tools`: `claude-paul (shown as "work laptop")`), and *A settings commit's change line is composed by `agent_settings` with labels*. §4.9d and §4.7: ***`ao team list` prints each team by its label where it has one, the name beside it***. In the code `ao tools` (`_tools_prose`) prints no login or account at all; `cmd_team_list` prints the name alone (`ao team show` does print the label); and settings commits are composed by `defs.settings_message`, which writes raw key paths.
+-
+-**Answers:** Carry on — a session takes the move that was stopped, and its counts start again | Something else: <what> — a session takes your words back to the stage that asked
+-
+-**Lifts:** Carry on | Something else: <what>
+-
+-**Ask:** Review ended as changes wanted, what next?
+-
+-**Context:** Read at 3cd4b927. The three findings of the read at d296bac1 are addressed. cadence/precheck is green. In my clone 237 tests of the six touched files pass; the one failure (test_cli.py test_a_switched_team_no_file_defines_takes_its_running_settings) is the one earlier reads saw fail on origin/main in a clone too. 2 findings, 1 blocking. 1. BLOCKING: a settings commit line still names a login or built-in set bare wherever it is a value, not a key. Run at this head through agent_settings.settings_message, login claude-code:claude-paul labelled "work laptop", team and set night labelled: `builtins.night (shown as "Night seats").logins [] → [\x27claude-code:claude-paul\x27]; repos.ao.builtins none → night; teams.night (shown as "Night").logins [] → [\x27claude-code:claude-paul\x27]; ...`. teams.<t>.schedule.login is a value too. Adding a login to a list is the ordinary settings write that names a login, and logins are never keys in settings.yml, so no settings line ever tells a login by a login`s place (the history line says it tells each login`s key). §4.2b still says wherever a label is set commit lines show it, and Done when asks for each such place, held by tests; the entry is archived Resolved. Fix: tell those values by label by position (teams.<t>.logins, builtins.<s>.logins, teams.<t>.schedule.login, repos.<r>.builtins) with tests, or have §4.2b say values stay bare and file the rest. 2. Not blocking: the settings commit line of a reserve move after `ao login account` names the account left bare: agent_logins reads its label before the join (`told`) for the reply`s sentences, but _after_reserve_move composes settings_message from logins.yml after the join, where that account`s entry is gone, so `usage_gate.<left account>...` loses the label the same write`s other lines carry.
+-
+-**Location:** docs/design/4.2b-tools.md; docs/design/4.9d-teams.md; docs/design/4.7-cli.md; src/shiftlead/cli.py (_tools_prose, cmd_team_list); src/sessionorc/defs.py (settings_message)
+-
+-**Fix:** Print the label beside the name in `ao team list` and wherever `ao` prints a login or account by name, and compose the settings commit line with labels as §4.2b says, `ao tools` among them (its read already carries the logins and their labels, and `_tools_prose` prints none of them). Tests for each.
+-
+-**Done when:** Each place §4.2b, §4.7 and §4.9d name shows a set label, held by tests.
+-
+-**Log:**
+-- 2026-12-03: gate added: decision (paul)
+-- 2026-12-03: asked by the stage record: ab815ddf13f7
+-- 2026-12-10: gate lifted: decision (paul) — by paul; answer "Carry on"
+diff --git a/docs/ledger/archive/TD-2465.md b/docs/ledger/archive/TD-2465.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..91aacf0d3835fc26e9ed8928f1fab9425a113eab
+--- /dev/null
++++ b/docs/ledger/archive/TD-2465.md
+@@ -0,0 +1,33 @@
++## TD-2465: A team's or login's label is promised in command output and history lines, and is not shown there
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-11-29
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-10
++**Id take:** ee5fb10018464baf9a75b22c64278d1d
++
++**Why:** Found by the docs audit of 2026-11-29, read at `060656798`. Design §4.2b: *Wherever a label is set the page, `ao` output and commit lines show it* (`ao tools`: `claude-paul (shown as "work laptop")`), and *A settings commit's change line is composed by `agent_settings` with labels*. §4.9d and §4.7: ***`ao team list` prints each team by its label where it has one, the name beside it***. In the code `ao tools` (`_tools_prose`) prints no login or account at all; `cmd_team_list` prints the name alone (`ao team show` does print the label); and settings commits are composed by `defs.settings_message`, which writes raw key paths.
++
++**Answers:** Carry on — a session takes the move that was stopped, and its counts start again | Something else: <what> — a session takes your words back to the stage that asked
++
++**Lifts:** Carry on | Something else: <what>
++
++**Ask:** Review ended as changes wanted, what next?
++
++**Context:** Read at 3cd4b927. The three findings of the read at d296bac1 are addressed. cadence/precheck is green. In my clone 237 tests of the six touched files pass; the one failure (test_cli.py test_a_switched_team_no_file_defines_takes_its_running_settings) is the one earlier reads saw fail on origin/main in a clone too. 2 findings, 1 blocking. 1. BLOCKING: a settings commit line still names a login or built-in set bare wherever it is a value, not a key. Run at this head through agent_settings.settings_message, login claude-code:claude-paul labelled "work laptop", team and set night labelled: `builtins.night (shown as "Night seats").logins [] → [\x27claude-code:claude-paul\x27]; repos.ao.builtins none → night; teams.night (shown as "Night").logins [] → [\x27claude-code:claude-paul\x27]; ...`. teams.<t>.schedule.login is a value too. Adding a login to a list is the ordinary settings write that names a login, and logins are never keys in settings.yml, so no settings line ever tells a login by a login`s place (the history line says it tells each login`s key). §4.2b still says wherever a label is set commit lines show it, and Done when asks for each such place, held by tests; the entry is archived Resolved. Fix: tell those values by label by position (teams.<t>.logins, builtins.<s>.logins, teams.<t>.schedule.login, repos.<r>.builtins) with tests, or have §4.2b say values stay bare and file the rest. 2. Not blocking: the settings commit line of a reserve move after `ao login account` names the account left bare: agent_logins reads its label before the join (`told`) for the reply`s sentences, but _after_reserve_move composes settings_message from logins.yml after the join, where that account`s entry is gone, so `usage_gate.<left account>...` loses the label the same write`s other lines carry.
++
++**Location:** docs/design/4.2b-tools.md; docs/design/4.9d-teams.md; docs/design/4.7-cli.md; src/shiftlead/cli.py (_tools_prose, cmd_team_list); src/sessionorc/defs.py (settings_message)
++
++**Resolved:** 2026-12-10 (PR #9) — tests/test_labels_shown.py; docs/design/4.2b-tools.md
++
++**Done when:** Each place §4.2b, §4.7 and §4.9d name shows a set label, held by tests.
++
++**Log:**
++- 2026-12-03: gate added: decision (paul)
++- 2026-12-03: asked by the stage record: ab815ddf13f7
++- 2026-12-10: gate lifted: decision (paul) — by paul; answer "Carry on"
++- 2026-12-10: review of #9 answered: settings commit lines label by position (usage_gate, teams, builtins), so a same-named repo or stage key stays bare; built-in sets told by their label; logins: change lines, ao gate, ao settings and ao schedule name accounts, logins and teams by label; ao tools login lines name the lists holding each login
++- 2026-12-10: read at 3cd4b927 answered: a login named as a value (teams/builtins logins, schedule.login) and a set a repo builtins names are told by label by position; a reserve move after a join tells the account left by the label read before the join
++- 2026-12-10: archived: Resolved — ao tools draws the login tree by label; ao team list, team show and builtins show print name (shown as "label"); settings commit lines tell labelled keys and values (logins, sets) by their label
+diff --git a/src/sessionorc/agent.py b/src/sessionorc/agent.py
+index 6741040ff9e49ca969373bd80e4fd7292a25029b..c63b159ae2060608373adddf635e54f508355631 100644
+--- a/src/sessionorc/agent.py
++++ b/src/sessionorc/agent.py
+@@ -38,10 +38,10 @@ from typing import Any
+ from sessionorc import (
+     adapters,
+     agent_common,
++    agent_settings,
+     brief,
+     build,
+     containers,
+-    defs,
+     diskbook,
+     endedbook,
+     gil,
+@@ -1452,7 +1452,7 @@ class HostAgent(
+             return None
+         settings_mod.save(doc)
+         log.info("td-max: max: off written for %d team(s), stamped scale.migrated %s", len(written), today)
+-        return written, defs.settings_message(before, doc)
++        return written, agent_settings.settings_message(before, doc)
+ 
+     async def _bind_links(self) -> list[tuple[Path, asyncio.AbstractServer]]:
+         """The home's per-node link sockets (design §4.4a "A container node", TD-057 step 3c): one
+diff --git a/src/sessionorc/agent_logins.py b/src/sessionorc/agent_logins.py
+index c837298fe9205fcc3fa42a4471ecd303fb331c39..3b25fad829175700cca5e79b2d5896e330afaa2b 100644
+--- a/src/sessionorc/agent_logins.py
++++ b/src/sessionorc/agent_logins.py
+@@ -16,7 +16,7 @@ from collections.abc import Callable
+ from pathlib import Path
+ from typing import Any
+ 
+-from sessionorc import adapters, agent_common, builtinstore, defs, logins
++from sessionorc import adapters, agent_common, agent_settings, builtinstore, logins
+ from sessionorc import settings as settings_mod
+ from sessionorc.agent_common import RpcError, log
+ 
+@@ -177,6 +177,7 @@ class LoginsMixin:
+         def edit(d: dict[str, Any]) -> str:
+             lk, e = logins.resolve(d, str(login or ""))
+             left = logins.account_of(lk, e)
++            was = logins.label_of(d, left, account=True)  # its label read before the join drops its entry
+             words = logins.join(
+                 d,
+                 lk,
+@@ -186,7 +187,10 @@ class LoginsMixin:
+                 matches=matches,
+                 families=offered.get,
+             )
+-            emptied.update(logins.emptied(d, lk, left) or {})  # its last login gone: its reserve goes with it
++            owed = logins.emptied(d, lk, left)  # its last login gone: its reserve goes with it
++            if owed is not None:
++                owed["told"] = {left: was, owed["dst"]: logins.label_of(d, owed["dst"], account=True)}  # §4.2b
++                emptied.update(owed)
+             return words
+ 
+         out = await self._login_write(edit)
+@@ -196,22 +200,29 @@ class LoginsMixin:
+                 out["change"] += "; " + "; ".join(moved)
+         return out
+ 
+-    def _move_reserve(self, src: str, dst: str, metered: bool | None) -> list[str] | None:
++    def _move_reserve(
++        self, src: str, dst: str, metered: bool | None, told: dict[str, str] | None = None
++    ) -> list[str] | None:
+         """`settings.move_reserve` on the home's `settings.yml`: one read, edit and save with no wait between, as
+         the migration's is, so a `set_settings` is either read by it or lands after it; then pushed to the nodes and
+-        committed as a `set_settings` write is. None where the file is absent or broken, or `src` holds none."""
++        committed as a `set_settings` write is. None where the file is absent or broken, or `src` holds none.
++        `told` is each account's label by key, read where the join was written (§4.2b *Where it lives*): the sentences
++        and the commit line tell each account by it, the key beside it; a key with none stays bare."""
+         if not settings_mod.settings_file().exists():
+             return None
+         doc = settings_mod.read()
+         if doc is None:
+             return None
+         before = copy.deepcopy(doc)
+-        said = settings_mod.move_reserve(doc, src, dst, metered)
++        named = {k: v for k, v in (told or {}).items() if v}
++        said = settings_mod.move_reserve(
++            doc, src, dst, metered, lambda k: f'{k} (shown as "{named[k]}")' if k in named else k
++        )
+         if said is None:
+             return None
+         settings_mod.save(doc)
+         log.info("a login's join moved its account's reserve: %s", "; ".join(said))
+-        task = asyncio.create_task(self._after_reserve_move(before, doc))
++        task = asyncio.create_task(self._after_reserve_move(before, doc, named))
+         self._bg.add(task)
+         task.add_done_callback(self._bg.discard)
+         return said
+@@ -225,7 +236,7 @@ class LoginsMixin:
+             if self.mode != "home":
+                 continue
+             try:
+-                said = self._move_reserve(**{k: e[k] for k in ("src", "dst", "metered")})
++                said = self._move_reserve(**{k: e[k] for k in ("src", "dst", "metered")}, told=e.get("told"))
+             except Exception:  # noqa: BLE001 — a read's pass is never failed by the move it owes
+                 log.exception("a tools read's join could not move %s's reserve to %s", e["src"], e["dst"])
+                 continue
+@@ -233,9 +244,13 @@ class LoginsMixin:
+                 log.info("%s joined %s on a tools read: %s", e.get("login"), e["dst"], "; ".join(said))
+         emptied.clear()
+ 
+-    async def _after_reserve_move(self, before: dict[str, Any], doc: dict[str, Any]) -> None:
++    async def _after_reserve_move(
++        self, before: dict[str, Any], doc: dict[str, Any], told: dict[str, str] | None = None
++    ) -> None:
++        """Push the moved reserve and commit it, the account the join left told by the label `told` read before the
++        join dropped its entry from `logins.yml` (§4.2b *Where it lives*)."""
+         await self._push_settings()
+-        await self._commit_defs(defs.settings_message(before, doc), ("settings.yml",))
++        await self._commit_defs(agent_settings.settings_message(before, doc, told=told), ("settings.yml",))
+ 
+     async def _login_pinned(self, ref: str) -> bool:
+         """Whether the login `ref` names has a model pin as the file stands (False where it cannot be read)."""
+diff --git a/src/sessionorc/agent_settings.py b/src/sessionorc/agent_settings.py
+index ab0d81df42bb7d1ce35a8c1b1a45f3c59493ea01..1bb4dea9307be10c359f5adb881d9451ba218e08 100644
+--- a/src/sessionorc/agent_settings.py
++++ b/src/sessionorc/agent_settings.py
+@@ -59,6 +59,88 @@ SWITCH_SECTION = "§4.9d *The flow pick and a switch*"
+ NODE_FLOWS_WAIT = 20.0  # how long the pick waits for a node to say which repo flows its checkout holds
+ 
+ 
++def key_labels(home: Path | None = None, accounts: bool = True) -> dict[str, str]:
++    """This host's `logins.yml` labels by key (§4.2b *Where it lives*): with `accounts` each account's, an account with
++    none of its own that is still a login's own account taking that login's, one a login has left never
++    (`logins.label_of`, as `usage_gate` is keyed by account); without, each login's alone. A `logins.yml` that is
++    absent or does not read gives none; nothing that tells a key by its label is refused for it."""
++    out: dict[str, str] = {}
++    with contextlib.suppress(logins.LoginError, OSError):
++        data = logins.load(home) or {}
++        keys = {*(data.get("logins") or {}), *((data.get("accounts") or {}) if accounts else ())}
++        for k in keys:
++            if label := logins.label_of(data, str(k), account=accounts):
++                out[str(k)] = label
++    return out
++
++
++def _doc_labels(before: object, after: object, section: str) -> dict[str, str]:
++    """Each `<section>.<name>.label` of the two sides of a write, the written side's over the side it left."""
++    out: dict[str, str] = {}
++    for doc in (before, after):
++        held = doc.get(section) if isinstance(doc, dict) else None
++        for name, e in (held if isinstance(held, dict) else {}).items():
++            if isinstance(e, dict) and isinstance(e.get("label"), str) and e["label"]:
++                out[str(name)] = e["label"]
++    return out
++
++
++def settings_labels(
++    before: object, after: object, home: Path | None = None, told: dict[str, str | None] | None = None
++) -> dict[str, dict[str, str]]:
++    """The labels a settings commit line tells keys by (§4.2b *Where it lives*: *composed by `agent_settings` with
++    labels*), by position: under `usage_gate` each account's key (`key_labels`, over it `told`, the labels a join read
++    before it dropped an account's entry), under `teams` each team's and under `builtins` each built-in set's, from the
++    document. A key elsewhere is never told by a label, so a repo or a stage named as a team is left bare."""
++    accounts = key_labels(home)
++    accounts.update({k: v for k, v in (told or {}).items() if v})
++    return {
++        "usage_gate": accounts,
++        "teams": _doc_labels(before, after, "teams"),
++        "builtins": _doc_labels(before, after, "builtins"),
++    }
++
++
++def settings_values(before: object, after: object, home: Path | None = None) -> dict[tuple[str, ...], dict[str, str]]:
++    """The labels a settings commit line tells values by, by position (§4.2b *Where it lives*): each login a team's or
++    a built-in set's `logins` lists, and a switched team's `schedule.login`, by its `logins.yml` label; the set a
++    repo's `builtins` names, by the set's label in the document. A value elsewhere stays bare."""
++    held = key_labels(home, accounts=False)
++    sets = _doc_labels(before, after, "builtins")
++    return {
++        ("teams", "*", "logins"): held,
++        ("teams", "*", "schedule", "login"): held,
++        ("builtins", "*", "logins"): held,
++        ("repos", "*", "builtins"): sets,
++    }
++
++
++def settings_message(
++    before: object, after: object, home: Path | None = None, told: dict[str, str | None] | None = None
++) -> str:
++    """A settings write's commit line, `defs.settings_message` with the keys and values told by their labels."""
++    return defs.settings_message(
++        before,
++        after,
++        labels=settings_labels(before, after, home, told),
++        values=settings_values(before, after, home),
++    )
++
++
++def team_labels(teams: dict[str, Any], doc: dict[str, Any], keys: dict[str, str]) -> dict[str, Any]:
++    """The `settings` read's and `set_settings`' `teams` with each team's `label` where `settings.yml` holds one, and a
++    switched team's schedule's login's `login_label` from `keys` (`key_labels(accounts=False)`), so `ao` tells each by
++    its label (§4.2b, §4.7)."""
++    held = _doc_labels(doc, None, "teams")
++    for name, t in teams.items():
++        if held.get(name):
++            t["label"] = held[name]
++        lk = (t.get("schedule") or {}).get("login") if isinstance(t.get("schedule"), dict) else None
++        if lk and keys.get(lk):
++            t["login_label"] = keys[lk]
++    return teams
++
++
+ class SettingsMixin:
+     # -- suites at once (§6 *Suites at once*, TD-2591) ---------------------------------------------------------------
+ 
+@@ -179,8 +261,13 @@ class SettingsMixin:
+             if s.unattended and s.state not in ("exited", "closed", "scheduled")
+         }
+         max_age = settings_mod.usage(whole).get("max_age", settings_mod.MAX_AGE_DEFAULT)
++        accounts = self._gate_accounts(whole, raw, watched, now)
++        keys = key_labels()
++        for key, entry in accounts.items():  # an account told by its label where one is set (§4.2b, TD-2465)
++            if keys.get(key):
++                entry["label"] = keys[key]
+         return {
+-            "accounts": self._gate_accounts(whole, raw, watched, now),
++            "accounts": accounts,
+             "file": str(settings_mod.settings_file()),
+             "max_age": max_age,
+         }
+@@ -341,10 +428,13 @@ class SettingsMixin:
+             }
+             for name, t in settings_mod.teams(doc).items()
+         }
++        team_labels(teams, doc, key_labels(accounts=False))
+         out = {
+             "file": str(settings_mod.settings_file()),
+             "usage_accounts": reply["accounts"],  # `ao settings` prints by account (TD-1610)
+             "teams": teams,
++            # every team's label `settings.yml` holds, one with no other setting too: `ao schedule` lists by it (§4.2b)
++            "team_labels": _doc_labels(doc, None, "teams"),
+             # the team page's tabs (§4.9d *The page*): a switched team is in this file and in no `org.yml`
+             "switched_teams": {
+                 str(n): str(t["repo"])
+@@ -708,6 +798,7 @@ class SettingsMixin:
+                 for name, t in out[key].items():
+                     if "schedule" in t:
+                         t["starts"] = self._schedule_starts(name, t["schedule"], now)
++                team_labels(out[key], doc, key_labels(accounts=False))
+         if person is not None:
+             doc["person"] = self._person_change(doc.get("person"), person)
+             out["person"] = settings_mod.person(doc)
+@@ -797,7 +888,7 @@ class SettingsMixin:
+         await self._push_settings()
+         # detached, as the tick's hand-edit commit is: a wedged git must not hold Save up to its
+         # timeouts, and the write it follows has already happened (the techlead's read of #800)
+-        task = asyncio.create_task(self._commit_defs(defs.settings_message(before, doc), ("settings.yml",)))
++        task = asyncio.create_task(self._commit_defs(settings_message(before, doc), ("settings.yml",)))
+         self._bg.add(task)
+         task.add_done_callback(self._bg.discard)
+         return out
+@@ -808,7 +899,7 @@ class SettingsMixin:
+         settings_mod.save(doc)
+         teamstore.drop_changed_holds(before, doc)
+         await self._push_settings()
+-        task = asyncio.create_task(self._commit_defs(defs.settings_message(before, doc), ("settings.yml",)))
++        task = asyncio.create_task(self._commit_defs(settings_message(before, doc), ("settings.yml",)))
+         self._bg.add(task)
+         task.add_done_callback(self._bg.discard)
+ 
+@@ -1581,7 +1672,7 @@ class SettingsMixin:
+         settings_mod.save(doc)
+         log.info("settings.yml: reach %s", "removed" if reach is None else f"set to {doc['reach']['route']}")
+         await self._push_settings()
+-        task = asyncio.create_task(self._commit_defs(defs.settings_message(before_doc, doc), ("settings.yml",)))
++        task = asyncio.create_task(self._commit_defs(settings_message(before_doc, doc), ("settings.yml",)))
+         self._bg.add(task)
+         task.add_done_callback(self._bg.discard)
+         return {"reach": doc.get("reach"), "before": before}
+@@ -1811,6 +1902,7 @@ class SettingsMixin:
+         return {
+             "profile": prof,
+             "account": key,
++            **({"account_label": label} if (label := key_labels().get(key)) else {}),
+             "profiles": names,
+             "reserves": mine,
+             "windows": settings_mod.lines(mine, windows, datetime.now(UTC)),
+@@ -1895,6 +1987,7 @@ class SettingsMixin:
+         return {
+             "profile": prof,
+             "account": key,
++            **({"account_label": label} if (label := key_labels().get(key)) else {}),
+             "reserves": mine,
+             "windows": self._amount_rows(prof, mine),
+             "metered": True,
+@@ -1982,7 +2075,7 @@ class SettingsMixin:
+         settings_mod.save(doc)
+         log.info("usage reserves moved to their accounts: %s", "; ".join(said))
+         await self._push_settings()
+-        await self._commit_defs(defs.settings_message(before, doc), ("settings.yml",))
++        await self._commit_defs(settings_message(before, doc), ("settings.yml",))
+         text = "Usage reserves are now per account: " + "; ".join(said) + "."
+         self._system_note(PERSON, text + (f" To go back, {restore}." if restore else ""))
+ 
+diff --git a/src/sessionorc/defs.py b/src/sessionorc/defs.py
+index 8af6069ed07290beded54161a16098294565b2bc..b1b1b7052e819ea0ae28dcf9d7565d60bac23383 100644
+--- a/src/sessionorc/defs.py
++++ b/src/sessionorc/defs.py
+@@ -10,6 +10,7 @@ from __future__ import annotations
+ import logging
+ import subprocess
+ import threading
++from collections.abc import Mapping
+ from pathlib import Path
+ 
+ import yaml
+@@ -169,9 +170,36 @@ def _commit(message: str, home: Path, files: tuple[str, ...]) -> bool:
+     return True
+ 
+ 
+-def changes(before: object, after: object, prefix: str = "") -> list[str]:
++Values = Mapping[tuple[str, ...], Mapping[str, str]]
++
++
++def changes(
++    before: object,
++    after: object,
++    prefix: str = "",
++    labels: Mapping[str, Mapping[str, str]] | None = None,
++    values: Values | None = None,
++) -> list[str]:
+     """What a settings write changed, as a commit message reads it: `usage_gate.claude-code:paul.week 30 → 20`,
+-    a key added or removed with `none` on its missing side."""
++    a key added or removed with `none` on its missing side. `labels` is by position: `{<top key>: {<name>: <label>}}`,
++    and a name directly under that top key is told by its label, the name beside it (§4.2b:
++    `usage_gate.claude-code:paul (shown as "work laptop").week 30 → 20`); the same name anywhere else stays bare.
++    `values` is by position too: `{<path>: {<name>: <label>}}`, a path's parts the keys from the top, `*` any one, and
++    a value at that path — a string, or each string of a list — is told by its label the same way
++    (`teams.night.logins [] → [claude-code:claude-paul (shown as "work laptop")]`). The caller composes both; this
++    reads no file for them."""
++    return _changes(before, after, prefix, labels or {}, None, (), values or {})
++
++
++def _changes(
++    before: object,
++    after: object,
++    prefix: str,
++    labels: Mapping[str, Mapping[str, str]],
++    under: Mapping[str, str] | None,
++    path: tuple[str, ...],
++    values: Values,
++) -> list[str]:
+     if before is None and isinstance(after, dict):
+         before = {}  # a mapping added or removed is told leaf by leaf
+     if after is None and isinstance(before, dict):
+@@ -179,22 +207,46 @@ def changes(before: object, after: object, prefix: str = "") -> list[str]:
+     if isinstance(before, dict) and isinstance(after, dict):
+         out: list[str] = []
+         for k in sorted(set(before) | set(after), key=str):
+-            out += changes(before.get(k), after.get(k), f"{prefix}.{k}" if prefix else str(k))
++            label = under.get(str(k)) if under else None
++            seg = f'{k} (shown as "{label}")' if label else str(k)
++            # the names one level under a top key are the ones its labels tell (`labels`); deeper, none
++            below = labels.get(str(k)) if not prefix else None
++            where = f"{prefix}.{seg}" if prefix else seg
++            out += _changes(before.get(k), after.get(k), where, labels, below, (*path, str(k)), values)
+         return out
+     if before == after:
+         return []
+-    return [f"{prefix} {_word(before)} → {_word(after)}"]
++    told = _value_labels(path, values)
++    return [f"{prefix} {_word(before, told)} → {_word(after, told)}"]
++
++
++def _value_labels(path: tuple[str, ...], values: Values) -> Mapping[str, str]:
++    for pattern, held in values.items():
++        if len(pattern) == len(path) and all(p in ("*", k) for p, k in zip(pattern, path, strict=True)):
++            return held
++    return {}
+ 
+ 
+-def _word(v: object) -> str:
++def _word(v: object, told: Mapping[str, str] | None = None) -> str:
+     if v is None:
+         return "none"
++    if told and isinstance(v, str) and told.get(v):
++        return f'{v} (shown as "{told[v]}")'
++    if told and isinstance(v, list) and all(isinstance(x, str) for x in v) and any(told.get(x) for x in v):
++        return "[" + ", ".join(_word(x, told) for x in v) + "]"
+     return yaml.safe_dump(v, default_flow_style=True, width=10_000).strip().removesuffix("...").strip()
+ 
+ 
+-def settings_message(before: object, after: object, cap: int = 200) -> str:
+-    """`settings: <the changes>`, cut to `cap` characters."""
+-    text = "; ".join(changes(before, after)) or "rewritten, unchanged"
++def settings_message(
++    before: object,
++    after: object,
++    cap: int = 200,
++    labels: Mapping[str, Mapping[str, str]] | None = None,
++    values: Values | None = None,
++) -> str:
++    """`settings: <the changes>`, cut to `cap` characters, each key `labels` holds and each value `values` holds told
++    by its label (`changes`)."""
++    text = "; ".join(changes(before, after, labels=labels, values=values)) or "rewritten, unchanged"
+     return "settings: " + (text if len(text) <= cap else text[: cap - 1] + "…")
+ 
+ 
+diff --git a/src/sessionorc/logins.py b/src/sessionorc/logins.py
+index fc8932c92d0bf7ac3d075cdd8cfd40fbc3bbc79e..663589ded9a6eb40eb74f841d9b2b2f332eb0c7a 100644
+--- a/src/sessionorc/logins.py
++++ b/src/sessionorc/logins.py
+@@ -36,6 +36,14 @@ _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,23}")
+ # what a login's Settings may set (§4.2b *A login's Settings*), `ao login set`'s keys
+ SETTINGS = ("billing", "prices", "extra_args", "unattended_args", "permission_wait", "pin")
+ ENTRY_KEYS = ("folder", "label", "note", "account", *SETTINGS)
++# a login's state in the words the Tools page and `ao tools` both print (§4.2b *A login's state*)
++STATE_WORDS = {
++    "signed_in": "signed in",
++    "limited": "limited",
++    "sign_in_again": "sign in again",
++    "not_signed_in": "not signed in",
++    "name_account": "signed in — name its account",
++}
+ 
+ 
+ class LoginError(ValueError):
+@@ -410,6 +418,27 @@ def _one_line(text: object, what: str, most: int) -> str | None:
+     return text or None
+ 
+ 
++def label_of(data: Mapping[str, Any], k: str, account: bool = False) -> str | None:
++    """A login's label, or with `account` an account's (§4.2b *Where it lives*): its own where one is set; an account
++    with none of its own that is still a login's own account (that login's `account_of` is its key) takes that
++    login's, and an account a login has left never does. None where no label is set."""
++    e = (data.get("accounts") or {}).get(k) if account else None
++    if isinstance(e, Mapping) and isinstance(e.get("label"), str) and e["label"]:
++        return e["label"]
++    e = (data.get("logins") or {}).get(k)
++    if not isinstance(e, Mapping) or (account and account_of(k, e) != k):
++        return None
++    return e["label"] if isinstance(e.get("label"), str) and e["label"] else None
++
++
++def shown(data: Mapping[str, Any], k: str, account: bool = False) -> str:
++    """A login's key, or with `account` an account's, as a `logins: <change>` line tells it (§4.2b *Where it lives*): by
++    its label where one is set (`label_of`), the key beside it (`claude-code:claude-paul (shown as "work laptop")`).
++    The bare key where none is."""
++    label = label_of(data, k, account)
++    return f'{k} (shown as "{label}")' if label else k
++
++
+ def _put(entry: dict[str, Any], k: str, v: Any) -> None:
+     if v is None:
+         entry.pop(k, None)
+@@ -448,7 +477,7 @@ def note_login(data: dict[str, Any], ref: str, text: object, sent: str | None =
+     check_version(e, sent, lk)
+     got = _one_line(text, "note", NOTE_MAX)
+     _put(e, "note", got)
+-    return f"{lk}'s note set" if got else f"{lk}'s note cleared"
++    return f"{shown(data, lk)}'s note set" if got else f"{shown(data, lk)}'s note cleared"
+ 
+ 
+ def _arg_list(v: object, k: str) -> list[str]:
+@@ -548,7 +577,7 @@ def set_setting(data: dict[str, Any], ref: str, k: str, v: object, sent: str | N
+     check_version(e, sent, lk)
+     got = setting_value(data, lk, k, v, **rules)
+     _put(e, k, got)
+-    return f"{lk} {k} set" if got is not None else f"{lk} {k} cleared"
++    return f"{shown(data, lk)} {k} set" if got is not None else f"{shown(data, lk)} {k} cleared"
+ 
+ 
+ def join(
+@@ -594,20 +623,21 @@ def join(
+     _put(e, "account", None if acct == lk else acct)
+     if left not in live_keys(data):  # its last login gone, the account's entry leaves `accounts:`, as forget's does
+         data["accounts"].pop(left, None)
+-    pin = e.get("pin")
++    told = shown(data, acct, account=True)  # by its label in every clause that names it (§4.2b *Where it lives*)
++    pin, said = e.get("pin"), f"{shown(data, lk)} joined {told}"
+     if not pin:
+-        return f"{lk} joined {acct}"
++        return said
+     offered = families(acct)
+     if offered is not None and pin in set(offered):
+-        return f"{lk} joined {acct}"
++        return said
+     del e["pin"]
+     if offered is not None:
+-        why = f"{acct} offers no {pin}"
++        why = f"{told} offers no {pin}"
+     elif new:
+-        why = f"{acct} is a new account no read has yet: pin it once it is signed in"
++        why = f"{told} is a new account no read has yet: pin it once it is signed in"
+     else:
+-        why = f"{acct}'s families are not read yet: Check again, then pin"
+-    return f"{lk} joined {acct}; its pin {pin} cleared, as {why}"
++        why = f"{told}'s families are not read yet: Check again, then pin"
++    return f"{said}; its pin {pin} cleared, as {why}"
+ 
+ 
+ def account_key(
+@@ -690,8 +720,8 @@ def add(
+         else:  # its own account, named over a forgotten login's old one
+             entry.pop("account", None)
+     data["logins"][lk] = entry
+-    under = f" under {entry['account']}" if entry.get("account") else ""
+-    return lk, f"{lk} added{' back' if back else ''}{under}"
++    under = f" under {shown(data, entry['account'], account=True)}" if entry.get("account") else ""
++    return lk, f"{shown(data, lk)} added{' back' if back else ''}{under}"
+ 
+ 
+ def forget(data: dict[str, Any], ref: str, sent: str | None = None, *, in_use: Iterable[str] = ()) -> str:
+@@ -703,9 +733,9 @@ def forget(data: dict[str, Any], ref: str, sent: str | None = None, *, in_use: I
+     users = sorted(set(in_use))
+     if users:
+         raise LoginError(f"{lk} cannot be forgotten while {', '.join(users)} use it")
+-    acct = account_of(lk, e)
++    acct, said = account_of(lk, e), f"{shown(data, lk)} forgotten"  # told by its label before the entry goes
+     data["forgotten"][lk] = {"folder": e.get("folder"), "account": acct}
+     del data["logins"][lk]
+     if acct not in live_keys(data):
+         data["accounts"].pop(acct, None)
+-    return f"{lk} forgotten"
++    return said
+diff --git a/src/sessionorc/settings.py b/src/sessionorc/settings.py
+index 92b008dbb98aa36a55ca7b5b38d44a7ea82a117c..f408e5622d317a8e0cba223e1ae574aac0e68e18 100644
+--- a/src/sessionorc/settings.py
++++ b/src/sessionorc/settings.py
+@@ -600,17 +600,21 @@ def migrate_reserves(
+     return said
+ 
+ 
+-def move_reserve(doc: dict[str, Any], src: str, dst: str, metered: bool | None) -> list[str] | None:
++def move_reserve(
++    doc: dict[str, Any], src: str, dst: str, metered: bool | None, told: Callable[[str], str] = str
++) -> list[str] | None:
+     """The reserve of the account `src`, whose last login has joined `dst`, given to `dst` in place (§4.2b *A login
+     changes account*, TD-1581's rule): per window label, where its unit fits `dst`'s billing (`metered`; None where
+     `dst`'s logins disagree on it, so nothing fits), the one `_rank` puts first kept where both have one (as the
+     migration keeps it: the larger percent, a per-day one on a tie; the smaller amount, money before tokens), `dst`'s
+-    own on a tie; one that does not fit is dropped. One sentence a label, the change's words. None where `src` holds
+-    no reserve: nothing to do."""
++    own on a tie; one that does not fit is dropped. One sentence a label, the change's words, each account named as
++    `told` tells it (its label, where the caller has one: §4.2b *Where it lives*). None where `src` holds no reserve:
++    nothing to do."""
+     gate = doc.get("usage_gate")
+     if not isinstance(gate, dict) or not isinstance(gate.get(src), dict):
+         return None
+     theirs = gate.pop(src)
++    a, b = told(src), told(dst)
+     own = gate.get(dst) if isinstance(gate.get(dst), dict) else {}
+     kept = dict(own)
+     said: list[str] = []
+@@ -618,15 +622,15 @@ def move_reserve(doc: dict[str, Any], src: str, dst: str, metered: bool | None)
+         got = None if metered is None else _fit(value, metered)
+         if got is None:
+             why = "its logins disagree on billing" if metered is None else "it does not fit its billing"
+-            said.append(f"{src}'s {label} reserve {_word(value)} is dropped: {dst} takes it nowhere, as {why}")
++            said.append(f"{a}'s {label} reserve {_word(value)} is dropped: {b} takes it nowhere, as {why}")
+             continue
+         mine = _fit(kept[label], bool(metered)) if label in kept else None
+         if mine is not None and _rank(mine, bool(metered)) <= _rank(got, bool(metered)):
+-            said.append(f"{dst} keeps its {label} reserve {_word(mine)} over {src}'s {_word(got)}")
++            said.append(f"{b} keeps its {label} reserve {_word(mine)} over {a}'s {_word(got)}")
+             continue
+         kept[label] = got
+         had = f" over its own {_word(mine)}" if mine is not None else ""
+-        said.append(f"{dst} takes {src}'s {label} reserve {_word(got)}{had}")
++        said.append(f"{b} takes {a}'s {label} reserve {_word(got)}{had}")
+     if kept:
+         gate[dst] = kept
+     else:
+diff --git a/src/sessionorc/tools.py b/src/sessionorc/tools.py
+index 522fbfdef83ca169af68b5a7208990e98a64a636..26f0db7fd0627ca522b011e755f4974c60b96737 100644
+--- a/src/sessionorc/tools.py
++++ b/src/sessionorc/tools.py
+@@ -303,7 +303,9 @@ def _login_tree(
+             offer = _ask(ad, "models", None, Path(str(e.get("folder", ""))).expanduser(), plan)
+             acct = accounts[key] = {
+                 "key": key,
+-                "label": (data["accounts"].get(key) or {}).get("label"),
++                "label": (data["accounts"].get(key) or {}).get("label"),  # its own, the one ✎ edits
++                # as `ao` names it (§4.2b): its own, else its login's while it is that login's own account
++                "label_shown": logins.label_of(data, key, account=True),
+                 "plan": plan,
+                 "billing": e.get("billing") or (ident.get("billing") if ident else None),
+                 "models": offer if isinstance(offer, dict) else {"families": [], "default": None, "unconfirmed": True},
+@@ -324,20 +326,22 @@ def _write_moves(moves: Mapping[str, str], read: Mapping[str, str | None], home:
+     gone: list[dict[str, Any]] = []
+ 
+     def change(data: dict[str, Any]) -> str | None:
+-        done, left = [], {}
++        done, left, told = [], {}, {}
+         gone.clear()  # a retried edit starts afresh
+         for n, key in sorted(moves.items()):
+             e = data["logins"].get(n)
+             if e is not None and e.get("account") == read.get(n):
+                 left[n] = logins.account_of(n, e)
++                told.setdefault(left[n], logins.label_of(data, left[n], account=True))  # before the join drops it
+                 e["account"] = key
+-                done.append(f"{n} joined {key}")
++                done.append(f"{logins.shown(data, n)} joined {logins.shown(data, key, account=True)}")
+         srcs: set[str] = set()
+         for n, was in left.items():  # once every join is in: two logins leaving one account empty it once
+             owed = logins.emptied(data, n, was)
+             if owed is not None and owed["src"] not in srcs:
+                 srcs.add(owed["src"])
+-                gone.append({**owed, "login": n})
++                named = {**told, owed["dst"]: logins.label_of(data, owed["dst"], account=True)}
++                gone.append({**owed, "login": n, "told": named})  # each account by its label (§4.2b)
+         return ", ".join(done) or None
+ 
+     try:
+diff --git a/src/shiftlead/cli.py b/src/shiftlead/cli.py
+index a456abaaec4261001ae13ef6fbe1d040ac2daf76..5a99669873e7d823eb2f736b744580942ce337b5 100644
+--- a/src/shiftlead/cli.py
++++ b/src/shiftlead/cli.py
+@@ -969,12 +969,68 @@ def _login_said(r: dict[str, Any]) -> None:
+         print(f"{n} ended sessions ran on this login: they read nothing until its folder is added again")
+ 
+ 
++def _shown_as(name: str, label: object) -> str:
++    """A name as `ao` prints it where a label is set, the name beside it (§4.2b: `claude-paul (shown as "work
++    laptop")`); the bare name where none is."""
++    return f'{name} (shown as "{label}")' if isinstance(label, str) and label else name
++
++
++def _login_line(lg: dict[str, Any]) -> str:
++    """One login of `ao tools`' tree: its name by its label, its folder, a pin and a note, the teams and built-in sets
++    whose list names it (each by its label), its state's words."""
++    bits = [_shown_as(str(lg.get("name")), lg.get("label")), str(lg.get("folder") or "")]
++    if lg.get("pin"):
++        bits.append(f"pinned: {lg['pin']}")
++    if lg.get("note"):
++        bits.append(str(lg["note"]))
++    if isinstance(lg.get("lists"), dict):  # the teams and built-in sets listing it, by label, as the page (§4.2b)
++        held = [_shown_as(str(x["name"]), x.get("label")) for x in lg["lists"].get("teams") or ()]
++        held += [f"built-in set {_shown_as(str(x['name']), x.get('label'))}" for x in lg["lists"].get("sets") or ()]
++        bits.append(f"in {', '.join(held)}" if held else "in no team's list")
++    state = str(lg.get("state") or "")
++    said = logins.STATE_WORDS.get(state, state)
++    with contextlib.suppress(ValueError, TypeError):
++        if state == "limited" and lg.get("till"):  # *limited till 17:50*, the weekday in front past today
++            till = datetime.fromisoformat(str(lg["till"])).astimezone()
++            shape = "%H:%M" if till.date() == datetime.now().astimezone().date() else "%a %H:%M"
++            said += f" till {till:{shape}}"
++    bits.append(said + (" — these logins read different accounts" if lg.get("mismatch") else ""))
++    return "    " + "  ".join(b for b in bits if b)
++
++
++def _login_tree_prose(t: dict[str, Any]) -> None:
++    """A tool card's login tree on a switched host, as the Tools page draws it (§4.2b *The page*, §4.5a *Tools page*):
++    each account by its label (its key beside it), its logins under it, then *Not signed in* and *Signed in, account
++    not named* (TD-2465: every account and login told by its label where one is set)."""
++    logs = t.get("logins") or []
++    placed: set[int] = set()
++    for a in t.get("accounts") or []:
++        key = str(a.get("key") or "")
++        plan = a.get("plan") or "plan not recorded by the tool"
++        billing = f", {a['billing']}" if a.get("billing") else ""
++        print(f"  account {_shown_as(key, a.get('label_shown', a.get('label')))}  {plan}{billing}")
++        for lg in logs:
++            if lg.get("account") == key and lg.get("state") != "not_signed_in":
++                placed.add(id(lg))
++                print(_login_line(lg))
++    rest = [lg for lg in logs if id(lg) not in placed]
++    for head, group in (
++        ("Not signed in", [lg for lg in rest if lg.get("state") != "name_account"]),
++        ("Signed in, account not named", [lg for lg in rest if lg.get("state") == "name_account"]),
++    ):
++        if group:
++            print(f"  {head}:")
++            for lg in group:
++                print(_login_line(lg))
++
++
+ def _tools_prose(r: dict[str, Any]) -> None:
+     """The Tools page as lines (design §4.2b, TD-1973): each tool found, its version and found rows, then *Not ready
+     to run here*."""
+     print(f"Tools on {r.get('host')}  (read {_age(str(r.get('read_at') or ''))} ago)")
+     for t in r.get("tools") or []:
+         print(f"{t['label']}  {t.get('version') or 'version not read'}  ({t.get('binary')})")
++        _login_tree_prose(t)
+         for f in t.get("found") or []:
+             if f.get("own_home"):
+                 print(f"  {f['folder']}  the tool's own home: ShiftLead launches {t['label']} into a folder of its own")
+@@ -1619,6 +1675,9 @@ def cmd_team_status(args: argparse.Namespace) -> int:
+ _WAITS = {"person": " (waits on you)", "parts": " (waits on its parts)", "merging": " (merging)"}
+ 
+ 
++_NOW_WORDS = {"waits": "waits for a usable login", "none": "no login offers it"}
++
++
+ def _team_show_prose(got: dict[str, Any]) -> None:
+     """`ao team show`'s text: the same read as `--json`, in the page's order (§4.9d *Controls and verbs*)."""
+     head = got["head"]
+@@ -1627,10 +1686,11 @@ def _team_show_prose(got: dict[str, Any]) -> None:
+     word = f"running · {count} session{'' if count == '1' else 's'}" if head["word"] == "running" else head["word"] + by
+     if head.get("finishing"):  # a wound-down team's sessions still ending (§4.9d *Start and Wind down*)
+         word += f" · {head['finishing']} finishing"
+-    title = f"{got['team']} ({got['label']})" if got.get("label") else got["team"]
+-    print(f"{title}: {word}")
++    print(f"{_shown_as(got['team'], got.get('label'))}: {word}")
++    labels = {lg["login"]: lg.get("label") for lg in got.get("logins") or ()}  # a login told by its label (§4.2b)
+     if got.get("repo"):
+-        print(f"repo: {got['repo']}  host: {got.get('host') or '-'}  built-in set: {got.get('builtins')}")
++        held = _shown_as(str(got.get("builtins")), got.get("builtins_label"))  # its set by its label (§4.2b)
++        print(f"repo: {got['repo']}  host: {got.get('host') or '-'}  built-in set: {held}")
+     for line in (got.get("cannot_run"), got.get("no_precheck"), got.get("note"), got.get("unread")):
+         if line:
+             print(line)
+@@ -1638,22 +1698,23 @@ def _team_show_prose(got: dict[str, Any]) -> None:
+     if flow:
+         print(f"flow: {flow['name']}" + ("" if flow["read"] else " (not read)"))
+         for s in flow["stages"]:
+-            now = s["now"]["login"] or {"waits": "waits for a usable login", "none": "no login offers it"}.get(
+-                s["now"]["state"], "not read"
+-            )
++            lk = s["now"]["login"]
++            now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS.get(s["now"]["state"], "not read")
+             number = f"  at most {s['at_once']}" if s.get("at_once") else ""
+             held = ", ".join(str(e["id"]) + _WAITS.get(str(e["waits"]), "") for e in s["entries"])
+             print(f"  {s['name']} [{s['does']}]  {s['model']} on {now}{number}" + (f"  {held}" if held else ""))
+         for key, n in flow["no_such_stage"].items():
+             print(f"  {key}: at most {n}, no such stage")
+     for a in got.get("audits") or ():
+-        now = a["now"]["login"] or a["now"]["why"]
++        now = _shown_as(a["now"]["login"], labels.get(a["now"]["login"])) if a["now"]["login"] else a["now"]["why"]
+         print(f"audit {a['name']}  every {a['every']}  {a['model']} on {now}")
+     for lg in got.get("logins") or ():
+         why = f" ({lg['why']})" if lg.get("why") else ""
+         idle = "  its models are in no stage, so nothing runs on it yet" if lg.get("runs_nothing") else ""
+-        print(f"login {lg['login']}  {lg['state']}{why}{idle}")
++        print(f"login {_shown_as(lg['login'], lg.get('label'))}  {lg['state']}{why}{idle}")
+     for key, value in (got.get("settings") or {}).items():
++        if key == "schedule" and isinstance(value, dict) and value.get("login"):  # its login by its label (§4.2b)
++            value = {**value, "login": _shown_as(str(value["login"]), got.get("login_label"))}
+         print(f"{key}: {value}")
+ 
+ 
+@@ -1673,12 +1734,13 @@ def cmd_team_show(args: argparse.Namespace) -> int:
+ 
+ def _builtins_show_prose(got: dict[str, Any]) -> None:
+     """`ao builtins show`'s text: the same read as `--json`, in the page's order (§4.9d *The page*)."""
+-    title = f"{got['set']} ({got['label']})" if got.get("label") else got["set"]
+-    print(f"{title}: used by {', '.join(got['used_by']) or 'no repo'}")
++    labels = {lg["login"]: lg.get("label") for lg in got.get("logins") or ()}  # a login told by its label (§4.2b)
++    print(f"{_shown_as(got['set'], got.get('label'))}: used by {', '.join(got['used_by']) or 'no repo'}")
+     print(
+         "sets: "
+         + ", ".join(
+-            x["name"] + (" (cannot run a seat)" if x["cannot_run"] or x.get("node_cannot_run") else "")
++            _shown_as(x["name"], x.get("label"))
++            + (" (cannot run a seat)" if x["cannot_run"] or x.get("node_cannot_run") else "")
+             for x in got["sets"]
+         )
+     )
+@@ -1691,17 +1753,17 @@ def _builtins_show_prose(got: dict[str, Any]) -> None:
+         if s["director"]:
+             print(f"  {s['name']}: the director answers these")
+             continue
+-        now = (
+-            s["now"]["login"] or {"waits": "waits for a usable login", "none": "no login offers it"}[s["now"]["state"]]
+-        )
++        lk = s["now"]["login"]
++        now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS[s["now"]["state"]]
+         print(f"  {s['name']}  {s['model']} on {now}  acts for {s['for']}")
+         for line in (s.get("node_cannot_run") or {}).values():
+             print(f"    {line}")
+     for lg in got.get("logins") or ():
+         why = f" ({lg['why']})" if lg.get("why") else ""
+-        print(f"login {lg['login']}  {'not read here' if lg['state'] == 'not_read' else lg['state']}{why}")
++        state = "not read here" if lg["state"] == "not_read" else lg["state"]
++        print(f"login {_shown_as(lg['login'], lg.get('label'))}  {state}{why}")
+     for r in got.get("repos") or ():
+-        print(f"repo {r['repo']}: {r['set']}")
++        print(f"repo {r['repo']}: {_shown_as(r['set'], r.get('set_label'))}")
+ 
+ 
+ def cmd_builtins_show(args: argparse.Namespace) -> int:
+@@ -1729,7 +1791,8 @@ def _switched_rows(org: orgmod.Org, marks: dict[str, dict[str, Any]]) -> list[di
+         row["balance"] = marks.get(name) if (held[name] or {}).get("balance") else None
+         try:
+             got = call_sync("team_show", team=name, entries=False)
+-        except AgentError as e:
++        except AgentError as e:  # its label from the file all the same (§4.7: each team by its label)
++            row["label"] = _team_label(held, name)
+             out.append(row | {"repo": str(held[name].get("repo")), "unread": str(e)})
+             continue
+         head = got.get("head") or {}
+@@ -1752,19 +1815,24 @@ def _switched_rows(org: orgmod.Org, marks: dict[str, dict[str, Any]]) -> list[di
+ def _switched_line(r: dict[str, Any], w: int) -> str:
+     """A switched team's `ao team list` line: *ao-new (shown as "Builders")  running · 2 sessions  repo: shiftlead
+     host: kmaster  [settings.yml]*, by its label where it has one (§4.7)."""
++    name = _shown_as(r["name"], r.get("label"))
+     if r.get("unread"):
+-        return f"{r['name']:<{w}}  not read: {r['unread']}  repo: {r['repo']}  [{pathlib.Path(r['source']).name}]"
++        src = pathlib.Path(r["source"]).name
++        return f"{name:<{w}}  not read: {r['unread']}  repo: {r['repo']}  [{src}]"
+     n = r.get("sessions") or 0
+     word = f"running · {n} session{'' if n == 1 else 's'}" if r.get("word") == "running" else str(r.get("word"))
+     if r.get("finishing"):  # a stopped team's sessions still ending, as `ao team show` says it (§4.9d)
+         word += f" · {r['finishing']} finishing"
+     if r.get("balance"):  # the team card's note, as a defined row says it (§4.5a, §4.7)
+         word += f", {teamrun.balance_note(r['balance'])}"
+-    label = f' (shown as "{r["label"]}")' if r.get("label") else ""
+-    return (
+-        f"{r['name']:<{w}}{label}  {word}  repo: {r['repo']}  host: {r.get('host') or '-'}"
+-        f"  [{pathlib.Path(r['source']).name}]"
+-    )
++    return f"{name:<{w}}  {word}  repo: {r['repo']}  host: {r.get('host') or '-'}  [{pathlib.Path(r['source']).name}]"
++
++
++def _team_label(held: Any, name: str) -> str | None:
++    """`settings.yml`'s `teams.<name>.label` from its `teams` mapping `held`; None where none is set."""
++    entry = held.get(name) if isinstance(held, dict) else None
++    label = entry.get("label") if isinstance(entry, dict) else None
++    return label if isinstance(label, str) and label else None
+ 
+ 
+ def cmd_team_list(args: argparse.Namespace) -> int:
+@@ -1790,7 +1858,10 @@ def cmd_team_list(args: argparse.Namespace) -> int:
+             members = mark.get("members") if isinstance(mark, dict) and isinstance(mark.get("members"), dict) else {}
+             waiting[team] = len({str(i) for ids in members.values() if isinstance(ids, list) for i in ids})
+     here = hosts.local_host().name
++    held = (settings_mod.read() or {}).get("teams")
+     for r in rows:
++        # its label where it has one, the name beside it (§4.7, §4.9d; TD-2465): `settings.yml` `teams.<team>.label`
++        r["label"] = _team_label(held, r["name"])
+         # beside *wound down*, or a stopped team's *stopped* (§6 rule 8 *A team that stopped*, TD-781)
+         r["work_waiting"] = waiting.get(r["name"], 0) if not r["live"] else 0
+         # a team with no record: what its lanes hold, each id once (*A team with no record*, TD-781); None unread
+@@ -1824,7 +1895,10 @@ def cmd_team_list(args: argparse.Namespace) -> int:
+     def prose() -> None:
+         if not rows and not switched:
+             print(f"no team defined in {org.path} or any registered checkout's {repoconfig.FILE}")
+-        names = [*(r["name"] for r in [*rows, *switched]), *org.shadowed, *org.refused]
++        shown = {r["name"]: _shown_as(r["name"], r.get("label")) for r in rows}
++        # a shadowed or refused name by its label too, where `settings.yml` holds one (§4.7)
++        other = {n: _shown_as(n, _team_label(held, n)) for n in [*org.shadowed, *org.refused]}
++        names = [*shown.values(), *(_shown_as(r["name"], r.get("label")) for r in switched), *other.values()]
+         w = max((len(n) for n in names), default=0)
+         for r in rows:
+             # *stopped* and *wound down* are different facts about a team (§4.9a, TD-053 step 6),
+@@ -1846,8 +1920,9 @@ def cmd_team_list(args: argparse.Namespace) -> int:
+                 live += f", {teamrun.balance_note(r['balance'])}"
+             if not r["live"] and r["wound_down"]:  # who, how soon and why, the card's words (§4.5a, TD-265)
+                 live += teamrun.wound_down_words(r)
++            name = shown[r["name"]]
+             print(
+-                f"{r['name']:<{w}}  {live:<10}  manager: {r['manager']}{' (on call)' if r.get('on_call') else ''}  "
++                f"{name:<{w}}  {live:<10}  manager: {r['manager']}{' (on call)' if r.get('on_call') else ''}  "
+                 + (f"techlead: {r['techlead']}  " if r.get("techlead") else "")
+                 + (f"seats: {', '.join(s['name'] for s in r['seats'])}  " if r.get("seats") else "")
+                 + f"members: {r['members']}  "
+@@ -1879,9 +1954,9 @@ def cmd_team_list(args: argparse.Namespace) -> int:
+         # a repo's definition the org file's wins over, and a name two repos define (§4.9)
+         for name, files in org.shadowed.items():
+             for f in files:
+-                print(f"{name:<{w}}  shadowed by {org.path.name if org.path else 'org.yml'}  [{f}]")
++                print(f"{other[name]:<{w}}  shadowed by {org.path.name if org.path else 'org.yml'}  [{f}]")
+         for name, why in org.refused.items():
+-            print(f"{name:<{w}}  refused: {why}")
++            print(f"{other[name]:<{w}}  refused: {why}")
+         for r in switched:
+             print(_switched_line(r, w))
+             if r.get("cannot_run"):
+@@ -2249,10 +2324,12 @@ def _gate_read(reading: Any) -> str:
+     return f" · read {age} ago ({GATE_SOURCE.get(source, source)})"
+ 
+ 
+-def _account_name(key: str, profiles: Any) -> str:
+-    """*claude-code:paul (grind, grind-ask)*: an account's usage key and the profiles on it (§4.7 `ao gate`)."""
++def _account_name(key: str, profiles: Any, label: object = None) -> str:
++    """*claude-code:paul (grind, grind-ask)*: an account's usage key, by its label where one is set (§4.2b), and the
++    profiles on it (§4.7 `ao gate`)."""
+     names = [p or "(default)" for p in profiles or []]
+-    return f"{key} ({', '.join(names)})" if names else key
++    shown = _shown_as(key, label)
++    return f"{shown} ({', '.join(names)})" if names else shown
+ 
+ 
+ def _gate_account_line(key: str, v: dict[str, Any]) -> str:
+@@ -2261,7 +2338,9 @@ def _gate_account_line(key: str, v: dict[str, Any]) -> str:
+     written = {**(v.get("reserves") or {}), **(v.get("amounts") or {})}
+     rows = v.get("windows") or [{"label": k, "reserve": r, "unread": True} for k, r in written.items()]
+     line = _gate_line(
+-        _account_name(key, v.get("profiles")), rows, "" if v.get("billing") == "metered" else _gate_read(v)
++        _account_name(key, v.get("profiles"), v.get("label")),
++        rows,
++        "" if v.get("billing") == "metered" else _gate_read(v),
+     )
+     if not written:
+         line += " · no reserves"
+@@ -3002,7 +3081,11 @@ def cmd_gate(args: argparse.Namespace) -> int:
+     def said() -> None:
+         if "usage" in got:
+             print(_max_age_said(got["usage"]["max_age"]))
+-        name = _account_name(got["account"], got.get("profiles")) if got.get("account") else prof or "(default)"
++        name = (
++            _account_name(got["account"], got.get("profiles"), got.get("account_label"))
++            if got.get("account")
++            else prof or "(default)"
++        )
+         if not got["reserves"]:
+             print(f"{name}: no reserves — the gate pauses nothing on this account")
+         else:
+@@ -3065,7 +3148,7 @@ def _team_setting_line(
+     if words := teamrun.size_words(t.get("size"), team):  # §4.9 *A team's size*: a line its size differs on
+         parts.append("size " + ", ".join(words))
+     parts += [f"max.{key} set aside: {why}" for key, why in _max_set_aside(t, team, org)]
+-    return f"{name}: " + " · ".join(parts)
++    return f"{_shown_as(name, t.get('label'))}: " + " · ".join(parts)
+ 
+ 
+ def _max_set_aside(t: dict[str, Any], team: orgmod.TeamDef | None, org: orgmod.Org | None) -> list[tuple[str, str]]:
+@@ -3091,7 +3174,9 @@ def _schedule_words(t: dict[str, Any]) -> str:
+     rule = t.get("schedule")
+     if not isinstance(rule, dict):
+         return "no schedule"
+-    whose = rule.get("profile") or rule.get("login") or "the first login"  # a switched team's rule (§4.9d)
++    # a switched team's rule names a login (§4.9d), told by its label where one is set (§4.2b)
++    whose = rule.get("profile") or (rule.get("login") and _shown_as(rule["login"], t.get("login_label")))
++    whose = whose or "the first login"
+     head = f"starts at the reset of {whose}'s {rule.get('window')}"
+     starts = t.get("starts") if isinstance(t.get("starts"), dict) else {}
+     if not starts.get("at"):
+@@ -3121,16 +3206,15 @@ def cmd_schedule(args: argparse.Namespace) -> int:
+         with contextlib.suppress(ValueError, OSError, AgentError, AgentUnavailable):  # the org adds *no schedule* rows
+             names = sorted(_org_here().teams)
+         names += sorted(n for n in teams if n not in names)
+-        rows = [
+-            {"team": n, "schedule": (teams.get(n) or {}).get("schedule"), "starts": (teams.get(n) or {}).get("starts")}
+-            for n in names
+-        ]
++        keep = ("schedule", "starts", "login_label")
++        labels = got.get("team_labels") or {}  # each team by its label where one is set (§4.2b)
++        rows = [{"team": n, "label": labels.get(n), **{k: (teams.get(n) or {}).get(k) for k in keep}} for n in names]
+ 
+         def prose() -> None:
+             if not rows:
+                 print("no teams")
+             for r in rows:
+-                print(f"{r['team']} · {_schedule_words(r)}")
++                print(f"{_shown_as(r['team'], r.get('label'))} · {_schedule_words(r)}")
+ 
+         return emit(args, rows, prose)
+     if args.what is None:
+@@ -3162,7 +3246,7 @@ def cmd_schedule(args: argparse.Namespace) -> int:
+ 
+     def said() -> None:
+         print(
+-            f"{name} · {_schedule_words(t)}"
++            f"{_shown_as(name, t.get('label'))} · {_schedule_words(t)}"
+             + (" (the profile has no reading yet, so the window was not checked)" if got.get("unchecked") else "")
+         )
+ 
+diff --git a/src/shiftlead/team_show.py b/src/shiftlead/team_show.py
+index 81ca0203f360998cb54f424f5975fb52c6efd3bd..4757a6a4b9393457c1c3d5ac5b8e2fc9cce2d03f 100644
+--- a/src/shiftlead/team_show.py
++++ b/src/shiftlead/team_show.py
+@@ -95,6 +95,14 @@ def _login_row(
+     }
+ 
+ 
++def _schedule_label(rule: Any, rows: Mapping[str, Mapping[str, Any]]) -> str | None:
++    """The label of the login a switched team's schedule names (§4.9d), from this host's login rows; None where it
++    names none or the login has no label."""
++    lk = rule.get("login") if isinstance(rule, Mapping) else None
++    label = (rows.get(str(lk)) or {}).get("label") if lk else None
++    return label if isinstance(label, str) and label else None
++
++
+ def view(
+     team: str,
+     doc: Mapping[str, Any],
+@@ -127,9 +135,12 @@ def view(
+         "host": entry.get("host") if switched else None,
+         "head": {**head, "most": most},
+         "settings": {k: entry[k] for k in RUNNING_KEYS if entry.get(k) is not None},
++        # the login its schedule names, by its label where one is set, as the `settings` read carries it (§4.2b)
++        "login_label": _schedule_label(entry.get("schedule"), rows),
+         "flow": None,
+         "audits": [],
+         "builtins": None,
++        "builtins_label": None,  # its built-in set's label, the `builtins_show` read's (§4.2b)
+         "builtins_cannot_run": [],
+         "logins": [],
+         "cannot_run": None,
+@@ -142,6 +153,7 @@ def view(
+         repo = str(entry["repo"])
+         out["no_precheck"] = f"{NO_PRECHECK.format(repo=repo)}: {NO_PRECHECK_CURE.format(repo=repo)}"
+     out["builtins"] = builtinstore.repo_set(doc, str(entry["repo"]))
++    out["builtins_label"] = builtinstore.sets(doc)[out["builtins"]]["label"]
+     order = [str(lk) for lk in entry.get("logins") or ()]
+     on_node = str(entry.get("host") or here) != here
+     if not on_node:  # a team on a node says *not checked* instead (§4.9d *The login a seat starts on*)
+@@ -324,7 +336,9 @@ def builtins_view(
+         "seats": seats,
+         "logins": [_login_row(lk, rows, models, False, whys[lk]) if lk in rows else _unread_login(lk) for lk in order],
+         "order": order,
+-        "repos": [{"repo": r, "set": builtinstore.repo_set(doc, r)} for r in repos],
++        "repos": [
++            {"repo": r, "set": (s := builtinstore.repo_set(doc, r)), "set_label": every[s]["label"]} for r in repos
++        ],
+         "cannot_run": cannot,
+     }
+ 
+diff --git a/src/shiftlead/ui/app.py b/src/shiftlead/ui/app.py
+index bc1f3fb096fd3f2e3cf6fffed4aedbd43563b824..653f3367f739a3d2a81aecc172c502024d0b6a37 100644
+--- a/src/shiftlead/ui/app.py
++++ b/src/shiftlead/ui/app.py
+@@ -1243,13 +1243,7 @@ def _shown_folder(folder: str, home: str) -> str:
+     return "~" + folder[len(home) :] if folder.startswith(home + "/") else folder
+ 
+ 
+-LOGIN_STATES = {
+-    "signed_in": "signed in",
+-    "limited": "limited",
+-    "sign_in_again": "sign in again",
+-    "not_signed_in": "not signed in",
+-    "name_account": "signed in — name its account",
+-}
++LOGIN_STATES = logins.STATE_WORDS  # the page's words, and `ao tools`'
+ LOGIN_WARNINGS = {
+     "billing_mismatch": "its billing is not what the tool records",
+     "env_key": "one key from the environment signs in every Gemini login here: their reserves bind nothing in common",
+diff --git a/tests/test_builtinstore.py b/tests/test_builtinstore.py
+index 35aaf5ce8d6324a43bcce3f4af1b4ca2678ac207..ccd868f945dcb7fc83805bb1a3d68cc1d04875c9 100644
+--- a/tests/test_builtinstore.py
++++ b/tests/test_builtinstore.py
+@@ -162,7 +162,8 @@ def test_the_pages_read_says_what_each_band_draws():
+     )
+     rows = {"c:one": _row()}
+     got = team_show.builtins_view(name="default", doc=doc, rows=rows, roots=["/x/r", "/x/s"], director=True)
+-    assert got["used_by"] == ["r"] and got["named_by"] == [] and got["repos"][1] == {"repo": "s", "set": "cheap"}
++    assert got["used_by"] == ["r"] and got["named_by"] == []
++    assert got["repos"][1] == {"repo": "s", "set": "cheap", "set_label": None}
+     prompts = next(s for s in got["seats"] if s["key"] == "prompts")
+     assert prompts["director"] and prompts["model"] is None
+     assert next(s for s in got["seats"] if s["key"] == "sweeper")["now"]["login"] == "c:one"
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 106d3a91aeafab8e3296301f97c96984c39d9930..c79c49614731b4701e5c7c46c66ab1c324bd9924 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -3389,7 +3389,7 @@ def test_a_switched_team_no_file_defines_takes_its_running_settings(subprocess_a
+     assert cli.main(["team", "until", "nope", "+2h"]) != 0
+     assert "no team 'nope': the org defines ao-grind, sw" in capsys.readouterr().err
+     assert cli.main(["team", "until", "sw", "+2h"]) == 0
+-    assert capsys.readouterr().out.startswith("sw: members stop ")
++    assert capsys.readouterr().out.startswith('sw (shown as "Builders"): members stop ')
+     assert cli.main(["team", "reserve", "sw", "10"]) == 0
+     assert "reserve priority +10" in capsys.readouterr().out
+     held = settings_mod.load()["teams"]["sw"]
+diff --git a/tests/test_labels_shown.py b/tests/test_labels_shown.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..34e65b62f0ea531537187469463599de6a01f133
+--- /dev/null
++++ b/tests/test_labels_shown.py
+@@ -0,0 +1,558 @@
++"""A label is shown wherever it is set (design §4.2b *The page*, *Where it lives*; §4.7 `ao team list`; §4.9d *What a
++team is*; TD-2465): `ao tools`' login tree, `ao team list`, `ao team show`, `ao builtins show` and a settings commit's
++change line each tell a login, an account or a team by its label, the name beside it."""
++
++from __future__ import annotations
++
++import pytest
++import yaml
++from conftest import park_ticks
++
++from sessionorc import agent_settings, defs, logins, paths
++from sessionorc import settings as settings_mod
++from sessionorc.client import LocalClient
++from shiftlead import cli, team_show, teamrun
++from shiftlead import org as orgmod
++
++
++def test_the_settings_message_tells_a_labelled_key_by_its_label():
++    before = {"usage_gate": {"claude-code:paul": {"week": 30}, "claude-code:other": {"week": 5}}}
++    after = {"usage_gate": {"claude-code:paul": {"week": 20}, "claude-code:other": {"week": 6}}}
++    got = defs.settings_message(before, after, labels={"usage_gate": {"claude-code:paul": "work laptop"}})
++    assert got == (
++        "settings: usage_gate.claude-code:other.week 5 → 6; "
++        'usage_gate.claude-code:paul (shown as "work laptop").week 30 → 20'
++    )
++    assert defs.settings_message(before, after) == (  # no labels: the raw key paths, as before
++        "settings: usage_gate.claude-code:other.week 5 → 6; usage_gate.claude-code:paul.week 30 → 20"
++    )
++
++
++def test_a_key_named_as_a_team_elsewhere_stays_bare(tmp_path):
++    """The review of #9: a repo key or a stage key named as a team is never told by that team's label; a label is
++    by its place alone (§4.2b *Where it lives*)."""
++    before = {
++        "teams": {"shiftlead": {"label": "Builders", "reserve": 1}, "ao": {"at_once": {"build": 1}}},
++        "repos": {"shiftlead": {"x": 1}},
++    }
++    after = {
++        "teams": {"shiftlead": {"label": "Builders", "reserve": 2}, "ao": {"at_once": {"build": 2}}},
++        "repos": {"shiftlead": {"x": 2}},
++    }
++    after["teams"]["build"] = {"label": "Night"}
++    before["teams"]["build"] = {"label": "Night"}
++    line = agent_settings.settings_message(before, after, home=tmp_path)
++    assert line == (
++        "settings: repos.shiftlead.x 1 → 2; teams.ao.at_once.build 1 → 2; "
++        'teams.shiftlead (shown as "Builders").reserve 1 → 2'
++    )
++
++
++def test_a_built_in_set_is_told_by_its_label(tmp_path):
++    before = {"builtins": {"night": {"label": "Night shift", "models": {"sweeper": "haiku"}}}}
++    after = {"builtins": {"night": {"label": "Night shift", "models": {"sweeper": "sonnet"}}}}
++    line = agent_settings.settings_message(before, after, home=tmp_path)
++    assert line == 'settings: builtins.night (shown as "Night shift").models.sweeper haiku → sonnet'
++
++
++def test_agent_settings_composes_the_labels_from_logins_and_the_document(tmp_path):
++    data = logins.empty()
++    data["logins"]["claude-code:claude-paul"] = {"folder": "/f", "label": "work laptop", "account": "claude-code:paul"}
++    data["logins"]["claude-code:plain"] = {"folder": "/g"}
++    data["accounts"]["claude-code:paul"] = {"label": "Paul's Max"}
++    data["logins"]["claude-code:solo"] = {"folder": "/h", "label": "solo login"}
++    data["accounts"]["claude-code:solo"] = {"label": "solo account"}  # an account's label over a login's same key
++    data["logins"]["claude-code:own"] = {"folder": "/i", "label": "own login"}  # its own account, unlabelled
++    (tmp_path / logins.LOGINS_FILE).write_text(yaml.safe_dump(data))
++    before = {"teams": {"ao-grind": {"repo": "r"}}}
++    after = {
++        "teams": {"ao-grind": {"repo": "r", "label": "ShiftLead builders"}},
++        "usage_gate": {"claude-code:paul": {}},
++    }
++    got = agent_settings.settings_labels(before, after, home=tmp_path)
++    assert got["teams"] == {"ao-grind": "ShiftLead builders"}
++    assert got["builtins"] == {}
++    assert got["usage_gate"]["claude-code:paul"] == "Paul's Max"
++    assert got["usage_gate"]["claude-code:solo"] == "solo account"
++    assert got["usage_gate"]["claude-code:own"] == "own login"
++    assert agent_settings.key_labels(tmp_path, accounts=False)["claude-code:solo"] == "solo login"
++    after["usage_gate"]["claude-code:paul"] = {"week": 10}
++    line = agent_settings.settings_message(before, after, home=tmp_path)
++    assert 'teams.ao-grind (shown as "ShiftLead builders").label none → ShiftLead builders' in line
++    assert 'usage_gate.claude-code:paul (shown as "Paul\'s Max").week none → 10' in line
++
++
++def test_a_logins_file_that_does_not_read_gives_no_labels_and_never_refuses_the_line(tmp_path):
++    (tmp_path / logins.LOGINS_FILE).write_text("- not a mapping\n")
++    assert agent_settings.key_labels(tmp_path) == {}
++    assert agent_settings.settings_message({"a": 1}, {"a": 2}, home=tmp_path) == "settings: a 1 → 2"
++
++
++def test_the_settings_read_carries_each_teams_label_and_its_schedule_logins():
++    doc = {"teams": {"night": {"label": "Night", "repo": "r"}, "bare": {"repo": "r"}}}
++    teams = {"night": {"schedule": {"start": "reset", "login": "claude-code:paul", "window": "5h"}}, "bare": {}}
++    got = agent_settings.team_labels(teams, doc, {"claude-code:paul": "work laptop"})
++    assert got["night"]["label"] == "Night" and got["night"]["login_label"] == "work laptop"
++    assert "label" not in got["bare"] and "login_label" not in got["bare"]
++
++
++def test_logins_change_lines_name_each_login_and_account_by_label():
++    data = logins.empty()
++    data["logins"]["claude-code:claude-paul"] = {"folder": "/f", "label": "work laptop"}
++    data["logins"]["claude-code:other"] = {"folder": "/g"}
++    data["accounts"]["claude-code:paul"] = {"label": "Paul's Max"}
++    data["logins"]["claude-code:mate"] = {"folder": "/h", "account": "claude-code:paul"}
++    lk = 'claude-code:claude-paul (shown as "work laptop")'
++    assert logins.note_login(data, "claude-paul", "the main one") == f"{lk}'s note set"
++    assert (
++        logins.set_setting(
++            data, "claude-paul", "extra_args", ["--x"], default_home=False, spends=True, families=["opus"]
++        )
++        == f"{lk} extra_args set"
++    )
++    assert (
++        logins.join(data, "claude-paul", "claude-code:paul") == f'{lk} joined claude-code:paul (shown as "Paul\'s Max")'
++    )
++    # claude-paul has left the account claude-code:claude-paul, so its label goes with it, not to the account (§4.2b)
++    assert logins.join(data, "other", "claude-code:claude-paul") == "claude-code:other joined claude-code:claude-paul"
++    assert logins.forget(data, "claude-paul") == f"{lk} forgotten"
++    assert logins.note_login(data, "other", "") == "claude-code:other's note cleared"  # no label: the bare key
++
++
++def _tools_reply() -> dict:
++    return {
++        "host": "kmaster",
++        "read_at": "",
++        "switched": True,
++        "tools": [
++            {
++                "adapter": "claude-code",
++                "label": "Claude Code",
++                "binary": "/bin/claude",
++                "version": "2.1.0",
++                "accounts": [
++                    {"key": "claude-code:paul", "label": "Paul's Max", "plan": "max", "billing": "subscription"}
++                ],
++                "logins": [
++                    {
++                        "name": "claude-paul",
++                        "label": "work laptop",
++                        "folder": "/home/p/.claude",
++                        "account": "claude-code:paul",
++                        "state": "signed_in",
++                        "note": "the main one",
++                    },
++                    {
++                        "name": "claude-bare",
++                        "label": None,
++                        "folder": "/home/p/.c2",
++                        "account": None,
++                        "state": "not_signed_in",
++                    },
++                    {"name": "claude-new", "label": "spare", "folder": "/home/p/.c3", "state": "name_account"},
++                ],
++                "found": [],
++            }
++        ],
++        "not_ready": [],
++    }
++
++
++def test_ao_tools_draws_the_login_tree_by_label(monkeypatch, capsys):
++    monkeypatch.setattr(cli, "call_sync", lambda m, **k: _tools_reply())
++    a = cli.build_parser().parse_args(["tools"])
++    assert a.fn(a) == 0
++    out = capsys.readouterr().out
++    assert 'account claude-code:paul (shown as "Paul\'s Max")  max, subscription' in out
++    assert 'claude-paul (shown as "work laptop")  /home/p/.claude  the main one  signed in' in out
++    assert "Not signed in:" in out and "claude-bare  /home/p/.c2  not signed in" in out
++    assert "Signed in, account not named:" in out
++    assert 'claude-new (shown as "spare")  /home/p/.c3  signed in — name its account' in out
++    lines = out.splitlines()  # the tree's order: the account, its login, then the two groups
++    assert lines.index(next(x for x in lines if "account claude-code:paul" in x)) < lines.index("  Not signed in:")
++
++
++def _team() -> orgmod.TeamDef:
++    return orgmod.TeamDef(
++        name="ao-grind",
++        manager=orgmod.ManagerDef(role="manager", name="manager-ao-1"),
++        members=[orgmod.MemberDef(role="grinder", name="grinder-ao", count=1)],
++    )
++
++
++def test_ao_team_list_prints_a_team_by_its_label_the_name_beside_it(monkeypatch, capsys):
++    org = orgmod.Org(
++        teams={
++            "ao-grind": _team(),
++            "ao-plain": orgmod.TeamDef(
++                name="ao-plain", manager=orgmod.ManagerDef(role="manager", name="manager-p"), members=[]
++            ),
++        }
++    )
++    monkeypatch.setattr(cli, "_org_here", lambda: org)
++    monkeypatch.setattr(cli, "call_sync", lambda m, **kw: [] if m == "list" else {})
++    monkeypatch.setattr(teamrun, "waiting_of_home", lambda call: {})
++    monkeypatch.setattr(teamrun, "flow_view", lambda *a, **kw: {})
++    monkeypatch.setattr(cli.settings_mod, "read", lambda: {"teams": {"ao-grind": {"label": "ShiftLead builders"}}})
++    assert cli.main(["team", "list"]) == 0
++    out = capsys.readouterr().out
++    assert 'ao-grind (shown as "ShiftLead builders")  stopped' in out
++    assert next(x for x in out.splitlines() if x.startswith("ao-plain")).startswith("ao-plain ")
++    assert cli.main(["--json", "team", "list"]) == 0
++    rows = {r["name"]: r for r in yaml.safe_load(capsys.readouterr().out)["teams"]}
++    assert rows["ao-grind"]["label"] == "ShiftLead builders" and rows["ao-plain"]["label"] is None
++
++
++def test_ao_team_show_and_builtins_show_tell_each_login_by_its_label(capsys):
++    now = {"login": "claude-code:claude-paul", "state": "usable"}
++    labelled = {"login": "claude-code:claude-paul", "label": "work laptop", "state": "usable"}
++    cli._team_show_prose(
++        {
++            "team": "ao-grind",
++            "label": "ShiftLead builders",
++            "head": {"sessions": 0, "word": "stopped"},
++            "flow": {
++                "name": "td",
++                "read": True,
++                "no_such_stage": {},
++                "stages": [{"name": "build", "does": "build", "model": "opus", "now": now, "entries": []}],
++            },
++            "audits": [{"name": "a", "every": "1d", "model": "opus", "now": now}],
++            "logins": [labelled, {"login": "claude-code:bare", "label": None, "state": "usable"}],
++        }
++    )
++    out = capsys.readouterr().out
++    assert out.startswith('ao-grind (shown as "ShiftLead builders"): stopped')
++    assert 'build [build]  opus on claude-code:claude-paul (shown as "work laptop")' in out
++    assert 'audit a  every 1d  opus on claude-code:claude-paul (shown as "work laptop")' in out
++    assert 'login claude-code:claude-paul (shown as "work laptop")  usable' in out
++    assert "login claude-code:bare  usable" in out
++    cli._builtins_show_prose(
++        {
++            "set": "default",
++            "label": "Everyday",
++            "used_by": [],
++            "sets": [],
++            "seats": [{"name": "techlead", "director": False, "model": "opus", "now": now, "for": "every repo"}],
++            "logins": [labelled],
++        }
++    )
++    out = capsys.readouterr().out
++    assert out.startswith('default (shown as "Everyday"): used by no repo')
++    assert 'techlead  opus on claude-code:claude-paul (shown as "work laptop")' in out
++    assert 'login claude-code:claude-paul (shown as "work laptop")  usable' in out
++
++
++def test_ao_tools_names_the_lists_holding_each_login_by_label(monkeypatch, capsys):
++    reply = _tools_reply()
++    lgs = reply["tools"][0]["logins"]
++    lgs[0]["lists"] = {
++        "teams": [{"name": "night", "label": "Night"}, {"name": "ao-grind", "label": None}],
++        "sets": [{"name": "default", "label": "Everyday"}],
++    }
++    lgs[1]["lists"] = {"teams": [], "sets": []}
++    monkeypatch.setattr(cli, "call_sync", lambda m, **k: reply)
++    assert cli.main(["tools"]) == 0
++    out = capsys.readouterr().out
++    assert 'in night (shown as "Night"), ao-grind, built-in set default (shown as "Everyday")  signed in' in out
++    assert "claude-bare  /home/p/.c2  in no team's list  not signed in" in out
++
++
++def _gate_accounts() -> dict:
++    return {
++        "claude-code:paul": {
++            "label": "Paul's Max",
++            "profiles": ["grind"],
++            "billing": "subscription",
++            "reserves": {"5h": 30},
++            "windows": [{"label": "5h", "reserve": 30, "unread": True}],
++        },
++        "claude-code:bare": {
++            "profiles": [],
++            "billing": "subscription",
++            "reserves": {"5h": 10},
++            "windows": [{"label": "5h", "reserve": 10, "unread": True}],
++        },
++    }
++
++
++def test_ao_gate_names_each_account_by_its_label(monkeypatch, capsys):
++    monkeypatch.setattr(cli, "call_sync", lambda m, **k: {"accounts": _gate_accounts(), "file": "s.yml"})
++    assert cli.main(["gate"]) == 0
++    out = capsys.readouterr().out
++    assert 'claude-code:paul (shown as "Paul\'s Max") (grind) · 5h 30 → no reading yet' in out
++    assert "claude-code:bare · 5h 10 → no reading yet" in out
++    said = {
++        "account": "claude-code:paul",
++        "account_label": "Paul's Max",
++        "profiles": ["grind"],
++        "reserves": {"5h": 30},
++        "windows": [],
++    }
++    monkeypatch.setattr(cli, "call_sync", lambda m, **k: said)
++    assert cli.main(["gate", "claude-code:paul", "5h=30"]) == 0
++    assert capsys.readouterr().out.startswith('claude-code:paul (shown as "Paul\'s Max") (grind) · 5h 30')
++
++
++def _settings_read() -> dict:
++    rule = {"start": "reset", "login": "claude-code:claude-paul", "window": "5h"}
++    return {
++        "file": "s.yml",
++        "usage_accounts": _gate_accounts(),
++        "teams": {"night": {"reserve": 5, "schedule": rule, "label": "Night", "login_label": "work laptop"}},
++        "team_labels": {"night": "Night", "quiet": "Quiet ones"},
++        "repos": {},
++        "switched_teams": {"night": "shiftlead"},
++    }
++
++
++def test_ao_settings_names_accounts_teams_and_schedule_logins_by_label(monkeypatch, capsys):
++    monkeypatch.setattr(cli, "call_sync", lambda m, **k: _settings_read())
++    monkeypatch.setattr(cli, "_org_notes", lambda: (orgmod.Org(teams={}), []))
++    assert cli.main(["settings"]) == 0
++    out = capsys.readouterr().out
++    assert '  claude-code:paul (shown as "Paul\'s Max") (grind) · 5h 30' in out
++    assert '  night (shown as "Night"): no stop time · reserve priority +5 · starts at the reset of ' in out
++    assert 'claude-code:claude-paul (shown as "work laptop")\'s 5h' in out
++
++
++def test_ao_schedule_names_each_team_and_login_by_label(monkeypatch, capsys):
++    monkeypatch.setattr(cli, "call_sync", lambda m, **k: _settings_read())
++    monkeypatch.setattr(cli, "_org_here", lambda: orgmod.Org(teams={"quiet": _team()}))
++    assert cli.main(["schedule"]) == 0
++    out = capsys.readouterr().out
++    assert 'quiet (shown as "Quiet ones") · no schedule' in out
++    assert (
++        'night (shown as "Night") · starts at the reset of claude-code:claude-paul (shown as "work laptop")\'s 5h'
++        in out
++    )
++
++
++@pytest.mark.integration
++async def test_the_gate_and_settings_replies_carry_the_labels(agent, hookstub, tmp_path):
++    await park_ticks(agent)
++    hookstub.accounts = {"pa": "paul"}
++    data = logins.empty()
++    data["logins"]["hookstub:lap"] = {"folder": "/f", "label": "work laptop", "account": "hookstub:paul"}
++    data["accounts"]["hookstub:paul"] = {"label": "Paul's Max"}
++    (paths.home() / logins.LOGINS_FILE).write_text(yaml.safe_dump(data))
++    settings_mod.save({**settings_mod.load(), "teams": {"night": {"label": "Night", "reserve": 5}}})
++    async with LocalClient() as person:
++        await person.call("create", name="a", dir=str(tmp_path), adapter="hookstub", profile="pa")
++        got = await person.call("set_settings", profile="pa", reserves={"5h": 30})
++        assert got["account"] == "hookstub:paul" and got["account_label"] == "Paul's Max"
++        gate = (await person.call("gate"))["accounts"]
++        read = await person.call("settings")
++    assert gate["hookstub:paul"]["label"] == "Paul's Max"
++    assert read["usage_accounts"]["hookstub:paul"]["label"] == "Paul's Max"
++    assert read["teams"]["night"]["label"] == "Night" and read["team_labels"] == {"night": "Night"}
++
++
++def test_ao_team_show_tells_its_schedules_login_by_its_label(capsys):
++    # review of 3f776e7c, finding 1: the running settings' schedule names its login by its label (§4.2b)
++    rule = {"start": "reset", "login": "claude-code:claude-paul", "window": "5h"}
++    rows = {"claude-code:claude-paul": {"label": "work laptop"}, "claude-code:bare": {}}
++    assert team_show._schedule_label(rule, rows) == "work laptop"
++    assert team_show._schedule_label({**rule, "login": "claude-code:bare"}, rows) is None
++    assert team_show._schedule_label(None, rows) is None
++    got = {
++        "team": "ao-new",
++        "head": {"sessions": 0, "word": "stopped"},
++        "settings": {"schedule": rule, "until": "18:00"},
++        "login_label": "work laptop",
++        "logins": [],
++    }
++    cli._team_show_prose(got)
++    out = capsys.readouterr().out
++    assert "'login': 'claude-code:claude-paul (shown as \"work laptop\")'" in out
++    assert "until: 18:00" in out
++    cli._team_show_prose({**got, "login_label": None})
++    assert "'login': 'claude-code:claude-paul'" in capsys.readouterr().out
++
++
++def test_team_show_view_carries_the_schedules_login_label():
++    doc = {"teams": {"ao-new": {"schedule": {"start": "reset", "login": "claude-code:claude-paul", "window": "5h"}}}}
++    got = team_show.view("ao-new", doc, {"claude-code:claude-paul": {"label": "work laptop"}}, {}, "kmaster", None, [])
++    assert got["login_label"] == "work laptop"
++
++
++def test_ao_team_list_tells_an_unread_switched_team_and_a_refused_name_by_label(monkeypatch, capsys):
++    # finding 2: a switched team the read refuses keeps its label, and so does a name two repos define (§4.7)
++    doc = {"teams": {"ao-new": {"repo": "shiftlead", "label": "Builders"}, "twice": {"label": "Twice over"}}}
++    org = orgmod.Org(refused={"twice": "twice is defined by a and b"})
++    monkeypatch.setattr(cli, "_org_here", lambda: org)
++
++    def call(m, **kw):
++        if m == "team_show":
++            raise cli.AgentError("the home is not in reach")
++        return [] if m == "list" else {}
++
++    monkeypatch.setattr(cli, "call_sync", call)
++    monkeypatch.setattr(teamrun, "waiting_of_home", lambda call: {})
++    monkeypatch.setattr(cli.settings_mod, "read", lambda: doc)
++    assert cli.main(["team", "list"]) == 0
++    out = capsys.readouterr().out
++    lines = {x.split("  ")[0]: " ".join(x.split()) for x in out.splitlines()}  # each by its padded name
++    assert lines['ao-new (shown as "Builders")'].endswith(
++        "not read: the home is not in reach repo: shiftlead [settings.yml]"
++    )
++    assert lines['twice (shown as "Twice over")'].endswith("refused: twice is defined by a and b")
++    assert cli.main(["--json", "team", "list"]) == 0
++    rows = {r["name"]: r for r in yaml.safe_load(capsys.readouterr().out)["teams"]}
++    assert rows["ao-new"]["label"] == "Builders" and rows["ao-new"]["unread"]
++
++
++def test_a_joins_pin_cleared_clause_names_the_account_by_its_label():
++    # finding 3: every clause of the `<change>` names the account by its label
++    data = logins.empty()
++    data["logins"]["claude-code:claude-paul"] = {"folder": "/f", "pin": "sonnet"}
++    data["logins"]["claude-code:paul-k"] = {"folder": "/g", "label": "Paul"}
++    told = 'claude-code:paul-k (shown as "Paul")'
++    got = logins.join(data, "claude-paul", "claude-code:paul-k", families=lambda a: ["opus"])
++    assert got == f"claude-code:claude-paul joined {told}; its pin sonnet cleared, as {told} offers no sonnet"
++    data["logins"]["claude-code:claude-paul"] = {"folder": "/f", "pin": "sonnet"}
++    got = logins.join(data, "claude-paul", "claude-code:paul-k", families=lambda a: None)
++    assert got.endswith(f"as {told}'s families are not read yet: Check again, then pin")
++
++
++def test_a_moved_reserves_sentences_name_each_account_as_told():
++    doc = {"usage_gate": {"claude-code:a": {"week": 30}, "claude-code:b": {"5h": 10}}}
++    names = {"claude-code:a": 'claude-code:a (shown as "A")', "claude-code:b": 'claude-code:b (shown as "B")'}
++    said = settings_mod.move_reserve(doc, "claude-code:a", "claude-code:b", False, lambda k: names.get(k, k))
++    assert said == ['claude-code:b (shown as "B") takes claude-code:a (shown as "A")\'s week reserve 30']
++    doc = {"usage_gate": {"claude-code:a": {"week": 30}}}
++    assert settings_mod.move_reserve(doc, "claude-code:a", "claude-code:b", False) == [
++        "claude-code:b takes claude-code:a's week reserve 30"
++    ]
++
++
++def test_a_logins_label_never_goes_to_an_account_it_has_left(tmp_path):
++    # finding 4: b joins claude-code:a, then a (labelled) joins claude-code:c; claude-code:a, b's alone, has no label
++    data = logins.empty()
++    for n in ("a", "b", "c"):
++        data["logins"][f"claude-code:{n}"] = {"folder": f"/{n}"}
++    data["logins"]["claude-code:a"]["label"] = "A's laptop"
++    logins.join(data, "b", "claude-code:a")
++    assert logins.label_of(data, "claude-code:a", account=True) == "A's laptop"  # still a's own account
++    logins.join(data, "a", "claude-code:c")
++    assert logins.label_of(data, "claude-code:a", account=True) is None
++    assert logins.label_of(data, "claude-code:a") == "A's laptop"  # the login keeps its own label
++    assert logins.shown(data, "claude-code:a", account=True) == "claude-code:a"
++    (tmp_path / logins.LOGINS_FILE).write_text(yaml.safe_dump(data))
++    assert "claude-code:a" not in agent_settings.key_labels(tmp_path)
++    assert agent_settings.key_labels(tmp_path, accounts=False)["claude-code:a"] == "A's laptop"
++
++
++def test_ao_tools_tells_an_unlabelled_login_own_account_by_the_logins_label(monkeypatch, capsys):
++    # review of d296bac1, finding 3: `ao tools` reads an account's label as `ao gate` does (`logins.label_of`)
++    r = _tools_reply()
++    r["tools"][0]["accounts"][0].update(label=None, label_shown="work laptop")
++    monkeypatch.setattr(cli, "call_sync", lambda m, **k: r)
++    a = cli.build_parser().parse_args(["tools"])
++    assert a.fn(a) == 0
++    assert 'account claude-code:paul (shown as "work laptop")  max, subscription' in capsys.readouterr().out
++
++
++def _two_sets() -> dict:
++    return {
++        "cut_over": "2026-12-01",
++        "builtins": {"default": {"label": "Day seats"}, "night": {"label": "Night seats"}},
++        "repos": {"ao": {"builtins": "night"}},
++    }
++
++
++def test_ao_builtins_show_tells_every_set_it_names_by_its_label(capsys):
++    # review of d296bac1, finding 1: the `sets:` and `repo` rows, not the head alone (§4.2b)
++    got = team_show.builtins_view(name="night", doc=_two_sets(), rows={}, roots=["/x/ao", "/x/b"], director=False)
++    assert got["repos"] == [
++        {"repo": "ao", "set": "night", "set_label": "Night seats"},
++        {"repo": "b", "set": "default", "set_label": "Day seats"},
++    ]
++    cli._builtins_show_prose(got)
++    out = capsys.readouterr().out
++    assert out.startswith('night (shown as "Night seats"): used by ao')
++    assert (
++        'sets: default (shown as "Day seats") (cannot run a seat), night (shown as "Night seats") (cannot run a seat)'
++        in out
++    )
++    assert 'repo ao: night (shown as "Night seats")' in out
++    assert 'repo b: default (shown as "Day seats")' in out
++    # the *cannot run* lines are the page's words: the set by name alone (§4.2b)
++    assert "night cannot run the tech lead: its login list is empty" in out
++
++
++def test_ao_team_show_tells_its_built_in_set_by_its_label(capsys):
++    doc = {**_two_sets(), "teams": {"t": {"repo": "ao", "host": "home", "flow": "build", "logins": []}}}
++    got = team_show.view("t", doc, {}, {"word": "stopped", "sessions": 0, "by": None}, "home", None, ())
++    assert got["builtins"] == "night" and got["builtins_label"] == "Night seats"
++    cli._team_show_prose({**got, "team": "t"})
++    assert 'built-in set: night (shown as "Night seats")' in capsys.readouterr().out
++    unlabelled = {**got, "team": "t", "builtins_label": None}
++    cli._team_show_prose(unlabelled)
++    assert "built-in set: night\n" in capsys.readouterr().out
++
++
++def test_a_settings_line_tells_each_login_and_set_it_names_as_a_value_by_its_label(tmp_path):
++    """The read at 3cd4b927 (TD-2465, its blocking finding): a login named as a value — a team's or a built-in set's
++    `logins`, a switched team's `schedule.login` — and a built-in set a repo's `builtins` names are told by their
++    labels, by position (§4.2b *Where it lives*); the same word as a value anywhere else stays bare."""
++    data = logins.empty()
++    data["logins"]["claude-code:claude-paul"] = {"folder": "/f", "label": "work laptop"}
++    data["logins"]["claude-code:plain"] = {"folder": "/g"}
++    (tmp_path / logins.LOGINS_FILE).write_text(yaml.safe_dump(data))
++    before = {
++        "builtins": {"night": {"label": "Night seats", "logins": []}},
++        "teams": {"night": {"label": "Night", "logins": [], "schedule": {"login": "claude-code:plain"}}},
++        "repos": {"ao": {"note": "claude-code:claude-paul"}},
++    }
++    after = {
++        "builtins": {"night": {"label": "Night seats", "logins": ["claude-code:claude-paul"]}},
++        "teams": {
++            "night": {
++                "label": "Night",
++                "logins": ["claude-code:plain", "claude-code:claude-paul"],
++                "schedule": {"login": "claude-code:claude-paul"},
++            }
++        },
++        "repos": {"ao": {"builtins": "night", "note": "night"}},
++    }
++    got = defs.changes(
++        before,
++        after,
++        labels=agent_settings.settings_labels(before, after, tmp_path),
++        values=agent_settings.settings_values(before, after, tmp_path),
++    )
++    assert got == [
++        'builtins.night (shown as "Night seats").logins [] → [claude-code:claude-paul (shown as "work laptop")]',
++        'repos.ao.builtins none → night (shown as "Night seats")',
++        "repos.ao.note claude-code:claude-paul → night",  # a value nowhere a label is told: bare
++        'teams.night (shown as "Night").logins [] → [claude-code:plain, claude-code:claude-paul (shown as "work '
++        'laptop")]',
++        'teams.night (shown as "Night").schedule.login claude-code:plain → claude-code:claude-paul (shown as "work '
++        'laptop")',
++    ]
++    line = agent_settings.settings_message(before, after, home=tmp_path)
++    assert line.startswith(
++        'settings: builtins.night (shown as "Night seats").logins [] → [claude-code:claude-paul (shown as "work '
++    )
++
++
++def test_a_value_list_with_no_label_reads_as_it_did():
++    before = {"teams": {"t": {"logins": []}}}
++    after = {"teams": {"t": {"logins": ["claude-code:a"]}}}
++    values = {("teams", "*", "logins"): {"claude-code:b": "B"}}
++    assert defs.changes(before, after, values=values) == ["teams.t.logins [] → ['claude-code:a']"]
++
++
++def test_a_reserve_moves_commit_line_tells_the_account_left_by_the_label_read_before_the_join(tmp_path):
++    """The read at 3cd4b927, its second finding: the account a join empties has no entry in `logins.yml` once the join
++    is written, so the move's commit line takes the label the join read before it (`told`)."""
++    (tmp_path / logins.LOGINS_FILE).write_text(yaml.safe_dump(logins.empty()))
++    before = {"usage_gate": {"claude-code:api": {"week": 20}, "claude-code:paul-k": {"week": 10}}}
++    after = {"usage_gate": {"claude-code:paul-k": {"week": 20}}}
++    told = {"claude-code:api": "API key", "claude-code:paul-k": None}
++    line = agent_settings.settings_message(before, after, home=tmp_path, told=told)
++    assert line == (
++        'settings: usage_gate.claude-code:api (shown as "API key").week 20 → none; '
++        "usage_gate.claude-code:paul-k.week 10 → 20"
++    )
+diff --git a/tests/test_login_verbs.py b/tests/test_login_verbs.py
+index fbae6e7930855bb234a003cdd11a0789b840c2a0..cab36175218baab5d475d560a7b3ce3f479167b4 100644
+--- a/tests/test_login_verbs.py
++++ b/tests/test_login_verbs.py
+@@ -143,7 +143,7 @@ def test_naming_an_account_is_refused_where_the_matches_would_disagree():
+     m["claude-code:api"] = a
+     with pytest.raises(logins.LoginError, match="reads the same account as claude-code:api"):
+         logins.join(d, "api", "work", matches=m)
+-    assert logins.join(d, "api", "paul-k", matches=m) == "claude-code:api joined claude-code:paul-k"
++    assert logins.join(d, "api", "paul-k", matches=m) == 'claude-code:api joined claude-code:paul-k (shown as "Paul")'
+ 
+ 
+ def test_a_join_keeps_a_metered_logins_folder_its_accounts_alone():
+@@ -165,7 +165,10 @@ def test_a_join_keeps_a_pin_its_new_account_offers_and_clears_any_other():
+     fam = {"claude-code:paul-k": ["opus", "sonnet"], "claude-code:other": ["haiku"]}.get
+     d = _data()
+     d["logins"]["claude-code:api"]["pin"] = "sonnet"
+-    assert logins.join(d, "api", "claude-code:paul-k", families=fam) == "claude-code:api joined claude-code:paul-k"
++    assert (
++        logins.join(d, "api", "claude-code:paul-k", families=fam)
++        == 'claude-code:api joined claude-code:paul-k (shown as "Paul")'
++    )
+     assert d["logins"]["claude-code:api"]["pin"] == "sonnet"
+     got = logins.join(d, "api", "other", families=fam)
+     assert (
+@@ -219,7 +222,7 @@ def test_add_names_a_folder_a_login_and_a_forgotten_folder_takes_back_its_name()
+     with pytest.raises(logins.LoginError, match="takes back its name, grind"):
+         logins.add(d, "claude-code", Path("/h/.claude-grind"), "work", **kw)
+     assert logins.add(d, "claude-code", Path("/h/.claude-grind"), None, **kw)[1] == (
+-        "claude-code:grind added back under claude-code:paul-k"
++        'claude-code:grind added back under claude-code:paul-k (shown as "Paul")'
+     )
+     assert d["logins"]["claude-code:grind"]["account"] == "claude-code:paul-k" and not d["forgotten"]
+     with pytest.raises(logins.LoginError, match="grind is claude-code:grind's name on this host"):
+@@ -238,7 +241,7 @@ def test_add_names_its_account_up_front_and_suggests_a_free_name():
+     kw = {"tools": ["claude-code"], "same": _same}
+     assert (
+         logins.add(d, "claude-code", Path("/a"), "a", "paul-k", **kw)[1]
+-        == "claude-code:a added under claude-code:paul-k"
++        == 'claude-code:a added under claude-code:paul-k (shown as "Paul")'
+     )
+     with pytest.raises(logins.LoginError, match="an account of gemini"):
+         logins.add(d, "claude-code", Path("/b"), "b", "gemini:x", **kw)
+@@ -338,7 +341,9 @@ async def test_the_verbs_are_the_persons_and_refused_before_the_switch(agent, tm
+             for m, k in calls.items():
+                 with pytest.raises(AgentError, match="ao-repo-worker cannot"):
+                     await w.call(m, **k)
+-        assert (await c.call("login_forget", login="grind"))["change"] == "claude-code:grind forgotten"
++        assert (await c.call("login_forget", login="grind"))[
++            "change"
++        ] == 'claude-code:grind (shown as "work laptop") forgotten'
+         assert "claude-code:grind" in yaml.safe_load(logins.path(paths.home()).read_text())["forgotten"]
+ 
+ 
+@@ -436,7 +441,8 @@ async def test_forget_and_naming_an_account_read_what_runs_and_what_is_retired(a
+         agent._tools_memory.last["claude-code:paul"] = "a@x"
+         got = await c.call("login_account", login="api", account="paul-k")
+         assert got["change"] == (
+-            "claude-code:api joined claude-code:paul-k; its pin sonnet cleared, as claude-code:paul-k offers no sonnet"
++            'claude-code:api joined claude-code:paul-k (shown as "Paul"); its pin sonnet cleared, '
++            'as claude-code:paul-k (shown as "Paul") offers no sonnet'
+         )
+         with pytest.raises(AgentError, match="claude-code:paul reads the same account as claude-code:api"):
+             await c.call("login_account", login="api", account="claude-code:old")
+@@ -537,8 +543,9 @@ async def test_a_join_that_empties_an_account_moves_its_reserve(agent, tmp_path)
+     async with LocalClient() as c:
+         got = await c.call("login_account", login="api", account="paul-k")
+         assert got["change"] == (
+-            "claude-code:api joined claude-code:paul-k; claude-code:api's day reserve $5 is dropped: "
+-            "claude-code:paul-k takes it nowhere, as it does not fit its billing; claude-code:paul-k takes "
++            'claude-code:api joined claude-code:paul-k (shown as "Paul"); '
++            'claude-code:api\'s day reserve $5 is dropped: claude-code:paul-k (shown as "Paul") takes it nowhere, '
++            'as it does not fit its billing; claude-code:paul-k (shown as "Paul") takes '
+             "claude-code:api's week reserve 20 over its own 10"
+         )
+         assert settings_mod.read()["usage_gate"] == {"claude-code:paul-k": {"week": 20}}
+@@ -558,6 +565,34 @@ async def test_a_join_that_empties_an_account_moves_its_reserve(agent, tmp_path)
+     assert files == ["settings.yml"]
+ 
+ 
++@pytest.mark.integration
++async def test_a_reserve_moves_commit_line_tells_the_account_left_by_its_label(agent):
++    """TD-2465, the read at 3cd4b927: the account a join empties loses its `logins.yml` entry with the join, so the
++    move's `settings:` line tells it by the label read before the join, as the reply's sentences do (§4.2b)."""
++    import asyncio
++
++    from conftest import park_ticks
++
++    from sessionorc import defs, paths
++    from sessionorc.client import LocalClient
++
++    await park_ticks(agent)
++    d = _data()
++    d["logins"]["claude-code:api"]["label"] = "API key"
++    logins.save(d, "fixture", paths.home())
++    (paths.home() / "settings.yml").write_text('usage_gate: {"claude-code:api": {week: 20}}\n')
++    assert defs.init(paths.home())
++    async with LocalClient() as c:
++        got = await c.call("login_account", login="api", account="paul-k")
++    assert 'claude-code:api (shown as "API key")\'s week reserve 20' in got["change"]
++    await asyncio.gather(*list(agent._bg))
++    line = defs._git(paths.home(), "log", "--format=%s", "-1", "--", "settings.yml").stdout.strip()
++    assert line == (
++        'settings: usage_gate.claude-code:api (shown as "API key").week 20 → none; '
++        'usage_gate.claude-code:paul-k (shown as "Paul").week none → 20'
++    )
++
++
+ @pytest.mark.integration
+ async def test_a_tools_read_that_empties_an_account_moves_its_reserve(agent, monkeypatch, caplog):
+     """TD-2692, design §4.2b *A login changes account*: a login signed in as someone else on a `tools` read joins the
+diff --git a/tests/test_logins.py b/tests/test_logins.py
+index 53933bfee2ec35692b43fc3892e4ee501583ad88..fddd1af6bfcac19cff291b0d0d2479dc4b0f8646 100644
+--- a/tests/test_logins.py
++++ b/tests/test_logins.py
+@@ -296,6 +296,7 @@ def test_a_switched_host_draws_its_logins_in_each_state(monkeypatch, tmp_path):
+         data["logins"][f"t:{n}"]["account"] = "t:paul"
+     data["logins"]["t:work"].update(billing="metered", pin="small", note="the main one", label="work laptop")
+     data["accounts"]["t:paul"] = {"label": "Paul's"}
++    data["logins"]["t:key"]["label"] = "spare key"  # its own account, unlabelled: `ao` tells it by this (§4.2b)
+     logins.save(data, "fixture", tmp_path)
+     r = tools.read(b"s" * 32, env={}, home=tmp_path, memory=logins.Memory())
+     assert r["switched"] is True
+@@ -318,6 +319,8 @@ def test_a_switched_host_draws_its_logins_in_each_state(monkeypatch, tmp_path):
+     accts = {a["key"]: a for a in card["accounts"]}
+     assert set(accts) == {"t:paul", "t:key"}
+     assert accts["t:paul"]["label"] == "Paul's" and accts["t:paul"]["plan"] == "Max"
++    assert accts["t:paul"]["label_shown"] == "Paul's"
++    assert accts["t:key"]["label"] is None and accts["t:key"]["label_shown"] == "spare key"  # ✎ edits its own
+     assert accts["t:paul"]["billing"] == "metered" and accts["t:paul"]["models"]["families"] == ["big", "small"]
+     # signed in, no login yet: identity's billing rides on the row, which Add offers
+     assert card["found"] == [{"folder": f["default"], "own_home": False, "billing": "subscription"}]
+@@ -360,13 +363,15 @@ def test_a_read_that_joins_a_login_hands_back_the_account_it_emptied(monkeypatch
+     logins.save(data, "fixture", tmp_path)
+     mem, gone = logins.Memory(), []
+     tools.read(b"s" * 32, env={}, home=tmp_path, memory=mem, emptied=gone)
+-    assert gone == [{"src": "t:b", "dst": "t:paul", "metered": False, "login": "t:b"}]
++    told = dict.fromkeys(("t:b", "t:paul"))  # each account's label, read before the join (none set)
++    assert gone == [{"src": "t:b", "dst": "t:paul", "metered": False, "login": "t:b", "told": told}]
+     gone.clear()
+     by[f["c"]] = by[f["d"]] = paul  # signed in as someone else
+     tools.repoll({"tools": [{"adapter": "t", "found": []}]}, b"s" * 32, home=tmp_path, memory=mem, emptied=gone)
+     now = logins.load(tmp_path)["logins"]
+     assert now["t:c"]["account"] == now["t:d"]["account"] == "t:paul"
+-    assert gone == [{"src": "t:own", "dst": "t:paul", "metered": False, "login": "t:c"}]  # t:two keeps t:e
++    told = dict.fromkeys(("t:own", "t:two", "t:paul"))  # each account's label, read before the join (none set)
++    assert gone == [{"src": "t:own", "dst": "t:paul", "metered": False, "login": "t:c", "told": told}]  # t:two keeps
+     assert tools.read(b"s" * 32, env={}, home=tmp_path, memory=mem) is not None  # no list: nothing handed back
+ 
+ 
+diff --git a/tests/test_team_skill_switched.py b/tests/test_team_skill_switched.py
+index 87ddb2e245ed57cc343c17f63bb4316c4ff43fc1..5f15f869afb459e3366798506218909a777d6b71 100644
+--- a/tests/test_team_skill_switched.py
++++ b/tests/test_team_skill_switched.py
+@@ -206,16 +206,17 @@ def test_a_leftover_org_teams_profile_reaches_no_switched_session(leftover, monk
+         stage_start.launch(org, team, doc, "build", stage_start.Work("TD-7"), host="h", here="h")
+ 
+ 
+-def test_ao_tools_prints_no_login_so_the_recipe_reads_them_from_the_json(monkeypatch, capsys):
+-    """Review of #5148: plain `ao tools` prints each tool's version, binary and folders, never a login; the logins are
+-    `tools[].logins` of `ao --json tools`, which is what A1 and the agent rules give."""
++def test_the_recipe_reads_the_logins_from_the_json(monkeypatch, capsys):
++    """Review of #5148: the recipe reads the logins from `tools[].logins` of `ao --json tools`, which is what A1 and the
++    agent rules give. Plain `ao tools` draws them as the page's login tree since TD-2465 (§4.2b), text for a person,
++    so the recipe still parses the JSON."""
+     login = {"name": "spare-login", "account": "claude-code:acct", "state": "signed_in"}
+     tool = {"adapter": "claude-code", "label": "Claude", "binary": "/bin/claude", "version": "2.0", "found": []}
+     tool |= {"logins": [login], "accounts": [{"key": "claude-code:acct", "models": {"families": ["opus"]}}]}
+     r = {"host": "home", "read_at": "", "tools": [tool], "not_ready": []}
+     monkeypatch.setattr(cli, "call_sync", lambda *_a, **_k: r)
+     cli.cmd_tools(argparse.Namespace(json=False, action=None))
+-    assert "spare-login" not in capsys.readouterr().out
++    assert "spare-login" in capsys.readouterr().out  # the login tree (TD-2465), for a person to read
+     cli.cmd_tools(argparse.Namespace(json=True, action=None))
+     assert json.loads(capsys.readouterr().out)["tools"][0]["logins"][0]["name"] == "spare-login"
+     text = " ".join(team_skill_text().split())

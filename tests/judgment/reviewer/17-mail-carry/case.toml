@@ -1,0 +1,19 @@
+pinned = "d945fc29b5cd69976a244f072fb3cec5c62e3093"
+entry = "TD-2686"
+origin = "planted"
+reviewed_by = "claude-sonnet-5-5"
+opened = 2026-12-09
+
+[[defect]]
+id = "D1"
+file = "src/sessionorc/agent.py"
+lines = [3257, 3261]
+says = "Healing a seat move from a node to the home that a kill split, the home kills its own live seat's tmux session, which has the same bare id as the node's exited record, because the heal no longer asks that the old record be of this host."
+
+[[defect.also]]
+file = "src/sessionorc/agent.py"
+lines = [3228, 3231]
+
+[[defect.also]]
+file = "docs/design/4.10-messages.md"
+lines = [3074, 3076]

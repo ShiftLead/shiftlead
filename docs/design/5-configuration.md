@@ -163,11 +163,11 @@ person:                                       # the person's own — nothing her
   attach: {max: "256M"}                       # §4.4 *Attachment drop*: the most a Focus attachment may be, 1M to 4G (TD-473; built by TD-478); read by the attach RPC on each call
 notify:                                       # §4.10 *Told on Telegram when nobody is looking*: read by the home's tick, and by the watch (§4.10 *When the home itself is down*)
   telegram: {on: false,                       # the one switch; absent or false, nothing is sent
-             secrets: "samscrape/prd",        # the Doppler project/config holding TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID — a name, never a value
+             secrets: "samscrape/prd",        # the Doppler project/config holding TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID — a name, never a value; absent, ShiftLead keeps the two itself (TD-4702, designed, not built, TD-4720), §4.10 *Kept without Doppler*
              link: "http://kmaster:8765"}     # how the person's phone reaches the UI (§4.5b); the row's address is appended; absent, reach.url
   push: {on: true,                            # §4.10 *Told on the home-screen app too* (TD-1302): off stops every device's push and keeps the subscriptions; absent, on
          telegram: both,                      # both (default) | fallback — Telegram sends a row only when no device took it
-         secrets: "samscrape/prd"}            # the Doppler project/config holding VAPID_PRIVATE_KEY; absent, telegram.secrets. The devices are ~/.shiftlead/push.json, never here
+         secrets: "samscrape/prd"}            # the Doppler project/config holding VAPID_PRIVATE_KEY; absent, telegram.secrets (once TD-4720 is built, the place push.json records: ShiftLead's own key, or the config a home was already sending from). The devices are ~/.shiftlead/push.json, never here
 reach:                                        # §4.5b *The setting*: the person's route to the UI's route port; written by `ao connect` (`set_reach`; `set_settings` refuses the key) or by hand in this file, absent until then
   route: tailscale                            # tailscale | cloudflare (TD-656, built when asked)
   url: "https://kmaster.tail1234.ts.net"      # what a phone opens

@@ -1029,6 +1029,20 @@ def terminal_road(reach: Mapping[str, Any]) -> TerminalRoad | None:
     return TerminalRoad(["docker", "exec", "-u", user, "-it", cid], ["docker", "exec", "-u", user, cid], None)
 
 
+def unreached_words(host: str, link_state: Mapping[str, Any]) -> str:
+    """Why a container node with no terminal to give has none yet (design §4.6): its link is down, or the home has not
+    found its container. Both `ao focus` and the page's terminal say these."""
+    if not link_state.get("up"):
+        return f"{host} is not linked: {link_state.get('why') or 'no reason given'}"
+    box = "sandbox" if hosts.nodes().get(host, {}).get("runtime") == "sbx" else "container"
+    return f"the home has not found {host}'s {box} yet"
+
+
+def no_road_words(host: str) -> str:
+    """A reach `terminal_road` gives nothing for."""
+    return f"runs on {host}: its reach gives no command for a terminal"
+
+
 def _remote_user(n: ContainerNode) -> str:
     try:
         return str(read_definition(n.config).get("remoteUser") or "root")

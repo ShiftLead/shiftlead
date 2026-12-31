@@ -1,0 +1,1811 @@
+diff --git a/docs/briefs/techlead-context.md b/docs/briefs/techlead-context.md
+index 01855efac7882e67c6beb5d8a6bc768c9c94e476..ef179cba7fa007744c21b28b9daf3ee5b367e4f9 100644
+--- a/docs/briefs/techlead-context.md
++++ b/docs/briefs/techlead-context.md
+@@ -213,7 +213,7 @@ flow with no review stage, the builder's own independent review is the only read
+ request for a press of the person's, two kinds are to merge with no read at all, on their precheck and the merge check:
+ the gate sweep's lifts, which the home lands itself (design §4.4 *The sweep's lifts land together*, TD-3509),
+ and, in a repo whose ledger declares 4, the one that gives numbers to entries filed without one,
+-whoever opened it (design §4.4b *Giving the number*, TD-3829; designed, not built, TD-3600); the home merges the one it
++whoever opened it (design §4.4b *Giving the number*, TD-3829); the home merges the one it
+ has just written with no precheck, as it does a press, and, in a repo that sets `precheck`, prechecks one it finds open where its head has no status (TD-3912). The protected files are listed in `.shiftlead.yml`'s top-level `held:`
+ (*What is the repo's: `held:`*), which by itself makes no PR of a flow wait; a session that holds no stage (one the
+ person started) merges a change to one only once the person has read it or said Go (§4.9c *The merge gate under a
+diff --git a/docs/design/4.4-host-agent.md b/docs/design/4.4-host-agent.md
+index afa35a61abbe7f870e683eb121a95cb02dc101f8..70d28e827107eca67ff6aeac2af01ab92b9c6cb7 100644
+--- a/docs/design/4.4-host-agent.md
++++ b/docs/design/4.4-host-agent.md
+@@ -774,7 +774,8 @@ Python, one process per host, started by the same systemd user unit. Responsibil
+       it again, so mending the entry is all it needs. What the sweep cannot see is a repo's own tests: a lift that turns
+       only the precheck red is in the pull request, which is then left open (*What stops it*).
+       An event check that reads *error*, or gives no answer, lifts nothing and is asked about as today. In a repo that
+-      has moved to `Ledgerboard: 4` both are the build entry TD-3507's design has the sweep file in place of a question.
++      has moved to `Ledgerboard: 4` both are the build entry the sweep files in place of a question (§4.4b *What the daily
++      gate sweep does*).
+     - **Whose it is to land.** The home prechecks, merges or closes a pull request on a `lifts/` head only while all of
+       these hold; otherwise it does none of the three:
+       - *the org's own*: `reports.outside(pr, login)` with no hand-over is None, as for a sync pull request (*Another
+@@ -2448,7 +2449,7 @@ Python, one process per host, started by the same systemd user unit. Responsibil
+   | A rank line whose card is done | none: it goes with the next move or join, or stays (*The rank file*) | nothing: it is read by nobody |
+   | The gate sweep's lifts | one a repo a pass, merged by the home (*The sweep's lifts land together*) | the sweep's check, an event's read again at the merge, a `host-log` one's on the home that read it, and the precheck |
+   | The gate sweep's board items, and its record of designs' Go | one of each a pass, as today | a session and the flow's reviews |
+-  | Numbers for entries filed without one, in a moved repo (*designed, not built*, TD-3600) | one for all that wait, merged by the home (§4.4b *Giving the number*) | the writer for the one the home has just written; for one it finds open, that it is a number write and the one verdict passes it, and, where the repo sets `precheck`, a precheck if its head has no status |
++  | Numbers for entries filed without one, in a moved repo | one for all that wait, merged by the home (§4.4b *Giving the number*) | the writer for the one the home has just written; for one it finds open, that it is a number write and the one verdict passes it, and, where the repo sets `precheck`, a precheck if its head has no status |
+   | A new entry | in the pull request of the work that found it, where there is one; else one for all a session files together | a fact-check: 19 of 29 sampled had something to fix |
+   | An entry's archive | in the pull request that finishes the work | that pull request's review |
+   | A live check's result | its own, since it is all the check makes | as §4.9c *A live check under a flow* says |
+@@ -5479,8 +5480,7 @@ Python, one process per host, started by the same systemd user unit. Responsibil
+   checked for it: the commit is the one the home made a moment before, of the files its writer changed and no others. A
+   status that could not be written, or got no answer in its five seconds, stops nothing: the merge is asked for all the same, and a forge that requires the status
+   refuses it, which refuses the press as any failed merge does. A queue move, a join and a node's press take the same road.
+-  So will the pull request in which the home gives numbers to entries filed without one (*designed, not built*,
+-  TD-3600), except that a failed merge leaves it open; one that the home finds open is prechecked instead where its head
++  So does the pull request in which the home gives numbers to entries filed without one, except that a failed merge leaves it open; one that the home finds open is prechecked instead where its head
+   has no status, and is taken as it is where it has one (§4.4b *Giving the number*). On GitLab nothing is written, since
+   this road is `gh`'s alone. Why the forge asks for it: §4.9c *What the forge itself refuses on main*.
+   **An add's PR** (*Put on the board*, and the decided item an answered steer or ask writes, both under
+diff --git a/docs/design/4.4b-what-needs-the-person.md b/docs/design/4.4b-what-needs-the-person.md
+index c1720c12010dc2a36994fb9fe92dc629694d0e76..5cbcab2d11708bfbfd720188649d6e4575578940 100644
+--- a/docs/design/4.4b-what-needs-the-person.md
++++ b/docs/design/4.4b-what-needs-the-person.md
+@@ -462,8 +462,9 @@ title alone, its sections and gates as any entry's, `ledger.py new --unnumbered`
+ offered it, until it has one.
+ 
+ **Giving the number.** An id comes from the counter (§4.4 *A ledger entry's id is handed out by the home*), the file is
+-moved to `TD-n.md` by `ledger.py number`, and one pull request holds all that were found. The home does it at the first
+-reading of the default branch that finds such a file. `gate_sweep.py --apply` does the same wherever it is run, and the
++moved to `TD-n.md` by `ledger.py number`, and one pull request holds all that were found, as many as its title, which
++is the commit's subject and so names each, holds within the forge's 256 characters (about eight); the rest get theirs
++once it has merged. The home does it at the first reading of the default branch that finds such a file. `gate_sweep.py --apply` does the same wherever it is run, and the
+ session start names the files waiting.
+ - **Neither asks whether the other reads the repo.** The script cannot know: it may run on a machine with no home, and
+   a repo may be read by two homes or by none. No line in the repo says so either, since such a line would go on saying
+@@ -502,7 +503,9 @@ session start names the files waiting.
+      verdict passes it. The verdict alone is not enough, since it passes every write of the person's, an answer among
+      them, and this branch is for numbers only. One that fails either is not the home's to land, and is not prechecked,
+      even where the verdict passes it as another write: so the home's precheck runs no code that is not already on the
+-     default branch.
++     default branch. The verdict compares texts, so a head fails it too where a changed path is not an ordinary file
++     (mode `100644`) on each side that has it, or cannot be read: a submodule, a link, a file made executable, a name
++     holding a line break.
+   3. Where the repo sets `precheck` (§6 *Where `precheck` is read*) and the head has no `cadence/precheck`, it starts the
+      precheck by the road of that policy's step 4, and waits. If whoever opened the pull request is running one too, that
+      costs a run and nothing else. Where the repo sets none, no precheck is started or waited for, and step 4 comes at
+@@ -555,7 +558,8 @@ and an event whose check passes, gives numbers (above), and moves a note 30 days
+ no copy of a question, closes none, and looks for no answer that was not lifted. A check that is broken, can no longer
+ pass, has waited 30 days, or whose lift could not be written is work for a session first: the sweep files one `Kind:
+ build` entry that names the waiting entry and says what is wrong, `Blocked by` nothing, and logs its id there so that
+-a second is not filed while it is open. The session repairs the check, drops the gate, or asks the person on the
++a second is not filed while it is open. The home files them in the day's `sweep/` pull request, one id each from
++the counter, so none is filed while an earlier `sweep/` pull request is open. The session repairs the check, drops the gate, or asks the person on the
+ waiting entry in words of its own.
+ 
+ **What the merge check asks.** agent-cadence's *gates* row no longer looks for a board item. It holds that each
+diff --git a/docs/design/4.9c-flows.md b/docs/design/4.9c-flows.md
+index 9d6a99c18c68ccaee795e79769f119e1924eb66c..6a8e73c81d214766bc6d4079fe5c92e3e3900044 100644
+--- a/docs/design/4.9c-flows.md
++++ b/docs/design/4.9c-flows.md
+@@ -1301,10 +1301,10 @@ status**. It guards against a mistake, and costs one status write on each change
+   four had passed GitHub Actions' tests.
+ - **The home's own changes carry the status too.** What the home writes and merges at once lands with no precheck: a
+   press, a question it asks, an archive it makes, a Queue move, a join (§4.4 *Board write-back*), and the numbers it
+-  will give to entries filed without one (§4.4b *Giving the number*; *designed, not built*, TD-3600). The home records
++  gives to entries filed without one (§4.4b *Giving the number*). The home records
+   `cadence/precheck` on that commit itself, before it opens the pull request (§4.4 *The home's own change says so in the
+   status*). Everything else the home merges, by the gate, the Sync policy's pass or the director's `ao pr merge`, is
+-  prechecked first. That will include a pull request that gives numbers (TD-3600's) and that the home finds open, though
++  prechecked first. That includes a pull request that gives numbers and that the home finds open, though
+   one that already carries a passing status, another home's written one among them, is not prechecked again. A precheck
+   of each press was dropped: it would hold a press for minutes, and for a suite slot. So was letting the home past the
+   rule, since it shares its login with every session.
+diff --git a/docs/design/6-policies.md b/docs/design/6-policies.md
+index 007429219f0dcedf0116339e575ca9c1204ee28c..411eaf1b5581a18fac44f06cf25d3785b4a2b6b2 100644
+--- a/docs/design/6-policies.md
++++ b/docs/design/6-policies.md
+@@ -3789,7 +3789,7 @@ is agent code and needs no grant; a session doing the same work does.
+ 
+   **The same pass lands the gate sweep's lifts** (§4.4 *The sweep's lifts land together*, TD-3509), by step 4's precheck and with entries of their own, whether or not this policy is on for
+   the repo and whether or not a team services it, and in no unserved one. **So it does a pull request that gives numbers
+-  to entries filed without one**, where it finds one open (§4.4b *Giving the number*; *designed, not built*, TD-3600).
++  to entries filed without one**, where it finds one open (§4.4b *Giving the number*).
+ 
+   It waits on *pending*, leaves a `not_run` PR alone with no verdict (§4.4 *CI that never started
+   is the person's*: it waits for the person, with no timeout), and leaves red, conflicting and draft
+diff --git a/docs/history/TD-3600.md b/docs/history/TD-3600.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..eaa7b9e30ab4f2240938dc3b6103d8a8afb2f65c
+--- /dev/null
++++ b/docs/history/TD-3600.md
+@@ -0,0 +1,8 @@
++## §4.4b
++
++- 2026-12-26 (TD-3600, built): a numbering pull request holds as many files as its title holds within the forge's 256
++  characters, since the title is the commit's subject and names each; the sweep's build entries go in its `sweep/`
++  pull request, one open at a time. The *designed, not built* marks on §4.4, §4.9c and §6 are off.
++- 2026-12-26 (TD-3600, review of #10): the home's second test of a numbering head it finds open also fails a
++  change the verdict's texts do not show (a submodule, a link, a mode change, a path it cannot read), since step 2 is
++  what keeps its precheck from running code not yet on the default branch.
+diff --git a/docs/ledger/TD-3600.md b/docs/ledger/TD-3600.md
+deleted file mode 100644
+index f8d4df68a9e5ab6ee1ba69f46bbe3425110305f7..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-3600.md
++++ /dev/null
+@@ -1,22 +0,0 @@
+-## TD-3600: The daily gate sweep files questions on the board, and an entry written with no number has nobody to number it
+-
+-**Priority:** Medium
+-**Type:** debt
+-**Added:** 2026-12-23
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** b83135d314cf4df9b0615c6c2b7c5f80
+-**Part of:** TD-3507
+-
+-**Why:** Design §4.4b (TD-3507): a moved repo's sweep files no copy of a question. A cloud session, a bot or a script that must raise something cannot take a number, and writes a board line today for that reason alone.
+-
+-**Location:** src/sessionorc/gatesweep.py, agent_tick.py, ledger.py; design §4.4b *An entry with no number yet*, *What the daily gate sweep does*, §4.4
+-
+-**Fix:** For a moved repo:
+-- The sweep takes ledgerboard 4.0's results: lifts, one build entry for a check that is broken, impossible, 30 days old or whose lift was closed unmerged, with the Fix and the Done when §4.4b *An entry that is only a question* gives after it, and notes 30 days old moved to the archive. It files no question and sends no notices pull request to another repo.
+-- Files in `docs/ledger/unnumbered/` get their ids by §4.4b *Giving the number*: at the first reading that finds them, under the lock on the branch `cadence/numbers`, in one pull request the home merges.
+-- Each such pull request's `cadence/precheck`, by the same section's *Who merges it, and what check it carries* and *How the home lands one it finds open*. The one the home has just written gets the home's own status where the repo sets `precheck`, by the function `board._land` writes it with (TD-3825), after the lock's step 3 and before `gh pr create`, and no precheck; a merge that fails leaves it open. One found open, its own from an earlier pass included, is landed in the Sync policy's pass whether or not `sync.auto` is on, in a served repo: not a draft, `reports.outside(pr, login)` None, its commit's subject a `number` write (ledgerboard's `person_subject_parts(subject)["action"]`) and `person_pr_verdict` passing it, both, since the verdict alone passes every write of the person's; then, where `cadence.precheck_command` gives a command and the head has no `cadence/precheck`, `start_precheck_pr`; then `stage_merge.gate_and_land`. A repo that sets no precheck starts none and waits for none: its head goes to the gate when its checks read green or none. One whose `docs/cadence.toml` cannot be read waits for the next pass, uncounted. The home never writes its own status on one it found open. Its entry in the repo's reading is `numbers`, `{pr, head, at, verdict, why, tries}`, judged as the lifts' entries are (§4.4 *Each head is judged once*); `tend_precheck` counts its run there. Whichever of this and TD-3632 is built second uses the first's code for the precheck, the gate and the verdicts.
+-- The record pass for a design's Go (§4.4) reads the entry's Log as it does today.
+-
+-**Done when:** Tests hold: a moved repo's sweep writes no board item but a note's archive; a broken check files one entry and no second while it is open; an unnumbered entry on the default branch is numbered once, with two homes reading it, and keeps its text; so it is with a home and `gate_sweep.py --apply` at once, with a giver whose clone was fetched before the other's merge, and with a branch a dead giver left, taken over after ten minutes and not before; a fork's branch of that name holds nothing back; the home's own numbering pull request has the written status on its commit before it is created and starts no precheck; a failed write of that status stops nothing, and the merge is still asked for; where the merge failed, a refusal for want of the status among them, it stays open, and the next pass prechecks it where its head has no status, takes it as it is where it has one, and merges it; one another giver left open with no status is prechecked and then merged, with `sync.auto` off and no team started, and never given the written status; one that another home wrote the status on is merged with no precheck; one the verdict does not pass, one from that branch that is another write of the person's which the verdict passes (an answer's exact bytes, green or with no status), a draft, a fork's, another login's and one in an unserved repo are neither prechecked nor merged; in a repo that sets no precheck the home's own gets no written status, and one found open is merged with no precheck started, no try counted and no *error*, where its checks read none or green, while pending ones are waited for; a `docs/cadence.toml` that does not parse is looked at again, uncounted; a red one is left open, and a head refused once is not gated again; an old repo is swept as before; and the marks naming this entry are off the design.
+diff --git a/docs/ledger/TD-3910.md b/docs/ledger/TD-3910.md
+index 758c6bdc287de7353800887548a45f760d228b15..0cc9a3cdd511e0c1d34befd98b4666ebd3a72e9c 100644
+--- a/docs/ledger/TD-3910.md
++++ b/docs/ledger/TD-3910.md
+@@ -20,3 +20,4 @@
+ - 2026-12-25: Failed again in two full precheck runs of #6973 (head 1d01922ae, one on a suite worker, one on this machine) and passed run alone on the same head.
+ - 2026-12-25: failed again in #6993's full precheck (9c3b4b064, 1 of 16,571), passed alone on the same head.
+ - 2026-12-26: Failed again in #7058's full precheck (e8a169744, 1 of 16,891): the xdist worker crashed while running it, and it passed alone on the same change.
++- 2026-12-26: #10's full precheck (ac14cf8a4, 1 of 17,162) crashed the xdist worker on the same test; the file passed 4 of 4 run alone, on a change that touches no page.
+diff --git a/docs/ledger/TD-3923.md b/docs/ledger/TD-3923.md
+index 6b197020ada2f63c4a82e2971786b148508856ab..1450cad8d59204ce0942d2dde08e8ab00afdeaac 100644
+--- a/docs/ledger/TD-3923.md
++++ b/docs/ledger/TD-3923.md
+@@ -15,3 +15,6 @@
+ **Fix:** Find what drops the reading between the test's write and its read, and have the test hold it: no background pass over the fixture's readings while it runs.
+ 
+ **Done when:** The test cannot lose its reading to a background pass, shown by a run that forces that pass between the write and the read.
++
++**Log:**
++- 2026-12-26: 2026-12-26: failed again in #10's precheck at 7180b6274 (17147 others passed), passed run alone; the same test as TD-3922
+diff --git a/docs/ledger/TD-4292.md b/docs/ledger/TD-4292.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..d957ec5bdbdcb668c3c71a313df7bad6913d2d6e
+--- /dev/null
++++ b/docs/ledger/TD-4292.md
+@@ -0,0 +1,15 @@
++## TD-4292: A test of what a session says it is doing failed once in a full run
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-26
++**Owner:** grinder
++**Kind:** build
++**Status:** Open
++**Id take:** 27e42dee51844558bc8163ff3aa49904
++
++**Why:** `tests/test_agent.py::test_doing_is_one_line_the_session_says_about_itself` failed once in the full run of a precheck (2026-12-26, #10 at 267113a2f, 17147 others passed) and passed run alone. The failing line was not kept. A test that fails in a full run fails a precheck with nothing wrong in it.
++
++**Fix:** tests/test_agent.py, that test: run it under load until it fails, find what it assumes about timing and wait on the state instead.
++
++**Done when:** The test waits on state and passes under load.
+diff --git a/docs/ledger/archive/TD-3600.md b/docs/ledger/archive/TD-3600.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..6163f25cfb6eeb63bd9b0ac0692035a4f6d4be8d
+--- /dev/null
++++ b/docs/ledger/archive/TD-3600.md
+@@ -0,0 +1,21 @@
++## TD-3600: The daily gate sweep files questions on the board, and an entry written with no number has nobody to number it
++
++**Priority:** Medium
++**Type:** debt
++**Added:** 2026-12-23
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-26
++**Id take:** b83135d314cf4df9b0615c6c2b7c5f80
++**Part of:** TD-3507
++
++**Why:** Design §4.4b (TD-3507): a moved repo's sweep files no copy of a question. A cloud session, a bot or a script that must raise something cannot take a number, and writes a board line today for that reason alone.
++
++**Location:** src/sessionorc/gatesweep.py, agent_tick.py, ledger.py; design §4.4b *An entry with no number yet*, *What the daily gate sweep does*, §4.4
++
++**Resolved:** 2026-12-26 (PR #10) — design §4.4b, src/sessionorc/numbering.py, tests/test_numbers.py
++
++**Done when:** Tests hold: a moved repo's sweep writes no board item but a note's archive; a broken check files one entry and no second while it is open; an unnumbered entry on the default branch is numbered once, with two homes reading it, and keeps its text; so it is with a home and `gate_sweep.py --apply` at once, with a giver whose clone was fetched before the other's merge, and with a branch a dead giver left, taken over after ten minutes and not before; a fork's branch of that name holds nothing back; the home's own numbering pull request has the written status on its commit before it is created and starts no precheck; a failed write of that status stops nothing, and the merge is still asked for; where the merge failed, a refusal for want of the status among them, it stays open, and the next pass prechecks it where its head has no status, takes it as it is where it has one, and merges it; one another giver left open with no status is prechecked and then merged, with `sync.auto` off and no team started, and never given the written status; one that another home wrote the status on is merged with no precheck; one the verdict does not pass, one from that branch that is another write of the person's which the verdict passes (an answer's exact bytes, green or with no status), a draft, a fork's, another login's and one in an unserved repo are neither prechecked nor merged; in a repo that sets no precheck the home's own gets no written status, and one found open is merged with no precheck started, no try counted and no *error*, where its checks read none or green, while pending ones are waited for; a `docs/cadence.toml` that does not parse is looked at again, uncounted; a red one is left open, and a head refused once is not gated again; an old repo is swept as before; and the marks naming this entry are off the design.
++
++**Log:**
++- 2026-12-26: archived: Resolved — a moved repo's sweep files build entries and the home numbers entries filed without one
+diff --git a/src/sessionorc/agent.py b/src/sessionorc/agent.py
+index bebf7d87d9b6ca25a826d514205d4f2a7e6eeee7..e416d6c4d42f057f1d31509a20e1c617ada02335 100644
+--- a/src/sessionorc/agent.py
++++ b/src/sessionorc/agent.py
+@@ -314,6 +314,7 @@ from sessionorc.agent_logins import LoginsMixin
+ from sessionorc.agent_mail import MailMixin
+ from sessionorc.agent_nodetools import NodeToolsMixin
+ from sessionorc.agent_notify import NotifyMixin
++from sessionorc.agent_numbers import NumbersMixin
+ from sessionorc.agent_panes import PaneEndMixin, pane_ends
+ from sessionorc.agent_promote import PromoteMixin
+ from sessionorc.agent_rank import RankMixin
+@@ -704,6 +705,7 @@ class HostAgent(
+     PromoteMixin,
+     SyncMixin,
+     LiftsMixin,
++    NumbersMixin,
+     SpendMixin,
+     ShapeMixin,
+     ScaleMixin,
+diff --git a/src/sessionorc/agent_lifts.py b/src/sessionorc/agent_lifts.py
+index 4f38c37fa2a0fe18cb0c064d639b0d4a981b7793..52a765afa60fed6f202c80a938eb7773ef1e5eef 100644
+--- a/src/sessionorc/agent_lifts.py
++++ b/src/sessionorc/agent_lifts.py
+@@ -253,16 +253,23 @@ class LiftsMixin:
+         await self._lift_put(root, branch, tries=tries, why=why, verdict=verdict, precheck_why=False)
+ 
+     async def _lift_precheck(self, root: str, pr: dict[str, Any], branch: str) -> None:
+-        """A head with no status gets the repo's `precheck.py --pr`, by the sync pass's road: one run of a repo at a
+-        time. A wait is uncounted, `why` its reason, and has no bound."""
+-        repo, head, n = Path(root).name, str(pr["head"]), int(pr["number"])
++        """A head with no status gets the repo's `precheck.py --pr` (`_start_precheck`). A wait is uncounted, `why`
++        its reason, and has no bound."""
++        repo = Path(root).name
+         if why := await asyncio.to_thread(sync_mod.precheck_blocked, root, repo):
+             await self._lift_put(root, branch, why=why, precheck_why=True)
+             return
+         if await self._lift_hands(root, pr) is not False:
+             return  # a reader has begun: the home runs nothing on it
++        if (why := await self._start_precheck(root, pr, "lifts")) is not None:
++            await self._lift_put(root, branch, why=why, precheck_why=True)
++
++    async def _start_precheck(self, root: str, pr: dict[str, Any], what: str) -> str | None:
++        """Start the repo's `precheck.py --pr` on `pr` by the sync pass's road, one run of a repo at a time: `""`
++        started, else why it waits, or None where a sync PR's ended run is counted first."""
++        repo, head, n = Path(root).name, str(pr["head"]), int(pr["number"])
+         if await self._lift_behind_sync(root, repo):
+-            return  # a sync PR's ended run is counted first, later in this pass
++            return None  # a sync PR's ended run is counted first, later in this pass
+         async with self._promote_lock:
+             why = await asyncio.to_thread(sync_mod.precheck_blocked, root, repo)
+             if not why:
+@@ -272,8 +279,8 @@ class LiftsMixin:
+                     started, why = None, f"precheck.py could not be started: {err}"
+                 if started is not None:
+                     why = ""
+-                    log.info("lifts: %s #%s: prechecking %s", repo, n, head[:7])
+-        await self._lift_put(root, branch, why=why or "", precheck_why=True)
++                    log.info("%s: %s #%s: prechecking %s", what, repo, n, head[:7])
++        return why or ""
+ 
+     async def _lift_behind_sync(self, root: str, repo: str) -> bool:
+         """Whether a sync PR's ended run waits for the sync pass to count it: only where `sync.auto` is on, since
+diff --git a/src/sessionorc/agent_numbers.py b/src/sessionorc/agent_numbers.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..0148553e78824b8d8f7932acfbfb8a9a1ec4f7ac
+--- /dev/null
++++ b/src/sessionorc/agent_numbers.py
+@@ -0,0 +1,216 @@
++"""The home gives numbers to entries filed without one and lands the pull requests that do (design §4.4b *Giving
++the number*, TD-3600), in the Sync policy's pass, whether or not that policy is on for the repo. The one the home
++has just written is merged at once, with no precheck and no merge gate; one it finds open from this repo's own
++`cadence/numbers` is judged, prechecked where the repo sets `precheck`, and merged by the merge gate, each head once,
++its outcome in the repo's reading under `numbers`: `{pr, head, at, verdict, why, tries}`. What a giver does is
++`numbering`. A mixin `HostAgent` inherits; the state it reads is the agent's."""
++
++from __future__ import annotations
++
++import asyncio
++import time
++from pathlib import Path
++from typing import Any
++
++from sessionorc import cadence, gatesweep, numbering, reports, witness, workorders
++from sessionorc import seams as seams_mod
++from sessionorc import sync as sync_mod
++from sessionorc.agent_common import log
++from sessionorc.agent_stage import LIFTS_MERGE, home_call
++from sessionorc.models import now_iso
++
++GIVE_AGAIN = 3600.0  # a give that failed is not tried again on the same default branch for this long
++
++
++class NumbersMixin:
++    async def _numbers_repo(self, root: str) -> None:
++        """One repo's pass: give numbers to what waits, then land the pull request found open."""
++        reading = self._repos.get(root) or {}
++        await self._numbers_give(root)
++        await self._numbers_land(root, reading)
++
++    async def _numbers_set(self, root: str, entry: dict[str, Any] | None) -> None:
++        if (cur := self._repos.get(root)) is None or cur.get("numbers") == entry:
++            return
++        if entry is None:
++            self._repos[root] = {k: v for k, v in cur.items() if k != "numbers"}
++        else:
++            self._repos[root] = {**cur, "numbers": entry}
++        self.repos_store.save(self._repos)
++        await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
++
++    def _numbers_reserve(self, root: str) -> numbering.Reserve:
++        """What a thread is handed to take `count` ids from the home's counter (`rpc_td_next`), which the loop
++        runs."""
++        loop = asyncio.get_running_loop()
++
++        def reserve(count: int) -> list[tuple[str, str | None]]:
++            out: list[tuple[str, str | None]] = []
++            while len(out) < count:
++                call = self.rpc_td_next(repo=root, count=min(count - len(out), 10), caller=gatesweep.SESSION)
++                try:
++                    got = asyncio.run_coroutine_threadsafe(call, loop).result(120.0)
++                except Exception as e:  # noqa: BLE001 — a refused or late take is the writer's failure, in its words
++                    raise gatesweep.SweepError(f"no id was given: {e}") from None
++                if not got.get("reserved") or not got.get("ids"):
++                    raise gatesweep.SweepError(f"no id was given: {got.get('why') or 'not reserved'}")
++                out += [(str(i), got.get("id_take")) for i in got["ids"]]
++            return out
++
++        return reserve
++
++    async def _numbers_give(self, root: str) -> None:
++        """The first reading of the default branch that finds a file waiting gives it a number (§4.4b)."""
++        ref = f"origin/{await asyncio.to_thread(workorders.default_branch, Path(root))}"
++        try:
++            if not await asyncio.to_thread(numbering.waiting, root, ref):
++                return
++        except (gatesweep.SweepError, OSError):
++            return  # no such ref yet: no reading
++        ok, _ = await asyncio.to_thread(gatesweep.eligible, root)
++        if not ok:
++            return
++        at = await asyncio.to_thread(gatesweep._git, root, "rev-parse", ref)
++        failed = self._numbers_failed = getattr(self, "_numbers_failed", {})
++        if (was := failed.get(root)) and was[0] == at.stdout and time.monotonic() - was[1] < GIVE_AGAIN:
++            return
++        try:
++            got = await asyncio.to_thread(numbering.give, root, self._numbers_reserve(root))
++        except (gatesweep.SweepError, OSError) as e:
++            failed[root] = (at.stdout, time.monotonic())
++            log.warning("numbers: %s: %s", Path(root).name, e)
++            return
++        failed.pop(root, None)
++        if got is None:
++            return
++        log.info("%s: %s", Path(root).name, got.line)
++        self._repos_fresh = True
++        if not seams_mod.unserved(self._repos.get(root) or {}):  # the home merges nothing in an unserved repo (§5)
++            await self._numbers_merge_written(root, got)
++
++    async def _numbers_merge_written(self, root: str, got: numbering.Given) -> None:
++        """The one the home has just written is landed as a press is: the squash merge is asked for at the pushed head,
++        with no precheck and no merge gate, whether or not the status could be written. A merge that fails closes
++        nothing, and from the next pass it is one found open."""
++        try:
++            why = await asyncio.to_thread(sync_mod.merge, root, got.pr, got.head)
++        except Exception as e:  # noqa: BLE001 — a merge that cannot run leaves it open
++            why = f"{e}"
++        if why:
++            log.warning("numbers: %s #%s left open: %s", Path(root).name, got.pr, why)
++            return
++        await self._numbers_merged(root, got.pr, got.head)
++
++    async def _numbers_merged(self, root: str, n: int, head: str) -> None:
++        log.info("numbers: merged %s #%s", Path(root).name, n)
++        if why := await asyncio.to_thread(numbering.drop_branch, root, head):
++            log.info("numbers: %s: %s", Path(root).name, why)  # gone with the merge, or left to be taken over
++        self._repos_fresh = True
++        await self._reread_board(root, fetch=True)
++
++    async def _numbers_land(self, root: str, reading: dict[str, Any]) -> None:
++        """Land the pull request found open from this repo's own `cadence/numbers` (§4.4b *How the home lands one it
++        finds open*). `reading` is the one the pass began with, so the one just written is not judged here."""
++        prs_r = reading.get("prs") or {}
++        if prs_r.get("error"):
++            return  # an outage is never zero PRs
++        open_ = [p for p in prs_r.get("open") or () if isinstance(p, dict)]
++        pr = next((p for p in open_ if p.get("branch") == reports.NUMBERS_BRANCH and not p.get("fork")), None)
++        if pr is None:
++            if (self._repos.get(root) or {}).get("numbers"):
++                await self._numbers_set(root, None)
++            return
++        if seams_mod.unserved(reading) or pr.get("draft"):
++            return
++        login = await asyncio.to_thread(self._home_login, str((self._repos.get(root) or {}).get("remote") or ""))
++        if not login or reports.outside(pr, login) is not None:
++            return
++        head, n = str(pr.get("head") or ""), int(pr["number"])
++        e = (self._repos.get(root) or {}).get("numbers") or {}
++        if e.get("head") != head:
++            e = {"pr": n, "head": head, "at": now_iso(), "verdict": "", "why": "", "tries": 0}
++            await self._numbers_set(root, e)
++        if e.get("verdict"):
++            return  # each head is judged once
++        want = f"origin/{await asyncio.to_thread(workorders.default_branch, Path(root))}"
++        ok, why = await asyncio.to_thread(numbering.verdict, root, head, want, pr.get("created"))
++        if ok is None:
++            await self._numbers_unread(root, why)
++            return
++        if not ok:
++            await self._numbers_put(root, verdict="refused", why=why)
++            return
++        if pr.get("conflicting"):
++            return
++        command, unread = await asyncio.to_thread(cadence.precheck_command, root, want)
++        if unread:
++            await self._numbers_put(root, why=unread)
++            return
++        if command:
++            book = {str(n): dict((self._repos.get(root) or {}).get("numbers") or {})}
++            async with self._promote_lock:
++                counted = await asyncio.to_thread(
++                    sync_mod.tend_precheck, root, Path(root).name, open_, None, now_iso(), numbers=book
++                )
++            await self._numbers_put(root, **book[str(n)])
++            if (self._repos.get(root) or {}).get("numbers", {}).get("verdict"):
++                return
++            if sync_mod.unprechecked(pr):
++                if str(n) == counted:
++                    return
++                if (wait := await asyncio.to_thread(sync_mod.precheck_blocked, root, Path(root).name)) or (
++                    wait := await self._start_precheck(root, pr, "numbers")
++                ) is not None:
++                    await self._numbers_put(root, why=wait)
++                return
++            if pr.get("checks") != "green":
++                return
++        elif pr.get("checks") not in ("green", "none"):
++            return  # pending, red, or checks that never started
++        await self._numbers_gate(root, n, head)
++
++    async def _numbers_gate(self, root: str, n: int, head: str) -> None:
++        body = home_call(LIFTS_MERGE)
++        gate, land = body.call(root, host_config=witness.host_file())
++        try:
++            got = await asyncio.to_thread(gate, n, head)
++        except Exception as err:  # noqa: BLE001 — a gate that cannot run is no reading, whatever it raised
++            await self._numbers_unread(root, f"the gate could not run: {err}")
++            return
++        if (got or {}).get("verdict") == "fail":
++            failed = [str(r) for r in got.get("failed") or []]
++            await self._numbers_put(root, verdict="refused", why=", ".join(failed) or "a row")
++            return
++        if (got or {}).get("verdict") != "pass":
++            await self._numbers_unread(root, "the merge check gave no reading")
++            return
++        now = await asyncio.to_thread(cadence.head, root, n)
++        if now != (head, "open"):
++            if now is None:
++                await self._numbers_unread(root, "the PR's head could not be read before the merge")
++            return
++        try:
++            why = await asyncio.to_thread(land, n, head)
++        except Exception as err:  # noqa: BLE001 — a merge that cannot run is counted, and tried again
++            why = f"the merge could not run: {err}"
++        if why and body.conflicts(why):
++            await self._numbers_put(root, verdict="refused", why="conflicting")
++            return
++        if why:
++            if await asyncio.to_thread(cadence.head, root, n) not in (None, (head, "open")):
++                return  # the head moved under the merge
++            await self._numbers_unread(root, f"the merge was refused: {why}")
++            return
++        await self._numbers_put(root, verdict="merged", why="")
++        await self._numbers_merged(root, n, head)
++
++    async def _numbers_put(self, root: str, **changes: Any) -> None:
++        if (e := (self._repos.get(root) or {}).get("numbers")) is not None:
++            await self._numbers_set(root, {**e, **changes})
++
++    async def _numbers_unread(self, root: str, why: str) -> None:
++        """One pass with no answer: `SYNC_TRIES` of them and the head's verdict is *error*."""
++        e = (self._repos.get(root) or {}).get("numbers") or {}
++        tries = int(e.get("tries") or 0) + 1
++        verdict = "error" if tries >= sync_mod.SYNC_TRIES else ""
++        await self._numbers_put(root, tries=tries, why=why, verdict=verdict)
+diff --git a/src/sessionorc/agent_sync.py b/src/sessionorc/agent_sync.py
+index e62ff3f856decb42875e0bcad0acab2a904bb22e..9d695b08716bd3ed3ffada0afe50a56140a4a035 100644
+--- a/src/sessionorc/agent_sync.py
++++ b/src/sessionorc/agent_sync.py
+@@ -193,6 +193,10 @@ class SyncMixin:
+                 await self._lifts_repo(root)
+             except Exception:  # noqa: BLE001 — the next pass tries again
+                 log.exception("lifts: the pass over %s failed", root)
++            try:  # numbers for entries filed without one, whether or not the policy is on (§4.4b, TD-3600)
++                await self._numbers_repo(root)
++            except Exception:  # noqa: BLE001 — the next pass tries again
++                log.exception("numbers: the pass over %s failed", root)
+             try:
+                 await self._sync_repo(root, on.get(Path(root).name, True), clones)
+             except Exception:  # noqa: BLE001 — the next pass tries again
+diff --git a/src/sessionorc/agent_tick.py b/src/sessionorc/agent_tick.py
+index 61bba0f2f359683c8ea873d15886848c0bd27b91..ed5559f1054406cc3d0b7d694cd21351ea5237e8 100644
+--- a/src/sessionorc/agent_tick.py
++++ b/src/sessionorc/agent_tick.py
+@@ -3072,6 +3072,7 @@ class TickMixin:
+             host = {"repo": None, "visibility": "public", "host_file": witness.host_file()}
+         followed = self._lift_closed(root)
+         lifts = await self._lift_sweep_args(root, again)
++        reserve = self._numbers_reserve(root)  # the ids of a moved repo's build entries (§4.4b, TD-3600)
+         got, why = await asyncio.to_thread(
+             lambda r=root, o=others, h=host: gatesweep_mod.sweep(
+                 r,
+@@ -3080,6 +3081,7 @@ class TickMixin:
+                 today_local=date.today(),  # noqa: DTZ011 — a board's date is the person's
+                 by=by,
+                 host=h,
++                reserve=reserve,
+                 **lifts,
+             )
+         )
+@@ -6425,6 +6427,9 @@ class TickMixin:
+                 # and the lifts PRs' entries are the sweep's and the lifts pass's (§4.4, TD-3632)
+                 if (lf := (self._repos.get(r) or {}).get("lifts")) is not None:
+                     v.setdefault("lifts", lf)
++                # and the numbers PR's entry is the numbers pass's (§4.4b, TD-3600)
++                if (nm := (self._repos.get(r) or {}).get("numbers")) is not None:
++                    v.setdefault("numbers", nm)
+                 # a write-back re-read this board and ledger while the pass ran: its reading is the newer
+                 # (`_reread_board`), and the archive it read with stands too (TD-1471)
+                 if self._boards_pressed.get(r, float("-inf")) >= began and r in self._repos:
+diff --git a/src/sessionorc/gatesweep.py b/src/sessionorc/gatesweep.py
+index 58c9bf688b4142279a69f158135d027dbaa043d5..e01234c11149c40792d99295a6829454244a6ab2 100644
+--- a/src/sessionorc/gatesweep.py
++++ b/src/sessionorc/gatesweep.py
+@@ -26,6 +26,10 @@ branch names and idempotence rules so a by-hand sweep and the home never write t
+   `@name` in the PR body in a code span), each said in the run's lines. Every `gh` call names its repo
+   (`--repo`, from the clone's origin) where the origin names one, never the remote `gh` would infer.
+ 
++- **A moved repo** (§4.4b *What the daily gate sweep does*, TD-3600): `sweep()` files no copy of a question, so
++  the board gets nothing but a note's archive and no other repo gets a notices PR. A check that is broken, can no
++  longer pass or has waited 30 days, and a lift that could not be written, is one `Kind: build` entry each
++  (`ledger.plan_check_build`, its id from the home's counter), all in the day's `sweep/` PR.
+ - **The record pass** (§4.4 *The same pass records a design's Go*, TD-2222), after the lifts and the board PR:
+   every lifted design whose review record is owed the Go (`record_owed`) gets it in one PR on `record/<UTC date>`,
+   opened and never merged; nothing while an earlier `record/` PR is open or the day's branch was written, and a
+@@ -53,6 +57,7 @@ from sessionorc import cadence, entryid, gitinfo, reports
+ from sessionorc import ledger as ledger_mod
+ from sessionorc import ledgerboard as lb
+ from sessionorc.ledgerboard import board as lb_board
++from sessionorc.ledgerboard import ledger as lb_ledger
+ 
+ log = logging.getLogger("shiftlead.agent")
+ 
+@@ -358,15 +363,16 @@ def plan(
+     _, text, archive, faults = ledger_mod.read_pair(LEDGER, io)
+     if text is None:
+         raise SweepError(ledger_mod.fault_words(LEDGER, faults) if faults else f"no {LEDGER} on {base}")
++    moved = ledger_mod.is_moved(text)
+     own = board_of(root)
+-    if own is None:
++    if own is None and not moved:  # a moved repo may keep no board (§4.4b *The board keeps notes*)
+         raise SweepError(
+             f"no board at {lb.BOARD_DIR}/ or {lb.BOARD_V2_PATH} on {base}: the sweep's event items go on this repo's "
+             "own board"
+         )
+-    url = own[0]
++    url = own[0] if own else origin_url(root)
+     repo = lb.origin_path(url) or Path(root).name
+-    boards, seen = [own], {lb.origin_key(url) or str(Path(root).resolve())}
++    boards, seen = [own] if own else [], {lb.origin_key(url) or str(Path(root).resolve())}
+     roots: dict[str, str] = {}  # each other board's clone, by the name sweep() files it under
+     for other in others:
+         key = lb.origin_key(origin_url(other)) or str(Path(other).resolve())
+@@ -397,6 +403,8 @@ def plan(
+         "boards": [lb.origin_key(b[0]) or b[1] for b in boards],
+         "roots": roots,
+         "checks": rows,
++        "moved": moved,
++        "builds": [],
+         **out,
+     }
+ 
+@@ -733,6 +741,63 @@ def _write_board(
+     return closed
+ 
+ 
++# `reserve(count)`: that many ids from the home's counter, `[(id, its take's nonce or None)]`
++Reserve = Callable[[int], list[tuple[str, str | None]]]
++
++
++def _buildable(led: lb_ledger.Ledger, b: dict[str, Any]) -> bool:
++    """Whether an entry is filed about the gate `b` names: not while one filed about it is still open, nor while the
++    waiting entry is with the person or no longer carries the gate (`plan_check_build` refuses both, and no id is
++    spent on a refusal)."""
++    try:
++        path, archived = led.entry_file(b["id"])
++    except lb.Refused:
++        return False
++    text, arch = led.texts()
++    entry = led.files[path]
++    gates = lb.parse_gates(lb.entries(entry)[0]["blocked_raw"], moved=True)
++    return (
++        not archived
++        and not (gates["decisions"] or gates["steps"])
++        and b["gate"].lower() in {g.lower() for g in lb.gate_items(gates)}
++        and lb.open_check_entry((text, arch), entry, b["gate"]) is None
++    )
++
++
++def _write_builds(
++    root: Path | str, tree: Path, builds: list[dict[str, Any]], reserve: Reserve | None, by: str, today_utc: date
++) -> tuple[list[str], list[str]]:
++    """One `Kind: build` entry for each of `builds` written into `tree` (§4.4b *What the daily gate sweep does*):
++    the lines of what was filed, and of what was not."""
++    filed: list[str] = []
++    said: list[str] = []
++    try:
++        led = lb_ledger.Ledger.open(str(tree / LEDGER))
++        wanted = [b for b in builds if _buildable(led, b)]
++    except (lb.Refused, OSError, ValueError) as e:
++        raise SweepError(f"the ledger could not be read: {e}") from None
++    if not wanted:
++        return filed, said
++    if reserve is None:
++        return filed, [f"build: {len(wanted)} entries not filed — no id counter to take their numbers from"]
++    takes = reserve(len(wanted))
++    resolve = ledger_mod.Registry([str(root)])
++    for b, (tid, take) in zip(wanted, takes, strict=True):
++        try:
++            led = lb_ledger.Ledger.open(str(tree / LEDGER))  # with the entries already written
++            with lb_ledger.prefixed(lb_ledger._names(led)):
++                plan = lb_ledger.plan_check_build(
++                    led, b["id"], b["gate"], b["wrong"], by, tid, take=take, evidence=b.get("evidence"),
++                    resolve=resolve, today=today_utc.isoformat(),
++                )  # fmt: skip
++            lb_ledger.apply(plan)
++        except (lb.Refused, lb_ledger.Unusable, OSError, ValueError) as e:
++            said.append(f"build: {b['id']} {b['gate']}: not filed — {e}")
++            continue
++        filed.append(f"{plan.info['id']} (about {b['id']} {b['gate']}: {b['wrong']})")
++    return filed, said
++
++
+ def _own_board(
+     root: Path | str,
+     p: dict[str, Any],
+@@ -741,29 +806,40 @@ def _own_board(
+     today_utc: date,
+     today_local: date,
+     by: str,
++    builds: list[dict[str, Any]] | None = None,
++    reserve: Reserve | None = None,
+ ) -> str:
++    """This repo's `sweep/` PR: its board items and closes, and a moved repo's build entries."""
++    builds = builds or []
+     earlier = [q for q in prs(root, state="open") if reports.sweep_of(q["head"]) == "sweep"]
+     if earlier:
+-        return (
+-            f"board: an earlier sweep PR #{earlier[0]['number']} is open — {len(items)} to file, "
+-            f"{len(keys)} to close wait for it"
+-        )
++        waits = f"{len(items)} to file, {len(keys)} to close"
++        if builds:
++            waits += f", {len(builds)} entries to file"
++        return f"board: an earlier sweep PR #{earlier[0]['number']} is open — {waits} wait for it"
+     branch = f"{SWEEP_BRANCH}{today_utc.isoformat()}"
+     with Tree(root, p["base"], branch) as tree:
+-        board = str(tree / lb.BOARD_V2_PATH)  # the stub names the directory; a v2 board is refused (split first)
+-        closed = _write_board(
+-            board, items, keys, today_local, by, "the gate sweep: its condition no longer holds", name=Path(root).name
+-        )
++        closed = 0
++        if items or keys:
++            board = str(tree / lb.BOARD_V2_PATH)  # the stub names the directory; a v2 board is refused (split first)
++            # a moved repo's sweep closes only old notes, which have no condition (§4.4b *The board keeps notes*)
++            why = "a note 30 days old is archived" if p.get("moved") else "its condition no longer holds"
++            closed = _write_board(board, items, keys, today_local, by, f"the gate sweep: {why}", name=Path(root).name)
++        filed, said = _write_builds(root, tree, builds, reserve, by, today_utc)
++        if not (items or closed or filed):
++            return "; ".join(said) or "board: nothing to file"
+         # no ledger id: TD-1376 is shiftlead's, and another repo's merge gate refuses a title naming it (TD-2022)
+-        subject = f"board: gate sweep {today_utc.isoformat()} — {len(items)} filed, {closed} closed"
++        kind = "ledger" if filed else "board"
++        subject = f"{kind}: gate sweep {today_utc.isoformat()} — {len(items) + len(filed)} filed, {closed} closed"
+         body = "\n".join(
+-            ["The home's gate sweep (design §4.4, TD-1376) on this repo's own board.", ""]
++            ["The home's gate sweep (design §4.4, TD-1376) on this repo's own board and ledger.", ""]
+             + [f"- file: [{it['kind']}] {it['text']} — Context: {it['context']}" for it in items]
++            + [f"- file: {line}" for line in filed]
+             + [f"- close: {k}" for k in keys]
+             + ["", "Review it like any PR (cadence §4)."]
+         )
+         url = _ship(root, tree, branch, p["base"].removeprefix("origin/"), subject, body)
+-    return f"board: opened {url}"
++    return "; ".join([f"board: opened {url}", *said])
+ 
+ 
+ NOTICES_BRANCH = reports.NOTICES_PREFIX  # a PR on another repo's board: notices/<this repo>-sweep-<UTC date>
+@@ -929,14 +1005,15 @@ def apply(
+     handed: Collection[int] = (),
+     save: Callable[[str, dict[str, Any]], None] | None = None,
+     now: datetime | None = None,
++    reserve: Reserve | None = None,
+ ) -> list[str]:
+     """Make the plan's writes: the lifts one PR, this repo's board items and closes one sweep PR, then each
+     other registered repo's board one notices PR there. One line each of what was done or skipped; a step that
+     fails stops only itself. `login` and `handed` say whose an open PR is, `save` keeps the lifts PR's entry."""
+     said: list[str] = []
+     items, keys = list(p["to_file"].get(p["own"], [])), list(p["to_close"].get(p["own"], []))
+-    if p["lifts"] or items or keys:
+-        said += _apply_own(root, p, items, keys, today_utc, today_local, by, login, handed, save, now)
++    if p["lifts"] or items or keys or p.get("builds"):
++        said += _apply_own(root, p, items, keys, today_utc, today_local, by, login, handed, save, now, reserve)
+     for board in sorted({*p["to_file"], *p["to_close"]} - {p["own"]}):
+         got, ks = list(p["to_file"].get(board, [])), list(p["to_close"].get(board, []))
+         if got or ks:
+@@ -960,8 +1037,9 @@ def _apply_own(
+     handed: Collection[int],
+     save: Callable[[str, dict[str, Any]], None] | None,
+     now: datetime | None,
++    reserve: Reserve | None = None,
+ ) -> list[str]:
+-    """The lifts and this repo's own board (`apply`)."""
++    """The lifts and this repo's own board and, in a moved repo, the build entries (`apply`)."""
+     said: list[str] = []
+     extra: list[dict] = []
+     failed: list[tuple[dict[str, Any], str]] = []
+@@ -976,7 +1054,11 @@ def _apply_own(
+                 said += got
+         except (SweepError, lb.Refused, OSError, subprocess.SubprocessError) as e:
+             said.append(f"lifts: not done — {e}")
+-    if failed:
++    builds = list(p.get("builds") or [])
++    if failed and p.get("moved"):  # work for a session, not a question (§4.4b)
++        for x, why in failed:
++            builds.append({"id": x["id"], "gate": x["gate"], "wrong": "unwritten", "evidence": why[:200]})
++    elif failed:
+         own = board_of(root)
+         asked = _contexts(own[2]) if own else set()
+         for x, why in failed:
+@@ -998,9 +1080,9 @@ def _apply_own(
+                     "lifts": None,
+                 }
+             )
+-    if items or keys or extra:
++    if items or keys or extra or builds:
+         try:
+-            said.append(_own_board(root, p, items + extra, keys, today_utc, today_local, by))
++            said.append(_own_board(root, p, items + extra, keys, today_utc, today_local, by, builds, reserve))
+         except (SweepError, lb.Refused, OSError, subprocess.SubprocessError) as e:
+             said.append(f"board: not done — {e}")
+     return said
+@@ -1210,6 +1292,7 @@ def sweep(
+     handed: Collection[int] = (),
+     save: Callable[[str, dict[str, Any]], None] | None = None,
+     now: datetime | None = None,
++    reserve: Reserve | None = None,
+ ) -> tuple[dict[str, Any] | None, str | None]:
+     """One sweep of `root`: `(reading, None)` — the plan with `applied`, its lines — or `(None, why)`."""
+     try:
+@@ -1217,8 +1300,9 @@ def sweep(
+     except (SweepError, lb.Refused, OSError, subprocess.SubprocessError) as e:
+         return None, str(e)
+     applied = apply(
+-        root, p, today_utc=today_utc, today_local=today_local, by=by, login=login, handed=handed, save=save, now=now
+-    )
++        root, p, today_utc=today_utc, today_local=today_local, by=by, login=login, handed=handed, save=save, now=now,
++        reserve=reserve,
++    )  # fmt: skip
+     try:
+         applied += record_pass(root, p["base"], today_utc)
+     except Exception as e:  # noqa: BLE001 — the record pass never loses the sweep's own writes from the reading
+@@ -1232,6 +1316,8 @@ def summary(got: dict[str, Any]) -> str:
+     closed = sum(len(v) for v in got["to_close"].values())
+     lifts = ", ".join(f"{x['id']} {x['gate']}" for x in got["lifts"]) or "none"
+     line = f"{len(got['checks'])} event check(s); lifts: {lifts}; {filed} item(s) to file, {closed} to close"
++    if got.get("builds"):
++        line += f", {len(got['builds'])} build entr(ies)"
+     return line + "".join(f"\n  → {a}" for a in got.get("applied") or [])
+ 
+ 
+diff --git a/src/sessionorc/numbering.py b/src/sessionorc/numbering.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a75923b5092f47a3b957355b2b66ee5a82be09b0
+--- /dev/null
++++ b/src/sessionorc/numbering.py
+@@ -0,0 +1,261 @@
++"""Numbers for entries filed without one, in a moved repo (design §4.4b *Giving the number*, TD-3600).
++
++A giver holds a lock on origin, the branch `cadence/numbers`: it fetches, stops where nothing waits or its own
++pull request of that branch is open, takes the ids, writes the commit on the default branch as fetched, pushes it
++only if the branch is not there (or is a dead giver's, ten minutes old), fetches again, then opens the pull
++request. `give` is that, and `verdict` is what the home asks of a head it finds open before it prechecks or merges
++it. Both shell out and are called in a thread; the home's passes are `agent_numbers`."""
++
++from __future__ import annotations
++
++import json
++import subprocess
++import time
++from collections.abc import Callable
++from dataclasses import dataclass
++from pathlib import Path
++
++from sessionorc import board as board_mod
++from sessionorc import gatesweep, gitinfo, reports, workorders
++from sessionorc import ledger as ledger_mod
++from sessionorc import ledgerboard as lb
++from sessionorc.ledgerboard import ledger as lb_ledger
++
++BRANCH = reports.NUMBERS_BRANCH
++REF = f"refs/heads/{BRANCH}"
++DEAD_AFTER = 600.0  # a branch with no open PR holds the lock until its commit is this old
++TITLE_MAX = 256  # the forge's bound on a pull request's title, which is the commit's subject
++TOOL = "shiftlead"
++
++# `reserve(count)`: that many ids from the home's counter, `[(id, its take's nonce or None)]`
++Reserve = Callable[[int], list[tuple[str, str | None]]]
++
++
++@dataclass(frozen=True)
++class Given:
++    """The pull request a give opened: its number, its head and its line for the log."""
++
++    pr: int
++    head: str
++    line: str
++
++
++def _git(root: Path | str, *args: str, ident: list[str] | None = None) -> str:
++    """`git <args>` in `root`, its stdout; SweepError in git's own words."""
++    cp = gatesweep._git(root, *args, ident=ident)
++    if cp.returncode != 0:
++        raise gatesweep.SweepError(gatesweep._words(cp, f"git {args[0]}"))
++    return cp.stdout
++
++
++def _listed(root: Path | str, *args: str) -> list[str]:
++    """The NUL-separated fields of a `git <args>` that was given `-z`: a path comes as it is, never quoted, and a
++    byte that is no UTF-8 is kept (surrogateescape)."""
++    cp = subprocess.run(
++        [*gitinfo.GIT, "-C", str(root), *args], capture_output=True, timeout=gatesweep.GIT_TIMEOUT, check=False
++    )
++    if cp.returncode != 0:
++        words = cp.stderr.decode("utf-8", errors="replace").strip().splitlines()
++        raise gatesweep.SweepError(f"git {args[0]}: {words[-1][:200] if words else f'exit {cp.returncode}'}")
++    return [f for f in cp.stdout.decode("utf-8", errors="surrogateescape").split("\0") if f]
++
++
++def waiting(root: Path | str, ref: str) -> list[str]:
++    """The files of `unnumbered/` at `ref` that can be given a number, by name without `.md`, in name order: none
++    where the ledger there has not moved. A file `unnumbered_problem()` faults is left where it is, as `load()`
++    leaves it out."""
++    readme = gatesweep._show(root, ref, f"{gatesweep.LEDGER}/{lb.LEDGER_README}")
++    if readme is None or not ledger_mod.is_moved(readme):
++        return []
++    under = f"{gatesweep.LEDGER}/{lb.UNNUMBERED_DIR}/"
++    out = []
++    for path in sorted(_listed(root, "ls-tree", "-r", "-z", "--name-only", ref, "--", under)):
++        name = path.removeprefix(under)
++        if not lb_ledger.UNNUMBERED_FILE_RE.fullmatch(name):
++            continue
++        text = gatesweep._show(root, ref, path)
++        if text is not None and lb.unnumbered_problem(text) is None:
++            out.append(name.removesuffix(".md"))
++    return out
++
++
++def subject(gives: list[tuple[str, str]]) -> str:
++    """The commit's subject for `[(id, stem)]`, the one the verdict reads."""
++    return lb.person_subject(TOOL, "number", [f"{tid}={stem}" for tid, stem in gives])
++
++
++def fits(stems: list[str]) -> list[str]:
++    """As many of `stems` as one title holds, taken in order: the id is allowed nine digits."""
++    out: list[str] = []
++    for stem in stems:
++        if out and len(subject([("TD-999999999", s) for s in [*out, stem]])) > TITLE_MAX:
++            break
++        out.append(stem)
++    return out
++
++
++def open_pr(root: Path | str) -> int | None:
++    """The number of this repo's own open pull request from `cadence/numbers`, whoever opened it; a fork's branch of
++    that name is not this one. None where there is none."""
++    cp = gatesweep._gh(root, "pr", "list", "--state", "open", "--head", BRANCH, "--json", "number,isCrossRepository")
++    if cp.returncode != 0:
++        raise gatesweep.SweepError(gatesweep._words(cp, "gh pr list"))
++    try:
++        rows = json.loads(cp.stdout or "[]")
++        return next((int(r["number"]) for r in rows if not r.get("isCrossRepository")), None)
++    except (ValueError, TypeError, KeyError, AttributeError):
++        raise gatesweep.SweepError("gh pr list: output is not its --json") from None
++
++
++def drop_branch(root: Path | str, head: str) -> str | None:
++    """Delete `cadence/numbers` on origin while it still holds `head`; None, or why it is still there."""
++    cp = gatesweep._git(root, "push", "-q", f"--force-with-lease={REF}:{head}", "origin", f":{REF}")
++    return None if cp.returncode == 0 else gatesweep._words(cp, f"git push --delete {BRANCH}")
++
++
++def _lock_holder(root: Path | str, now: float) -> str | None:
++    """What a push of the lock may name as there: `""` where origin has no such branch, the commit of one left by a
++    dead giver, or None where its commit is younger than `DEAD_AFTER`."""
++    listed = _git(root, "ls-remote", "origin", REF).split()
++    if not listed:
++        return ""
++    sha = listed[0]
++    _git(root, "fetch", "-q", "--no-tags", "origin", REF)
++    made = int(_git(root, "show", "-s", "--format=%ct", sha).strip())
++    return sha if now - made >= DEAD_AFTER else None
++
++
++def give(root: Path | str, reserve: Reserve, *, now: float | None = None) -> Given | None:
++    """Give numbers to the files waiting on `root`'s default branch, in one pull request (the four steps). None where
++    there is nothing to give or another giver has the lock; SweepError where a step could not be made."""
++    fetched = workorders.fetch_origin(root)
++    if not fetched.ok:
++        raise gatesweep.SweepError(f"origin could not be fetched: {fetched.why}")
++    want = f"origin/{fetched.branch}"
++    stems = waiting(root, want)
++    if not stems or open_pr(root) is not None:
++        return None
++    held = _lock_holder(root, time.time() if now is None else now)
++    if held is None:
++        return None
++    batch = fits(stems)
++    takes = reserve(len(batch))
++    if len(takes) != len(batch):
++        raise gatesweep.SweepError(f"{len(batch)} ids were asked for and {len(takes)} given")
++    with gatesweep.Tree(root, want) as tree:
++        try:
++            led = lb_ledger.Ledger.open(str(tree / gatesweep.LEDGER))
++            gives = [(f"{stem}.md", tid, take) for stem, (tid, take) in zip(batch, takes, strict=True)]
++            resolve = ledger_mod.Registry([str(root)])
++            with lb_ledger.prefixed(lb_ledger._names(led)):
++                plan = lb_ledger.plan_number(led, gives, resolve=resolve)
++            lb_ledger.apply(plan)
++        except (lb.Refused, lb_ledger.Unusable, ValueError, OSError) as e:
++            raise gatesweep.SweepError(f"the numbers could not be written: {e}") from None
++        numbered = [(n["id"], Path(n["file"]).stem) for n in plan.info["numbered"]]
++        if not numbered:
++            return None
++        title = subject(numbered)
++        ident = []
++        for key in ("user.name", "user.email"):
++            if v := gatesweep._git(root, "config", key).stdout.strip():
++                ident += ["-c", f"{key}={v}"]
++        _git(tree, "add", "-A", "--", gatesweep.LEDGER)
++        _git(tree, "commit", "-q", "-m", title, ident=ident)
++        head = _git(tree, "rev-parse", "HEAD").strip()
++        pushed = gatesweep._git(tree, "push", "-q", f"--force-with-lease={REF}:{held}", "origin", f"HEAD:{REF}")
++        if pushed.returncode != 0:
++            return None  # another giver has it: the ids go unused
++        try:
++            again = workorders.fetch_origin(root, fetched.branch)
++            if not again.ok:
++                raise gatesweep.SweepError(f"origin could not be fetched: {again.why}")
++            left = set(waiting(root, want))
++            if any(stem not in left for _, stem in numbered):  # a pull request merged in between
++                if why := drop_branch(root, head):
++                    raise gatesweep.SweepError(why)
++                return None
++            # the home's own status, before the pull request: the function `board._land` writes it with
++            board_mod._own_status(Path(root), tree, want, head, board_mod._Clock())
++            body = "\n".join(
++                [
++                    "Numbers for entries filed without one (design §4.4b *Giving the number*, TD-3600).",
++                    "",
++                    *[f"- {tid}: {lb.UNNUMBERED_DIR}/{stem}.md" for tid, stem in numbered],
++                ]
++            )
++            cp = gatesweep._gh(
++                tree, "pr", "create", "--base", fetched.branch, "--head", BRANCH, "--title", title, "--body", body
++            )
++            if cp.returncode != 0:
++                raise gatesweep.SweepError(gatesweep._words(cp, "gh pr create"))
++            url = (cp.stdout.strip().splitlines() or [""])[-1]
++            number = int(url.rstrip("/").rsplit("/", 1)[-1])
++        except (gatesweep.SweepError, OSError, subprocess.SubprocessError, ValueError) as e:
++            why = drop_branch(root, head)
++            raise gatesweep.SweepError(f"{e}" + (f"; {why}" if why else f"; {BRANCH} deleted again")) from None
++    return Given(number, head, f"numbers: opened {url} — {', '.join(tid for tid, _ in numbered)}")
++
++
++def _files(root: Path | str, ref: str, paths: list[str]) -> dict[str, str]:
++    """`paths` at `ref` as `{path: text}`, by one `git cat-file --batch`: the absent ones left out, and any whose
++    name holds a line break, which that command's input cannot say."""
++    paths = [p for p in paths if "\n" not in p and "\r" not in p]
++    cp = subprocess.run(
++        [*gitinfo.GIT, "-C", str(root), "cat-file", "--batch"],
++        input="".join(f"{ref}:{p}\n" for p in paths).encode("utf-8", errors="surrogateescape"),
++        capture_output=True,
++        timeout=gatesweep.GIT_TIMEOUT,
++        check=True,
++    )
++    out, data, at = {}, cp.stdout, 0
++    for path in paths:
++        end = data.index(b"\n", at)
++        meta, at = data[at:end].split(), end + 1
++        if meta[-1] == b"missing":
++            continue
++        size = int(meta[-1])
++        out[path] = data[at : at + size].decode("utf-8", errors="surrogateescape")
++        at += size + 1
++    return out
++
++
++def _changes(root: Path | str, base: str, head: str) -> list[tuple[str, str, str]]:
++    """`(old mode, new mode, path)` for every path that differs, a rename as a deletion and an addition, gitlinks
++    included whatever the repo's own settings ignore."""
++    out = _listed(root, "diff", "--raw", "-z", "--no-renames", "--ignore-submodules=none", base, head)
++    rows = zip(out[::2], out[1::2], strict=True)
++    return [(meta.split()[0].lstrip(":"), meta.split()[1], path) for meta, path in rows]
++
++
++def verdict(root: Path | str, head: str, want: str, created: str | None) -> tuple[bool | None, str]:
++    """The two things the home asks of a head it finds open (§4.4b *How the home lands one it finds open*): that its
++    commit's subject names the `number` write, and that the one verdict passes it. The verdict compares texts, so it
++    is asked only of a change that is all ordinary files (mode 100644 on each side) it can be shown; any other fails
++    it. `(True, "")`, `(False, which failed)`, or `(None, why)` where the head could not be read."""
++    try:
++        if gatesweep._git(root, "cat-file", "-e", f"{head}^{{commit}}").returncode != 0:
++            _git(root, "fetch", "-q", "--no-tags", "origin", REF)
++        title = _git(root, "show", "-s", "--format=%s", head).strip()
++        parts = lb.person_subject_parts(title)
++        if parts is None or parts["action"] != "number":
++            return False, "its commit's subject does not name a number write"
++        base = _git(root, "merge-base", want, head).strip()
++        changes = _changes(root, base, head)
++        changed = [path for _, _, path in changes]
++        trees = []
++        for ref in (base, head):
++            listed = _listed(root, "ls-tree", "-r", "-z", "--name-only", ref, "--", f"{gatesweep.LEDGER}/")
++            trees.append(_files(root, ref, sorted({*listed, *changed})))
++        for old, new, path in changes:
++            if {old, new} - {"000000", "100644"} or not any(path in t for t in trees):
++                return False, f"the verdict does not pass it: {path!r} is not an ordinary file it can read"
++        got = lb_ledger.person_pr_verdict(
++            *trees, title, (created or "")[:10] or None, resolve=ledger_mod.Registry([str(root)])
++        )
++    except (gatesweep.SweepError, lb.Refused, OSError, ValueError, subprocess.SubprocessError) as e:
++        return None, f"the head could not be judged: {e}"
++    if got["carve_out"]:
++        return True, ""
++    why = "the verdict does not pass it: " + "; ".join(t for _, t in got["review"])
++    return False, why.encode("utf-8", errors="backslashreplace").decode()  # it goes into the reading, as JSON
+diff --git a/src/sessionorc/reports.py b/src/sessionorc/reports.py
+index 5bc21eb867aad48537b6a878a5039d3cd86e1e91..56d135a6eaf0875dcd6bab824c66124e67ea08a7 100644
+--- a/src/sessionorc/reports.py
++++ b/src/sessionorc/reports.py
+@@ -423,6 +423,7 @@ SYNC_PIN = cadence.PIN
+ SWEEP_PREFIX = "sweep/"  # the gate sweep's PR on its own repo's board: sweep/<UTC date>
+ NOTICES_PREFIX = "notices/"  # its PR on another repo's board: notices/<slug>-sweep-<UTC date>
+ RECORD_PREFIX = "record/"  # its PR of designs' Go on their review records: record/<UTC date> (TD-2222)
++NUMBERS_BRANCH = "cadence/numbers"  # the lock and head of the numbers given to entries filed without one (§4.4b)
+ LIFTS_PREFIX = "lifts/"  # a pass's lifts in one PR: lifts/<YYYY-MM-DDTHHMMZ> (`gatesweep.lifts_branch`, TD-3509)
+ LIFTS_HEAD_RE = re.compile(r"lifts/(\d{4}-\d\d-\d\d)T([01]\d|2[0-3])[0-5]\dZ")
+ # a lifts PR body's line for each lift it holds: `- lift: TD-n <gate> — <evidence, or date reached>`
+diff --git a/src/sessionorc/sync.py b/src/sessionorc/sync.py
+index f915f950e71d7dfa6c38d6be4a1e723a9d2167a1..2f73be3ca463a68ed0927c2aa2c91fe43c800543 100644
+--- a/src/sessionorc/sync.py
++++ b/src/sessionorc/sync.py
+@@ -584,13 +584,16 @@ def precheck_blocked(root: Path | str, repo: str) -> str | None:
+ 
+ def uncounted(repo: str, prs: list[dict[str, Any]], sync: dict[str, Any]) -> bool:
+     """Whether `precheck-pr.json` holds a sync PR's run that ended with no status and that the sync pass has yet to
+-    count (`tend_precheck`): a start now would write over it, and the pass with no reading would be lost."""
++    count (`tend_precheck`): a start now would write over it, and the pass with no reading would be lost. A lifts PR's
++    run and a numbering PR's are left out: their own passes count those."""
+     f = promote.precheck_pr_run(repo)
+     if not f or f.get("pid") is None or f.get("counted") or promote._going(f):
+         return False
+     n, sha = str(f.get("pr")), str(f.get("sha") or "")
+     pr = next((p for p in prs if str(p.get("number")) == n), None)
+-    if pr is None or str(pr.get("head") or "") != sha or reports.lifts_of(pr.get("branch")):
++    if pr is None or str(pr.get("head") or "") != sha:
++        return False
++    if reports.lifts_of(pr.get("branch")) or pr.get("branch") == reports.NUMBERS_BRANCH:
+         return False
+     return unprechecked(pr) and not settled(sync.get(n), sha)
+ 
+@@ -602,6 +605,7 @@ def tend_precheck(
+     sync: dict[str, Any] | None,
+     at: str,
+     lifts: dict[str, Any] | None = None,
++    numbers: dict[str, Any] | None = None,
+ ) -> str | None:
+     """The life of `precheck-pr.json`, once a pass under the promote lock, before the candidates (§6 *Sync*
+     step 4): a `pid: null` file is dropped, uncounted; a PR no longer open, or a head that moved, kills a
+@@ -609,8 +613,9 @@ def tend_precheck(
+     toward `SYNC_TRIES`, once (`counted`), after which a later pass may start a new one; a status on the
+     head ends it, whatever the exit. Changes `sync` in place; returns the PR it counted, which this pass
+     leaves waiting. The bound is judged first, as the readings' pass judges it. A lifts PR's run counts in its own
+-    entry of `lifts`, by branch (§4.4 *The home lands it*). The book a caller does not hold is None, and a run that
+-    counts there is left as it is for the pass that holds it: `lifts` in the sync pass, `sync` in the lifts pass."""
++    entry of `lifts`, by branch (§4.4 *The home lands it*), and a numbers PR's in `numbers`, by its number (§4.4b
++    *How the home lands one it finds open*). The book a caller does not hold is None, and a run that counts there is
++    left as it is for the pass that holds it."""
+     promote.precheck_pr_bound(root, repo, must(at))
+     f = promote.precheck_pr_run(repo)
+     if not f:
+@@ -630,7 +635,9 @@ def tend_precheck(
+         promote.clear(repo, "precheck-pr")  # its status is the gate's to read
+         return None
+     book, key = sync, n
+-    if reports.lifts_of(pr.get("branch")):
++    if pr.get("branch") == reports.NUMBERS_BRANCH:
++        book = numbers
++    elif reports.lifts_of(pr.get("branch")):
+         book, key = lifts, str(pr.get("branch"))
+         if book is None or (book.get(key) or {}).get("head") != sha:
+             return None
+diff --git a/tests/test_gate_sweep.py b/tests/test_gate_sweep.py
+index ba4632ae8741fb1c17a40458984c122f9c5464ec..8d4b6e4662d0452ca056d033962083d8a155149b 100644
+--- a/tests/test_gate_sweep.py
++++ b/tests/test_gate_sweep.py
+@@ -10,6 +10,7 @@ import json
+ import logging
+ import os
+ import re
++import shutil
+ import subprocess
+ import sys
+ from datetime import UTC as ZONE
+@@ -1187,3 +1188,102 @@ def test_the_entrys_context_is_read_back_as_its_lead_and_its_bullets(section, wa
+     from sessionorc import board
+ 
+     assert board.asked_context(REASKED.format(ask="Go?", context=section, answers="Go", digest="0" * 16)) == want
++
++
++# ── a moved repo (§4.4b *What the daily gate sweep does*, TD-3600) ──────────────────────────────
++
++
++def _move(root: Path, extra: dict[str, str] | None = None) -> None:
++    """The fixture's repo moved to `Ledgerboard: 4`: TD-8's question as a moved ledger writes one."""
++    led = root / "docs" / "ledger"
++    (led / "README.md").write_text("# Ledger\n\nLedgerboard: 4\nPeople: paul\n")
++    asked = "**Ask:** Should it go?"
++    (led / "TD-8.md").write_text(PERSON.replace(asked, f"{asked}\n**Answers:** Go | No"))
++    for tid, text in (extra or {}).items():
++        (led / f"{tid}.md").write_text(text)
++    _commit_push(root, "moved")
++
++
++def _rows(root: Path, **over) -> None:
++    (root.parent / "checks.json").write_text(json.dumps({"checks": [{**PASSED, **over}]}))
++
++
++def _ids(n: list[int]):
++    def reserve(count: int) -> list[tuple[str, str | None]]:
++        first = 40 + len(n)
++        n.extend(range(first, first + count))
++        return [(f"TD-{i}", None) for i in range(first, first + count)]
++
++    return reserve
++
++
++def _sweep_pr(root: Path) -> list[dict]:
++    return [p for p in _prs(root).values() if p["head"].startswith("sweep/")]
++
++
++def test_a_moved_repos_broken_check_files_one_entry_and_no_board_item(repo):
++    root, _ = repo
++    _move(root)
++    _rows(root, outcome="error", evidence="no such pull request")
++    taken: list[int] = []
++    got = _swept(root, reserve=_ids(taken))
++    assert got["moved"] and not got["to_file"] and len(got["builds"]) == 1
++    [pr] = _sweep_pr(root)
++    assert pr["title"] == "ledger: gate sweep 2026-11-05 — 1 filed, 0 closed"
++    branch = "sweep/2026-11-05"
++    new = _branch(root, branch, "docs/ledger/TD-040.md")
++    assert "A check that another entry waits on is broken" in new and "**Kind:** build" in new
++    assert "Repair the check, drop the gate, or ask the person on TD-7." in new
++    assert "check filed: event (x-merged)" in _branch(root, branch, "docs/ledger/TD-7.md")
++    assert "decide" not in _branch(root, branch, "docs/user_attention.md")
++    assert not [p for p in _prs(root).values() if p["head"].startswith("notices/")]
++    # while that pull request is open, and once it has merged, no second is filed and no id is spent
++    _swept(root, reserve=_ids(taken), now=NOW.replace(day=6))
++    assert len(_sweep_pr(root)) == 1 and len(taken) == 1
++    _git("-C", str(root), "fetch", "-q", "origin", branch)
++    _git("-C", str(root), "merge", "-q", "--ff-only", "FETCH_HEAD")
++    _git("-C", str(root), "push", "-q", "origin", "main")
++    _set_prs(root, {n: {**p, "state": "merged"} for n, p in _prs(root).items()})
++    got = _swept(root, reserve=_ids(taken), now=NOW.replace(day=7))
++    assert not got["builds"] and len(_sweep_pr(root)) == 1 and len(taken) == 1
++
++
++def test_a_moved_repos_lift_that_cannot_be_written_is_a_build_entry(repo, monkeypatch):
++    root, _ = repo
++    _move(root)
++
++    def refuse(tree, x, by):
++        raise gatesweep.SweepError("ledger.py lift: refused")
++
++    monkeypatch.setattr(gatesweep, "_write_lift", refuse)
++    got = _swept(root, reserve=_ids([]))
++    [pr] = _sweep_pr(root)
++    assert "TD-040 (about TD-7 event (x-merged): unwritten)" in pr["body"], got["applied"]
++    assert "A finished wait could not be lifted" in _branch(root, "sweep/2026-11-05", "docs/ledger/TD-040.md")
++
++
++def test_a_moved_repo_with_no_board_is_swept_and_with_no_counter_files_nothing(repo):
++    root, _ = repo
++    _move(root)
++    shutil.rmtree(root / "docs" / "user_attention")
++    (root / "docs" / "user_attention.md").unlink()
++    _commit_push(root, "no board")
++    _rows(root, outcome="impossible")
++    got = _swept(root)
++    assert "1 entries not filed — no id counter" in " ".join(got["applied"]) and not _sweep_pr(root)
++
++
++def test_a_moved_repos_old_note_is_archived_and_nothing_else_is_written_to_the_board(repo):
++    root, _ = repo
++    shutil.rmtree(root / "docs" / "user_attention")
++    write_board(root, BOARD + "- [ ] fyi 2026-09-01 (session n/a) — an old note. Context: x.\n")
++    _move(root)
++    _rows(root, outcome="not yet")
++    got = _swept(root)
++    assert [len(v) for v in got["to_close"].values()] == [1] and not got["to_file"] and not got["builds"]
++    [pr] = _sweep_pr(root)
++    assert pr["title"] == "board: gate sweep 2026-11-05 — 0 filed, 1 closed"
++    changed = _git("-C", str(root), "diff", "--name-only", "origin/main", f"origin/{pr['head']}").splitlines()
++    [closed] = [p for p in changed if "/archive/" in p]
++    text = _branch(root, pr["head"], closed)
++    assert "the gate sweep: a note 30 days old is archived" in text and "no longer holds" not in text
+diff --git a/tests/test_numbers.py b/tests/test_numbers.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..df2ccac6cdd404d034e62ee1eda41442da8bc114
+--- /dev/null
++++ b/tests/test_numbers.py
+@@ -0,0 +1,553 @@
++"""TD-3600, design §4.4b *Giving the number*: an entry filed with no number is given one once, under the lock on the
++branch `cadence/numbers`, in one pull request the home merges. `numbering` is run on real repos with a bare origin,
++the fake forge and the vendored writer; the home's passes (`agent_numbers`) with every outward call stubbed."""
++
++from __future__ import annotations
++
++import asyncio
++import json
++import subprocess
++import sys
++from datetime import UTC, datetime
++from pathlib import Path
++
++import pytest
++from conftest import fake_gh_bin, park_ticks, with_origin
++
++from sessionorc import agent_numbers, board, cadence, gatesweep, numbering, promote, reports, seams, sync, workorders
++
++STEM = "2026-11-01-deadbeef"
++ENTRY = "## Buy the thing\n\n**Priority:** Low\n**Type:** debt\n**Status:** Open\n\n**Why:** w.\n\n**Fix:** f.\n"
++README = "# Ledger\n\nLedgerboard: 4\nPeople: paul\n"
++
++
++def _git(*a: str) -> str:
++    return subprocess.run(["git", *a], capture_output=True, text=True, check=True).stdout
++
++
++def _bare(root: Path) -> str:
++    return str(root.parent / f"{root.name}-origin.git")
++
++
++def _commit(root: Path, msg: str) -> None:
++    _git("-C", str(root), "add", "-A")
++    _git("-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", msg)
++
++
++def _push(root: Path, msg: str) -> None:
++    _commit(root, msg)
++    _git("-C", str(root), "push", "-q", "origin", "main")
++
++
++def _state(root: Path) -> dict:
++    f = Path(_bare(root)) / "fake-gh.json"
++    return json.loads(f.read_text()) if f.exists() else {}
++
++
++def _set_state(root: Path, **kw) -> None:
++    (Path(_bare(root)) / "fake-gh.json").write_text(json.dumps({"prs": {}, **_state(root), **kw}))
++
++
++def _heads(root: Path) -> list[str]:
++    return _git("--git-dir", _bare(root), "for-each-ref", "--format=%(refname:short)", "refs/heads").split()
++
++
++def _ids():
++    """A counter as the home's: each call takes the next ids."""
++    taken: list[int] = []
++
++    def reserve(count: int) -> list[tuple[str, str | None]]:
++        first = 40 + len(taken)
++        taken.extend(range(first, first + count))
++        return [(f"TD-{n}", None) for n in range(first, first + count)]
++
++    reserve.taken = taken
++    return reserve
++
++
++def _make(tmp_path: Path, monkeypatch, toml: str = "") -> Path:
++    root = tmp_path / "r"
++    unnumbered = root / "docs" / "ledger" / "unnumbered"
++    unnumbered.mkdir(parents=True)
++    (root / "docs" / "ledger" / "README.md").write_text(README)
++    (unnumbered / f"{STEM}.md").write_text(ENTRY)
++    if toml:
++        (root / "docs" / "cadence.toml").write_text(toml)
++    _git("init", "-q", "-b", "main", str(root))
++    _git("-C", str(root), "config", "user.name", "t")
++    _git("-C", str(root), "config", "user.email", "t@example.com")
++    _commit(root, "seed")
++    with_origin(root)
++    monkeypatch.setenv("PATH", f"{fake_gh_bin(tmp_path / 'bin')}:{Path(sys.executable).parent}:/usr/bin:/bin")
++    return root
++
++
++@pytest.fixture
++def repo(tmp_path, monkeypatch):
++    return _make(tmp_path, monkeypatch)
++
++
++def test_an_unnumbered_entry_is_numbered_once_and_keeps_its_text(repo):
++    reserve = _ids()
++    got = numbering.give(repo, reserve)
++    assert got is not None and got.pr == 1
++    pr = _state(repo)["prs"]["1"]
++    assert pr["head"] == "cadence/numbers" and pr["base"] == "main"
++    assert pr["title"] == f"shiftlead: person number TD-040={STEM} (session n/a)"
++    assert _git("--git-dir", _bare(repo), "log", "-1", "--format=%s", "cadence/numbers").strip() == pr["title"]
++    after = _git("--git-dir", _bare(repo), "show", "cadence/numbers:docs/ledger/TD-040.md")
++    assert after == ENTRY.replace("## Buy the thing", "## TD-040: Buy the thing")
++    listed = _git("--git-dir", _bare(repo), "ls-tree", "-r", "--name-only", "cadence/numbers")
++    assert STEM not in listed
++    assert "statuses" not in _state(repo), "a repo with no precheck gets no written status"
++    # a second giver, this home or another, stops at the open pull request and takes no id
++    assert numbering.give(repo, reserve) is None and reserve.taken == [40]
++    assert list(_state(repo)["prs"]) == ["1"]
++
++
++def test_the_homes_own_status_is_written_before_the_pull_request_is_created(tmp_path, monkeypatch):
++    root = _make(tmp_path, monkeypatch, 'precheck = "true"\n')
++    got = numbering.give(root, _ids())
++    state = _state(root)
++    assert [(s["sha"], s["context"], s["state"]) for s in state["statuses"]] == [
++        (got.head, "cadence/precheck", "success")
++    ]
++    calls = [c[:2] for c in state["calls"]]
++    assert calls.index(["api", "-X"]) < calls.index(["pr", "create"])
++
++
++def test_a_status_that_cannot_be_written_still_opens_the_pull_request(tmp_path, monkeypatch):
++    root = _make(tmp_path, monkeypatch, 'precheck = "true"\n')
++    monkeypatch.setenv("FAKE_GH_STATUS", "fail")
++    assert numbering.give(root, _ids()).pr == 1
++
++
++def test_a_clone_fetched_before_the_others_merge_opens_nothing_and_deletes_its_branch(repo, tmp_path):
++    other = tmp_path / "other"
++    _git("clone", "-q", _bare(repo), str(other))
++
++    def reserve(count):  # between the take and the push, the other giver's pull request merges
++        (other / "docs" / "ledger" / "unnumbered" / f"{STEM}.md").rename(other / "docs" / "ledger" / "TD-39.md")
++        _push(other, "numbered elsewhere")
++        return [("TD-40", None)]
++
++    assert numbering.give(repo, reserve) is None
++    assert "cadence/numbers" not in _heads(repo) and not _state(repo).get("prs")
++
++
++def test_a_giver_that_pushed_first_keeps_the_lock(repo, tmp_path):
++    other = tmp_path / "other"
++    _git("clone", "-q", _bare(repo), str(other))
++
++    def reserve(count):  # another giver pushes the branch before this one does
++        _git("-C", str(other), "push", "-q", "origin", "HEAD:refs/heads/cadence/numbers")
++        return [("TD-40", None)]
++
++    before = _git("--git-dir", _bare(repo), "rev-parse", "main")
++    assert numbering.give(repo, reserve) is None
++    assert _git("--git-dir", _bare(repo), "rev-parse", "cadence/numbers") == before and not _state(repo).get("prs")
++
++
++def test_a_dead_givers_branch_is_taken_over_after_ten_minutes_and_not_before(repo):
++    _git("-C", str(repo), "push", "-q", "origin", "HEAD:refs/heads/cadence/numbers")
++    reserve = _ids()
++    made = int(_git("-C", str(repo), "show", "-s", "--format=%ct", "HEAD").strip())
++    assert numbering.give(repo, reserve, now=made + 599) is None and reserve.taken == []
++    assert numbering.give(repo, reserve, now=made + 600).pr == 1
++
++
++def test_a_forks_branch_of_that_name_holds_nothing_back(repo):
++    _set_state(repo, prs={"1": {"head": "cadence/numbers", "state": "open", "fork": True, "base": "main"}})
++    assert numbering.give(repo, _ids()).pr == 2
++
++
++def test_a_pull_request_the_forge_would_not_open_leaves_no_branch(repo, monkeypatch):
++    monkeypatch.setenv("FAKE_GH_FAIL", "create")
++    with pytest.raises(gatesweep.SweepError, match="deleted again"):
++        numbering.give(repo, _ids())
++    assert "cadence/numbers" not in _heads(repo)
++
++
++def test_a_faulty_file_and_a_repo_that_has_not_moved_wait(repo):
++    (repo / "docs" / "ledger" / "unnumbered" / "2026-11-02-0badf00d.md").write_text("no heading\n")
++    _push(repo, "a faulty one")
++    assert numbering.waiting(repo, "origin/main") == [STEM]
++    (repo / "docs" / "ledger" / "README.md").write_text("# Ledger\n\nLedgerboard: 3\n")
++    _push(repo, "not moved")
++    assert numbering.waiting(repo, "origin/main") == []
++
++
++def test_one_pull_request_holds_what_its_title_holds():
++    stems = [f"2026-11-01-{n:08x}" for n in range(20)]
++    batch = numbering.fits(stems)
++    assert 5 <= len(batch) < 20 and batch == stems[: len(batch)]
++    assert len(numbering.subject([("TD-999999999", s) for s in batch])) <= numbering.TITLE_MAX
++
++
++def test_the_verdict_passes_a_number_write_and_nothing_else(repo):
++    head = numbering.give(repo, _ids()).head
++    now = datetime.now(UTC).isoformat()
++    assert numbering.verdict(repo, head, "origin/main", now) == (True, "")
++    title = _git("-C", str(repo), "log", "-1", "--format=%s", head).strip()
++
++    def head_of(message: str, extra: str = "") -> str:
++        wt = repo.parent / f"wt-{len(list(repo.parent.glob('wt-*')))}"
++        _git("-C", str(repo), "worktree", "add", "-q", "--detach", str(wt), head)
++        if extra:
++            (wt / "docs" / "ledger" / "TD-040.md").write_text(ENTRY + extra)
++        _git("-C", str(wt), "add", "-A")
++        _git("-C", str(wt), "commit", "-q", "--amend", "--allow-empty", "-m", message)
++        return _git("-C", str(wt), "rev-parse", "HEAD").strip()
++
++    other = head_of("shiftlead: person answer TD-040 (session n/a)")
++    assert numbering.verdict(repo, other, "origin/main", now) == (
++        False,
++        "its commit's subject does not name a number write",
++    )
++    tampered = head_of(title, "\nA line no writer wrote.\n")
++    ok, why = numbering.verdict(repo, tampered, "origin/main", now)
++    assert ok is False and why.startswith("the verdict does not pass it")
++
++
++def _add(name: str):
++    def change(wt: Path) -> None:
++        (wt / "src").mkdir(exist_ok=True)
++        (wt / "src" / name).write_text("print()\n")
++        _git("-C", str(wt), "add", "-A")
++
++    return change
++
++
++def _gitlink(wt: Path) -> None:
++    head = _git("-C", str(wt), "rev-parse", "HEAD").strip()
++    _git("-C", str(wt), "update-index", "--add", "--cacheinfo", f"160000,{head},vendor/lib")
++
++
++def _executable(wt: Path) -> None:
++    _git("-C", str(wt), "update-index", "--chmod=+x", "docs/ledger/README.md")
++
++
++@pytest.mark.parametrize(
++    "change",
++    [
++        pytest.param(_add("plain.py"), id="plain"),
++        pytest.param(_add("é.py"), id="non-ascii"),
++        pytest.param(_add('a"b.py'), id="quote"),
++        pytest.param(_add("a\\b.py"), id="backslash"),
++        pytest.param(_add("a\nb.py"), id="newline"),
++        pytest.param(_add("a\udcff.py"), id="not-utf8"),
++        pytest.param(_gitlink, id="gitlink"),
++        pytest.param(_executable, id="mode"),
++    ],
++)
++def test_the_verdict_refuses_a_number_write_that_changes_anything_more(repo, change):
++    head = numbering.give(repo, _ids()).head
++    _git("-C", str(repo), "config", "diff.ignoreSubmodules", "all")
++    wt = repo.parent / "wt"
++    _git("-C", str(repo), "worktree", "add", "-q", "--detach", str(wt), head)
++    change(wt)
++    _git("-C", str(wt), "commit", "-q", "--amend", "--no-edit")
++    tampered = _git("-C", str(wt), "rev-parse", "HEAD").strip()
++    assert tampered != head
++    ok, why = numbering.verdict(repo, tampered, "origin/main", datetime.now(UTC).isoformat())
++    assert ok is False and why.startswith("the verdict does not pass it")
++    why.encode()
++
++
++# ── the home's passes ─────────────────────────────────────────────────────────────────────────
++
++HEAD = "a" * 40
++ROOT = "/r/shiftlead"
++
++
++def _pr(**over) -> dict:
++    pr = {
++        "number": 7,
++        "branch": "cadence/numbers",
++        "head": HEAD,
++        "author": "me",
++        "draft": False,
++        "conflicting": False,
++        "checks": "green",
++        "fork": False,
++        "created": datetime.now(UTC).isoformat(),
++        "prechecked": True,
++    }
++    return {**pr, **over}
++
++
++@pytest.fixture
++async def agent(agent):
++    await park_ticks(agent)
++    return agent
++
++
++@pytest.fixture
++def out(agent, monkeypatch):
++    state = {
++        "gate": {"verdict": "pass", "failed": []},
++        "land": None,
++        "head": (HEAD, "open"),
++        "command": (None, None),
++        "verdict": (True, ""),
++        "login": "me",
++        "run": None,
++        "calls": [],
++    }
++
++    def call(name, *a):
++        state["calls"].append((name, *a))
++
++    class Body:
++        conflicts = staticmethod(lambda why: "conflict" in (why or ""))
++
++        @staticmethod
++        def call(root, host_config=None):
++            def gate(pr, head):
++                call("gate", pr)
++                return state["gate"]
++
++            def land(pr, head):
++                call("land", pr)
++                return state["land"]
++
++            return gate, land
++
++    async def reread(root, **kw):
++        return True
++
++    async def give(root):
++        call("give")
++
++    def start(root, repo, n, sha):
++        call("start", n)
++        return {"pid": 1}, None
++
++    monkeypatch.setattr(agent_numbers, "home_call", lambda name: Body)
++    monkeypatch.setattr(numbering, "verdict", lambda *a: state["verdict"])
++    monkeypatch.setattr(numbering, "drop_branch", lambda root, head: call("drop"))
++
++    def merge(root, pr, head):
++        call("merge", pr, head)
++        return state["land"]
++
++    monkeypatch.setattr(sync, "merge", merge)
++    monkeypatch.setattr(board, "_own_status", lambda *a: call("own-status"))
++    monkeypatch.setattr(cadence, "head", lambda root, n: state["head"])
++    monkeypatch.setattr(cadence, "precheck_command", lambda root, rev: state["command"])
++    monkeypatch.setattr(sync, "precheck_blocked", lambda root, repo: None)
++    monkeypatch.setattr(promote, "start_precheck_pr", start)
++    monkeypatch.setattr(promote, "precheck_pr_bound", lambda *a: None)
++    monkeypatch.setattr(promote, "precheck_pr_run", lambda repo: state["run"])
++    monkeypatch.setattr(promote, "clear", lambda repo, name: state.update(run=None))
++    monkeypatch.setattr(promote, "_going", lambda f: False)
++    monkeypatch.setattr(promote, "_write", lambda path, f: state.update(run=f))
++    monkeypatch.setattr(workorders, "default_branch", lambda root: "main")
++    monkeypatch.setattr(agent, "_home_login", lambda remote: state["login"])
++    monkeypatch.setattr(agent, "_sync_on", lambda: {})
++    monkeypatch.setattr(agent, "_reread_board", reread)
++    monkeypatch.setattr(agent, "_numbers_give", give)
++    return state
++
++
++def _reading(agent, *prs, **over) -> None:
++    agent._repos = {ROOT: {"remote": "git@github.com:o/r.git", "prs": {"open": list(prs)}, **over}}
++
++
++def _names(out) -> list[str]:
++    return [c[0] for c in out["calls"] if c[0] != "give"]
++
++
++def _entry(agent) -> dict:
++    return agent._repos[ROOT].get("numbers") or {}
++
++
++async def _pass(agent) -> None:
++    await agent._numbers_repo(ROOT)
++
++
++@pytest.mark.parametrize("checks", ["green", "none"])
++async def test_one_found_open_in_a_repo_with_no_precheck_is_merged_with_no_precheck(agent, out, checks):
++    _reading(agent, _pr(checks=checks, prechecked=False))
++    await _pass(agent)
++    assert _names(out) == ["gate", "land", "drop"]
++    assert (_entry(agent)["verdict"], _entry(agent)["tries"]) == ("merged", 0)
++
++
++@pytest.mark.parametrize("checks", ["running", "red"])
++async def test_pending_and_red_checks_are_not_gated_and_count_no_try(agent, out, checks):
++    _reading(agent, _pr(checks=checks, prechecked=False))
++    await _pass(agent)
++    assert _names(out) == [] and (_entry(agent)["verdict"], _entry(agent)["tries"]) == ("", 0)
++
++
++async def test_one_left_with_no_status_is_prechecked_then_merged_with_sync_off(agent, out, monkeypatch):
++    monkeypatch.setattr(agent, "_sync_on", lambda: {"shiftlead": False})
++    out["command"] = ("pdm run test", None)
++    _reading(agent, _pr(checks="none", prechecked=False))
++    await _pass(agent)
++    assert _names(out) == ["start"], "no own status, no gate"
++    out["calls"].clear()
++    _reading(agent, _pr(), numbers=_entry(agent))
++    await _pass(agent)
++    assert _names(out) == ["gate", "land", "drop"]
++
++
++async def test_one_with_another_homes_status_is_merged_with_no_precheck(agent, out):
++    out["command"] = ("pdm run test", None)
++    _reading(agent, _pr())
++    await _pass(agent)
++    assert _names(out) == ["gate", "land", "drop"]
++
++
++async def test_a_toml_that_does_not_parse_is_looked_at_again_uncounted(agent, out):
++    out["command"] = (None, "docs/cadence.toml does not parse")
++    _reading(agent, _pr())
++    await _pass(agent)
++    assert _names(out) == [] and (_entry(agent)["verdict"], _entry(agent)["tries"]) == ("", 0)
++
++
++@pytest.mark.parametrize(
++    "over",
++    [{"draft": True}, {"fork": True}, {"author": "someone-else"}],
++    ids=["draft", "fork", "another login"],
++)
++async def test_one_that_is_not_the_homes_to_land_is_left_alone(agent, out, over):
++    out["command"] = ("pdm run test", None)
++    _reading(agent, _pr(prechecked=False, checks="none", **over))
++    await _pass(agent)
++    assert _names(out) == []
++
++
++async def test_an_unserved_repo_is_left_alone(agent, out, monkeypatch):
++    monkeypatch.setattr(seams, "unserved", lambda r, but=(): ["no ledger"])
++    _reading(agent, _pr())
++    await _pass(agent)
++    assert _names(out) == []
++
++
++async def test_a_head_the_verdict_does_not_pass_is_refused_and_never_prechecked(agent, out):
++    out["command"] = ("pdm run test", None)
++    out["verdict"] = (False, "its commit's subject does not name a number write")
++    _reading(agent, _pr(prechecked=False, checks="none"))
++    await _pass(agent)
++    assert _names(out) == []
++    assert (_entry(agent)["verdict"], _entry(agent)["why"]) == ("refused", out["verdict"][1])
++
++
++async def test_a_refused_head_is_not_gated_again_and_a_new_head_starts_afresh(agent, out):
++    out["gate"] = {"verdict": "fail", "failed": ["review"]}
++    _reading(agent, _pr())
++    await _pass(agent)
++    await _pass(agent)
++    assert _names(out) == ["gate"] and _entry(agent)["verdict"] == "refused"
++    _reading(agent, _pr(head="b" * 40), numbers=_entry(agent))
++    out["gate"], out["head"] = {"verdict": "pass"}, ("b" * 40, "open")
++    await _pass(agent)
++    assert _entry(agent)["verdict"] == "merged"
++
++
++async def test_a_refused_merge_stays_open_and_is_counted_to_error(agent, out):
++    out["land"] = "the required status check cadence/precheck is missing"
++    _reading(agent, _pr())
++    for _ in range(sync.SYNC_TRIES):
++        await _pass(agent)
++    assert _names(out).count("land") == sync.SYNC_TRIES and "drop" not in _names(out)
++    assert _entry(agent)["verdict"] == "error"
++
++
++async def test_the_entry_goes_when_no_pull_request_of_the_branch_is_open(agent, out):
++    _reading(agent, numbers={"head": HEAD, "verdict": "refused"})
++    await _pass(agent)
++    assert _entry(agent) == {}
++
++
++async def test_the_one_just_written_is_merged_at_once_with_no_precheck_and_no_gate(agent, out):
++    out["command"] = ("pdm run test", None)
++    _reading(agent)
++    await agent._numbers_merge_written(ROOT, numbering.Given(7, HEAD, "numbers: opened"))
++    assert out["calls"] == [("merge", 7, HEAD), ("drop",)]
++
++
++async def test_a_merge_that_fails_on_the_one_just_written_closes_nothing(agent, out):
++    out["land"] = "Pull request is not mergeable"
++    _reading(agent)
++    await agent._numbers_merge_written(ROOT, numbering.Given(7, HEAD, "numbers: opened"))
++    assert _names(out) == ["merge"]
++
++
++async def test_a_status_that_cannot_be_written_still_has_the_merge_asked_for(agent, tmp_path, monkeypatch):
++    root = _make(tmp_path, monkeypatch, 'precheck = "true"\n')
++    monkeypatch.setenv("FAKE_GH_STATUS", "fail")
++    given = numbering.give(root, _ids())
++    asked = []
++    monkeypatch.setattr(sync, "merge", lambda *a: asked.append(a) or "the status is required")
++    await agent._numbers_merge_written(str(root), given)
++    assert asked == [(str(root), given.pr, given.head)]
++
++
++def test_a_numbers_precheck_run_is_counted_in_its_own_entry(monkeypatch):
++    run = {"pid": 1, "pr": 7, "sha": HEAD}
++    monkeypatch.setattr(promote, "precheck_pr_bound", lambda *a: None)
++    monkeypatch.setattr(promote, "precheck_pr_run", lambda repo: run)
++    monkeypatch.setattr(promote, "_going", lambda f: False)
++    monkeypatch.setattr(promote, "_write", lambda path, f: None)
++    pr = _pr(prechecked=False, checks="none")
++    book: dict = {}
++    sync_book: dict = {}
++    assert sync.tend_precheck("/r", "r", [pr], sync_book, "2026-11-05T00:00:00Z") is None and not sync_book
++    assert sync.tend_precheck("/r", "r", [pr], sync_book, "2026-11-05T00:00:00Z", numbers=book) == "7"
++    assert book["7"]["tries"] == 1 and not sync_book
++    assert pr["branch"] == reports.NUMBERS_BRANCH
++    # its own pass counts it, so a lifts precheck does not wait behind the sync pass for it
++    assert not sync.uncounted("r", [pr], {})
++    assert sync.uncounted("r", [{**pr, "branch": "bump/x"}], {})
++
++
++async def test_a_give_takes_its_ids_from_the_home(agent, monkeypatch):
++    async def td_next(repo="", count=1, branch="", caller=None):
++        return {"reserved": True, "ids": [f"TD-{40 + n}" for n in range(count)], "id_take": "n1", "why": ""}
++
++    monkeypatch.setattr(agent, "rpc_td_next", td_next)
++    reserve = agent._numbers_reserve(ROOT)
++    assert await asyncio.to_thread(reserve, 2) == [("TD-40", "n1"), ("TD-41", "n1")]
++
++    async def refused(**kw):
++        return {"reserved": False, "ids": [], "why": "no"}
++
++    monkeypatch.setattr(agent, "rpc_td_next", refused)
++    with pytest.raises(gatesweep.SweepError, match="no id was given"):
++        await asyncio.to_thread(agent._numbers_reserve(ROOT), 1)
++
++
++async def test_the_pass_gives_a_waiting_file_a_number_and_merges_it(agent, repo, monkeypatch):
++    merged: list[int] = []
++    ids = _ids()
++
++    async def merge(root, got):
++        merged.append(got.pr)
++
++    async def td_next(repo="", count=1, branch="", caller=None):
++        return {"reserved": True, "ids": [t for t, _ in ids(count)], "id_take": None, "why": ""}
++
++    monkeypatch.setattr(gatesweep, "eligible", lambda root: (True, None))
++    monkeypatch.setattr(agent, "rpc_td_next", td_next)
++    monkeypatch.setattr(agent, "_numbers_merge_written", merge)
++    agent._repos = {str(repo): {}}
++    await agent._numbers_give(str(repo))
++    assert merged == [1] and ids.taken == [40]
++
++
++async def test_a_give_that_failed_is_not_tried_again_on_the_same_main(agent, repo, monkeypatch):
++    tried: list[int] = []
++
++    async def td_next(repo="", count=1, branch="", caller=None):
++        tried.append(count)
++        return {"reserved": False, "ids": [], "why": "the counter is unread"}
++
++    monkeypatch.setattr(gatesweep, "eligible", lambda root: (True, None))
++    monkeypatch.setattr(agent, "rpc_td_next", td_next)
++    agent._repos = {str(repo): {}}
++    await agent._numbers_give(str(repo))
++    await agent._numbers_give(str(repo))
++    assert tried == [1]

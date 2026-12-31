@@ -1,0 +1,27 @@
+pinned = "fe52e8e2cccc76b5ca734c47c98303f2a34a10b3"
+entry = "TD-3959"
+origin = "escaped"
+reviewed_by = "claude-opus-5-6"
+opened = 2026-12-28
+
+[[defect]]
+id = "D1"
+file = "src/sessionorc/agent.py"
+lines = [6200, 6201]
+says = "`ao progress claim --force` over another home's claim puts that home's whole refusal sentence where the overridden session's name belongs, with the new claim's time, so the command prints a garbled line that names the wrong time."
+
+[[defect.also]]
+file = "src/shiftlead/cli.py"
+lines = [4549, 4550]
+
+[[defect.also]]
+file = "src/shiftlead/homes.py"
+lines = [335, 335]
+
+[[defect.also]]
+file = "src/shiftlead/homes.py"
+lines = [438, 445]
+
+[[defect.also]]
+file = "tests/test_claims_across_homes.py"
+lines = [450, 450]

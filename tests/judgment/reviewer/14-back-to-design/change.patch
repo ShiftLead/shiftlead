@@ -1,0 +1,2049 @@
+diff --git a/docs/design/4.4-host-agent.md b/docs/design/4.4-host-agent.md
+index 0278323bfb1fbee3ef1b80f097c21a3f89f420f4..e8003cf3817e5e42ecfd94c6c867e6cc30abc9e2 100644
+--- a/docs/design/4.4-host-agent.md
++++ b/docs/design/4.4-host-agent.md
+@@ -4771,7 +4771,7 @@ Python, one process per host, started by the same systemd user unit. Responsibil
+     `spent_before` (per session id, its `seat_spend.json` sums at the latest offer that started a session under it, which the row ending that holder copies as `run.spent_before`, §4.9c *What a run records,
+     for comparing flows*), and the moves so far, each with its outcome, reason and who
+     reported it, and, where a holder's part ended, its `run` and a review's `findings` (§4.9c *What a run records,
+-    for comparing flows*); and (*designed, not built*, TD-3852) `set_aside_from`, the stage and reason of a move whose
++    for comparing flows*); and `set_aside_from`, the stage and reason of a move whose
+     build's pull requests are still to be closed, with `closed`, the numbers closed so far, and `set_aside`, each one closed so, `{pr, head, at, filed}`, or left
+     open as another's, `{pr, at, left}` (§4.9c *A design begun after a build starts clean*). A closed record is kept thirty days, then moved by the tick to
+     `closed/<id>@<YYYY-MM-DD>.json`, which no pass reads and nothing removes;
+diff --git a/docs/design/4.9c-flows.md b/docs/design/4.9c-flows.md
+index fe0ae72aa5585ef83931a0960c37f110e5317ce2..3c74ef690768f006d42ff92aacba22c4a7837e28 100644
+--- a/docs/design/4.9c-flows.md
++++ b/docs/design/4.9c-flows.md
+@@ -250,7 +250,7 @@ with where the entry is now (*What a run records, for comparing flows*).
+ | `changes-wanted` | review | a reason is given, which is the review; `--findings` and `--blocking` are given, `--blocking` at least 1 (*A review counts its findings*) |
+ | `no-design-needed` | design | a reason is given |
+ | `not-needed`, `design-needs-changing` | build | a reason is given; `design-needs-changing` is refused on a live check
+-(*A design begun after a build starts clean*, below; *designed, not built*, TD-3852) |
++(*A design begun after a build starts clean*, below) |
+ | `closed-unmerged` | a pull request's job alone (§4.9d *How each one runs*), never a stage's: no flow names it | a reason is given; the pull request the job was given is closed and not merged |
+ | `check-waits` | design, build, on a live check alone (*A live check under a flow*, below) | a reason is given; the entry's `Kind:` is `live-check`; its branch is pushed, its pull request open and its precheck green; the pull request changes only the ledger and the board and does not archive the entry; no review stage has given this pull request a verdict; and the entry's `Blocked by`, read from the forge at the pull request's head, adds to the default branch's copy at least one blocker that holds there: an id whose entry file is at that head and not under `archive/`; an `until` whose UTC day is after today's; an `event (<name>)` whose `**Event (<name>):**` section is in the entry's file at that head; or a `decision (<person>)` with an open `decide` item whose Context names that gate in the board at that head; in a repo that has moved to `Ledgerboard: 4`, a person's gate with its sentence on the entry, and no board item (§4.4b; *designed, not built*, TD-3598) |
+ | `waits-for-parts` | design, build, review, on a design entry whose pull request has merged alone (*A session finds nothing left to do on a merged design*, below; *designed, not built*, TD-3863) | a reason is given; the record names the pull request that merged (`merged`) and carries no other; the worktree's branch has no open pull request; and on the default branch, fetched then, the entry is open, its `Kind:` is `design-first`, and at least one entry, open or archived, names it in `Part of:` |
+@@ -828,7 +828,7 @@ answer as it does any other after a merge. Where the archive is refused once the
+ is told as any that stands (*A refusal that stands*, below). The home's other archives, a design's after its last part
+ among them, close no pull request.
+ 
+-**A design begun after a build starts clean** (TD-3841; *designed, not built*, TD-3852). A build that finds the design
++**A design begun after a build starts clean** (TD-3841, TD-3852). A build that finds the design
+ wrong ends `design-needs-changing`, and a flow with a design stage may send the entry there with nobody asked, as
+ `design-wise` does. In such a flow a design merges after its own reviews. Written onto the build's pull request it would
+ carry half-built code to the default branch past every review of code, and with it the entry's archive where the build
+@@ -2421,7 +2421,7 @@ unreleased. Reconcile's cases:
+ - a record marked `set_aside_from` has the build's open pull requests closed, its entry made a design and its mark cleared,
+   ahead of every case but an archived or renumbered entry, a live check's merge, an intent and a pull request that
+   merged, which removes the mark in a write of its own before the merge is acted on (*A design begun after a build
+-  starts clean*, above; *designed, not built*, TD-3852);
++  starts clean*, above);
+ - a pull request **closed unmerged** sends its entry to the person, the Ask saying so;
+ - an entry **archived by hand** has its record closed; one **reopened** has no record of its closed pull request, and is offered
+   afresh by its way in once it is pickable, with no branch or pull request carried over; one the person sent **Back to
+@@ -2740,7 +2740,7 @@ once; the person resolves any conflict between the two in the merge they make.
+   *Build* (takes `other`) → *Review* → *Protected read* (`only-when: protected-files`) → merge, the
+   build on Sonnet and both of its reviews on Opus, Fable reading designs alone; each
+   `changes-wanted` and refused merge back to *Design* or *Build* with `limit: 3`, and *Build*'s `design-needs-changing`
+-  to *Design* with `limit: 3` (*designed, not built*, TD-3852: until then it goes to the person); two audits, docs
++  to *Design* with `limit: 3`; two audits, docs
+   and tests, each every 20 merged pull requests that change more than the cadence's own records (`touching:` of
+   exclusions alone, each quoted in the flow file: `"!docs/ledger/**"`, `"!docs/user_attention/**"`,
+   `"!docs/user_attention.md"`, `"!docs/claude-memory/**"`, `"!docs/reviews/**"`, the paths every repo the home runs keeps by agent-cadence), each with `batch: {by: cause, max:
+diff --git a/docs/design/4.9e-switch-over.md b/docs/design/4.9e-switch-over.md
+index cc62d2dab9445bf8fc9502a698c70d47052b8b55..81bb365353b60dac4c295bebeb1dfb7c1e13175c 100644
+--- a/docs/design/4.9e-switch-over.md
++++ b/docs/design/4.9e-switch-over.md
+@@ -318,7 +318,7 @@ of the flow's, which holds for any entry and not only at the window.
+   read. **Never an entry's work**: a fork's, whose branch name is a stranger's, and one whose every file is a ledger or
+   board file (a filing pull request, §4.4); the entry is offered afresh as if they were not there. One act
+   alone counts a filing pull request: the one that sets a build's work aside (§4.9c *A design begun after a build starts
+-  clean*; *designed, not built*, TD-3852). A branch that holds
++  clean*). A branch that holds
+   two entries' ids is nobody's work, and the check names it. Where several match, the newest is taken and the others
+   stay where they are. **Six cases make the entry wait, offered to nobody**, so no second branch is made for work that
+   is someone's: the newest match is held by a live session, while that session lives; an open job
+diff --git a/docs/history/TD-3852.md b/docs/history/TD-3852.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f3c06a1c9d17171a5ae4cf6cb6dceab5f6719f0
+--- /dev/null
++++ b/docs/history/TD-3852.md
+@@ -0,0 +1,11 @@
++## §4.4
++
++- 2026-12-24 (TD-3852): the act that sets a build's work aside, `set_aside_from` and `set_aside` are built.
++
++## §4.9c
++
++- 2026-12-24 (TD-3852): built. `design-wise` sends a build's `design-needs-changing` to *Design*, and the home sets the build's pull requests aside before the design starts.
++
++## §4.9e
++
++- 2026-12-24 (TD-3852): built, the one act that counts a filing pull request as an entry's.
+diff --git a/docs/ledger/TD-3446.md b/docs/ledger/TD-3446.md
+index c425dd97aca417355ef3864c94c0e517b62b2801..e8c840636246b02630b4aac165a43feb59171b1b 100644
+--- a/docs/ledger/TD-3446.md
++++ b/docs/ledger/TD-3446.md
+@@ -24,3 +24,4 @@ The cause is not traced. One lead: the seed's times count from `NOW`, taken when
+ - 2026-12-22: 2026-12-22: test_a_reread[held_refusal] failed once in the precheck of #6476 (its page load), at load average about 25; test_a_reread passed 3 of 3 alone.
+ - 2026-12-23: test_a_reread[selection] failed once in the precheck of #6640 (a Grok adapter change, no page code); test_a_reread then passed 22 of 22 alone.
+ - 2026-12-25: test_a_reread[unchanged] failed once in the precheck of #6858 (the Queue's find and its rows build; no template or script change), 1 of 16133; the file then passed 28 of 28 alone. The assertion was not kept.
++- 2026-12-25: test_a_reread[one_card] failed once in the precheck of #14 (the stage pass's set-aside; no page code), 1 of 16165; alone it then passed 3 of 3.
+diff --git a/docs/ledger/TD-3852.md b/docs/ledger/TD-3852.md
+deleted file mode 100644
+index 40e907d47806d7c43c8e5acc68f86800e6636f7e..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-3852.md
++++ /dev/null
+@@ -1,53 +0,0 @@
+-## TD-3852: A build that finds its design wrong always asks you, and sending it to Design would merge its half-built code
+-
+-**Priority:** High
+-**Type:** feature
+-**Added:** 2026-12-24
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** b0c5c0c4fff24d7db848b98bcfa8dde0
+-**Part of:** TD-3841
+-
+-**Why:** Design §4.9c *A design begun after a build starts clean* (TD-3841). In `design-wise` a build that ends `design-needs-changing` always asks the person, though the flow has a Design stage. Sending it there, by the flow or by the person's answer (possible since TD-3413), keeps the build's open pull request on the record, so the design would be written over half-built code and merge it after the design's reads alone. The entry also stays `Kind: build`, so once its design merges the home asks the person about an entry its merge left open, even with builds filed.
+-
+-**Location:** src/shiftlead/flows3/design-wise/flow.yml, flow3.py, stage_end.py, stage_acts.py, stage_make.py, stage_read.py, stage_work.py, stage_pass.py, stage_start.py, stage_question.py, stagerecord.py (all src/shiftlead/); src/sessionorc/board.py; docs/design/4.9c-flows.md, 4.4-host-agent.md, 4.9e-switch-over.md
+-
+-**Ask:** Should a build that finds its design wrong go back to Design by itself, its half-built pull request closed?
+-
+-**Fix:** Build the section and its bullets as written, for the flow's own move and for a person's answer alike.
+-
+-- `flow3`: one pure function says whether a design stage's design merges by itself. `flows3/design-wise/flow.yml`: *Build* gains `design-needs-changing: {to: design, limit: 3}`. `.shiftlead/flows/design-wise-shiftlead` is not edited: it is being removed. A person's answer that sends one of its entries to *Design* takes the act all the same.
+-- `stage_end._apply` and `stage_make._move` write `set_aside_from` in the write that makes the move, by one shared test of when. That write keeps the record's `branch` and `pr` where the pull request is closed: `_move` clears them today for a merged or a closed one alike, and here clears a merged one's alone. `stage_end.end` refuses `design-needs-changing` on a live check, its `Kind:` read as `_check_waits` reads it.
+-- `stage_acts._reconcile` gains the case, and, ahead of `_merged`, one for a marked record whose pull request merged: a write of its own that removes `set_aside_from` and puts `stage` back to the one the mark names, `branch` and `pr` kept; or, where that pull request's every file is a ledger or board file (`reports.filing`, its files read by its number), one that empties `branch` and `pr` and leaves the mark. `choose` makes no offer and no pass while the mark stands. `stage_make` gains the act, its calls to the forge made outside the lock as a merge's are: each of the build's open pull requests in turn, one the act found written on the record (`branch`, `pr`) in a commit of its own, the close through `ForgeFacts.close_pull_request`, then `set_aside`, the mark's `closed` and the emptied `branch` and `pr` in one write; then the entry's edit through a new writer in `sessionorc/board.py` beside `archive_entry`, then the record.
+-- `ForgeFacts` gains a read of the repo's open pull requests, every page, that raises `Refused` on a failed or partial answer; the act reads it afresh, and the record's own pull request by its number, never the pass's rows. It is asked only once the pass reads no live session of a build stage of this entry, on the home or a node, none unread.
+-- `stage_work` gains the act's match beside `entry_work`, over those rows: every open one whose branch holds the entry's id alone, a filing pull request included and its files unread no bar, a fork's, a sync's and a gate head's left out; each told apart as the build's to close, held (wait), its owner unread (wait), or another login's or a job's (left). `entry_work` and `may_be_work` stay as they are for an offer.
+-- `stage_read.reading_on` takes the record's `set_aside` numbers, those left open included, out of the rows `entry_work` matches.
+-- `stagerecord.with_closing` and `stage_question` add the home's words to an answer that would set an open pull request aside, the stopped move's among them.
+-- The act's first step reads each closed pull request's files by its number and keeps in `filed` those of the ledger and the board (`workorders.filing_paths`), this entry's own file and its archive's left out.
+-- `stage_start.told` says the texts: what the build filed, to the design's session and to a later build's, and the check of it to each review stage, all while `filed` names any; the line on this entry's own file, to both sessions whatever `filed` holds; the line on one left open, to the design's; the builder's before it ends, at a build stage of a flow that has such a design stage; the designer's, at a design stage whose record lists a pull request set aside; and the later build's, at a build stage whose record names no branch and has an earlier build stage in its `history`, its sentence on the pull request only where one is listed. Nothing removes a worktree or a local branch. `Work` carries the list.
+-- Take off the design's *designed, not built* marks naming this entry, in §4.4, §4.9c and §4.9e.
+-
+-**Done when:** Tests hold each:
+-
+-- In `design-wise`, an entry of `Kind: build` goes from *Build* to *Design* with nobody asked and on to its end: its design merges with a build filed, the record waits for its parts, and the last part's merge archives it with no question. Once with code pushed and its pull request open before the move, the entry archived on that branch, and once with nothing pushed.
+-- With code pushed: the pull request is closed with its comment and its branch deleted, the entry on the default branch reads `design-first`, owner designer, with the Log line, and only then is a session started, on no branch, told the reason and the closed pull request. None of the build's files is on the design's pull request.
+-- The same from a person's answer naming *Design*: from *Build*, from *Review*, at a limit, after a refused merge, after a second loss, and after the pull request was closed by hand, where no second close is tried, the Log line and the record's `set_aside` name it and the design's session is told of it. After an answer given knowing the pull request merged, the entry is made a design with nothing to close, and is not asked about again as merged.
+-- The fourth `design-needs-changing` asks the person, and its carry-on answer says the open pull request is closed too.
+-- **A pull request the stored reading does not hold**, opened just before `ao stage end`, the record naming none: the act finds it by its own read of the forge and closes it, and no session starts on it, then or once a later reading shows it. With that read failing, or cut short, the mark stands, the `Kind:` is unchanged and no session starts; the next pass that reads it goes on.
+-- While the build's session is still live, or a node that may hold it is unread, the act asks nothing and the mark stands; a pull request that session opens after its `ao stage end` is found once it has gone.
+-- **A build whose only pull request holds a new entry, a board item and a Log line, and no code**, the record naming none: it is found and closed, `set_aside` lists it with `filed`, the design's session and its reviews are told, and it is never a filing order afterwards. The same where its files were never read into the stored reading. With no mark, the same pull request is still no entry's work for an offer. One that a lane merged while the mark stood leaves the mark, and the entry becomes a design with nobody asked.
+-- A build with two open pull requests, one of code and one of filings: both are closed, both are on `set_aside` and in the Log line, and a crash between the two closes loses neither.
+-- A pull request opened but not yet on the record is found and closed. A stale reading that still shows it open does not put it back. One held by a live session waits, the mark standing. Another login's and an open job's are left open and hold nothing up: the entry is made a design and its session starts, told of it, and it is not put on the record after the job ends or the person hands it over.
+-- A pull request the match found, closed, and then the entry's write failing or the pass crashing: the next pass still has its number, the Log line and `set_aside` name it, the design's session is told of it, and a stale reading that shows it open does not put it back.
+-- After `no-design-needed` the next build's session is told to start a new branch, and of the closed pull request where there is one, once with code pushed before and once with only uncommitted files left, its earlier worktree and local branch left as they were.
+-- A crash after the close, and one after the entry's edit, repeat no comment and no Log line. A close that fails starts no session and is told once as a refusal that stands.
+-- A marked record whose pull request merged by hand before the act: the mark is gone and the stage is the build's again before the question is put, and the entry's `Kind:` is still `build`. After the answer that sends it to *Build*, a session starts there, the `Kind:` is `build`, nothing is on `set_aside` and no later pass makes the entry a design. After the one that sends it to *Design*, the entry is `design-first`, no close is tried, and its design's merge asks nothing. The same where the merge lands between the reading and the close.
+-- A build that filed a new entry, a board item and a line in this entry's Log on its pull request: the design's session is told the files and what to do with them, and so is each review of the design, which is told to check them; after `no-design-needed` the next build's session and its reviews are told the same. A build that changed only this entry's own file has that file's sentence alone. Files that cannot be read leave the mark and start no session.
+-- A review of the design sending it back closes nothing.
+-- A flow whose design and code share one pull request keeps it, and the entry's `Kind:`.
+-- `design-needs-changing` on a live check is refused with its words.
+-- `ao flow check design-wise` passes.
+-
+-**Log:**
+-- 2026-12-25: gate lifted: decision (paul) — by paul; answer "Go"
+diff --git a/docs/ledger/TD-3970.md b/docs/ledger/TD-3970.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..c0f08668ae444957706607ba1fb07ba825d16245
+--- /dev/null
++++ b/docs/ledger/TD-3970.md
+@@ -0,0 +1,23 @@
++## TD-3970: Check on the live copy that a build sent back to design closes its pull request
++
++**Priority:** Medium
++**Type:** debt
++**Added:** 2026-12-25
++**Owner:** grinder
++**Kind:** live-check #14
++**Status:** Open
++**Id take:** ac618286b9ec4364873961ca5031c83a
++**Blocked by:** event (live)
++**Part of:** TD-3841
++
++**Why:** A build that finds its design wrong now closes its pull requests and goes to Design. Only the tests have run it, with a faked forge; whether the live home does it rightly can be read only on the live copy.
++
++**Event (live):** The build is live.
++check: file-contains shiftlead@promote/live docs/ledger/TD-3970.md "**Event (live):**"
++
++**Fix:** Read the first real one in the live copy: an entry whose build ended design-needs-changing under design-wise (ao stage show TD-n).
++
++**Done when:** The live record of such an entry lists set_aside, its pull requests are closed with the comment and branch gone, the entry reads design-first with the Log line, and no person was asked.
++
++**Log:**
++- 2026-12-25: gate added: event (live)
+diff --git a/docs/ledger/archive/TD-3852.md b/docs/ledger/archive/TD-3852.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..bdb291b43e0d080dbe212afdac5a9b38c7795f6a
+--- /dev/null
++++ b/docs/ledger/archive/TD-3852.md
+@@ -0,0 +1,43 @@
++## TD-3852: A build that finds its design wrong always asks you, and sending it to Design would merge its half-built code
++
++**Priority:** High
++**Type:** feature
++**Added:** 2026-12-24
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-25
++**Id take:** b0c5c0c4fff24d7db848b98bcfa8dde0
++**Part of:** TD-3841
++
++**Why:** Design §4.9c *A design begun after a build starts clean* (TD-3841). In `design-wise` a build that ends `design-needs-changing` always asks the person, though the flow has a Design stage. Sending it there, by the flow or by the person's answer (possible since TD-3413), keeps the build's open pull request on the record, so the design would be written over half-built code and merge it after the design's reads alone. The entry also stays `Kind: build`, so once its design merges the home asks the person about an entry its merge left open, even with builds filed.
++
++**Location:** src/shiftlead/flows3/design-wise/flow.yml, flow3.py, stage_end.py, stage_acts.py, stage_make.py, stage_read.py, stage_work.py, stage_pass.py, stage_start.py, stage_question.py, stagerecord.py (all src/shiftlead/); src/sessionorc/board.py; docs/design/4.9c-flows.md, 4.4-host-agent.md, 4.9e-switch-over.md
++
++**Ask:** Should a build that finds its design wrong go back to Design by itself, its half-built pull request closed?
++
++**Resolved:** 2026-12-25 (PR #14)
++
++**Done when:** Tests hold each:
++
++- In `design-wise`, an entry of `Kind: build` goes from *Build* to *Design* with nobody asked and on to its end: its design merges with a build filed, the record waits for its parts, and the last part's merge archives it with no question. Once with code pushed and its pull request open before the move, the entry archived on that branch, and once with nothing pushed.
++- With code pushed: the pull request is closed with its comment and its branch deleted, the entry on the default branch reads `design-first`, owner designer, with the Log line, and only then is a session started, on no branch, told the reason and the closed pull request. None of the build's files is on the design's pull request.
++- The same from a person's answer naming *Design*: from *Build*, from *Review*, at a limit, after a refused merge, after a second loss, and after the pull request was closed by hand, where no second close is tried, the Log line and the record's `set_aside` name it and the design's session is told of it. After an answer given knowing the pull request merged, the entry is made a design with nothing to close, and is not asked about again as merged.
++- The fourth `design-needs-changing` asks the person, and its carry-on answer says the open pull request is closed too.
++- **A pull request the stored reading does not hold**, opened just before `ao stage end`, the record naming none: the act finds it by its own read of the forge and closes it, and no session starts on it, then or once a later reading shows it. With that read failing, or cut short, the mark stands, the `Kind:` is unchanged and no session starts; the next pass that reads it goes on.
++- While the build's session is still live, or a node that may hold it is unread, the act asks nothing and the mark stands; a pull request that session opens after its `ao stage end` is found once it has gone.
++- **A build whose only pull request holds a new entry, a board item and a Log line, and no code**, the record naming none: it is found and closed, `set_aside` lists it with `filed`, the design's session and its reviews are told, and it is never a filing order afterwards. The same where its files were never read into the stored reading. With no mark, the same pull request is still no entry's work for an offer. One that a lane merged while the mark stood leaves the mark, and the entry becomes a design with nobody asked.
++- A build with two open pull requests, one of code and one of filings: both are closed, both are on `set_aside` and in the Log line, and a crash between the two closes loses neither.
++- A pull request opened but not yet on the record is found and closed. A stale reading that still shows it open does not put it back. One held by a live session waits, the mark standing. Another login's and an open job's are left open and hold nothing up: the entry is made a design and its session starts, told of it, and it is not put on the record after the job ends or the person hands it over.
++- A pull request the match found, closed, and then the entry's write failing or the pass crashing: the next pass still has its number, the Log line and `set_aside` name it, the design's session is told of it, and a stale reading that shows it open does not put it back.
++- After `no-design-needed` the next build's session is told to start a new branch, and of the closed pull request where there is one, once with code pushed before and once with only uncommitted files left, its earlier worktree and local branch left as they were.
++- A crash after the close, and one after the entry's edit, repeat no comment and no Log line. A close that fails starts no session and is told once as a refusal that stands.
++- A marked record whose pull request merged by hand before the act: the mark is gone and the stage is the build's again before the question is put, and the entry's `Kind:` is still `build`. After the answer that sends it to *Build*, a session starts there, the `Kind:` is `build`, nothing is on `set_aside` and no later pass makes the entry a design. After the one that sends it to *Design*, the entry is `design-first`, no close is tried, and its design's merge asks nothing. The same where the merge lands between the reading and the close.
++- A build that filed a new entry, a board item and a line in this entry's Log on its pull request: the design's session is told the files and what to do with them, and so is each review of the design, which is told to check them; after `no-design-needed` the next build's session and its reviews are told the same. A build that changed only this entry's own file has that file's sentence alone. Files that cannot be read leave the mark and start no session.
++- A review of the design sending it back closes nothing.
++- A flow whose design and code share one pull request keeps it, and the entry's `Kind:`.
++- `design-needs-changing` on a live check is refused with its words.
++- `ao flow check design-wise` passes.
++
++**Log:**
++- 2026-12-25: gate lifted: decision (paul) — by paul; answer "Go"
++- 2026-12-25: archived: Resolved — built: the home sets a build's work aside before its design starts
+diff --git a/src/sessionorc/agent_stage.py b/src/sessionorc/agent_stage.py
+index 741b1f3da28e92e9a8a6403ac64043b8e79920a9..d2615dd4edd6e7b5095f8287983388979fc7d826 100644
+--- a/src/sessionorc/agent_stage.py
++++ b/src/sessionorc/agent_stage.py
+@@ -490,6 +490,8 @@ class StageMixin:
+                     "registries": registries,
+                     "host_teams": host_teams,
+                     "disk_full": disk_full,
++                    # whose a pull request read by the act that sets a build's work aside is (§4.9c, TD-3150)
++                    "whose": functools.partial(self._outside, root),  # type: ignore[attr-defined]
+                     "local": self.host,  # type: ignore[attr-defined]
+                     "call": call,
+                     "kept": kept.setdefault(root, calls.Kept()),
+diff --git a/src/sessionorc/board.py b/src/sessionorc/board.py
+index bdbee2772dd58166fdb096d1e5d1c5200bf7e83b..d1de43c826db6c8f6ee2c579c94bf56c3add789c 100644
+--- a/src/sessionorc/board.py
++++ b/src/sessionorc/board.py
+@@ -2090,6 +2090,83 @@ CLEAR_BODY = (
+     "gate and Ask, and the board item covering them (design §4.9c, reconcile)."
+ )
+ MOVED_WHY = "its entry moved to another team"
++DESIGN_AGAIN_BODY = (
++    "shiftlead makes an entry whose build found its design wrong a design again, through the ledger's writer (design "
++    "§4.9c *A design begun after a build starts clean*)."
++)
++REASON_CAP = 300  # characters of a reason the entry's Log line keeps
++
++
++def design_again(root: str | Path, tid: str, left: str, reason: str, prs: Sequence[int]) -> dict[str, Any]:
++    """**An entry goes back to design** (design §4.9c *A design begun after a build starts clean*, TD-3852): on origin's
++    head, `tid` gains `Kind: design-first`, `Owner: designer` and a Log line saying it left the stage `left` for
++    `reason`, naming the pull requests `prs` the home closed, landed as one pull request of the host agent's own.
++    Returns the landing's `{commit, message, pr}`, or `{"nothing": True}` where the entry reads so already and its Log
++    names every one of `prs` (none was closed, or a call after a crash), or `{"gone": True}` for an entry archived or
++    missing."""
++    root = Path(root)
++    with tree_lock(root):
++        clock = _Clock()
++        if shutil.which("gh") is None:
++            raise unreachable("gh is not installed")
++        return _twice(lambda: _design_again(root, tid, left, reason, list(prs), clock))
++
++
++def _design_again(root: Path, tid: str, left: str, reason: str, prs: list[int], clock: _Clock) -> dict[str, Any]:
++    t, want = _tree(root, clock)
++    try:
++        led = lb_ledger.Ledger.open(str(t / ledger_mod.ledger_path(t)))
++        try:
++            path, archived = led.entry_file(tid)
++        except ledgerboard.Refused:
++            archived, path = True, ""
++        if archived:
++            _reset(t, want)
++            return {"gone": True}
++        text = led.read(path) or ""
++        entry = next((e for e in ledgerboard.entries(text) if entryid.number(e["id"]) == entryid.number(tid)), None)
++        if entry is None:
++            _reset(t, want)
++            return {"gone": True}
++        fields = entry["fields"]
++        reads_so = (
++            ledgerboard.first_word(fields.get("kind")) == "design-first"
++            and ledgerboard.first_word(fields.get("owner")) == "designer"
++        )
++        log_text = "\n".join(str(ln) for ln in ledgerboard.log_lines(text))
++        if reads_so and all(re.search(rf"#{n}\b", log_text) for n in prs):
++            _reset(t, want)
++            return {"nothing": True}
++        said = " ".join(reason.split())
++        said = said if len(said) <= REASON_CAP else said[:REASON_CAP].rstrip() + "…"
++        words = f"back to design from {left}: {said}"
++        if prs:
++            listed = " and ".join(f"#{n}" for n in prs)
++            what = "pull request" if len(prs) == 1 else "pull requests"
++            verb = "is closed and keeps" if len(prs) == 1 else "are closed and keep"
++            words += f"; {what} {listed} {verb} what the build wrote"
++        plan = _plan(lb_ledger.plan_edit, led, "set", tid, fields={"Kind": "design-first", "Owner": "designer"})
++        lb_ledger.write(plan.changes)
++        led = lb_ledger.Ledger.open(str(t / ledger_mod.ledger_path(t)))
++        noted = _plan(lb_ledger.plan_edit, led, "note", tid, words=words)
++        lb_ledger.write(noted.changes)
++        changes = {**plan.changes, **noted.changes}
++        entry_rel = os.path.relpath(path, t)
++        return _land(
++            root,
++            t,
++            want,
++            f"{TOOL}: {tid} goes back to design (session n/a)",
++            clock,
++            lambda: _git(t, "cat-file", "-e", f"origin/{want}:{entry_rel}").returncode == 0,
++            body=DESIGN_AGAIN_BODY,
++            also=[os.path.relpath(p, t) for p in changes],
++        )
++    except (Refused, ledgerboard.Refused, OSError) as e:
++        _reset(t, want)
++        if isinstance(e, Refused):
++            raise
++        raise Refused(f"the entry could not be made a design, and the ledger is as it was: {e}") from None
+ 
+ 
+ def clear_question(root: str | Path, tid: str, person: str, nonce: str, why: str = MOVED_WHY) -> dict[str, Any]:
+diff --git a/src/sessionorc/cutshort.py b/src/sessionorc/cutshort.py
+index 0dd1ac46d615660954f96a13b82f0abc0150dd26..13f2f63655449894bcd9e57e4e3de976b762b0a7 100644
+--- a/src/sessionorc/cutshort.py
++++ b/src/sessionorc/cutshort.py
+@@ -49,6 +49,7 @@ _BODIES = frozenset(
+         board_mod.ASK_BODY,
+         board_mod.ARCHIVE_BODY,
+         board_mod.UNAPPLIED_BODY,
++        board_mod.DESIGN_AGAIN_BODY,
+     )
+ )
+ _ENDS = tuple(
+diff --git a/src/shiftlead/flow3.py b/src/shiftlead/flow3.py
+index 3fe042a3f41141ad265cb02ea2c8b089ecc5617c..235f8bdee34e65ddb1aea0f916829dbd8243d20c 100644
+--- a/src/shiftlead/flow3.py
++++ b/src/shiftlead/flow3.py
+@@ -553,6 +553,32 @@ def independent_review(doc: Any) -> frozenset[str]:
+     return frozenset(k for k, st in stages.items() if st["kind"] in WRITES and _skips_review(stages, k))
+ 
+ 
++def merges_alone(doc: Mapping[str, Any], key: str) -> bool:
++    """Whether the design stage `key` of `doc` writes a design that merges by itself (§4.9c *A design begun after a
++    build starts clean*): from it, `work-pushed` and then each review's `ship` reach merge or the person with no build
++    stage on the way, and no answer of that person's names one. Elsewhere the design and the code share one pull
++    request by the flow's own shape."""
++    stages = {key_of(st.get("name")): st for st in doc.get("stages") or [] if isinstance(st, Mapping)}
++    stage, outcome, seen = stages.get(key), "work-pushed", {key}
++    if stage is None or stage.get("does") != "design":
++        return False
++    while True:
++        raw = stage.get(outcome, "person")
++        move = raw if isinstance(raw, Mapping) else {"to": raw}
++        to = str(move.get("to"))
++        if to == "merge":
++            return True
++        if to == "person":
++            answers = move.get("answers") or {}
++            return not any((stages.get(key_of(a)) or {}).get("does") == "build" for a in answers.values())
++        to = key_of(to)
++        stage = stages.get(to)
++        if stage is None or stage.get("does") == "build" or to in seen:
++            return False
++        seen.add(to)
++        outcome = "ship" if stage.get("does") == "review" else "work-pushed"
++
++
+ def _reach(
+     stages: Mapping[str, dict[str, Any]], takes: Mapping[str, list[str]], bad: list[str], info: list[str]
+ ) -> None:
+diff --git a/src/shiftlead/flows3/design-wise/flow.yml b/src/shiftlead/flows3/design-wise/flow.yml
+index 9e42c1448aa010d7f9ecb086edcfc21a93daabc4..fb32b0cc0aeaf708367c001d4a8ec76fcb5007f5 100644
+--- a/src/shiftlead/flows3/design-wise/flow.yml
++++ b/src/shiftlead/flows3/design-wise/flow.yml
+@@ -28,6 +28,7 @@ stages:
+     model: sonnet
+     takes: other
+     work-pushed: review
++    design-needs-changing: {to: design, limit: 3}
+   - name: Review
+     does: review
+     model: opus
+diff --git a/src/shiftlead/stage_acts.py b/src/shiftlead/stage_acts.py
+index cdae3a10d9049ae29371e55a2763530b4c668140..8d1348fb7404c7ed3c355f6033deeaedeb346879 100644
+--- a/src/shiftlead/stage_acts.py
++++ b/src/shiftlead/stage_acts.py
+@@ -171,6 +171,9 @@ class Reading:
+     pickable: bool = False
+     work: EntryWork = EntryWork("none")
+     carried_open: bool = False  # a moved entry's carried work is still live, and it was not archived since the move
++    # a record marked `set_aside_from`: a live session of a build stage of this entry remains, or a node that may hold
++    # one is unread (§4.9c *The build's session has gone first*)
++    build_live: bool = False
+ 
+ 
+ @dataclass(frozen=True)
+@@ -258,6 +261,10 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
+         if intent.get("refused") and s.landing_rests:  # a refused landing is tried again no sooner than an hour
+             return _SETTLED
+         return "land-intent"
++    if record.get("set_aside_from"):  # ahead of every case below: nothing is offered or passed while it stands
++        if s.pr_state == "merged" and record.get("pr"):
++            return "unset-aside"
++        return _SETTLED if s.build_live else "set-aside"
+     settled = False
+     # a design released to its parts by the person's Go on a gate it adopted names no merged pull request (TD-3029)
+     parts_wait = waits == "parts" and s.design and not record.get("pr")
+diff --git a/src/shiftlead/stage_end.py b/src/shiftlead/stage_end.py
+index cb3cceab85efc7e90a2eb32095bb318f8f8c6812..b5f33af7da139183e5c339c9686a990a367a9e18 100644
+--- a/src/shiftlead/stage_end.py
++++ b/src/shiftlead/stage_end.py
+@@ -25,7 +25,7 @@ from typing import Any, NamedTuple, Protocol
+ 
+ import yaml
+ 
+-from sessionorc import board, entryid, ledger, ledgerboard, reports, workorders
++from sessionorc import board, entryid, held, ledger, ledgerboard, reports, workorders
+ from shiftlead import flow3, repoconfig, stage_question, stage_work
+ from shiftlead.stage_start import CHECK_WAITS
+ from shiftlead.stagerecord import (
+@@ -250,6 +250,39 @@ class ForgeFacts:
+         except Refused as e:
+             log.warning("pull request #%s is closed but its branch %s was not deleted: %s", number, branch, e)
+ 
++    def open_pull_requests(self) -> list[dict[str, Any]]:
++        """The repo's open pull requests as the forge lists them now, every page: `number`, `branch`, `head`, `author`,
++        `fork`, `draft`, `state` and `outside` (`whose`). `Refused` on a failed or partial answer, never a short
++        list."""
++        said = self._gh(
++            "api",
++            "--paginate",
++            "repos/{owner}/{repo}/pulls?state=open&per_page=100",
++            "--jq",
++            ".[] | {number, branch: .head.ref, head: .head.sha, author: .user.login, draft,"
++            " fork: (.head.repo.full_name != .base.repo.full_name)}",
++        )
++        rows: list[dict[str, Any]] = []
++        for line in said.splitlines():
++            if not line.strip():
++                continue
++            try:
++                row = json.loads(line)
++                row["number"] = int(row["number"])
++            except (ValueError, TypeError, KeyError):
++                raise Refused("the forge's list of open pull requests could not be read: try again") from None
++            row["state"] = "open"
++            row["outside"] = self.whose({"number": row["number"], "author": row.get("author"), "fork": row.get("fork")})
++            rows.append(row)
++        return rows
++
++    def files_of(self, number: int) -> list[str]:
++        """Every file pull request `number` changes, a renamed one's old name too, or `Refused`."""
++        files = held.paged_files(self.directory, number, GH_TIMEOUT)
++        if isinstance(files, str):
++            raise Refused(f"the files of pull request #{number} could not be read ({files}): try again")
++        return files
++
+     def post_review(self, number: int, body: str) -> None:
+         said = json.loads(self._gh("pr", "view", str(number), "--json", "comments"))
+         reviews = [
+@@ -425,6 +458,16 @@ def _holding(facts: Facts, records: Records, tid: str, entry: dict[str, Any], re
+     return out
+ 
+ 
++def _refuse_live_check(facts: Facts, records: Records, tid: str, ref: str) -> None:
++    """A live check's design is never the check's to change (§4.9c *A design begun after a build starts clean*)."""
++    entry = _entry_at(facts, records, tid, ref)
++    if entry is not None and ledgerboard.first_word(entry["fields"].get("kind")) == "live-check":
++        raise Refused(
++            f"{tid} is a live check, which takes no design-needs-changing: file a new entry, `design-first` where it "
++            f"needs a design, block the check by it, and end with `{CHECK_WAITS}`"
++        )
++
++
+ def _check_waits(record: dict[str, Any], stage: dict[str, Any], facts: Facts, records: Records) -> PullRequest:
+     """`check-waits`'s fact (§4.9c *A live check under a flow*): a live check's pull request of ledger and board files
+     alone, unread by any review stage, that leaves the entry open behind a blocker it adds and that holds."""
+@@ -480,6 +523,45 @@ def _flow_answers(where: Mapping[str, Any]) -> dict[str, Any]:
+     return {f"{label} — a session takes it to {flow3.key_of(to)}": flow3.key_of(to) for label, to in offered}
+ 
+ 
++def _kind_of_stage(doc: Mapping[str, Any], key: str, design: bool) -> str:
++    """What the stage `key` of `doc` does; one the flow no longer has counts by the entry's `Kind:`."""
++    for st in doc.get("stages") or []:
++        if isinstance(st, Mapping) and flow3.key_of(st.get("name")) == key:
++            return str(st.get("does"))
++    return "design" if design else "build"
++
++
++def sets_aside(
++    record: Mapping[str, Any], doc: Mapping[str, Any], to: str, *, design: bool = False, live_check: bool = False
++) -> bool:
++    """Whether a move of `record`, at its stage now, to the stage `to` sets its build's work aside (§4.9c *A design
++    begun after a build starts clean*): `to` is a design stage whose design merges by itself, and the last design or
++    build stage the entry was in, this one and then each its history was moved from, was a build. A live check is
++    never one."""
++    if live_check or not flow3.merges_alone(doc, to):
++        return False
++    rows = [r.get("from") for r in reversed(record.get("history") or []) if isinstance(r, Mapping)]
++    for key in (record.get("stage"), *rows):
++        kind = _kind_of_stage(doc, str(key), design)
++        if kind in flow3.WRITES:
++            return kind == "build"
++    return False
++
++
++def aside_stages(
++    record: Mapping[str, Any], doc: Mapping[str, Any], *, design: bool = False, live_check: bool = False
++) -> frozenset[str]:
++    """The stages a move to which would set an open pull request of `record`'s aside."""
++    keys = (flow3.key_of(st.get("name")) for st in doc.get("stages") or [] if isinstance(st, Mapping))
++    return frozenset(k for k in keys if sets_aside(record, doc, k, design=design, live_check=live_check))
++
++
++def set_aside_mark(stage: str, reason: str) -> dict[str, Any]:
++    """The mark the write of a move into a design leaves for the tick's act (§4.9c *The mark*): the stage left, why,
++    and the numbers of the pull requests the act has closed."""
++    return {"stage": stage, "reason": " ".join(str(reason or "").split()), "closed": []}
++
++
+ def goes(
+     record: Mapping[str, Any], doc: Mapping[str, Any], key: str, outcome: str, where: Mapping[str, Any]
+ ) -> tuple[str, dict[str, Any] | None]:
+@@ -514,6 +596,7 @@ def _answers(stage: dict[str, Any], key: str, outcome: str, where: dict[str, Any
+ def _to_person(
+     store: StageStore,
+     record: dict[str, Any],
++    doc: Mapping[str, Any],
+     stage: dict[str, Any],
+     key: str,
+     outcome: str,
+@@ -543,7 +626,12 @@ def _to_person(
+     ask = ask_words(key, outcome)
+     if blocked is not None:
+         where = {"to": "person"}
+-    answers = with_closing(_answers(stage, key, outcome, where, blocked is not None), record.get("pr"))
++    answers = with_closing(
++        _answers(stage, key, outcome, where, blocked is not None),
++        record.get("pr"),
++        aside=aside_stages(record, doc),
++        stopped=str(blocked["to"]) if blocked else None,
++    )
+     said = " ".join(reason.split())
+     facts = f"The session in {stage_words(key)} ended it as {outcome.replace('-', ' ')}."
+     parts = store.fallback(record, facts, said or facts, head=head)
+@@ -566,6 +654,8 @@ def _apply(
+     findings: tuple[int, int] | None = None,
+     pushed: str | None = None,
+     question: stage_question.Question | None = None,
++    live_check: bool = False,
++    design: bool = False,
+ ) -> str:
+     """Write the move: returns where the entry went. `run` is what the row keeps of the holder's run, `findings` a
+     review's counts (§4.9c). A question to the person links what the read `head` holds, else what `pushed` (the
+@@ -576,6 +666,8 @@ def _apply(
+     record["answer"] = None
+     went, blocked = goes(record, doc, key, outcome, where)
+     if went not in flow3.FIXED:
++        if sets_aside(record, doc, went, design=design, live_check=live_check):
++            record["set_aside_from"] = set_aside_mark(key, reason)
+         counts = record.setdefault("counts", {})
+         counts[count] = int(counts.get(count, 0)) + 1
+         record["moves"] = int(record.get("moves") or 0) + 1
+@@ -595,7 +687,8 @@ def _apply(
+         record["merging"] = {"head": head, "stage": key, "outcome": outcome}
+         store.put_entry(record, f"{outcome}: merging")
+     elif went == "person":
+-        _to_person(store, record, stage, key, outcome, reason, where, person, blocked, head or pushed, question, by)
++        args = (store, record, doc, stage, key, outcome, reason, where, person, blocked)
++        _to_person(*args, head or pushed, question, by)
+     else:
+         store.put_entry(record, f"{outcome}: to {went}")
+     return went
+@@ -628,7 +721,8 @@ def _question(
+         return None
+     row = {"from": key, "outcome": outcome, "reason": reason, "at": _now()}
+     ended = {**record, "history": [*(record.get("history") or []), row]}  # the end being made is a round as any other
+-    asks = stage_question.choice(ended, doc, key, outcome, where, blocked, _flow_answers(where))
++    aside = aside_stages(record, doc)
++    asks = stage_question.choice(ended, doc, key, outcome, where, blocked, _flow_answers(where), aside)
+     if question is None:
+         raise Refused(stage_question.refusal(asks))
+     got, problems = stage_question.read(question, asks)
+@@ -691,6 +785,8 @@ def end(
+             raise Refused(f"{outcome} is not an outcome of a {kind} stage: its outcomes are {listed}")
+         if outcome not in NEEDS_NO_REASON and not said:
+             raise Refused(f"{outcome} needs --reason")
++        if outcome == "design-needs-changing":
++            _refuse_live_check(facts, records or Records(), tid, default)
+         where = destination(stage, outcome)
+         head: str | None = None
+         found: tuple[int, int] | None = None  # a review's counts, on its row alone
+diff --git a/src/shiftlead/stage_fetch.py b/src/shiftlead/stage_fetch.py
+index eed08d0c088dd2832c0a23ffc138cc8b8320d96d..e0103697403ebdebd2f4370bf75a3eff84c561d4 100644
+--- a/src/shiftlead/stage_fetch.py
++++ b/src/shiftlead/stage_fetch.py
+@@ -595,6 +595,9 @@ class RepoFacts:
+     disk_full: Mapping[str, list[dict[str, Any]]] | None = None  # the hosts' full disk spells (§4.6, TD-3460)
+     flow_text: str | None = None  # `doc`'s own text (`TeamFlow.text`), which an offer hashes
+     gates: bool = True
++    seen_by: SessionsRead | None = None  # the sessions as read, one address each, with the repo's `checkouts` by node
++    checkouts: Mapping[str, Collection[str]] | None = None
++    local: str = ""
+ 
+     @cached_property
+     def index(self) -> LedgerIndex:
+@@ -655,6 +658,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
+     on = entry_on(repo.root, repo.ref, repo.read, tid, repo.index)
+     row = _row_of(repo.entries, tid)
+     read_at, files = judged_files(repo.root, live, repo.doc, repo.rows, repo.protected) if live else (None, None)
++    marked = bool(live and live.get("set_aside_from"))
+     written_under = live.get("flow") if live else None
+     return EntryFacts(
+         tid=tid,
+@@ -685,4 +689,35 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
+         disk_full=repo.disk_full,
+         flow_text=repo.flow_text,
+         gates=repo.gates,
++        build_live=marked and build_live(repo, tid),
++        holds=_holds(repo) if marked else None,
+     )
++
++
++def _holds(repo: RepoFacts) -> Callable[[Iterable[Mapping[str, Any]]], frozenset[int] | None] | None:
++    """`EntryFacts.holds`: `held_read` over rows the act reads itself, by this pass's sessions."""
++    read, checkouts, local = repo.seen_by, repo.checkouts, repo.local
++    if read is None or checkouts is None:
++        return None
++    return lambda rows: held_read(rows, read, checkouts, local=local)
++
++
++def build_live(repo: RepoFacts, tid: str) -> bool:
++    """Whether a live session of a build stage of `tid` remains, or a node with a checkout of the repo, which may hold
++    one, is unread (§4.9c *The build's session has gone first*). Also True where the sessions were not read."""
++    read, checkouts, local = repo.seen_by, repo.checkouts, repo.local
++    if read is None or checkouts is None:
++        return True
++    where: dict[str, list[str]] = {}
++    for node, paths in checkouts.items():
++        where.setdefault("" if node == local else node, []).extend(paths)
++    if any(node and node not in read.read_nodes for node in where):
++        return True
++    n = ledgerboard._num(tid)
++    for address, s in read.sessions.items():
++        node = naming.qualify(address, local=local).partition("@")[2]
++        if s.stage != "build" or not is_live(s) or not _in_checkout(s, node, where.get(node, ())):
++            continue
++        if any(TD_ID.fullmatch(str(x)) and ledgerboard._num(str(x)) == n for x in s.lane):
++            return True
++    return False
+diff --git a/src/shiftlead/stage_make.py b/src/shiftlead/stage_make.py
+index 1564b7feaa7231c88860c28d6913e5eca633c96f..376b59b33f2cbacc3907c1dc0e269e02de2729c1 100644
+--- a/src/shiftlead/stage_make.py
++++ b/src/shiftlead/stage_make.py
+@@ -22,17 +22,28 @@ in `Made.end`, for the caller to end outside the lock. Nothing calls this yet.
+ from __future__ import annotations
+ 
+ import logging
+-from collections.abc import Callable, Mapping
++from collections.abc import Callable, Collection, Mapping
+ from copy import deepcopy
+ from dataclasses import dataclass, replace
+ from datetime import datetime
+ from typing import Any
+ 
+-from sessionorc import board
++from sessionorc import board, entryid, reports, workorders
+ from shiftlead import flow3
+ from shiftlead.stage_acts import Act, Reading, choose, closed_expired
+-from shiftlead.stage_end import ARCHIVE, ForgeFacts, Refused, _apply, _stage_or_none, destination
++from shiftlead.stage_end import (
++    ARCHIVE,
++    ForgeFacts,
++    Refused,
++    _apply,
++    _stage_or_none,
++    aside_stages,
++    destination,
++    set_aside_mark,
++    sets_aside,
++)
+ from shiftlead.stage_start import NoRoom, NotStarted, Work
++from shiftlead.stage_work import Aside, aside_work
+ from shiftlead.stagerecord import (
+     ANY,
+     HOME,
+@@ -295,6 +306,7 @@ def _ask(
+     answers: dict[str, Any],
+     case: str,
+     run: Run,
++    doc: Mapping[str, Any],
+ ) -> Made:
+     """A move to the person, as its intent, with its `ask` row (reason `case`, the cleared holder's `run` where there
+     is one) in the intent's commit. An entry already carrying the gate is not asked a second time: it writes no `ask`
+@@ -316,7 +328,13 @@ def _ask(
+             person,
+             ask,
+             context,
+-            with_closing(answers, record.get("pr"), s.pr_state),
++            with_closing(
++                answers,
++                record.get("pr"),
++                s.pr_state,
++                aside=aside_stages(record, doc, design=s.design, live_check=s.live_check),
++                stopped=str((record.get("blocked") or {}).get("to") or "") or None,
++            ),
+             blocked=record.get("blocked"),
+             base=record,
+             after_merge=s.pr_state == "merged",
+@@ -336,7 +354,7 @@ def _merged_open(
+ ) -> Made:
+     ask = "Its pull request merged but the entry is still open, what next?"
+     context = f"Pull request {record.get('pr')} merged and did not archive this entry."
+-    return _ask(store, record, s, person, ask, context, {ARCHIVE: {"archive": True}}, "merged-entry-open", run)
++    return _ask(store, record, s, person, ask, context, {ARCHIVE: {"archive": True}}, "merged-entry-open", run, doc)
+ 
+ 
+ def _back(record: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
+@@ -351,7 +369,7 @@ def _pr_closed(
+ ) -> Made:
+     ask = "Its pull request was closed without merging, what next?"
+     context = f"Pull request {record.get('pr')} was closed unmerged."
+-    return _ask(store, record, s, person, ask, context, _back(record, doc), "pr-closed", run)
++    return _ask(store, record, s, person, ask, context, _back(record, doc), "pr-closed", run, doc)
+ 
+ 
+ def _stage_gone(
+@@ -359,7 +377,7 @@ def _stage_gone(
+ ) -> Made:
+     ask = "The stage this entry was in has left its flow, which stage next?"
+     context = f"The flow no longer has the stage {record['stage']}."
+-    return _ask(store, record, s, person, ask, context, _to_stages(doc), "stage-gone", run)
++    return _ask(store, record, s, person, ask, context, _to_stages(doc), "stage-gone", run, doc)
+ 
+ 
+ def _gate_again(
+@@ -532,10 +550,13 @@ def _move(
+     if _stage_or_none(doc, to) is None:
+         ask = "The stage that answer names has left the flow, which stage next?"
+         context = f"The answer {label} goes to {to}."
+-        return _ask(store, record, s, person, ask, context, _to_stages(doc), "answer-stage-gone", run)
++        return _ask(store, record, s, person, ask, context, _to_stages(doc), "answer-stage-gone", run, doc)
+     if stopped:  # a question at a limit or the cap: any answer that moves the entry restarts its counts (*Limits*)
+         record.setdefault("counts", {}).pop(blocked.get("count"), None)
+         record["moves"] = 0
++    aside = sets_aside(record, doc, to, design=s.design, live_check=s.live_check)
++    if aside:  # the mark, before the row the walk back through the history would read
++        record["set_aside_from"] = set_aside_mark(str(record["stage"]), words)
+     row = {"from": record["stage"], "outcome": "answer", "reason": words, "by": person, "to": to, "head": None}
+     record.setdefault("history", []).append({**row, "at": _now(), **({"run": run} if run is not None else {})})
+     record.update(
+@@ -551,7 +572,9 @@ def _move(
+         entered_at=_now(),
+         gate_after_merge=False,
+     )
+-    if s.pr_state in ("merged", "closed"):  # that pull request is over: the stage starts from a fresh one
++    # that pull request is over: the stage starts from a fresh one. One closed by hand is kept on a marked record,
++    # whose act needs its number
++    if s.pr_state == "merged" or (s.pr_state == "closed" and not aside):
+         record.update(branch=None, pr=None)
+     store.put_entry(record, f"the person's answer: to {to}")
+     return Made(True)
+@@ -569,7 +592,19 @@ def _pass(store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str,
+         return Made(False, "the pull request's head was not read")
+     record.setdefault("verdicts", {})[key] = {"head": s.head, "passed": True}
+     _apply(
+-        store, record, doc, stage, key, "ship", "passed: nothing for this stage to read", where, s.head, person, "home"
++        store,
++        record,
++        doc,
++        stage,
++        key,
++        "ship",
++        "passed: nothing for this stage to read",
++        where,
++        s.head,
++        person,
++        "home",
++        live_check=s.live_check,
++        design=s.design,
+     )
+     return Made(True)
+ 
+@@ -606,7 +641,7 @@ def _offer_again(
+         context = f"The sessions holding it in the stage {record['stage']} ended or went silent twice."
+         if pr := open_pr(record, s.pr_state):  # the work is not lost (§4.9c *A second loss names the pull request*)
+             context += f" {pr_open(pr)}"
+-        return _ask(store, record, s, person, ask, context, _back(record, doc), "to-person", None)
++        return _ask(store, record, s, person, ask, context, _back(record, doc), "to-person", None, doc)
+     record["holder"] = None
+     if act.counted:
+         record["offers"] = int(record.get("offers") or 0) + 1
+@@ -669,6 +704,206 @@ def _came(record: dict[str, Any], key: str) -> tuple[str | None, str | None]:
+     return (f"{why} (`{last.get('outcome')}` at `{last.get('from')}`)" if why else None), answer
+ 
+ 
++SET_ASIDE = ("set-aside", "unset-aside")  # reconcile's cases that ask the forge, made with the lock let go
++ASIDE_ROUNDS = 3  # lists of the open pull requests read in one pass, while each still holds one to close
++
++
++class _Moved(Exception):
++    """The record's mark is gone or changed since the act read it: nothing more is written."""
++
++
++def set_aside(
++    store: StageStore,
++    tid: str,
++    act: Act,
++    s: Reading,
++    doc: dict[str, Any],
++    forge: ForgeFacts,
++    *,
++    holds: Callable[[list[dict[str, Any]]], Collection[int] | None],
++    jobs: Collection[int] = (),
++) -> Made:
++    """Act on a record marked `set_aside_from` (§4.9c *A design begun after a build starts clean*): close the build's
++    open pull requests, write the entry a design, and clear the mark; or, where the record's pull request merged first,
++    remove the mark. **The repo's lock is not held over a call to the forge**: each write reads the record again and is
++    made only while the mark stands. A crash between two writes loses nothing, since a later pass reads what is done
++    by the record's numbers. `holds` reads which of given rows a live session holds, None while a node is unread."""
++    with store.locked():
++        record = store.entry(tid)
++        if record is None or choose(record, s) != act:
++            return Made(False, "the record moved since it was read")
++        mark = dict(record["set_aside_from"])
++    try:
++        if act.case == "unset-aside":
++            return _merged_first(store, tid, mark, forge)
++        return _set_aside(store, tid, mark, doc, forge, holds, jobs)
++    except _Moved:
++        return Made(False, "the record moved since it was read")
++    except (Refused, board.Refused) as e:
++        return Made(False, str(e))
++
++
++def _write_marked(
++    store: StageStore, tid: str, mark: Mapping[str, Any], why: str, change: Callable[[dict[str, Any]], None]
++) -> dict[str, Any]:
++    """`change` the record under the lock, only while it still carries the mark the act read."""
++    with store.locked():
++        record = store.entry(tid)
++        now = (record or {}).get("set_aside_from")
++        if record is None or not now or now.get("stage") != mark.get("stage"):
++            raise _Moved()
++        change(record)
++        store.put_entry(record, why)
++        return record
++
++
++def _filing_only(forge: ForgeFacts, files: Collection[str]) -> bool:
++    return reports.filing(files, workorders.filing_paths(forge.directory))
++
++
++def _merged_first(store: StageStore, tid: str, mark: Mapping[str, Any], forge: ForgeFacts) -> Made:
++    """The record's pull request merged before the act: its merge removes the mark, since no design was begun. A filing
++    pull request put no code on the default branch, so it is only dropped from the record and the act goes on."""
++    record = store.entry(tid) or {}
++    pr = record.get("pr")
++    if not isinstance(pr, int):
++        return Made(False, "the record moved since it was read")
++    if _filing_only(forge, forge.files_of(pr)):
++        _write_marked(store, tid, mark, f"#{pr} merged, a filing", lambda r: r.update(branch=None, pr=None))
++        return Made(True)
++
++    def back(r: dict[str, Any]) -> None:
++        del r["set_aside_from"]
++        r.update(stage=mark["stage"], holder=None, waits=None, offers=0, entered_at=_now())
++
++    _write_marked(store, tid, mark, f"#{pr} merged: no design is begun, back at {mark['stage']}", back)
++    return Made(True)
++
++
++def _filed(forge: ForgeFacts, tid: str, number: int) -> list[str]:
++    """The ledger and board files pull request `number` changes, this entry's own file and its archive's left out."""
++    paths = workorders.filing_paths(forge.directory)
++    own = entryid.number(tid)
++
++    def is_own(f: str) -> bool:
++        m = entryid.FILE_RE.fullmatch(f.rsplit("/", 1)[-1])
++        return m is not None and entryid.number(m.group(1)) == own
++
++    return [f for f in forge.files_of(number) if reports.filing([f], paths) and not is_own(f)]
++
++
++def _listed(record: Mapping[str, Any]) -> set[int]:
++    return {x["pr"] for x in record.get("set_aside") or [] if isinstance(x, Mapping) and "pr" in x}
++
++
++def _add_closed(store: StageStore, tid: str, mark: Mapping[str, Any], number: int, head: str, filed: list[str]) -> None:
++    def change(r: dict[str, Any]) -> None:
++        row = {"pr": number, "head": head, "at": _now(), "filed": filed}
++        r["set_aside"] = [x for x in r.get("set_aside") or [] if x.get("pr") != number] + [row]
++        now = r["set_aside_from"]
++        now["closed"] = [*(n for n in now.get("closed") or [] if n != number), number]
++        if r.get("pr") == number:
++            r.update(branch=None, pr=None)
++
++    _write_marked(store, tid, mark, f"set #{number} aside", change)
++
++
++def _close_one(
++    store: StageStore,
++    tid: str,
++    mark: Mapping[str, Any],
++    doc: Mapping[str, Any],
++    forge: ForgeFacts,
++    n: int,
++    b: str,
++    h: str,
++) -> None:
++    stage = _stage_or_none(dict(doc), str(mark.get("stage"))) or {"name": mark.get("stage")}
++    said = (
++        f"{tid} goes back to design: {stage['name']} left it ({mark.get('reason') or 'no reason given'}). "
++        "This pull request is closed unmerged and keeps what was written."
++    )
++    forge.close_pull_request(n, said, b)
++    _add_closed(store, tid, mark, n, h, _filed(forge, tid, n))
++
++
++def _set_aside(
++    store: StageStore,
++    tid: str,
++    mark: Mapping[str, Any],
++    doc: Mapping[str, Any],
++    forge: ForgeFacts,
++    holds: Callable[[list[dict[str, Any]]], Collection[int] | None],
++    jobs: Collection[int],
++) -> Made:
++    record = store.entry(tid) or {}
++    own = record.get("pr")
++    waiting: list[str] = []
++    if isinstance(own, int):  # the one the record names, its state read by its number
++        pr = forge.pull_request(None, own)
++        if pr is None:
++            raise Refused(f"pull request #{own} could not be read: try again")
++        if pr.state == "MERGED":
++            return _merged_first(store, tid, mark, forge)
++        if pr.state == "CLOSED":  # by a person, or by a pass that then crashed
++            _add_closed(store, tid, mark, own, pr.head, _filed(forge, tid, own))
++        else:
++            held_now = holds([{"number": own, "branch": pr.branch, "state": "open"}])
++            if held_now is None or own in held_now:
++                return Made(True, f"waits: #{own} may be held by a live session")
++            _close_one(store, tid, mark, doc, forge, own, pr.branch, pr.head)
++    for _ in range(ASIDE_ROUNDS):  # a list asked after the last close holds none left to close
++        record = store.entry(tid) or {}
++        rows = forge.open_pull_requests()
++        held_now = holds(rows)
++        if held_now is None:
++            return Made(True, "waits: a node with a checkout of the repo is unread")
++        found = aside_work(tid, rows, held=held_now, jobs=jobs, passed=_listed(record))
++        left = [a for a in found if a.standing == "left"]
++        if left:
++
++            def leave(r: dict[str, Any], left: list[Aside] = left) -> None:
++                rows_ = [{"pr": a.row["number"], "at": _now(), "left": a.why} for a in left]
++                r["set_aside"] = [*(r.get("set_aside") or []), *rows_]
++
++            _write_marked(store, tid, mark, "left another's pull request open", leave)
++        waiting = [f"#{a.row['number']} {a.why}" for a in found if a.standing in ("wait", "unread")]
++        closing = [a for a in found if a.standing == "close"]
++        if not closing:
++            break
++        for a in closing:
++            n, b = a.row["number"], str(a.row.get("branch") or "")
++            # written on the record first: once closed, no list of open ones holds it
++            _write_marked(store, tid, mark, f"found #{n} to set aside", lambda r, n=n, b=b: r.update(branch=b, pr=n))
++            _close_one(store, tid, mark, doc, forge, n, b, str(a.row.get("head") or ""))
++    else:
++        return Made(False, "open pull requests of this entry keep appearing: none is closed past three lists a pass")
++    if waiting:
++        return Made(True, f"waits: {', '.join(waiting)}")
++    record = store.entry(tid) or {}
++    closed = list((record.get("set_aside_from") or {}).get("closed") or [])
++    stage = _stage_or_none(dict(doc), str(mark.get("stage"))) or {"name": mark.get("stage")}
++    store.design_again(tid, str(stage["name"]), str(mark.get("reason") or "no reason given"), closed)
++
++    def clear(r: dict[str, Any]) -> None:
++        del r["set_aside_from"]
++        r.update(verdicts={}, branch=None, pr=None)
++
++    _write_marked(store, tid, mark, "its build is set aside: a design begins", clear)
++    return Made(True)
++
++
++def _rebuilt(record: Mapping[str, Any], doc: Mapping[str, Any], key: str) -> bool:
++    """Whether the entry, at the stage `key` now, has an earlier build stage in its history: one it was moved from
++    before the move that brought it here (§4.9c *A build that follows starts a new branch*)."""
++    rows = [r for r in record.get("history") or [] if isinstance(r, Mapping)]
++    into = [i for i, r in enumerate(rows) if r.get("to") == key and r.get("from") != key]
++    if not into:
++        return False
++    stages = [_stage_or_none(dict(doc), str(r.get("from"))) for r in rows[: into[-1] + 1]]
++    return any(st is not None and st.get("does") == "build" for st in stages)
++
++
+ def offer(
+     store: StageStore,
+     tid: str,
+@@ -719,9 +954,12 @@ def offer(
+         if key is None or not name:
+             return Made(False, "the flow has no stage that takes this entry")
+         came, answer = _came(record, key) if record is not None and not first else (None, None)
++        listed = () if first else tuple(x for x in (record or {}).get("set_aside") or [] if isinstance(x, Mapping))
++        rebuilt = not first and _rebuilt(record or {}, doc, key)
+     # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
+     try:
+-        holder = start(key, Work(tid, branch, pr, came, answer, live_check=s.live_check))
++        work = Work(tid, branch, pr, came, answer, live_check=s.live_check, set_aside=listed, rebuilt=rebuilt)
++        holder = start(key, work)
+     except NoRoom as e:  # held for room: no record written, no refusal counted (§4.9 *Room on a host*, TD-2512)
+         return Made(False, "held for room on its host", room=e.room)
+     except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
+diff --git a/src/shiftlead/stage_merge.py b/src/shiftlead/stage_merge.py
+index b55b8a272a789aa563a5bd4dea894f14dc3f2041..65fbba7c55fd9463a8aea3411ad7566bb100a508 100644
+--- a/src/shiftlead/stage_merge.py
++++ b/src/shiftlead/stage_merge.py
+@@ -156,7 +156,8 @@ def _to_person(
+     """The merge gate's question to the person, its `ask` row's reason `case`; a `merging` record holds no holder, so
+     the row carries no `run` (§4.9c *A question the home asks is a row*)."""
+     ask = "The merge of this entry needs you, what next?"
+-    return _ask(store, record, s, person, ask, context, {TRY_AGAIN: {"merge": True}, **_back(record, doc)}, case, None)
++    answers = {TRY_AGAIN: {"merge": True}, **_back(record, doc)}
++    return _ask(store, record, s, person, ask, context, answers, case, None, doc)
+ 
+ 
+ def _no_reading(
+@@ -216,7 +217,7 @@ def _refused(
+             context = f"The merge was refused: {why}."
+             ask = "The merge of this entry was refused, what next?"
+             answers = _answers(stage, key, "refused", where, False)
+-            return _ask(store, record, s, person, ask, context, answers, "merge-refused", None)
++            return _ask(store, record, s, person, ask, context, answers, "merge-refused", None, doc)
+         record.update(waits=None, merging=None)
+         _apply(store, record, doc, stage, key, "refused", why, where, head, person, "home")
+         return Made(True)
+diff --git a/src/shiftlead/stage_pass.py b/src/shiftlead/stage_pass.py
+index 06a290771f8c1ca600260c5b98bdf595f6bbf924..0238a636e5b7650a9487d1aad9f1b31994048736 100644
+--- a/src/shiftlead/stage_pass.py
++++ b/src/shiftlead/stage_pass.py
+@@ -23,6 +23,7 @@ from sessionorc import ledgerboard, naming
+ from shiftlead import flow3, stage_make, stage_merge, stage_size, stage_start
+ from shiftlead import org as orgmod
+ from shiftlead.stage_acts import NUDGE, Act, Reading, cannot_nudge, choose
++from shiftlead.stage_end import ForgeFacts
+ from shiftlead.stage_fetch import (
+     TD_ID,
+     LedgerRead,
+@@ -66,6 +67,9 @@ class Reach:
+     close_ended: Callable[[str, str], Any] | None = None
+     # types the line to a holder at rest, through its host (§4.9c act 4, TD-3459): `stage_start.nudge`; None: none
+     nudge: stage_start.Nudge | None = None
++    # the forge as the act that sets a build's work aside reads and closes it (§4.9c); None reads it with no login, so
++    # every pull request's owner is unread and nothing of another's is closed
++    forge: ForgeFacts | None = None
+ 
+ 
+ def reach_for(
+@@ -77,6 +81,7 @@ def reach_for(
+     land: stage_merge.Land,
+     head: stage_merge.Head | None = None,
+     room_out: dict[str, dict[str, Any]] | None = None,
++    forge: ForgeFacts | None = None,
+     **where: Any,
+ ) -> Reach:
+     """A `Reach` through the host agent's `call`. `where` is `stage_start.launch`'s placing of the session (`host`,
+@@ -101,6 +106,7 @@ def reach_for(
+         nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
+         spent=lambda sid: call("seats", record=sid)["models"],
+         briefs=lambda flow: stage_start.briefs(org, team, flow, **where),
++        forge=forge,
+     )
+ 
+ 
+@@ -138,6 +144,10 @@ def _make(
+     store: StageStore, act: Act, s: Reading, f: EntryFacts, reach: Reach, copy: str | None | object = ANY
+ ) -> Made:
+     doc = dict(f.doc)
++    if act.name == "reconcile" and act.case in stage_make.SET_ASIDE:
++        forge = reach.forge or ForgeFacts(store.root)
++        holds = f.holds or (lambda _rows: None)
++        return stage_make.set_aside(store, f.tid, act, s, doc, forge, holds=holds, jobs=f.jobs)
+     if act == stage_merge.MERGING:
+         return stage_merge.run(store, f.tid, act, s, doc, f.person, reach.gate, reach.land, f.now, reach.head)
+     if act.name == "offer":
+@@ -643,6 +653,9 @@ def repo_facts(
+         jobs=jobs,
+         branches=branches,
+         protected=protected,
++        seen_by=sessions,
++        checkouts=checkouts,
++        local=local,
+         sessions=seen.sessions,
+         read_nodes=seen.read_nodes,
+         open_asks=seen.open_asks,
+diff --git a/src/shiftlead/stage_question.py b/src/shiftlead/stage_question.py
+index 7eb1c00279b62fb539d1d852549c8e0cc1c7b523..025feedc2a9dd8cd1959bbdf72d3eac52aed6f19 100644
+--- a/src/shiftlead/stage_question.py
++++ b/src/shiftlead/stage_question.py
+@@ -17,7 +17,7 @@ import yaml
+ from sessionorc import board, ledgerboard
+ from sessionorc.mail import ANSWER_CAP, ANSWER_LINE_CAP, CONSEQUENCE_SEP, PERSON_ACTORS
+ from shiftlead import flow3
+-from shiftlead.stagerecord import WAIT, closing_words, round_name, round_rows, stage_words
++from shiftlead.stagerecord import WAIT, closing_words, round_name, round_rows, stage_words, with_closing
+ 
+ QUESTION_CAP = 16 * 1024  # bytes of the file
+ ANSWERS_MIN, ANSWERS_MAX = 2, 4
+@@ -58,6 +58,13 @@ class Choice:
+     rounds: tuple[tuple[str, str], ...] = ()
+     flow: Mapping[str, Any] = field(default_factory=dict)
+     pr: int | None = None
++    aside: frozenset[str] = frozenset()  # the stages a move to which sets the pull request aside
++
++    def closes(self, move: str) -> bool:
++        """Whether an answer making `move` closes the open pull request."""
++        if not self.pr:
++            return False
++        return move == ARCHIVE or move in self.aside or (move == CARRY and self.stopped in self.aside)
+ 
+     @property
+     def moves(self) -> tuple[str, ...]:
+@@ -82,6 +89,7 @@ def choice(
+     where: Mapping[str, Any],
+     blocked: Mapping[str, Any] | None,
+     flow: Mapping[str, Any],
++    aside: frozenset[str] = frozenset(),
+ ) -> Choice:
+     """The choice the end `outcome` of the stage `key` leaves, `record`'s history holding that end's own row. `flow` is
+     the flow's own answers for it, offered nowhere at a limit or the cap."""
+@@ -109,15 +117,19 @@ def choice(
+         rounds=tuple((round_name(r), " ".join(str(r.get("reason") or "").split())) for r in round_rows(record)),
+         flow={} if blocked else dict(flow),
+         pr=int(pr) if pr else None,
++        aside=aside,
+     )
+ 
+ 
+ def _moves_told(c: Choice) -> list[str]:
+     out = []
+-    if c.stopped:
+-        out.append(f"- `{CARRY}`: the move that was stopped, to the stage {c.stopped}, its count started again")
+-    out += [f"- `{k}`: the entry goes to that stage" for k in c.stages]
+     closes = f", and its open pull request #{c.pr} is closed too, which the home adds to the answer" if c.pr else ""
++    if c.stopped:
++        out.append(
++            f"- `{CARRY}`: the move that was stopped, to the stage {c.stopped}, its count started again"
++            f"{closes if c.closes(CARRY) else ''}"
++        )
++    out += [f"- `{k}`: the entry goes to that stage{closes if c.closes(k) else ''}" for k in c.stages]
+     out.append(f"- `{ARCHIVE}`: the work is dropped: the home archives the entry{closes}")
+     out.append(f"- `{NOT_YET}`: nobody works on it and they are asked again in 30 days; its label is *Not yet*")
+     return out
+@@ -264,7 +276,7 @@ def read(text: str, c: Choice) -> tuple[Question | None, list[str]]:
+             bad.append(f"answer {i} holds a `|`, which parts one answer from the next: use other words")
+         if move and move not in c.moves:
+             bad.append(f"answer {i}'s move, `{move[:40]}`, is not open here: {', '.join(c.moves)}")
+-        added = closing_words(leads) if move == ARCHIVE and c.pr else leads
++        added = closing_words(leads) if c.closes(move) else leads
+         line = f"{label}{CONSEQUENCE_SEP}{added}"
+         size = len(line) + (len(board.DEFAULT_MARK) if i - 1 == pick else 0)
+         if size > ANSWER_LINE_CAP:
+@@ -304,7 +316,7 @@ def read(text: str, c: Choice) -> tuple[Question | None, list[str]]:
+     if bad:
+         return None, bad
+ 
+-    answers.update(flow)
++    answers.update(with_closing(flow, c.pr, aside=c.aside))
+     parts = {
+         "about": about,
+         "rounds": [f"{name}: {said}" for (name, _), said in zip(c.rounds, rounds, strict=True)],
+diff --git a/src/shiftlead/stage_read.py b/src/shiftlead/stage_read.py
+index 96666b25eccd8bf4f19aef3abf5e8a0eaf6528a7..f39c2a60454ee69d8db2fb34e693375677e176e5 100644
+--- a/src/shiftlead/stage_read.py
++++ b/src/shiftlead/stage_read.py
+@@ -482,6 +482,11 @@ class EntryFacts:
+     branches: Collection[str] = ()
+     was: Mapping[str, Any] | None = None
+     disk_full: Mapping[str, list[dict[str, Any]]] | None = None
++    # for a record marked `set_aside_from`: a live build session of the entry remains, or a node that may hold one
++    # is unread (§4.9c *The build's session has gone first*)
++    build_live: bool = False
++    # the numbers of the pull requests of given rows a live session holds, None where a node with a checkout is unread
++    holds: Callable[[Iterable[Mapping[str, Any]]], Collection[int] | None] | None = None
+     session: Session | None = None
+     open_ask: bool = False
+     read_at: str | None = None
+@@ -540,7 +545,10 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
+             **common,
+         )
+     flow = flow_on(live, f.doc, f.was)
++    aside = {x.get("pr") for x in live.get("set_aside") or [] if isinstance(x, Mapping)}
++    rows = [r for r in f.rows if r.get("number") not in aside]  # set aside, or left as another's: never the entry's
+     return Reading(
++        build_live=f.build_live,
+         pr_state=forge.pr_state,
+         head=forge.head,
+         team_moved=team_moved_on(live.get("team"), f.named, f.teams),
+@@ -551,6 +559,6 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
+         if live.get("holder")
+         else None,
+         # a record naming no pull request reads the forge's find, which reconcile writes on it (TD-2643)
+-        work=EntryWork("none") if live.get("pr") else entry_work(f.tid, f.rows, held=f.held, jobs=f.jobs),
++        work=EntryWork("none") if live.get("pr") else entry_work(f.tid, rows, held=f.held, jobs=f.jobs),
+         **common,
+     )
+diff --git a/src/shiftlead/stage_start.py b/src/shiftlead/stage_start.py
+index c7897ffa06da944da2a32558ecb9dfd64c1197f6..6bd3de2ccfcebb3890c57badd4ebaa38a3f82e21 100644
+--- a/src/shiftlead/stage_start.py
++++ b/src/shiftlead/stage_start.py
+@@ -129,6 +129,81 @@ REVIEW_LINE = (
+ )
+ 
+ 
++# what the sessions around a build set aside are told (design §4.9c *A design begun after a build starts clean*)
++BEFORE_CHANGING = (
++    "\n**Before `design-needs-changing`**, push what is worth keeping to an open pull request, its branch named with "
++    "this entry's id alone, the entries and board items you filed included, and open one for those even where you "
++    "wrote no code. The design starts without the code, its session carries what you filed, and what is on no pull "
++    "request is not kept. Say in the reason what the design has wrong and what you found."
++)
++SET_ASIDE_DESIGN = (
++    "\nA build of this entry was set aside. {prs} what it wrote: read it for what it found, and put none of its code "
++    "on your branch. File the work as builds, and where one should start from that code, name the pull request in its "
++    "Fix. Where this entry is itself a part of a design, change that design's text, and in the same pull request "
++    "change each open part of it that your change touches."
++)
++CARRY_FILED = (
++    "\nThat build also filed things that are not on the default branch: {files}. Put on your branch each that still "
++    "holds: a new entry's file or a new board item's file copied as it stands from that pull request's head, its id "
++    "kept, and any other change made again with the helper. Leave out any archive, a live check of the closed pull "
++    "request, and what is true only of its code. Say in your pull request's body which you carried, and which you left "
++    "out and why. In a repo whose ledger or board is one file, file a new entry or item there again with the helper, "
++    "the entry under the id it had. What the default branch already has is not carried twice."
++)
++CARRY_OWN = (
++    "\nCarry over what that build changed in this entry's own file that still holds, the lines it added to the Log "
++    "among them."
++)
++CHECK_FILED = (
++    "\nA build of this entry was set aside, and what it filed is to be carried here: {files}, from {prs}. Each is on "
++    "this pull request or the default branch, or the body says why not; one that is neither is a finding."
++)
++LEFT_OPEN = "\nPull request #{pr} names this entry and is {whose}. It stays open and is not yours: write nothing on it."
++EARLIER_BUILD = (
++    "\nAn earlier build of this entry was set aside.{pr} This worktree may still be on its branch, with its files. "
++    "Commit anything uncommitted there to that branch, then start a new branch from the default branch, under a new "
++    "name with this entry's id in it. Take from the earlier code only what still holds."
++)
++
++
++def _prs(numbers: list[int], keeps: str) -> str:
++    """`Pull request #5163, closed, keeps`, or the same of several."""
++    if len(numbers) == 1:
++        return f"Pull request #{numbers[0]}, closed, {keeps}"
++    return f"Pull requests {', '.join(f'#{n}' for n in numbers)}, closed, {keeps.removesuffix('s')}"
++
++
++def _set_aside_lines(kind: str, work: Work, aside: bool, check: bool) -> list[str]:
++    """What a session is told of a build set aside: the builder's before it ends, the design's, a later build's, and
++    each review's check of what was filed. `aside`: the flow has a design stage whose design merges by itself."""
++    closed = [x for x in work.set_aside if "left" not in x]
++    numbers = [x["pr"] for x in closed]
++    files = ", ".join(sorted({str(f) for x in closed for f in x.get("filed") or []}))
++    out: list[str] = []
++    if kind == "design":
++        if numbers:
++            out.append(SET_ASIDE_DESIGN.format(prs=_prs(numbers, "keeps")))
++        out += [LEFT_OPEN.format(pr=x["pr"], whose=x["left"]) for x in work.set_aside if "left" in x]
++    elif kind == "review":
++        if files:
++            listed = ", ".join(f"#{n}" for n in numbers)
++            out.append(CHECK_FILED.format(files=files, prs=f"pull request{'s' if len(numbers) > 1 else ''} {listed}"))
++        return out
++    elif aside and not check:
++        out.append(BEFORE_CHANGING)
++        if work.branch or work.pr or not work.rebuilt:
++            return out
++        pr = f" {_prs(numbers, 'keeps')} what it wrote." if numbers else ""
++        out.append(EARLIER_BUILD.format(pr=pr))
++    else:
++        return out
++    if numbers:
++        if files:
++            out.append(CARRY_FILED.format(files=files))
++        out.append(CARRY_OWN)
++    return out
++
++
+ @dataclass(frozen=True)
+ class Work:
+     """The entry a stage's session is started for, with the branch and pull request its record already carries, and
+@@ -141,6 +216,10 @@ class Work:
+     came: str | None = None
+     answer: str | None = None
+     live_check: bool = False  # the entry's `Kind:` is `live-check`, as the offer read it from the ledger
++    # the record's `set_aside` list, and whether an earlier build stage of the entry is in its history (§4.9c *A design
++    # begun after a build starts clean*)
++    set_aside: tuple[Mapping[str, Any], ...] = ()
++    rebuilt: bool = False
+ 
+ 
+ @dataclass(frozen=True)
+@@ -235,7 +314,7 @@ def briefs(
+     ]
+ 
+ 
+-def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool) -> str:
++def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, aside: bool = False) -> str:
+     """How this stage is taken and ended: the `{flow}` of its session's prompt."""
+     kind = stage["does"]
+     lines = [f"You hold **{work.entry}** in the stage **{stage['name']}** (`{key}`, a {kind} stage)."]
+@@ -267,6 +346,7 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool) -> s
+         lines.append(LIVE_CHECK)
+     elif kind == "design":
+         lines.append(DESIGN_PR.format(id=work.entry))
++    lines += _set_aside_lines(kind, work, aside, check)
+     if entryid.has_prefix(work.entry):  # a job's end goes to the person as a notice, and takes no question
+         lines.append(TO_PERSON)
+     if kind == "review":
+@@ -312,7 +392,13 @@ def launch(
+     person, unlisted = teams._person(org, team.repo, role, here, where)
+     brief = brief_for(stage, place, flow_dir, read)
+     under = repoconfig.UnderFlow(
+-        told(stage, key, work, adds_review=key in flow3.independent_review(doc)),
++        told(
++            stage,
++            key,
++            work,
++            adds_review=key in flow3.independent_review(doc),
++            aside=any(flow3.merges_alone(doc, flow3.key_of(s.get("name"))) for s in doc.get("stages") or []),
++        ),
+         brief=f"{brief}\n\n{extra.strip()}" if extra and extra.strip() else brief,
+     )
+     try:
+diff --git a/src/shiftlead/stage_tick.py b/src/shiftlead/stage_tick.py
+index 0a8c1bf7a694d667edcfeaf019876312c27672ff..63e55f9e902fe9d10c2ed81045727eea0b4d44ac 100644
+--- a/src/shiftlead/stage_tick.py
++++ b/src/shiftlead/stage_tick.py
+@@ -229,6 +229,7 @@ def _reach(
+     doc: Mapping[str, Any],
+     look: Callable[[str | None], str | None] | None = None,
+     room_out: dict[str, dict[str, Any]] | None = None,
++    whose: stage_end.Whose | None = None,
+ ) -> Reach:
+     """`team`'s `Reach`: the repo's one gate and land, kept between passes, and the session half through the host
+     agent's `call`, launching from `doc`, the flow the pass runs — the last good copy while the team's flow fails its
+@@ -239,6 +240,7 @@ def _reach(
+     if kept.gate_land is None:
+         kept.gate_land = stage_merge.gate_and_land(root)
+     gate, land = kept.gate_land
++    forge = stage_end.ForgeFacts(root, whose)
+     read = org()
+     teamdef = read.teams.get(team) if read is not None else None
+     if teamdef is None:
+@@ -252,6 +254,7 @@ def _reach(
+             head=stage_merge.head_of(root),
+             close_ended=lambda holder, why: stage_start.close_ended(call, holder, why),
+             nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
++            forge=forge,
+         )
+     host = str(entry.get("host") or local)
+     at = flow_file(root, str(entry.get("flow") or ""))
+@@ -265,6 +268,7 @@ def _reach(
+         land,
+         head=stage_merge.head_of(root),
+         room_out=room_out,
++        forge=forge,
+         host=host,
+         here=local,
+         place=place,
+@@ -293,6 +297,7 @@ def run(
+     registries: Mapping[str, Collection[str]] | None = None,
+     unserved: Collection[str] = (),
+     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
++    whose: stage_end.Whose | None = None,
+ ) -> RepoPass | None:
+     """One pass over the switched `teams` of the repo at `root` (`settings.yml`'s `teams.<team>` whose `repo` is it).
+     None: the repo's ledger or its person could not be read, so no record of it is read this pass. A gate the pass
+@@ -402,7 +407,7 @@ def run(
+             if team in flows
+             else None
+         )
+-        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out)
++        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out, whose)
+ 
+     store = StageStore(root)
+     try:  # origin is asked for the state branch's tip once, at the pass's start (§4.9c *The records are read once*)
+diff --git a/src/shiftlead/stage_work.py b/src/shiftlead/stage_work.py
+index a81ca12383b5446c5b113a96bd708e1220345517..07e76706578e2485866b85aed5e587909dc84b9c 100644
+--- a/src/shiftlead/stage_work.py
++++ b/src/shiftlead/stage_work.py
+@@ -73,6 +73,55 @@ def may_be_work(row: Mapping[str, Any]) -> bool:
+     )
+ 
+ 
++@dataclass(frozen=True)
++class Aside:
++    """One open pull request of an entry whose build is being set aside (§4.9c *How the act finds them*). `standing`
++    `close`: the build's, to be closed; `wait`: held by a live session; `unread`: whose it is is not known while the
++    home's login is unread; `left`: another login's or an open job's, left open, `why` saying whose."""
++
++    row: Mapping[str, Any]
++    standing: Literal["close", "wait", "unread", "left"]
++    why: str = ""
++
++
++def aside_work(
++    tid: str,
++    prs: Iterable[Mapping[str, Any]],
++    *,
++    held: Collection[int] = (),
++    jobs: Collection[int] = (),
++    passed: Collection[int] = (),
++) -> list[Aside]:
++    """The open pull requests `tid`'s set-aside act takes, from the forge's own list: those whose branch holds this
++    entry's id and no other's, a fork's, a sync's and one on a head the gate sweep uses passed over as `entry_work`
++    does, and those of `passed` (already set aside or left). **A filing pull request counts**, so no files are read."""
++    out: list[Aside] = []
++    for row in sorted(prs, key=_newest):
++        number, branch = row.get("number"), str(row.get("branch") or "")
++        if (
++            not isinstance(number, int)
++            or number in passed
++            or row.get("fork")
++            or row.get("sync")
++            or branch.startswith(reports.SYNC_BRANCH)
++            or reports.gate_head(branch)
++            or branch_ids(branch) != {tid}
++        ):
++            continue
++        whose = row.get("outside")
++        if whose == reports.LOGIN_UNREAD:
++            out.append(Aside(row, "unread", whose))
++        elif whose:
++            out.append(Aside(row, "left", f"{row.get('author') or '(unknown)'}'s"))
++        elif number in jobs:
++            out.append(Aside(row, "left", "an open job's"))
++        elif number in held:
++            out.append(Aside(row, "wait", "held by a live session"))
++        else:
++            out.append(Aside(row, "close"))
++    return out
++
++
+ def entry_work(
+     tid: str, prs: Iterable[Mapping[str, Any]], *, held: Collection[int] = (), jobs: Collection[int] = ()
+ ) -> EntryWork:
+diff --git a/src/shiftlead/stagerecord.py b/src/shiftlead/stagerecord.py
+index 503925f841e14584ced5aba5d44ac7d6f457c80f..0c93dc8d4dc5e89b5b2356957f474d25c2dc4b26 100644
+--- a/src/shiftlead/stagerecord.py
++++ b/src/shiftlead/stagerecord.py
+@@ -38,7 +38,7 @@ import tempfile
+ import threading
+ import time
+ import uuid
+-from collections.abc import Callable, Iterator, Mapping
++from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+ from contextlib import contextmanager
+ from datetime import UTC, datetime
+ from pathlib import Path
+@@ -273,14 +273,26 @@ def closing_words(leads: str) -> str:
+     return leads if said.casefold().endswith(CLOSES_PR) else f"{said}; {CLOSES_PR}"
+ 
+ 
+-def with_closing(answers: Mapping[str, Any], pr: Any, pr_state: str | None = None) -> dict[str, Any]:
+-    """`answers` (each line to its move) with `closing_words` on each that archives, wherever the record names a pull
+-    request `pr` not read as merged or closed."""
++def with_closing(
++    answers: Mapping[str, Any],
++    pr: Any,
++    pr_state: str | None = None,
++    *,
++    aside: Collection[str] = (),
++    stopped: str | None = None,
++) -> dict[str, Any]:
++    """`answers` (each line to its move) with `closing_words` on each that closes the open pull request, wherever the
++    record names one, `pr`, not read as merged or closed: each that archives, and each that goes to a stage of `aside`,
++    which would set it aside (§4.9c *The person is told what an answer closes*), the stopped move to `stopped` among
++    them."""
+     if not pr or pr_state in ("merged", "closed"):
+         return dict(answers)
+     out: dict[str, Any] = {}
+     for line, move in answers.items():
+-        if isinstance(move, Mapping) and move.get("archive"):
++        closes = isinstance(move, str) and move in aside
++        if isinstance(move, Mapping):
++            closes = bool(move.get("archive")) or (bool(move.get("blocked")) and stopped in aside)
++        if closes:
+             label, _, leads = line.partition(" — ")
+             line = f"{label} — {closing_words(leads)}"
+         out[line] = move
+@@ -971,6 +983,11 @@ class StageStore:
+         touched: it closes when the ledger on the default branch reads the entry archived."""
+         return board.archive_entry(self.root, tid, why)
+ 
++    def design_again(self, tid: str, left: str, reason: str, prs: Sequence[int]) -> dict[str, Any]:
++        """The pull request making an entry whose build is set aside a design again (§4.9c *A design begun after a
++        build starts clean*). The record is not touched: its caller clears the mark once this returns."""
++        return board.design_again(self.root, tid, left, reason, prs)
++
+     def note_unapplied(self, tid: str, label: str, mark: str) -> dict[str, Any]:
+         """The pull request saying on the entry's Log that the person's answer moved nothing (§4.9c act 2). The record
+         is not touched: its caller clears the question once this returns."""
+diff --git a/tests/test_repo_flow.py b/tests/test_repo_flow.py
+index d5b7daec1d63643617bb62a79825014906699761..ea3a759bc2a690bc8ac33f4c65c4c9b2ce9104f5 100644
+--- a/tests/test_repo_flow.py
++++ b/tests/test_repo_flow.py
+@@ -39,6 +39,9 @@ def test_the_builtin_as_this_repo_sets_it_is_the_copy_but_for_its_name():
+     got, copy = as_set(), yaml.safe_load(FILE.read_text(encoding="utf-8"))
+     assert got.pop(flow3.REPO_SET) == {"docs-audit": ["touching", "fixes"], "tests-audit": ["touching", "coverage"]}
+     assert (got.pop("name"), copy.pop("name")) == (BUILTIN, FILE.parent.name)
++    # the copy is not edited, being removed (TD-3180): the built-in alone sends a build back to Design (TD-3852)
++    build = next(st for st in got["stages"] if st["name"] == "Build")
++    assert build.pop("design-needs-changing") == {"to": "design", "limit": 3}
+     assert got == copy
+ 
+ 
+diff --git a/tests/test_room_waits.py b/tests/test_room_waits.py
+index b2d195c812d96ab9614ced7010ebf5a6c4778914..2f11dfb0c4f5de6378ed5f9bfd2e5d2f46293e14 100644
+--- a/tests/test_room_waits.py
++++ b/tests/test_room_waits.py
+@@ -289,6 +289,9 @@ class _Agent(StageMixin):
+         self.remote: dict[str, dict] = {}
+         self.host_store = _Store()
+ 
++    def _outside(self, _root: str, _pr: Any) -> str | None:
++        return None
++
+     def _graph(self) -> dict[str, Any]:
+         return {}
+ 
+diff --git a/tests/test_stage_pass_agent.py b/tests/test_stage_pass_agent.py
+index b63c563aa486c496de253e569a2d9d7ea2cf705c..3e3b2e9ee2feef956b900ba78b3bc439586e55cf 100644
+--- a/tests/test_stage_pass_agent.py
++++ b/tests/test_stage_pass_agent.py
+@@ -69,6 +69,9 @@ class _Agent(StageMixin):
+         self.answer: dict[str, Any] = {"result": {"ok": True}}
+         self.sessions: dict[str, Any] = {}
+ 
++    def _outside(self, _root: str, _pr: Any) -> str | None:
++        return None
++
+     def _graph(self) -> dict[str, Any]:
+         return {
+             "w1": SimpleNamespace(repo="/c/r", outbox=[]),
+diff --git a/tests/test_stage_set_aside.py b/tests/test_stage_set_aside.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c1f32a673939dd44fb3251975e21bb3637c630a9
+--- /dev/null
++++ b/tests/test_stage_set_aside.py
+@@ -0,0 +1,488 @@
++"""A design begun after a build starts clean (design §4.9c, TD-3852): when a move sets a build's work aside, what the
++move writes, the tick's act over the real state branch and the real ledger writer against a fake forge, and what the
++sessions around it are told."""
++
++from __future__ import annotations
++
++from dataclasses import replace
++from datetime import UTC, datetime
++from typing import Any
++
++import pytest
++import yaml
++from test_stagerecord import _on_main, repo  # noqa: F401 — the scratch repo, its bare origin and the fake `gh`
++
++from sessionorc import board, reports
++from sessionorc.models import Session
++from shiftlead import flow3, stage_question
++from shiftlead.stage_acts import Act, Reading, choose
++from shiftlead.stage_end import PullRequest, Refused, aside_stages, end, sets_aside
++from shiftlead.stage_fetch import RepoFacts, SessionsRead, build_live
++from shiftlead.stage_make import make, offer, set_aside
++from shiftlead.stage_read import EntryFacts, EntryLedger, reading_on
++from shiftlead.stage_start import Work, told
++from shiftlead.stage_work import aside_work
++from shiftlead.stagerecord import OTHER, StageStore, new_record
++
++WISE = yaml.safe_load((flow3.PACKAGE_DIR / "design-wise" / flow3.FILE).read_text(encoding="utf-8"))
++TID = "TD-190"
++NOW = datetime(2026, 12, 24, tzinfo=UTC)
++
++# a flow whose design and code share one pull request: a review of the design leads on to a build stage
++SHARED = {
++    "format": 3,
++    "name": "shared",
++    "stages": [
++        {"name": "design", "does": "design", "model": "opus", "takes": "design-first", "work-pushed": "build"},
++        {"name": "build", "does": "build", "model": "sonnet", "takes": "other", "work-pushed": "merge",
++         "design-needs-changing": "design"},
++    ],
++}  # fmt: skip
++
++
++def record(**over: Any) -> dict[str, Any]:
++    return {**new_record(TID, "design-wise", "build"), **over}
++
++
++# -- when ----------------------------------------------------------------------------------------------------------
++
++
++def test_design_wise_sends_a_build_back_to_design_and_its_design_merges_by_itself():
++    build = next(st for st in WISE["stages"] if st["name"] == "Build")
++    assert build["design-needs-changing"] == {"to": "design", "limit": 3}
++    assert flow3.merges_alone(WISE, "design")
++    assert not flow3.merges_alone(WISE, "build") and not flow3.merges_alone(WISE, "first-read")
++    assert not flow3.merges_alone(SHARED, "design")
++    answered = {**SHARED["stages"][0], "work-pushed": {"to": "person", "answers": {"Build it": "build"}}}
++    assert not flow3.merges_alone({**SHARED, "stages": [answered, SHARED["stages"][1]]}, "design")
++
++
++def test_the_last_design_or_build_stage_decides():
++    assert sets_aside(record(), WISE, "design")
++    after_a_review = record(stage="review", history=[{"from": "build", "to": "review"}])
++    assert sets_aside(after_a_review, WISE, "design")
++    of_a_design = record(stage="first-read", history=[{"from": "build", "to": "design"}, {"from": "design"}])
++    assert not sets_aside(of_a_design, WISE, "design")  # a review sending a design back closes nothing
++    assert not sets_aside(record(), WISE, "design", live_check=True)
++    assert not sets_aside(record(), WISE, "review")
++    assert not sets_aside(record(), SHARED, "design")  # one pull request by the flow's own shape
++    gone = record(stage="dropped")
++    assert sets_aside(gone, WISE, "design") and not sets_aside(gone, WISE, "design", design=True)
++    assert "design" in aside_stages(record(), WISE)
++
++
++# -- the move ------------------------------------------------------------------------------------------------------
++
++
++class Facts:
++    """`ao stage end`'s facts: the entry's `Kind:` on the default branch, nothing else asked."""
++
++    def __init__(self, kind: str = "build") -> None:
++        self.kind = kind
++
++    def text_at(self, path: str, ref: str) -> str | None:
++        return f"## {TID}: x\n\n**Priority:** Low\n**Kind:** {self.kind}\n**Status:** Open\n\n**Why:** y.\n"
++
++    def names_at(self, path: str, ref: str) -> list[str]:
++        return []
++
++    def fetched_head(self, branch: str) -> str | None:
++        return None
++
++
++class Store:
++    def __init__(self, rec: dict[str, Any]) -> None:
++        self.rec, self.asked = rec, []
++
++    def entry(self, _tid: str) -> dict[str, Any]:
++        return self.rec
++
++    def locked(self):
++        from contextlib import nullcontext
++
++        return nullcontext()
++
++    def put_entry(self, rec: dict[str, Any], _why: str) -> None:
++        self.rec = rec
++
++    def links(self, _record: Any, _head: Any) -> list[str]:
++        return []
++
++    def fallback(self, *_a: Any, **_k: Any) -> dict[str, Any]:
++        return {}
++
++    def record_intent(self, *a: Any, **_k: Any) -> None:
++        self.asked.append(a)
++
++
++def _end(rec: dict[str, Any], facts: Facts, **kw: Any) -> Store:
++    store = Store({**rec, "holder": "me"})
++    end(store, TID, "me", "design-needs-changing", "the design misses a case", WISE, facts, "paul", **kw)
++    return store
++
++
++def test_a_build_that_ends_design_needs_changing_marks_the_record_and_asks_nobody():
++    got = _end(record(pr=5, branch="td190-x"), Facts()).rec
++    assert got["stage"] == "design" and got["waits"] is None
++    assert got["set_aside_from"] == {"stage": "build", "reason": "the design misses a case", "closed": []}
++    assert (got["pr"], got["branch"]) == (5, "td190-x")
++
++
++def test_a_live_check_is_refused_with_its_words():
++    with pytest.raises(Refused, match="is a live check.*check-waits"):
++        _end(record(), Facts(kind="live-check #40"))
++
++
++def test_the_fourth_asks_and_its_carry_on_says_the_pull_request_is_closed_too():
++    store = _end(record(pr=5, counts={"build:design-needs-changing": 3}), Facts())
++    answers = store.asked[0][4]
++    assert store.rec["stage"] == "build" and "set_aside_from" not in store.rec
++    carry = next(a for a, move in answers.items() if move == {"blocked": True})
++    assert carry.endswith("its open pull request is closed too")
++
++
++def test_a_written_question_says_what_closes():
++    where = {"to": "person"}
++    stopped = {"to": "design", "count": "build:design-needs-changing"}
++    c = stage_question.choice(
++        record(pr=5), WISE, "build", "design-needs-changing", where, stopped, {}, aside_stages(record(), WISE)
++    )
++    assert c.closes("design") and c.closes("carry-on") and c.closes("archive") and not c.closes("review")
++    assert not replace(c, pr=None).closes("design")
++
++
++# -- the act ---------------------------------------------------------------------------------------------------------
++
++
++class Forge:
++    """The act's forge: pull requests by number, each `{branch, state, files, author, outside}`."""
++
++    def __init__(self, root: Any, prs: dict[int, dict[str, Any]] | None = None) -> None:
++        self.directory, self.prs = str(root), prs or {}
++        self.closed: list[tuple[int, str, str]] = []
++        self.list_fails = self.files_fail = self.close_fails = False
++
++    def add(self, n: int, *, files: tuple[str, ...] = ("src/x.py",), **over: Any) -> None:
++        self.prs[n] = {"branch": f"build-td-190-{n}", "state": "OPEN", "files": list(files), **over}
++
++    def pull_request(self, _branch: Any, n: int) -> PullRequest:
++        p = self.prs[n]
++        return PullRequest(n, f"head{n}", p["branch"], p["state"], False, True, tuple(p["files"]))
++
++    def open_pull_requests(self) -> list[dict[str, Any]]:
++        if self.list_fails:
++            raise Refused("the forge did not answer: try again")
++        return [
++            {"number": n, "branch": p["branch"], "head": f"head{n}", "state": "open", "outside": p.get("outside")}
++            for n, p in self.prs.items()
++            if p["state"] == "OPEN"
++        ]
++
++    def files_of(self, n: int) -> list[str]:
++        if self.files_fail:
++            raise Refused("files unread")
++        return self.prs[n]["files"]
++
++    def close_pull_request(self, n: int, comment: str, branch: str) -> None:
++        if self.close_fails:
++            raise Refused("the close failed")
++        assert self.prs[n]["state"] == "OPEN"
++        self.closed.append((n, comment, branch))
++        self.prs[n]["state"] = "CLOSED"
++
++
++def marked(repo: Any, **over: Any) -> StageStore:  # noqa: F811
++    store = StageStore(repo)
++    store.ensure_branch()
++    mark = {"stage": "build", "reason": "the design misses a case", "closed": []}
++    rec = record(stage="design", set_aside_from=mark, verdicts={"review": {}})
++    store.put_entry({**rec, **over}, "test")
++    return store
++
++
++def act(store: StageStore, forge: Forge, s: Reading | None = None, *, holds: Any = None, jobs: Any = ()) -> Any:
++    s = s or Reading()
++    chosen = choose(store.entry(TID), s)
++    assert chosen is not None and chosen.name == "reconcile"
++    return set_aside(store, TID, chosen, s, WISE, forge, holds=holds or (lambda _rows: set()), jobs=jobs)
++
++
++def test_the_mark_is_acted_on_and_nothing_is_offered_while_it_stands():
++    rec = record(stage="design", set_aside_from={"stage": "build", "reason": "r", "closed": []})
++    ready = Reading(may_start=True, within_size=True)
++    assert choose(rec, ready) == Act("reconcile", "set-aside")
++    assert choose(rec, replace(ready, build_live=True)) is None  # the build's session has gone first
++    assert choose({**rec, "pr": 4}, replace(ready, pr_state="merged")) == Act("reconcile", "unset-aside")
++    assert choose({**rec, "pr": 4}, replace(ready, pr_state="closed")) == Act("reconcile", "set-aside")
++
++
++def test_the_pull_requests_are_closed_the_entry_made_a_design_and_the_record_cleared(repo):  # noqa: F811
++    forge = Forge(repo)
++    forge.add(5, files=("src/x.py",))
++    forge.add(6, files=("docs/ledger/TD-900.md", "docs/ledger/TD-190.md", "docs/user_attention/a.md"))
++    forge.add(7, branch="unrelated-td-900")
++    store = marked(repo, pr=5, branch="build-td-190-5")
++    assert act(store, forge).made
++    assert [(n, b) for n, _, b in forge.closed] == [(5, "build-td-190-5"), (6, "build-td-190-6")]
++    assert "design misses a case" in forge.closed[0][1]
++    got = store.entry(TID)
++    assert "set_aside_from" not in got and got["pr"] is None and got["branch"] is None and got["verdicts"] == {}
++    assert [(x["pr"], x["filed"]) for x in got["set_aside"]] == [
++        (5, []),
++        (6, ["docs/ledger/TD-900.md", "docs/user_attention/a.md"]),
++    ]
++    text = _on_main(repo, TID)
++    assert "**Kind:** design-first" in text and "**Owner:** designer" in text
++    assert "back to design from Build: the design misses a case; pull requests #5 and #6 are closed" in text
++    assert choose(got, Reading(may_start=True, within_size=True, design=True)) == Act("offer")
++
++
++def test_a_failed_list_leaves_the_mark_and_the_entry_and_a_later_pass_goes_on(repo):  # noqa: F811
++    forge = Forge(repo)
++    forge.add(5)
++    forge.list_fails = True
++    store = marked(repo)
++    before = _on_main(repo, TID)
++    got = act(store, forge)
++    assert not got.made and "did not answer" in got.why
++    assert store.entry(TID)["set_aside_from"] and _on_main(repo, TID) == before and not forge.closed
++    forge.list_fails = False
++    assert act(store, forge).made and [n for n, *_ in forge.closed] == [5]
++
++
++def test_a_crash_after_a_close_repeats_no_comment_and_loses_no_number(repo):  # noqa: F811
++    forge = Forge(repo)
++    forge.add(5)
++    forge.files_fail = True  # the close lands, the write after it does not
++    store = marked(repo)
++    assert not act(store, forge).made
++    assert store.entry(TID)["pr"] == 5 and forge.prs[5]["state"] == "CLOSED"
++    forge.files_fail = False
++    assert act(store, forge).made and len(forge.closed) == 1
++    got = store.entry(TID)
++    assert [x["pr"] for x in got["set_aside"]] == [5] and "#5" in _on_main(repo, TID)
++
++
++def test_a_crash_after_the_entry_edit_adds_no_second_log_line(repo):  # noqa: F811
++    store = marked(repo)
++    store.design_again(TID, "Build", "why", [5])
++    assert store.design_again(TID, "Build", "why", [5]) == {"nothing": True}
++    assert _on_main(repo, TID).count("back to design from Build") == 1
++
++
++def test_a_close_that_fails_leaves_the_mark_and_starts_no_session(repo):  # noqa: F811
++    forge = Forge(repo)
++    forge.add(5)
++    forge.close_fails = True
++    store = marked(repo, pr=5, branch="b")
++    got = act(store, forge)
++    assert not got.made and got.why == "the close failed" and store.entry(TID)["set_aside_from"]
++
++
++@pytest.mark.parametrize(
++    ("over", "holds", "jobs"),
++    [({}, lambda _r: {5}, ()), ({"outside": reports.LOGIN_UNREAD}, None, ()), ({}, lambda _r: None, ())],
++)
++def test_one_held_or_unread_waits_with_the_mark_standing(repo, over, holds, jobs):  # noqa: F811
++    forge = Forge(repo)
++    forge.add(5, **over)
++    store = marked(repo)
++    assert act(store, forge, holds=holds, jobs=jobs).made
++    assert store.entry(TID)["set_aside_from"] and not forge.closed
++
++
++@pytest.mark.parametrize(("over", "jobs"), [({"outside": "author x is not the home's", "author": "x"}, ()), ({}, {5})])
++def test_anothers_and_an_open_jobs_are_left_open_and_hold_nothing_up(repo, over, jobs):  # noqa: F811
++    forge = Forge(repo)
++    forge.add(5, **over)
++    store = marked(repo)
++    assert act(store, forge, jobs=jobs).made and not forge.closed
++    got = store.entry(TID)
++    assert "set_aside_from" not in got and got["pr"] is None and got["set_aside"][0]["left"]
++    # once its job has ended or it is handed over, the match still passes it over
++    row = {"number": 5, "branch": "td-190", "state": "open", "head": "h", "filing_head": "h", "filing": False}
++    facts = EntryFacts(TID, "paul", "t", NOW, WISE, ledger=EntryLedger("open"), text="## TD-190: x\n", rows=(row,))
++    assert reading_on(got, facts).work.state == "none"
++    assert reading_on({**got, "set_aside": []}, facts).work.state == "take"
++
++
++def test_a_filing_pull_request_is_counted_without_its_files():
++    rows = [{"number": 6, "branch": "td-190-filing", "outside": None, "filing": True}]
++    assert [a.standing for a in aside_work(TID, rows)] == ["close"]
++    skipped = [
++        {"number": 1, "branch": "td-190", "fork": True},
++        {"number": 2, "branch": "cadence-sync-td-190"},
++        {"number": 3, "branch": "td-190-td-900"},
++    ]
++    assert aside_work(TID, skipped) == [] and aside_work(TID, rows, passed={6}) == []
++
++
++def test_one_that_merged_first_removes_the_mark_and_puts_the_stage_back(repo):  # noqa: F811
++    forge = Forge(repo)
++    forge.add(5, state="MERGED")
++    store = marked(repo, pr=5, branch="b")
++    assert act(store, forge, Reading(pr_state="merged")).made
++    got = store.entry(TID)
++    assert "set_aside_from" not in got and (got["stage"], got["pr"], got["branch"]) == ("build", 5, "b")
++    assert choose(got, Reading(pr_state="merged")) == Act("reconcile", "merged-entry-open")
++
++
++def test_a_merge_between_the_reading_and_the_close_is_read_by_the_act(repo):  # noqa: F811
++    forge = Forge(repo)
++    forge.add(5, state="MERGED")
++    store = marked(repo, pr=5, branch="b")
++    assert act(store, forge, Reading(pr_state="open")).made
++    assert store.entry(TID)["stage"] == "build" and not forge.closed
++
++
++def test_a_filing_pull_request_that_merged_leaves_the_mark_and_the_act_goes_on(repo):  # noqa: F811
++    forge = Forge(repo)
++    forge.add(5, state="MERGED", files=("docs/ledger/TD-900.md",))
++    store = marked(repo, pr=5, branch="b")
++    assert act(store, forge, Reading(pr_state="merged")).made
++    got = store.entry(TID)
++    assert got["set_aside_from"] and got["pr"] is None and got["stage"] == "design"
++    assert act(store, forge).made and "set_aside_from" not in store.entry(TID)
++    assert "**Kind:** design-first" in _on_main(repo, TID)
++
++
++def test_one_closed_by_hand_is_listed_with_no_second_close(repo):  # noqa: F811
++    forge = Forge(repo)
++    forge.add(5, state="CLOSED")
++    store = marked(repo, pr=5, branch="b")
++    assert act(store, forge, Reading(pr_state="closed")).made and not forge.closed
++    assert [x["pr"] for x in store.entry(TID)["set_aside"]] == [5] and "#5" in _on_main(repo, TID)
++
++
++# -- the person's answer ----------------------------------------------------------------------------------------
++
++
++@pytest.mark.parametrize(("state", "pr"), [("open", 5), ("closed", 5), ("merged", None)])
++def test_an_answer_naming_design_marks_the_record_and_keeps_an_unmerged_number(repo, state, pr):  # noqa: F811
++    store = StageStore(repo)
++    store.ensure_branch()
++    rec = record(
++        stage="review",
++        pr=5,
++        branch="b",
++        waits="person",
++        history=[{"from": "build", "to": "review"}],
++        answers={"Design it again": "design", OTHER: None},
++        asked={"after_merge": True, "nonce": "n"},
++    )
++    store.put_entry(rec, "test")
++    s = Reading(pr_state=state, lifted="Design it again", lifted_for="n")
++    assert make(store, TID, choose(store.entry(TID), s), s, WISE, "paul").made
++    got = store.entry(TID)
++    assert got["stage"] == "design" and got["set_aside_from"]["stage"] == "review" and got["pr"] == pr
++
++
++# -- the build's session ----------------------------------------------------------------------------------------
++
++
++def _facts(sessions: dict[str, Session], read_nodes: set[str] = frozenset(), checkouts: Any = None) -> RepoFacts:
++    return RepoFacts(
++        root="/r", ref="m", read=None, person="p", team="t", now=NOW, doc=WISE,
++        seen_by=SessionsRead(sessions, frozenset(read_nodes), frozenset()),
++        checkouts=checkouts or {"here": ["/r"]}, local="here",
++    )  # fmt: skip
++
++
++def test_a_live_build_session_or_an_unread_node_holds_the_act():
++    s = Session(
++        id="build-td-190", name="b", kind="agent", adapter="shell", dir="/r", stage="build", lane=[TID], repo="/r",
++        state="idle",
++    )  # fmt: skip
++    assert build_live(_facts({s.id: s}), TID)
++    assert not build_live(_facts({s.id: replace(s, state="exited")}), TID)
++    assert not build_live(_facts({s.id: replace(s, stage="review")}), TID)
++    assert not build_live(_facts({}), TID)
++    assert build_live(_facts({}, checkouts={"here": ["/r"], "n": ["/n"]}), TID)
++
++
++# -- what is told --------------------------------------------------------------------------------------------------
++
++LISTED = ({"pr": 5, "head": "h", "filed": ["docs/ledger/TD-900.md"]}, {"pr": 7, "left": "x's"})
++
++
++def _told(kind: str, work: Work) -> str:
++    return told({"name": kind, "does": kind, "model": "m"}, kind, work, adds_review=False, aside=True)
++
++
++def test_each_session_around_a_build_set_aside_is_told_its_part():
++    design = _told("design", Work(TID, set_aside=LISTED))
++    assert "Pull request #5, closed, keeps what it wrote" in design and "#7 names this entry and is x's" in design
++    assert "docs/ledger/TD-900.md" in design and "Carry over what that build changed in this entry's own" in design
++    review = _told("review", Work(TID, set_aside=LISTED))
++    assert "to be carried here: docs/ledger/TD-900.md, from pull request #5" in review
++    build = _told("build", Work(TID, set_aside=LISTED, rebuilt=True))
++    assert "Before `design-needs-changing`" in build and "An earlier build of this entry was set aside" in build
++    assert "docs/ledger/TD-900.md" in build
++    nothing = _told("build", Work(TID, rebuilt=True))
++    assert "An earlier build" in nothing and "closed, keeps" not in nothing and "Carry over" not in nothing
++    assert "An earlier build" not in _told("build", Work(TID))
++    bare = ({"pr": 5, "head": "h", "filed": []},)
++    assert "Carry over" in _told("design", Work(TID, set_aside=bare))
++    assert "also filed" not in _told("design", Work(TID, set_aside=bare))
++    assert "set aside" not in _told("review", Work(TID, set_aside=bare))
++
++
++def test_the_entry_writer_reads_an_archived_entry_as_gone(repo):  # noqa: F811
++    board.archive_entry(repo, TID, "test")
++    assert board.design_again(repo, TID, "Build", "why", []) == {"gone": True}
++
++
++def _offered(store: StageStore, s: Reading) -> Work:
++    seen: list[Work] = []
++
++    def start(_key: str, work: Work) -> str:
++        seen.append(work)
++        return "s2"
++
++    assert offer(store, TID, Act("offer"), s, WISE, start, lambda _h, _t: None, team="t").made
++    return seen[0]
++
++
++def test_from_build_to_design_to_its_end_and_back_to_a_build(repo):  # noqa: F811
++    store = StageStore(repo)
++    store.ensure_branch()
++    store.put_entry(record(holder="me", pr=5, branch="build-td-190-5", team="t"), "test")
++    end(store, TID, "me", "design-needs-changing", "the design misses a case", WISE, Facts(), "paul")
++    forge = Forge(repo)
++    forge.add(5)
++    assert act(store, forge).made
++    ready = Reading(may_start=True, within_size=True, design=True)
++    work = _offered(store, ready)
++    assert work.branch is None and work.pr is None and "misses a case" in str(work.came)
++    assert [x["pr"] for x in work.set_aside] == [5]
++    # its design merges with a build filed: it waits for its parts, and the last part's merge archives it unasked
++    rec = store.entry(TID)
++    merged = Reading(pr_state="merged", design=True, had_parts=True, open_parts=1)
++    assert choose({**rec, "holder": None, "pr": 9}, merged) == Act("reconcile", "wait-for-parts")
++    assert choose({**rec, "waits": "parts", "holder": None}, replace(merged, open_parts=0, pr_state=None)) == Act(
++        "reconcile", "archive-design"
++    )
++    # or the design needed no change: the next build is told to start a new branch
++    end(store, TID, "s2", "no-design-needed", "the design holds", WISE, Facts(), "paul")
++    work = _offered(store, replace(ready, design=False))
++    assert work.rebuilt and work.branch is None and [x["pr"] for x in work.set_aside] == [5]
++
++
++def test_a_crash_between_two_closes_loses_neither(repo):  # noqa: F811
++    forge = Forge(repo)
++    forge.add(5)
++    forge.add(6, files=("docs/ledger/TD-900.md",))
++    store = marked(repo)
++    close = forge.close_pull_request
++
++    def once(n: int, comment: str, branch: str) -> None:
++        if n == 6 and not getattr(once, "failed", False):
++            once.failed = True  # type: ignore[attr-defined]
++            raise Refused("died here")
++        close(n, comment, branch)
++
++    forge.close_pull_request = once  # type: ignore[method-assign]
++    assert not act(store, forge).made
++    assert act(store, forge).made and [n for n, *_ in forge.closed] == [5, 6]
++    assert [x["pr"] for x in store.entry(TID)["set_aside"]] == [5, 6]
++    assert "#5 and #6" in _on_main(repo, TID)
