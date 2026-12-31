@@ -37,6 +37,7 @@ def _head(client) -> str:  # noqa: F811
     return sec[: sec.index('<div class="grid">')]
 
 
+@pytest.mark.first_shape
 def test_exited_members_and_a_working_seat_draw_start_beside_wind_down(world, client):  # noqa: F811
     tmp_path, fleet = world
     _seated(tmp_path)
@@ -55,6 +56,7 @@ def test_exited_members_and_a_working_seat_draw_start_beside_wind_down(world, cl
     assert "notconcluded" not in head
 
 
+@pytest.mark.first_shape
 def test_a_concluded_crew_with_a_busy_seat_closes_the_rest_and_leaves_the_seat(world, client):  # noqa: F811
     tmp_path, fleet = world
     _seated(tmp_path)
@@ -70,6 +72,7 @@ def test_a_concluded_crew_with_a_busy_seat_closes_the_rest_and_leaves_the_seat(w
     assert "notconcluded" not in head
 
 
+@pytest.mark.first_shape
 def test_no_busy_seat_keeps_todays_controls(world, client):  # noqa: F811
     tmp_path, fleet = world
     _seated(tmp_path)

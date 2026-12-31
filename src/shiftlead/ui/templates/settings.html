@@ -478,6 +478,28 @@
       {% call saverow("applies on the next tick · sent by the home") %}<span class="note setpushsaid" role="status"></span><button class="btn sm setpushtest" type="button" hidden>Send a test to this device</button>{% endcall %}
     </form>
     {% endif %}
+    {#- **Personal repo** (§4.5a *Settings page: You, Personal repo*, §4.9f *The Personal repo*; TD-3640): the one
+        private repo that keeps what is no project's. Each button lands at once, a refusal said on the card. -#}
+    {% if personal %}
+    <div class="card pad setcard" id="setpersonal">
+      <div class="row gap wrap"><span class="h2">Personal repo</span></div>
+      <div class="note">keeps what is no project's: your own errands, one entry each. A private repo, or a copy on this machine alone. <b>Clear</b> deletes nothing.</div>
+      <div class="setrow"><span class="setlabel">in use</span><span class="row gap wrap setpersnow"><span class="mono">{{ personal.repo or "none" }}</span>
+        {%- if personal.repo %}<button class="btn sm ghost setpersclear" type="button">Clear</button>{% endif %}</span></div>
+      <form class="setpersuse">
+        <label class="setrow"><span class="setlabel">a checkout</span><input class="input setin mono" name="repo" placeholder="~/notes" autocomplete="off" spellcheck="false"><span class="note">on the home, with an origin, private</span></label>
+        <div class="row gap wrap"><button class="btn sm" type="submit">Use a repo I have</button></div>
+      </form>
+      <form class="setpersmake">
+        <label class="setrow"><span class="setlabel">new folder</span><input class="input setin mono" name="folder" value="{{ personal.folder }}" autocomplete="off" spellcheck="false"></label>
+        <div class="setrow setperscopy" role="radiogroup" aria-label="where its copy is kept"><span class="setlabel">its copy</span><span class="setpicks">
+          {% if personal.gh %}<label><input type="radio" name="make" value="github" checked> a private repo on GitHub</label>{% endif %}
+          <label><input type="radio" name="make" value="local"{% if not personal.gh %} checked{% endif %}> on this machine only</label></span></div>
+        <div class="row gap wrap"><button class="btn sm" type="submit">Make one for me</button></div>
+      </form>
+      <div class="note setpersaid" role="status"></div>
+    </div>
+    {% endif %}
     <div class="card pad setcard" id="setbrowser">
       <div class="row gap wrap"><span class="h2">this browser</span></div>
       <dl class="setvals">{% for key, name, how in browser_keys %}<dt>{{ name }}</dt><dd class="mono" data-key="{{ key }}" title="{{ how }}">—</dd>{% endfor %}</dl>

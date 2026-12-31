@@ -325,12 +325,17 @@ def test_the_switch_writes_the_flow_and_keeps_only_the_new_flows_numbers():
     assert "at_once" not in doc["teams"]["t"]
 
 
-def test_the_switch_is_refused_before_the_marker_over_a_newer_version_and_to_the_same_flow():
+def test_the_switch_is_refused_over_a_newer_version_and_to_the_same_flow():
     doc = _doc()
     with pytest.raises(ts.TeamError, match="already runs build"):
         ts.switch(doc, "t", "build", ts.version(doc, "t"), [])
     with pytest.raises(ts.TeamError, match="reload"):
         ts.switch(doc, "t", "lean", "stale", [])
+
+
+@pytest.mark.first_shape
+def test_the_switch_is_refused_before_the_marker():
+    doc = _doc()
     del doc["cut_over"]
     with pytest.raises(ts.TeamError, match=ts.BEFORE):
         ts.switch(doc, "t", "lean", ts.version(doc, "t"), [])

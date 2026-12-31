@@ -115,7 +115,7 @@ def _end_problem(end: str) -> str | tuple[str, str | None]:
     return word, None
 
 
-def refusal(
+def refusal(  # noqa: C901 — TD-3724
     tid: str,
     head: str | None,
     base: str | None,

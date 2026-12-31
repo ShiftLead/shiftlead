@@ -84,7 +84,7 @@ def _goal_problem(raw: Any) -> str | None:
     return None
 
 
-def problem(raw: Any) -> str | None:
+def problem(raw: Any) -> str | None:  # noqa: C901 — TD-3725
     """Why an audit's `coverage:` is not as §4.9c writes it, or None."""
     if not isinstance(raw, Mapping):
         return "is `{tools: [...], goal, ignore, unlisted, waive-max}`"
@@ -319,7 +319,7 @@ class _Count:
         return {"changed": _pct(self.changed_hit, self.changed_listed), "whole": _pct(self.hit, self.listed)}
 
 
-def measured(
+def measured(  # noqa: C901 — TD-3725
     cfg: Config, assigned: Assigned, reports: Mapping[str, Mapping[str, Lines]], changed: Mapping[str, set[int]]
 ) -> dict[str, Any]:
     """The result: the two figures for the list and each tool, the goals below, and the uncovered changed lines.
@@ -438,7 +438,7 @@ def waived_listed(body: str) -> set[str] | None:
     return None
 
 
-def end_problem(
+def end_problem(  # noqa: C901 — TD-3725
     result: Mapping[str, Any],
     wheres: Iterable[str],
     waived: Sequence[tuple[str, int, int, str]],

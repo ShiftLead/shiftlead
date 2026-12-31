@@ -63,7 +63,7 @@ START_CONTEXT_ENV = "SHIFTLEAD_START_CONTEXT_FILE"
 WAKES_ENV = "SHIFTLEAD_GEMINI_WAKES"
 
 
-def translate(payload: dict[str, Any]) -> dict[str, Any] | None:
+def translate(payload: dict[str, Any]) -> dict[str, Any] | None:  # noqa: C901 — TD-3729
     """Hook payload → agent `hook` params (without the session). None = nothing to report."""
     ev = payload.get("hook_event_name", "")
     out: dict[str, Any] = {}
@@ -166,7 +166,7 @@ def report(params: dict[str, Any], session: str) -> Any:
     return None
 
 
-def main() -> int:
+def main() -> int:  # noqa: C901 — TD-3729
     session = os.environ.get("SHIFTLEAD_SESSION")
     if not session:
         return 0  # not an shiftlead session; the layer is only ever passed to ours, but be safe

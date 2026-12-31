@@ -151,7 +151,7 @@ def comes_back(reason: Mapping[str, Any] | None, r: Session | None = None) -> da
     return None
 
 
-def judge(
+def judge(  # noqa: C901 — TD-3722
     r: Session | None,
     address: str,
     stamp: Mapping[str, Any],

@@ -62,7 +62,7 @@ def _plain(text: str) -> str:
     return " ".join(re.sub(r"\*\*|__|`|(?<!\w)[*_]|[*_](?!\w)", "", text).split())
 
 
-def readme_paragraph(text: str) -> str:
+def readme_paragraph(text: str) -> str:  # noqa: C901 — TD-3722
     """The first paragraph of prose of a README, as one plain line; "" where it has none. Headings, badges, images,
     tables, lists, quotes, code, blocks of HTML and front matter are not prose."""
     lines = _COMMENT.sub("\n", text.replace("\r\n", "\n")).split("\n")
@@ -200,8 +200,16 @@ def repo_accounts(
     if doc is None:
         doc = settings_mod.load()
     teams = service_teams(doc, defined)
+    mine = settings_mod.personal(dict(doc))
+    mine = str(Path(mine).expanduser()) if mine else ""
+
+    def is_mine(root: str) -> bool:
+        return bool(mine) and settings_mod.same_checkout(root, mine)
+
     out: list[dict[str, Any]] = []
     for root in roots:
+        if is_mine(root):
+            continue  # it is called Personal, below, whatever its folder is called
         name = Path(root).name
         reading = readings.get(root) or {}
         entries = _entries(reading)
@@ -215,6 +223,16 @@ def repo_accounts(
                 "more": max(len(entries) - TITLES_MAX, 0),
             }
         )
-    # Personal, set or not (§4.9f *The accounts*). Its repo, and so its entries, come with TD-3640.
-    out.append({"repo": PERSONAL, "root": "", "about": PERSONAL_ABOUT, "teams": [], "entries": [], "more": 0})
+    # Personal, set or not (§4.9f *The accounts*), with its entries' titles where one is
+    entries = _entries(next((v for r, v in readings.items() if is_mine(r)), {}))
+    out.append(
+        {
+            "repo": PERSONAL,
+            "root": mine,
+            "about": PERSONAL_ABOUT,
+            "teams": [],
+            "entries": entries[:TITLES_MAX],
+            "more": max(len(entries) - TITLES_MAX, 0),
+        }
+    )
     return out

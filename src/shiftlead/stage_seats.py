@@ -434,7 +434,7 @@ def _rewrite_director(
     return [f"{name}: written again {why}"]
 
 
-def write_director(
+def write_director(  # noqa: C901 — TD-3724
     call: Callable[..., Any], org: orgmod.Org | None, graph: Mapping[str, Session] | None = None
 ) -> list[str]:
     """The org's director record after the cut-over (§4.9d *How each one runs*): where `org.yml` has `director:` and no

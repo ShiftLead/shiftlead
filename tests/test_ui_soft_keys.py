@@ -216,7 +216,11 @@ def test_render_and_the_attach_drive_the_row_and_a_press_goes_through_the_termin
 def _start(client, tmp_path, name, **extra):  # noqa: F811
     d = tmp_path / name
     d.mkdir()
-    r = client.post("/new", data={"name": name, "dir": str(d), "adapter": "hookstub", **extra}, follow_redirects=False)
+    r = client.post(
+        "/new",
+        data={"name": name, "dir": str(d), "adapter": "hookstub", "login": "hookstub:test", **extra},
+        follow_redirects=False,
+    )
     return r.headers["location"].rsplit("/", 1)[-1]
 
 

@@ -385,6 +385,7 @@ async def _painted(agent, sid: str) -> bool:
     return any(t.startswith(">>") for t in await agent.rpc_tail(sid, 3))
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_idle_member_is_typed_the_line_once(agent, composerstubs, tmp_path):
     await park_ticks(agent)

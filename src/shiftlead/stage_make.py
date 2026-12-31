@@ -933,7 +933,7 @@ def _close_one(
     _add_closed(store, tid, mark, n, h, _filed(forge, tid, n))
 
 
-def _set_aside(
+def _set_aside(  # noqa: C901 — TD-3724
     store: StageStore,
     tid: str,
     mark: Mapping[str, Any],
@@ -1034,7 +1034,7 @@ def _design_read(record: Mapping[str, Any], doc: Mapping[str, Any]) -> bool:
     return False
 
 
-def offer(
+def offer(  # noqa: C901 — TD-3724
     store: StageStore,
     tid: str,
     act: Act,

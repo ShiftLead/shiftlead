@@ -318,7 +318,7 @@ def stop_held_title(s: Mapping[str, Any], line: str) -> str:
     return f"{line}: questions to it wait in its mailbox until the team's Start (design §6 rule 3)"
 
 
-def view(
+def view(  # noqa: C901 — TD-3714
     s: dict[str, Any],
     fleet: list[dict[str, Any]] | None = None,
     *,
@@ -1306,7 +1306,7 @@ def seat_occupant(occupants: list[str], fleet: Collection[Mapping[str, Any]], no
     return f"{rec.get('name') or sid} holds it ({what})"
 
 
-def card_slot(d: dict[str, Any]) -> dict[str, Any]:
+def card_slot(d: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
     """The card's slot (design §4.5 *The card's anatomy*, row 5; §4.5a **doing**, TD-095): **one
     text, the first that applies**, and a caption. (a) what needs a person or explains a stop, (b)
     an ending — exited, closed, or a declaration — (c) what the session says it is doing, then the

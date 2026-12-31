@@ -125,7 +125,7 @@ def _one_path(spec: str, raw: str, cwd: Path | None) -> bool:
     return _glob(pattern).fullmatch(rel) is not None
 
 
-def matches(rule: str, tool: str, tool_input: Any, *, cwd: Path | None = None, deny: bool = False) -> bool:
+def matches(rule: str, tool: str, tool_input: Any, *, cwd: Path | None = None, deny: bool = False) -> bool:  # noqa: C901 — TD-3729
     """Whether `rule` covers this call of `tool` with `tool_input`. `deny` reads a compound command
     as covered when any part is; an allow needs every part."""
     m = _RULE.fullmatch(rule.strip())

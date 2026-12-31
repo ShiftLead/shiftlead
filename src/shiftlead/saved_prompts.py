@@ -84,7 +84,7 @@ def _bad(name: str, error: str) -> dict[str, Any]:
 HEADER = "its header does not read"
 
 
-def read_file(path: Path) -> dict[str, Any]:
+def read_file(path: Path) -> dict[str, Any]:  # noqa: C901 — TD-3729
     """One file as a row (§4.5 *A file*, *A file that does not read*)."""
     name = path.name
     try:

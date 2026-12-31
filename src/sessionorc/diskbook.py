@@ -316,7 +316,7 @@ def _branches_30d(lines: list[Any], cutoff: datetime) -> int:
     return total
 
 
-def write(
+def write(  # noqa: C901 — TD-3727
     home: str | Path,
     host: str,
     result: dict[str, Any],

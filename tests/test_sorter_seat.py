@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock
 
+import _homes
 import pytest
 from _stubs import HookFedStub
 from conftest import park_ticks, wait_for
@@ -16,6 +17,7 @@ from conftest import park_ticks, wait_for
 from sessionorc import accounts, adapters, agent_common, intake, paths, sorting, teamstore
 from sessionorc.adapters import LaunchSpec, Transcript, TranscriptEntry
 from sessionorc.agent_common import RpcError
+from sessionorc.agent_sorter import SorterMixin
 from sessionorc.client import LocalClient
 from sessionorc.models import SORTER_SENT
 from sessionorc.screen import Manifest, Rule
@@ -58,6 +60,12 @@ class SortStub(HookFedStub):
 
     def read_transcript(self, session_id, cwd, profile="", *, before=None, turns=20, raw=False):
         return Transcript(path="t", size=1, entries=list(self.said))
+
+
+@pytest.fixture(autouse=True)
+def _sorter_written(monkeypatch):
+    """The suite writes no sorter record (`_homes.no_sorter_record`); these tests are of it."""
+    monkeypatch.setattr(SorterMixin, "_sorter_write", _homes.SORTER_WRITE)
 
 
 @pytest.fixture

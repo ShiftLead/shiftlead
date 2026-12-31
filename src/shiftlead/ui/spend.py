@@ -321,7 +321,7 @@ def _chart(got: Mapping[str, Any], picks: Mapping[str, Any], team: str, today: d
     return {"bars": bars, "legend": legend, "colours": colours, "empty": not any(totals.values())}
 
 
-def spend_view(
+def spend_view(  # noqa: C901 — TD-3721
     got: Mapping[str, Any] | None,
     picks: Mapping[str, Any],
     *,

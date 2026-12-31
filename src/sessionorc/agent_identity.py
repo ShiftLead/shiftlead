@@ -218,7 +218,7 @@ class IdentityMixin:
         gone = {p.cgroup for p, at in self._id_gone.values() if p.cgroup and now - at < identity.PANE_GONE_GRACE}
         return self._id_other_scopes | gone
 
-    async def _identify(
+    async def _identify(  # noqa: C901 — TD-3723
         self, req: dict[str, Any], peer: int, conn: Any = None, peer_uid: int | None = None
     ) -> dict[str, Any] | None:
         """The one step at the head of dispatch (§4.8a *Where it lives*): judge the envelope's

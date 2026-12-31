@@ -188,6 +188,7 @@ _OPEN = {"term": "t1", "id": "ao-w", "kind": "page", "cols": 80, "rows": 24}
 async def test_a_link_dropped_while_a_helper_starts_takes_no_place(turns):
     """§4.6 *An open that is given up leaves nothing on the node*: the link going cancels the handler in flight,
     wherever in the start it is, and the place is free once the helper has gone."""
+    already = set(_helpers())  # an earlier test's unreaped children are not this one's
     node = termnode.NodeTerminals("laptop", lambda: {"ao-w": _record()}, lambda: "no-such-server")
     mux = link.Mux(None, None, lambda method, params: node.open(mux, params))
     mux._take({"id": 1, "method": "term_open", "params": _OPEN})
@@ -196,11 +197,12 @@ async def test_a_link_dropped_while_a_helper_starts_takes_no_place(turns):
     mux.close("gone")
     node.close_all(mux)
     assert await wait_for(lambda: not node.held, timeout=10.0, step=0.05), node.held
-    assert await wait_for(lambda: _helpers() == [], timeout=10.0, step=0.05), _helpers()
+    assert await wait_for(lambda: set(_helpers()) <= already, timeout=10.0, step=0.05), _helpers()
 
 
 async def test_a_link_dropped_while_a_given_up_helper_ends_takes_no_place(monkeypatch):
     """The `term_end` came while the helper started, and the link went before that helper had gone."""
+    already = set(_helpers())
     node = termnode.NodeTerminals("laptop", lambda: {"ao-w": _record()}, lambda: "no-such-server")
     ending = asyncio.Event()
 
@@ -216,7 +218,7 @@ async def test_a_link_dropped_while_a_given_up_helper_ends_takes_no_place(monkey
     await asyncio.wait_for(ending.wait(), 10)
     mux.close("gone")
     assert await wait_for(lambda: not node.held, timeout=10.0, step=0.05), node.held
-    assert await wait_for(lambda: _helpers() == [], timeout=10.0, step=0.05), _helpers()
+    assert await wait_for(lambda: set(_helpers()) <= already, timeout=10.0, step=0.05), _helpers()
 
 
 async def test_the_node_reads_its_helper_only_as_far_as_the_window():

@@ -7,6 +7,7 @@ import pathlib
 import re
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from conftest import scratch_dir
 
 from shiftlead.flowdefs import Stage
@@ -757,6 +758,7 @@ def test_only_an_open_ask_from_the_team_is_on_the_line():
     assert ui.asked_line(ms, [], NOW) is None
 
 
+@pytest.mark.first_shape
 def test_the_lanes_line_says_what_the_teams_lanes_take_and_who_is_out_of_work():
     """§4.5a *team card: Repo facet*'s lanes line (§4.4 *In a team's lanes*, TD-361): what the team's
     lanes take and the rest by owner — on the team card an *i* beside *Technical debt* whose tooltip is
@@ -877,6 +879,7 @@ def test_sync_groups_patches_every_members_lane_count_from_the_groups_payload():
     assert 'if (html) pill.insertAdjacentHTML("beforeend", html);' in block
 
 
+@pytest.mark.first_shape
 def test_each_member_card_draws_its_own_lane_count_in_its_pill():
     """§4.5a *card: compact* (TD-418, built by TD-428): inside the pill after the word, how many
     entries the member's own lane takes that nobody holds — `n`, or `n/k` where `k` > 1 live records

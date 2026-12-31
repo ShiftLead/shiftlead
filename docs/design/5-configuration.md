@@ -42,7 +42,7 @@
     given on those held**, key by key, in its own load, edit and save. A model named is written with all its prices, null takes
     that model or `as_of` out so that the built-in one holds, and one not named stays as it is; with nothing named the
     call is refused. `was` compares the keys it names alone.
-  - **`personal_set`** (*designed, not built*, TD-3640), the Settings page's *Personal repo* row, a person's own: `personal`,
+  - **`personal_set`** (built by TD-3640), the Settings page's *Personal repo* row, a person's own: `personal`,
     after the checks of §4.9f *The Personal repo*. **`repo_about`** (TD-3634), the Repo page's **✎**, the
     same: `repos.<repo>.about`, a line of at most 300 characters, emptied to remove the key; `set_settings` refuses it.
   - **`set_reach`**, through `ao connect` (§4.7): `reach`, which `set_settings` refuses.
@@ -147,7 +147,7 @@ sweep: {on: false, every: 7d, profile: grind}   # TD-1061, §4.9b *The sweep*: o
 director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (how long after the director's last concluded groom pass the next is due, §6 rule 3 `groom`; printed by `ao prefs` and drawn by the Director card). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `direct` by TD-1938, `decide` by TD-3131, the rest by TD-1936): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct | decide (`decide` answers only what a board's own `Delegates:` line grants the director seat); merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**`, `**/AGENTS.md`, `**/CLAUDE.md`, `**/GEMINI.md`, `docs/claude-memory/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest; `answers: [scope, style]` (§4.9j; *designed, not built*, TD-4179) the kinds of question the director answers by itself, of scope | risk | spending | style | permissions, none by default
 repos:                                        # per registered checkout, by its directory name; `about: <line>` (TD-3634) is the person's description of a repo, over `about:` in its .shiftlead.yml, §4.9f *The accounts*
   shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on, explain: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent; `explain` (designed, not built, TD-4467), §4.9i *Turning it off*: off starts no explainer for the repo's questions, on when absent
-personal: {repo: ~/personal}                  # TD-3500 (designed, not built, TD-3640): the private repo that keeps what is no project's, §4.9f *The Personal repo*; absent, there is none
+personal: {repo: ~/personal}                  # TD-3500 (built by TD-3640): the private repo that keeps what is no project's, §4.9f *The Personal repo*; absent, there is none
 setup: {on: true, apart: [permissions/builder]}   # §4.9g (TD-3503, designed, not built, TD-3999): whether this home shares the person's setup through their layer, and the items kept different here; absent, off
 person:                                       # the person's own — nothing here reaches a policy, but `name`
   name: paul                                  # TD-4163 (designed, not built, TD-4410), §4.4d *Whose home it is*: who this home's person is on each repo's `People:` line; absent, the checkout's git user.name where the line lists it, else that line's one name, either given up where another home on another account has as good a claim; on a repo whose ledger names nobody, git's name as it is, never given up. `repos.<repo>.person` (the same) is the name on that repo alone, read there in place of this one
@@ -163,11 +163,11 @@ person:                                       # the person's own — nothing her
   attach: {max: "256M"}                       # §4.4 *Attachment drop*: the most a Focus attachment may be, 1M to 4G (TD-473; built by TD-478); read by the attach RPC on each call
 notify:                                       # §4.10 *Told on Telegram when nobody is looking*: read by the home's tick, and by the watch (§4.10 *When the home itself is down*)
   telegram: {on: false,                       # the one switch; absent or false, nothing is sent
-             secrets: "samscrape/prd",        # the Doppler project/config holding TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID — a name, never a value
+             secrets: "samscrape/prd",        # the Doppler project/config holding TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID — a name, never a value; absent, ShiftLead keeps the two itself (TD-4702, designed, not built, TD-4720), §4.10 *Kept without Doppler*
              link: "http://kmaster:8765"}     # how the person's phone reaches the UI (§4.5b); the row's address is appended; absent, reach.url
   push: {on: true,                            # §4.10 *Told on the home-screen app too* (TD-1302): off stops every device's push and keeps the subscriptions; absent, on
          telegram: both,                      # both (default) | fallback — Telegram sends a row only when no device took it
-         secrets: "samscrape/prd"}            # the Doppler project/config holding VAPID_PRIVATE_KEY; absent, telegram.secrets. The devices are ~/.shiftlead/push.json, never here
+         secrets: "samscrape/prd"}            # the Doppler project/config holding VAPID_PRIVATE_KEY; absent, telegram.secrets (once TD-4720 is built, the place push.json records: ShiftLead's own key, or the config a home was already sending from). The devices are ~/.shiftlead/push.json, never here
 reach:                                        # §4.5b *The setting*: the person's route to the UI's route port; written by `ao connect` (`set_reach`; `set_settings` refuses the key) or by hand in this file, absent until then
   route: tailscale                            # tailscale | cloudflare (TD-656, built when asked)
   url: "https://kmaster.tail1234.ts.net"      # what a phone opens
@@ -289,7 +289,9 @@ reach:                                        # §4.5b *The setting*: the person
   ([ADR 2026-10-12](../decisions/2026-10-12-ledgerboard-dev-cadence-shiftlead.md), *Its own roster*; TD-584, built by TD-590). A repo is
   registered with `ao repo add` (§4.7, TD-1010), which offers agent-cadence's adoption as a PR for a repo
   without it, and a registered repo that lacks what *The seams*, below, require is unserved until it has
-  it ([ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), TD-1009). Directories that are not
+  it ([ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), TD-1009). The Personal repo is the
+  exception: `personal_set` puts its checkout on the roster itself, and it is asked for no seam (§4.9f *The Personal
+  repo*). Directories that are not
   repos are not registered anywhere: New session takes a path, and the host agent remembers recent
   ones per host in `~/.shiftlead/recent_dirs`, and the login the person last started a session on, per tool, in
   `~/.shiftlead/last_login` (§4.9e *The launch on a login*).
@@ -347,6 +349,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   run: scripts/promote.sh             # makes the tree it is started in live; run at the home
   check: scripts/live_sha.sh          # prints the commit that is live now, or fails saying why
   smoke: scripts/smoke.sh             # optional: exits 0 when what is live works; run after check reads the commit
+                                      # or, where only the person can deploy, `typed` in place of `run` and `smoke`
+                                      # (`promote.typed`, below; designed, not built, TD-4725)
 ```
 
   **Read by nothing yet** (TD-149): `unattended:` (once the New session switch's precondition; the Role pick that replaced it does not check it, §4.5
@@ -379,11 +383,63 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   the whole file, so a repo writes it only once the live copy of every home that has the repo
   registered carries that build. This repo's is `true`, set by TD-3971.
 
+  **`promote.typed`** (*designed, not built*, TD-4725) is the command the person types to deploy, in place of `run`, for
+  a deploy the home cannot start: one that wants the person's own sign-in, or `sudo`. The home shows it and never runs
+  it (§6 *A deploy only the person can run*).
+
+  ```yaml
+  promote:
+    typed: ./deploy.sh                # shown, never run
+    where: on your laptop, in the checkout   # optional; absent, the checkout's path on the home
+    check: scripts/live_sha.sh        # as ever: run by the home, prints the commit that is live
+    paths: [workers-api/**]           # optional; absent, every change is one that waits
+  ```
+
+  A repo with more than one live part names each, and then has none of those keys beside `parts`:
+
+  ```yaml
+  promote:
+    parts:
+      worker: {typed: npx wrangler deploy, check: scripts/live_worker.sh, paths: [workers-api/**]}
+      site: {typed: ./deploy_site.sh, check: scripts/live_site.sh, paths: [frontend/**]}
+  ```
+
+  A library that is released, not deployed, says so with `what`:
+
+  ```yaml
+  promote:
+    what: release                     # optional: `live` (absent) or `release`, which changes the words alone
+    typed: ./release.sh
+    check: git fetch -q --tags origin && git rev-list -n1 "$(git describe --tags --abbrev=0 --match 'v*' origin/main)"
+  ```
+
+  - **`typed`** and **`check`** are required, in the block or in each part. `typed` is one line of at most 300
+    characters with no control character, since it is copied into a terminal; a longer deploy is a script the line
+    names. `where` is one line of at most 80.
+  - **`check`** has nobody at a terminal, so it reads what is live without the person's sign-in. One that cannot says
+    why on stderr, and the line shows that. The home fetches main and no tags, so a release's `check` fetches them
+    itself.
+  - **`paths`** is a list of globs in `held:`'s form: a change waits for a part when it touches one of them. Each of two
+    or more parts must have it (`["**"]` is every change). It names all the part is built from, a shared folder under
+    each part that uses it: a change that no part's `paths` match never waits, and reads as live at once (§6).
+  - **A part's name** is 1 to 20 of `a-z`, `0-9` and `-`. A block has at most eight parts, since their checks run one
+    after another in the pass that reads every repo.
+  - **`each_home`** stands beside `typed` or `parts` and means what it does beside `run`: with it each home has a copy
+    of its own and draws its own line, and without it the home that does the repo's shared work alone draws one.
+  - **Refused by name**, and the repo then has no promote: `typed` or `parts` beside `run` or `smoke`; `typed`, `where`,
+    `check`, `paths` or `what` beside `parts`; `run`, `smoke` or `each_home` in a part; `where`, `paths` or `what`
+    beside `run`; an empty `parts`; a value of any other form.
+  - A live copy older than TD-4725 refuses the whole file over these keys, so a repo writes them only once the live copy
+    of every host that has it registered, a node's too, carries that build.
+  - A repo that turns from `run` to `typed` takes the `Live ref:` line off its ledger in the same pull request (§6 *A
+    deploy only the person can run*).
+
   **Which code host a repo is on** is no key of this file: it is agent-cadence's `forge`, in `docs/cadence.toml` or the
   machine's agent-cadence file (§4.10 *Which code host a repo is on*; *designed, not built*, TD-4114). The same word picks how its pull requests are read (§4.4
   *Which code hosts are read*; *designed, not built*, TD-4463), and the sign-in is the host's own tool's, never a key here.
 
-  **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
+  **`promote:`** (`run` and `check`, both required, but for a block with `typed`, above; `smoke` optional; `auto`
+  refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,
   systemd, skaffold or wrangler: this repo's `run` is the pip pair of `docs/promote.md` and its `check`
   prints the installed build's commit (`sessionorc.build.info()`); samscrape's would be its

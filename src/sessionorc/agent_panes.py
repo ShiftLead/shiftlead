@@ -179,7 +179,7 @@ class PaneEndMixin:
         finally:
             self._pane_pass_owed = False
 
-    async def _pane_end_run(self) -> None:
+    async def _pane_end_run(self) -> None:  # noqa: C901 — TD-3723
         assert self._pane_marks is not None and self._pane_ended is not None
         if self._pane_dirty:
             self._pane_verdicts_set({})  # a failed write tried again, though nothing changed since

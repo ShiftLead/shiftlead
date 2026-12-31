@@ -235,9 +235,9 @@ AO.onDraw(function teamPage() {
   const add = document.getElementById("teamadd");
   if (add) add.addEventListener("click", () => {
     // a node team's typed login where one is typed, else the pick (§4.5 screen 16)
-    const typed = document.getElementById("teamaddtyped"), pick = document.getElementById("teamaddpick");
-    const key = (typed ? typed.value.trim() : "") || (pick ? pick.value : "");
-    if (key) send({ logins: [...order, key] }, [typed, pick].filter(Boolean));
+    const typed = document.getElementById("teamaddtyped"), picker = document.getElementById("teamaddpick");
+    const key = (typed ? typed.value.trim() : "") || (picker ? picker.value : "");
+    if (key) send({ logins: [...order, key] }, [typed, picker].filter(Boolean));
   });
   AO.cures(box, { say: (words) => shout(said, words), add: (key) => send({ logins: [...order, key] }) });
   box.addEventListener("click", (ev) => {

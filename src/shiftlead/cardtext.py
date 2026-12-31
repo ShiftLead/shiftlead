@@ -38,7 +38,7 @@ def _answer_lines(answers: Any, default: Any, consequences: Any = ()) -> list[st
     return out
 
 
-def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:
+def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:  # noqa: C901 — TD-3714
     """One attached item as a block (§4.7 *Each item's block*): its first line, then its body indented."""
     row = x.get("row") if isinstance(x.get("row"), Mapping) else {}
     which = str(row.get("row") or "")
@@ -126,7 +126,7 @@ def _card_row_line(r: Mapping[str, Any]) -> str:
     return "  " * (1 + int(r.get("depth") or 0)) + first + ("  " + " · ".join(rest) if rest else "")
 
 
-def card_text(got: Mapping[str, Any], cut: bool | None = None) -> list[str]:
+def card_text(got: Mapping[str, Any], cut: bool | None = None) -> list[str]:  # noqa: C901 — TD-3714
     """`ao card`'s text form (§4.7 *What it prints*): the header, the rows with every fold opened, the wants with
     each item's block, then what the items mention."""
     card = got.get("card") or {}

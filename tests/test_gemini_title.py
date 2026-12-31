@@ -362,6 +362,8 @@ async def test_explain_on_a_live_record_at_the_box_gives_the_rules_reason(agent,
         home.mkdir(exist_ok=True)
         (home / "repos.txt").write_text(f"{repo}\n")
         (home / "hosts.yml").write_text(f"local:\n  repos_registry: {home / 'repos.txt'}\n")
+        rec.team, rec.repo, rec.builtin = "ao-grind", str(repo), "techlead"  # the repo's built-in tech lead
+        rec.seat = {"trigger": "asks", "tags": True}
         teams = [{"team": "ao-grind", "seat": s["id"]}]
         handed = await c.call("entry_add", repo="shiftlead", type="debt", text="the parser drops a line", teams=teams)
         assert handed["to"] == s["id"] and handed["read_when"].startswith(no_reset)

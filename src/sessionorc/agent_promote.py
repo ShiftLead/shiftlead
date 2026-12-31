@@ -26,7 +26,7 @@ LIVE_ASK_WAIT = 30.0  # seconds the survey's thread waits to hear who does the s
 
 
 class PromoteMixin:
-    async def _refresh_promotes(self) -> None:
+    async def _refresh_promotes(self) -> None:  # noqa: C901 — TD-3728
         """One pass, detached from the tick as the repo facts are (`gh` and `git fetch` talk to the
         network, and a `check` may take seconds): the full readings every `PROMOTE_EVERY`, and
         `check` alone every `PROMOTE_WATCH` while a run is in flight. Each *promoted …* line goes to
@@ -434,7 +434,7 @@ class PromoteMixin:
             "behind": behind,
         }
 
-    async def _rollback(self, repo: str, sha: str, back: bool, by: str) -> dict[str, Any]:
+    async def _rollback(self, repo: str, sha: str, back: bool, by: str) -> dict[str, Any]:  # noqa: C901 — TD-3728
         """`promote` with a commit (§6 *A rollback*): the refusals in §6's order, each naming its
         reason, then `run` in the detached worktree. The hold is written when it concludes."""
         root = self._promote_root(repo)

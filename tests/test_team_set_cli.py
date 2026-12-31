@@ -204,6 +204,7 @@ def test_a_name_that_is_no_switched_team_is_refused_in_the_homes_words(home, cap
     assert sent.get("at_once", {"build": None}) == {"build": None}  # sent as its key, unchecked
 
 
+@pytest.mark.first_shape
 def test_before_the_cut_over_the_home_says_so(home, capsys):
     doc = settings_mod.load()
     del doc["cut_over"]

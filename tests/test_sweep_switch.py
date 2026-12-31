@@ -71,6 +71,8 @@ async def _seat(person, tmp_path, team: str, by: str | None = "settings", after:
         "team": team,
         "prompt": "the sweeper's brief",
         "seat": mark,
+        # after the cut-over the switch's seat is a built-in one, and rule 3 reads no other (§4.9e)
+        **({"builtin": "sweeper"} if by else {}),
     }
     return (await person.call("create", **params))["id"]
 
@@ -78,6 +80,14 @@ async def _seat(person, tmp_path, team: str, by: str | None = "settings", after:
 def _stamp(agent, tmp_path, at: str | None) -> None:
     board = {"label": tmp_path.name, "root": str(tmp_path), "items": [], "swept": {"at": at, "deep_at": None}}
     agent._repos[str(tmp_path)] = {"boards": {"boards": [board]}}
+
+
+def _teams(agent, **started: bool) -> None:
+    """The home's started marks: after the cut-over a team runs by its mark, not its live sessions (§4.9d)."""
+    mark = {"since": "2026-12-01T00:00:00Z", "by": "person"}
+    agent._host_rec["teams"] = {
+        t.replace("_", "-"): {"started" if on else "stopped": dict(mark)} for t, on in started.items()
+    }
 
 
 def _switch(**fields) -> None:
@@ -91,16 +101,19 @@ async def test_only_the_first_live_teams_switch_made_seat_is_due_and_a_stop_hand
     _switch()
     async with LocalClient() as person:
         a, b = await _seat(person, tmp_path, "ao-a"), await _seat(person, tmp_path, "ao-b")
+        _teams(agent, ao_a=True, ao_b=True)
         _stamp(agent, tmp_path, None)
         await agent._keep_running(now)
         assert agent.sessions[a].seat_due and agent.sessions[a].seat_due["by"] == "swept"
         assert agent.sessions[b].seat_due is None, "one filled per repo, not one per team"
         await person.call("kill", id=a)  # its team's one live session: the team stopped
+        _teams(agent, ao_a=False, ao_b=True)
         await agent._keep_running(now)
         assert agent.sessions[b].seat_due and agent.sessions[b].seat_due["by"] == "swept", "the next live team's"
         await person.call("kill", id=b)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_teams_own_sweeper_wins_and_an_off_switch_clears_a_standing_due(agent, tmp_path):
     await park_ticks(agent)
@@ -135,6 +148,7 @@ async def test_the_switch_made_seats_duration_is_the_switchs_every_at_the_next_t
     _switch(every="7d")
     async with LocalClient() as person:
         a = await _seat(person, tmp_path, "ao-a", after="7d")
+        _teams(agent, ao_a=True)
         _stamp(agent, tmp_path, _ago(4))
         await agent._keep_running(now)
         assert agent.sessions[a].seat_due is None, "4 days old under 7d"
@@ -157,6 +171,7 @@ async def test_the_tick_records_why_a_switch_made_seat_is_held_back(agent, tmp_p
     _switch()
     async with LocalClient() as person:
         a, b = await _seat(person, tmp_path, "ao-a"), await _seat(person, tmp_path, "ao-b")
+        _teams(agent, ao_a=True, ao_b=True)
         _stamp(agent, tmp_path, None)
         await agent._keep_running(now)
         assert agent.sessions[a].seat_count is None and agent.sessions[b].seat_count == {"swept": "other"}
@@ -165,6 +180,7 @@ async def test_the_tick_records_why_a_switch_made_seat_is_held_back(agent, tmp_p
         assert agent.sessions[a].seat_count == {"swept": "off"} == agent.sessions[b].seat_count
         _switch()
         await person.call("kill", id=a)
+        _teams(agent, ao_a=False, ao_b=True)
         await agent._keep_running(now)
         assert agent.sessions[b].seat_count is None, "the repo's seat again: nothing to say"
         await person.call("kill", id=b)
@@ -179,6 +195,7 @@ async def test_a_mark_that_is_the_seats_only_change_is_saved(agent, tmp_path):
     _switch()
     async with LocalClient() as person:
         a = await _seat(person, tmp_path, "ao-a")
+        _teams(agent, ao_a=True)
         _stamp(agent, tmp_path, _ago(1))  # swept a day ago: not due under 7d, before and after
         await agent._keep_running(now)
         assert agent.sessions[a].seat_due is None and agent.sessions[a].seat_count is None
@@ -269,7 +286,8 @@ def test_the_sweep_cards_line_per_repo_says_what_sweeps_it(tmp_path):
     assert not setmod.sweep_card(None, [], [], {}, {})["read"], "an older agent: no card"
 
 
-def test_the_sweep_card_saves_the_switch_and_each_repos_line(subprocess_agent):
+@pytest.mark.parametrize("before", [False, pytest.param(True, marks=pytest.mark.first_shape)], ids=["after", "before"])
+def test_the_sweep_card_saves_the_switch_and_each_repos_line(subprocess_agent, before):
     from fastapi.testclient import TestClient
 
     from sessionorc.client import call_sync
@@ -278,7 +296,8 @@ def test_the_sweep_card_saves_the_switch_and_each_repos_line(subprocess_agent):
     with TestClient(create_app()) as client:
         page = client.get("/settings").text
         assert 'id="setsweep"' in page and "a team gets its seat at its next start" in page
-        assert "profile holds from each team's next start" in page and ">the role's</option>" in page
+        for words in ("profile holds from each team's next start", ">the role's</option>"):
+            assert (words in page) is before, words  # a switched host has no sweep.profile (§4.9e)
         ok = client.post("/api/settings/sweep", json={"on": True, "every": "5d", "profile": ""})
         assert ok.status_code == 200 and ok.json()["sweep"] == {"on": True, "every": "5d", "off": []}
         bad = client.post("/api/settings/sweep", json={"on": True, "every": "soon"})

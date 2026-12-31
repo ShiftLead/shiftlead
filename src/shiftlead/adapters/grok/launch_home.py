@@ -136,7 +136,7 @@ def files_read(cwd: Path, managed: Path) -> list[Path]:
     return [managed, *(d / ".claude" / n for d in dirs for n in reversed(SETTINGS))]
 
 
-def file_refusal(path: Path, profile: str, *, env_keys: tuple[str, ...] = ()) -> str | None:
+def file_refusal(path: Path, profile: str, *, env_keys: tuple[str, ...] = ()) -> str | None:  # noqa: C901 — TD-3729
     """The refusal one file earns under `permission_prompts: all`, in §4.3's words, or None: a mode other than
     `default` among the six, nested or top-level; a file that cannot be read or parsed, or a mode that is not a string
     or not one of the six. A missing file, or no mode, is none. `env_keys` names the prefixes and names an `env` entry

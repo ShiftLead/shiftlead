@@ -51,6 +51,7 @@ async def _ask(agent, sender: str, to: str, text: str = "is this figure right?",
         return await c.call("msg", to=to, text=text, kind="ask", **kw)
 
 
+@pytest.mark.first_shape
 async def test_an_ask_to_an_unable_first_member_goes_to_the_second_carrying_routed(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -63,6 +64,7 @@ async def test_an_ask_to_an_unable_first_member_goes_to_the_second_carrying_rout
         assert held.routed == got["routed"] and held.bound, "a seat's own bound where it lands on a member"
 
 
+@pytest.mark.first_shape
 async def test_unable_members_are_passed_in_order_then_the_techlead_then_the_person(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -78,6 +80,7 @@ async def test_unable_members_are_passed_in_order_then_the_techlead_then_the_per
         assert got["entry"]["to"] == [PERSON]
 
 
+@pytest.mark.first_shape
 async def test_an_ask_to_an_unable_later_member_never_goes_back_to_an_earlier_one(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -90,6 +93,7 @@ async def test_an_ask_to_an_unable_later_member_never_goes_back_to_an_earlier_on
         assert got["entry"]["to"] == [tl], "no member after it is able: the techlead, not member 1"
 
 
+@pytest.mark.first_shape
 async def test_a_working_member_is_able_and_the_sender_is_skipped(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -102,6 +106,7 @@ async def test_a_working_member_is_able_and_the_sender_is_skipped(agent, tmp_pat
         assert got["entry"]["to"] == [m3], "never to its own sender"
 
 
+@pytest.mark.first_shape
 async def test_a_member_whose_mailbox_is_full_is_passed_over(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -122,6 +127,7 @@ async def test_a_readers_ask_to_an_unable_member_goes_to_the_person(agent, tmp_p
         assert got["entry"]["to"] == [PERSON], "a reader's ask never moves within a pool"
 
 
+@pytest.mark.first_shape
 async def test_the_team_address_reads_a_pool_as_its_first_member_able_when_any_member_is(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -139,6 +145,7 @@ async def test_the_team_address_reads_a_pool_as_its_first_member_able_when_any_m
         assert (await agent._question_seat(team="beta")).id == tl, "every member unable: the techlead seat"
 
 
+@pytest.mark.first_shape
 async def test_a_pool_whose_first_member_is_sat_out_is_no_candidate(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -149,6 +156,7 @@ async def test_a_pool_whose_first_member_is_sat_out_is_no_candidate(agent, tmp_p
         assert (await agent._question_seat(team="beta")).id == tl, "member 2 is able, but never a candidate alone"
 
 
+@pytest.mark.first_shape
 async def test_a_waiting_ask_moves_to_the_next_member_on_the_tick_it_turns_unable(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -165,6 +173,7 @@ async def test_a_waiting_ask_moves_to_the_next_member_on_the_tick_it_turns_unabl
         assert len(_open_on(agent, m2, first["root"])) == 1 and not _open_on(agent, m1, first["root"])
 
 
+@pytest.mark.first_shape
 async def test_a_waiting_ask_passes_a_full_member_on_the_tick_and_writes_no_wait(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -179,6 +188,7 @@ async def test_a_waiting_ask_passes_a_full_member_on_the_tick_and_writes_no_wait
         assert not any(e.waits for r in agent.sessions.values() for e in r.inbox if e.root == first["root"])
 
 
+@pytest.mark.first_shape
 async def test_a_member_holding_the_senders_open_question_is_passed_over(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -194,6 +204,7 @@ async def test_a_member_holding_the_senders_open_question_is_passed_over(agent, 
         assert got["entry"]["to"] == [m3], "one open question per sender per seat: member 2 is passed over"
 
 
+@pytest.mark.first_shape
 async def test_an_on_call_member_is_able_unless_rule_3_would_not_fill_it(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -205,6 +216,7 @@ async def test_an_on_call_member_is_able_unless_rule_3_would_not_fill_it(agent, 
         assert (await _ask(agent, w, m1, "second?"))["entry"]["to"] == [m3], "the fill ceiling skips it"
 
 
+@pytest.mark.first_shape
 async def test_the_persons_question_to_an_unable_member_moves_within_the_pool_and_else_stays(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -227,6 +239,7 @@ async def test_the_persons_question_to_an_unable_member_moves_within_the_pool_an
         assert not any(e.root == again["root"] for e in agent.person_inbox), "never to the person"
 
 
+@pytest.mark.first_shape
 async def test_the_views_routed_around_line_names_the_next_able_member_before_the_techlead(agent, tmp_path):
     """§4.5a card **routed around** line, §4.9b *How it is drawn* (TD-1476, built by TD-1522): an unable member's
     `seat_routed_to` names the member a general question from no sender would go to — the next able member after

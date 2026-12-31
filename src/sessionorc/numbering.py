@@ -125,7 +125,7 @@ def _lock_holder(root: Path | str, now: float) -> str | None:
     return sha if now - made >= DEAD_AFTER else None
 
 
-def give(root: Path | str, reserve: Reserve, *, now: float | None = None) -> Given | None:
+def give(root: Path | str, reserve: Reserve, *, now: float | None = None) -> Given | None:  # noqa: C901 — TD-3722
     """Give numbers to the files waiting on `root`'s default branch, in one pull request (the four steps). None where
     there is nothing to give or another giver has the lock; SweepError where a step could not be made."""
     fetched = workorders.fetch_origin(root)

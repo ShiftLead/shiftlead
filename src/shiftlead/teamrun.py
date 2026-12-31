@@ -1025,7 +1025,7 @@ def undeclared(call: Call, org: orgmod.Org, plan: teams.Plan, host: str) -> str 
     return None
 
 
-def write_extras(
+def write_extras(  # noqa: C901 — TD-3726
     call: Call, plan: teams.Plan, controllers: list[str], caller: str | None, wind_down: bool = False
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """The Start's reconcile of the held extras to the merged `max` (§4.9 *Scaling with the work*, §6 rule 14,
@@ -1119,7 +1119,7 @@ def _surplus_extras(plan: teams.Plan, records: list[dict[str, Any]]) -> list[dic
     return out
 
 
-def start(
+def start(  # noqa: C901 — TD-3726
     call: Call, org: orgmod.Org, name: str, host: str, *, profile: str | None = None, caller: str | None = None
 ) -> tuple[teams.Plan, dict[str, Any]]:
     """`ao team start <name>` and the strip's **Start** (design §4.9): resolve the definition, check
@@ -1566,7 +1566,7 @@ def renames(
     return pairs, removals
 
 
-def differences(plan: teams.Plan, sessions: list[dict[str, Any]]) -> list[Difference]:
+def differences(plan: teams.Plan, sessions: list[dict[str, Any]]) -> list[Difference]:  # noqa: C901 — TD-3726
     """How a live team's records differ from what its current flow compiles to (design §4.9c
     *Switching*), member by member: lane, `review`, the `{stage}` file's path, and who should be
     running — never `{flow}`'s text, which names no member, and nothing of a person's session but
@@ -1916,7 +1916,7 @@ def precheck_by_hand(p: Mapping[str, Any]) -> str:
     return str(p.get("precheck_line") or "") if due else ""
 
 
-def red_prs(
+def red_prs(  # noqa: C901 — TD-3726
     r: Mapping[str, Any] | None, sessions: Collection[Mapping[str, Any]], now: datetime
 ) -> list[dict[str, Any]]:
     """A reading's open PRs that read red or conflicting (§4.4 *A red PR nobody holds is a work order*,
@@ -2081,7 +2081,7 @@ def relaunch_params(x: teams.Launch) -> dict[str, Any]:
     }
 
 
-def apply(call: Call, org: orgmod.Org, name: str, host: str, *, caller: str | None = None) -> dict[str, Any]:
+def apply(call: Call, org: orgmod.Org, name: str, host: str, *, caller: str | None = None) -> dict[str, Any]:  # noqa: C901 — TD-3726
     """**Apply** and `ao team flow <team> --apply` (design §4.9c *Switching*): compile the team's
     current flow, read its records against it, and per member sit it out, start it or relaunch it —
     a person's own, since the home's `relaunch` is. A member that cannot be reached, or whose call is
@@ -2182,7 +2182,7 @@ def witness_press(call: Call, word: str, target: str, dir: str = "") -> None:
         call("witness_press", word=word, target=target, **({"dir": dir} if dir else {}))
 
 
-def _holder_words(
+def _holder_words(  # noqa: C901 — TD-3726
     team: str, v: dict[str, Any], rec: dict[str, Any] | None, reading: dict[str, Any] | None
 ) -> tuple[str, str]:
     """A holder's `clause` and `cure` (design §4.9a *A refused start says why*, TD-1569): the clause from the
@@ -2792,7 +2792,7 @@ def _sit_out_member(call: Call, s: dict[str, Any]) -> str:
     return f"{s.get('name')} is wound down by the home (the wrap-up, never a kill); its card stays until Forget"
 
 
-def resize(
+def resize(  # noqa: C901 — TD-3726
     call: Call, org: orgmod.Org, name: str, line: str, n: int, host: str, caller: str | None = None
 ) -> dict[str, Any]:
     """A member line's size set to `n` (§4.9 *A team's size*, TD-1164) — `ao team size`, and the Members

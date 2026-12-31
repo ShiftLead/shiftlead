@@ -170,8 +170,16 @@ def test_settings_reads_each_rpc_once_all_at_once_and_times_its_files(tmp_path, 
     # each once (an empty fleet is the one read the usage chip makes again: no session to name an account)
     # and `whoami` before the route, as before every page (§4.8a, TD-2456)
     assert calls[0] == "whoami"
-    assert sorted(m for m in calls[1:] if m != "list") == ["gate", "host", "repos", "settings", "tools", "usage"]
-    assert live["most"] == 7  # the seven the route makes, all in flight at once
+    assert sorted(m for m in calls[1:] if m != "list") == [
+        "gate",
+        "host",
+        "personal_read",
+        "repos",
+        "settings",
+        "tools",
+        "usage",
+    ]
+    assert live["most"] == 8  # the eight the route makes, all in flight at once
     steps = _steps(r.headers["server-timing"])
     assert "files" in steps and "flows" in steps
 
@@ -255,7 +263,8 @@ def test_the_repo_page_reads_at_once_names_its_steps_and_reads_each_once(tmp_pat
     live["most"] = 0
     r = c.get("/repo/samscrape")
     assert r.status_code == 200
-    assert all(calls.count(m) == 1 for m in ("list", "host", "usage", "gate", "queue")), calls
+    assert all(calls.count(m) == 1 for m in ("host", "usage", "gate", "queue")), calls
+    assert calls.count("list") == 2, calls  # once over on a switched home: TD-4767
     # no seat's mail is read (the standing is `pr_orders.reads`, TD-704); the person inbox once, for For you's
     # held rows (TD-1331)
     assert calls.count("inbox") == 1 and live["inbox_most"] == 0

@@ -483,7 +483,7 @@ def give_back(store: StageStore, team: str, key: str, run: Mapping[str, Any] | N
     return now
 
 
-def land_filing(
+def land_filing(  # noqa: C901 — TD-3724
     store: StageStore, team: str, key: str, run: Mapping[str, Any] | None, r: AuditReach, now: datetime
 ) -> dict | None:
     """Merge the run's accepted filing pull request by the merge gate's steps at `filing_head` (§4.9c *Findings worked
@@ -593,7 +593,7 @@ def _size(
     return record, record
 
 
-def _offer(
+def _offer(  # noqa: C901 — TD-3724
     store: StageStore,
     team: str,
     key: str,
@@ -745,7 +745,7 @@ def _close_fix(team: str, key: str, run: Mapping[str, Any] | None, end: str, rea
         log.exception("the fix pull request of audit %s/%s could not be closed", team, key)
 
 
-def make(
+def make(  # noqa: C901 — TD-3724
     store: StageStore,
     team: str,
     key: str,
@@ -819,7 +819,7 @@ def make(
     )
 
 
-def step(
+def step(  # noqa: C901 — TD-3724
     store: StageStore,
     team: str,
     audit: Mapping[str, Any],

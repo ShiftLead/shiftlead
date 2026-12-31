@@ -460,18 +460,19 @@ def _home_app(monkeypatch, tmp_path, home: _Home, derived: list[str] | None = No
     return ui
 
 
-def test_a_press_through_ao_then_a_page_reread_never_draws_its_row_back(tmp_path, monkeypatch):
+def test_a_press_through_ao_then_a_reread_naming_its_counts_never_draws_its_row_back(tmp_path, monkeypatch):
     """§4.4 *It is never behind a press* (TD-3217): `ao` answers an entry — a write by another process, which this
-    UI never saw — and a page re-reads while the build after it is held at a gate. The re-read reads the `queue`
-    reading first, whose counts are past the kept rows, so it waits for the build at or past them and draws the entry
-    gone; without the counts it would draw the row the press took away. The Inbox reads no `queue` reading since
-    TD-3262, and its poll never waits: the Queue's re-read waits, and the Inbox read after it draws the entry gone."""
+    UI never saw — and a page naming the counts it was answered with re-reads while the build after it is held at a
+    gate: it waits for the build at or past them and draws the entry gone. A Queue re-read naming nothing waits for
+    none, and is put right by that build's `rows` event (§4.5 *The Queue's own time* item 2, TD-4704). The Inbox reads
+    no `queue` reading since TD-3262, and waits here on the counts alone."""
     home = _Home(tmp_path)
     ui = _home_app(monkeypatch, tmp_path, home)
     with TestClient(ui.create_app()) as c:
         assert "TD-399" in c.get("/api/person/inbox").text  # the kept rows, before the press
         home.gate = threading.Event()
-        home.press(home.roots[0])  # by `ao`: nothing passes through this UI
+        said = home.press(home.roots[0])  # by `ao`: nothing passes through this UI
+        c.cookies.set(rows.COOKIE, ui._pack(said))
         threading.Timer(0.4, home.gate.set).start()
         t0 = time.monotonic()
         assert c.get("/queue?part=1").status_code == 200
@@ -1072,16 +1073,23 @@ def _request_reads(monkeypatch, ui) -> list[list[float]]:
                 reads[-1].append(timeout)
             return await asyncio.wait_for(aw, timeout)
 
+    pair = rows.RowsKeeper.pair
+
+    async def paired(self, *a, **k):
+        reads.append([])
+        return await pair(self, *a, **k)
+
     monkeypatch.setattr(rows.RowsKeeper, "get", read)
+    monkeypatch.setattr(rows.RowsKeeper, "pair", paired)
     monkeypatch.setattr(rows, "asyncio", Asyncio())
     return reads
 
 
 def test_one_request_waits_for_the_kept_rows_wait_in_all_never_once_a_read(tmp_path, monkeypatch):
-    """A request reads the kept rows more than once (the Queue: its loading check, then a card's mail), and with the
-    build held past the wait and one repo's count moved, it waits `WAIT` in all, never `WAIT` a read: the request's
-    first wait sets its one deadline (review of #6061, TD-3217). The Inbox, which names no counts since TD-3262, does
-    not wait. The waits are counted, not timed: a ceiling on a request's time is one a loaded machine passes
+    """A Queue request that names counts the kept rows are short of, with the build held past the wait, waits `WAIT`
+    in all and once: the pair's wait, then the RPC with no second one (§4.5 *The Queue's own time* item 2, TD-4704).
+    One that names none waits for nothing, however far the home is past the kept reading, and so does the Inbox
+    (TD-3262). The waits are counted, not timed: a ceiling on a request's time is one a loaded machine passes
     (TD-3352)."""
     home = _Home(tmp_path)
     ui = _home_app(monkeypatch, tmp_path, home)
@@ -1090,15 +1098,20 @@ def test_one_request_waits_for_the_kept_rows_wait_in_all_never_once_a_read(tmp_p
         monkeypatch.setattr(rows, "WAIT", 0.2)  # only now: the first build has the whole wait to come in
         reads = _request_reads(monkeypatch, ui)
         home.gate = threading.Event()  # every build from here on held, past the wait
-        home.press(home.roots[0])  # the `queue` reading past the kept rows: each read below is behind it
+        said = home.press(home.roots[0])  # the home past the kept rows
         try:
             for route in ("/queue", "/queue?part=1"):
                 reads.clear()
                 assert c.get(route).status_code == 200
-                assert len(reads) > 1, (route, reads)  # more than one read, so one wait is not for want of a second
+                assert reads and not any(reads), (route, reads)  # it names nothing: it waits for nothing
+            c.cookies.set(rows.COOKIE, ui._pack(said))
+            for route in ("/queue", "/queue?part=1"):
+                reads.clear()
+                assert c.get(route).status_code == 200
                 waited = [r for r in reads if r]
-                assert len(waited) == 1, (route, reads)  # one read waited, and the rest found the deadline passed
+                assert len(waited) == 1, (route, reads)
                 assert all(0 < t <= rows.WAIT for t in waited[0]), (route, reads)
+            c.cookies.clear()
             for route in ("/inbox", "/api/person/inbox"):  # read no `queue` reading, and wait on no serial (TD-3262)
                 reads.clear()
                 assert c.get(route).status_code == 200
@@ -1848,11 +1861,11 @@ _OTHER_ASKS = ("press", "stir", "get", "session", "gone", "inbox", "op", "resubs
 
 
 @pytest.mark.parametrize("other", _OTHER_ASKS)
-def test_every_ask_but_an_events_runs_its_build_when_the_build_under_way_meets_every_event(monkeypatch, other):
+def test_every_ask_but_an_events_runs_its_build_when_the_build_under_way_meets_every_event(monkeypatch, other):  # noqa: C901 — TD-3730
     monkeypatch.setattr(rows, "GATHER", 0.05)
     monkeypatch.setattr(rows, "RETRY", 0.05)
 
-    async def run():
+    async def run():  # noqa: C901 — TD-3730
         build = _Gated()
         if other == "minute":
             monkeypatch.setattr(rows, "TICK", 0.5)

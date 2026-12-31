@@ -71,6 +71,7 @@ def _team_rec(agent) -> dict:
     return (agent._host_rec.get("teams") or {}).get("g") or {}
 
 
+@pytest.mark.first_shape
 async def test_start_replays_the_team_the_lead_first_and_counts_one_start(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     settings_mod.save({"teams": {"g": {"on_work": "start"}}})
@@ -109,6 +110,7 @@ async def test_start_replays_the_team_the_lead_first_and_counts_one_start(agent,
     assert agent.host_store.load()["teams"]["g"]["work_started"] == rec["work_started"], "saved"
 
 
+@pytest.mark.first_shape
 async def test_each_bound_holds_the_start_back_and_says_which(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     replays = _Replays()
@@ -152,6 +154,7 @@ async def test_each_bound_holds_the_start_back_and_says_which(agent, tmp_path, m
     assert "work_waiting" not in _team_rec(agent) and len(_team_rec(agent)["work_started"]) == 2
 
 
+@pytest.mark.first_shape
 async def test_no_launch_record_no_start(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     settings_mod.save({"teams": {"g": {"on_work": "start"}}})
@@ -163,6 +166,7 @@ async def test_no_launch_record_no_start(agent, tmp_path, monkeypatch):
     assert "work_started" not in _team_rec(agent)
 
 
+@pytest.mark.first_shape
 async def test_a_seats_fills_do_not_count_toward_the_ceiling(agent, tmp_path, monkeypatch):
     """The techlead's read of #792: rule 3 never counts a fill toward `RESTART_CEILING`, so a seat
     filled three times in the window is still started; three restarts of another kind leave it out."""
@@ -182,6 +186,7 @@ async def test_a_seats_fills_do_not_count_toward_the_ceiling(agent, tmp_path, mo
     assert sorted(c[0] for c in replays.calls) == ["grinder-ao-1", "techlead-ao"]
 
 
+@pytest.mark.first_shape
 async def test_the_fifth_bound_reads_every_repo_the_team_names(agent, tmp_path, monkeypatch):
     """The techlead's read of #799: as for a live team, either repo's crossing counts — a start into a
     team whose manager's repo is over the line would meet the mark it then raises."""
@@ -206,6 +211,7 @@ async def test_the_fifth_bound_reads_every_repo_the_team_names(agent, tmp_path, 
     assert replays.calls == []
 
 
+@pytest.mark.first_shape
 async def test_a_member_behind_a_down_link_holds_the_start_as_link(agent, tmp_path, monkeypatch):
     """The techlead's read of #792: the start waits for the link, and says so, so the row is drawn."""
     await park_ticks(agent)
@@ -232,6 +238,7 @@ async def test_a_member_behind_a_down_link_holds_the_start_as_link(agent, tmp_pa
     assert sorted(c[0] for c in replays.calls) == ["grinder-ao-1", "grinder-ao-2"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_start_by_the_rule_writes_its_seats_held_and_the_first_tick_fills_one_for_a_cause(agent, tmp_path):
     """TD-660 (design §6 rule 3 *A replay of the team writes its seats the same way*): a rule 8 start
@@ -324,6 +331,7 @@ async def test_a_held_replay_crosses_the_link_with_held_and_the_home_does_not_re
     await agent._check_occupancy_for("cm", {**params, "held": True})
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_start_by_the_rule_replays_the_records_under_their_names(agent, tmp_path):
     await park_ticks(agent)
@@ -366,6 +374,7 @@ async def test_a_start_by_the_rule_replays_the_records_under_their_names(agent, 
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_repo_over_the_teams_balance_line_holds_the_start_as_the_fifth_bound(agent, tmp_path, monkeypatch):
     """§6 *Balance*: the mark goes with the team's last live member, so rule 8 reads the lines itself —
     against every registry root the team's records name, and the `review` line against the queue its
@@ -411,6 +420,7 @@ async def test_a_repo_over_the_teams_balance_line_holds_the_start_as_the_fifth_b
     assert got["why"] == "balance" and got["crossed"][0]["line"] == "review" and replays.calls == []
 
 
+@pytest.mark.first_shape
 async def test_a_balance_hold_another_bound_displaces_is_kept_beside_it(agent, tmp_path, monkeypatch):
     """§6 rule 8 (TD-330 (1), #799's read): a usage hold that takes `held` from a standing balance hold
     keeps it beside itself, so the reading failing when the usage hold lifts holds the start as before,
@@ -443,6 +453,7 @@ async def test_a_balance_hold_another_bound_displaces_is_kept_beside_it(agent, t
     assert [c[0] for c in replays.calls] == ["grinder-ao-1", "manager-ao"], "under the line: the team started"
 
 
+@pytest.mark.first_shape
 async def test_a_member_its_flow_sat_out_is_not_replayed_by_a_start(agent, tmp_path, monkeypatch):
     """§4.9c *Switching*, the techlead's read of #1101: a sat-out member did not end by the team's own
     ending, so a start by rule 8 passes over it — not replayed and not counted in `of` — though the
@@ -474,6 +485,7 @@ def _running(agent, tmp_path, **grinder):
     )
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("conf", [{"on_work": "start"}, {}], ids=["start", "the-default"])
 async def test_a_finished_member_of_a_running_team_is_replayed_alone(agent, tmp_path, monkeypatch, conf):
     """A crew member closed after declaring, its team running on a seat, is rule 8's news: the mark
@@ -498,6 +510,7 @@ async def test_a_finished_member_of_a_running_team_is_replayed_alone(agent, tmp_
     assert "work_waiting" not in rec and len(rec["work_started"]) == 1
 
 
+@pytest.mark.first_shape
 async def test_a_running_teams_mark_names_its_member_and_goes_when_it_is_live(agent, tmp_path, monkeypatch):
     """Under `ask` the mark names the finished member; it is removed once that member is live again.
     One a person closed is *stopped* and left alone, as is a seat or a live member."""
@@ -518,6 +531,7 @@ async def test_a_running_teams_mark_names_its_member_and_goes_when_it_is_live(ag
     assert "work_waiting" not in _team_rec(agent), "a member a person closed is stopped, not finished"
 
 
+@pytest.mark.first_shape
 async def test_work_start_replays_the_named_members_and_a_bound_refuses_it(agent, tmp_path, monkeypatch):
     """`work_start {team}`, the row's Start for a team that runs on: a person's own, the home's alone;
     the members the mark names replayed under the five bounds, and a holding bound returned as `held`."""
@@ -550,6 +564,7 @@ async def test_work_start_replays_the_named_members_and_a_bound_refuses_it(agent
         assert _team_rec(agent)["work_waiting"]["held"]["why"] == "early"
 
 
+@pytest.mark.first_shape
 async def test_a_killed_member_and_a_stopped_team_are_not_read_member_by_member(agent, tmp_path, monkeypatch):
     """A kill destroys the pane and writes no closer: a killed member is never read as finished. A team
     with nobody live that is not wound down (a member that never declared) is *stopped*: read whole, its
@@ -572,6 +587,7 @@ async def test_a_killed_member_and_a_stopped_team_are_not_read_member_by_member(
     assert mark["stopped"]["by"] == "other" and "grinder-ao-1" in mark["members"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize(
     ("guard", "odd"),
     [
@@ -736,6 +752,7 @@ async def test_a_member_that_claims_and_crashes_is_read_before_rule_1_replays_it
     assert order == ["keep_running"] and _worked(agent) == [s1], "kept"
 
 
+@pytest.mark.first_shape
 async def test_three_worked_starts_leave_a_fourth_start_open_through_the_marks(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     settings_mod.save({"teams": {"g": {"on_work": "start"}}})

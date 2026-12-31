@@ -228,7 +228,7 @@ def holds_lease(run: Mapping[str, Any], s: AuditReading) -> bool:
     return s.holder is None or not s.holder.lost
 
 
-def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, now: datetime) -> AuditAct | None:
+def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, now: datetime) -> AuditAct | None:  # noqa: C901 — TD-3724
     """The one act this pass takes on an audit whose last run is `run`, or None."""
     if every is None:
         return None  # a clock the flow check would refuse starts nothing
@@ -471,7 +471,7 @@ def measuring(run: Mapping[str, Any] | None) -> bool:
     return bool(run) and run.get("measure") in MEASURING  # type: ignore[union-attr]
 
 
-def handed_back(
+def handed_back(  # noqa: C901 — TD-3724
     run: Mapping[str, Any], states: Mapping[int, str | None], older: Callable[[str, str], bool | None]
 ) -> dict[str, Any] | None:
     """The record once its `handed` pull requests are read on the forge (§4.9c *A handed-on pull request closed
@@ -569,7 +569,7 @@ def end_refusal(outcome: str, reason: str, filed: Sequence[str], fix_pr: int | N
     return None
 
 
-def finished(
+def finished(  # noqa: C901 — TD-3724
     run: Mapping[str, Any],
     outcome: str,
     reason: str,

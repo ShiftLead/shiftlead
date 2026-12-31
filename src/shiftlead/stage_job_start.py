@@ -124,7 +124,7 @@ def brief_of(seat: str, kind: str | None = None, record: Mapping[str, Any] | Non
     return text.replace(KIND_MARK, "\n\n".join(parts))
 
 
-def told(record: Mapping[str, Any], *, team: str, adds_review: bool, came: str | None = None) -> str:
+def told(record: Mapping[str, Any], *, team: str, adds_review: bool, came: str | None = None) -> str:  # noqa: C901 — TD-3724
     """How the job is taken and ended: the `{flow}` of its session's prompt."""
     seat, lane = str(record["seat"]), lane_of(record)
     lines = [f"You hold the job **{lane}** of the built-in seat **{SEAT_WORDS[seat]}**, for team {team}."]

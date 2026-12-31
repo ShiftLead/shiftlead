@@ -156,7 +156,7 @@ def _is_prompt(rec: dict) -> bool:
     return up.get("sessionUpdate") == "user_message_chunk" and bool(_text(up.get("content")).strip())
 
 
-def _entries(records: list[dict]) -> tuple[list[TranscriptEntry], int]:
+def _entries(records: list[dict]) -> tuple[list[TranscriptEntry], int]:  # noqa: C901 — TD-3729
     """These updates as entries, oldest first, and how many prompts."""
     out: list[TranscriptEntry] = []
     calls: dict[str, TranscriptEntry] = {}
@@ -453,7 +453,7 @@ def _outlived(records: list[tuple[int, dict]], child: str) -> bool:
     return False
 
 
-def turns(path: Path, cursor: int, conversation: str, cwd: str) -> tuple[list[dict], int]:
+def turns(path: Path, cursor: int, conversation: str, cwd: str) -> tuple[list[dict], int]:  # noqa: C901 — TD-3729
     """The turns past byte `cursor` (`spend`, design §4.3 *Spend per turn*): one per model of each
     `turn_completed` that carries a `usage`, `input` the input less the cached and cache-creation tokens it
     counts, `output` the output (the reasoning tokens are in it), `cost` the tool's own `costUsdTicks` (None on a

@@ -259,7 +259,7 @@ def _held(data: Mapping[str, Any], moves: Mapping[str, str]) -> dict[str, str]:
     }
 
 
-def _login_tree(
+def _login_tree(  # noqa: C901 — TD-3728
     cards: list[dict[str, Any]],
     data: dict[str, Any],
     salt: bytes,

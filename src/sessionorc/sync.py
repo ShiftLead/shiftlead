@@ -190,7 +190,7 @@ def only_ref_moved(before: str, after: str) -> bool:
     return True
 
 
-def _check_bump(
+def _check_bump(  # noqa: C901 — TD-3723
     root: Path, base: str, head: str, old: tuple[str, str], clones: list[Path | str], held: list[str],
     out: dict[str, Any],
 ) -> str | None:  # fmt: skip
@@ -454,7 +454,7 @@ def _no_reading(entry: dict[str, Any], why: str, at: str) -> dict[str, Any]:
     return {**entry, "tries": tries, "verdict": "error" if tries >= SYNC_TRIES else "", "why": why, "at": at}
 
 
-def judge(
+def judge(  # noqa: C901 — TD-3723
     root: Path | str, pr: dict[str, Any], entry: dict[str, Any] | None, clones: Iterable[Path | str], at: str,
     *, gate: Any = None, precheck: bool = False,
 ) -> dict[str, Any] | None:  # fmt: skip
@@ -598,7 +598,7 @@ def uncounted(repo: str, prs: list[dict[str, Any]], sync: dict[str, Any]) -> boo
     return unprechecked(pr) and not settled(sync.get(n), sha)
 
 
-def tend_precheck(
+def tend_precheck(  # noqa: C901 — TD-3723
     root: Path | str,
     repo: str,
     prs: list[dict[str, Any]],

@@ -63,7 +63,7 @@ class Home:
     def find(self, sid: str) -> dict:
         return next(r for r in self.fleet if r["id"] == sid)
 
-    def client(self):
+    def client(self):  # noqa: C901 — TD-3730
         home = self
 
         class Client:
@@ -85,7 +85,7 @@ class Home:
                     await asyncio.sleep(3600)
                     yield {}
 
-            async def call(self, method, **kw):
+            async def call(self, method, **kw):  # noqa: C901 — TD-3730
                 home.calls.append((method, kw))
                 if method in home.refuse:
                     from sessionorc.client import AgentError
@@ -187,6 +187,35 @@ def test_the_inbox_its_poll_and_its_counts_derive_nothing_once_kept(tmp_path, mo
         for route in ("/inbox", "/inbox?part=1", "/api/person/inbox", "/api/person/inbox?counts=1"):
             assert c.get(route).status_code == 200, route
     assert not any(counters.values()), counters
+
+
+def test_a_poll_of_a_kept_home_counts_the_rails_rows_in_no_request(tmp_path, monkeypatch):
+    """The kept part holds the rail's rows, so the poll, whole or with `have=`, calls `rail_rows` no more than the page
+    load does, and its rail's numbers are those a request that derives counts (TD-4788)."""
+    home = Home(tmp_path)
+    home.fleet.append(_asking("s-p", home.root, _perm("A")))
+    home.entries += [_mail("m-1"), _mail("m-2", kind="note", text="fyi")]
+    ui = _app(monkeypatch, tmp_path, home)
+    real, calls = ui.rail_rows, []
+
+    def counted(*a, **k):
+        calls.append(a)
+        return real(*a, **k)
+
+    def read(keep: bool) -> dict:
+        monkeypatch.setattr(rows, "KEEP", keep)
+        with TestClient(ui.create_app()) as c:
+            _settle(c)
+            calls.clear()
+            _poll(c)
+            got = _poll(c, "?have=")
+            assert bool(calls) is not keep, (keep, len(calls))
+        return got["rail"]
+
+    monkeypatch.setattr(ui, "rail_rows", counted)
+    kept = read(True)
+    assert kept == read(False)
+    assert kept["heads"]["needs"]["all"] == 2, kept
 
 
 def test_the_kept_sections_states_and_counts_are_a_requests_own_derivation(tmp_path, monkeypatch):

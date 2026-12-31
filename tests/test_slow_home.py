@@ -23,7 +23,7 @@ from slow_home import SlowHome
 from test_ask_lift import _worker
 from test_ledger_lift_reply import _stopped
 
-from sessionorc import agent_ops, board, intake, prefs_groom
+from sessionorc import agent_ops, board, intake, personal, prefs_groom
 from sessionorc import settings as settings_mod
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.tmux import ARG_LIMIT
@@ -152,6 +152,10 @@ async def _intake_approve(agent, tmp_path, monkeypatch, forge, me) -> dict[str, 
     return {"parts": [f"{nid}.1"]}
 
 
+async def _personal_set(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    return {"make": "local", "folder": str(tmp_path / "errands")}
+
+
 def _layer_file(tmp_path: Path) -> Path:
     _up, _clone, target = test_prefs_groom._layer(tmp_path)
     return target
@@ -210,6 +214,8 @@ NOTICES = ("notice_offer", "notice_dismiss")
 def _held(agent, kind: str) -> tuple[tuple[Any, str], ...]:
     if kind in INTAKE:
         return ((intake, "write_note"),)
+    if kind == "personal_set":  # the repo made: its git init, commit and push, in a worker thread
+        return ((personal, "make"),)
     if kind == "prefs_accept":  # the layer clone's fetch and commit
         return ((prefs_groom, "commit_to_layer"),)
     if kind in NOTICES:
@@ -240,6 +246,7 @@ CASES: dict[str, Case] = {
     "intake_add": _intake_add,
     "intake_act": _intake_act,
     "intake_approve": _intake_approve,
+    "personal_set": _personal_set,
     "prefs_accept": _prefs_accept,
     "prefs_interview": _prefs_interview,
     "team_mark": _team_mark,

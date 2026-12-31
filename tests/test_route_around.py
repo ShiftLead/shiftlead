@@ -7,11 +7,19 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import seats_run
 
 from sessionorc.client import LocalClient
 from sessionorc.models import PERSON
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
 
 
 async def _team(agent, tmp_path, person):
@@ -23,8 +31,8 @@ async def _team(agent, tmp_path, person):
             "id"
         ]
 
-    tl = await mk("tl", team="beta", seat={"trigger": "asks", "tags": True})
-    rv = await mk("rv", team="beta", seat={"trigger": "asks"})
+    tl = await mk("tl", team="beta", builtin="techlead", seat={"trigger": "asks", "tags": True})
+    rv = await mk("rv", team="beta", builtin="techlead", seat={"trigger": "asks"})
     w = await mk("w", team="beta")
     return tl, rv, w
 

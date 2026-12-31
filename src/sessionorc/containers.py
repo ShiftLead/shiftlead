@@ -785,7 +785,7 @@ def listed_on(doc: dict[str, Any], node: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def node_logins(n: ContainerNode, doc: dict[str, Any]) -> dict[str, Any]:
+def node_logins(n: ContainerNode, doc: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3728
     """After the cut-over, the node's `logins.yml` gains each login `listed_on` it that it lacks (§4.9e *A container
     node's `logins.yml`*, TD-2070): under the home's key, with the home login's `account` key and `billing`, its
     folder `/shiftlead/profiles/<name>`, not signed in. It removes and changes none it has. A node with no file is
@@ -1029,6 +1029,20 @@ def terminal_road(reach: Mapping[str, Any]) -> TerminalRoad | None:
     return TerminalRoad(["docker", "exec", "-u", user, "-it", cid], ["docker", "exec", "-u", user, cid], None)
 
 
+def unreached_words(host: str, link_state: Mapping[str, Any]) -> str:
+    """Why a container node with no terminal to give has none yet (design §4.6): its link is down, or the home has not
+    found its container. Both `ao focus` and the page's terminal say these."""
+    if not link_state.get("up"):
+        return f"{host} is not linked: {link_state.get('why') or 'no reason given'}"
+    box = "sandbox" if hosts.nodes().get(host, {}).get("runtime") == "sbx" else "container"
+    return f"the home has not found {host}'s {box} yet"
+
+
+def no_road_words(host: str) -> str:
+    """A reach `terminal_road` gives nothing for."""
+    return f"runs on {host}: its reach gives no command for a terminal"
+
+
 def _remote_user(n: ContainerNode) -> str:
     try:
         return str(read_definition(n.config).get("remoteUser") or "root")
@@ -1084,7 +1098,7 @@ def host_forget(name: str, r: Runner | None = None, *, purge: bool = False) -> d
     return {"node": name, "container": cid, "entry_removed": removed, "volume_kept": not purge}
 
 
-def remove_node_entry(path: Path, name: str) -> bool:
+def remove_node_entry(path: Path, name: str) -> bool:  # noqa: C901 — TD-3728
     """Take `nodes.<name>` out of hosts.yml by lines — the file is the person's, comments and all —
     and verify by parsing that exactly that key went. Refuse rather than rewrite when the shape
     is not one this understands."""

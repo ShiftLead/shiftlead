@@ -677,6 +677,7 @@ def test_the_person_picks_a_listed_flow_and_an_unlisted_pick_reads_as_the_first(
     assert orgmod.with_settings(org, {"ao-grind": {"on_work": "ask"}}) is org  # no pick: the org as read
 
 
+@pytest.mark.first_shape
 def test_ao_team_flow_lists_the_flows_and_writes_the_pick(world, tmp_path, capsys, monkeypatch):  # noqa: F811
     """`ao team flow <team> [<flow>]` (design §4.7): the flows, the current marked, each strip and why
     one cannot be followed; a pick of a listed flow is written through `set_settings`, any other refused."""
@@ -856,6 +857,7 @@ def _switching(world, tmp_path, monkeypatch, flows):  # noqa: F811
     return state, doc
 
 
+@pytest.mark.first_shape
 def test_a_team_running_its_flow_reads_no_difference(world, tmp_path, capsys, monkeypatch):  # noqa: F811
     from shiftlead import cli
 
@@ -866,6 +868,7 @@ def test_a_team_running_its_flow_reads_no_difference(world, tmp_path, capsys, mo
     assert "flow changed" not in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_a_live_add_under_the_flow_raises_no_flow_changed(world, tmp_path, capsys, monkeypatch):  # noqa: F811
     # TD-309's *Done when*: **Members…** Add starts the member with the current flow's compiled lane,
     # reader and stage brief (§4.5a *Members dialog*), so the team still reads as running its flow
@@ -882,6 +885,7 @@ def test_a_live_add_under_the_flow_raises_no_flow_changed(world, tmp_path, capsy
     assert json.loads(capsys.readouterr().out)["differences"] == []
 
 
+@pytest.mark.first_shape
 def test_a_switch_sits_the_designer_out_and_relaunches_whose_stage_or_reader_moved(
     world,  # noqa: F811
     tmp_path,
@@ -934,6 +938,7 @@ def test_a_switch_sits_the_designer_out_and_relaunches_whose_stage_or_reader_mov
     assert any(x.startswith("grind-1: relaunched — reader techlead → none") for x in lines)
 
 
+@pytest.mark.first_shape
 def test_an_apply_clears_flow_changed_before_the_member_restarts(world, tmp_path, capsys, monkeypatch):  # noqa: F811
     """TD-355: the home's `relaunch` replaces the launch record and marks the record `relaunch: {at,
     lane, review}`; the record's own lane and `review` stay the old run's until the member restarts,
@@ -1007,6 +1012,7 @@ def test_a_chain_is_compared_link_by_link_each_held_as_a_set():
     assert key(None) is None and key({}) is None
 
 
+@pytest.mark.first_shape
 def test_a_switch_back_starts_the_member_that_sat_out(world, tmp_path, capsys, monkeypatch):  # noqa: F811
     from shiftlead import cli
 
@@ -1021,6 +1027,7 @@ def test_a_switch_back_starts_the_member_that_sat_out(world, tmp_path, capsys, m
     assert made[0]["lane"] == ["design-first", "owner:designer"]
 
 
+@pytest.mark.first_shape
 def test_apply_leaves_a_persons_session_and_an_unreachable_member_and_says_so(
     world,  # noqa: F811
     tmp_path,
@@ -1048,6 +1055,7 @@ def test_apply_leaves_a_persons_session_and_an_unreachable_member_and_says_so(
     assert not [p for m, p in state["calls"] if m == "relaunch" and p["id"] != "ao-shiftlead-grind-1"]
 
 
+@pytest.mark.first_shape
 def test_a_flow_named_is_written_and_nothing_more(world, tmp_path, capsys, monkeypatch):  # noqa: F811
     """§4.7, §4.9c *What this replaces*, the first shape's "A switch takes one gate, Apply" (TD-356, TD-359): `ao team
     flow <team> <flow>`
@@ -1087,6 +1095,7 @@ def test_a_pick_says_what_add_entrys_feature_now_opens(world, tmp_path, monkeypa
     assert teamrun.pick_flow(cli.call_sync, cli._org_here(), "ao-grind", HOST, "td")["feature"] == "designer"
 
 
+@pytest.mark.first_shape
 def test_a_switch_says_which_prs_stay_with_their_reader(world, tmp_path, capsys, monkeypatch):  # noqa: F811
     """§4.9c *What this replaces*, the first shape's "What a switch leaves alone": a PR already asked of the techlead
     stays its, and the
@@ -1448,6 +1457,7 @@ def test_the_compile_writes_the_chain_in_the_flows_order(world, tmp_path):  # no
         teams.plan(_write(tmp_path, doc), "ao-grind", HOST)
 
 
+@pytest.mark.first_shape
 def test_a_roles_profile_changed_reads_a_difference_and_apply_relaunches_with_it(
     world,  # noqa: F811
     tmp_path,
@@ -1494,6 +1504,7 @@ def test_a_roles_profile_changed_reads_a_difference_and_apply_relaunches_with_it
     assert json.loads(capsys.readouterr().out)["differences"] == []
 
 
+@pytest.mark.first_shape
 def test_a_profile_beside_another_difference_reads_flow_changed_and_a_members_own_profile_wins(
     world,  # noqa: F811
     tmp_path,
@@ -1524,6 +1535,7 @@ def test_a_profile_beside_another_difference_reads_flow_changed_and_a_members_ow
     assert json.loads(capsys.readouterr().out)["differences"] == []
 
 
+@pytest.mark.first_shape
 def test_a_closed_seat_whose_roles_profile_changed_reads_a_difference_and_apply_relaunches_it(
     world,  # noqa: F811
     tmp_path,
@@ -1554,6 +1566,7 @@ def test_a_closed_seat_whose_roles_profile_changed_reads_a_difference_and_apply_
     assert "ao-shiftlead-grind-2" not in handed
 
 
+@pytest.mark.first_shape
 def test_a_team_with_no_flows_is_compared_on_its_profiles_too(world, tmp_path, capsys, monkeypatch):  # noqa: F811
     """A team that runs no flow is compared on its seats and on every live member's profile (§4.9c
     *Switching*, TD-619: the profile is the definition's, not a flow's), and reads **definition changed**."""
@@ -1603,6 +1616,7 @@ def _renamed(world, tmp_path, monkeypatch):  # noqa: F811
     return state
 
 
+@pytest.mark.first_shape
 def test_a_renamed_member_reads_renamed_and_a_dropped_one_removed_and_apply_hands_both_to_the_home(
     world,  # noqa: F811
     tmp_path,
@@ -1648,6 +1662,7 @@ def test_a_renamed_member_reads_renamed_and_a_dropped_one_removed_and_apply_hand
     assert json.loads(capsys.readouterr().out)["differences"] == []
 
 
+@pytest.mark.first_shape
 def test_a_stopped_team_reads_its_renames_and_an_applied_orphan_is_no_difference(
     world,  # noqa: F811
     tmp_path,
@@ -1710,6 +1725,7 @@ def test_orphans_pair_by_created_within_a_role_and_a_persons_session_is_never_on
     assert [(r["name"], x.name) for r, x in pairs] == [("grind-b", "mill-1"), ("grind-a", "mill-2")]
 
 
+@pytest.mark.first_shape
 def test_apply_on_a_stopped_team_marks_its_renames_and_removals_and_starts_nothing(
     world,  # noqa: F811
     tmp_path,
@@ -1737,6 +1753,7 @@ def test_apply_on_a_stopped_team_marks_its_renames_and_removals_and_starts_nothi
     assert json.loads(capsys.readouterr().out)["differences"] == []
 
 
+@pytest.mark.first_shape
 def test_start_after_a_rename_succeeds_each_orphan_and_marks_each_removal_first(
     world,  # noqa: F811
     tmp_path,
@@ -1767,6 +1784,7 @@ def test_start_after_a_rename_succeeds_each_orphan_and_marks_each_removal_first(
     assert by["hunt"]["sit_out"] == {"at": "now", "dropped": True}
 
 
+@pytest.mark.first_shape
 def test_start_after_a_rename_is_a_persons_and_never_beside_a_live_orphan(
     world,  # noqa: F811
     tmp_path,
