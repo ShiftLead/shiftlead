@@ -1411,6 +1411,15 @@ HELP: tuple[Help, ...] = (
             "restarted unattended on it. It stops no session already running, and Allow gives it again."
         ),
     ),
+    Help(
+        "inbox-more",
+        "+n more",
+        "Inbox: Answered for you and FYI",
+        (
+            "Draws the rest of this list. The newest ten are sent with the page, so it opens sooner; once drawn, the "
+            "rest stay until you load the page again."
+        ),
+    ),
 )
 
 BY_KEY: dict[str, Help] = {h.key: h for h in HELP}
@@ -1535,6 +1544,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "held-mail",
             "cadence-failed",
             "held-missed",
+            "inbox-more",
         ),
     ),
     ("repo", "Repo page", ("board", "live-divider")),
