@@ -2,18 +2,19 @@
  "id": "TD-4813",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4813",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4813",
  "pr": 7541,
- "entered_at": "2026-12-31T20:23:52Z",
+ "entered_at": "2026-12-31T20:27:57Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "319728ccd846f4d33c70adb9577fbc527104caa5",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "319728ccd846f4d33c70adb9577fbc527104caa5",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T20:23:52Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "SHIP at 319728cc, 4 findings, all minor; the code names, the Worth keeping answers and the figures that can be redone from the repo all check (0.78 s and 338 ms thresholds, 0.9 to 0.97 s DOM ready, 0.3 to 1.2 s a minute, the kept boxes read nothing outside the Inbox part that inbox_rev compares). 1 minor: TD-4818 reads only at a one-minute load of 25 to 36 or 13 to 19 and otherwise sets until the next day, with no bound on the days; the design's own timings ran at 21 and at 42, so the read can be put off without end and Not worth keeping if never answered. Say what it does after some days outside both windows. 2 minor: the figures expected (669, 465 and 448 ms; 171 and 126) are worked out load by load over TD-4770's ten loads and the 24 GETs, but the repo keeps only their medians and ranges, so no reader, TD-4818's among them, can work them out again; put the per-load figures in docs/history/TD-4813.md. 3 minor: TD-4820 Fix 1 says the settings' count is one more at each uiconf.listen call; listen only registers a function (uiconf.py:112, called once at app.py:3874), and the count should move at each call of the function it is given. 4 minor: the design keeps boxes for one address, the last asked for, and does not say what two pages open under two addresses cost: each re-read of the other draws its own and moves the kept address, so every build makes a set that may serve nobody. Say so under What it costs. The first read's four minor findings still stand at this head.",
+   "by": "ao-shiftlead-second-read-td-4813",
+   "to": "fact-check",
+   "head": "319728ccd846f4d33c70adb9577fbc527104caa5",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T20:24:26Z",
+    "ended": "2026-12-31T20:27:57Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1239780,
+      "cache_write": 112052,
+      "input": 28,
+      "output": 11979,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5202
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T20:27:57Z"
   }
  ],
  "intent": null,
