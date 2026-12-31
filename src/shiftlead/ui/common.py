@@ -27,7 +27,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
 from sessionorc import board as board_mod
-from sessionorc import build, entryid, hosts, identity, mail, paths, promote, teamstore
+from sessionorc import build, entryid, hosts, identity, mail, naming, paths, promote, teamstore
 from sessionorc import queue as queue_mod
 from sessionorc import reading as reading_mod
 from sessionorc import unanswered as unanswered_mod
@@ -1119,6 +1119,13 @@ WRAPUP_PROMPT = teams.WRAPUP_PROMPT  # the card's Wrap up and `ao team stop` sen
 
 def host_name() -> str:
     return hosts.local_host().name
+
+
+def attach_command(rec: Mapping[str, Any]) -> str:
+    """What **Copy tmux command** copies (design §4.5a *more ▾*): `tmux attach` for this host's session, and
+    `ao focus <id@host>` for any other's, since `tmux attach` here finds no such session."""
+    address = naming.other_hosts_address(rec, local=host_name())
+    return f"ao focus {address}" if address else f"tmux attach -t {rec['id']}"
 
 
 def rpc(method: str, **params: Any) -> Any:

@@ -56,6 +56,7 @@ if not os.environ.get("PYTEST_XDIST_WORKER") and (
     print(f"ERROR: {_foreign}", file=sys.__stderr__, flush=True)
     raise SystemExit(int(pytest.ExitCode.USAGE_ERROR))
 
+from _hang_dump import pytest_runtest_setup  # noqa: F401 — a hook: the dump follows a test's time limit
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
 
 from sessionorc import ledgerreader, paths, person_words, queuereader, scratch
