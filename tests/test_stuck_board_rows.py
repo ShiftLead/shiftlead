@@ -47,7 +47,7 @@ def sections(st, boards=None, records=None):
     q = queue()
     rows = stuck_rows(st, now=NOW, records=records)
     secs = inbox_sections([], now=NOW, states=rows, boards=list(boards), cards=card_index(q))
-    return q, secs, queue_view(q, NOW, attach(secs, drawn, start=lambda c, i, r="": {"item": i} if i else {}))
+    return q, secs, queue_view(q, NOW, attach(secs, drawn, start=lambda c, i, r="", *_: {"item": i} if i else {}))
 
 
 def card(v, cid):
@@ -193,7 +193,7 @@ def test_a_stale_line_at_waiting_is_no_stuck_item_and_ao_card_prints_its_own_kin
         boards=[line(stale=True)], cards=card_index(q),
     )  # fmt: skip
     (r,) = secs["needs"]  # past its wait days: where it would be unanswered, as before
-    got = attach(secs, drawn, raw=True, start=lambda c, i, r="": {"item": i} if i else {})
+    got = attach(secs, drawn, raw=True, start=lambda c, i, r="", *_: {"item": i} if i else {})
     v = card_view(q, got, "TD-21", NOW, [], words=False)
     (m,) = v["wants"]["decide"]
     assert m["kind"] == "decide" and not m.get("stuck"), "at waiting: never the stuck item"

@@ -687,9 +687,10 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
    row, so after its answers and before its ⋯ (the mockup Paul agreed, `docs/mockups/reviews/2026-10-26-td1066-card-items.png`) — `e.start`, `queue.item_start`, which is empty where the item draws none. With the person's own
    session on the card it reads **Open session**: the press goes there and puts the item's id on the clipboard.
    Another session holding the item's entry draws it all the same, its press starting beside that holder
-   (`s.held`, read by the answered item's count alone; TD-1984). #}
+   (`s.held`, read by the answered item's count alone; TD-1984). On a question (`s.tell`) its name is **Tell me more**
+   (§4.9i, TD-4169): the same road, the session opening on the question. #}
 {% macro item_start(e) -%}
-{%- set s = e.start %}{% if mode == 'card' and s %}<span class="qrule" aria-hidden="true"></span><button class="btn sm qstart qistart" type="button" data-act="ledger_start"{% if s.own %} data-verb="opening…"{% endif %} data-id="person" data-repo="{{ s.repo }}" data-ref="{{ s.ref }}" data-card="{{ s.card }}" data-item="{{ s.item }}"{{ help_attr('card-item-start', ('your session on this card: go to its Focus with ' ~ s.item ~ ' on the clipboard to paste — nothing is started') if s.own else none) }}>{{ 'Open session' if s.own else 'Start session' }}</button>{% endif %}
+{%- set s = e.start %}{% if mode == 'card' and s %}<span class="qrule" aria-hidden="true"></span><button class="btn sm qstart qistart" type="button" data-act="ledger_start"{% if s.own %} data-verb="opening…"{% endif %} data-id="person" data-repo="{{ s.repo }}" data-ref="{{ s.ref }}" data-card="{{ s.card }}" data-item="{{ s.item }}"{% if s.tell %} data-tell="1"{% endif %}{{ help_attr('card-tell' if s.tell else 'card-item-start', ('your session on this card: go to its Focus with ' ~ s.item ~ ' on the clipboard to paste — nothing is started') if s.own else none) }}>{{ 'Open session' if s.own else 'Tell me more' if s.tell else 'Start session' }}</button>{% endif %}
 {%- endmacro %}
 
 {# §4.5 screen 12 *One answer set* (§4.5a *Queue card: the answer bar*; TD-1832, built by TD-1842): on the Queue and a

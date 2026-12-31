@@ -1234,14 +1234,15 @@ def entry_values(repo: str, type_: str, priority: str, ledger: str) -> str:
 
 
 def ledger_start_form(
-    root: str, name: str, lane: str, team: str, role: str, manager: str, prompt: str, why: str
+    root: str, name: str, lane: str, team: str, role: str, manager: str, prompt: str, why: str, nobody: bool = False
 ) -> str:
     """Where **Start session** lands when it cannot be silent (§4.5a *Inbox row: ledger entry*, TD-678):
     New session filled in as the press would have started it — the repo, a new worktree `td-<n>` under
     that name, the team, the role, the entry as its lane, the team's manager, the opening prompt — with
     the reason on it, as **Resume**'s press lands (`resume_form_url`). Never *Unattended*: the session
     is the person's. Beside another holder (TD-1984) the name is a `with-td-` one and `lane` is empty, so the
-    form carries none."""
+    form carries none. `nobody`, **Tell me more**'s (§4.9i, TD-4169), leaves every controller unticked: a session
+    with one cannot lift the person's gate (cadence §2.4.7)."""
     q = {
         "dir": root,
         "where": "worktree",
@@ -1255,6 +1256,7 @@ def ledger_start_form(
         "prefilled": "1",
         "why": why,
         "press": "start",
+        "nobody": "1" if nobody else "",
     }
     return "/new?" + urlencode({k: v for k, v in q.items() if v})
 
@@ -4952,6 +4954,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
         # the opening prompt **Start session** would have sent (§4.5a *Inbox row: ledger entry*, TD-678)
         prompt: str = "",
         press: str = "",  # `start`: the landing is **Start session**'s, and the warning says so
+        nobody: str = "",  # **Tell me more**'s landing: no controller ticked, by the role or the team (§4.9i)
         login: str = "",  # after the cut-over, the Login pick's choice (§4.9e, TD-2068)
         # **Start session** on a part of *Entries to review* with no place (§4.9f *The calls*): the part the form's
         # create names, and the draft folder that holds the copies of its files
@@ -5082,6 +5085,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
                     "why": why,
                     "prompt": prompt,
                     "press": press,
+                    "nobody": nobody == "1",
                     "login": login_prefill(host_opts, login or team_login or "", profile, tool, tool_last)
                     if on_login
                     else "",
@@ -5941,6 +5945,17 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
         place of `card` and `item` — the road of one kept card's item on the first surviving line's archived entry
         (`steps_start`), the prompt naming the lines in order (`repoconfig.WORK_STEPS`).
 
+        **Tell me more** (§4.9i, TD-4169): `tell` beside `card` and `item`, `id` the entry the item's question is
+        about, whether or not it is the card's `start`; the item must still ask a question about it (409). The session
+        is named `with-td-<n>` whether or not another holds the entry, so it claims nothing, has no controller, since
+        a session with one cannot lift the person's gate (cadence §2.4.7), and its first words ask for the
+        explanation and then the record of the answer.
+
+        **Both presses are recorded** (`witness_press`), once the road answers with a session started or with the
+        form filled in: `tell-me-more` for that button's question, else `start-session` for each question the press
+        bears on — every one on the card pressed, or on no card the entry's own. **Open session** (`focus`) and a
+        refusal record nothing.
+
         **One press per entry at a time** (TD-1984): once `ref` is settled the road holds `_START_LOCKS[qid(repo,
         ref)]` through the `create`, re-reading the records and meeting them again under it, so of two racing
         presses the second answers `{focus}` to the first's session."""
@@ -5958,6 +5973,9 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
         ]
         if "items" in body:
             card_id = item = ""
+        tell = bool(body.get("tell"))
+        if tell and not (card_id and item):
+            raise HTTPException(400, "send {repo, id, card, item} with tell")
         root = next((p for p in hosts.local_host().repos() if Path(p).expanduser().name == repo), None)
         if root is None:
             raise HTTPException(404, f"no registered repo is named {repo!r} — ao repo --all lists them")
@@ -5996,6 +6014,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
         reading = {"cards": cards, "completed": completed, "origins": origins, "pr_refs": pr_refs, "holds": holds}
         kept = None  # a kept card's press (§4.5 screen 12 *Three verbs: An item on a kept card*, TD-1618)
         steps: list[str] = []  # the grouped steps' surviving lines, in order (TD-3497)
+        asked: tuple[str, str, str] | None = None  # **Tell me more**'s question (`question_of`, TD-4169)
         if "items" in body:
             records = await call("list")
             listed = [e for e in (facts.get("ledger") or {}).get("entries") or () if isinstance(e, dict)]
@@ -6010,6 +6029,20 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
                 kept = {}  # found nowhere while `id` is no open entry: the kept path, and its refusal
         if steps:
             pass
+        elif tell:  # the item's question, read at the press: it starts on the entry asked about (§4.9i, TD-4169)
+            records = await call("list")
+            card = card if card is not None else kept
+            got = {}
+            if entry is not None and card:
+                with contextlib.suppress(Exception):  # unread is refused below: a press never starts unchecked
+                    got = (await card_mail(h, records, card_index(reading)))[1]
+            here_q = qid(repo, ref)
+            wants = card_wants((got.get("cards") or {}).get(card_id), "", False)
+            asked = next((q for i, q in card_questions(wants) if i == item and q[2] == here_q), None)
+            if asked is None:
+                raise HTTPException(409, f"{item} no longer asks a question about {ref} — nothing was started")
+            if kept is not None:  # a completed card's ids are archived: *waits on me* is its items
+                kept, waits = card, waits_on_me([], wants)
         elif kept is not None:
             records = await call("list")
             ref, type_, waits = await kept_start(h, records, reading, kept, card_id, item, repo, ref)
@@ -6098,7 +6131,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
             # `with-td-` names, tested before every `form()` return so each form names it, and no lane; with all nine
             # taken the form names the first, with its reason
             lane, name_why = ref, None
-            if held_by:
+            if held_by or tell:  # **Tell me more** holds nothing, whether or not another does (§4.9i, TD-4169)
                 names = [f"with-{name}", *(f"with-{name}-{k}" for k in range(2, 10))]
                 whys: list[str] = []
                 for n_ in names:
@@ -6153,6 +6186,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
                 "kept": kept is not None,
                 "steps": steps,
                 "held": held_by,  # the holder sentence, on the form road's prompt too (TD-1984)
+                "tell": item if tell else "",
             }
             # card-less: every `form()` below keeps it, since the form road's prompt travels in a URL (TD-1903)
             prompt = repoconfig.work_text(ref, repo, ledger, why_key, **work)
@@ -6163,28 +6197,57 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
             if t is not None:
                 mid = teams.manager_id(org, t, thost, host_name())
                 manager = mid if mid in {s["id"] for s in teamrun.live(records)} else ""
+            if tell:  # no controller: the session records the person's answer, which one would refuse it (§4.9i)
+                manager = ""
 
-            def form(why: str, role_: str = role) -> JSONResponse:
-                url = ledger_start_form(root, name, lane, team, role_, manager, prompt, why)
+            async def recorded() -> None:
+                """The press, witnessed once the road has a session to show or a form filled in (§4.9i *Tell me
+                more*, TD-4169): `tell-me-more` for the button's question, else `start-session` for each question
+                the press bears on."""
+                if asked is not None:
+                    pressed = [("tell-me-more", asked)]
+                else:
+                    on = [p[0] for p in pairs] if steps else [card_id] if card_id else []
+                    qs: list[tuple[str, str, str]] = []
+                    if on:
+                        got = mail
+                        if got is None:  # the kept and grouped roads keep no reading of their own
+                            with contextlib.suppress(Exception):
+                                got = (await card_mail(h, records, card_index(reading)))[1]
+                        if got is None or got.get("loading"):
+                            log.info("start session on %s: the cards' mail is unread, so no question is counted", ref)
+                        else:
+                            for c in dict.fromkeys(on):
+                                wants = card_wants((got.get("cards") or {}).get(c), "", False)
+                                qs += [q for _, q in card_questions(wants)]
+                    elif entry_asks(entry):
+                        qs = [("entry", f"{repo}:{ref}", qid(repo, ref))]
+                    pressed = [("start-session", q) for q in qs]
+                for word, (kind, at) in dict.fromkeys((w, (q[0], q[1])) for w, q in pressed):
+                    await press_witnessed(call, word, f"{kind} {at} -")
+
+            async def form(why: str, role_: str = role) -> JSONResponse:
+                url = ledger_start_form(root, name, lane, team, role_, manager, prompt, why, tell)
+                await recorded()
                 return JSONResponse({"ok": False, "form": url, "why": why})
 
             if t is None and team not in said:  # the form's *Interactive*, not `plain`: a role pick there is a team's
-                return form(f"no team services {repo}: pick one, or start the session with no team", "")
+                return await form(f"no team services {repo}: pick one, or start the session with no team", "")
             if thost != host_name():
-                return form(f"{team} runs on {thost}: this press does not cross the link")
+                return await form(f"{team} runs on {thost}: this press does not cross the link")
             if cfg is None:
-                return form(cfg_why)
+                return await form(cfg_why)
             if added_why:
-                return form(added_why)
+                return await form(added_why)
             if why := (name_why if name_why is not None else await entry_name_why(root, name)):
-                return form(why)
+                return await form(why)
             try:
                 preset = repoconfig.resolve_role(cfg, role, org.roles)
             except (KeyError, ValueError) as e:
-                return form(f"the role {role} does not resolve here: {str(e).strip(chr(34))}", "")
+                return await form(f"the role {role} does not resolve here: {str(e).strip(chr(34))}", "")
             profs, _default = profiles_mod.load()
             if preset.profile and preset.profile not in profs:
-                return form(f"the role {preset.name} names the profile {preset.profile}, which is not defined")
+                return await form(f"the role {preset.name} names the profile {preset.profile}, which is not defined")
             review = await asyncio.to_thread(role_review, preset)
             got = await asyncio.to_thread(team_reader, team, root, None, preset.name)
             if got.get("flow") or review is None:  # as **Open a session** takes it
@@ -6229,12 +6292,14 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
                     **_press_args(body),
                 )
             except HTTPException as e:
-                return form(str(e.detail).strip('"') or "the host agent refused the start")
+                return await form(str(e.detail).strip('"') or "the host agent refused the start")
             if running := _still_running(s):
-                url = ledger_start_form(root, name, lane, team, role, manager, prompt, "")
+                url = ledger_start_form(root, name, lane, team, role, manager, prompt, "", tell)
                 got = {**running, "name": name, "form_on_fail": url}
                 _STARTING[qid(repo, ref)] = (running["op"], got)
+                await recorded()  # it ends in a session or in the form: either is recorded
                 return {"ok": True, **got}
+            await recorded()
             return {"ok": True, "id": s["id"], "name": s.get("name") or name}
 
 
@@ -7000,11 +7065,12 @@ def attach_cards(
     """`attach` over sections already derived, the cards of `cards` naming each item's *with you* and Start session."""
     by_id = {str(c.get("id")): c for c in cards if isinstance(c, dict)}
     fleet = as_sessions(fleet)
+    opened = {q for c in by_id.values() if c.get("start") for q in sum(card_entries(c), [])}
     return attach(
         sections,
         drawn,
         later,
-        (lambda c, item, on_row: item_start(by_id[c], item, fleet, on_row) if c in by_id else {})
+        (lambda c, item, on_row, asked: item_start(by_id[c], item, fleet, on_row, asked, opened) if c in by_id else {})
         if by_id and starts
         else None,
         (lambda c, item: _with_you(by_id.get(c), item)) if by_id else None,
@@ -7197,6 +7263,25 @@ async def steps_start(
         raise nope
     first, type_, _ = found[0]
     return first.partition("#")[2], type_, [f[2] for f in found], list(dict.fromkeys(f[0] for f in found))
+
+
+def card_questions(wants: Mapping[str, Any]) -> list[tuple[str, tuple[str, str, str]]]:
+    """`(item id, question)` for each item of a card's `wants` that asks one (`queue.question_of`, TD-4169): its
+    Decide items, and the grey ones asked early."""
+    return [
+        (str(m.get("item") or ""), m["question"])
+        for w in ("decide", "answered")
+        for m in wants.get(w) or ()
+        if m.get("question")
+    ]
+
+
+def entry_asks(entry: Mapping[str, Any] | None) -> bool:
+    """Whether a ledger entry asks the person a question now (§4.9i, TD-4169): their decision gate, not put off, and
+    no step of theirs."""
+    if entry is None or ledger_mod.person_need(entry) != "decision":
+        return False
+    return bool(entry.get("moved")) or not ledger_mod.is_person_owner(entry.get("owner"))
 
 
 def _with_you(card: Any, item: str) -> str | None:
