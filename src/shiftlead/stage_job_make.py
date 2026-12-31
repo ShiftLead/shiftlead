@@ -48,7 +48,7 @@ class JobReach:
     nudge: Nudge | None = None  # a line to a holder at rest (§4.9c act 4, TD-3459); None: none
 
 
-def _offer(
+def offer(
     store: StageStore,
     record: dict[str, Any],
     act: JobAct,
@@ -204,7 +204,7 @@ def make(  # noqa: C901 — TD-3724
             return got
     # the lock is let go while the session is created (§4.9c act 5)
     record, was, held = offering
-    got = _offer(store, record, act, reach, was, freed, ours)
+    got = offer(store, record, act, reach, was, freed, ours)
     if got.made and held and got.end is None:
         return Made(True, got.why, end=str(held))
     return got

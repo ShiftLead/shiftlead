@@ -13,7 +13,6 @@ from shiftlead.stage_job import (
     JobAct,
     JobReading,
     PrObject,
-    _offer_again,
     board_objects,
     choose,
     cleared,
@@ -25,6 +24,7 @@ from shiftlead.stage_job import (
     moved,
     never_took_spent,
     new_job,
+    offer_again,
     offered,
     order,
     pr_objects,
@@ -494,7 +494,7 @@ def test_a_killed_job_holder_that_is_held_is_no_free_offer(stage: str | None, at
     killed_held = Holder(ended=True, killed=True, held=True)
     s = JobReading(holder=killed_held, at_job_stage=at, **GO)
     assert choose(held(stage=stage), s) is None
-    act = _offer_again(held(stage=stage), killed_held, s)
+    act = offer_again(held(stage=stage), killed_held, s)
     assert counted(act) != ("offer-again", f"{pre}killed", False)
     assert counted(act) == ("offer-again", f"{pre}never-took", True)
 
