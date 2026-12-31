@@ -2,22 +2,29 @@
  "id": "TD-4770",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4770",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4770",
  "pr": 7534,
- "entered_at": "2026-12-31T18:30:30Z",
+ "entered_at": "2026-12-31T18:33:19Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e83e9f24731b6aa71a659b9c2625d8736bafc123",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -113,6 +120,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:30:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e83e9f2473, against the builder's raw readings (read/out.jsonl). The headline figures, sizes, long tasks, the 53 re-reads (32/18/3/0), the 638 ms estimate and \"Not worth keeping if is not met\" all recompute. What does not hold is the step named as the cause, which the Done when asks for. 1. build-changing: \"What holds the first byte is the wait on the home\" (design \u00a74.5 Read after it; also TD-4813's Why and Fix 2, TD-4770's Log, docs/history/TD-4770.md, the PR body) is not what the Server-Timing says for the plain GETs, and a large part is left out. - Taking the wait on the home as whoami + settings + the slowest of the four reads, the five GETs are 144, 365, 1126, 171, 73 ms of totals 772, 1048, 1654, 286, 406. Median 171 of 772. - The time in NO named step (total less those, render, rows and rail) is 310, 479, 307, 58, 175 ms on the GETs, median 307. It is 176 ms median over all ten loads, 58 to 479. On three of five GETs (1, 2, 5) it alone exceeds the wait on the home; render (median 200) does too on 1 and 5. - The home is the main part only in the five headless loads (232, 641, 744, 3218, 1002 ms). - The text never mentions the unnamed time. Its listed medians add to about 490 of 883 ms with no word on the rest. \u00a74.5 Measured on every load says nothing a page waits on is in no named step, and calls such a rest a breach elsewhere. - The code shows candidates: inbox_page calls board_choices() on the UI's loop, untimed, and page_chips runs chip_build (git) after the four reads, untimed. Those are the two that The card page's own time found unnamed and TD-4786 fixed there. On the GETs the unnamed time is also close to lag (277, 614, 417, 54, 104), so some may be waiting on the loop. - TD-4813's Fix 2 says \"The rest is every RPC long together ... and lag\", so its designer would work on the home's loop and miss this. Wanted: give the wait on the home, render and the unnamed rest for the GETs and the headless loads apart; say the home holds the headless loads and not the GETs; and have TD-4813 name the unnamed time (a step for it, with board_choices and the chips as candidates) and render as parts to design for. Correct the same claim in the history, the Log (a new line) and the PR body. No new reading is needed. 2. minor: \"the one-minute load 28 to 32\" covers the ten loads and the start of the open page, not its ten minutes, whose per-minute loads were 18.7 to 42.1. Say so beside the re-reads. 3. minor: \"on the slowest loads every RPC is long together, whoami with them\" is true of the 3.7 s load alone. The next slowest (GET 3, 1.65 s) had whoami at 888 ms and the four reads at 213 to 238.",
+   "by": "ao-shiftlead-review-td-4770",
+   "to": "build",
+   "head": "e83e9f24731b6aa71a659b9c2625d8736bafc123",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4770",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:31:36Z",
+    "ended": "2026-12-31T18:33:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 610747,
+      "cache_write": 106303,
+      "input": 16,
+      "output": 5715,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0869
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T18:33:19Z"
   }
  ],
  "intent": null,
