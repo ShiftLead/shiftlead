@@ -2,17 +2,18 @@
  "id": "TD-4809",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4809",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4809",
  "pr": 7536,
- "entered_at": "2026-12-31T19:13:25Z",
+ "entered_at": "2026-12-31T19:17:31Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "bf2ebf0a20e6fe70dd90c2812365f02ccff3d678",
+   "head": "4a0911abfd2bdeaf31007c9c8d234c4cd9ed4877",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T19:13:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 4a0911abfd. TD-4809 design is ready: no blocking finding. Five minor ones for the builds (TD-4814). 1 minor: \u00a76 says every failed run leaves a failure at its own commit or a later one. Not so where a number or press start of X keeps a later failure at W, X's smoke fails and the smoke's rollback then fails too: the rollback's start (not green) clears W's (promote.py _smoke_failed, start) and X's takes its place with no hold, so W can be started again. 2 minor: the log line 'pressed by <who>: the newest passed commit' is written for any press of a passed commit, but ao promote --green <sha>, or a page older than a newer pass (\u00a76 accepts it), presses one that is not the newest; Worth keeping counts these lines. 3 minor: by_count's why lists a failure, an uncompared failure and the checks, not the case where the number is reached and who promotes the repo could not be asked (\u00a76: then nothing starts), so the row has no reason to give. 4 minor: a pending list cut at 1000 commits (pending_more) is not among the cases where the count is unknown; counting the cut list misses the oldest ready entries while the live page says too many changes to list. 5 minor: \u00a75 and TD-4814 say promote_at in .shiftlead.yml is refused as auto is, but _parse_block drops auto silently (the older \u00a75 line already says refused): TD-4814 should say which to build.",
+   "by": "ao-shiftlead-first-read-td-4809",
+   "to": "second-read",
+   "head": "4a0911abfd2bdeaf31007c9c8d234c4cd9ed4877",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4809",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T19:13:33Z",
+    "ended": "2026-12-31T19:17:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2433577,
+      "cache_write": 186129,
+      "input": 34,
+      "output": 26901,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.257
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 32,
+      "output": 16936,
+      "cache_read": 2232553,
+      "cache_write": 190391,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1542
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T19:17:31Z"
   }
  ],
  "intent": null,
