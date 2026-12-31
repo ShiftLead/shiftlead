@@ -2,22 +2,29 @@
  "id": "TD-4730",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4730",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4730",
  "pr": 7479,
- "entered_at": "2026-12-31T08:07:53Z",
+ "entered_at": "2026-12-31T08:11:13Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "8285c754541f31125b37e474577293ee1830d683",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T08:07:53Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4730 design, #7479, read at 8285c754. Its account of today's code holds (the load's re-read, `entries` unread by the page, the writes into the kept reading). Two things need changing. 1. build-changing: the cut breaks the top bar's build chip link. The chip's \"main +n\" goes to /inbox#promote-<repo> (ui/common.py:1242; \u00a74.5a, build chip). The promote row is an FYI row when auto will promote, a promote is in flight, on a retry or installed by hand (ui/inbox.py, \"fyi\"), FYI is sorted by time (the row's is when main moved), and the design sends FYI's newest ten only, out of 162. So the row can be missing and the link lands nowhere. The design's \"a ?row= or a #<id> that no drawn row matches reads the rest\" does not cover it: today's code matches #<id> against data-msg, while promote-<repo> is the row's element id (inbox_row.html:2290). On the Inbox page itself the press is also only a hash change, with no load, so a rule about loading never runs. Say what keeps that row reachable (always send it, or read the rest on that hash, at load and on hashchange) and add it to TD-4769's Done when. 2. build-changing: the third Worth keeping answer cannot be looked up. (a) \"the median DOM ready no lower than the 1.7 s of 2026-12-31\": no 1.7 s is recorded. The design's table and TD-4730's Why give 2.1 s for that day, and the design's browser reading is 0.46 s after a first byte of 0.51 s. Name a recorded figure and its load. (b) \"more than half of an open page's re-reads still bringing the markup of three sections or more\": TD-4770 reads only the ten seconds after the first paint and counts full reads and their bytes, and after TD-4769 the load makes none (the tick is 20 s). Nobody counts what re-reads bring, yet TD-4770's Done when asks the Log to say whether this is met. Add that reading to TD-4770's Fix, or drop the clause. 3. minor: \u00a74.5 screen 6 still says every count is a count of rows on the page now. While a list is cut the counts are of all rows and the script counts none itself, so the rows of an opened \"not shown\" board fold no longer join the rail's board items or Later's count (app.js inboxFilter adds them today; the server's rail_counts does not). Since Answered for you holds 92 rows, that is the usual state. Say so there, or add the open fold's rows to the served numbers.",
+   "by": "ao-shiftlead-first-read-td-4730",
+   "to": "design",
+   "head": "8285c754541f31125b37e474577293ee1830d683",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4730",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T08:08:16Z",
+    "ended": "2026-12-31T08:11:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1603595,
+      "cache_write": 169393,
+      "input": 28,
+      "output": 16765,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0056
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T08:11:13Z"
   }
  ],
  "intent": null,
