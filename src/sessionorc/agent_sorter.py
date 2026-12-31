@@ -130,7 +130,7 @@ class SorterMixin:
         return next((r for r in mine if r.host == self.host), None)  # type: ignore[attr-defined]
 
     async def _sorter_write(self, records: list[Session]) -> None:
-        """Write the record where none stands, whether or not any team is started (§4.9d *A sixth, the sorter*)."""
+        """Write the record where none stands, whether or not any team is started (§4.9d *A seventh, the sorter*)."""
         if self._sorter_record(records) is not None:
             return
         try:

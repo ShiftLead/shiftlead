@@ -1,5 +1,6 @@
 /* shiftlead client: /events patches cards by id; Focus drives xterm.js over /term/<id>.
    No framework, no build step (design §4.5). Browser mechanics per design §4.5 "Browser mechanics". */
+// oxlint-disable-next-line complexity -- TD-3737
 (function () {
   const AO = (window.AO = {});
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -75,6 +76,7 @@
       isTd: (ref) => ((parts(ref) || [])[2] || "").toUpperCase() === "TD",
       // `ref`, a `<repo>#<id>`, as a line of this page writes it (`entryid.show`): bare for the one repo the home reads
       // and on its own Repo page, else only where its prefix is not `TD`, its repo lists it and no other repo does
+      // oxlint-disable-next-line complexity -- TD-3738
       show(ref) {
         const r = parts(ref);
         if (!r || !r[1]) return String(ref);
@@ -87,6 +89,7 @@
       },
       // what an address `/queue#<id>` names among the entries `qids` of the page (§4.5 screen 12 *Addresses*): `id` as
       // the entry is spelled; or, for a bare id of a prefix other than `TD` that two repos list, `repos`, naming them
+      // oxlint-disable-next-line complexity -- TD-3738
       address(asked, qids) {
         const a = parts(asked);
         if (!a) return { id: asked };
@@ -350,6 +353,7 @@
     if (typeof document === "undefined" || !document.querySelectorAll) return;
     document.querySelectorAll(".inboxpage [data-have]").forEach((el) => { delete el.dataset.have; delete el.dataset.src; });
   };
+  // oxlint-disable-next-line complexity -- TD-3737
   async function act(id, action, body, press) {
     AO.letGoHave();
     // an orphaned question's answer — a Reply, a suggested answer, Go with it — is one too (TD-3242)
@@ -670,6 +674,7 @@
     if (!got) return;
     const known = Object.fromEntries((got.ops || []).map((o) => [o.id, o]));
     let reread = false;
+    // oxlint-disable-next-line complexity -- TD-3738
     ids.forEach((i) => {
       const o = known[i], rec = kept[i] || {};
       if (o && o.state === "running") {
@@ -1066,6 +1071,7 @@
       if (hold && hold.open && hint.textContent === AO.SEND_UNCONFIRMED) hint.textContent = hold.was;
       hold = null; sendBtn.disabled = false; sendBtn.textContent = label(); redraw();
     };
+    // oxlint-disable-next-line complexity -- TD-3738
     async function press() {
       if (hold && !hold.open) return;
       let text = compose.value, key;
@@ -1112,6 +1118,7 @@
   // The file type a clipboard's paste takes, of the types it carries: `image/png` first, else the first
   // that is not text; none when it carries only text. Shared by `AO.clipPaste` and `AO.pasteData`.
   AO.clipFileType = (types) => (types.includes("image/png") ? "image/png" : types.find((t) => !t.startsWith("text/")));
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.clipPaste = async function (clip, { text, file, toast, now }) {
     const blocked = () => toast("clipboard blocked (needs https or localhost)");
     const plain = async (says) => {
@@ -1181,6 +1188,7 @@
   // left; `cancelled()` is asked before each
   // later piece, and true sends `{upload, cancel}` and answers null. A refusal or a broken answer
   // cancels what is half up and throws, so no `.part` waits for the hour's sweep. Answers the path.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.uploadPieces = async function (f, { name, piece, post, progress, cancelled }) {
     const total = f.size;
     let upload = "", offset = 0;
@@ -1252,6 +1260,7 @@
   // twin, with the dot, where the link has one; a visible page is the look, so it never draws the dot
   let focusIcons;
   let focusGone = false;  // the record is gone: its window keeps what its gone path drew (`AO.focusIconLook`)
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.focusIcon = (v) => {
     const link = document.querySelector("link[rel=icon]");
     if (!link) return;
@@ -1300,6 +1309,7 @@
   // click. It reads *opening a shell in <dir>…* until the create answers, then goes to the shell's Focus —
   // the shell already open there when the answer says `reused` (TD-810); a refused create leaves it open,
   // reading the refusal and *close this tab*, and throws, so the press's own error path says it too.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.shellHere = async function (id, dir, asWindow) {
     const what = asWindow ? "window" : "tab";
     const w = asWindow ? window.open("", "", AO.popFeatures(null)) : window.open("", "_blank");
@@ -1322,6 +1332,7 @@
   // phone, which draws no Pop out; the road is **Open shell here**'s. The window is opened here, in the press, before the
   // create is sent, and reads what is being started until the id comes back; a refused create says so in it, and `refused`
   // says it on the page. A blocked window creates nothing. `made(got)` runs once the start has landed.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.startWindow = async function (control, url, body, line, refused, made) {
     const phone = window.matchMedia && window.matchMedia(AO.NARROW_Q).matches;
     const w = phone ? window.open("", "_blank") : window.open("", "", AO.popFeatures(null));
@@ -1548,6 +1559,7 @@
   // a filled menu acts on what its mark says now; a call on a filled, current menu does nothing. A mark turned off
   // (`aria-disabled`, `AO.qDotsOff`) fills its items turned off. A menu drawn whole has no `data-menu`.
   const MENU_ITEMS = { design: '[data-road="design"]', done: '[data-road="done"]', open: 'a[role="menuitem"]' };
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.fillMenu = function (d) {
     AO.qTktNames(d);  // a ticket's names for its items' controls, above the card's own (TD-4342)
     const mark = d && d.querySelector && $("summary", d), m = d && $(".menu", d);
@@ -1659,6 +1671,7 @@
   // a menu item the arrow keys can stand on: not disabled, and not a move a touch screen draws on the card instead
   AO.qTakesFocus = (x) => !x.disabled && !(x.matches && x.matches('.qmove:not([data-move="top"])')
     && typeof matchMedia === "function" && matchMedia("(hover: none)").matches);
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.qDots = function (ev) {
     const d = ev.target && ev.target.closest && ev.target.closest("details.qdots");
     if (!d || $("summary", d).getAttribute("aria-disabled") === "true") return false;  // a ⋯ turned off while its press is out (TD-1321)
@@ -1849,6 +1862,7 @@
   // its kind, and on a Queue card the item's *on <ref>* — so the box says which item it writes to.
   // On 2026-11-07 a press meant for a board line landed on another card's ask after a re-read moved the cards,
   // and the box, titled only *Reply to <sender>*, did not show it.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.answerItem = function (b) {
     const row = b && b.closest ? b.closest(".mailrow") : null;
     if (!row) return "";
@@ -1889,6 +1903,7 @@
   // move to, read from the route when it opens — a radio per choice, each with its account, Resume's confirm sentences on
   // a member (`hold`), and the press's refusal where the record has moved on. Resolves the picked key, or null for
   // Cancel, Esc or nothing to pick. Built here, once per press: it is opened from the card, the Inbox and the Queue.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.switchProfile = async function (id, name, hold) {
     let got = { choices: [], why: "", blocked: "" };
     const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/switch_profile`);
@@ -1981,6 +1996,7 @@
     const r = document.querySelector("#qrefresh");
     if (r) r.disabled = !!document.querySelector(AO.qBoxed || ".qsay");
   };
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.compose = function (o) {
     const inCard = o.row ? document.querySelector(`.qcard.tkt .mailrow[data-msg="${CSS.escape(o.row)}"]`) : null;
     if (inCard) return AO.composeInline(o, inCard);
@@ -2058,6 +2074,7 @@
     if (due) due.value = "";
     // **Make it an entry** (§4.4b): the form's words follow the picked repo, a moved one's an entry
     const movedPick = () => !!(sel && sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].dataset.moved);
+    // oxlint-disable-next-line complexity -- TD-3738
     const words = () => {
       const moved = sel && sel.value ? movedPick() : !!b.textContent.includes("entry");
       const title = $("#boardaddtitle"), pick = $("#bapick"), foot = $("#bafoot");
@@ -2078,6 +2095,7 @@
       };
       const cancel = $("#bacancel");
       if (cancel) cancel.onclick = () => dlg.close("cancel");
+      // oxlint-disable-next-line complexity -- TD-3738
       dlg.querySelector("form").onsubmit = async (ev) => {
         ev.preventDefault();
         if (!go || go.disabled) return;
@@ -2140,6 +2158,7 @@
   // chip keeps its words. The press is held in `AO.inflight` under `press:<wire name>:<target>`, the target the
   // session's id, else (every Queue header shares `data-id="person"`) its repo, ref, card and item, with the one prompt
   // or chip it answers where a session draws several
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.pressMarkKey = (b) => {
     const d = b.dataset, pressed = d.act || "";
     const target = d.id && d.id !== "person" ? d.id : [d.repo, d.ref, d.card, d.item].filter(Boolean).join(":");
@@ -2149,6 +2168,7 @@
   };
   AO.pressMarked = (b) => !!b && b.getAttribute?.("aria-disabled") === "true";
   // `keep`: a twin that is a different control under the same key keeps its label too (a time move's Start now)
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.markPress = (b, key, keep) => {
     if (!b || b.dataset.pressMark) return;
     AO.qPressDrawn(b);
@@ -2218,6 +2238,7 @@
   };
   // the containers a press's effect is drawn in: a session card, a team summary, the Focus page (its Reports' Drop
   // in `#reportsmenu`, which the `repos` event redraws apart from `render()`)
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.pressContainer = (el) => {
     for (let n = el; n && n !== document; n = n.parentElement) {
       const id = n.id || "";
@@ -2257,6 +2278,7 @@
   // Start now (`data-at="now"`) — off and `aria-busy`, its own label kept, so a time move never reads *starting…*
   const otherShape = (el, f) => f.act === "start" && !!el.dataset.ask !== !!f.ask;
   // the press begins: its control and twins marked, the containers they sit in snapshotted before the mark's writes
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.pressBegin = (b, key) => {
     const mk = AO.pressMarkKey(b);
     // a press again on a key still out (its controls redrawn unmarked) takes it over: the old one's timer goes
@@ -2310,6 +2332,7 @@
   // matched again by its slot, before the re-mark refreshes the kept label
   const effectIn = (f, snap, root, mk) => {
     const now = Object.fromEntries(slotted(AO.pressTwins(mk, root, f.pair)));
+    // oxlint-disable-next-line complexity -- TD-3738
     return Object.entries(snap).some(([slot, was]) => {
       const el = now[slot];
       if (f.act === "grants") return !!el && el.classList.contains("off") !== was.off;
@@ -2327,6 +2350,7 @@
     if (!root) return;
     if (Object.keys(AO.starts).length) AO.drawStarts();  // a redrawn card or list takes its start's line again
     const sel = root === document ? "focus" : root.id ? `#${root.id}` : "";  // a root of no id only re-marks
+    // oxlint-disable-next-line complexity -- TD-3738
     Object.entries(AO.inflight).forEach(([mk, f]) => {
       if (!f || f.kind !== "press") return;
       if (f.delta && sel && f.conts[sel] && !f.effect) {
@@ -2561,6 +2585,7 @@
   const qTktLook = (card) => card.className.split(/\s+/).filter((c) => /^(edge-|st-|b-)/.test(c) || c === "wants");
   // a ticket card after the person's press (§4.5 screen 12 *After an answer*): while something on it still asks, its
   // block as it was; with nothing left, the next row of the block's table, which the server sent (`data-after`)
+  // oxlint-disable-next-line complexity -- TD-3738
   const qTktDraw = (card, rec) => {
     const was = rec.was, left = Q_BLOCKS.reduce((k, b) => k + Math.max(0, was[b] - (rec.keys[b] || []).length), 0);
     const block = qTktBlock(card);
@@ -2616,6 +2641,7 @@
     look(r).forEach((c) => el.classList.add(c));
   };
   // the card drawn from its record less the keys the keep holds
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.qcardDraw = function (card, rec) {
     if (card.classList.contains("qstep")) {  // a grouped steps' line: it has no head to redraw; its need goes (TD-3497)
       AO.qPressDrawn(card);
@@ -2954,6 +2980,7 @@
   };
   // a press the page holds: an answer, typed words, Done, Not clear, Go with it, Lift the hold or Go now, on the
   // Queue or a card's page
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.holdKind = function (b) {
     const a = b.dataset.act;
     if (a === "not-clear" || a === "answer" || a === "reply" || a === "gowithit" || a === "ledger" || a === "ledger_reply"
@@ -2974,6 +3001,7 @@
   };
 
   // the press, read off its control as it is pressed: what is sent, by which route, and what the lines say
+  // oxlint-disable-next-line complexity -- TD-3737
   AO.answerPress = async function (b) {
     const d = { ...b.dataset }, a = d.act, line = lineText(b);
     const label = String((b.querySelector(".alabel") || b).textContent || "").replace(/^✓\s*/, "").trim();
@@ -3064,6 +3092,7 @@
   };
   // the box a control opens to be typed in, null for one that sends on the press: an item can offer several of one
   // `act` (a form beside **Answer…**, two forms, a road beside **Lift the hold**)
+  // oxlint-disable-next-line complexity -- TD-3738
   const boxOf = (d) => {
     const a = d.act;
     const opens = (a === "reply" && !d.says) || a === "board_reply" || a === "board_notright" || a === "ledger_reply"
@@ -3091,6 +3120,7 @@
       return true;
     }
     const menu = b.closest("details.more"); if (menu) menu.open = false;
+    // oxlint-disable-next-line complexity -- TD-3738
     AO.answerPress(b).then((got) => {
       if (!got) return;
       const at = row && row.isConnected ? row : itemOf(key);
@@ -3148,6 +3178,7 @@
     return b;
   };
   // the item's line, built from the record: what a redraw puts back
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.answerLine = function (rec) {
     const bad = rec.state === "failed";
     const line = node("div", `qpress qhold ${bad ? "qp-stalled" : "qp-idle"}`);
@@ -3177,6 +3208,7 @@
     return line;
   };
   // the item as the record says it is, drawn once: a redraw that took the line draws it again
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.drawAnswer = function (rec) {
     const el = itemOf(rec.key);
     if (!el) return;
@@ -3253,6 +3285,7 @@
   // sent: the page's record written first, so a page that goes now leaves it behind; `leaving` sends by a request
   // the browser finishes without the page. `by` is what sent it (`press`, `timer`, `hidden`, `retry`, `return`),
   // told to the home with every earlier send's, so its log says which arrived and when each began
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.sendAnswer = async function (rec, leaving, by = "press") {
     const el = itemOf(rec.key);
     const had = el && el.contains(document.activeElement);
@@ -3276,6 +3309,7 @@
     if (wasHeld) holdSaid("ao:holdend");
     if (rec.act === "intake" && AO.reviewSent) AO.reviewSent(rec.body.part);
     try {
+      // oxlint-disable-next-line complexity -- TD-3738
       await AO.timePress(rec.control, async (clock) => {
         // no response, or one cut off: the home said nothing, so the answer is not known to have been refused
         const unheard = (e) => { e.unheard = true; throw e; };
@@ -3310,6 +3344,7 @@
     clearTimeout(rec.asks);
     rec.asks = setTimeout(() => AO.answerAsk(rec), 1000);
   };
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.answerLanded = function (rec, res) {
     answerStore.drop(rec.id);
     if (rec.act === "intake") {  // a part of *Entries to review*: its section draws what became of it
@@ -3365,6 +3400,7 @@
 
   // whatever redraws the items: the lines put back, a held answer whose item another road answered dropped
   AO.answersRedraw = function () {
+    // oxlint-disable-next-line complexity -- TD-3738
     Object.values(AO.answers).forEach((rec) => {
       if (rec.key.startsWith("q:")) { AO.drawAnswer(rec); return; }
       const el = itemOf(rec.key);
@@ -3424,6 +3460,7 @@
     });
   };
   // a kept record, read again as it is taken up: **Undo**, a landing or a newer press may have ended it
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.answerTake = function (id) {
     const r = answerStore.read()[id], el = r && itemOf(r.key);
     if (!el || AO.answers[r.key] || (r.held && r.held + AO.LOST_AFTER > Date.now())) return;
@@ -3437,6 +3474,7 @@
   // what became of a send not heard to land. One the home does not know never reached it, so the same id is sent
   // again (§4.4 *A press sent twice is carried out once*); after `AO.LOST_AFTER` of that it is *Not sent*. A hidden
   // page waits for its return, where the phone would cut the request off again
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.answerAsk = async function (rec) {
     clearTimeout(rec.asks);
     const waiting = () => AO.answers[rec.key] === rec && !rec.sending && (rec.state === "asking" || rec.state === "writing");
@@ -3517,6 +3555,7 @@
     else start();
   }
 
+  // oxlint-disable-next-line complexity -- TD-3736
   document.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-act], [data-copy]");
     if (!b) return;
@@ -3591,6 +3630,7 @@
     };
     // the row as the page draws it now: a re-read while the request was out has replaced the captured node
     const fresh = () => (row && row.isConnected ? row : msgOf ? document.querySelector(`.mailrow[data-msg="${CSS.escape(msgOf)}"]`) : null);
+    // oxlint-disable-next-line complexity -- TD-3738
     const pressed = (text) => {
       AO.pressSent(clock, key);
       // a press with no row (§4.5 screen 6 rule 2, TD-1997): the control itself, in the press's frame; a Queue card's
@@ -4314,6 +4354,7 @@
   // heading's count and *not closed* with it
   const qStepsWatched = new WeakSet();
   const qText = (el, words) => { if (el && el.textContent !== words) el.textContent = words; };
+  // oxlint-disable-next-line complexity -- TD-3738
   function qStepsBox(box) {
     const st = AO.qSteps[box.dataset.steps], said = $("[data-steps-said]", box), all = $("[data-steps-all]", box);
     const n = qStepRows(box).length, noun = $("[data-steps-noun]", box), rest = $(".qsteps-rest", box);
@@ -4357,6 +4398,7 @@
   };
   const qStepRow = (msg) => document.querySelector(`.qstep .mailrow[data-msg="${CSS.escape(msg)}"]`);
   // `held`: refused lines the picks hide from a **Try again**, which stay refused; `why` is theirs
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.qStepsRun = async function (repo, lines, closedLine, held = [], why = "") {
     const st = AO.qSteps[repo] = { running: true, done: 0, run: lines.length, total: lines.length + held.length,
       left: [...held], why };
@@ -4543,6 +4585,7 @@
   // A `steer` carries the default it will take and lapses at its bound; an `ask` to the person
   // carries no bound at all and never expires; `system` is a sender and is never replied to
   // (design §4.10, 2026-09-19, TD-069 step 0).
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.mailEntry = function (e, owner) {
     const ask = e.kind === "ask" || e.kind === "steer";
     let st = "";
@@ -4607,6 +4650,7 @@
   // as `since`, and one the server still holds answers `{unchanged: true}` with nothing to redraw.
   let countsRev = null;
   // `more`: what the Inbox page's own re-read adds, its `have=` and `all=` (TD-4769)
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.refreshInboxCount = async function (full, more = []) {
     let got;
     try {
@@ -4630,6 +4674,7 @@
     el.textContent = n > 0 ? String(n) : ""; el.classList.toggle("hidden", !(n > 0));
   };
   // The top bar's numbers, from a read or from the stream's `counts` (TD-616): one drawing for both.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.drawCounts = function (got) {
     // a count with the host agent down holds no revision: the next read must not be `unchanged`
     countsRev = typeof got.rev === "number" && !got.agent_down ? got.rev : null;
@@ -4671,6 +4716,7 @@
   }
   // On a phone the time is left out where `data-rest` says anything (*main +14*, *held*), and the `title` keeps it (TD-3167).
   let buildTitle = null;
+  // oxlint-disable-next-line complexity -- TD-3737
   function drawBuildChip(c) {
     const el = $("#buildchip");
     if (!el) return;
@@ -5029,6 +5075,7 @@
   // the same rule: the account's spend over the window's amount, worst the one nearest its amount,
   // amber from eight tenths, red at it; *spend unknown* when the adapter could not read; never stale.
   // A window's turns and pace on the hover (TD-151) — `_pace_says` in app.py is the same rule.
+  // oxlint-disable-next-line complexity -- TD-3738
   function paceSays(w, now) {
     let out = "";
     if (Number.isInteger(w.turns)) out += ` · ${w.turns.toLocaleString("en-US")} turn${w.turns === 1 ? "" : "s"}`;
@@ -5043,6 +5090,7 @@
     }
     return out;
   }
+  // oxlint-disable-next-line complexity -- TD-3738
   function meteredChip(profile, u, windows, now) {
     now = typeof now === "number" ? now : Date.now();
     const isNum = (v) => typeof v === "number" && Number.isFinite(v);
@@ -5093,6 +5141,7 @@
     return now - t >= 86400e3 ? `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]} ${hm}` : hm;
   }
   AO.tokShort = tokShort;  // read by tests/test_models.py's edge cases, held to `tokens_short`
+  // oxlint-disable-next-line complexity -- TD-3737
   AO.usageChip = function (profile, u, now) {
     if (!u || typeof u !== "object") return null;
     const spent = (Array.isArray(u.windows) ? u.windows : []).filter((w) => w && typeof w === "object" && w.spent && typeof w.spent === "object" && !Array.isArray(w.spent));
@@ -5193,6 +5242,7 @@
   // one number where the near accounts alone do not fit. A phone: the one number, and where the strip has
   // no room its line goes, then a `+n` that counts no near account, then the build chip's words are cut. No rotation: a
   // display that rotates hides the number at the moment it is looked at (TD-073, decided by Paul 2026-09-19).
+  // oxlint-disable-next-line complexity -- TD-3738
   function fitUsage() {
     const chip = $("#usagechip"); if (!chip) return;
     const more = $("#usagemore"), strip = $("#readings"), spans = [...chip.querySelectorAll("[data-account]")];
@@ -5354,6 +5404,7 @@
     return (had ? rest : [...rest, word]).join(" ");
   };
   // `c` is what a card says of itself: its `data-*` (`kind`, `team`, `pill`, `mine`, `unseen`) and its text.
+  // oxlint-disable-next-line complexity -- TD-3738
   AO.orgPasses = function (c, w) {
     if (c.kind === "command" && !w.command) return false;
     if (w.team !== null && (c.team || "").toLowerCase() !== w.team) return false;
@@ -5405,6 +5456,7 @@
     const keep = [], redrawn = [];
     let at = 0;  // where the next element goes among `#groups`' children: headings and lines count too
     const lines = $$("#groups .phead, #groups .rline"), kept = [];
+    // oxlint-disable-next-line complexity -- TD-3737
     wanted.forEach((g) => {
       // a project heading or a repo's line (§4.9 *The Sessions page*, TD-725): swapped whole, in the server's order
       if (g.kind === "heading" || g.kind === "repo") {
@@ -5497,6 +5549,7 @@
   // A delta on the Org's stream, applied to the page's `#groups` (§4.5a *team groups*): a card swapped
   // or placed, the groups and the rollup re-sent. `repo` is the Repo page's (TD-740): only its items
   // are kept, and a new card of another repo is never put in.
+  // oxlint-disable-next-line complexity -- TD-3738
   function groupsEvent(ev, repo) {
     const cut = (gs) => (repo ? AO.repoItems(gs, repo) : gs);
     const sync = (gs) => { const got = cut(gs); if (got !== undefined) syncGroups(got, !!repo); };
@@ -5543,6 +5596,7 @@
   // The presses on a team's card — Start, Wind down, Stop now, Forget all, Apply, the fold, a facet's
   // selector — the same on the Org and on the Repo page (TD-740), which draws the cards by the same partials
   function wireGroups(box) {
+    // oxlint-disable-next-line complexity -- TD-3738
     box.addEventListener("click", (e) => {
       const b = e.target.closest("[data-team-act]");
       // a concluded team's Start closes its sessions first, and its confirm names them (TD-099); a
@@ -5618,6 +5672,7 @@
   // the press: the filter box cleared when it hides the target, a folded team opened and the opening stored,
   // the heading scrolled into view below the held bar and marked for 1.2 s, the hash written. False when the
   // page draws nothing of that key, and nothing moves.
+  // oxlint-disable-next-line complexity -- TD-3738
   function rollupLand(key) {
     const find = () => $$("#groups [data-key]").find((el) => el.dataset.key === key);
     let el = find(); if (!el) return false;
@@ -5696,6 +5751,7 @@
   };
   // a press inside the rollup: a menu's button, an item (the menu closed first, then the act with its
   // control's own confirm, or the link), a row anywhere but its buttons, an Agents pill, *n from teams*
+  // oxlint-disable-next-line complexity -- TD-3738
   function rollupPress(e) {
     const btn = e.target.closest("[data-menu]");
     if (btn) { e.preventDefault(); return rollupOpen(btn); }
@@ -5730,6 +5786,7 @@
     if (row && !e.target.closest(".ru-menu, button, .ru-tot a")) { e.preventDefault(); rollupLand(row.dataset.row); }
   }
   function syncTeams() {
+    // oxlint-disable-next-line complexity -- TD-3738
     sections().forEach((sec) => {
       const team = sec.dataset.team, b = $(".ghead .fold", sec), head = $(".ghead", sec);
       const folded = isFolded(sec);
@@ -5903,6 +5960,7 @@
   // the press. Every lane empty opens the Start anyway / Cancel dialog in place of starting — one
   // confirm, a concluded team's closes as its second line; otherwise a concluded team's own confirm
   // carries the lane line, and the start's toast says it. A ledger that cannot be read opens nothing.
+  // oxlint-disable-next-line complexity -- TD-3738
   async function startPress(b) {
     const name = b.dataset.team;
     if (pendingTeams.has(name) || b.dataset.reading) return;  // one press at a time, the read included
@@ -5977,6 +6035,7 @@
     const url = `/api/teams/${encodeURIComponent(name)}/${stop ? "stop" : "start"}`;
     btn.disabled = true;
     // Start, Wind down and Stop now each timed as `team_<its data-team-act>` (§4.5 *Responsiveness*, TD-3191)
+    // oxlint-disable-next-line complexity -- TD-3738
     await AO.timePress(`team_${what}`, async (clock) => {
     try {
       // a Start is sent as an operation (§4.4 *A press is an operation*, TD-4309): it may wait on the code host. A
@@ -6130,6 +6189,7 @@
 
   // the message ids a find names
   AO.findMessages = (find) => AO.findWords(find).filter((w) => AO.entryIds().isMessage(w));
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.inbox = function () {
     const f = $("#ifilter"), page = $(".inboxpage");
     // §4.5 *The Inbox's own time* (TD-4769): what the page was sent with — the long lists sent whole, and the rail's
@@ -6203,6 +6263,7 @@
     // §4.5 screen 6 *The message page* (TD-136): a mail row's text, and its *whole entry ›* link,
     // open the entry's page — carrying the list's picks for Back, and the list's order as filtered
     // for `j` / `k` there (this tab's own memory, `sessionStorage`)
+    // oxlint-disable-next-line complexity -- TD-3739
     document.addEventListener("click", (e) => {
       const link = e.target.closest(".inboxpage .mailrow a.pagelink");
       const body = !link && e.target.closest(".inboxpage .mailrow[data-page] .body, .inboxpage .mailrow[data-page] > .subj");
@@ -6441,6 +6502,7 @@
   AO.HOLD_STEADY = 100;
   AO.HOLD_LIMIT = 1000;
   AO.holdStart = (now, focused, height, scale) => ({ since: now, base: focused ? null : now, steadyAt: now, lastH: height, scale });
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.holdStep = (h, c) => {
     if (c.ev === "resize") {
       if (c.scale !== h.scale) { h.scale = c.scale; return { do: "wait" }; }  // a zoom
@@ -6622,6 +6684,7 @@
   // sum to `≈$`; *unweighed* tokens beside, as the page draws them (`figure` in spend.py); every kind of
   // token summed, the kinds on the hover. A reading the page never got is *no reading*.
   AO.DROP_KINDS = [["input", "input"], ["output", "output"], ["cache_read", "cache read"], ["cache_write", "cache write"]];
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.dropSum = function (reading, keep) {
     if (!reading || !Array.isArray(reading.seats)) return null;
     const out = { money: {}, unweighed: 0, tokens: {} };
@@ -6650,6 +6713,7 @@
     const kinds = AO.DROP_KINDS.map(([k, word]) => `${word} ${sum.tokens[k].toLocaleString("en-US")}`).join(" · ");
     return { money: usageText, tok: `${tokShort(total)} tok`, kinds };
   };
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.dropCard = function (held, id, team, now) {
     held = held && typeof held === "object" ? held : {};
     now = typeof now === "number" ? now : Date.now();
@@ -6735,6 +6799,7 @@
   // of token summed with the kinds on hover). `reading` is that reply, or null where the page never got it; `v` the
   // record as drawn; `at` when it was read. Null where the card is not drawn: a live record, or one with no agent.
   AO.END_TOP = 5;
+  // oxlint-disable-next-line complexity -- TD-3737
   AO.endCard = function (reading, v, at, now) {
     if (!v || !AO.ended(v) || v.agent === false) return null;
     now = typeof now === "number" ? now : Date.now();
@@ -6839,6 +6904,7 @@
     // a press still in flight: its row stays out, or stays pending, whatever the swap drew (TD-340)
     // a rule 4 press (TD-1321): drawn again on the fresh row while it is out and for a minute after its answer,
     // until a row draws the result from the board; an expired entry is let go
+    // oxlint-disable-next-line complexity -- TD-3739
     if (root) root.querySelectorAll(".mailrow[data-msg]").forEach((r) => {
       const m = r.dataset.msg, f = AO.inflight[m];
       if (f && f.until && Date.now() > f.until) { delete AO.inflight[m]; return; }
@@ -6958,6 +7024,7 @@
   }
 
   let inboxDownWait = null, inboxDownLong = false;  // the grace's retry pending; it has fired (TD-372)
+  // oxlint-disable-next-line complexity -- TD-3737
   async function refreshInbox() {
     const sent = new Set(allSecs);
     const got = await AO.refreshInboxCount(true, [`have=${encodeURIComponent(inboxHave())}`, sent.size ? `all=${[...sent].join(",")}` : ""]);
@@ -6988,6 +7055,7 @@
     const bn = $("#boardnote");
     if (bn) { bn.textContent = got.board_note || ""; bn.classList.toggle("hidden", !got.board_note); bn.toggleAttribute("data-rows-loading", !!got.rows_loading); }
     if (got.rail) serverRail = got.rail;
+    // oxlint-disable-next-line complexity -- TD-3739
     IN_SECS.forEach((k) => {
       // a read sent before a list was asked whole would cut it again
       if (allSecs.has(k) && !sent.has(k)) return;
@@ -7163,6 +7231,7 @@
   // `director` (the rail's `data-director`, the server's reading) or the URL picks it
   AO.DIRECTOR_PICK = "@director";
   AO.railTeamLabel = (t) => (t === "none" ? "no team" : t === AO.DIRECTOR_PICK ? "Director" : t);
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.railCounts = function (rows, picks, director) {
     const words = AO.findWords(picks.find);
     const teams = [...new Set(rows.flatMap((r) => r.teams).filter((t) => t !== "none" && t !== AO.DIRECTOR_PICK))].sort();
@@ -7260,6 +7329,7 @@
   };
   // a board row carries its repo and its repo's teams (TD-741); every other row its one team; a row carrying the
   // director's open mail is the Director line's too (`@director`, §4.9b *The Director filter*, TD-1935)
+  // oxlint-disable-next-line complexity -- TD-3739
   const railRow = (el) => {
     const board = el.dataset.teams !== undefined;
     let teams = board ? el.dataset.teams.split(" ").filter(Boolean) : [el.dataset.team || "none"];
@@ -7280,6 +7350,7 @@
     return out;
   };
 
+  // oxlint-disable-next-line complexity -- TD-3739
   function inboxFilter() {
     const box = $("#ifilter"); if (!box) return;
     // while a list is cut no pick has taken: the rows stand, and the rail's numbers are the server's (TD-4769)
@@ -7485,6 +7556,7 @@
   };
   // a member line's row: role · name · lane, then − size + (*2 (file says 1)*), *· from the next Start* on a
   // stopped team whose size is above its count, the sessions holding it, and Remove (disabled on a repo's team)
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.membersRow = function (e, v) {
     const who = (h) => h ? `${esc(h.name)} · ${esc(h.state)}` : "";
     const held = (e.sessions || []).map(who).join(", ");
@@ -7504,6 +7576,7 @@
     const err = $("#memberserr");
     const say = (m) => { err.textContent = m || ""; err.classList.toggle("hidden", !m); };
     let v;
+    // oxlint-disable-next-line complexity -- TD-3739
     async function load() {
       const r = await fetch(`/api/teams/${encodeURIComponent(team)}/members`);
       v = await r.json();
@@ -7539,6 +7612,7 @@
     $("#memberslist").onkeydown = (ev) => {
       if (ev.key === "Enter" && ev.target.closest && ev.target.closest("[data-mupto]")) { ev.preventDefault(); ev.target.blur(); }
     };
+    // oxlint-disable-next-line complexity -- TD-3739
     $("#memberslist").onchange = async (ev) => {
       const f = ev.target.closest && ev.target.closest("[data-mupto]"); if (!f || f.disabled) return;
       const line = f.dataset.mupto, n = Number(f.value);
@@ -7554,6 +7628,7 @@
       });
       return load();
     };
+    // oxlint-disable-next-line complexity -- TD-3739
     $("#memberslist").onclick = async (ev) => {
       const z = ev.target.closest("[data-msize]");
       if (z) {
@@ -7653,6 +7728,7 @@
     // `heard`, an Add that did land is taken as landed now; without it, that is left for the next press or opening.
     // Answers `{state}`: "" where the box may be sent, else why not: "added" (with `got` and `emptied`), "running",
     // "unknown" (with `why`) or "dropped" (its files left the box).
+    // oxlint-disable-next-line complexity -- TD-3739
     async function ask(heard) {
       const was = keptOp(), d = kept(ENTRY_DRAFT);
       if (!was && !d) return { state: "" };
@@ -7725,6 +7801,7 @@
       if (repo) readPlan();
     }
     // no read of the plan blanks a line (TD-1190): each is written from the answer, and only where its text changed
+    // oxlint-disable-next-line complexity -- TD-3739
     async function readPlan() {
       const mine = ++asked, repo = to.value;
       if (!repo || repo === "personal") return;
@@ -7780,6 +7857,7 @@
       if (attach) attach.forget();
       return true;
     };
+    // oxlint-disable-next-line complexity -- TD-3739
     add.addEventListener("click", () => AO.timePress("intake_add", async (clock) => {
       if (busy) return;
       busy = true; state(); say("");
@@ -7806,6 +7884,7 @@
       if (emptied) dlg.close();
       AO.toast(AO.entryAdded(got), true);
     }));
+    // oxlint-disable-next-line complexity -- TD-3739
     go.addEventListener("click", () => AO.timePress("entry_session", async (clock) => {
       if (goBusy) return;
       goBusy = true; go.disabled = true; say("");
@@ -7988,6 +8067,7 @@
   // whole-order card just after it, so a press never leaves the span between the repo's own cards. The
   // card lands as the flush puts it: just after `prev`, else just before `next`, past other repos' cards.
   // `{prev, next, order}` or null for a move that leaves the card where it is. Pure, for a test.
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.rankMoveScoped = function (order, own, id, how) {
     const i = own.indexOf(id); if (i < 0 || order.indexOf(id) < 0) return null;
     const rest = own.filter((x) => x !== id), whole = order.filter((x) => x !== id);
@@ -8081,6 +8161,7 @@
   // `latest` is the latest reading's key order (null: none read): where the passed card has left it, the nearest of
   // the scope's drawn cards still there stands for it, the one above it for a `prev` and below it for a `next`; with
   // none, `refused`. `{prev | next, scope, order, latest}`, `order` the drawn copy's key order with the card moved.
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.qMove = function (rank, latest, cards, id, way, repo) {
     let anchor = way.before || way.after;
     const mine = (cards.get(id) || {}).repos || [];
@@ -8352,6 +8433,7 @@
     const at = new Map(reading.order.map((id, i) => [id, i]));
     const lis = AO.qLis(both.map((id) => at.get(rid(id))));
     const stayed = new Set(both.filter((id, i) => lis.has(i)));
+    // oxlint-disable-next-line complexity -- TD-3737
     drawn.cards.forEach((d, did) => {
       const id = rid(did), r = reading.cards.get(id), into = m.joined.has(did) ? reading.cards.get(m.joined.get(did)) : null;
       const left = !r || (r.group === "completed" && d.group !== "completed");
@@ -8379,6 +8461,7 @@
       const newTop = id !== did ? "r:" + id : d.newTop ? "r:" + d.newTop : "";
       let gone = 0, shape = !left && r.group === d.group && !newTop;
       const rDone = (r && r.done) || new Set(), dDone = d.done || new Set();
+      // oxlint-disable-next-line complexity -- TD-3739
       Object.entries(d.units).forEach(([b, ks]) => ks.forEach((k) => {
         // a row whose entry was archived since it was drawn is *done* where it stands, not *gone* (its move into
         // the ✓ n done fold waits); a card that left draws its items and rows *gone*
@@ -8430,6 +8513,7 @@
   // `word` *done* marks a row whose entry was archived (§4.5 screen 12 *Values are patched in place*): drawn as
   // *gone* is, and withdrawn the same way
   // `href` draws the word's last part as a link (a card's page's *gone — now on <card> ›*, TD-1762), `word` its text
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.qGone = function (u, on, word, href) {
     word = word || "gone — refresh";
     u.classList.toggle("qgone", on);
@@ -8547,6 +8631,7 @@
   // a card's header whose top entry was archived while the card keeps it as its top: *done*, its controls hidden,
   // **Its own page** (a link) staying
   // (`word` *gone* on a card's page whose id left, TD-1762)
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.qHeadDone = function (head, on, word) {
     word = word || "done";
     head.classList.toggle("qheaddone", on);
@@ -8560,6 +8645,7 @@
   // card, `r` the reading's card it is. Its id and members, its header's `data-qid` and anchor, its place in the
   // drawn `data-upnext`, its folds' keys (the page's and the stored `qfold`), and the Start / Open session buttons'
   // `data-card`; the words and pills shown — and those buttons' `data-ref` / `data-repo` — are values, and wait
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.qRetop = function (el, r, root) {
     const from = el.dataset.card, to = r.dataset.card;
     if (!from || from === to) return;
@@ -8601,6 +8687,7 @@
   // a drawn card's status and director flag patched from its stub (§4.5 screen 12 *Up next*: *Only what is shown*,
   // TD-3246): its `data-status` and status class, and the status word as the header draws it — *Needs you* where it
   // has no Decide or Do item, *steer* or *stalled*, or Up next's and Waiting's other words
+  // oxlint-disable-next-line complexity -- TD-3739
   AO.qStatusPatch = function (el, status, director, stalled) {
     status = status || "";
     const was = el.dataset.status || "";
@@ -8727,6 +8814,7 @@
       if (to) to.focus({ preventScroll: true });
     }
     // `how` "top" / "up" / "down" (an arrow, `pressed` its button) or `{before}` / `{after}` (a drop)
+    // oxlint-disable-next-line complexity -- TD-3739
     async function moveCard(card, how, pressed) {
       AO.qLayRest();  // before the first place is read (TD-4495); nothing on the Repo page
       // on a Repo page the neighbours are the repo's own (`data-scope`, TD-901) in the card's column (TD-903):
@@ -8762,6 +8850,7 @@
       }
       // the move is drawn in the press's frame and its answer is the refusal's put-back, or none: timed to the frame
       // after the answer either way (§4.5 *Responsiveness*, TD-3191)
+      // oxlint-disable-next-line complexity -- TD-3739
       await AO.timePress("rank_move", async (clock) => {
       const was = new Map(upCards().map((c) => [c.dataset.card, c.getBoundingClientRect().top]));
       settle();
@@ -8826,6 +8915,7 @@
       // after the drag image is taken
       if (mates && dragged.dataset.up !== undefined) { const d = dragged; setTimeout(() => { if (dragged === d) fade(d); }, 0); }
     });
+    // oxlint-disable-next-line complexity -- TD-3739
     const dropOf = (e) => {
       if (!dragged || !e.target.closest) return null;
       if (mates) {  // between the two mates drawn in turn nearest the pointer, wherever in the lists it is
@@ -8998,6 +9088,7 @@
   // (`asks` those in Decide or Do), each counted once there; `moved` the open group it moved to; `done` the card
   // completing or its top entry among the completed ids; `changed` the *gone* or *done* units, a row arriving, an
   // order change inside a block; `gone` and `doneUnits` the drawn units to mark
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.cardDiff = function (drawn, reading, id, found, topDone, own, ownLive) {
     own = own || (() => false); ownLive = ownLive || own;  // as `AO.qDiff`'s two
     const d = drawn.cards.get(id) || [...drawn.cards.values()][0], r = found ? reading.cards.get(id) : null;
@@ -9067,6 +9158,7 @@
   // Opens the fold holding the first match in `place` (else the page's first), scrolls to it and highlights the typed
   // words through `CSS.highlights`, which changes nothing in the page; a browser without it opens and scrolls alone.
   // `showRest(panel, on)` shows a synopsis past its first section.
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.findMark = function (root, find, place, showRest) {
     const re = findPattern(find);
     if (!re) return;
@@ -9112,6 +9204,7 @@
     CSS.highlights.set("cardfind", new Highlight(...ranges));
   };
 
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.cardPage = function () {
     const page = $("#cardpage"); if (!page) return;
     const id = page.dataset.card, top = page.dataset.top || "";
@@ -9184,6 +9277,7 @@
       el.replaceWith(n); AO.restoreDenyWhys(n, whys);
     }
     const groupOf = (x) => (x.closest(".qgroup") || { dataset: {} }).dataset.group;
+    // oxlint-disable-next-line complexity -- TD-3737
     function patch() {
       if (!reading) return;
       const found = $("#cardfound", reading), c = drawnCard();
@@ -9343,6 +9437,7 @@
       if (at) at.scrollIntoView({ block: "center" });
       if (it) it.scrollIntoView({ block: "center" });
     }
+    // oxlint-disable-next-line complexity -- TD-3737
     async function read(ask) {
       try {
         const q = AO.withPress(new URLSearchParams(location.search)); q.set("part", "1");
@@ -9400,6 +9495,7 @@
       if (!document.hidden) gate.ask({ returned: true }); else { pointerOn = null; gate.hidden(); release(); }
     });
     // a mail item's sentence opens its message page, Back to this page; j / k step this card's items
+    // oxlint-disable-next-line complexity -- TD-3740
     page.addEventListener("click", (e) => {
       const link = e.target.closest(".mailrow a.pagelink");
       const body = !link && e.target.closest(".mailrow[data-page] .body, .mailrow[data-page] > .subj");
@@ -9536,6 +9632,7 @@
   AO.Q_SUMMARY_GROUPS = [["in_progress", "in progress", "--working"], ["waiting", "waiting", "--waiting"], ["up_next", "up next", "--ended"]];
   // the summary's words and the switch's hover, the twin of `ui.queue.summary_words` (TD-1311): `bar` the
   // segments `{n, word, needs}`, `summary` `{cards, needs, of}`; words, never markup, and no DOM
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.qSummaryWords = (bar, summary, filtered) => {
     const need = (n) => `${n} ${n === 1 ? "needs" : "need"} you`;
     const titles = bar.map((s) => `${s.n} ${s.word}` + (s.needs ? `, ${need(s.needs)}` : ""));
@@ -9604,6 +9701,7 @@
   // name no team holds is a repo — a repo chip's pick (TD-1287)
   // the Director chip (`@director`, §4.9b *The Director filter*, TD-1935) adds to the team chips: an item passes it
   // while it carries the director's open mail (`item.director`, a card's `data-director`)
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.qPass = (item, picks, teams) => {
     const repos = AO.qPickedRepos(picks, teams);
     const byDirector = picks.team.includes("@director");
@@ -9636,6 +9734,7 @@
     // a brief changed from how it is drawn: its typing is what the redraw keeps
     const changed = (g) => $$("input, textarea", g).some((x) => x.value !== x.defaultValue)
       || $$("select", g).some((x) => [...x.options].some((o) => o.selected !== o.defaultSelected));
+    // oxlint-disable-next-line complexity -- TD-3740
     const drawn = async (f, since) => {
       const s = AO.liveOf(said); if (s) s.hidden = true;
       const fold = f.closest("details[data-brief]"), name = fold && fold.open ? fold.dataset.brief : null;
@@ -9732,6 +9831,7 @@
   // an element of a region another save's swap took away, found again on the page as it stands (by its id, else its
   // place under the region): a press's answer that lands after that swap is said there, never in the detached copy.
   // Null where the page no longer draws it
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.liveOf = (el) => {
     if (!el || el.isConnected) return el || null;
     if (el.id) return document.getElementById(el.id);
@@ -9767,6 +9867,7 @@
     drawNewest = run;
     return run;
   };
+  // oxlint-disable-next-line complexity -- TD-3740
   const drawSwap = (id, fresh, pending) => {
     const old = document.getElementById(id);
     if (!fresh || !old) return null;
@@ -9944,6 +10045,7 @@
     // each its `ao login` / `ao account` verb, sending back the version the page read; a write draws the page afresh,
     // a shell goes to its Focus, and a refusal is the host agent's words, in place. A prompt left empty clears.
     // `data-tool-act`, never `data-act`: the page-wide handler sends every `[data-act]` press as a session's action
+    // oxlint-disable-next-line complexity -- TD-3737
     const pressAct = async (b) => {
       const row = b.closest("[data-login], [data-account]"); if (!row) return;
       const what = b.dataset.toolAct, v = row.dataset.version || null, login = row.dataset.login;
@@ -10122,6 +10224,7 @@
     return (res.state === "sent" || res.state === "filed") && place ? `${said} ${place}` : said;
   };
   // what a held press sends, read off its control and its card as it is pressed; null where there is nothing to send
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.reviewPress = (b, label) => {
     const d = b.dataset, body = { part: d.part, act: d.rv }, card = b.closest(".qcard");
     let words = label;
@@ -10170,6 +10273,7 @@
     }
     const unsay = (part) => { delete whys[part]; paintWhys(); };
     // the new reading put in, what the person holds and what is done kept in its place
+    // oxlint-disable-next-line complexity -- TD-3740
     function merge(html, clear, nth) {
       const holder = document.createElement("div");
       holder.innerHTML = html;
@@ -10186,6 +10290,7 @@
       if (old) {
         $$(".qrvgroup", old).forEach((g) => {
           let after = "";
+          // oxlint-disable-next-line complexity -- TD-3740
           [...g.querySelector(".qrvcards").children].forEach((n) => {
             const key = keyOfNode(n);
             const there = next && next.querySelector(`[data-card="${CSS.escape(key)}"]`);
@@ -10230,6 +10335,7 @@
       paintWhys();
       if (active && active !== document.activeElement && root.contains(active)) active.focus({ preventScroll: true });
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     async function read(how = {}) {
       if (reading) { again = { clear: !!(how.clear || (again && again.clear)) }; return; }
       reading = true;
@@ -10319,6 +10425,7 @@
         else if (r.why) whys[r.part] = { why: r.why.charAt(0).toUpperCase() + r.why.slice(1), after: reads };
       });
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     root.addEventListener("click", (e) => {
       const b = e.target.closest && e.target.closest("button[data-rv]");
       if (!b || b.disabled || b.dataset.act) return;  // a held answer is *After an answer*'s
@@ -10498,6 +10605,7 @@
     if (soon()) holdingTop(unmark);
   };
 
+  // oxlint-disable-next-line complexity -- TD-3737
   AO.queue = function () {
     const box = $("#queuepage"); if (!box) return;
     const lists = $("#queuelists", box);
@@ -10585,6 +10693,7 @@
       });
     };
     const drawMatches = () => {
+      // oxlint-disable-next-line complexity -- TD-3740
       $$(".qgroup .qcard.tkt, .qgroup .qcard.qstep", lists).forEach((el) => {
         let line = $(".qmatch", el);
         const step = el.classList.contains("qstep");
@@ -10863,6 +10972,7 @@
       if (c.classList.contains("qdline")) return AO.qPass({ kind: "line", repos: [c.dataset.repo || ""], find: "" }, none, teams);
       return AO.qPass(card(c), none, teams);
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     function reveal(el, ring) {
       const g = el.closest(".qgroup"); if (g && g.classList.contains("qgfolded")) toggleGroup(g, true);
       const fold = el.closest("details.qfold"); if (fold && !fold.open) fold.open = true;  // an archived row's ✓ n done
@@ -10907,6 +11017,7 @@
       return out.filter(Boolean);
     };
     // the address as typed (`raw`) and the entry it names (`id`), which is what is looked for
+    // oxlint-disable-next-line complexity -- TD-3740
     async function findHash(id, raw) {
       if (notes.has(raw)) { hashMiss(notes.get(raw).cloneNode(true)); return; }
       if (asked.has(raw)) return;
@@ -10929,6 +11040,7 @@
         hashMiss(n); reveal(n, true);
       } catch (err) { asked.delete(raw); }
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     function showHash() {
       const raw = AO.hashId(location.hash);
       let id = raw;
@@ -10970,6 +11082,7 @@
       }
       findHash(id, raw);
     }
+    // oxlint-disable-next-line complexity -- TD-3737
     box.addEventListener("click", (e) => {
       // a board line's *holds* link (§4.5 screen 12 *Three verbs*, TD-1380): its row's anchor, unless a pick hides
       // that card (`qoff`) — then the Repo page on the id, the link's `data-repo-href`; TD-829's drop of the
@@ -11114,6 +11227,7 @@
     const cardId = (t) => { const c = t && t.closest && t.closest("#queuelists .qcard[data-card]"); return c ? c.dataset.card : ""; };
     const renamed = new Map();  // a re-topped card's old id → its new one, for a press answered after the re-top
     let freed = "";  // the card a refused press was on: its hold ends for the patch that follows the refusal
+    // oxlint-disable-next-line complexity -- TD-3740
     function holds(el) {
       const id = el.dataset.card, a = document.activeElement;
       if (id && id === freed) return false;
@@ -11342,6 +11456,7 @@
       $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!byId.has(c.dataset.card)) byId.set(c.dataset.card, c); });
       const readPast = AO.qPast(lists), past = readPast && readPast.map((x) => ({ ...x }));  // this patch writes into its own
       // a re-top's keys first, even on a held card: the card is the reading's from here on
+      // oxlint-disable-next-line complexity -- TD-3740
       diff.retop.forEach(([from, to]) => {
         const el = $(`.qgroup .qcard[data-card="${CSS.escape(from)}"]`, lists);
         // a drawn stub's id, open members and place in its group's order are rewritten at once, its place kept
@@ -11371,6 +11486,7 @@
         setPast(past);
       }
       const drew = new Map();  // each card this patch draws, swapped *whole* or patched by its *units*
+      // oxlint-disable-next-line complexity -- TD-3740
       $$(".qgroup .qcard[data-card]", lists).forEach((el) => {
         const r = byId.get(el.dataset.card);
         // a drawn card the reading holds only as a stub: its status and director flag from the stub (TD-3246)
@@ -11491,6 +11607,7 @@
     lists.addEventListener("click", (e) => { if (Date.now() < sliding) { e.preventDefault(); e.stopPropagation(); } }, true);
     const drawnCards = () => $$(".qgroup .qcard[data-card]", lists);
     const firstById = (cs) => { const m = new Map(); cs.forEach((c) => { if (!m.has(c.dataset.card)) m.set(c.dataset.card, c); }); return m; };
+    // oxlint-disable-next-line complexity -- TD-3737
     function drawWhole(opts) {
       if (!heldReading()) return;
       opts = opts || {};
@@ -11528,6 +11645,7 @@
       const reading = heldReading();
       seed(reading, stayed.map((k) => k.node.dataset.card));
       const tops = new Map();  // per group, the last kept card put at its top: several keep their order
+      // oxlint-disable-next-line complexity -- TD-3740
       stayed.forEach((k) => {
         const there = $(`.qgroup .qcard[data-card="${CSS.escape(k.node.dataset.card)}"]`, lists);
         if (there) { there.replaceWith(k.node); return; }
@@ -11644,6 +11762,7 @@
     // a re-read's `If-None-Match`: none where its answer may hold what the held reading does not — a read wider than it
     // (a wider window, Up next's rest, a find's), or one made while the drawn page may differ from the reading by what
     // only a patch puts right (a press's keep or drawing, something passed over)
+    // oxlint-disable-next-line complexity -- TD-3740
     function validator(q, win) {
       const reading = tag && heldReading();
       const ok = reading && !owes && !passed && !$(".qcard[data-pressdrawn]", lists)
@@ -11652,6 +11771,7 @@
         && (q.get("find") || "") === readFind;
       return ok ? { "If-None-Match": tag } : {};
     }
+    // oxlint-disable-next-line complexity -- TD-3737
     async function read(ask) {
       const sent = Date.now();
       // the lines of the window held, or of the picked one where it is wider (TD-882)
@@ -11701,6 +11821,7 @@
     // not a middle click) the card and its place on the screen are written to the tab's `sessionStorage`; a
     // back-forward return reads it, clears it, re-reads and draws whole anchored on that card. A plain load ignores
     // and clears it; a back-forward return with none (from a Focus, a holder, a message page) draws whole, keeping scroll
+    // oxlint-disable-next-line complexity -- TD-3740
     lists.addEventListener("click", (e) => {
       const a = e.target.closest && e.target.closest("a[data-cardhref]");
       if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -11711,6 +11832,7 @@
       AO.qSess.set(CARD_FROM, { card: c.dataset.card, group: g ? g.dataset.group : "", top: c.getBoundingClientRect().top,
         after: cs.slice(cs.indexOf(c) + 1, cs.indexOf(c) + 41).map((x) => x.dataset.card) });
     });
+    // oxlint-disable-next-line complexity -- TD-3740
     window.addEventListener("pageshow", (e) => {
       if (!e.persisted && bootRest) return;  // a Back load with `qrest`: read at boot, below (TD-3246)
       const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
@@ -11779,6 +11901,7 @@
           const order = [...AO.qOrderOf(lists, g)], drawn = new Map();
           [...inGroup.children].forEach((c) => { if (c.dataset && c.dataset.card && !drawn.has(c.dataset.card)) drawn.set(c.dataset.card, c); });
           let prev = null;
+          // oxlint-disable-next-line complexity -- TD-3740
           order.forEach((id, i) => {
             if (drawn.has(id)) { prev = drawn.get(id); return; }
             const st = byStub.get(id); if (!st) return;
@@ -11806,6 +11929,7 @@
       askedRest = true;
       if (restRead) return restRead;
       restFailed = false;
+      // oxlint-disable-next-line complexity -- TD-3740
       restRead = (async () => {
         let ok = false;
         try {
@@ -11913,6 +12037,7 @@
     setInterval(() => { if (!streamsUp) gate.poll(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     // an Inbox item drawn on a card opens its message page as the Inbox's does: Back returns here, and j / k
     // step through the items this page draws (§4.5 screen 6 *Where a row is drawn*)
+    // oxlint-disable-next-line complexity -- TD-3740
     box.addEventListener("click", (e) => {
       const link = e.target.closest(".mailrow a.pagelink");
       const body = !link && e.target.closest(".mailrow[data-page] .body, .mailrow[data-page] > .subj");
@@ -12032,6 +12157,7 @@
     const loading = () => { const w = wider(loaded(), store.get("win", "day")); return w === loaded() || w === short ? "" : w; };
     let busy = false;
     let inflight = "";
+    // oxlint-disable-next-line complexity -- TD-3740
     async function reread() {
       const win = wider(loaded(), store.get("win", "day")), asked = want;
       const q = AO.withPress(new URLSearchParams({ part: "1", win }));
@@ -12107,6 +12233,7 @@
     // A link to an entry (`/repo/<name>#TD-227`, the Inbox's team start row) names a row its list may
     // have folded, and a hidden row cannot be scrolled to: unfold that list, then go to the row. On the
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
+    // oxlint-disable-next-line complexity -- TD-3737
     function showHash() {
       const id = AO.hashId(location.hash);
       // the row that has the id, or the one it names by another of the repo's prefixes (`TD-4` for `SL-004`)
@@ -12143,6 +12270,7 @@
     // `#debt-<kind>`: the board names the column or the fold that holds that kind, and its first row there
     // (`data-lands`); a row not sent is read once, its column or *blocked* fold whole, and kept by each read
     // (`opened`). A kind with no entry lands on the section.
+    // oxlint-disable-next-line complexity -- TD-3740
     function landKind(hash, kind) {
       let to = null;
       try { to = JSON.parse($("#debtlands", lists).dataset.lands)[kind]; } catch (e) { /* no ledger drawn */ }
@@ -12188,6 +12316,7 @@
         } catch (err) { said("The host agent did not answer, so nothing was changed."); }
       });
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     box.addEventListener("click", (e) => {
       const about = e.target.closest("[data-about-edit]");
       if (about) return editAbout(about);
@@ -12270,6 +12399,7 @@
       }).then((got) => { if (!got) { busy = false; start.disabled = false; } });
     });
   };
+  // oxlint-disable-next-line complexity -- TD-3740
   AO.newSession = function () {
     AO.wireStartWindow();
     // the form's own Directory field: the top bar's Shell form carries a hidden `dir` of its own, first
@@ -12435,6 +12565,7 @@
       for (const key of order) { const hit = atHere.find((x) => x.value === key); if (hit) return hit; }
       return null;
     }
+    // oxlint-disable-next-line complexity -- TD-3737
     function applyLogin() {
       if (!onLogin) return;
       // two hosts may each hold a login of one key, so an option is picked by itself, never by its value
@@ -12463,6 +12594,7 @@
     }
     if (profSel) profSel.addEventListener("change", () => { loginKept = true; applyShell(); check(); });
     let seq = 0;
+    // oxlint-disable-next-line complexity -- TD-3740
     async function check() {
       const v = dir.value.trim(); const my = ++seq;
       if (!v) { note.textContent = ""; here.disabled = false; herechoice.classList.remove("taken"); inuse.hidden = true; dirBlocked = false; gate(); return; }
@@ -12567,6 +12699,7 @@
     // this, and At and Until are drawn only for an unattended pick.
     const unIn = $("[name=unattended]"), when = $("#whenfields"), rmode = $("#rolemode");
     let underMe = !!(unIn && unIn.dataset.under);
+    // oxlint-disable-next-line complexity -- TD-3740
     function applyMode() {
       if (!unIn) return;
       const o = role.selectedOptions[0], interactive = !o || !o.value, shell = isShell(), outside = other();
@@ -12593,6 +12726,7 @@
     const keepIn = $("#keep"), mnote = $("#membernote");
     const laneIn = $("[name=lane]"), promptIn = $("[name=prompt]");
     let lineKey = "", lineGot = null, lseq = 0;
+    // oxlint-disable-next-line complexity -- TD-3740
     function memberLines() {
       const o = teamSel && teamSel.selectedOptions[0];
       // *another directory…* runs under you only, and a Resume is its record's: neither starts a member
@@ -12622,6 +12756,7 @@
       syncTeamPresses();  // drawn again under a Start still out: its word stays
       gate();
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     async function loadLine(team, line) {
       const my = ++lseq;
       lineGot = null; memberNote(); memberBlocked = true; gate();  // Start waits for the line's reading
@@ -12688,6 +12823,7 @@
     // pressed — a live holder is a refusal, so offer Switch to instead; an exited one is replaced
     // and its run log kept. Same texts as `ao new` prints: the agent composes them (TD-030).
     let nseq = 0;
+    // oxlint-disable-next-line complexity -- TD-3740
     async function nameCheck() {
       const mine = ++nseq, n = nm.value.trim(), d = dir.value.trim();
       const worktree = $("[name=where][value=worktree]").checked;
@@ -12720,6 +12856,7 @@
     // cleared to its first, or to *another directory…* — then all that follow the directory (TD-294)
     const rnoteRepo = $("#reponote");
     let hseq = 0;
+    // oxlint-disable-next-line complexity -- TD-3740
     async function loadRepos() {
       if (!repoSel) return;
       const my = ++hseq, h = hostSel.value;
@@ -12793,6 +12930,7 @@
       const o = teamSel && teamSel.selectedOptions[0];
       if (o && o.value && o.dataset.manager) for (const c of picker.querySelectorAll("[name=controller]")) if (c.value === o.dataset.manager) c.checked = true;
     }
+    // oxlint-disable-next-line complexity -- TD-3740
     function applyTeam() {
       if (!teamSel) return;
       const o = teamSel.selectedOptions[0];
@@ -12850,6 +12988,7 @@
   };
   // One entry of the Sent card: its recipients (ids on hover), kind, subject, `about` and age, the
   // body folded as an Inbox entry's is, and a question's state. Display only: no Reply, no Delete.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.sentEntry = function (e) {
     const st = AO.sentState(e);
     const to = (e.to_names || e.to || []).join(", ");
@@ -12879,6 +13018,7 @@
   // The rail's glyphs (§4.5 *The panel put away*, TD-412): one per side card that has something to
   // say, in the panel's order — `card` is the `data-side` a press opens ("" for needs-you, whose
   // prompt is the identity line's, never the panel's), `title` the card's heading and its line.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.railGlyphs = function (v, ready, inboxN, lines, editor) {
     const g = [], ln = lines || {};
     if (v.state === "needs-you") g.push({ card: "", text: "!", title: "Needs you — the prompt is on the identity line" });
@@ -12962,6 +13102,7 @@
   // and a `#`, `,` or `=` outside it makes pieces as above, each expanded. The tail strip spares the set's own `}`.
   // A second set, a nested one, a set before the first `/` or a stray brace cuts the run at its first brace, the part
   // before it, its trailing `/` dropped, a candidate where it holds a `/`.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.pathRuns = function (text) {
     const urls = [];
     for (const m of String(text).matchAll(/[A-Za-z][A-Za-z0-9+.-]*:\/\/\S+/g)) urls.push([m.index, m.index + m[0].length]);
@@ -12972,6 +13113,7 @@
     const strip = (p) => p.replace(/[.,;:)\]}'"]+$/, "");
     // a path's one valid set (`set`: [open, close, choices]) with what follows it stripped where the run has no
     // `:line` tail; or the path cut at its first brace (`cut`); or, with no brace, the path stripped as ever
+    // oxlint-disable-next-line complexity -- TD-3741
     const braces = (path, tail) => {
       const open = path.search(/[{}]/);
       if (open < 0) return { path: tail ? path : strip(path) };
@@ -12985,6 +13127,7 @@
     };
     const expand = (r, set) => set[2].map((c, k) => ({ ...r,
       path: r.path.slice(0, set[0]) + c + r.path.slice(set[1] + 1), expansion: true, choice: k }));
+    // oxlint-disable-next-line complexity -- TD-3741
     const scan = (s, re, base) => {
       const got = [];
       for (const m of s.matchAll(re)) {
@@ -13048,6 +13191,7 @@
   // …the Focus page's editor object, which the pane's provider holds, given the record's `cwd`, `cwd_root` and the
   // top level (`git.top`, else `dir`) beside the view's `cwd_url`, so the provider's cache keys on `cwd` and a
   // press picks its folder by `AO.pressEditor`; true when `cwd` changed, so the page drops the provider's cache
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.focusCwd = function (ed, v) {
     if (!ed || !v) return false;
     const was = ed.cwd || "";
@@ -13215,6 +13359,7 @@
   };
   // …the texts under `box` (a row, or a fold's body inside one), their runs asked — or, `cacheOnly`, read
   // from what the row's context already knows — and linked
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.linkItem = function (row, box, cacheOnly) {
     const ctx = row && row.dataset && row.dataset.pathsCtx, cwd = (row && row.dataset && row.dataset.pathsCwd) || "";
     if (!ctx || (cacheOnly && !itemAskers.has(itemKey(ctx, cwd)))) return null;
@@ -13243,6 +13388,7 @@
   // form at line 1 — the `a.editor` handler opens it on a
   // plain click, after the session's folder unless the person turned that off (`editor.first`, TD-536).
   // No file form, no links: the paths are text. "" when the work has changed nothing.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.recentFiles = function (v, editor) {
     const files = v.files || [];
     if (!files.length) return "";
@@ -13254,6 +13400,7 @@
     const file = editor && editor.file;
     const folder = editor && editor.url && editor.first !== false
       ? ` data-folder="${esc(editor.url)}"${typeof editor.wait === "number" ? ` data-wait="${editor.wait}"` : ""}` : "";
+    // oxlint-disable-next-line complexity -- TD-3741
     return files.map((f) => {
       const p = String(f.path || ""), rel = under(p, v.dir) ?? under(p, v.repo) ?? p;
       const mark = v.dir && isChanged(p) ? '<span class="fmark" title="changed in the worktree">M</span> ' : "";
@@ -13271,6 +13418,7 @@
   // recent files' form — the porcelain path joined to the worktree's top level (`root`, which the page
   // was served; the directory where it was not), no line. A deletion (a code ending in `D`) and a new
   // directory (`dir/`) stay text, with why on hover; no file form, every line text. "clean" for none.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.gitFiles = function (v, editor, root) {
     const lines = (v.git && v.git.files) || [];
     if (!lines.length) return '<div class="muted">clean</div>';
@@ -13278,6 +13426,7 @@
     const folder = editor && editor.url && editor.first !== false
       ? ` data-folder="${esc(editor.url)}"${typeof editor.wait === "number" ? ` data-wait="${editor.wait}"` : ""}` : "";
     const top = String(root || v.dir || "").replace(/\/+$/, "");
+    // oxlint-disable-next-line complexity -- TD-3741
     return lines.map((f) => {
       const line = String(f), at = line.indexOf(" ");
       const code = at < 0 ? "" : line.slice(0, at), p = at < 0 ? line : line.slice(at + 1);
@@ -13317,6 +13466,7 @@
   // A commit's or Session's lines, `{code, path, gone}` from the read: git's letter and the path, a link by
   // *changed files*' form where that row draws one; text where there is nothing to open — a `D` and a path
   // the read marks `gone` — with why on hover; Session's *n more* past the hundred.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.gitPickLines = function (answer, pick, editor, root) {
     const files = (answer && answer.files) || [];
     const more = pick === "session" && answer && answer.more ? `<div class="muted">${answer.more} more</div>` : "";
@@ -13325,6 +13475,7 @@
     const folder = editor && editor.url && editor.first !== false
       ? ` data-folder="${esc(editor.url)}"${typeof editor.wait === "number" ? ` data-wait="${editor.wait}"` : ""}` : "";
     const top = String(root || "").replace(/\/+$/, "");
+    // oxlint-disable-next-line complexity -- TD-3741
     return files.map((f) => {
       const code = String(f.code || ""), p = String(f.path || "");
       const why = code === "D" ? (pick === "session" ? "deleted since the base" : "deleted by this commit")
@@ -13387,6 +13538,7 @@
     els.down.addEventListener("click", () => choose(AO.gitPickStep(st.commits, st.pick, 1)));
     return {
       state: st,
+      // oxlint-disable-next-line complexity -- TD-3741
       update(v, editor, root) {
         st.v = v; st.editor = editor; st.root = root;
         const oid = (v.git && v.git.oid) || "", porcelain = JSON.stringify((v.git && v.git.files) || []);
@@ -13450,6 +13602,7 @@
     }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))));
     return {
       clear: () => { known.clear(); era += 1; },
+      // oxlint-disable-next-line complexity -- TD-3741
       provideLinks(y, callback) {
         const buf = AO.cutRows(term).buffer.active;
         const line = (i) => (i >= 0 ? buf.getLine(i) : undefined);
@@ -13596,6 +13749,7 @@
   // Transcript alone. Pure, for a test.
   AO.promptsHtml = function (prompts, id, missed, gone) {
     const pad = (n) => String(n).padStart(2, "0");
+    // oxlint-disable-next-line complexity -- TD-3741
     return (prompts || []).map((p, i) => {
       const at = String(p.at || ""), d = new Date(Date.parse(at));
       const time = isNaN(d) ? "" : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -13679,6 +13833,7 @@
   // follows `html.phonefocus`, and `relaid` tells the page so it refits once. Drawn on a scheduled record too,
   // which has no terminal. `opened()` is what the grid reads: while a sheet is open none is sent.
   const SHEET_MARKS = ["#fready", "#fsuspended", "#fstop", "#foow", "#fwait", "#frw", "#fbc", "#frestarted", "#fgated", "#fbrief", "#fnoadapter", "#fneedsok"];
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.phoneFocus = function (s, popped) {
     const root = document.documentElement, body = document.body;
     const mq = window.matchMedia ? window.matchMedia(AO.NARROW_Q) : null;
@@ -13779,6 +13934,7 @@
       if (chips) chips.replaceChildren(...SHEET_MARKS.map((sel) => $(sel)).filter(shown).map((m) => {
         const c = m.cloneNode(true); c.removeAttribute("id"); return c;
       }));
+      // oxlint-disable-next-line complexity -- TD-3737
       $$("#fsheet [data-for]").forEach((b) => {
         const src = document.getElementById(b.dataset.for);
         // the sheet's toggle sits after Paste whichever way it points, and its first, filled act is Take over
@@ -13868,6 +14024,7 @@
       show, close,
       relaid: (f) => hooks.relaid.push(f),
       closed: (f) => hooks.closed.push(f),
+      // oxlint-disable-next-line complexity -- TD-3741
       render(v) {
         const d = $("#fwhodot"); if (d) d.className = `sdot s-${v.state_class || AO.stateClass(v.state)}`;
         const st = $("#fwhost"); if (st) st.textContent = `${v.state_label || v.state || ""}${v.age ? ` ${v.age}` : ""}`;
@@ -13922,6 +14079,7 @@
       catch (e) { said.textContent = e.message; b.disabled = false; }
     });
   };
+  // oxlint-disable-next-line complexity -- TD-3737
   AO.focus = function (s, popped) {
     const phone = AO.phoneFocus(s, popped);
     // the terminal takes focus from ⌨ alone on a phone, so nothing raises the keyboard unasked (§4.5 *Phone layout*)
@@ -14111,6 +14269,7 @@
     // the disconnect card is never drawn.
     const endEl = $("#fend"), wrapEl = $("#termwrap");
     let endFor = null, endGot = null, endAt = null, endShown = false;
+    // oxlint-disable-next-line complexity -- TD-3741
     const endPaint = (v) => {
       const c = AO.endCard(endGot, v, endAt, Date.now());
       const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -14146,6 +14305,7 @@
       kids.push(foot);
       endEl.replaceChildren(...kids);
     };
+    // oxlint-disable-next-line complexity -- TD-3741
     const drawEnd = (v) => {
       if (!endEl) return;
       const ended = !!v && AO.ended(v) && v.agent !== false;
@@ -14164,6 +14324,7 @@
       }
       if (endAt !== null) endPaint(v);
     };
+    // oxlint-disable-next-line complexity -- TD-3741
     const drawDrop = (on) => {
       if (on && endShown) on = false;  // the ending card stands: the disconnect card is never drawn
       if (!dropEl || (!on && !dropShown)) return;
@@ -14194,6 +14355,7 @@
       kids.push(el("div", "dcfoot dim", c.asof ? `as of ${c.asof}` : "as of — no reading"));
       dropEl.replaceChildren(...kids);
     };
+    // oxlint-disable-next-line complexity -- TD-3741
     const drawMark = () => {
       if (softEl) softEl.classList.toggle("dim", !(ws && ws.readyState === 1) || readOnly);
       if (!markEl) return;
@@ -14240,6 +14402,7 @@
       };
       // The backoff resets on pane output, never on open (TD-029): a connection the server accepts
       // and then ends is not a working terminal, and resetting there retried twice a second forever.
+      // oxlint-disable-next-line complexity -- TD-3737
       ws.onmessage = (m) => {
         if (typeof m.data === "string" && m.data.startsWith("{")) {
           // The attach's own word, not pane output: it does not reset the backoff (TD-029).
@@ -14284,6 +14447,7 @@
       };
       let opened = false;
       ws.addEventListener("open", () => { opened = true; });
+      // oxlint-disable-next-line complexity -- TD-3741
       ws.onclose = (e) => {
         jumper.closed();
         if (fitWait) fitEnd();  // a closed socket cancels a waiting fit (§4.6)
@@ -14370,6 +14534,7 @@
     };
     // the keys' paste: the browser's own event, read where it lands (TD-523)
     AO.wireTermPaste($("#term"), { readOnly: () => readOnly, text: pasteText, file: pasteFile, toast: AO.toast });
+    // oxlint-disable-next-line complexity -- TD-3741
     term.attachCustomKeyEventHandler((e) => {
       if (e.type !== "keydown") return true;
       if (e.ctrlKey && e.shiftKey && (e.key === "C" || e.key === "c")) { copySel(); return false; }
@@ -14485,6 +14650,7 @@
       e.preventDefault(); e.stopPropagation();
       scrollFrame();
     }, { capture: true, passive: false });
+    // oxlint-disable-next-line complexity -- TD-3741
     const touchEnd = (e) => {
       if (e.type === "touchcancel") press.cancel(); else if (e.targetTouches.length === 0) press.end(e);
       if (!touch) return;
@@ -15092,6 +15258,7 @@
         readSaved();
       }).catch(() => { b.disabled = false; });
     });
+    // oxlint-disable-next-line complexity -- TD-3737
     function render(v) {
       document.title = AO.focusTitle(v);
       iconLook(v);
@@ -15456,6 +15623,7 @@
     // the per-repo PR marks (§4.4 *Per-session views*, TD-617): the page's first load, kept by `repos`
     let prMarks = {}, reportsV = null;
     try { prMarks = JSON.parse(($("#reportscard") || {dataset: {}}).dataset.prMarks || "{}") || {}; } catch (e) { prMarks = {}; }
+    // oxlint-disable-next-line complexity -- TD-3741
     function renderReports(v) {
       const progress = v.progress || [], findings = v.findings || [];
       const card = $("#reportscard");
@@ -15470,6 +15638,7 @@
       const marks = prMarks[v.pr_repo || ""] || {};
       const prLink = (n) => (base ? `<a class="ref" href="${esc(base)}/pull/${encodeURIComponent(n)}" target="_blank" rel="noopener">#${esc(n)}</a>` : `#${esc(n)}`)
         + (marks[String(n)] ? ` <span class="st prmark">${esc(marks[String(n)])}</span>` : "");
+      // oxlint-disable-next-line complexity -- TD-3741
       const row = (p) => {
         const derived = (p.source || "declared") !== "declared";
         // a reference is shown once (§4.5a **report line**, TD-095): an entry whose reference is
@@ -15543,6 +15712,7 @@
     // `sent_open`) and draw the summary; the bodies are a person's read through `inbox` with `sent`,
     // fetched when the card is unfolded and again on each unfold — and while it is open, when the counts move.
     let sentSig = null;
+    // oxlint-disable-next-line complexity -- TD-3741
     function renderSent(v) {
       const card = $("#sentcard");
       if (!card) return;  // a record with no agent sends no mail (TD-666)
@@ -15641,6 +15811,7 @@
       mode: () => mode,
       flip: (m) => { mode = m; reattach(); drawMark(); },
     });
+    // oxlint-disable-next-line complexity -- TD-3737
     connectEvents((ev) => {
       // another record moved or went (the light stream): the strip's ▲ n and the switcher (TD-1299)
       if (ev.event === "session" && ev.id !== id && ev.state) phone.state(ev.id, ev.state);
@@ -15744,6 +15915,7 @@
   // The event's name in the table, or null when the page must not take it: focus in anything
   // editable (a composer, the filter, a reply box, the *why?* box, the terminal's own textarea), or
   // a modifier other than Shift held — those keys are the browser's and the terminal's.
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.keyName = function (ev) {
     if (ev.ctrlKey || ev.altKey || ev.metaKey) return null;
     const t = ev.target;
@@ -15808,6 +15980,7 @@
     else if (head) ringTo(head);  // a folded team: its header is the stop (TD-194)
     else { const b = $(".ghead button", dest); if (b) b.focus(); dest.scrollIntoView({ block: "nearest" }); }
   }
+  // oxlint-disable-next-line complexity -- TD-3737
   document.addEventListener("keydown", (ev) => {
     const help = $("#keyhelp");
     if (help && help.open) { if (ev.key === "?") { ev.preventDefault(); help.close(); } return; }  // Esc: the dialog's own
@@ -15983,6 +16156,7 @@
     found = sel;
     return at;
   };
+  // oxlint-disable-next-line complexity -- TD-3741
   AO.findLand = function (key) {
     const e = findEntries().find((x) => x.k === key);
     if (!e) return false;
@@ -16209,6 +16383,7 @@
       max_age: (f) => ["max_age", { max_age: f.elements.max_age.value.trim() }],  // **trust a reading for** (TD-233)
       settle: (f) => ["settle", { settle: f.elements.settle.value.trim() }],  // **settle** (§4.5a, TD-710)
       keep: (f) => ["keep", { unattended_keep: f.elements.unattended_keep.value.trim() }],  // **keep ended sessions** (TD-3026)
+      // oxlint-disable-next-line complexity -- TD-3741
       teams: (f) => {
         // the running settings are on the team page (§4.9d, TD-2059): the Settings card sends its flow pick alone
         const body = { team: f.dataset.team };
@@ -16228,6 +16403,7 @@
         const fl = f.elements.flow; if (fl && fl.value !== fl.dataset.was) body.flow = fl.value;
         return ["teams", body];
       },
+      // oxlint-disable-next-line complexity -- TD-3741
       you: (f) => {
         const mode = f.elements.open_in.value;
         const open_in = mode === "template" ? { label: f.elements.label.value.trim(), url: f.elements.url.value.trim() } : mode;
@@ -16256,12 +16432,14 @@
       // **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): the org's level, groom every, and each repo's pick
       // **suites at once** (§4.5a **Hosts**, §6 *Suites at once*, TD-2591): the one field, empty for the host's own
       suites: (f) => ["suites", { host: f.dataset.host, suites: f.elements.suites.value.trim() }],
+      // oxlint-disable-next-line complexity -- TD-3741
       director: (f) => ["director", { level: f.elements.director_level.value, groom: f.elements.director_groom.value.trim(), work: f.elements.director_work.checked ? "on" : "off", watch: f.elements.director_watch.value.trim(), delegate: [...(f.elements.director_merge && f.elements.director_merge.checked ? ["merge"] : []), ...(f.elements.director_direct && f.elements.director_direct.checked ? ["direct"] : []), ...(f.elements.director_decide && f.elements.director_decide.checked ? ["decide"] : [])], merge_paths: f.elements.director_merge_paths ? f.elements.director_merge_paths.value.trim() : "", review: f.elements.director_review ? f.elements.director_review.value : "none", digest_at: f.elements.director_digest_at ? f.elements.director_digest_at.value.trim() : "", repos: Object.fromEntries($$(".setdirrepo", f).map((r) => [r.dataset.repo, $(".setdirlevel", r).value])) }],
     };
     // **Save** and **Cancel** (§4.5a *Settings page*, TD-286): Save is pressable, and Cancel shown, only
     // while a field differs from what was drawn; Cancel puts the drawn values back, and a Save makes
     // what was saved the drawn values. A form's `reset()` is exactly *what was drawn*: the defaults.
     const state = (f) => JSON.stringify([...f.elements].filter((el) => el.name).map((el) => (el.type === "checkbox" || el.type === "radio" ? el.checked : el.value)));
+    // oxlint-disable-next-line complexity -- TD-3737
     const settle = (f) => {
       // **open in**'s template fields and **file link**'s wait, disabled with the switch off (§4.5a *Settings page:
       // You*, TD-536): drawn from the fields as they stand, so a value a page drawn again in place keeps (it fires
@@ -16372,6 +16550,7 @@
         settle(f);
       });
     });
+    // oxlint-disable-next-line complexity -- TD-3737
     page.addEventListener("submit", async (e) => {
       let f = e.target.closest("form.setcard"); if (!f || !forms[f.dataset.section]) return;
       e.preventDefault();
@@ -16528,6 +16707,7 @@
     fromB64url: (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0)),
     // a device's id: the first 16 hex digits of the SHA-256 of its endpoint, as the home and the worker work it out
     deviceId: async (endpoint) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint)))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16),
+    // oxlint-disable-next-line complexity -- TD-3741
     labelOf: (ua) => {
       const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android"
         : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "a device";
@@ -16535,6 +16715,7 @@
       return br ? `${os} · ${br}` : os;
     },
     // the browser's own line, or "" when it can take push: `{text, href}` for the https address
+    // oxlint-disable-next-line complexity -- TD-3741
     browserBlock: (w, https) => {
       const nav = w.navigator, ua = nav.userAgent || "";
       if (!w.isSecureContext) return https ? { text: "needs the https address — open ", href: https } : { text: "needs HTTPS: ao connect tailscale" };
@@ -16586,6 +16767,7 @@
       me.disabled = false;
       why.textContent = mine ? "on · lands at once, no Save" : "off · lands at once, no Save";
     };
+    // oxlint-disable-next-line complexity -- TD-3741
     me.addEventListener("change", async () => {
       const on = me.checked; me.disabled = true; say(on ? "turning on…" : "turning off…");
       try {

@@ -21,7 +21,10 @@
     "no-shadow": "error",
     "prefer-const": "error",
     "no-implicit-globals": "error",
-    "no-control-regex": "error"
+    "no-control-regex": "error",
+    // design §6 *No function in this repo's code is over a complexity of ten* (TD-3735). Every excuse is a mark on the
+    // function, held by tests/test_complexity.py
+    "complexity": ["error", { "max": 10 }]
   },
   "overrides": [
     // app.js makes `AO` (`window.AO`); the files a page loads after it, and the served helps.js, read it
