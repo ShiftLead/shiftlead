@@ -2,17 +2,18 @@
  "id": "TD-4770",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4770",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4770",
  "pr": 7534,
- "entered_at": "2026-12-31T18:49:54Z",
+ "entered_at": "2026-12-31T18:53:16Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e83e9f24731b6aa71a659b9c2625d8736bafc123",
+   "head": "aae6e971cd4d9770d5f824dfacd2d6428ede7e83",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -210,6 +211,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:49:54Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at aae6e971cd, against the raw readings (read/out.jsonl). All three findings of the read at e83e9f2473 are answered: the wait on the home, render and the unnamed time are given for the GETs and the headless loads apart, and every figure in the new table recomputes (as do 176 ms unnamed and 638 ms over the ten loads); the text says the home holds the headless loads and not the GETs; TD-4813 has all three parts; the history, the Log and the PR body are corrected. The code bears out the candidates named: board_choices() on the UI's loop and the build chip after the four reads, both untimed. 1. minor: the one-minute load of the ten loads was 28.2 to 30.3; the 32 in '28 to 32' (design, history, TD-4813, and the Log's correction, which says it is the ten loads') is the reading as the open page's ten minutes began. No conclusion turns on it.",
+   "by": "ao-shiftlead-review-td-4770",
+   "to": "protected-read",
+   "head": "aae6e971cd4d9770d5f824dfacd2d6428ede7e83",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4770",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:52:09Z",
+    "ended": "2026-12-31T18:53:16Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 223033,
+      "cache_write": 55935,
+      "input": 8,
+      "output": 1710,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5264
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 7481,
+      "cache_read": 863880,
+      "cache_write": 110083,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2031
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T18:53:16Z"
   }
  ],
  "intent": null,
