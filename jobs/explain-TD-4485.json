@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-4485",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T17:38:06Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2026-12-31T17:38:06Z",
  "question": "e5c6d8a7172c7960",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "A standing seat for each project that groups related questions across its repos, brings them to you with a recommendation, and can be talked to. You do this today with sessions you start by hand and keep open for days.",
+  "matters": "Whether design starts before you have said if the trial worked. The card reads as though the trial is still to come, but it began on 28 December and its first task is finished. What is missing is your verdict, which the design is meant to build on.",
+  "weigh": [
+   "Your verdict answers three things: did you repeat yourself, did things reach you in time, and would you go on with it?",
+   "Whether it may place low cards by itself is yours to say, but the design is done with you, so that can be settled there."
+  ],
+  "recommend": "Not yet",
+  "because": "No verdict from you is recorded, and the trial was meant to run a few days. A design started now would guess at what made the conversation good. If you already know it works, say why and choose Go.",
+  "wait": "Waiting costs little, since hand-started sessions can still do this work. Go frees the design only; building comes after it, the conversation first."
+ },
+ "explained": "2026-12-31T17:41:59Z",
  "items": [],
  "given_up": null,
  "asked": {
