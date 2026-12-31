@@ -154,7 +154,7 @@ def test_the_client_draws_now_on_links_to_other_cards_and_the_left_box():
 
 def test_a_cards_page_says_where_its_time_went_and_its_loads_are_kept(tmp_path, monkeypatch):
     """§4.5 *Page loads*, *Measured on every load* (TD-3250): a card's page answers `Server-Timing` naming its
-    steps — its RPCs, its attached mail, its view of the Queue, the render — and `total`, and the load is kept
+    steps — its RPCs, the kept rows, its view of the Queue, the render — and `total`, and the load is kept
     under `/card/{cid}`, its re-read apart."""
     from shiftlead.ui import timing
 
@@ -163,7 +163,8 @@ def test_a_cards_page_says_where_its_time_went_and_its_loads_are_kept(tmp_path, 
     r = c.get(f"/card/{quote('s#TD-20', safe='')}")
     assert r.status_code == 200
     steps = [p.partition(";dur=")[0] for p in r.headers["server-timing"].split(", ")]
-    assert steps[-1] == "total" and {"rpc_queue", "mail", "inbox", "views", "render"} <= set(steps)
+    assert steps[-1] == "total" and {"rpc_queue", "rows", "inbox", "view", "render"} <= set(steps)
+    assert not {"mail", "views"} & set(steps)
     c.get(f"/card/{quote('s#TD-20', safe='')}?part=1")
     assert list(timing.RECENT) == ["/card/{cid}", "/card/{cid}?part=1"]
     kept = timing.RECENT["/card/{cid}"][-1]

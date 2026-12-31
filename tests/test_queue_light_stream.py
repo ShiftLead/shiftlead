@@ -3,7 +3,7 @@ page open `/events?light=1`, since they read only `rows`, `counts`, `usage` and 
 each still reads its lists again on a `rows` move and on a `counts` move, and draws the counts.
 
 Under node, with a fake clock, a fake socket and a fake `document` that dispatches: app.js is evaluated, each
-page's stream block (from its `let rowsRev = null;` to its `ao:counts` listener) is run with the real
+page's stream block (from its `AO.rowsMoved` to its `ao:counts` listener) is run with the real
 `connectEvents` and the real `AO.readGate` (TD-3364), and frames are said on the socket it opened."""
 
 from __future__ import annotations
@@ -26,14 +26,18 @@ def _block(start: str, stop: str) -> str:
     """The page's stream block: from its rows' handler to its counts listener's end."""
     page = JS[JS.index(start) :]
     page = page[: page.index(stop)]
-    rows = page.index("let rowsRev = null;")
-    return page[rows : page.index(END, rows) + len(END)]
+    rows = page.index("const drawnRev =" if "const drawnRev =" in page else "const onRows = AO.rowsMoved(")
+    drawn = "const lists = { dataset: {} }, box = null, $ = () => lists;\n"  # a page drawn with no `data-rev`
+    return drawn + page[rows : page.index(END, rows) + len(END)]
 
 
 BLOCKS = {
     "queue": _block("AO.queue = function", "AO.REPO_WINDOWS"),
     "card": _block("AO.cardPage = function", "AO.briefs = function"),
 }
+# the same pages drawn at a `rev` a build has passed by the time their stream joins (`data-rev`, TD-4704)
+BEHIND = {f"{k}_behind": v.replace("dataset: {} }", 'dataset: { rev: "0" } }') for k, v in BLOCKS.items()}
+BLOCKS |= BEHIND
 
 PROBE = r"""
 const fs = require("fs");
@@ -90,7 +94,7 @@ for (const [name, block] of Object.entries(BLOCKS)) {
   sockets = []; timers = []; listeners = {}; drawn.length = 0;
   let rereads = 0;
   const gate = AO.readGate({ send: () => { rereads++; } });
-  new Function("connectEvents", "gate", "document", block)(AO.connectEvents, gate, document);
+  new Function("connectEvents", "gate", "document", "AO", block)(AO.connectEvents, gate, document, AO);
   const s = sockets[sockets.length - 1];
   s.readyState = 1;
   const say = (ev) => s.onmessage({ data: JSON.stringify(ev) });
@@ -147,3 +151,8 @@ def test_each_reads_again_on_a_rows_move_and_draws_the_counts(probe, page):
     # the counts are drawn as they come; a `rows` and a `counts` move inside one wait of 1.5 s are one read (TD-3364)
     assert got["drawn"] == [7, 8, 9]
     assert (got["rows_soon"], got["both_moved"], got["later"], got["counts_moved"]) == (0, 1, 1, 2)
+
+
+@pytest.mark.parametrize("page", ["queue", "card"])
+def test_a_page_drawn_behind_reads_again_on_the_streams_first_event(probe, page):
+    assert probe[f"{page}_behind"]["first_rows"] == 1

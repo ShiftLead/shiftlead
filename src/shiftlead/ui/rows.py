@@ -5,8 +5,10 @@ What the Inbox, the Queue, a card's page, `/api/person/inbox` and a ledger row's
 boards, the person inbox and the home's `queue` reading — every open board row with its standing and doer, the
 `queue` reading itself, and **a person's view** of them by name (the ledger's rows that wait on them, `ledger`, and
 the cards' mail, `sections` and `later`) — is derived here, on a worker thread, and never by a request: a request
-takes the reading from memory. The `RowsKeeper` builds it at the UI's start and keeps it as long as the UI process
-runs, not as long as a page's stream is open, so the first page after an idle hour finds it.
+takes the reading from memory: a copy of its own (`get`), or, for the Queue and a card's page, the **kept pair**
+shared and never written (`pair`; §4.5 *The Queue's own time*, TD-4704). The `RowsKeeper` builds it at the UI's
+start and keeps it as long as the UI process runs, not as long as a page's stream is open, so the first page after
+an idle hour finds it.
 
 **When it builds.** An input that carries a revision — an `inbox` event, a `gone`, a press this process answered, a
 settings write (`stir`) — asks for a build at once; a session's delta that moves what a row reads (`SHAPE_KEYS`,
@@ -32,7 +34,8 @@ answered `None` past it: the page is drawn as still loading, never a list's empt
 reads the kept rows more than once passes each read what its first wait left (`get`'s `wait`). A
 request that names counts — a press's, which the home answered and this process handed the page (`COOKIE`), or a
 `queue` reading's the page read — waits, `WAIT` at most, for rows made from readings at or past them, so a re-read
-after a press, made here, by another process or by `ao`, never draws its row back (§4.5 *Responsiveness* rule 1).
+after a press never draws its row back (§4.5 *Responsiveness* rule 1). The Queue and a card's page read no `queue`
+reading where the kept pair stands, and behind a press made here ask the RPC instead (§4.5 *The Queue's own time*).
 A press answered *running* is no different: its operation's end (an `op` event, TD-3193) carries the counts its
 write moved, which the page writes as its `rows_at` (`AO.opEnded`, TD-3255), so only its own re-read waits on them;
 the keeper takes the end as an input moved and builds at once. While the last build to end failed, no read waits:
@@ -358,6 +361,18 @@ def named_by(ev: Mapping[str, Any]) -> dict[str, Any] | None:
     return {k: counts[k] for k in ("n", "rev", "rank", "q") if counts.get(k) is not None}
 
 
+class Pair(NamedTuple):
+    """The **kept pair** as one step took it (§4.5 screen 12 *The Queue's own time* item 2, TD-4704): the build's
+    `queue` reading and the kept reading made with it, both **shared and never to be written**, the rows presses hold
+    out, the `rev` of these rows, and whether the pair stands."""
+
+    queue: Any
+    got: Mapping[str, Any]
+    held: Hold
+    rev: int
+    stands: bool
+
+
 class Making:
     """A find index to be made, or being made: of the reading `serial` names, the asks that wait sharing `made`."""
 
@@ -429,7 +444,7 @@ class RowsKeeper:
         self._streams = streams
         self._moved = moved
         self._keep = keep
-        self._blob: bytes | None = None  # the kept reading, pickled: every read is its own copy, never shared
+        self._blob: bytes | None = None  # the kept reading, pickled: every `get` is its own copy
         # the find's index (§4.5 screen 12 *The read*, TD-3942, TD-4157): the build's `queue` reading, outside the
         # reading and its pickle, what makes the index of them, and the index of the kept reading once made — shared by
         # every ask and never written, `(serial, index)`, the serial `builds`' as the reading was put in place
@@ -522,6 +537,26 @@ class RowsKeeper:
             return None
         await self._wait(at, wait, press)
         return pickle.loads(self._blob) if self._blob is not None else None
+
+    async def pair(self, at: Mapping[str, Any] | None = None, wait: float | None = None, press: int = 0) -> Pair | None:
+        """The kept pair, not copied; None where no rows are kept. A read that names counts (`at`) or a press serial
+        waits for them first, as `get` does; any other waits for nothing. The pair **stands** while the last build to
+        end kept a reading, the keeper is not down, the pair's build began after the last press serial given, sent by
+        this read or not, and its counts are at or past `at`."""
+        if not KEEP:
+            return None
+        self.start()
+        if at or press:
+            await self._wait(at, wait, press)
+        if self._kept is None:
+            return None
+        stands = (
+            not self._failed
+            and self.down is None
+            and self._kept_press >= self.presses
+            and readcount.at_or_past(self.counts, at)
+        )
+        return Pair(self._queue, self._kept, self.held(), self.rev, stands)
 
     async def found(
         self, at: Mapping[str, Any] | None = None, wait: float | None = None, press: int = 0
