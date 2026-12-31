@@ -97,7 +97,9 @@ def client(monkeypatch, tmp_path):
                 return {"entries": [] if kw.get("id") not in (None, "person") else [ask]}
             return replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             yield {"event": "session", "session": waiting}
 
     from shiftlead.ui import app as ui

@@ -699,7 +699,9 @@ class _Feed:
         assert method == "list", method
         return [dict(s) for s in self.sessions]
 
-    async def subscribe(self, omit=None):
+    async def subscribe(self, omit=None, answered=None):
+        if answered:
+            answered()
         self.subscribed.set()
         while True:
             ev = await self.events.get()

@@ -308,7 +308,9 @@ def test_the_pages_one_subscriber_asks_for_its_events_and_its_seed_without_what_
                 return {root: _reading(root)}
             return {"entries": []} if method == "inbox" else ([] if method == "list" else {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             asked.append(("subscribe", omit))
             await asyncio.sleep(0.3)
             return

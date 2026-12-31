@@ -1153,7 +1153,9 @@ def test_the_flat_pages_rollup_counts_its_sessions_on_load_and_on_a_delta(tmp_pa
         async def call(self, method, **kw):
             return {"entries": []} if method == "inbox" else replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             yield {"event": "session", "session": fleet[0]}
 
     monkeypatch.setattr(ui, "LocalClient", Fake)
