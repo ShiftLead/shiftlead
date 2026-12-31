@@ -324,7 +324,9 @@ def _keep(p: _Pass, key: str, record: Mapping[str, Any] | None, q: Question, ite
     if record is None or record.get("closed_at"):
         if not q.due or q.digest is None or (p.ours is not None and not p.ours()):
             return JobStep(key)
-        p.store.put_job({**new_record(q.entry, q.digest, now), "items": items}, "a question is due", again=False)
+        was = {"unclear": record["unclear"]} if record and record.get("unclear") else {}  # told again (*It is told*)
+        new = {**new_record(q.entry, q.digest, now), "items": items, **was}
+        p.store.put_job(new, "a question is due", again=False)
         return JobStep(key, act=JobAct("pass", "new"), made=Made(True))
     new, act = dict(record), JobAct("reconcile", "reworded")
     if q.unclear:  # the words of the latest **Not clear**

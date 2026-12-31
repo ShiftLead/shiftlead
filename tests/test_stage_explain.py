@@ -226,6 +226,36 @@ def test_an_entry_with_a_design_pr_tells_its_numbers(run, prs, line):
     assert line in brief_of("explainer", record=run.record())
 
 
+@pytest.mark.parametrize(
+    "more, line",
+    [
+        ({}, "at the default branch: `docs/synopses/TD-5.md`\n"),
+        (
+            {"part_of": "TD-3", "design_pr": [70]},
+            "at that pull request's head: `docs/synopses/TD-5.md`; where it has none, that of the entry it is part "
+            "of, `docs/synopses/TD-3.md`\n",
+        ),
+    ],
+)
+def test_the_synopsis_named_first_is_the_entrys_own_then_its_parents(run, more, line):
+    run.entries = [entry(**more)]
+    run()
+    assert f"- Its synopsis, where there is one, {line}" in brief_of("explainer", record=run.record())
+
+
+def test_a_question_that_comes_back_after_not_yet_is_told_the_words_marked_not_clear(run):
+    run()
+    run.entries = [entry(need(state="answered", answered={"words": "Not clear"}))]
+    run()
+    run.entries = [entry(need(state="waiting", answered={"words": "Not yet"}))]
+    run(sessions=holder(run))
+    assert run.record()["closed_at"]
+    run.entries = [entry()]
+    run()
+    assert not run.record()["closed_at"] and run.record()["unclear"]["ask"] == ASK
+    assert "was marked Not clear" in brief_of("explainer", record=run.record())
+
+
 def put_entry_file(store, text):  # noqa: F811
     root = store.root
     path = root / "docs" / "ledger" / "TD-5.md"

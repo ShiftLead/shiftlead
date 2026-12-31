@@ -118,9 +118,11 @@ def _explain_words(record: Mapping[str, Any]) -> str:
     if numbers:
         label = "Its pull requests, oldest first" if len(numbers) > 1 else "Its pull request"
         lines.append(f"- {label}: {', '.join(numbers)}")
-    synopsis = f"docs/synopses/{asked.get('parent') or entry}.md"
+    synopsis = f"`docs/synopses/{entry}.md`"  # a design's own comes first, as `StageStore.links` has it
+    if parent := asked.get("parent"):
+        synopsis += f"; where it has none, that of the entry it is part of, `docs/synopses/{parent}.md`"
     head = "the newest pull request's head" if len(numbers) > 1 else "that pull request's head"
-    lines.append(f"- Its synopsis, where there is one, at {head}: `{synopsis}`")
+    lines.append(f"- Its synopsis, where there is one, at {head if numbers else 'the default branch'}: {synopsis}")
     lines += ["", f"**The question:** {asked.get('ask') or ''}", "", "**The answers offered**, counted from 1:"]
     lines += [f"{n}. {a}" for n, a in enumerate(asked.get("answers") or (), 1)]
     said = asked.get("recommend") or "none"
