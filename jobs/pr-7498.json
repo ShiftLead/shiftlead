@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-7498",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T13:13:07.020253+00:00",
@@ -15,6 +15,17 @@
  "offers": 1,
  "waits": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "Superseded: the pull request only recorded a wait for TD-4769 to be live, and promote/live c266a60923 now holds #7490. TD-4770's open question and gate are unchanged; the tech lead agreed.",
+   "by": "ao-shiftlead-job-pr-7498",
+   "to": "closed",
+   "head": "5beb839cb23fb2e3caac5a9d79d8e2f77fedcfa0",
+   "at": "2026-12-31T14:17:33Z"
+  }
+ ],
+ "closed_at": "2026-12-31T14:17:33Z",
+ "closed_holder": "ao-shiftlead-job-pr-7498"
 }
