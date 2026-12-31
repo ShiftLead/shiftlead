@@ -289,7 +289,9 @@ reach:                                        # §4.5b *The setting*: the person
   ([ADR 2026-10-12](../decisions/2026-10-12-ledgerboard-dev-cadence-shiftlead.md), *Its own roster*; TD-584, built by TD-590). A repo is
   registered with `ao repo add` (§4.7, TD-1010), which offers agent-cadence's adoption as a PR for a repo
   without it, and a registered repo that lacks what *The seams*, below, require is unserved until it has
-  it ([ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), TD-1009). Directories that are not
+  it ([ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), TD-1009). The Personal repo is the
+  exception: `personal_set` puts its checkout on the roster itself, and it is asked for no seam (§4.9f *The Personal
+  repo*). Directories that are not
   repos are not registered anywhere: New session takes a path, and the host agent remembers recent
   ones per host in `~/.shiftlead/recent_dirs`, and the login the person last started a session on, per tool, in
   `~/.shiftlead/last_login` (§4.9e *The launch on a login*).
