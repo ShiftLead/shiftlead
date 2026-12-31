@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-4770",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T12:26:48Z",
@@ -16,8 +16,71 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "Step 0 of the entry: the live copy (promote/live a55d744a) does not hold TD-4769 yet, so nothing can be read. PR #7498 notes it in the Log and holds the entry with until 2027-01-01; it should merge and the entry be offered again that day.",
+   "by": "ao-shiftlead-build-td-4770",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-4770",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T12:26:42Z",
+    "ended": "2026-12-31T12:55:05Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 655465,
+      "cache_write": 62096,
+      "input": 20,
+      "output": 3964,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3536
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T12:55:05Z"
+  }
+ ],
+ "intent": {
+  "person": "paul",
+  "ask": "TD-4770 cannot read the live Inbox until its fix is deployed, so should the wait be reviewed and merged?",
+  "context": "Step 0 of the entry: the live copy (promote/live a55d744a) does not hold TD-4769 yet, so nothing can be read. PR #7498 notes it in the Log and holds the entry with until 2027-01-01; it should merge and the entry be offered again that day.",
+  "answers": {
+   "Merge the wait \u2014 a session reviews": "review",
+   "Try the reading again \u2014 a session takes TD-4770 up now; it reads the live Inbox only if you have promoted the fix by then.": "build",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Measuring the live Inbox page after a fix meant to make it open faster, to see whether it now meets its speed targets.",
+   "rounds": [],
+   "open": "The live copy, last promoted 31 December 2026, lacks the fix (#7490), so nothing has been measured.",
+   "links": [],
+   "full": "Step 0 of the entry: the live copy (promote/live a55d744a) does not hold TD-4769 yet, so nothing can be read. PR #7498 notes it in the Log and holds the entry with until 2027-01-01; it should merge and the entry be offered again that day.",
+   "recommend": "Merge the wait",
+   "because": "The pull request only records the wait, and merging it keeps the reading for a day when the fix may be live.",
+   "by": "ao-shiftlead-build-td-4770"
+  },
+  "at": "2026-12-31T12:55:05Z",
+  "nonce": "18b763470509-2ac7f6a5fe31bb61",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
@@ -25,5 +88,6 @@
  "spent_before": {
   "ao-shiftlead-build-td-4770": {}
  },
- "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+ "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
+ "check_waits": null
 }
