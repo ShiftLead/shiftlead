@@ -5,18 +5,25 @@
  "object": "7510",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7510",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4791",
  "pr": 7510,
- "entered_at": "2026-12-31T16:59:56Z",
+ "entered_at": "2026-12-31T17:01:13Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c6839f548c3bdd90323a89a3705411dab608f305",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "c6839f548c3bdd90323a89a3705411dab608f305",
    "at": "2026-12-31T16:59:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c6839f548c: one Log line on TD-4791, every checkable claim true (origin promote/live is be4a5494d0, #7493; TD-4790 is unarchived there and #7504 is not an ancestor); merges cleanly, precheck green.",
+   "by": "ao-shiftlead-review-job-pr-7510",
+   "to": "protected-read",
+   "head": "c6839f548c3bdd90323a89a3705411dab608f305",
+   "at": "2026-12-31T17:01:13Z"
   }
  ],
  "closed_at": null
