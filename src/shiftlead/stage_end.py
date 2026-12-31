@@ -1428,6 +1428,30 @@ def _check_filing(  # noqa: C901 — TD-3724
     return why, head
 
 
+def _explainer(
+    store: StageStore,
+    root: str,
+    tid: str,
+    caller: str,
+    outcome: str,
+    reason: str,
+    explanation: str | None,
+    leased: bool,
+    others: tuple[object, ...],
+) -> dict | None:
+    """The explainer's end, and the refusal of it from any other session; None where neither is so. Its session holds
+    the question's reference (§4.9i, TD-4167); `others` are the flags of an entry's and an audit's end."""
+    from shiftlead import stage_explain_end  # it imports this module
+
+    if stage_explain_end.is_ref(tid):
+        if any(x is not None for x in others):
+            return {"refused": "the explainer's end takes `--explanation` or `--reason` alone"}
+        return stage_explain_end.end(store, root, tid, caller, outcome, reason, explanation, leased=leased)
+    if explanation is not None or outcome == stage_explain_end.EXPLAINED:
+        return {"refused": "`explained` and `--explanation` are the explainer's alone: this session explains nothing"}
+    return None
+
+
 def _call(
     store: StageStore,
     root: str,
@@ -1452,14 +1476,12 @@ def _call(
     claimed: Collection[str] = (),
     explanation: str | None = None,
 ) -> dict:
-    from shiftlead import stage_audit_end, stage_explain_end, stage_job_end  # each imports this module
+    from shiftlead import stage_audit_end, stage_job_end  # each imports this module
 
-    if stage_explain_end.is_ref(tid):  # the explainer's session holds the question's reference (§4.9i, TD-4167)
-        if question is not None or waive is not None or filing is not None or fix_pr is not None:
-            return {"refused": "the explainer's end takes `--explanation` or `--reason` alone"}
-        return stage_explain_end.end(store, root, tid, caller, outcome, reason, explanation, leased=leased)
-    if explanation is not None or outcome == stage_explain_end.EXPLAINED:
-        return {"refused": "`explained` and `--explanation` are the explainer's alone: this session explains nothing"}
+    theirs = (question, waive, filing, fix_pr)
+    got = _explainer(store, root, tid, caller, outcome, reason, explanation, leased, theirs)
+    if got is not None:
+        return got
 
     found = counts(outcome, findings, blocking)
     # a moved repo's answer job holds its entry's `TD-n`, told from an entry's stage by the job's record (§4.4b)

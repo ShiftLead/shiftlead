@@ -9,6 +9,7 @@ end is taken and the words are thrown away.
 from __future__ import annotations
 
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +75,18 @@ def current_digest(store: StageStore, root: str, tid: str) -> str | None:
     return board.entry_digest(text)
 
 
+def _give_up(store: StageStore, record: Mapping[str, Any], caller: str, reason: str, closed: bool) -> str:
+    """`other`: the question's digest is given up on, with no notice, and the question is left as it is."""
+    if not reason.strip():
+        raise Refused("`other` needs `--reason`")
+    if not closed:
+        row = {"outcome": flow3.OTHER, "by": caller, "reason": reason.strip(), "at": _now()}
+        new = {**record, "holder": None, "given_up": record.get("question")}
+        new["history"] = [*(record.get("history") or []), row]
+        store.put_job(new, "other: the question is left as it is", again=True)
+    return "the question is left as it is"
+
+
 def end(
     store: StageStore,
     root: str,
@@ -99,14 +112,7 @@ def end(
         raise Refused(f"{ref} is no longer this session's: its question moved on, so end your turn")
     reply = {"entry": ref, "outcome": outcome}
     if outcome == flow3.OTHER:
-        if not reason.strip():
-            raise Refused("`other` needs `--reason`")
-        if not closed:
-            row = {"outcome": outcome, "by": caller, "reason": reason.strip(), "at": _now()}
-            new = {**record, "holder": None, "given_up": record.get("question")}
-            new["history"] = [*(record.get("history") or []), row]
-            store.put_job(new, "other: the question is left as it is", again=True)
-        return {**reply, "went": "the question is left as it is"}
+        return {**reply, "went": _give_up(store, record, caller, reason, closed)}
     if explanation is None:
         raise Refused(f"`{EXPLAINED}` needs `--explanation <file>`")
     answers = list((record.get("asked") or {}).get("answers") or ())

@@ -356,6 +356,49 @@ def _held(p: _Pass, key: str, record: Mapping[str, Any], q: Question) -> JobStep
     return _offer(p, key, q, act)
 
 
+def _act(steps: list[JobStep], key: str, do: Callable[[], JobStep]) -> None:
+    """One record's act onto the pass's steps: one question's failure must not stop the pass over the others."""
+    try:
+        steps.append(do())
+    except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
+        log.info("an act on %s found the state branch moved; it is chosen again", key)
+    except Exception as e:  # noqa: BLE001 — logged and reported as the record's step
+        log.exception("an act on %s failed", key)
+        steps.append(JobStep(key, made=Made(False, f"the act failed: {e}")))
+
+
+def _settle(
+    p: _Pass,
+    steps: list[JobStep],
+    records: Mapping[str, dict[str, Any]],
+    wanted: Mapping[str, Question],
+    theirs: Collection[str],
+    items: Mapping[str, list[str]],
+    stamp: str,
+) -> None:
+    """Each record closed or kept by its question."""
+    for key, record in records.items():
+        if key not in wanted and key not in theirs and not record.get("closed_at"):
+            _act(steps, key, lambda record=record: _close(p, record))
+    for key, q in wanted.items():
+        if key not in theirs:
+            got = items.get(q.entry, [])
+            _act(steps, key, lambda key=key, q=q, got=got: _keep(p, key, records.get(key), q, got, stamp))
+
+
+def _offer_one(p: _Pass, steps: list[JobStep], mine: Iterable[dict[str, Any]], wanted: Mapping[str, Question]) -> None:
+    """The oldest `due` first, until one session starts or is held for room."""
+    for r in sorted(mine, key=lambda r: (str(r.get("due") or ""), str(r["id"]))):
+        key = str(r["id"])
+        q = wanted[key]
+        if r.get("holder") or r.get("words") or r.get("given_up") == r.get("question") or not q.due:
+            continue
+        _act(steps, key, lambda key=key, q=q: _offer(p, key, q, JobAct("offer")))
+        made = steps[-1].made if steps else None
+        if made and (made.made or made.room is not None):
+            return  # one session a pass; one held for room holds the seat's place (§4.9 *Room on a host*)
+
+
 def seat_pass(
     store: StageStore,
     questions: Mapping[str, Question],
@@ -379,24 +422,8 @@ def seat_pass(
     stamp = f.now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     wanted = {key_of(t): q for t, q in questions.items()}
     steps: list[JobStep] = []
-
-    def act(key: str, do: Callable[[], JobStep]) -> None:
-        try:
-            steps.append(do())
-        except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
-            log.info("an act on %s found the state branch moved; it is chosen again", key)
-        except Exception as e:  # noqa: BLE001 — one question's failure must not stop the pass over the others
-            log.exception("an act on %s failed", key)
-            steps.append(JobStep(key, made=Made(False, f"the act failed: {e}")))
-
     theirs = {k for k, r in records.items() if not r.get("closed_at") and r.get("team") and elsewhere(r.get("team"))}
-    for key, record in records.items():
-        if key not in wanted and key not in theirs and not record.get("closed_at"):
-            act(key, lambda record=record: _close(p, record))
-    for key, q in wanted.items():
-        if key not in theirs:
-            got = (items or {}).get(q.entry, [])
-            act(key, lambda key=key, q=q, got=got: _keep(p, key, records.get(key), q, got, stamp))
+    _settle(p, steps, records, wanted, theirs, items or {}, stamp)
     try:
         records = _records(store)
     except (StateError, ValueError):
@@ -405,22 +432,10 @@ def seat_pass(
     mine = [r for k, r in records.items() if k in wanted and k not in theirs and not r.get("closed_at")]
     for r in mine:
         if r.get("holder"):
-            act(str(r["id"]), lambda r=r: _held(p, str(r["id"]), r, wanted[str(r["id"])]))
-    if not f.may_start or not f.started:
-        return tuple(steps)
-    running = any(busy(r, f) for r in records.values())
+            _act(steps, str(r["id"]), lambda r=r: _held(p, str(r["id"]), r, wanted[str(r["id"])]))
     started_now = any(s.act is not None and s.act.name in ("offer", "offer-again") and s.made for s in steps)
-    if running or started_now:
-        return tuple(steps)
-    for r in sorted(mine, key=lambda r: (str(r.get("due") or ""), str(r["id"]))):
-        key = str(r["id"])
-        q = wanted[key]
-        if r.get("holder") or r.get("words") or r.get("given_up") == r.get("question") or not q.due:
-            continue
-        act(key, lambda key=key, q=q: _offer(p, key, q, JobAct("offer")))
-        made = steps[-1].made if steps else None
-        if made and (made.made or made.room is not None):
-            break  # one session a pass; one held for room holds the seat's place (§4.9 *Room on a host*)
+    if f.may_start and f.started and not started_now and not any(busy(r, f) for r in records.values()):
+        _offer_one(p, steps, mine, wanted)
     return tuple(steps)
 
 
