@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4748",
+ "holder": null,
  "branch": "build-td-4748",
  "pr": 7523,
  "entered_at": "2026-12-31T18:40:00Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "3e58fc04f371d9e4a93926cc8aed24c43d799d2d",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "3e58fc04f371d9e4a93926cc8aed24c43d799d2d",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:40:00Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 3e58fc04f3 by refs; I ran no code myself. Precheck is green at this head and it merges clean with main. Done when holds by the code and its tests: serve's first step writes a new home switched (marker last) or refuses an old-shape one before anything is written, and ao switch-over is gone with nothing in src, scripts or tests still importing it. A switched home returns first, whatever else it holds: the live home has cut_over and logins.yml, and its one container node has a logins.yml, so a promote is not refused. The scratch homes of look_home, judge_build and the test child build HostAgent directly, so the refusal does not reach them. The settings.yml rewrite falls back to a whole write wherever the added line does not read back the same. Five minor findings, none blocking; 1 to 4 are the earlier review's, checked and still there. 1. minor: 4.9e-switch-over.md:154 and :175 say 'the check names it/each'; that check is gone. 2. minor: stale text: 4.9d 'At the cut-over' (Built-in seats) tells the move and answers file in the present tense; tests/test_link.py:861 cites 4.9e 'The window'; team_skill.md:17 ties the marker to the window alone. 3. minor: firststart._is_node repeats hosts.is_node; call that one. 4. minor: a container node with profiles.yml and no logins.yml is told to run 'move --host', which the older ShiftLead refuses on a container node (_host_refusal); 4.9e says the same. 5. minor: on a new home whose settings.yml does not read, prepare() returns None with no log line, so the agent starts on the first shape and stays there after the file is mended, until it is next started. 4.9e says the file is left as it is, not that the home then runs unswitched; a warning naming the file and the restart would say so.",
+   "by": "ao-shiftlead-protected-read-td-4748",
+   "to": "merge",
+   "head": "3e58fc04f371d9e4a93926cc8aed24c43d799d2d",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4748",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:40:33Z",
+    "ended": "2026-12-31T18:42:24Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 296763,
+      "cache_write": 106247,
+      "input": 10,
+      "output": 3852,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9864
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T18:42:24Z"
   }
  ],
  "intent": null,
@@ -244,5 +290,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3e58fc04f371d9e4a93926cc8aed24c43d799d2d",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
