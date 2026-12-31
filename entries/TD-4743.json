@@ -2,17 +2,18 @@
  "id": "TD-4743",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4743",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4743",
  "pr": 7538,
- "entered_at": "2026-12-31T20:54:53Z",
+ "entered_at": "2026-12-31T21:20:35Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "712a73b1910fa0c484410c61f083b0da06f55ed9",
+   "head": "bf27a0d15375ce199d5b45fae390965848989fd3",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T20:54:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at bf27a0d153. The six findings of the last read are answered. The change's new tests (37) and the test files it edits (309) pass here. On look_home's seeded home with a team, ten warm loads left some 4 to 5 ms that no step names, inside the 30 ms bound. The screenshot matches the lines that cite it. Of 13 breaks I made in the change one at a time, the tests caught 8; one of the other five (the lanes' read not handed the repos) changes nothing, since the request's memory answers it. Minor: 1. Four parts of the change have no test that fails without them. The code is right by reading; I broke all four together and the 7,047 tests that import the UI still passed. All are in src/shiftlead/ui/app.py: - `kept_sections` dropping the rows a press holds, so a load just after a press could count a row the person has dismissed. - the route not reading the kept rows while the \"not the person's\" banner stands. test_an_inbox_answered_under_the_banner_is_counted passes either way, because its kept rows and its `inbox` hold the same mail. - `team_spend` keeping its last reading on a 503. - the Repo page's load taking the \"asked you\" lines from `asked_rows` and not from the copy. 2. docs/design/4.5-ui.md still speaks of this build as to come in two places outside item 1: \"as TD-4743 is to do for Sessions\" (about line 7084) and \"Whichever of TD-4743 and TD-4774 is built first makes it so\" (about line 7626). It is built, and it made it so.",
+   "by": "ao-shiftlead-review-td-4743",
+   "to": "protected-read",
+   "head": "bf27a0d15375ce199d5b45fae390965848989fd3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4743",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T20:55:07Z",
+    "ended": "2026-12-31T21:20:35Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1783619,
+      "cache_write": 154572,
+      "input": 32,
+      "output": 12503,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8435
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 18966,
+      "cache_read": 1281124,
+      "cache_write": 166116,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9646
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T21:20:35Z"
   }
  ],
  "intent": null,
