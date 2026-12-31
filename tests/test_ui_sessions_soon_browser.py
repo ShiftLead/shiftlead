@@ -222,9 +222,7 @@ def served(world):  # noqa: F811
 
 
 def _run(browser_python, url, name):
-    p = subprocess.run(
-        [browser_python, "-c", RUN, url, name], input=HOLD, capture_output=True, text=True, timeout=240
-    )
+    p = subprocess.run([browser_python, "-c", RUN, url, name], input=HOLD, capture_output=True, text=True, timeout=240)
     assert p.returncode == 0, p.stderr[-3000:]
     out = json.loads(p.stdout)
     assert out["errs"] == []
