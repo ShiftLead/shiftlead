@@ -328,12 +328,12 @@ def test_the_page_wires_the_tabs_the_read_and_the_filter():
     # the read: on the tab's opening alone — never from a delta's render — and it draws the pinned chips again
     assert focus.count('fetch("/api/saved_prompts")') == 1
     draw_tabs = focus[focus.index("function drawTabs()") : focus.index("function renderPrompts(v)")]
-    assert "if (seen && !savedSeen) readSaved();" in draw_tabs
+    assert "if (savedInView && !savedSeen) readSaved();" in draw_tabs
     read = focus[focus.index("async function readSaved()") : focus.index("function drawTabs()")]
     assert "drawPins(savedRead.rows)" in read
     # a delta's redraw of the Sent rows applies the filter again
     sent = focus[focus.index("function drawSent()") : focus.index("function drawSaved()")]
-    assert 'applyFilter($("#pfsent"), $("#promptlist"), AO.sentFilterTexts(promptsV));' in sent
+    assert 'applyListFilter($("#pfsent"), $("#promptlist"), AO.sentFilterTexts(promptsV));' in sent
     rp = focus[focus.index("function renderPrompts(v)") : focus.index("if (pcard) {")]
     assert "drawSent();" in rp and "readSaved" not in rp
     # the Saved tab goes with the composer: a Take over's delta draws it

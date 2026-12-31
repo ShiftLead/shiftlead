@@ -237,7 +237,7 @@ def test_the_cards_pages_patch_and_whole_draw_keep_a_reason_typed_in_why():
     p = CP[CP.index("function patch()") : CP.index("function boxLeft(")]
     assert ".replaceWith(" not in p  # every unit and header part goes through swap
     assert "swap(u, ru);" in p and "swap(a, b);" in p
-    w = CP[CP.index("function drawWhole(back)") :]
+    w = CP[CP.index("function drawWhole(toBack)") :]
     w = w[: w.index("\n    }\n")]
     assert w.index("whys = AO.denyWhys(lists)") < w.index("lists.innerHTML = readingHtml;")
     assert w.index("lists.innerHTML = readingHtml;") < w.index("AO.restoreDenyWhys(lists, whys);")
