@@ -2,23 +2,23 @@
  "id": "TD-3640",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3640",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3640",
  "pr": 7392,
- "entered_at": "2026-12-31T02:45:20Z",
+ "entered_at": "2026-12-31T04:25:22Z",
  "counts": {
-  "build:work-pushed": 5,
+  "build:work-pushed": 6,
   "review:ship": 1,
   "protected-read:changes-wanted": 1
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix it and review again \u2014 a session corrects the card and its two small neighbours, then the work is reviewed again; you do nothing",
+ "answer": null,
  "verdicts": {
   "review": {
    "head": "597ade0ea07083e7379039f1a9fd827d74e7df2f",
@@ -571,6 +571,55 @@
    "to": "build",
    "head": null,
    "at": "2026-12-31T02:45:20Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-3640",
+   "to": "review",
+   "head": "f57aaa0e33559b96bb88e2bf24d93905fe54661d",
+   "run": {
+    "session": "ao-shiftlead-build-td-3640",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T03:24:54Z",
+    "ended": "2026-12-31T04:25:22Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 7165637,
+      "cache_write": 171834,
+      "input": 106,
+      "output": 30811,
+      "turns": 49,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7122
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 512,
+      "output": 185780,
+      "cache_read": 36611423,
+      "cache_write": 1023734,
+      "turns": 235,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.6149
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T04:25:22Z"
   }
  ],
  "intent": null,
