@@ -2,17 +2,17 @@
  "id": "TD-4167",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4167",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4167",
  "pr": 7476,
- "entered_at": "2026-12-31T13:51:46Z",
+ "entered_at": "2026-12-31T13:59:27Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "734172ffcffacc58cdcc882e34761fa85d7b0b9d",
+   "head": "0dc17d2540f36ea438ded992150de32a02b1044c",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T13:51:46Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 0dc17d2540. The last review's two findings are cured and their tests hold: four faults put into the code on purpose were each caught, the related tests (375) pass and the precheck is green. One fault is left to fix. 1. build-changing: the explainer is sent to the wrong synopsis for a design that is part of another entry. `_explain_words` (src/shiftlead/stage_job_start.py:121) builds the path as `docs/synopses/{parent or entry}.md`, so the parent always wins. A synopsis is named for its own design (`docs/synopses/TD-<design>.md`), and 42 designs in this repo have both a synopsis and a parent; for 35 of those the parent has one too, so the wrong file opens with no error. Run on TD-4734 (part of TD-3190, design PR #7496) the brief says \"Its synopsis ... at that pull request's head: docs/synopses/TD-3190.md\", though TD-4734.md exists. Design 4.9i \"It is told\" asks for the synopsis at its pull request's head, and the brief tells the session to check its words against it, so a design's Go would be explained from another design's text. Cure: name the entry's own synopsis first, and the parent's as the one to read where the entry has none (a build's case); or pick by the entry's kind. Test: the brief's synopsis line for a design entry with a parent, and for a build entry with one. 2. minor: the words marked Not clear are lost once the record closes. `_keep` (stage_explain.py) writes a fresh `new_record` over a closed one and does not carry `unclear`, so a question marked Not clear, then put off with Not yet, comes back in thirty days with the explainer told nothing of it. Reproduced on the branch's fixtures. Design 4.9i says it is told wherever an earlier question on the entry was marked Not clear.",
+   "by": "ao-shiftlead-review-td-4167",
+   "to": "build",
+   "head": "0dc17d2540f36ea438ded992150de32a02b1044c",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4167",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T13:52:37Z",
+    "ended": "2026-12-31T13:59:27Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 637273,
+      "cache_write": 146191,
+      "input": 14,
+      "output": 8335,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4638
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 54,
+      "output": 27487,
+      "cache_read": 3375863,
+      "cache_write": 343249,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.9711
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T13:59:27Z"
   }
  ],
  "intent": null,
