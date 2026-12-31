@@ -508,5 +508,7 @@ async def serve(  # noqa: C901 — TD-3721
     try:
         await asyncio.gather(plain(), *([route(), follow()] if route_port else []))
     finally:
+        if fan := getattr(getattr(app, "state", None), "fan", None):
+            await fan.close()  # a run kept for its minute ends at once (§4.5 *The Repo page's own time*)
         for sig in (signal.SIGINT, signal.SIGTERM):
             loop.remove_signal_handler(sig)

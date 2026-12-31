@@ -25,8 +25,8 @@ from sessionorc.client import AgentError, AgentUnavailable
 from shiftlead import teamrun
 from shiftlead.ui import app as ui
 from shiftlead.ui import counts as counts_mod
+from shiftlead.ui import fanout, timing
 from shiftlead.ui import rows as rows_mod
-from shiftlead.ui import timing
 
 pytestmark = [pytest.mark.unit, pytest.mark.keeps_rows]
 
@@ -656,9 +656,11 @@ def test_the_counts_a_join_is_sent_are_put_right_by_the_next_recount(home, drawn
                 assert until(lambda: counted(page)[-1] == load)
 
 
-def test_with_no_other_page_open_a_join_is_sent_what_moved_while_the_page_loaded(home):
-    """This build does not keep the run past its last stream: the new page's stream starts a run, and the home's
-    subscription begins with every repo's reading and every record as they now stand."""
+@pytest.mark.parametrize("minute", [60.0, 0.0], ids=["the kept run", "after the minute"])
+def test_with_no_other_page_open_a_join_is_sent_what_moved_while_the_page_loaded(home, monkeypatch, minute):
+    """The new page's stream joins the run kept for its minute, which the move reached and sends on (TD-4774), or,
+    after it, starts a run whose subscription begins with every record as it now stands."""
+    monkeypatch.setattr(fanout, "KEEP_RUN", minute)
     home.first_records = True
     home.fleet[0] = {**home.fleet[0], "state": "working"}
     with TestClient(app()) as c:
@@ -669,6 +671,9 @@ def test_with_no_other_page_open_a_join_is_sent_what_moved_while_the_page_loaded
             home.fleet[1] = {**home.fleet[1], "state": "needs-you", "pending": {"kind": "question", "text": "which?"}}
             merged = [{"number": 812, "state": "merged"}]
             home.repos[home.root] = {**home.repos[home.root], "n": 2, "prs": {"open": [], "recent": merged}}
+            home.push({"event": "session", "session": dict(home.fleet[0])})
+            home.push({"event": "session", "session": dict(home.fleet[1])})
+            home.push({"event": "repos", "root": home.root, "repo": dict(home.repos[home.root])})
         with c.websocket_connect("/events") as ws:
             page = Page(ws)
             assert until(lambda: page.card("g2").get("state") == "idle")
@@ -754,11 +759,10 @@ def test_a_summary_that_shapes_only_the_rows_it_sends_draws_what_the_whole_one_d
     members = [member("g1", "/r/samscrape"), member("g2", "/r/samscrape")]
     doing = {"grind": [{"id": "gone-doer-with-a-long-name", "text": "old", "at": NOW}]}
     doing["grind"] += [{"id": "g1", "text": f"line {i}", "at": NOW} for i in range(70)]
-    whole = ui.team_summary("grind", members, {}, doing)
-    cut = ui.team_summary("grind", members, {}, doing, shown_only=True)
-    for key in ("doing_sent", "doing_more", "doer_w", "face"):
-        assert cut[key] == whole[key], key
-    assert len(cut["doing"]) == len(cut["doing_sent"]) < len(whole["doing"])
+    cut = ui.team_summary("grind", members, {}, doing)
+    assert len(cut["called"]) == 71 > len(cut["doing"]) == len(cut["doing_sent"])
+    assert cut["doing_more"] == 71 - len(cut["doing"])
+    assert cut["doer_w"] == ui.DOER_WIDTH  # from every name of the log, the unsent among them
 
 
 def test_builds_failing_with_none_kept_make_the_sections_from_the_loads_inbox(home, drawn, monkeypatch):

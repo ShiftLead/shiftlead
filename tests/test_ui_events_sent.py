@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from typing import Any
 
 import pytest
@@ -114,8 +115,8 @@ class Home:
                 return
         raise AssertionError("the run never settled")
 
-    async def join(self, *, light: bool = False, focus: str = "") -> Stream:
-        s = Stream(None, light=light, focus=focus)
+    async def join(self, *, light: bool = False, focus: str = "", asked: float | None = None) -> Stream:
+        s = Stream(None, light=light, focus=focus, asked=asked)
         self.streams.append(s)
         self.fan.join(s)
         await self.settle()
@@ -271,6 +272,6 @@ async def test_with_light_streams_alone_nothing_is_made(home):
 async def test_a_stream_joining_a_live_run_is_sent_the_groups_within_a_second(home):
     await home.join()
     await home.quiet()
-    late = await home.join()
+    late = await home.join(asked=time.monotonic())  # its page is of now: nothing has moved since (TD-4774)
     assert await home.on(fan_mod.HEADS_EVERY) == 1
     assert [e["event"] for e in sent(late)] == ["groups"]

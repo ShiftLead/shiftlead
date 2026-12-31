@@ -148,6 +148,17 @@ def test_a_look_that_clears_the_unseen_mark_on_a_working_record_reaches_a_light_
     assert evs == [{"event": "session", "id": "g2", "state": "working"}]
 
 
+def slow_seed(monkeypatch, fake) -> None:
+    real = fake.call
+
+    async def call(self, method, **kw):
+        if method == "list":
+            await asyncio.sleep(0.3)
+        return await real(self, method, **kw)
+
+    monkeypatch.setattr(fake, "call", call)
+
+
 def test_three_pages_share_one_subscription_and_each_delta_is_computed_once(tmp_path, monkeypatch):
     """§4.4 *Per-session views* (TD-617): one subscriber per UI process computes a delta's view, compact
     form and card once, and every connected stream takes its part of that one result — two Sessions pages
@@ -168,6 +179,7 @@ def test_three_pages_share_one_subscription_and_each_delta_is_computed_once(tmp_
         return real_sub(self, omit, answered)
 
     monkeypatch.setattr(Fake, "subscribe", counting)
+    slow_seed(monkeypatch, Fake)  # every page joins while the run seeds, so none is caught up (TD-4774)
     got: dict[str, list] = {}
 
     def drain(ws, key):
