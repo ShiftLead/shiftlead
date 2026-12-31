@@ -2,17 +2,17 @@
  "id": "TD-4702",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4702",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4702",
  "pr": 7431,
- "entered_at": "2026-12-31T00:58:57Z",
+ "entered_at": "2026-12-31T01:02:16Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "6d098e0dcb3380d94def3060d91b2b38d728f8e2",
+   "head": "f683aa4556de41ff68462e2a385e3303a146923d",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:58:57Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7431 at f683aa4556. 4 findings, 1 build-changing. 1. build-changing: TD-4720 does not say what to do if TD-4709 (settings save as changed) lands first. TD-4709 is open with no blocker, while TD-4720 waits on Paul. TD-4720 item 6 and its Done when put the warning \"before a Save\" and say nothing else on either card changes. After TD-4709 the Push card has no Save: \u00a74.5a's Push row has secrets save on leaving the field, and \u00a74.5 \"One way to save\" gives such a change an Undo. Emptying secrets would then sign every device out at once and offer an Undo that does not bring them back, which \u00a74.10 \"Changing the push key's place\" forbids (\"That change has no Undo\"). TD-4721 item 3 covers both orders; TD-4720 needs the same: no Undo on that change, and where the warning stands when there is no Save. 2. minor: \u00a74.9 (docs/design/4.9-org-team-project.md, about line 129) still says \"No secret is in any of the four (Doppler holds them)\", and standing the org up on another machine names nothing to retype. With ShiftLead's own place, secrets/ holds them, and the Telegram token is typed again and devices turn push on again. 3. minor: the card's way to find the chat's number has the person open api.telegram.org/bot<token>/getUpdates in a browser, which leaves the token in that browser's history (and in its sync, if on). \"What it exposes, said plainly\", the synopsis and the question on TD-4702 name only the files. 4. minor: TD-4720's Done when says a home with either secrets set runs the same child as before. A home with only Telegram's secrets set, whose config holds no VAPID_PRIVATE_KEY, runs the --own child for push under \u00a74.10's third case. The sentence should say push.secrets, or a key found in Telegram's config. Checked and holding: nothing else in src runs Doppler; push_key is PERSON_ONLY and not in HOME_EDITS; the nightly backup and the definitions' .gitignore already leave secrets/ out; the mockups match the card text.",
+   "by": "ao-shiftlead-first-read-td-4702",
+   "to": "design",
+   "head": "f683aa4556de41ff68462e2a385e3303a146923d",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4702",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:59:31Z",
+    "ended": "2026-12-31T01:02:16Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 940826,
+      "cache_write": 133798,
+      "input": 20,
+      "output": 10999,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7393
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 44,
+      "output": 34148,
+      "cache_read": 2370388,
+      "cache_write": 290490,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7406
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T01:02:16Z"
   }
  ],
  "intent": null,
