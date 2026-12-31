@@ -141,7 +141,7 @@ def stamp(at: str, now: datetime | None = None) -> str:
     return t.strftime("%m-%d %H:%M" if t.year == now.year else "%Y-%m-%d %H:%M")
 
 
-def chip(build: dict[str, Any], started_at: str = "", a: dict[str, Any] | None = None, **more: Any) -> dict[str, str]:
+def chip(build: dict[str, Any], started_at: str = "", a: dict[str, Any] | None = None, **more: Any) -> dict[str, str]:  # noqa: C901 — TD-3728
     """The top bar's **build** chip (design §4.5a, TD-539), always drawn: `{"text", "title", "cls",
     "at", "rest"}`. *live <MM-DD HH:MM>* — the live commit's committer time, `at` the ISO the page
     reprints in the browser's zone, `rest` what follows it — then *· promoting…* (`inflight`),

@@ -72,7 +72,7 @@ def ledgerboard(root: Path | str) -> dict[str, Any]:
     return {"release": _file_release(copy) if copy is not None else None, "wheel": wheel_release()}
 
 
-def ledger(root: Path | str) -> dict[str, Any]:
+def ledger(root: Path | str) -> dict[str, Any]:  # noqa: C901 — TD-3728
     """The ledger seam: `{path, state, major, entries, why, directory}` — `state` *ok* (it parses and its major
     is one `sessionorc.ledgerboard` knows; `entries` its count), *absent* (neither a file nor a directory at the
     ledger's path), *unreadable* (the file could not be read as text, `ledger:` names a path outside the repo,
@@ -229,7 +229,7 @@ def _forge_repo(source: str) -> str | None:
     return rest if host == "github.com" and rest.count("/") == 1 else None
 
 
-def descends(
+def descends(  # noqa: C901 — TD-3728
     commit: str, roster: Iterable[Path | str], source: str = "", oldest: str | None = None
 ) -> tuple[bool | None, str | None]:
     """Whether `commit` descends from `oldest`, `cadence.OLDEST` unless given (§5 *Which agent-cadence*, TD-1012;

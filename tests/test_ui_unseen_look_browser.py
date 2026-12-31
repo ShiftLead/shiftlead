@@ -53,7 +53,7 @@ print(json.dumps(out))
 
 
 @pytest.fixture
-def served(tmp_path, monkeypatch):
+def served(tmp_path, monkeypatch):  # noqa: C901 — TD-3730
     """The UI on a free port of its own, its host agent a fake that answers the Focus page and counts `seen`."""
     seen: list[str] = []
 

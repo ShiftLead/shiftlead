@@ -34,7 +34,7 @@ def _prefixes() -> tuple[str, ...]:
     return tuple(ledgerboard.prefixes((LEDGER / "README.md").read_text()))
 
 
-def problems(name: str, text: str, ledger_ids: set[str], prefixes: tuple[str, ...] = ()) -> list[str]:
+def problems(name: str, text: str, ledger_ids: set[str], prefixes: tuple[str, ...] = ()) -> list[str]:  # noqa: C901 — TD-3730
     """What is wrong with the synopsis `name` (its file name) holding `text`, against the ledger's ids."""
     out: list[str] = []
     names = "|".join(prefixes or _prefixes())

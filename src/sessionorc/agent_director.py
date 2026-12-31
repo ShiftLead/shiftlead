@@ -116,7 +116,7 @@ class DirectorMixin:
 
     # -- ao pr merge ------------------------------------------------------------------------------------------------
 
-    async def rpc_pr_merge(
+    async def rpc_pr_merge(  # noqa: C901 — TD-3723
         self, pr: str, head: str = "", why: str = "", for_: str = "", caller: Any = None
     ) -> dict[str, Any]:
         """`ao pr merge <repo>#<n> --head <sha> --for person --why "<line>"` (design §4.7, §4.9b *Acting by
@@ -185,7 +185,7 @@ class DirectorMixin:
         self._repos_fresh = True  # the next tick reads the PRs again: this one has closed
         return {"merged": True, "pr": ref, "head": head, "act": mid, "url": got["url"]}
 
-    def _merge_refusal(self, me: Session, r: dict[str, Any], n: int, got: dict[str, Any]) -> str | None:
+    def _merge_refusal(self, me: Session, r: dict[str, Any], n: int, got: dict[str, Any]) -> str | None:  # noqa: C901 — TD-3723
         """What refuses the merge once the live read stands at `--head` (§4.9b): the director's own PR, a PR not
         waiting on the person's merge, one another live session holds, one not ready at that head, one with a file
         outside the merge paths. None: none does."""

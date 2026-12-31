@@ -214,7 +214,7 @@ class SyncMixin:
             except Exception:  # noqa: BLE001 — the next pass tries again
                 log.exception("sync: the pass over %s failed", root)
 
-    async def _sync_repo(self, root: str, auto: bool, clones: list[Any]) -> None:
+    async def _sync_repo(self, root: str, auto: bool, clones: list[Any]) -> None:  # noqa: C901 — TD-3723
         reading = self._repos.get(root) or {}
         prs_r = reading.get("prs") or {}
         if prs_r.get("error"):
@@ -337,7 +337,7 @@ class SyncMixin:
             if gate_dir:
                 await asyncio.to_thread(shutil.rmtree, gate_dir, True)
 
-    async def _sync_merge_in(
+    async def _sync_merge_in(  # noqa: C901 — TD-3723
         self,
         root: str,
         pr: dict[str, Any],

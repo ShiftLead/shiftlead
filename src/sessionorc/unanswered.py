@@ -57,7 +57,7 @@ def _later(a: str | None, b: str | None) -> bool:
     return ta is not None and tb is not None and ta > tb
 
 
-def read(
+def read(  # noqa: C901 — TD-3712
     r: Session | None,
     by: str,
     *,
@@ -177,7 +177,7 @@ def _until(gate: Mapping[str, Any], now: datetime | None) -> str:
     return f"until {clock(resets, now)}" if resets else "until its usage reading resets"
 
 
-def words(stamp: Mapping[str, Any], now: datetime | None = None) -> str:
+def words(stamp: Mapping[str, Any], now: datetime | None = None) -> str:  # noqa: C901 — TD-3712
     """The home's fixed words for a stamp (design §4.9b *Why it did not answer*): one sentence per state,
     the same for every asker, its times local."""
     s = stamp.get("state")

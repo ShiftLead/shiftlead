@@ -458,7 +458,7 @@ def _stamp(t: float) -> str:
     return datetime.fromtimestamp(t, UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def left_behind(
+def left_behind(  # noqa: C901 — TD-3728
     procs: list[Proc], runs: Runs, home: str | Path, now: float, slack: float = LEFT_SLACK, age: float = LEFT_AGE
 ) -> tuple[list[dict[str, Any]], set[int]]:
     """The process trees finished sessions left running (§4.6 *Told what finished sessions left running*), largest

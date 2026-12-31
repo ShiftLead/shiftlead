@@ -114,7 +114,7 @@ def _td(v: Any, where: str) -> str:
     return v
 
 
-def validate(data: Any) -> dict[str, Any]:
+def validate(data: Any) -> dict[str, Any]:  # noqa: C901 — TD-3729
     """The findings file's fields, kept and checked (§4.7 *`ao feedback report`*): any other key is dropped; a
     type, shape or allowed value broken is refused; a count over 999 capped. Raises `Refused`."""
     if not isinstance(data, dict):
@@ -335,7 +335,7 @@ def _last(path: Any) -> str | None:
     return Path(path.rstrip("/")).name or None
 
 
-def name_pairs(
+def name_pairs(  # noqa: C901 — TD-3729
     status: Any,
     org: Any,
     repos: Any,
@@ -520,7 +520,7 @@ def install_checkout(raw: str | None) -> str:
     return checkout
 
 
-def read_build(raw: str | None, run: GitRun = git) -> dict[str, Any]:
+def read_build(raw: str | None, run: GitRun = git) -> dict[str, Any]:  # noqa: C901 — TD-3729
     """`--build` (§4.7 *The build the install runs*): `{checkout, commit, build_day, local}`, or `Refused`."""
     checkout = install_checkout(raw)
 

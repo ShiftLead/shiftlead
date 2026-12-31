@@ -131,7 +131,7 @@ class HomeTerminals:
                 t.end("lost", words)
         self.senders.pop(mux, None)
 
-    async def stream(self, t: HomeTerminal, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    async def stream(self, t: HomeTerminal, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:  # noqa: C901 — TD-3721
         """The client's connection, from the reply on: the terminal's messages and nothing else, until either side
         ends it. After the `end` is written the connection is read on until the client closes it: a close with its
         acks still coming would fail its next write, and lose it the `end` it had not read yet."""

@@ -90,7 +90,7 @@ def cwd_of(path: Path) -> str:
         return ""
 
 
-def replay(data: bytes) -> tuple[dict[str, tuple[int, dict]], dict]:
+def replay(data: bytes) -> tuple[dict[str, tuple[int, dict]], dict]:  # noqa: C901 — TD-3729
     """The file's messages after every patch, in the tool's order — `{id: (offset of its first line,
     record)}` — and its metadata, replayed as the tool's reader does: a message written again replaces
     the earlier one in its place, `$rewindTo` drops the message it names and every later one (all of
@@ -133,7 +133,7 @@ def _is_message(d: dict) -> bool:
     return isinstance(d.get("id"), str) and "$patch" not in d
 
 
-def _patch(messages: dict[str, tuple[int, dict]], p: dict) -> None:
+def _patch(messages: dict[str, tuple[int, dict]], p: dict) -> None:  # noqa: C901 — TD-3729
     updates = p.get("updates") if isinstance(p.get("updates"), list) else []
     for update in [p, *updates]:
         if not isinstance(update, dict) or not isinstance(update.get("id"), str) or update["id"] not in messages:
@@ -198,7 +198,7 @@ def _is_prompt(rec: dict) -> bool:
     return rec.get("type") == "user" and bool(text.strip()) and not text.lstrip().startswith(PREAMBLE)
 
 
-def _entries(records: list[dict]) -> tuple[list[TranscriptEntry], int]:
+def _entries(records: list[dict]) -> tuple[list[TranscriptEntry], int]:  # noqa: C901 — TD-3729
     """These messages as entries, oldest first, and how many prompts."""
     out: list[TranscriptEntry] = []
     calls: dict[str, TranscriptEntry] = {}

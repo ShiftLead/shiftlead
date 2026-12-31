@@ -103,7 +103,7 @@ class IntakeMixin:
 
     # -- adding ------------------------------------------------------------------------------------
 
-    async def rpc_intake_add(
+    async def rpc_intake_add(  # noqa: C901 — TD-3722
         self,
         words: str = "",
         place: str = "",
@@ -316,7 +316,7 @@ class IntakeMixin:
         _, p = await self._intake_read(pid)
         return {**got, **self._intake_said(p)}
 
-    async def _intake_act(
+    async def _intake_act(  # noqa: C901 — TD-3722
         self,
         note: dict[str, Any],
         p: dict[str, Any],
@@ -420,7 +420,7 @@ class IntakeMixin:
             raise RpcError(intake.too_long("With this it is too long", size, intake.PART_CAP))
         return said
 
-    async def _intake_fix(
+    async def _intake_fix(  # noqa: C901 — TD-3722
         self, note: dict[str, Any], p: dict[str, Any], place: str, owner: str, words: str
     ) -> dict[str, Any]:
         """**Fix it**: a place or an owner changed with no words sends the part there, naming a place being an answer;
@@ -457,7 +457,7 @@ class IntakeMixin:
             await self._intake_send(note, p)
         return self._intake_said(p)
 
-    async def _intake_answer(
+    async def _intake_answer(  # noqa: C901 — TD-3722
         self, note: dict[str, Any], p: dict[str, Any], choice: str, pick: int | None, words: str, now: datetime
     ) -> dict[str, Any]:
         """An answer to what a part asks (design §4.9f *An answer has one of these effects*). *Is this TD-214?* is
@@ -529,7 +529,7 @@ class IntakeMixin:
 
     # -- sent back ---------------------------------------------------------------------------------
 
-    async def rpc_entry_back(
+    async def rpc_entry_back(  # noqa: C901 — TD-3722
         self,
         ask: str = "",
         words: str = "",

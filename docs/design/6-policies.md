@@ -3755,14 +3755,14 @@ is agent code and needs no grant; a session doing the same work does.
   Rejected: **ESLint** (a tree of npm packages and a `node_modules` in every precheck's worktree); **biome** (its binary
   comes from npm too).
 
-  **No function in this repo's code is over a complexity of ten, but one marked with why** (*designed, not built*, TD-3449: the
-  limit TD-3710, the pages' JavaScript TD-3735). It is a rule of shiftlead's own code, held by `pdm run lint`, which every
+  **No function in this repo's code is over a complexity of ten, but one marked with why** (TD-3449: the limit on the
+  Python is built, TD-3710; the pages' JavaScript is *designed, not built*, TD-3735). It is a rule of shiftlead's own code, held by `pdm run lint`, which every
   precheck runs. Complexity is ruff's `C901`: one, and one more for each `if` and `elif`, loop, `except`, a `try`'s `else`,
   `case` (not a last `case _`) and nested function, with all that one holds. It does not count a comprehension or the ifs in it, a ternary, or an `and` or `or`.
   - **The limit is ten from the day it is turned on**, for `src` and `tests`, with no file left out but the vendored ones. It
     does not come down in steps: 124 functions of `src` passed ten in the 30 days to 2026-12-23 and 10 left, so a limit still at 40 would let
     in more than the work takes out ([the figures](../decisions/2026-12-23-how-complex-the-functions-are.md)).
-  - **Each of the 487 functions over it that day carries a mark** at the end of its `def` line, so no work stops on a function nobody
+  - **Each function that was over it when the limit was turned on carries a mark** at the end of its `def` line, so no work stops on a function nobody
     has reached. A mark has one of two forms:
     - `# noqa: C901 — TD-<n>`: still to be done, by the open entry it names. A script writes these once, and no later change
       adds one: a new function over ten is made simpler or given the other form.
@@ -3770,9 +3770,9 @@ is agent code and needs no grant; a session doing the same work does.
   - **What holds it.** `tests/test_complexity.py` fails on a mark of any other shape, on a `whole:` with no reason, and on a mark that names
     an entry which is not open. So an entry cannot be archived while a function still waits for it. Ruff's `RUF100` fails on
     a mark whose function has come down to ten, so what is done stays done. It is asked about these marks alone from the day the limit is turned on, by a
-    second ruff command in `pdm run lint` (TD-3710); TD-3447 asks it about every rule's, and that command then goes. What no test sees is a reviewer's:
+    second ruff command in `pdm run lint`; TD-3447 asks it about every rule's, and that command then goes. What no test sees is a reviewer's:
     whether a new `whole:` holds, a new `TD-<n>`, and the moves under *What is no cure*. `docs/briefs/reviewer.md`, which every review here is given,
-    lists the three as findings (TD-3710).
+    lists the three as findings.
   - **What a good cut is.** The part has a name that says what it answers or does, is handed what it reads, and can be understood without the
     function it left:
     - *one item of a loop*: `_heal_carries` in `agent.py` walks every record's old records and, five levels in, mends one. The

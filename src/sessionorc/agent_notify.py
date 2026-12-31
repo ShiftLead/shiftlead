@@ -77,7 +77,7 @@ def _work_ids(mark: dict[str, Any]) -> list[str]:
 
 
 class NotifyMixin:
-    def _notify_rows(self) -> dict[str, _Row]:
+    def _notify_rows(self) -> dict[str, _Row]:  # noqa: C901 — TD-3712
         """Every row standing now that is told when it stops someone, by a key of its own; each `line`
         built from structured fields alone (§4.10 *What a message says*)."""
         graph = self._graph()
@@ -248,7 +248,7 @@ class NotifyMixin:
             return _parse(until) > now
         return False
 
-    def _notify_pass(self, now: datetime) -> None:
+    def _notify_pass(self, now: datetime) -> None:  # noqa: C901 — TD-3712
         """Once a tick, at the home: what to tell, while either channel is on (§4.10 *Told on the home-screen app
         too*). A told row's key is kept in `notified` until its row ends, so it is told once whichever channels
         carry it; a row that ends and begins again is a new row. Nothing is sent with both channels off or on a

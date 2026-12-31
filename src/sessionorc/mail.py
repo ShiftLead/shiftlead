@@ -736,7 +736,7 @@ def _resolved_day(line: Any) -> Any:
         return None
 
 
-def work_settles(
+def work_settles(  # noqa: C901 — TD-3712
     e: Any, reading: Mapping[str, Any] | None, archived: Iterable[Mapping[str, Any]] | None
 ) -> tuple[str, int | None] | None:
     """What of its repo's work settled an open question to the person (§4.10 *A question the work settled closes
@@ -809,7 +809,7 @@ _CLOSED_WORDS = {
 }
 
 
-def closed_words(e: Any, *, sent: bool = False, sender: str = "", replier: str = "") -> str | None:
+def closed_words(e: Any, *, sent: bool = False, sender: str = "", replier: str = "") -> str | None:  # noqa: C901 — TD-3712
     """What became of a closed question, in the words every surface draws (§4.10 *One place decides open, and one
     gives a closed question's words*, TD-3436); None while nothing has closed it. `e` is an entry or its dict.
     `sent` says the reader is its sender (the **Sent** card, `ao inbox --sent`), else a recipient (the Inbox row,
@@ -918,7 +918,7 @@ def act_gate(
     return reason
 
 
-def _act_gate(
+def _act_gate(  # noqa: C901 — TD-3712
     records: Mapping[str, Session],
     caller: Any,
     method: str,
@@ -987,7 +987,7 @@ def _act_gate(
     return None
 
 
-def message_edge(
+def message_edge(  # noqa: C901 — TD-3712
     records: Mapping[str, Session],
     sender: str,
     target: str,
@@ -1539,7 +1539,7 @@ def unserved_is(repo: Any, lack: Any) -> str:
     return f"{repo} is {text}" if text.startswith("unserved") else f"{repo} is unserved: {text}"
 
 
-def read_when(
+def read_when(  # noqa: C901 — TD-3712
     s: Session | None,
     kind: str,
     now: datetime,

@@ -418,7 +418,7 @@ class TickMixin:
         except OSError:
             log.warning("could not write first_shape_off to %s", self.host_store.path)
 
-    async def _setup_notes(self) -> None:
+    async def _setup_notes(self) -> None:  # noqa: C901 — TD-3734
         """What a machine needs a person for before an adapter's sessions can run (design §4.3 *The person
         meets the step at setup*, TD-875): on the first tick, whenever `profiles.yml` changes, and hourly
         (what the note is about lives outside the home, so its undoing is seen without a restart), each
@@ -482,7 +482,7 @@ class TickMixin:
             log.exception("the seat tool-version pass failed")
             steps.step_caught(e)
 
-    def _compare_versions(self, now: datetime) -> None:
+    def _compare_versions(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Per adapter, seat profile and host, the newest (`created`) seat record carrying a `tool_version`,
         its own and its nodes' (`_graph()`), against `tool_versions.json`'s last noted version: a first sight
         is written and says nothing; the changes go to the person in one `system` note, at most one every
@@ -830,7 +830,7 @@ class TickMixin:
             self._seats_at = time.monotonic()
             self._seats_task = asyncio.create_task(self._refresh_seats())
 
-    async def _stuck_pass(self, now: datetime) -> None:
+    async def _stuck_pass(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Rule 13 (design §6 *Stuck work*, TD-1496): at the home, each tick, whether open work has a live
         session able to act on it, kept as `stuck: {<key>: {since, reason, actor}}` on `host.json` for the work
         none has acted on for longer than its kind's wait — recomputed whole each tick, so an entry drops the
@@ -1004,7 +1004,7 @@ class TickMixin:
             for m, d in (("stuck", old), ("open", old_open))
         }
 
-    def _stuck_prs(
+    def _stuck_prs(  # noqa: C901 — TD-3733
         self,
         graph: dict[str, Session],
         old: dict[str, Any],
@@ -1115,7 +1115,7 @@ class TickMixin:
                 out[row["number"]] = [first, *(q for q in held if q != first)]
         return out
 
-    def _stuck_pr(
+    def _stuck_pr(  # noqa: C901 — TD-3734
         self,
         graph: dict[str, Session],
         repo: str,
@@ -1198,7 +1198,7 @@ class TickMixin:
             got["queued"] = True
         return opened, got, stuck_mod.waiting_until(actors, now, after)  # `(waiting, instant)`
 
-    def _stuck_orders(
+    def _stuck_orders(  # noqa: C901 — TD-3734
         self,
         graph: dict[str, Session],
         old: dict[str, Any],
@@ -1362,7 +1362,7 @@ class TickMixin:
             reason["words"] = str(w.get("words") or "")
         return read([stuck_mod.Actor(repo, "", repo, reason=reason, since=at, team=True)])
 
-    async def _team_stop_times(self, now: datetime) -> None:
+    async def _team_stop_times(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Design §6 *Team stop time* (TD-146): each live, unattended session carrying a team's badge
         — members and seats, this host's and every node's — whose `run_until` is unset or later than
         its team's `teams.<team>.until` takes the team's instant, exactly as `set_stop` gives one. A
@@ -1436,7 +1436,7 @@ class TickMixin:
             log.info("team %s reached its stop time: its started mark is cleared", team)
         await self._push_changes()
 
-    async def _carry_controllers(self) -> None:
+    async def _carry_controllers(self) -> None:  # noqa: C901 — TD-3734
         """The node half of a rename's carry (design §4.9 *A member renamed or removed in the definition*,
         TD-712): a node member's own record whose `controllers` still name a lead the rename succeeded,
         where `_carry` already rewrote its launch record to the new address, takes the rewrite at its
@@ -1529,7 +1529,7 @@ class TickMixin:
         if changed:
             await self._push_changes()
 
-    async def _enforce_stop_times(self, now: datetime) -> None:
+    async def _enforce_stop_times(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Stop the unattended sessions whose time is up (design §6, TD-026 gap 1).
 
         A session started by hand with `--unattended` used to have no stopper at all: nothing wrapped
@@ -1670,7 +1670,7 @@ class TickMixin:
             self._save(s)
             await self._push_changes()
 
-    async def _enforce_usage_gate(self, now: datetime) -> None:
+    async def _enforce_usage_gate(self, now: datetime) -> None:  # noqa: C901 — TD-3733
         """Pause the unattended sessions of a profile whose usage crossed a line, and resume them
         when every window is back under (design §6 *Usage gate*, TD-100).
 
@@ -1818,7 +1818,7 @@ class TickMixin:
                 return {**acct, "account": account, "tool": str(getattr(ad, "label", "") or name)}
         return {}
 
-    def _projection_notes(self, whole: dict[str, Any], now: datetime) -> None:
+    def _projection_notes(self, whole: dict[str, Any], now: datetime) -> None:  # noqa: C901 — TD-3734
         """The person's two FYI notes on an old reading (§6 *A reading the gate can no longer
         trust*): *pausing on a projection*, once per account while a pause on a projection stands,
         and *usage unknown*, once per account per day, for a window with a reserve that is unknown
@@ -1910,7 +1910,7 @@ class TickMixin:
         seat's or the director's, never a member's or a stage's or an audit's session (§4.9e)."""
         return not self._first_shape_off or bool(s.builtin) or (s.seat or {}).get("trigger") == "prompt"
 
-    async def _keep_running(self, now: datetime) -> None:
+    async def _keep_running(self, now: datetime) -> None:  # noqa: C901 — TD-3733
         """Design §6 *Keeping a team running* (TD-103): rule 1, the crash restart; rule 2, the wanted
         restart; rule 3, the seats; rule 4, the idle nudge; rule 5, the context bound (TD-190);
         rule 6, new work in a lane (TD-195).
@@ -2027,7 +2027,7 @@ class TickMixin:
             self._defs_read_at = now
             self._defs_task = asyncio.create_task(self._commit_defs("edited by hand"))
 
-    async def _brief_pass(self, now: datetime) -> None:
+    async def _brief_pass(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Rule 7's mark (design §6 *Keeping a team running*, TD-217 slice 3): each live record of
         this host with a `brief` has its sources read again as merged, in a thread; a difference
         that has stood `BRIEF_SETTLE` with the same blob ids writes `brief_changed: {at, paths}`,
@@ -2151,7 +2151,7 @@ class TickMixin:
         log.info("%s exited on its own with nothing declared: restarting it (%d in the window)", s.id, len(recent) + 1)
         await self._replay(s, "crash", keep_mail=True)
 
-    async def _extra_hold(self, s: Session, now: datetime) -> None:
+    async def _extra_hold(self, s: Session, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Held is an extra's one non-live state (§4.9 *Scaling with the work*, §6 rule 1, TD-1547): an extra — a
         seat's or a line's — whose run ended by a road no rule restarts is closed back to held by the next tick, its
         `scale.last` saying which: a kill (no pane), a natural exit past `RESTART_CEILING`, a wrap-up's exit or a
@@ -2194,7 +2194,7 @@ class TickMixin:
         self._save(s)
         log.info("%s: an extra %s, closed back to held", self._address(s), why)
 
-    async def _lost_brief(self, s: Session, now: datetime) -> bool:
+    async def _lost_brief(self, s: Session, now: datetime) -> bool:  # noqa: C901 — TD-3733
         """A lost brief (design §4.1 *A launch whose hook never comes is recovered*, §6 rule 1, TD-717,
         built by TD-720 slice 2): a supervised, unattended record — a member or a seat — marked *no hook
         since launch* never started its run, so the tick closes it (closer `{by: tick, why: lost-brief}`)
@@ -2321,7 +2321,7 @@ class TickMixin:
         log.info("%s: its start time %s has come — starting it", s.id, s.start_at)
         await self._replay(s, "start", start_of=s.id)
 
-    async def _wanted_restart(self, s: Session, now: datetime) -> None:
+    async def _wanted_restart(self, s: Session, now: datetime) -> None:  # noqa: C901 — TD-3733
         """Rule 2 (design §6, §4.9a): a supervised member that declared `restart_wanted` and is `idle`,
         or `exited` on its own — a kill or a Close is never undone — is closed if it is still there and
         restarted as rule 1 does, under the same ceiling, **only when its git fields are known and show
@@ -2398,7 +2398,7 @@ class TickMixin:
                 return
         await self._replay(s, "wanted", mark=said, keep_mail=True, scratch=s.scratch)  # keeps it (§4.6)
 
-    async def _retire_anchors(self) -> None:
+    async def _retire_anchors(self) -> None:  # noqa: C901 — TD-3734
         """The retired seats' records (design §4.9 *A definition written before TD-722*, §4.9b *No anchor
         seat*, TD-757): each record whose role is `anchor`, this host's and every node's, is retired at the
         home before rule 3 or rule 8 can resolve a role the presets no longer hold — a closed one, or an
@@ -2495,7 +2495,7 @@ class TickMixin:
         log.info("%s: an extra past its line's max, closed and forgotten", self._address(s))
         return True
 
-    async def _brief_restart(self, s: Session, now: datetime) -> None:
+    async def _brief_restart(self, s: Session, now: datetime) -> None:  # noqa: C901 — TD-3733
         """Rule 7's second telling (design §6, TD-217 slice 4): a member whose record carries
         `brief_changed` and that is hook-confirmed `idle`, holds no claim in progress — a waiting claim, rule
         5's, is not one, so the brief applies at the next entry boundary (TD-1485) — has declared
@@ -2840,7 +2840,7 @@ class TickMixin:
         self._save(s)
         await self._push_changes()
 
-    async def _context_line(self, s: Session, now: datetime) -> None:
+    async def _context_line(self, s: Session, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Rule 5 (design §6, TD-190): a supervised member whose context reading is past its role's
         bound is told so by one fixed line once it is hook-confirmed `idle` and holds no claim in
         progress — between entries, never mid-turn — and again after `CONTEXT_AGAIN` while it is
@@ -2886,7 +2886,7 @@ class TickMixin:
         held = self.sessions if s.host == self.host else self.remote.get(s.host, {})
         return held.get(s.id) is s
 
-    async def _cadence_pass(self, records: list[Session]) -> None:
+    async def _cadence_pass(self, records: list[Session]) -> None:  # noqa: C901 — TD-3733
         """Rule 10's read (design §6, TD-258), detached on the reports' cadence: for each supervised
         member, not a seat, each `progress` entry `done` with a `pr` — declared or derived — whose
         `checks` entry is missing, `unknown`, older than the `done`, or read at another head, the
@@ -2955,7 +2955,7 @@ class TickMixin:
         finally:
             await self._push_changes()
 
-    async def _cadence_line(self, s: Session, now: datetime) -> None:
+    async def _cadence_line(self, s: Session, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Rule 10's telling (design §6, TD-258), rule 5's two ways. A first fail of an open PR is
         one fixed line typed into the composer of an unattended member of this host that is
         hook-confirmed `idle` — never at a dialog, a wrap-up or a gate pause — and for a member
@@ -3006,7 +3006,7 @@ class TickMixin:
             return False
         return bool(s.supervised and s.seat is None and not s.out_of_work and not s.superseded_by)
 
-    async def _conventions_pass(self, records: list[Session]) -> None:
+    async def _conventions_pass(self, records: list[Session]) -> None:  # noqa: C901 — TD-3733
         """Rule 12 (design §6, TD-258), detached on the reports' cadence: `scripts/cadence_changes.py
         --json` is run once in each registry root that carries it and holds a member to tell, and
         each such member's `conventions_seen` is written from the reading — at the first one after
@@ -3209,7 +3209,7 @@ class TickMixin:
         is its run now."""
         return bool(s.supervised and s.review and not s.superseded_by)
 
-    async def _held_pass(self, records: list[Session], now: datetime) -> None:
+    async def _held_pass(self, records: list[Session], now: datetime) -> None:  # noqa: C901 — TD-3734
         """Rule 11's read (design §6, TD-258), detached on the reports' cadence: for each supervised
         member whose record carries `review`, each `progress` entry `done` with a `pr` is read once
         it has merged — its files against the record's `held:` globs, in the registry root the
@@ -3292,7 +3292,7 @@ class TickMixin:
             await self._push_changes()
             return  # one line a tick: the composer holds the one just typed
 
-    async def _lane_news(self, s: Session, now: datetime) -> None:
+    async def _lane_news(self, s: Session, now: datetime) -> None:  # noqa: C901 — TD-3733
         """Rule 6 (design §6, TD-195): a supervised member, not a seat, that declared out of work is
         told when its lane gains entries. The first tick that sees the declaration writes
         `lane_seen` — the ids in its repo's ledger reading that match its lane; a later reading
@@ -3448,7 +3448,7 @@ class TickMixin:
             log.exception("reading the teams' settings for the join failed")
             return {}
 
-    def _designers(self, root: str, settings: Mapping[str, Any]) -> list[dict[str, Any]]:
+    def _designers(self, root: str, settings: Mapping[str, Any]) -> list[dict[str, Any]]:  # noqa: C901 — TD-3734
         """The repo's designers to reach as `workorders.join` reads them (design §6 rule 6 *save a design's answer*,
         TD-1705): each record of `root` (a node's included) that is a supervised member of a team, not a seat and not
         an extra, not superseded, not sat out and not run-only, whose lane holds `design-first`, and that is live or
@@ -3646,7 +3646,7 @@ class TickMixin:
                     out.add(e.ref)
         return out
 
-    async def _schedules(self, now: datetime) -> None:
+    async def _schedules(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """§6 *Schedule* (TD-133): a team start at a window's reset, the person's standing press kept as
         `teams.<team>.schedule: {start: reset, profile, window}` in `settings.yml`. The instant is that
         window's `resets` in the profile's account reading (`_gate_reading`; no reading, no fire). The
@@ -3880,7 +3880,7 @@ class TickMixin:
                 log.exception("%s: a schedule's replay failed", self._address(r))
         return "started"
 
-    async def _work_marks(self, now: datetime) -> None:
+    async def _work_marks(self, now: datetime) -> None:  # noqa: C901 — TD-3733
         """Rule 8 (design §6 *Work for a team that wound down*, TD-227): on every tick at the home,
         each team read as **wound down** from its records (`work.team_wound_down`, the card's own
         reading) whose members' lanes hold ids their `lane_seen` does not gets `work_waiting: {at,
@@ -3999,7 +3999,7 @@ class TickMixin:
         since = old.get("seats_held_at") if isinstance(old, dict) and old.get("seats_held") else None
         return {**base, "seats_held": held, "seats_held_by": word["by"], "seats_held_at": since or now_iso()}
 
-    def _work_lanes(
+    def _work_lanes(  # noqa: C901 — TD-3734
         self,
         team: str,
         old: Any,
@@ -4196,7 +4196,7 @@ class TickMixin:
         except OSError:
             log.exception("writing the home's host record failed")
 
-    async def _work_worked(self, now: datetime) -> None:
+    async def _work_worked(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Rule 8's **worked** reading (design §6 rule 8 *idle starts*, TD-1462): on every tick at the
         home, before `_keep_running` replays anything, each instant in a team's `work_started` not yet in
         its `work_worked` is added there once a record of the team — live or ended — has the start's own
@@ -4244,7 +4244,7 @@ class TickMixin:
                 log.exception("writing the home's host record failed")
             await self._push_changes()
 
-    async def _work_start(
+    async def _work_start(  # noqa: C901 — TD-3734
         self,
         team: str,
         mark: dict[str, Any],
@@ -4513,7 +4513,7 @@ class TickMixin:
             ],
         }
 
-    async def _finished_team(self, team: str, records: list[Session], now: datetime) -> datetime | None:
+    async def _finished_team(self, team: str, records: list[Session], now: datetime) -> datetime | None:  # noqa: C901 — TD-3733
         """One team's pass of rule 9: when its reading first held, to keep for the next tick, or None
         when it does not hold or the wind-down is over."""
         views, top, manager, members = self._finished_read(records, now)
@@ -4801,7 +4801,7 @@ class TickMixin:
             return False
         return s.state == "closed"
 
-    def _finished_tell(self, team: str, records: list[Session], manager: Session | None, since: datetime) -> None:
+    def _finished_tell(self, team: str, records: list[Session], manager: Session | None, since: datetime) -> None:  # noqa: C901 — TD-3734
         """The announcement the manager did not make (design §6 rule 9, §4.9a): one `system` note to
         the person — the pull requests the members reported `done` since the team's start, the
         earliest `created` among its records that are not superseded, and each member's
@@ -4866,7 +4866,7 @@ class TickMixin:
         self._system_note(PERSON, "\n".join(lines), team=team, fold=f"wound-down:{team}")
         log.info("rule 9: %s wound down by the tick — the person told", team)
 
-    def _finished_more(self, team: str, mine: list[Session], members: list[Session], start: str) -> list[str]:
+    def _finished_more(self, team: str, mine: list[Session], members: list[Session], start: str) -> list[str]:  # noqa: C901 — TD-3733
         """What rule 9's note adds under its first lines (§4.9a *The home's note says more*, TD-468),
         each line only when it has something to say: the members' claims left standing and their
         drops since `start`, with each one's why; their restarts since `start` by `why`, and any at
@@ -5157,7 +5157,7 @@ class TickMixin:
         self._save(s)
         await self._push_changes()
 
-    async def _take_login_move(self, host: str, params: dict[str, Any]) -> dict[str, Any]:
+    async def _take_login_move(self, host: str, params: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3734
         """A node's `login_move {id, to, handoff}` (§4.4a *A login move from a node*, TD-2070): the node read that its
         session's login is no longer usable and that `to`, below it on the list it was launched with, is; the home,
         which holds the launch record, ends the old session and replays the launch on `to` under the same record, the
@@ -5266,7 +5266,7 @@ class TickMixin:
         self._save(new)
         await self._push_changes()
 
-    async def _replay(
+    async def _replay(  # noqa: C901 — TD-3733
         self,
         s: Session,
         why: str,
@@ -5425,7 +5425,7 @@ class TickMixin:
             params["controllers"] = list(record["controllers"])
         return params
 
-    async def _seat_pass(self, s: Session, now: datetime, records: list[Session]) -> None:
+    async def _seat_pass(self, s: Session, now: datetime, records: list[Session]) -> None:  # noqa: C901 — TD-3733
         """Rule 3 (design §6 *Keeping a team running*, §4.9b): a supervised seat's `seat_due` from its
         trigger, the fill of an ended seat that is due — `create` with `keep_mail`, so a question that
         was waiting is still there — under `FILL_CEILING`, and the close of a seat that has run and
@@ -5730,7 +5730,7 @@ class TickMixin:
             await self._route_act("close", {"id": s.id, "closer": closer}, None, s.host)
         return True
 
-    async def _director_notes(self, now: datetime) -> None:
+    async def _director_notes(self, now: datetime) -> None:  # noqa: C901 — TD-3733
         """What closes the director's notes to the person (§4.9b *What closes them*, TD-1934), read each tick from
         the readings: a `watch` or `fyi` when every ref it names has closed, an `fyi` also seven days after it was
         sent (one of gap keys alone by the days alone), a `recommend` with its question, every `watch` once
@@ -5817,7 +5817,7 @@ class TickMixin:
                     causes.append({"by": by, "member": self._address(r)})
         return causes
 
-    def _seat_due(self, s: Session, now: datetime, records: list[Session]) -> dict[str, Any] | None:
+    def _seat_due(self, s: Session, now: datetime, records: list[Session]) -> dict[str, Any] | None:  # noqa: C901 — TD-3734
         """`seat_due: {at, by}` (§6 rule 3): set once the trigger is met and kept until the fill — but
         `asks` is a question waiting now, so it clears again if none is. `prs` reads `seat_count`,
         which `_count_seats` keeps; `every` is the time since this record was created; `swept` reads
@@ -6109,7 +6109,7 @@ class TickMixin:
         self.unfillable[s.id] = why
         return why
 
-    async def _fill(self, s: Session, now: datetime, records: list[Session]) -> None:
+    async def _fill(self, s: Session, now: datetime, records: list[Session]) -> None:  # noqa: C901 — TD-3734
         """A due seat, ended, is filled — unless its profile is paused, or it or its fellows are at
         the fill ceiling: 25 fills an hour over all seats sharing a controller (the graph, never the
         team badge). The seat whose fill tripped it gets `restart_ceiling` and the Inbox row; its
@@ -6495,7 +6495,7 @@ class TickMixin:
             log.info("%s", text)
             self._system_note(PERSON, text, fold=f"unserved:{Path(root).name}:{team}")
 
-    async def _refresh_repos(self) -> None:
+    async def _refresh_repos(self) -> None:  # noqa: C901 — TD-3733
         """The repo facts (design §4.4 *Repo facts*, TD-176): for every checkout the repos registry
         lists, the PRs and the ledger with its history every `REPOS_EVERY`, and the ledger alone on
         any tick its file's mtime moved, and the board on its own clock, `BOARD_EVERY` (§4.4 *The
@@ -7163,7 +7163,7 @@ class TickMixin:
         }
         return {**v, "balance": marks} if marks else dict(v)
 
-    async def _balance_marks(self, now: datetime) -> None:
+    async def _balance_marks(self, now: datetime) -> None:  # noqa: C901 — TD-3733
         """Design §6 *Balance* (TD-239): on every tick at the home, each team whose `teams.<team>.balance`
         is set is read against the repo facts of the registered repos its live members name (`repo`)
         and the reader's queue on its seats, and its mark — `balance: {since, repo, crossed}` on the
@@ -7481,7 +7481,7 @@ class TickMixin:
         return {**got.as_dict(), "held": sync_mod.held_globs(root) or []}
 
     @staticmethod
-    def _read_repo(
+    def _read_repo(  # noqa: C901 — TD-3734
         root: str,
         old: dict[str, Any],
         due: bool,
@@ -8155,7 +8155,7 @@ class TickMixin:
         finally:
             self._pressure_lock.release()
 
-    def _prune_runs(
+    def _prune_runs(  # noqa: C901 — TD-3734
         self,
         now: datetime,
         live: set[str],
@@ -8393,7 +8393,7 @@ class TickMixin:
         got = await asyncio.gather(*(one(h) for h in [self.host, *names]))
         return dict(zip([self.host, *names], got, strict=True))
 
-    def _prune_rules(
+    def _prune_rules(  # noqa: C901 — TD-3733
         self,
         now: datetime,
         live: set[str],
@@ -8853,7 +8853,7 @@ class TickMixin:
                 s.worktree_kept = None
                 self.store.save(s)
 
-    async def _refresh_git(self, now: datetime) -> None:
+    async def _refresh_git(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         due = [
             s
             for s in self.sessions.values()
@@ -8939,7 +8939,7 @@ class TickMixin:
         finally:
             await self._push_changes()
 
-    async def _derive_reports_inner(self, now: datetime) -> None:
+    async def _derive_reports_inner(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Fill in the report channels the session did not declare (design §4.8, §9 invariant 10):
         its branch, the PRs from it, and the ledger rows those PRs put on main. Every entry is
         marked `derived`, so a declaration stands whatever this finds — the record refuses the
@@ -9058,7 +9058,7 @@ class TickMixin:
                 except OSError as e:  # one record's disk never stops the pass; the next one saves it again
                     log.warning("retiring %s's finished-design claim was not saved: %s", s.id, e)
 
-    async def _refresh_model(self, now: datetime) -> None:
+    async def _refresh_model(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """The model each live agent session is running (TD-031, design §4.2a). The hook reports it
         at SessionStart and on a `/model` switch; this is the cross-check and the fallback for a
         session that started before the hook carried one — a read of the transcript's tail, in a
@@ -9095,7 +9095,7 @@ class TickMixin:
                 agent_common.write_model_file(live)  # the commit hook's trailer follows it (§4.2, TD-638)
                 self.store.save(live)
 
-    async def _refresh_context(self, now: datetime) -> None:
+    async def _refresh_context(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Each unattended record's context reading (design §4.3 `context`, §6 rule 5, TD-190): the
         adapter's read of the transcript's tail, in a thread, once per CONTEXT_EVERY. An attended
         session is a person's, and they can see their own context; an adapter that cannot tell
@@ -9133,7 +9133,7 @@ class TickMixin:
                 live.context = reading
                 self.store.save(live)
 
-    async def _refresh_shells(self, now: datetime, panes: Mapping[str, Any]) -> None:
+    async def _refresh_shells(self, now: datetime, panes: Mapping[str, Any]) -> None:  # noqa: C901 — TD-3734
         """Each idle record's background shell tasks (design §4.2 *A background shell task*, §4.3
         `background`, TD-766): every tick, for each record of this host that is `idle`, attended or
         not, with no live subagent and a pane in `panes` (the tick's list, keyed by the record's id),
@@ -9196,7 +9196,7 @@ class TickMixin:
         if changed:
             await self._push_changes()
 
-    async def _refresh_links(self, now: datetime) -> None:
+    async def _refresh_links(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Each live record's printed URLs (design §4.2 *The record's `links`*, §4.3 `links`, TD-543): the
         adapter's read of the transcript from the record's cursor, in a thread, once per LINKS_EVERY,
         attended records too. A URL is kept once at its newest time, newest first, `RECENT_LINKS` of
@@ -9245,7 +9245,7 @@ class TickMixin:
                 live.links = merged
                 self.store.save(live)
 
-    async def _refresh_prompts(self, now: datetime) -> None:
+    async def _refresh_prompts(self, now: datetime) -> None:  # noqa: C901 — TD-3734
         """Each live record's prompts (design §4.2 *The record's `prompts`*, §4.3 `prompts`, TD-976): the
         adapter's read of the transcript from the record's own cursor, in a thread, once per LINKS_EVERY as
         `links` is, attended records too, and on the tick after a hook reported a prompt or the main
@@ -9343,7 +9343,7 @@ class TickMixin:
             out.append((s, key))
         return out
 
-    async def _refresh_usage_inner(self) -> None:
+    async def _refresh_usage_inner(self) -> None:  # noqa: C901 — TD-3733
         live = self._usage_live()
         # A metered profile is never polled (§4.2a): its reading is the spend pass's sum, and the cap
         # rule below skips it by its billing, read before the windows (TD-151)
@@ -9459,7 +9459,7 @@ class TickMixin:
         except (TypeError, ValueError):  # no reading, or one with no time: none will say more
             return (datetime.now(UTC) - at).total_seconds() >= agent_common.USAGE_FRESH
 
-    def _usage_limits(self, live: list[Session], metered: set[str]) -> bool:
+    def _usage_limits(self, live: list[Session], metered: set[str]) -> bool:  # noqa: C901 — TD-3734
         """The `limited` rule over the readings `_usage` holds (§4.2), for the poll and for a report
         between polls alike (TD-233 slice 2): a session's cap is marked when it is read, not on the
         next poll. A `limited` a modal screen rule set is never lifted: only its screen ends it (§4.3). A
@@ -9692,7 +9692,7 @@ class TickMixin:
         self._mark_record(self.host, name)
         self._observe(s, pane, tail, now, self._oom_hits.get(name))
 
-    def _reconcile_one(
+    def _reconcile_one(  # noqa: C901 — TD-3734
         self,
         sid: str,
         s: Session,
@@ -9916,7 +9916,7 @@ class TickMixin:
         # expires), and `None` (the pane was already gone at remove) is treated the same way.
         return created is None or pane.created <= created
 
-    def _observe(self, s: Session, pane: PaneInfo, tail: list[str], now: datetime, oom: str | None = None) -> None:
+    def _observe(self, s: Session, pane: PaneInfo, tail: list[str], now: datetime, oom: str | None = None) -> None:  # noqa: C901 — TD-3733
         adapter = adapters.find(s.adapter)
         tools = naming.is_tools(s.id)  # a tools shell: nothing of its pane is kept (§4.2b *The tools shell*)
         s.tail = [] if tools else [_clean(t) for t in tail]
@@ -10213,7 +10213,7 @@ class TickMixin:
             return s.state == "exited"
         return turn in s.turns and turn != s.turns[-1]
 
-    def _apply_event(self, sid: str, event: dict[str, Any], queued: bool = False) -> None:
+    def _apply_event(self, sid: str, event: dict[str, Any], queued: bool = False) -> None:  # noqa: C901 — TD-3733
         """A hook-fed state transition (design §4.2 table). Adapters map hook names to these.
 
         A **queued** event (the hook's call failed and it wrote `events/<session>.jsonl`, drained
@@ -10477,7 +10477,7 @@ class TickMixin:
         return at is not None and time.monotonic() - at < agent_common.NOTICE_LAG
 
     @staticmethod
-    def _apply_subagents(s: Session, event: dict[str, Any], at: Any) -> None:
+    def _apply_subagents(s: Session, event: dict[str, Any], at: Any) -> None:  # noqa: C901 — TD-3734
         """The subagent count and its time (design §4.2 *Working on its own*, TD-734). An event the
         adapter marked `subagent_seen` sets `subagent_at` to the later of the record's and its own
         time — a queued event's `at`, else now — so a drained event never moves it back; a
@@ -10568,7 +10568,7 @@ class TickMixin:
         if ended and (s := self.sessions.get(sid)) is not None:
             self._end_entries(s, lambda p: p.kind == "permission" and p.tool_use_id in ended, sure=any(ended.values()))
 
-    def _track_call(self, sid: str, event: dict[str, Any]) -> None:
+    def _track_call(self, sid: str, event: dict[str, Any]) -> None:  # noqa: C901 — TD-3734
         """Each thread's open calls, what `_await_permission` matches a permission to (design §4.2 *A
         waiter is keyed by its call*, TD-950): a `call: start` with its `call_sig` joins its thread's
         list, its own `call: end` leaves it. A thread's list goes at its `SubagentStop` or a `TaskStop` of
@@ -10783,7 +10783,7 @@ def _first(text: str) -> str:
     return next((x.strip() for x in text[:300].splitlines() if x.strip()), "")
 
 
-def merge_prompts(
+def merge_prompts(  # noqa: C901 — TD-3733
     held: list[dict[str, Any]], found: list[Any], leading: str | None, sends: list[Any], *, from_start: bool
 ) -> list[dict[str, Any]]:
     """A record's `prompts` after one read (design §4.2 *The record's `prompts`*, TD-976): `held` newest
@@ -10949,7 +10949,7 @@ def _found_run_log(sid: str, pane: PaneInfo) -> str | None:
     return None if best is None else best[1]
 
 
-def _prune_runs_by_size(
+def _prune_runs_by_size(  # noqa: C901 — TD-3734
     keep_mb: int,
     live: set[str],
     live_ids: set[str] | None,
@@ -11041,7 +11041,7 @@ def _prune_filed(folder: Path, claim: dict[str, Any], now: datetime, keep: int, 
         log.info("pruned draft %s (its entries have been archived %d days)", folder.name, keep)
 
 
-def _prune_drafts(
+def _prune_drafts(  # noqa: C901 — TD-3733
     now: datetime,
     keep: int,
     live_ids: set[str] | None,

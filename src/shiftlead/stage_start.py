@@ -417,7 +417,7 @@ def _group_lines(kind: str, work: Work) -> list[str]:
     return [*out, THREE_WAYS] if work.group == "tests" else out
 
 
-def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, aside: bool = False) -> str:
+def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, aside: bool = False) -> str:  # noqa: C901 — TD-3724
     """How this stage is taken and ended: the `{flow}` of its session's prompt."""
     kind = stage["does"]
     lines = [f"You hold **{work.entry}** in the stage **{stage['name']}** (`{key}`, a {kind} stage)."]
@@ -745,7 +745,7 @@ def room_of(e: AgentError) -> dict[str, Any] | None:
     return dict(room) if isinstance(room, dict) else None
 
 
-def start(
+def start(  # noqa: C901 — TD-3724
     call: Any,
     org: orgmod.Org,
     team: orgmod.TeamDef,

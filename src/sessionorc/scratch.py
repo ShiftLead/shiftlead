@@ -228,7 +228,7 @@ SWEEP_TOUCH_FILES = 200_000  # files a record a pass the sweep touches at most; 
 TOUCH_AFTER_S = 86_400  # a file not accessed for a day is touched (§4.6)
 
 
-def _touch(
+def _touch(  # noqa: C901 — TD-3727
     path: Path, now_ns: int, cap: int, size: list[int] | None = None, inodes: dict[str, int] | None = None
 ) -> bool:
     """Move the access time of every file under `path` not accessed for a day to `now_ns`, its modification time left
@@ -276,7 +276,7 @@ def _touch(
     return False
 
 
-def keep_alive(
+def keep_alive(  # noqa: C901 — TD-3727
     root: str | Path, records: dict[str, str], home: str | Path, now_ns: int, tally: Any = None
 ) -> list[str]:
     """The hourly sweep's part for live records (§4.6): `records` maps each live record of this host to its
@@ -384,7 +384,7 @@ def seat_count(inodes: dict[str, int], cut: bool, pool: int = 0) -> dict[str, An
     }
 
 
-def seat_step(old: dict[str, Any], seats: dict[str, dict[str, Any]], now: str) -> dict[str, dict[str, Any]]:
+def seat_step(old: dict[str, Any], seats: dict[str, dict[str, Any]], now: str) -> dict[str, dict[str, Any]]:  # noqa: C901 — TD-3727
     """The seats' spells after one hourly pass (§4.6 *A seat is told instead*), keyed by record. `seats` is the
     pass's `tally.seat`, every live seat; a record not in it has ended, and its spell with it, while one marked
     `skipped` (live, its scratch not walked this pass) keeps what it had, run and spell alike. A count over
@@ -575,7 +575,7 @@ def unread_git(d: Path) -> bool:
     return cp.returncode != 0 or b"ignoring broken ref" in cp.stderr
 
 
-def _store_holds(kind: str, d: Path, merges: bool = True) -> bool:
+def _store_holds(kind: str, d: Path, merges: bool = True) -> bool:  # noqa: C901 — TD-3727
     """Whether one store under scratch holds git work (§4.6): a clone over every local branch and its stash, a
     worktree over its own checked-out branch or detached `HEAD`; a work tree with modified or untracked files; or
     a read that failed, or a clone git reads in part (`unread_git`). `merges` false writes nothing in the store
@@ -752,7 +752,7 @@ def prune_worktrees(mains: list[Path]) -> None:
             subprocess.run([git, "-C", str(m), "worktree", "prune"], capture_output=True, timeout=GIT_STEP)
 
 
-def _remove(path: Path, floor: Path | None = None) -> None:
+def _remove(path: Path, floor: Path | None = None) -> None:  # noqa: C901 — TD-3727
     """Remove a scratch directory whole, a symlink inside it as a link, read-only directories made writable. With
     `floor`, the retry never makes `floor`'s parent writable, which for *tool temp* is `/tmp` or the tool's root.
     Its `owner.json` goes last: a removal that fails part way leaves a directory the next pass still knows (§4.6)."""
@@ -809,7 +809,7 @@ def _measure_once(tally: Any, path: Path, live: bool) -> None:
         tally.measure(path, deadline=diskbook.deadline())
 
 
-def sweep(
+def sweep(  # noqa: C901 — TD-3727
     root: str | Path,
     home: str | Path,
     named: dict[str, tuple[str, float | None]],
@@ -1049,7 +1049,7 @@ def _quiet_reading(
     return _quiet_walk(path, now, quiet_s, changed, walk_s, dirs_changed, give)[0]
 
 
-def _quiet_walk(
+def _quiet_walk(  # noqa: C901 — TD-3727
     path: Path,
     now: float,
     quiet_s: float,
@@ -1290,7 +1290,7 @@ def _candidates(seat: Path, current: bool = False, dry: bool = False) -> list[Pa
     return list(runs.values())
 
 
-def release(
+def release(  # noqa: C901 — TD-3727
     root: str | Path,
     home: str | Path,
     transcript_roots: list[Path],
@@ -1418,7 +1418,7 @@ def _own_link(seat: Path, link: Path) -> str | None:
     return target
 
 
-def link_copies(scratch_path: str | Path, copies_root: str | Path, record: str, home: str | Path) -> str | None:
+def link_copies(scratch_path: str | Path, copies_root: str | Path, record: str, home: str | Path) -> str | None:  # noqa: C901 — TD-3727
     """Give a run's scratch its `copies` link to a twin on disk (§4.6 *A seat's copies lie on disk*, TD-2626): the
     twin `0700` with the scratch's `owner.json` and an empty `copies/`, then `$SHIFTLEAD_SCRATCH/copies` a symlink
     to it. A real `copies/`, or a link of any shape but the host agent's own, is left as it is. The host agent's own
@@ -1633,7 +1633,7 @@ def held_once() -> Callable[[], set[str] | None]:
     return held
 
 
-def release_copies(
+def release_copies(  # noqa: C901 — TD-3727
     root: str | Path,
     home: str | Path,
     transcript_roots: list[Path],
@@ -1698,7 +1698,7 @@ def release_copies(
     return kept
 
 
-def reclaim(
+def reclaim(  # noqa: C901 — TD-3727
     root: str | Path,
     home: str | Path,
     named: dict[str, tuple[str, float | None]],
@@ -1832,7 +1832,7 @@ def _inodes(path: str, limit: float) -> tuple[int, bool]:
     return n, False
 
 
-def _allocated(path: str, limit: float) -> tuple[int, bool]:
+def _allocated(path: str, limit: float) -> tuple[int, bool]:  # noqa: C901 — TD-3727
     """The bytes allocated at and under `path` (`st_blocks`, a file with several links counted once), never through a
     symlink, and whether the walk was cut at `limit`."""
     seen: set[tuple[int, int]] = set()

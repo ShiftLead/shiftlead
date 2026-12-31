@@ -855,7 +855,7 @@ def _seats_held(mark: Any) -> bool:
     return isinstance(mark, Mapping) and isinstance(got := mark.get("seats_held"), Mapping) and bool(got)
 
 
-def team_groups(
+def team_groups(  # noqa: C901 — TD-3721
     views: list[dict[str, Any]],
     rows: Collection[dict[str, Any]] = (),
     repos: Mapping[str, Any] | None = None,
@@ -1174,7 +1174,7 @@ def repo_line(
     return repo_facet(r, now, waiting, lanes, fleet)
 
 
-def org_layout(
+def org_layout(  # noqa: C901 — TD-3721
     groups: list[dict[str, Any]] | None,
     repos: Mapping[str, Any] | None,
     projects: Collection[orgmod.Project] = (),

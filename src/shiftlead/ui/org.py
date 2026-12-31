@@ -482,7 +482,7 @@ def stage_kind(st: Any) -> str:
     return "build"
 
 
-def motion_rows(
+def motion_rows(  # noqa: C901 — TD-3721
     members: Collection[dict[str, Any]],
     r: Mapping[str, Any] | None,
     repos: Mapping[str, Any] | None = None,
@@ -996,7 +996,7 @@ def _rollup_debt(facet: Mapping[str, Any] | None) -> dict[str, Any]:
     return {"segs": led.get("kind") or [], "open": led.get("n"), "error": "", "ledger": led.get("n") is not None}
 
 
-def rollup_rows(items: list[dict[str, Any]], counted: Collection[str]) -> list[dict[str, Any]]:
+def rollup_rows(items: list[dict[str, Any]], counted: Collection[str]) -> list[dict[str, Any]]:  # noqa: C901 — TD-3721
     """The rollup's **rows** (§4.5a *Sessions: rollup*, *rollup: press and menus*, TD-1203, built by TD-1204),
     from `org_layout`'s items in the page's order: each team a row; a registered repo with no team a row
     reading *no team*; a repo's no-team strip a sub-row, drawn only with a counted card; *No repo* the same.

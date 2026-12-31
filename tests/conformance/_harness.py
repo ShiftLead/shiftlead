@@ -321,7 +321,7 @@ def gap_shape_problem(gap: object, ledger: Path) -> str | None:
     return None
 
 
-def gap_problems(
+def gap_problems(  # noqa: C901 — TD-3730
     ad: object, *, shipped: dict, fixtures: Path, harness: Any, tmp: Path, mp: Any, ledger: Path = LEDGER
 ) -> list[str]:
     """Every way `ad` leaves something out without saying why, each line naming the adapter and the offer."""

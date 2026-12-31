@@ -206,7 +206,7 @@ class Step:
     run: Callable[[Journal], None]
 
 
-def run(
+def run(  # noqa: C901 — TD-3726
     steps: Sequence[Step],
     answers: Path,
     home: Path | None = None,
@@ -703,7 +703,7 @@ def records_moved(
 RUNNING = ("schedule", "until", "reserve", "balance")
 
 
-def team_settings(plan: TeamPlan, held: Mapping[str, Any] | None, schedule_login: str | None) -> dict[str, Any]:
+def team_settings(plan: TeamPlan, held: Mapping[str, Any] | None, schedule_login: str | None) -> dict[str, Any]:  # noqa: C901 — TD-3726
     """One team's `teams.<team>` after the window, whole (§4.9d *What the cut-over's move must produce*): `repo` and
     `host` as today's definition lands it, the answers' `flow`, `logins`, `at_once`, `most` and `label`, and of `held`
     (its settings today) the running ones as they stand. A schedule's `profile:` becomes the answers' `login:`, or
@@ -747,7 +747,7 @@ def schedule_login(answers: Mapping[str, Any] | None, team: str) -> str | None:
     return word.strip() if isinstance(word, str) and word.strip() else None
 
 
-def home_settings(
+def home_settings(  # noqa: C901 — TD-3726
     plans: Iterable[TeamPlan],
     builtins: SetPlan,
     director: DirectorPlan | None,
@@ -908,7 +908,7 @@ def _beforehand(blockers: Iterable[Blocker], step: str) -> None:
         raise MoveError(f"step {step!r}: the check now refuses the move:\n" + _refusal(bad))
 
 
-def window(
+def window(  # noqa: C901 — TD-3726
     answers: Path,
     read: Callable[[], Reading],
     as_it_was: Callable[[Path], Reading],
@@ -1103,7 +1103,7 @@ def rehearse(
         raise MoveError(str(e).replace(LEFT_STOPPED, "")) from e
 
 
-def rehearsal_lines(into: Path, home: Path | None = None) -> list[str]:
+def rehearsal_lines(into: Path, home: Path | None = None) -> list[str]:  # noqa: C901 — TD-3726
     """What a rehearsal at `into` leaves the home holding, beside the home at `home` as it stands: each file the
     window wrote or removed there and on each container node's home, in full, its paths read as the home's; the
     teams written stopped; and how many stored records took a login."""
@@ -1280,7 +1280,7 @@ def _seat_record(rec: Mapping[str, Any]) -> bool:
     return bool(rec.get("builtin")) or (isinstance(seat, Mapping) and seat.get("trigger") == "prompt")
 
 
-def undo(home: Path | None = None, today: str | None = None) -> Path:
+def undo(home: Path | None = None, today: str | None = None) -> Path:  # noqa: C901 — TD-3726
     """Put the home back from the backup (§4.9e *Going back*), on a window that finished or one that stopped part way:
     every file of the backup but the session records, for the home and each container node; `logins.yml` removed
     where the backup held none, and a file the backup lacks removed; the marker removed; of each stored record the

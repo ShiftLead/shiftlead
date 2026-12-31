@@ -108,7 +108,7 @@ class NumbersMixin:
         self._repos_fresh = True
         await self._reread_board(root, fetch=True)
 
-    async def _numbers_land(self, root: str, reading: dict[str, Any]) -> None:
+    async def _numbers_land(self, root: str, reading: dict[str, Any]) -> None:  # noqa: C901 — TD-3722
         """Land the pull request found open from this repo's own `cadence/numbers` (§4.4b *How the home lands one it
         finds open*). `reading` is the one the pass began with, so the one just written is not judged here."""
         prs_r = reading.get("prs") or {}

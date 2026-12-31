@@ -228,7 +228,7 @@ class RankMixin:
             # no reading: the page asks for its own (TD-2589); the counts it is at (TD-3217)
             await self._broadcast({"event": "queue", "counts": self._queue_said()})
 
-    def _rank_flush(
+    def _rank_flush(  # noqa: C901 — TD-3713
         self,
         cards: list[dict[str, Any]],
         repos: Mapping[str, tuple[str, str, Any]],

@@ -51,7 +51,7 @@ async def agent(agent):
 
 
 @pytest.fixture
-def out(agent, monkeypatch):
+def out(agent, monkeypatch):  # noqa: C901 — TD-3730
     """Every outward call of the pass, recorded and answered from `state`."""
     state = {
         "verdict": (True, None),
