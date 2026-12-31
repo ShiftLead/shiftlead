@@ -2,16 +2,17 @@
  "id": "TD-4700",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4700",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4700",
  "pr": 7412,
- "entered_at": "2026-12-31T00:19:59Z",
+ "entered_at": "2026-12-31T00:23:56Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b258366e468f86fa890dbfc0c0b57eda12d53207",
+   "head": "e35068e240ec31f596a78750581dffd2c8483573",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -470,6 +471,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:19:59Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at e35068e240. The fourth read's finding is answered: \u00a74.9 One write, one record and TD-4709 step 6 cover every host-agent writer of settings.yml. Two minor findings, neither blocks. (1) minor: the PR changes \u00a74.10 (Make key) and \u00a74.9f (the Personal repo row), and docs/history/TD-4700.md has no section for either (AGENTS.md: the dated fact goes to history under the same section). (2) minor: TD-4710 turns the You card into Page details and its Notifications/Editor sections, but names no change to the two Inbox links in ui/templates/board_horizon.html that read 'Settings \u2192 You' and 'the Settings page's You'; they keep working (#sec-you stays) with stale words, so TD-4710 should rename them.",
+   "by": "ao-shiftlead-first-read-td-4700",
+   "to": "second-read",
+   "head": "e35068e240ec31f596a78750581dffd2c8483573",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4700",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:21:27Z",
+    "ended": "2026-12-31T00:23:56Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 967541,
+      "cache_write": 131461,
+      "input": 22,
+      "output": 10217,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7249
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 128,
+      "output": 75595,
+      "cache_read": 8083005,
+      "cache_write": 700659,
+      "turns": 62,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3671
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:23:56Z"
   }
  ],
  "intent": null,
