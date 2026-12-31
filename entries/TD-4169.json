@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4169",
+ "holder": null,
  "branch": "build-td-4169",
  "pr": 7521,
  "entered_at": "2026-12-31T17:21:46Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "62a649225617f8528d9f0cdc062b1edfcf5818cd",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "62a649225617f8528d9f0cdc062b1edfcf5818cd",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T17:21:46Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 62a649225617. The protected file, src/sessionorc/witness.py, gains two press words with no dir, recorded against the home's own repo as not-clear is; no fault found there. The session carries no controller and is started by the person, which is what the lift helper demands. Precheck is green on this head; the changed test files pass here. Five findings, all minor; 1 to 4 are the earlier read's, which stand. 1. minor: src/shiftlead/ui/app.py, the tell branch of /api/ledger/start ignores the mail read's loading flag, so a press before the rows are first built, or when that read raises, answers 409 \"<item> no longer asks a question about TD-n\", which is untrue (reproduced; Start session on the same item starts). Nothing is started or lost, and a second press works once the rows are built. 2. minor: Tell me more reads card_mail twice (counted), the first before _ROWS_AT.set(None), so it can wait for another press's counts; the body says it adds no slow work. 3. minor: the scratch-home run the Done when asks for, showing a real explanation and a recorded answer, was not made; the body says so and TD-4803 carries it. 4. minor: no test shows the next stage offered to a team's session once the gate is lifted with this session live; the tests show only that it derives no claim and has an empty lane. 5. minor: where Tell me more falls to the New session form, the toast (app.js, \"start session needs the form\") and the form's warning (new.html, \"Start session could not be one press\") name a button the person did not press.",
+   "by": "ao-shiftlead-protected-read-td-4169",
+   "to": "merge",
+   "head": "62a649225617f8528d9f0cdc062b1edfcf5818cd",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4169",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T17:22:36Z",
+    "ended": "2026-12-31T17:27:04Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 567956,
+      "cache_write": 122252,
+      "input": 14,
+      "output": 7231,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2363
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T17:27:04Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "62a649225617f8528d9f0cdc062b1edfcf5818cd",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
