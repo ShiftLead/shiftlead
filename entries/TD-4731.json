@@ -2,17 +2,17 @@
  "id": "TD-4731",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4731",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4731",
  "pr": 7482,
- "entered_at": "2026-12-31T09:29:49Z",
+ "entered_at": "2026-12-31T09:34:47Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e23457c4a0524300c8d085dbeb9077eda398d45c",
+   "head": "6e7fd4caf6fc7bdcd583abdcd7195dfa2dd05c04",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T09:29:49Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7482 at 6e7fd4caf6 (TD-4731). Read by refs; no code or tests run by me. The head's cadence/precheck is green. Five findings, one build-changing. 1. build-changing: rows re-reads are not per repo, so \"only when something in that repo can have changed\" is not so. \u00a74.5 The Repo page's own time item 2 and TD-4775 step 1 keep the re-read on every `rows` event whose `rev` moved. That `rev` is the whole fleet's: it moves on any repo's lists or board rows, on the person's Queue-home rows, and whenever the home's Queue reading has another `q` (ui/rows.py `_put`, `requeued`; sessionorc/agent_tick.py bumps `q` when any card of any repo differs). So a claim or holder change in another repo still runs this page's whole route. Item 2 says \"a session of another repo's asks nothing here\"; the synopsis says an open page reads its lists again only when something in that repo can have changed them. The server cost, which item 2 is there to cut, stays for these, digests saving only bytes. The design neither says it nor counts how often `rev` moves, and TD-4775's Done-when sends events without a `rows` move, so it passes while the live page still re-reads. Its own \"Not worth keeping if ... more than ten re-reads in 60 s\" turns on this. Either gate the `rows` re-read on something of this repo's (say how, and test another repo's `rows` move), or say that it is fleet-wide, give the expected rate, and correct the two sentences. 2. minor: the list of ages written bare (\"every other age in these boxes ... pull request's, red tag's, closed entry's, Review help, homes band, answered row\") leaves out the Merged column's live divider, whose text ends in `_age(promoted.at)` (ui/common.py `live_divider`, drawn by `livediv` in repo_part.html). That column's digest moves as the age does, and TD-4775's equal-digests test names no promoted divider. 3. minor: \"In that minute it ... draws nothing and asks the home nothing\" misses one road. `fan_step`'s `op` branch calls `_marks_after_ops` before and apart from any stream, so a team Start ending in the minute reads `host` and `settings`. TD-4774 step 3 holds back only `usage_redraw` and `settings_redraw`, and its test names neither an `op`. 4. minor: \u00a74.5 gives a team's repo as \"the definition's, else where most of the team's records sit\"; `team_groups` also takes the switched team's before the majority, as TD-4775 step 1 says. The design should say the three. 5. minor: the new \u00a74.5 passage carries a dated reading (\"Read again on 2026-12-31 by GET ...\") that docs/history/TD-4731.md already records; this repo keeps dated facts out of the design.",
+   "by": "ao-shiftlead-first-read-td-4731",
+   "to": "design",
+   "head": "6e7fd4caf6fc7bdcd583abdcd7195dfa2dd05c04",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4731",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T09:30:31Z",
+    "ended": "2026-12-31T09:34:47Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2970066,
+      "cache_write": 202217,
+      "input": 40,
+      "output": 26634,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3723
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 20304,
+      "cache_read": 2009140,
+      "cache_write": 200796,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2072
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T09:34:47Z"
   }
  ],
  "intent": null,
