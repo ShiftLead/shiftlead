@@ -2,22 +2,29 @@
  "id": "TD-4718",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4718",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4718",
  "pr": 7438,
- "entered_at": "2026-12-31T00:48:15Z",
+ "entered_at": "2026-12-31T00:51:41Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "1a214eed16beb5be83c6a55d2cfb5cc469409406",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:48:15Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7438 at 1a214eed16: changes wanted. 2 to fix before merge, 3 minor. 1. build-changing. design 6-policies.md, \"A main that cannot be read keeps its block\" (about lines 2537 and 2566), is not changed. It still says block.json holds {sha, run, check, smoke}, and that a file lacking `run` or `check` is no file (no row). The new bullet in \"A deploy only the person can run\" says a typed block is kept there whole, \"as [that passage] says\", and the TD-2363 log note says the same. A typed block has no `run`, and the parts form has no top-level `check`, so a TD-2363 builder who follows the passage drops it, and the line never reads \"main cannot be read\". Fix: say in that passage what is written, and what makes the file no file, for a typed block. 2. build-changing. The claim that such a repo has no live ref \"for every reader\" (\"an archive writes no event (live\u2026) gate there\") is false for a moved ledger that carries a `Live ref:` line. ledgerboard's archive writer (src/sessionorc/ledgerboard/ledger.py, _gate_live) gates from that preamble line alone and never reads the promote block. The home's archive and `ledger.py archive` both go through it, it is a synced file, and the review record says nothing changes in ledgerboard. A repo that turns from `run` to `typed` keeps its line (4.4b had it added), so each later archive of a fix gates its live check on promote/live, which the home no longer moves: the check never becomes pickable. TD-4725's \"an archive writes no gate\" test passes today on a ledger with no line and cannot pass on one with it. Fix: e.g. \u00a76 \"A block that turns from run to typed\" says the pull request that turns the block removes the `Live ref:` line, and the claim is narrowed to a ledger without one. 3. minor. TD-3988 gets no log note, though TD-3987, TD-3902 and TD-2363 do. It puts the title and \"What is in it\" on the promote line, and \u00a74.5e now says a typed repo has neither until TD-4727. If TD-4726 lands first, TD-3988 as written would add them to the typed line. 4. minor. Synopsis: it leaves out a choice the person would weigh. A typed repo has no live tag and no gate, so a live check there is offered to a session as soon as its build merges, before the person has deployed. 5. minor. \u00a76 / \u00a74.5d, past 1,000 commits of live..main: the list is newest first, so the oldest are cut. A part touched only by those has an empty list; \"drawn while a change waits for a part, or a part or main cannot be read\" can then draw no line, which reads as all live. Say that a truncated part counts as unread (line drawn, \"over 1,000 changes merged since\"), and have TD-4726 test it. Worth keeping: all three answers are there and match the repo. The synopsis has its five sections. No UI change, so no UI check is due.",
+   "by": "ao-shiftlead-first-read-td-4718",
+   "to": "design",
+   "head": "1a214eed16beb5be83c6a55d2cfb5cc469409406",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4718",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:49:13Z",
+    "ended": "2026-12-31T00:51:41Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 879804,
+      "cache_write": 142806,
+      "input": 20,
+      "output": 8057,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7398
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:51:41Z"
   }
  ],
  "intent": null,
