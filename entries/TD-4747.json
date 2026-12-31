@@ -2,22 +2,29 @@
  "id": "TD-4747",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4747",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4747",
  "pr": 7484,
- "entered_at": "2026-12-31T09:08:20Z",
+ "entered_at": "2026-12-31T09:22:55Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e5c8b086f2c9a0ded24c3e8cff3c1735a4cf451d",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T09:08:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on #7484, read at e5c8b086. The switched default itself is sound: the fixtures, both child agents and the seeded home do what tests/README.md rule 9 says, and the precheck is green on this head. What is wrong is which tests carry the marker. Rule 9 says the marked tests \"go with the code they cover\", and the entry says a later part deletes them by that one name, so a wrong mark is a test of living behaviour that will be deleted. I ran all 863 marked cases on a switched home (24 pass, 839 fail) and read a sample of them. 4 findings, 2 blocking. 1 (blocking, build-changing) Tests of the switched home's own behaviour are marked first_shape, because they begin with a \"before\" assertion and then switch. Deleting them loses the \"after\" half, and in several cases I found no other test of it: - test_prefs_groom.py:552, the interview launches on the last used login (agent_settings.py:2723). - test_balance.py:385, :482, :549 and :733: a stage session's claim over the line, a started switched team held over its line, its repo key read and its review line not, and its stop time clearing the started mark (the only test that calls _team_stop_marks). - test_teamstore.py:285 (the switched team's head), :331 (a new team refused; two of its three cases pass on a switched home) and :345 (the only test of teamstore.delete). - test_ui_red_prs.py:209 and :225 (the Inbox and Org pages draw a fork's sync), test_flow3.py:303, test_containers.py:480 (a node is given its logins). - the \"after\" cases in test_first_shape_tick.py and test_first_shape_stuck.py; ten or more of them pass on a switched home as they are. Wanted: split each. The \"after\" half is unmarked, and only the \"before\" half carries the marker. Find the rest by searching the marked tests for cut_over, _first_shape_off = True, _mark() and _cut(: 41 tests match, though some of those are truly about \"before\" alone. 2 (blocking, build-changing) Tests about neither shape are marked, where the entry says such a test is made to pass on the switched home. Tried in a copy, with small changes to the tests only: - test_sync_pass.py (10), test_sync_precheck.py (10): the home's merge of sync pull requests, which stays. They fail only because a switched home also reads the repo's job records and /r/samscrape does not exist. With HostAgent._sync_jobs stubbed to an empty set, all 20 pass unmarked. test_sync_step5.py's two fail with the same KeyError: 'sync'; I did not get a result for those with the stub. - test_link_held_wait.py:57: a call held across a dropped link. Both cases pass once tools_report is left out of what was sent, the same change this pull request makes to its neighbour at :111. - test_ui_new_host.py: Start on another host. Four of the five pass with a login in the form, as was done across test_ui.py; the fifth (:207 on, the warden role) posts another name that my edit did not reach, and fails with \"name a login\". - test_ui.py:150 (the form's errors) fails for want of a login too; its unknown-adapter half needs another wording or a split. These are samples, not the whole list. Look the same way at the others whose subject stays: test_gemini_title.py:320 (explain at a usage limit), test_store_durable.py:429, test_unattended_ok.py:333 (its changed-brief and lost-brief cases pass on a switched home as they are), test_sweep_seat.py's swept cause (5 cases pass), test_cli.py's ao gate test (passes), and the hand-off tests of test_intake.py, test_entry_back.py and test_handed_entry.py, which fail because the switched home resolves a built-in tech lead where they create a team's seat. A marked test that passes on a switched home needs a reason to keep the mark. 3 (minor) tests/README.md rule 9 gives `grep -rn first_shape tests` as the search. It also matches first_shape_off, _first_shape_off and the test_first_shape_* names. The pull request's body has the right one: `grep -rn mark.first_shape tests`. 4 (minor) The Done when says every test of the first shape names the marker, but the body says a test that passes on both shapes is left unmarked even when it is about the first. The archived entry's Resolved line does not say so. Put that limit in rule 9 or the entry's Log, so that whoever removes the code knows the search is not the whole list.",
+   "by": "ao-shiftlead-review-td-4747",
+   "to": "build",
+   "head": "e5c8b086f2c9a0ded24c3e8cff3c1735a4cf451d",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4747",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T09:09:09Z",
+    "ended": "2026-12-31T09:22:55Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1091908,
+      "cache_write": 160015,
+      "input": 20,
+      "output": 10105,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7007
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T09:22:55Z"
   }
  ],
  "intent": null,
