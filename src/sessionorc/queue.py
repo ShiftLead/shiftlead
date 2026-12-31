@@ -2290,7 +2290,8 @@ def _open_row(f: _Facts, q: str) -> dict[str, Any]:
     lift = _row_lift(f, q, w)
     on = _elsewhere(e)
     moved = bool(e.get("moved"))
-    said = ledger_mod.answer_line(e.get("need"), f.now.astimezone(UTC).date()) if moved and w.needs else ""
+    # `needs` as `_state` gave it: a press's mark ends the row's need and keeps the line
+    said = ledger_mod.answer_line(e.get("need"), f.now.astimezone(UTC).date()) if moved and needs else ""
     claim = f.held.get(q)
     return {
         # the row field, where the held word stands alone: a row that yields carries none (TD-2026)
@@ -2402,42 +2403,31 @@ def _group(c: dict[str, Any], open_: Mapping[str, Any], held: Mapping[str, Any],
         c["group"] = "waiting" if c["wait"] else "up_next"
 
 
-def _facts(
-    rs: _Repos,
-    repos: Mapping[str, Mapping[str, Any]],
-    open_: dict[str, dict[str, Any]],
-    archived: Mapping[str, Mapping[str, Any]],
-    edges: _Edges,
-    records: list[Any],
-    recs: list[Any],
-    questions: list[Any],
-    handed: Iterable[Mapping[str, Any]],
-    host: str,
-    now: datetime,
-    xref: Callable[[str], str | None],
-    held: Mapping[str, list[Any]],
-    holds: list[dict[str, Any]],
-    prs: Mapping[str, Mapping[str, Any]],
-    disk_full: Mapping[str, list[dict[str, Any]]],
-) -> _Facts:
-    """What the open rows are read from. Stamps each member of `open_` with its counted work and, a held build, its
-    design."""
-    # every record's state by id, ended ones too: an answered question's asker exited or closed is gone (TD-1316)
+def _record_words(records: Iterable[Any]) -> tuple[dict[str, str], dict[str, str]]:
+    """Every record's state and name by id, ended ones too: an answered question's asker exited or closed is gone
+    (TD-1316)."""
     states = {str(r.id): str(getattr(r, "state", "") or "") for r in records}
     names = {str(r.id): str(getattr(r, "name", "") or r.id) for r in records}
-    askers = asker_repos(questions, records, rs.roots, host)  # a bare `TD-n` is its asker's repo's (TD-1509, TD-1541)
-    linked = open_refs(open_, rs.origins)
-    # each live record's own questions, read against the rows it holds (§4.4 *When a holder is stuck*, TD-3421)
-    waits = Waits(own_questions(recs, questions, host), host, linked)
-    # what a board answer's hold reads (§4.4 *The card's status*, TD-1368): the boards by repo, each live record's
-    # unexpired claims — the person's own sessions left out — and the live records by id and name
-    boards = {n: list((r.get("boards") or {}).get("boards") or ()) for n, r in rs.by_name.items()}
-    claims = held_claims(recs, repos, now)
+    return states, names
+
+
+def _live_ids(recs: Iterable[Any]) -> dict[str, str]:
+    """Each live record's id, by its id and by its name (the first by id, where two share one)."""
     live: dict[str, str] = {}
     for rec in sorted(recs, key=lambda r: str(r.id)):
         live.setdefault(str(rec.id), str(rec.id))
         live.setdefault(str(getattr(rec, "name", "") or rec.id), str(rec.id))
+    return live
 
+
+def _stamp_counted(
+    open_: dict[str, dict[str, Any]],
+    boards: Mapping[str, list[Any]],
+    linked: Mapping[str, str],
+    xref: Callable[[str], str | None],
+    now: datetime,
+) -> dict[str, str]:
+    """Stamp each member of `open_` with its counted work and, a held build, its design; the held builds back."""
     # the fact (§4.4 *The card's status*, TD-1926): a `decision (paul)` member's counted open work, on the entry,
     # read by its rows, Lift, `_own` and `_status`'s `waits`, whatever word a row draws — a design with a question
     # taking in its held builds' (§4.4 *A design's question is asked once, on the design*, TD-2026), so it is read
@@ -2446,49 +2436,17 @@ def _facts(
     _stamp(open_, counted_work(open_, xref, held_by, today=now.astimezone(UTC).date().isoformat()), held_by)
     for b, d in held_by.items():
         open_[b]["held_by"] = d  # the entry stamp, on every held build whatever its row's word (TD-2026)
-    go = go_builds(held_by, open_)
-    pressing = _pressing(open_, boards, linked)
-    # the row each live record's restart row is homed on, where its mark passes the one reader (§4.4 *The card's
-    # status*, TD-1856): the claim `holder_claims` picks, as the Inbox's `item_home` picks it — every `holds` qid is
-    # in `open_`, so the pick is the page's
+    return held_by
+
+
+def _restart_homes(recs: Iterable[Any], holds: list[dict[str, Any]], open_: Mapping[str, Any]) -> set[str]:
+    """The row each live record's restart row is homed on, where its mark passes the one reader (§4.4 *The card's
+    status*, TD-1856): the claim `holder_claims` picks, as the Inbox's `item_home` picks it — every `holds` qid is
+    in `open_`, so the pick is the page's."""
     from sessionorc import agent_common  # the tick's readers; imported late, as the agent's modules import this
 
     marked = {str(rec.id) for rec in recs if agent_common.restart_waits_of(rec) is not None}
-    restart_homes = {q for sid, q in holder_claims(holds, open_).items() if sid in marked}
-    # the open decided lines that hide an entry's item, each with what it covers: a row's ⋯ Lift reads them (TD-1831)
-    decided_lines = open_decided_lines(boards, open_, linked, person_only=True)
-    board_lines = _board_lines(boards)  # once for the reading: every `decision` member reads them all (TD-2507)
-    # the design PR an item about each entry links (TD-1531), with its synopsis (TD-1536)
-    synopses = {n: r.get("synopses") for n, r in rs.by_name.items() if isinstance(r.get("synopses"), Mapping)}
-    designs = design_prs(rs.roots, {n: r.get("prs") for n, r in rs.by_name.items()}, open_, archived, synopses)
-
-    return _Facts(
-        open_=open_,
-        blockers=edges.blockers,
-        held=held,
-        prs=prs,
-        recs=recs,
-        now=now,
-        waits=waits,
-        disk_full=disk_full,
-        questions=questions,
-        handed=[h for h in handed if isinstance(h, Mapping)],
-        states=states,
-        names=names,
-        askers=askers,
-        linked=linked,
-        boards=boards,
-        board_lines=board_lines,
-        claims=claims,
-        live=live,
-        pressing=pressing,
-        held_by=held_by,
-        decided_lines=decided_lines,
-        go=go,
-        restart_homes=restart_homes,
-        designs=designs,
-        origins=rs.origins,
-    )
+    return {q for sid, q in holder_claims(holds, open_).items() if sid in marked}
 
 
 def reading(
@@ -2552,10 +2510,47 @@ def reading(
     prs: dict[str, dict[str, Any]] = {}  # an open entry → the open PR that names it
     for name, r in rs.by_name.items():
         _repo_prs(prs, name, r, open_, held)
-    facts = _facts(
-        rs, repos, open_, archived, edges, records, recs, list(questions), handed, host, now, xref, held, holds, prs,
-        disk_full or {},
-    )  # fmt: skip
+    questions = list(questions)
+    states, names = _record_words(records)
+    askers = asker_repos(questions, records, rs.roots, host)  # a bare `TD-n` is its asker's repo's (TD-1509, TD-1541)
+    linked = open_refs(open_, rs.origins)
+    # what a board answer's hold reads (§4.4 *The card's status*, TD-1368): the boards by repo, each live record's
+    # unexpired claims — the person's own sessions left out — and the live records by id and name
+    boards = {n: list((r.get("boards") or {}).get("boards") or ()) for n, r in rs.by_name.items()}
+    held_by = _stamp_counted(open_, boards, linked, xref, now)  # before anything that reads an entry's stamps
+    # the open decided lines that hide an entry's item, each with what it covers: a row's ⋯ Lift reads them (TD-1831)
+    decided_lines = open_decided_lines(boards, open_, linked, person_only=True)
+    # the design PR an item about each entry links (TD-1531), with its synopsis (TD-1536)
+    synopses = {n: r.get("synopses") for n, r in rs.by_name.items() if isinstance(r.get("synopses"), Mapping)}
+    designs = design_prs(rs.roots, {n: r.get("prs") for n, r in rs.by_name.items()}, open_, archived, synopses)
+    facts = _Facts(
+        open_=open_,
+        blockers=edges.blockers,
+        held=held,
+        prs=prs,
+        recs=recs,
+        now=now,
+        # each live record's own questions, read against the rows it holds (§4.4 *When a holder is stuck*, TD-3421)
+        waits=Waits(own_questions(recs, questions, host), host, linked),
+        disk_full=disk_full or {},
+        questions=questions,
+        handed=[h for h in handed if isinstance(h, Mapping)],
+        states=states,
+        names=names,
+        askers=askers,
+        linked=linked,
+        boards=boards,
+        board_lines=_board_lines(boards),  # once for the reading: every `decision` member reads them all (TD-2507)
+        claims=held_claims(recs, repos, now),
+        live=_live_ids(recs),
+        pressing=_pressing(open_, boards, linked),
+        held_by=held_by,
+        decided_lines=decided_lines,
+        go=go_builds(held_by, open_),
+        restart_homes=_restart_homes(recs, holds, open_),
+        designs=designs,
+        origins=rs.origins,
+    )
     row = functools.partial(_row, facts, archived, closed_at)
     cards = [_card(members, open_, edges.blockers, edges.parts, edges.up, edges.touch, row) for members in comps]
     for c in cards:
