@@ -5467,8 +5467,8 @@
     Object.keys(scrollKept).forEach((k) => delete scrollKept[k]);
     $$(".tsum", box).forEach((sum) => (scrollKept[sum.dataset.team] = AO.scrolls(sum)));
     // a message that moves an item (a new one, one gone, another order) lays the rest out first (TD-4745)
-    const keyOf = (el) => (el.dataset.key !== undefined ? el.dataset.key : el.dataset.team);
-    const was = $$(G_SOON).map(keyOf), is = wanted.map((g) => (g.key !== undefined ? g.key : g.team));
+    const unitKey = (el) => (el.dataset.key !== undefined ? el.dataset.key : el.dataset.team);
+    const was = $$(G_SOON).map(unitKey), is = wanted.map((g) => (g.key !== undefined ? g.key : g.team));
     if (was.join("\n") !== is.join("\n")) AO.qLayRest();
     const keep = [], redrawn = [];
     let at = 0;  // where the next element goes among `#groups`' children: headings and lines count too
