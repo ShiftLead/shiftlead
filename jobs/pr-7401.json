@@ -9,19 +9,23 @@
  "holder": null,
  "branch": "td4687-code-audit",
  "pr": 7401,
- "entered_at": "2026-12-31T18:49:04Z",
+ "entered_at": "2026-12-31T18:49:48Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "verdicts": {
   "review": {
    "head": "7423c38e2bd4362abe0f8405a6d2d0afda5d2a47",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "7423c38e2bd4362abe0f8405a6d2d0afda5d2a47",
+   "passed": true
   }
  },
  "history": [
@@ -42,7 +46,21 @@
    "to": "protected-read",
    "head": "7423c38e2bd4362abe0f8405a6d2d0afda5d2a47",
    "at": "2026-12-31T18:49:04Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "7423c38e2bd4362abe0f8405a6d2d0afda5d2a47",
+   "at": "2026-12-31T18:49:48Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "7423c38e2bd4362abe0f8405a6d2d0afda5d2a47",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
