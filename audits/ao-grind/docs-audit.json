@@ -7,10 +7,12 @@
   "reason": "TD-4771, TD-4772, TD-4773 filed; two lines added to TD-4589"
  },
  "filing": 7481,
- "filing_head": "fdaf658b4ea9a5b38eb8a771bd7342ee6cd627ca",
- "filing_merge": {
-  "since": "2026-12-31T08:03:19Z"
+ "filing_gate": {
+  "at": "2026-12-31T09:04:40Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "fdaf658b4ea9a5b38eb8a771bd7342ee6cd627ca",
  "fix_pr": 7480,
  "handed": [
   {
