@@ -2,17 +2,18 @@
  "id": "TD-4684",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4684",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4684",
  "pr": 7440,
- "entered_at": "2026-12-31T01:17:05Z",
+ "entered_at": "2026-12-31T01:20:50Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "c6dbe67789d62bc1e97a08d845d5381282671098",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "c6dbe67789d62bc1e97a08d845d5381282671098",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T01:17:05Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at c6dbe67789d62bc1e97a08d845d5381282671098. Ready: TD-4684's Done when is met by its second arm (\u00a74.9c no longer says an answer is acted on the same day), the design's claims about the rank hold against \u00a74.4 The rank, \u00a74.9d Sessions at once and stage_pass.new_targets, the brief's one remaining 'same day' is named as TD-4728's, and no control, store or model's work is added. Three findings, all minor. (1) minor: the entry's 'Not worth keeping if' names started_at in audits/<team>/waste-audit.json, but a new run writes a new started_at (stage_audit.py, the run record's start), and the audit that looks the answer up is such a run; the list's own ends[].at, or its Added day, is what can be read later. TD-4728 can carry it. (2) minor: the count in docs/history/TD-4684.md, the entry's Log and the synopsis (72 builds, 49 Medium, 10 Low) gives no method and I could not make it again: from the state branch's records I count 68 entries whose first build run began from the lift to the end of 2026-12-29, 81 to 2026-12-30 12:00Z and 95 to the design's commit (66 Medium, 15 Low, 14 High). The conclusion stands on all 95: each had a line in docs/ledger/rank.yml at its start, sorting above TD-4153, which had none. (3) minor: the synopsis's What it assumes leaves out one the design makes: that the list is reached well before the next run falls due. \u00a74.9c says the audit does not start while its last list is open, so a list that waits past 60 days stops the audit; the person would weigh that, and it is the design's own third answer.",
+   "by": "ao-shiftlead-second-read-td-4684",
+   "to": "fact-check",
+   "head": "c6dbe67789d62bc1e97a08d845d5381282671098",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4684",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T01:18:02Z",
+    "ended": "2026-12-31T01:20:50Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 955011,
+      "cache_write": 70762,
+      "input": 26,
+      "output": 7207,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6117
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T01:20:50Z"
   }
  ],
  "intent": null,
