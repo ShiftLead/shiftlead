@@ -30,7 +30,7 @@ EDIT = r"""
   tg.innerHTML = head('when you are not looking', 'Telegram')
     + row('bot token', `<span class="row gap"><span class="note">saved Dec 30, kept on kmaster</span>${btn('Replace')}${btn('Remove')}</span>`, 'never shown again')
     + row('chat', '<input class="input setin mono" placeholder="for example 123456789">', 'where the bot writes to you')
-    + '<div class="note">To find it, open <code>https://api.telegram.org/bot&lt;token&gt;/getUpdates</code> with your token in place of <code>&lt;token&gt;</code>: it is the number after <code>"chat":{"id":</code>. If the answer is empty, send the bot another message and load it again.</div>'
+    + '<div class="note">To find it, open <code>https://api.telegram.org/bot&lt;token&gt;/getUpdates</code> in a private window, so that your browser does not keep the token, with your token in place of <code>&lt;token&gt;</code>: it is the number after <code>"chat":{"id":</code>. If the answer is empty, send the bot another message and load it again.</div>'
     + row('tell me on Telegram', '<input type="checkbox" disabled>', 'save the bot’s token and its chat first')
     + row('link', '<input class="input setin mono" placeholder="http://localhost:8765">', 'how your phone reaches this page')
     + '<div class="note">Make a bot for ShiftLead alone with Telegram’s BotFather, which gives the token, then send your bot any message.</div>'
