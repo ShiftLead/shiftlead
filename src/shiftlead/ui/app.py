@@ -29,6 +29,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from markupsafe import Markup
+from starlette.background import BackgroundTask
 
 from sessionorc import (
     adapters,
@@ -3563,14 +3564,19 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         read included — the outermost of the page's middleware, so the total is the whole request's. The
         last twenty per route are kept in memory (`timing.RECENT`). Every route a press sends — any method but
         GET — is timed the same way, kept under its method and route (§4.5 *Responsiveness*, TD-3191). A page's
-        also says its `lag`, how long the UI's loop could run nothing while it ran (`timing.LAG`, TD-3261)."""
+        or a press's also says its `lag`, how long the UI's loop could run nothing while it ran (`timing.LAG`,
+        TD-3261), and a route in `timing.LINED` has its figures kept in the press file, after its answer is sent
+        (TD-4790)."""
         if request.method != "GET":
-            steps, t0 = timing.begin(), time.perf_counter()
+            steps, t0 = timing.begin(lag=True), time.perf_counter()
             response = await call_next(request)
             scope = request.scope
             key = timing.press_key(request.method, scope.get("route"), scope.get("path_params") or {})
             if key is not None:
                 response.headers["Server-Timing"] = timing.finish(steps, key, (time.perf_counter() - t0) * 1000)
+                if key in timing.LINED:  # run off the loop once the answer is sent, so the press waits for none of it
+                    kept = dict(timing.RECENT[key][-1])  # this request's: no await since `finish`
+                    response.background = BackgroundTask(timing.keep_route, paths.home(), key, kept)
             return response
         qp = request.query_params
         counts, sent = qp.get("counts") == "1", qp.get("sent") == "1"
