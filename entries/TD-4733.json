@@ -2,22 +2,29 @@
  "id": "TD-4733",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4733",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4733",
  "pr": 7489,
- "entered_at": "2026-12-31T11:13:54Z",
+ "entered_at": "2026-12-31T11:17:24Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "05cef1a36f2a9e3832a5bcc078ecdd87f40f8860",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T11:13:54Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4733, #7489 read at 05cef1a36f. The design's account of the code holds (card_page_find, card_page_goto, card_page_now, the second board_choices read on a whole card page, the settings read before a page). Two statements are false and need fixing; two smaller points. 1. build-changing. docs/design/4.5-ui.md, The card page's own time, the table: the column is \"server's total, median\", but the row \"five, in a browser | 0.74 s (0.52 to 1.41)\" is the first byte. docs/history/TD-4733.md records those loads as first byte 521 to 1,413 ms, median 738. Give the server's total for those loads, or label the row's figure as first byte. 2. build-changing. docs/ledger/TD-4733.md, Worth keeping, third line: \"the 357 ms read before the build at a load of 14 to 15 (docs/history/TD-4733.md)\". The history file holds no 357 and no view time by the clock at all, only the totals and processor times. Record the view figures there (with lag, and the 36 and 974 ms settings reads), or cite the design's table. Write it with ledger.py edit. 3. minor. The same line's test (median view not under 180 ms, at any load up to 1.5 a CPU) does not separate the outcomes, since view is clock time. The unchanged code needs 170 to 200 ms of processor, so on a quiet machine it can read near or under 180; at loads 13 to 14 it read 765 ms, about four times that, so the built 55 ms could read over 180 there. Judge it at a stated load band, or against something load does not move. 4. minor. TD-4786's Done when asks that board_choices is never read on the UI's loop, and design item 3 says it is read once, \"in view\". queue_read's no-keeper branch (ui/app.py, \"choices = board_choices()\" after h.mine() answers None) reads it on the loop, outside view; Fix item 3 does not say to move it. Say whether that road moves too or is left.",
+   "by": "ao-shiftlead-first-read-td-4733",
+   "to": "design",
+   "head": "05cef1a36f2a9e3832a5bcc078ecdd87f40f8860",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4733",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T11:14:58Z",
+    "ended": "2026-12-31T11:17:24Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1034946,
+      "cache_write": 127203,
+      "input": 24,
+      "output": 11284,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7252
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T11:17:24Z"
   }
  ],
  "intent": null,
