@@ -359,7 +359,7 @@ def landed(run, *log):
     record = run.store.entry("TD-5")
     record.update(intent=None, waits="person", asked={"nonce": nonce, "ask": ASK, "answers": moves})
     run.store.put_entry(record, "waits on the person", again=True)
-    lines = [f'- 2026-12-01: gate added: decision (paul) — by build (stage record: {nonce})', *log]
+    lines = [f"- 2026-12-01: gate added: decision (paul) — by build (stage record: {nonce})", *log]
     run.text = {"TD-5": ENTRY.split("**Log:**")[0] + "**Log:**\n" + "\n".join(lines) + "\n"}
 
 
