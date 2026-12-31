@@ -112,7 +112,6 @@
   const keyOf = (n) => String(n == null ? "" : n).trim().toLowerCase().replace(/ /g, "-");
   const words = (o) => o.replace(/-/g, " ");
   const ordinal = (n) => { const v = n % 100, s = ["th", "st", "nd", "rd"]; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
-  const copy = (x) => JSON.parse(JSON.stringify(x));
   const clean = (doc) => JSON.parse(JSON.stringify(doc, (k, v) => (k.startsWith("$") ? undefined : v)));
   const idOf = (r) => `${r.place}/${r.repo || ""}/${r.name}`;
   // a flow of the person's keeps what was last saved, so its tag can say *not saved yet* until it is (§4.5 screen 16)

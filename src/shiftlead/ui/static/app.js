@@ -2967,7 +2967,7 @@
 
   // the press, read off its control as it is pressed: what is sent, by which route, and what the lines say
   AO.answerPress = async function (b) {
-    const d = { ...b.dataset }, a = d.act, line = lineText(b), row = b.closest(".mailrow");
+    const d = { ...b.dataset }, a = d.act, line = lineText(b);
     const label = String((b.querySelector(".alabel") || b).textContent || "").replace(/^✓\s*/, "").trim();
     const compose = async (opts) => AO.compose({ reply: true, item: AO.answerItem(b), row: AO.answerRow(b), ...opts,
       text: AO.takeBack(b) || opts.text || "" });
@@ -7487,7 +7487,7 @@
     const err = $("#entryerr");
     const say = (m) => { err.textContent = m || ""; err.hidden = !m; };
     const put = (sel, text) => { const el = $(sel); if (el && el.textContent !== text) el.textContent = text; };
-    let places = [], personal = false, plan = null, asked = 0, named = false, busy = false, goBusy = false;
+    let places = [], personal = false, asked = 0, named = false, busy = false, goBusy = false;
     let attach = null;
     // the draft goes with the words only while they still name a file in it: one removed from the box is not handed on
     const draft = () => {
@@ -7576,7 +7576,7 @@
       fold.hidden = !repo;
       // open from the start where the repo has no techlead (§4.9f *Talk it through instead*)
       if (repo) fold.open = !!p && !p.techlead;
-      plan = null; go.disabled = true; put("#entryline", "");
+      go.disabled = true; put("#entryline", "");
       teamSel.innerHTML = ""; teamSel.dataset.teams = "";
       state();
       if (repo) readPlan();
@@ -7593,7 +7593,7 @@
       } catch (e) { if (mine === asked) { say(`the page could not ask: ${e.message}`); go.disabled = true; } return; }
       if (mine !== asked) return;
       if (!r.ok) { say(v.detail || "the repo could not be read"); go.disabled = true; return; }
-      say(""); plan = v; go.disabled = goBusy || !!v.name_why;
+      say(""); go.disabled = goBusy || !!v.name_why;
       nameBox.placeholder = v.default || "";
       if (!named) nameBox.value = v.default || "";
       const ts = (v.teams || []).map((t) => t.team), set = [...ts].sort().join(" ");
@@ -8974,7 +8974,7 @@
     const id = page.dataset.card, top = page.dataset.top || "";
     const lists = $("#cardlists", page), bar = $("#qbar", page), barWords = bar && $(".qbarw", bar), refreshBtn = bar && $("#qrefresh", bar);
     const parse = (html) => { const t = document.createElement("template"); t.innerHTML = html; const d = document.createElement("div"); d.appendChild(t.content); return d; };
-    let reading = null, readingHtml = "", readAt = 0, left = false, opened = false;
+    let reading = null, readingHtml = "", readAt = 0, opened = false;
     // the reading's validator (§4.5 *Responsiveness* rule 4, TD-3481): set where `reading` is set and nowhere else;
     // `owes` while a press's keep has been live at a send and no body to a read sent with none live is taken yet
     let tag = "", owes = false;
@@ -9053,7 +9053,6 @@
       const rid = rc ? rc.dataset.card : id;
       const diff = AO.cardDiff(AO.qModel(lists), AO.qModel(reading), c ? c.dataset.card : rid, isFound && !!rc && (!c || rc.dataset.card === c.dataset.card),
         found && found.dataset.topdone, AO.qOwn, AO.qOwnLive);
-      left = diff.left && !!c;
       // a unit another card draws now: *gone — now on <card> ›*, a link to that card's page
       let now = {};
       try { now = JSON.parse((found && found.dataset.now) || "{}"); } catch (err) { now = {}; }
@@ -10532,7 +10531,6 @@
     // a stubbed page draws each cut group's first cards and holds a stub for each of the rest (`#qcards`' `data-past`,
     // `#qwaiting`'s `data-wpast`); every count counts them, and the rest — every group's — is read once, by
     // `part=1&open=up_next`, on either line or on what needs it
-    const upq = () => $("#qcards", lists);
     const stubbed = () => AO.qStubbed(lists);
     const pastOf = () => AO.qPast(lists) || [];
     // the stubs written back, each group's on its own element (`group` marks which)
@@ -10541,7 +10539,6 @@
       const mine = arr.filter((x) => (x.group || "up_next") === g);
       if (q.dataset[attr] !== undefined || mine.length) q.dataset[attr] = JSON.stringify(mine);
     });
-    const upOrder = () => AO.qOrderOf(lists, "up_next");
     // a group's whole order rewritten: `data-upnext` or `data-waiting`
     const setOrder = (g, order) => {
       const [, sel, , attr] = AO.Q_STUBS.find((x) => x[0] === g) || [];
@@ -12087,7 +12084,6 @@
     // Only this repo's news re-reads the lists: its `repos` push, a doing call or a delta of a card on the
     // page — the full stream carries every repo's — and a burst waits at most five seconds (`first`)
     let soon = null, first = 0;
-    const root = box.dataset.root || "";
     // the repo's reading and the Queue's are drawn from the UI's kept rows: read again on their `rows`, after the
     // build, never on the `repos` or `queue` event before it (§4.4 *The rows a page draws*, TD-3217)
     let rowsRev = null;
@@ -16225,7 +16221,7 @@
         // what the drawn values show beside them, redrawn without the handlers' side effects
         $$(".setline", f).forEach((out) => { out.textContent = out.dataset.was; out.classList.remove("warn"); });
         const said = $(".setsaid", f); if (said) { said.textContent = said.dataset.was; said.classList.remove("warn"); }
-        $$(".setbalance", f).forEach((row) => {
+        $$(".setbalance", f).forEach(() => {
           const on = f.elements.balance_on.checked;
           [f.elements.balance_prs, f.elements.balance_oldest, f.elements.balance_review].forEach((x) => { x.disabled = !on; });
         });
