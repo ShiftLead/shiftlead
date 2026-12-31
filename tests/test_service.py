@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from sessionorc import firststart
 from shiftlead import service
 
 pytestmark = pytest.mark.unit
@@ -17,6 +18,7 @@ def test_unit_text_shapes():
     assert "shiftlead-agent serve" in a and "Environment=SHIFTLEAD_HOME=/x/home" in a
     path = f"/x/home/bin:{Path('~/.local/bin').expanduser()}:/usr/local/bin:/usr/bin:/bin"
     assert f"Environment=PATH={path}\n" in a and "WantedBy=default.target" in a
+    assert f"RestartPreventExitStatus={firststart.REFUSED_EXIT}\n" in a  # an old home's refusal is not retried
     u = service.unit_text("shiftlead-ui", bind="127.0.0.1", port=8765)
     assert "--bind 127.0.0.1 --port 8765" in u and "After=shiftlead-agent.service" in u
     assert "KillMode" not in u

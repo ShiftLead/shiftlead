@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from sessionorc import agent, builtinstore, firststart, logins, teamstore
+from sessionorc import settings as settings_mod
 from sessionorc.store import HostStore
 from shiftlead import cli
 
@@ -48,6 +49,33 @@ def test_a_settings_file_the_person_wrote_keeps_its_lines(home):
 
 
 @pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("---\nscale: {live: {r: 2}}\n", "---\ncut_over: "),
+        ("# mine\n%YAML 1.1\n---\nscale: {live: {r: 2}}\n", "# mine\n%YAML 1.1\n---\ncut_over: "),
+        ("{scale: {live: {r: 2}}}\n", ""),
+        ("  scale:\n    live: {r: 2}\n", ""),
+        ("cut_over:\nscale: {live: {r: 2}}", "cut_over: "),
+    ],
+    ids=["a document start", "a directive", "a flow mapping", "indented", "an empty marker"],
+)
+def test_a_settings_file_reads_back_with_the_marker_and_the_same_settings(home, text, kept):
+    (home / "settings.yml").write_text(text)
+    assert firststart.prepare() is None
+    doc = settings_mod.read()
+    assert doc is not None and teamstore.cut_over(doc)
+    assert {k: v for k, v in doc.items() if k != "cut_over"} == {"scale": {"live": {"r": 2}}}
+    assert (home / "settings.yml").read_text().startswith(kept)
+
+
+def test_a_settings_file_of_comments_alone_keeps_them(home):
+    (home / "settings.yml").write_text("# mine\n# and these\n")
+    assert firststart.prepare() is None
+    text = (home / "settings.yml").read_text()
+    assert text.endswith("# mine\n# and these\n") and teamstore.cut_over(settings_mod.read() or {})
+
+
+@pytest.mark.parametrize(
     ("name", "text", "found"),
     [
         ("profiles.yml", "default: {}\n", "profiles.yml"),
@@ -70,7 +98,7 @@ def test_a_home_of_the_old_shape_is_told_what_to_do_and_left_as_it_is(home, name
 def test_the_host_agent_does_not_start_on_one(home, monkeypatch, caplog):
     (home / "profiles.yml").write_text("default: {}\n")
     monkeypatch.setattr(agent, "HostAgent", lambda **kw: pytest.fail("an old home started an agent"))
-    assert agent.main(["serve"]) == 1
+    assert agent.main(["serve"]) == firststart.REFUSED_EXIT
     assert "ao switch-over move" in caplog.text and list(files(home)) == ["profiles.yml"]
 
 

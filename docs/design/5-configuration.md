@@ -27,8 +27,8 @@
 - **The settings a person moves** (the ADR [settings
   audit](../decisions/2026-09-25-settings-audit.md)): **`settings.yml`**, beside `hosts.yml` in the shiftlead home **of the home** — home-
   owned, one file for the org — read by the home's agent on every tick (`sessionorc.settings`). Every call
-  below rewrites it whole, comments dropped; the switch-over window's marker step and its undo do not (each says
-  what it keeps). Its writers, and the keys each writes:
+  below rewrites it whole, comments dropped; a new home's first start adds the marker's line and keeps the rest where
+  the file takes one (§4.9e *A new home, and one of the old shape*). Its writers, and the keys each writes:
   - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
     `settle`, `unattended_keep` (TD-3025), `unattended_ok` (TD-3522), `credits` (TD-4633, *designed, not built*, TD-4662), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
     `scale.suites` (TD-2591), `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
@@ -182,7 +182,7 @@ reach:                                        # §4.5b *The setting*: the person
   draws every line of `migrate`, each in the line's own words, so a leftover `reserve` is never told as a `ui.yml`, and
   a file with both is told of both. Nothing else takes the key out, but for the
   cut-over's move, which writes a team without it, and `set_settings` refuses one sent to it as a key it does not know.
-  **A team after the cut-over** (§4.9d, TD-1153): written by the switch-over window's move and the team page's own
+  **A team after the cut-over** (§4.9d, TD-1153): written by the team page's own
   calls (below), and read by the stage pass, the team page and `ao team`, `teams.<team>` is the whole of a switched
   team, and gains `repo` (a registered checkout's name),
   `host`, `logins` (logins as `<tool>:<name>` in the order they are tried, §4.2b), `at_once` (the most sessions per stage,

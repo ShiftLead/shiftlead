@@ -918,7 +918,7 @@ class HostAgent(
         self.home_link: dict[str, Any] = {"up": False, "since": now_iso(), "why": "not dialed yet"}
         self._home_mux: link.Mux | None = None
         self._node_move_failed: dict[str, float] = {}  # a node's move not made, by record, when (§4.9e, TD-2070)
-        # A node's: the home's answer to its last `hello`, which says whether the home is cut over (§4.9e *The window*)
+        # A node's: the home's answer to its last `hello`, which says whether the home is cut over (§4.9e)
         self._home_greeting: dict[str, Any] | None = None
         # A node's calls in flight here, by the node's token (step 5): a `wait` the node cancels
         self._forwarded_calls: dict[str, asyncio.Task[Any]] = {}
@@ -6885,7 +6885,7 @@ def main(argv: list[str] | None = None) -> int:
         # use: a scratch home's agent never lists or drives the default server's sessions.
         if why := firststart.prepare():  # before the agent writes anything of its own (§4.9e, TD-4748)
             log.error("%s", why)
-            return 1
+            return firststart.REFUSED_EXIT
         tmux = Tmux(socket_name=os.environ.get("SHIFTLEAD_TMUX_SOCKET") or None)
         agent = HostAgent(tmux=tmux)
         agent._quiet_until = time.monotonic() + agent_common.START_QUIET
