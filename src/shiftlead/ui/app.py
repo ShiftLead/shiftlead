@@ -7154,7 +7154,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             return JSONResponse({"error": f"no open card holds {id}"}, status_code=404)
         return JSONResponse(json.loads(json.dumps(got, default=str)))  # rows carry dates
 
-    async def queue_read(request: Request, *also: str) -> SimpleNamespace:
+    async def queue_read(request: Request, *also: str) -> SimpleNamespace:  # noqa: C901 — TD-3732
         """The reads a Queue or card page draws from (§4.5 screen 12; TD-771, TD-1762), the two pages' one road.
 
         The cards and what is attached to them are the **kept pair** (§4.5 *The Queue's own time* item 2, TD-4704):

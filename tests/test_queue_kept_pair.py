@@ -47,7 +47,7 @@ class Home:
         cards[1]["place"], cards[2]["place"] = 1, 2
         self.q += 1
 
-    def client(self):
+    def client(self):  # noqa: C901 — TD-3730
         home = self
 
         class Client:
