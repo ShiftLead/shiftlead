@@ -25,10 +25,12 @@
   "reason": "TD-4793, TD-4794, TD-4795, TD-4796, TD-4797, TD-4798, TD-4799, TD-4800, TD-4801 filed; lines added to TD-4507, TD-4511, TD-4523, TD-4546, TD-4548, TD-4549, TD-4554, TD-4555, TD-4570, TD-4571, TD-4579, TD-4581, TD-4675, TD-4676"
  },
  "filing": 7505,
- "filing_head": "5da8642fe4575d684117c1e0eb4e6c1c38e4d1cf",
- "filing_merge": {
-  "since": "2026-12-31T15:24:48Z"
+ "filing_gate": {
+  "at": "2026-12-31T15:24:53Z",
+  "outcome": "merged",
+  "reason": "merged at 5da8642fe457"
  },
+ "filing_head": "5da8642fe4575d684117c1e0eb4e6c1c38e4d1cf",
  "handed": [
   {
    "pr": 5780,
