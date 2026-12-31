@@ -2536,7 +2536,7 @@ is agent code and needs no grant; a session doing the same work does.
   and no note, and a press answers that it has no `promote:` block): a pass that reads a
   block at main's head writes it to `~/.shiftlead/promotes/<repo>/block.json` (`{sha, run, check, smoke}`,
   `sha` the head it was read at, written when any of the four differs from the file, so a new head is a
-  write), and one that reads main's head with no block removes the file; a block main's head cannot use
+  write; a block the person types is kept in its own form, *A typed block is kept whole*, below), and one that reads main's head with no block removes the file; a block main's head cannot use
   (logged and the repo skipped, above) leaves the file as it is. Where a pass cannot read main — `read_main`
   answers no `main` (its `git log` fails, or `origin/main` is gone after the home had read it), or, on a
   pass that does not read main, `origin/main` does not resolve (`git rev-parse --verify origin/main`
@@ -2563,7 +2563,8 @@ is agent code and needs no grant; a session doing the same work does.
   `git rev-parse --verify origin/main` succeeds: the file's block where main is unread, main's head's
   otherwise, and a block main's head cannot use skips the repo and leaves the file, so it answers one of
   three. A failed fetch never makes main unread, since `read_main` keeps the last-fetched `origin/main`
-  beside `fetch_why`: main is unread only when `origin/main` is gone or `git log` on it fails. A `block.json` that does not parse or lacks `run` or `check` is no file (no row), logged; the
+  beside `fetch_why`: main is unread only when `origin/main` is gone or `git log` on it fails. A `block.json` that does not parse or lacks `run` or `check` is no file (no row), logged (a typed block's is judged by
+  its own keys, *A typed block is kept whole*, below); the
   file belongs to the repo's registered checkout, as every file under `promotes/<repo>/` does, so a repo
   that leaves the registry leaves it unread; every read
   of it asks that its `sha` be an object of the checkout (`git cat-file -e`), and one that is not is no
@@ -2669,6 +2670,9 @@ is agent code and needs no grant; a session doing the same work does.
   Everywhere else the press is the road, since only a run writes `last.json` and tags what is live (*A copy
   installed by hand*). An agent asked to promote answers with the press (the row, or the `ao promote` line for
   the person to type) and, in those three cases, with the pair, the going back or the `run` for the person to type.
+  **A repo with a typed block** (*A deploy only the person can run*; *designed, not built*, TD-4725) has no press, no pair
+  and no `run`: its deploy is the command its block gives, the person's to type each time, and an agent asked to promote
+  it answers with that command, each part's where it has several, and where to type it.
   A line the person types into a ShiftLead-run session's prompt (Claude Code's `!`) runs as that session
   (§4.8a): `ao promote` from it is refused, while the pair runs there, the `ao service install` of main's head
   finding the user's manager itself (§4.1, TD-2420). **A going back sets the manager's directory itself**: the commit it
@@ -2717,6 +2721,110 @@ is agent code and needs no grant; a session doing the same work does.
   snoozable through the row's own Snooze ▾, as any counted row is. The note is sent whatever the
   snooze, since it is the one word that outlives the row. With `auto: false` the row
   is under *Needs you* already, and nothing is added.
+  **A deploy only the person can run** (TD-4718; *designed, not built*: the home's side TD-4725, the page's TD-4726). A
+  repo whose block has `typed` or `parts` (§5 *`promote.typed`*) gets a line on the Queue that says what waits and the
+  command to type, with no button. Below, a **typed block** is such a block, and one with no `parts` is a block of one
+  part.
+  - **Nothing in ShiftLead starts it.** The home runs each part's `check` and never its `typed`. `auto` reads as off
+    whatever `settings.yml` holds. The `promote` RPC, and so `ao promote` with `--sha`, `--back` or `--green` or with
+    none, is refused on the press's own fresh read of main, before a tree is made: *contractmatch's deploy is yours to
+    type: `./deploy.sh`* (with several parts, *contractmatch's deploys are yours to type: worker, site*). The one
+    function that starts a run refuses too where main's head has a typed block, so a road added later cannot pass by it.
+    No agent types the command either (*Who runs the pair by hand*).
+  - **What is read**, on the reports' cadence: main, as for any block, and for each part **live**, by its `check`. The
+    checks on main are not read and the home starts no precheck there: that run serves a promote the home may start, and
+    a suite for every merge is a high price for a repo deployed once a week. So the line never says that main has
+    passed; each change passed its own pull request's gate.
+  - **What waits for a part** is each commit of its `live..main` that touches its `paths`, newest first, or every one
+    with no `paths`. A merge commit touches what differs from its first parent, and a commit whose files cannot be read
+    touches every part. A live commit that is main's head, or one past which nothing touches the part, has nothing
+    waiting. A change outside every part's `paths` waits for none, so it is never on the line and reads as live: the home
+    cannot tell a shared folder a part is built from (§5) from a document that goes nowhere.
+  - **When a part is not read.** A part is read only when, on that reading, main was read, its `check` printed a commit,
+    and its `live..main` was listed whole. Anything else is **not read**, and *nothing waits* is never said of it: its
+    `pending` and `since` are null, its line is drawn with the reason (§4.5d), and no change reads as live by it. There are four cases:
+    - main cannot be read (*A typed block is kept whole*, below);
+    - its `check` failed, its reason in `live_why`;
+    - **its live commit cannot be compared with main**: `git log` on `live..main` fails, as it does where the person
+      deployed a commit they never pushed and the home's checkout does not hold it. `live` is that commit and
+      `live_why` is null, so a reader goes by `pending` being null, never by `live` being there. It is read again once the commit reaches origin and
+      the checkout has it, or something else is deployed;
+    - it is more than a thousand commits behind main: the list would hold the newest thousand alone, and a part touched
+      only by an older one would seem to have nothing waiting. Its `pending_more` is true, and it says *over 1,000
+      changes merged since*.
+  - **What waits for the repo** is every change known to wait for any part, each once; its `pending` is null where no
+    part was read, and its `pending_more` is true where any part's is.
+  - **When a merged change is live**, for the *live* marks (§4.5 screens 11 and 12) and a live check's `live` (§4.9b):
+    *not yet live* while it waits for any part; *live* when it is in the main that was read, every part was read (above) and it
+    waits for none; otherwise (one merged since that reading among them)
+    unknown, so no mark, and `no` for a live check. So a change to one part goes live with that part, and one that
+    touches no part never waits.
+  - **The reading** is the repo's own under `promotes`: `typed: true`, `main`, `moved`, `at`, `each_home`, `elsewhere`;
+    `parts`, each `{name, typed, where, what, live, live_why, live_at, pending, pending_more, since}`, `since` the
+    committer time of the oldest change that waits; and `pending` and `pending_more` for the repo. `live` and `live_why`
+    stand on the reading itself only where the block has one part. `checks`, `green`, `passed`, `went`, `acts`, `stale`,
+    `unmet`, `held`, `failed` and `inflight` are null. A failed `check` keeps the part's last good commit beside its
+    reason, as ever, and counts nothing from it.
+  - **It is never the agent's own build.** A repo's promote reading is taken for the build the host agent runs in two
+    places, `ao doctor`'s **agent** line (§4.7) and the top bar's **build** chip. Both pass over a typed reading, as if
+    the repo had none, before they count how many readings there are.
+  - **It informs, and never needs the person.** It is the promote line of *Recently completed* (§4.5d *The promote
+    line*) in every state: no row of the Inbox or of *Also for you*, in no count, no Snooze, no note, nothing sent to a
+    phone. A `run` with `auto` off is counted, because one press there ends it. This line would stand most of the time
+    in a repo that merges daily and is deployed weekly, and a count that never clears hides the ones that matter. How
+    long the oldest change has waited is on the line instead.
+  - **It may lag by five minutes**, the readings' cadence, after the command is typed. That will do, since it asks for
+    nothing and blocks nothing: at worst the person sees for five minutes what they just did. No press reads it sooner.
+  - **A release is the same thing in other words** (`what: release`): `check` prints the commit of the newest release,
+    and the line, the page and the marks say *released* where they say *live* (§4.5d). A repo with no release yet has a
+    `check` that fails, and the line says why. One part may be a release beside another that is live. A live check's own
+    words stay *not live #n*, as its kind is *live check* in every repo.
+  - **No hold, no failure, no tag.** The home saw no run, so it keeps no `last.json`, no rollback and no smoke, and it
+    does not push `promote/live` (*The live ref*): it cannot say that what is live works, and one tag cannot speak for
+    two parts. So such a repo has no live ref, as one with no block has none, and its ledger carries no `Live ref:` line
+    that names `promote/live`. With no such line an archive writes no `event (live…)` gate, and the home asks for none
+    (§4.4b). So nothing holds a live check there until the person has deployed: it is offered at the merge, and a session
+    that finds its build not live puts it off for a day, each day until the deploy (§4.9b *Where the person types the
+    deploy, no gate is written*). TD-4765 is to design how the home holds it back.
+  - **A block that turns from `run` to `typed`.** On the first pass that reads it the home clears
+    `failed.json`, `held.json` and `stale.json`, and `inflight.json` and `precheck.json` where nothing they name is
+    going. **What is still going keeps its bound**: its file stays, no page draws it, and each pass looks at it alone
+    until it ends or is killed, a promote's run at `PROMOTE_BOUND`, its smoke at `SMOKE_BOUND`, and a precheck on main
+    at `PRECHECK_BOUND`, or at its wait's bound while it waits for a suite slot, its tree removed as after any kill.
+    Then the file is cleared. Such an end is a line in the home's log and nothing more: no failure, no smoke started, no
+    rollback, no tag. A sync's precheck is bounded as in any repo. The tag stays where it was, so **a gate that still waits on it waits until a person lifts it**, once they
+    have deployed what it waits for. The body of the pull request that turns the block names each open entry with an
+    `event (live…)` gate, so that they know which those are.
+    **The pull request that turns the block removes the ledger's `Live ref:` line** where that names `promote/live`:
+    ledgerboard's archive writer goes by that line alone and never reads the block, so with the line left each later
+    archive of a fix would gate its live check on a tag that no longer moves. Where the line was left, the home's own
+    archive and its presses refuse, naming the line to remove (§4.4b); a session's `ledger.py archive` cannot know, and
+    names the check's file only among those it wrote; the end of its stage is then refused (§4.9b *Where the person types
+    the deploy, no gate is written*). A block that turns back is a repo whose live copy was installed by
+    hand (*A copy installed by hand*), and its pull request writes the line again.
+  - **A typed block is kept whole**, in `~/.shiftlead/promotes/<repo>/block.json` (*designed, not built*, by whichever of
+    TD-2363 and TD-4725 is built second), since the repo's own file cannot be read while main cannot be. The
+    block is main's head's, as for any, and *A main that cannot be read keeps its block* holds for it but for what the
+    file has in it and what makes it no file.
+    - **What is written**: `{sha, promote}`, `promote` the block as main's head has it, every key of it: `typed`,
+      `check`, `where`, `paths`, `what` and `each_home`, or `parts` with each part's own keys, and `each_home`. It is
+      written when either differs from the file, and it replaces a file in the other form, as that form replaces it.
+    - **What makes it no file**: it does not parse, its `sha` is no object of the checkout, or its `promote` is not a
+      typed block by §5's rules, read by the same function that reads the repo's file. The want of a `run`, of a `smoke`
+      or, with `parts`, of a `check` at the top makes it no less a file.
+    - **What is read from it** while main is unread: each part's `check` still runs, so **live** is known; `pending` and
+      `since` are null for every part and for the repo, and the line reads *main cannot be read — <why>* with each
+      part's command. A press is refused as this deploy's always is, in the same words, and the Settings card draws what
+      it draws for a typed block.
+  - **Which repos.** One whose checkout is on a node only has no line: `check` runs at the home, in a checkout there.
+    The cure is a checkout on the home, registered, which need not be the one the person deploys from. One whose agents
+    run in a sandbox node has none either: `check` is the repo's own code, and the home runs none of that (§4.4a *A
+    sandbox node*).
+
+  Not taken: a key on a `run` block that hides its button, since a `run` the home holds is one it can start; one line
+  for each part, since a repo has one place on the page and the filters, the addresses and the opened list all go by
+  repo.
+
   **The newest green commit** (TD-2400; Paul, 2026-11-28; the home's side and `ao promote --green` built by TD-2405,
   the page side, the Inbox promote row's and the Queue's promote line's **Promote `<sha7>`**, by TD-2406). Where the repo sets `precheck`, `auto` promotes
   main's head only once the home's own precheck on that head is green, and a run takes minutes: while merges
@@ -2820,7 +2928,7 @@ is agent code and needs no grant; a session doing the same work does.
     it stops no later `auto` start: where no failure stood before it, its row is a failure's at an older commit — under `auto`, the FYI *retry*
     row with the policy's clock, `ahead_since` counting from the first commit past it; with `auto` off, the
     plain failure, counted — and the *failed* note is sent as for any failure; a failed smoke rolls back to `from`, as any smoke does (*The smoke*).
-  **The live ref (TD-1437).** For each repo with a `promote:` block, the home keeps a tag on the
+  **The live ref (TD-1437).** For each repo with a `promote:` block that has a `run`, the home keeps a tag on the
   repo's origin, **`promote/live`**, at the live commit, so a check run against the forge can see what
   runs (§4.9b *A live check waits on a gate for its build to be live*). A tag rather than a branch: it is
   in no branch list or PR base picker, and a branch protection rule never refuses it; it must not be
@@ -3649,7 +3757,7 @@ is agent code and needs no grant; a session doing the same work does.
   path (`ROOT`, `REPO`, `Path(__file__).parents[1]`, or a name it gave that path) and is neither. A test that reaches the docs only through code under
   `src/`, or through a path it builds with no docs literal, is beyond that reading: an audit of the suite finds it and
   it joins the list by hand.
-  - **When.** On the readings' pass, for a repo whose block has `promote:` and which sets `precheck`
+  - **When.** On the readings' pass, for a repo whose `promote:` block has a `run` and which sets `precheck`
     (read as below), `auto` on or off — the row offers the press with the verdict beside it, so the
     verdict is wanted either way — when live is not main's head, the reading's `precheck` is `absent` (a status read of
     `commits/<sha>/status?per_page=100` that succeeded and lists no `cadence/precheck` on main's head;

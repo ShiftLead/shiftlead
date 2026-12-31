@@ -289,7 +289,9 @@ reach:                                        # §4.5b *The setting*: the person
   ([ADR 2026-10-12](../decisions/2026-10-12-ledgerboard-dev-cadence-shiftlead.md), *Its own roster*; TD-584, built by TD-590). A repo is
   registered with `ao repo add` (§4.7, TD-1010), which offers agent-cadence's adoption as a PR for a repo
   without it, and a registered repo that lacks what *The seams*, below, require is unserved until it has
-  it ([ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), TD-1009). Directories that are not
+  it ([ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), TD-1009). The Personal repo is the
+  exception: `personal_set` puts its checkout on the roster itself, and it is asked for no seam (§4.9f *The Personal
+  repo*). Directories that are not
   repos are not registered anywhere: New session takes a path, and the host agent remembers recent
   ones per host in `~/.shiftlead/recent_dirs`, and the login the person last started a session on, per tool, in
   `~/.shiftlead/last_login` (§4.9e *The launch on a login*).
@@ -347,6 +349,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   run: scripts/promote.sh             # makes the tree it is started in live; run at the home
   check: scripts/live_sha.sh          # prints the commit that is live now, or fails saying why
   smoke: scripts/smoke.sh             # optional: exits 0 when what is live works; run after check reads the commit
+                                      # or, where only the person can deploy, `typed` in place of `run` and `smoke`
+                                      # (`promote.typed`, below; designed, not built, TD-4725)
 ```
 
   **Read by nothing yet** (TD-149): `unattended:` (once the New session switch's precondition; the Role pick that replaced it does not check it, §4.5
@@ -379,11 +383,63 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   the whole file, so a repo writes it only once the live copy of every home that has the repo
   registered carries that build. This repo's is `true`, set by TD-3971.
 
+  **`promote.typed`** (*designed, not built*, TD-4725) is the command the person types to deploy, in place of `run`, for
+  a deploy the home cannot start: one that wants the person's own sign-in, or `sudo`. The home shows it and never runs
+  it (§6 *A deploy only the person can run*).
+
+  ```yaml
+  promote:
+    typed: ./deploy.sh                # shown, never run
+    where: on your laptop, in the checkout   # optional; absent, the checkout's path on the home
+    check: scripts/live_sha.sh        # as ever: run by the home, prints the commit that is live
+    paths: [workers-api/**]           # optional; absent, every change is one that waits
+  ```
+
+  A repo with more than one live part names each, and then has none of those keys beside `parts`:
+
+  ```yaml
+  promote:
+    parts:
+      worker: {typed: npx wrangler deploy, check: scripts/live_worker.sh, paths: [workers-api/**]}
+      site: {typed: ./deploy_site.sh, check: scripts/live_site.sh, paths: [frontend/**]}
+  ```
+
+  A library that is released, not deployed, says so with `what`:
+
+  ```yaml
+  promote:
+    what: release                     # optional: `live` (absent) or `release`, which changes the words alone
+    typed: ./release.sh
+    check: git fetch -q --tags origin && git rev-list -n1 "$(git describe --tags --abbrev=0 --match 'v*' origin/main)"
+  ```
+
+  - **`typed`** and **`check`** are required, in the block or in each part. `typed` is one line of at most 300
+    characters with no control character, since it is copied into a terminal; a longer deploy is a script the line
+    names. `where` is one line of at most 80.
+  - **`check`** has nobody at a terminal, so it reads what is live without the person's sign-in. One that cannot says
+    why on stderr, and the line shows that. The home fetches main and no tags, so a release's `check` fetches them
+    itself.
+  - **`paths`** is a list of globs in `held:`'s form: a change waits for a part when it touches one of them. Each of two
+    or more parts must have it (`["**"]` is every change). It names all the part is built from, a shared folder under
+    each part that uses it: a change that no part's `paths` match never waits, and reads as live at once (§6).
+  - **A part's name** is 1 to 20 of `a-z`, `0-9` and `-`. A block has at most eight parts, since their checks run one
+    after another in the pass that reads every repo.
+  - **`each_home`** stands beside `typed` or `parts` and means what it does beside `run`: with it each home has a copy
+    of its own and draws its own line, and without it the home that does the repo's shared work alone draws one.
+  - **Refused by name**, and the repo then has no promote: `typed` or `parts` beside `run` or `smoke`; `typed`, `where`,
+    `check`, `paths` or `what` beside `parts`; `run`, `smoke` or `each_home` in a part; `where`, `paths` or `what`
+    beside `run`; an empty `parts`; a value of any other form.
+  - A live copy older than TD-4725 refuses the whole file over these keys, so a repo writes them only once the live copy
+    of every host that has it registered, a node's too, carries that build.
+  - A repo that turns from `run` to `typed` takes the `Live ref:` line off its ledger in the same pull request (§6 *A
+    deploy only the person can run*).
+
   **Which code host a repo is on** is no key of this file: it is agent-cadence's `forge`, in `docs/cadence.toml` or the
   machine's agent-cadence file (§4.10 *Which code host a repo is on*; *designed, not built*, TD-4114). The same word picks how its pull requests are read (§4.4
   *Which code hosts are read*; *designed, not built*, TD-4463), and the sign-in is the host's own tool's, never a key here.
 
-  **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
+  **`promote:`** (`run` and `check`, both required, but for a block with `typed`, above; `smoke` optional; `auto`
+  refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,
   systemd, skaffold or wrangler: this repo's `run` is the pip pair of `docs/promote.md` and its `check`
   prints the installed build's commit (`sessionorc.build.info()`); samscrape's would be its
