@@ -32,6 +32,7 @@ SEATS: tuple[tuple[str, str, str, str, str], ...] = (
         "the repo",
     ),
     ("sweeper", "Sweeper", "the sweeper", "the periodic sweep for stranded work", "the repo"),
+    ("explainer", "Explainer", "the explainer", "puts each question that waits on you in plain words", "the repo"),
 )
 # the sixth, the sorter (§4.9f *The sorting*, TD-3636): the home's alone and no repo's, so only the `default` set has it
 SORTER = "sorter"
@@ -45,6 +46,7 @@ PACKAGE_MODELS: dict[str, str] = {
     "board-answers": "sonnet",
     "unheld-pull-requests": "sonnet",
     "sweeper": "haiku",
+    "explainer": "opus",
     SORTER: "sonnet",
 }
 SET_KEYS = ("label", "models", "logins")

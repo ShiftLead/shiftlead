@@ -28,6 +28,7 @@ from sessionorc import settings as settings_mod
 from shiftlead import (
     flow3,
     stage_audit,
+    stage_explain,
     stage_job,
     stage_job_merge,
     stage_job_pass,
@@ -586,8 +587,10 @@ def run(
     begins: Begins | None = None,
     begun: Callable[[int], str | None] = lambda _number: None,
     gone: Callable[[str | None], bool] = lambda _team: False,
+    text_of: Callable[[str], str | None] | None = None,
 ) -> dict[str, tuple[JobStep, ...] | None]:
-    """Both seats' passes, then the merges (`merges`, with `gate_land`). `entries` are the ledger's rows, for which
+    """Both seats' passes and the explainer's (`text_of`, an open entry's text at the default branch; none given, it
+    does not run), then the merges (`merges`, with `gate_land`). `entries` are the ledger's rows, for which
     pull requests are a pickable entry's work; `started` the repo's started teams and `docs` their flows. A seat whose
     records could not be read is None; with the stage records unread, neither seat's trigger can be told, so neither
     runs. `waits`, where given, gains once the passes are done what each open decided line's job waits on
@@ -658,6 +661,24 @@ def run(
         except Exception:  # noqa: BLE001 — one seat's failure is that seat's
             log.exception("the job pass of seat %s failed", seat)
             out[seat] = None
+    if text_of is not None:  # the explainer's questions and jobs (§4.9i, TD-4167)
+        try:
+            entries = list(entries)
+            questions = stage_explain.read_questions(entries, records, text_of, orders=orders, now=now)
+            out[stage_explain.SEAT] = stage_explain.seat_pass(
+                store,
+                questions,
+                f,
+                reach,
+                entries=entries,
+                text_of=text_of,
+                items=stage_explain.items_of(boards),
+                elsewhere=elsewhere,
+                ours=ours,
+            )
+        except Exception:  # noqa: BLE001 — one seat's failure is that seat's
+            log.exception("the job pass of seat %s failed", stage_explain.SEAT)
+            out[stage_explain.SEAT] = None
     if gate_land is not None:
         for seat, steps in merges(store, rows, docs, gate_land, reach, reread, elsewhere, begun).items():
             if out.get(seat) is not None:

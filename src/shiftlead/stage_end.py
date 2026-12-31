@@ -1086,6 +1086,7 @@ def call(
     whose: Whose | None = None,
     question: str | None = None,
     can_ask: bool = False,
+    explanation: str | None = None,
     home: str = "",
     held: str | None = None,
     claimed: Collection[str] = (),
@@ -1141,6 +1142,7 @@ def call(
                 question,
                 can_ask,
                 claimed,
+                explanation,
             )
     except StateMoved as e:
         return {"refused": f"{e}: run `ao stage end` again"}
@@ -1154,7 +1156,7 @@ def _not_this_homes(store: StageStore, home: str, tid: str) -> str | None:
     kind, _, rest = tid.partition(":")
     if kind == "audit":  # the lease is `audit:<team>/<audit>`
         team = rest.partition("/")[0]
-    else:
+    else:  # a job's reference `<seat>:<object>` is its record `<seat>-<object>`
         record = store.job(f"{kind}-{rest}") if rest else store.entry(tid)
         team = str((record or {}).get("team") or "")
     if not team:
@@ -1448,8 +1450,16 @@ def _call(
     question: str | None = None,
     can_ask: bool = False,
     claimed: Collection[str] = (),
+    explanation: str | None = None,
 ) -> dict:
-    from shiftlead import stage_audit_end, stage_job_end  # each imports this module
+    from shiftlead import stage_audit_end, stage_explain_end, stage_job_end  # each imports this module
+
+    if stage_explain_end.is_ref(tid):  # the explainer's session holds the question's reference (§4.9i, TD-4167)
+        if question is not None or waive is not None or filing is not None or fix_pr is not None:
+            return {"refused": "the explainer's end takes `--explanation` or `--reason` alone"}
+        return stage_explain_end.end(store, root, tid, caller, outcome, reason, explanation, leased=leased)
+    if explanation is not None or outcome == stage_explain_end.EXPLAINED:
+        return {"refused": "`explained` and `--explanation` are the explainer's alone: this session explains nothing"}
 
     found = counts(outcome, findings, blocking)
     # a moved repo's answer job holds its entry's `TD-n`, told from an entry's stage by the job's record (§4.4b)

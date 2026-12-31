@@ -163,8 +163,8 @@ person's (`useradd --uid 1000`), before `ao host up`.
 **What a team is here** (design §4.9d *What a team is*). **A team is a repo, a flow and a list of
 logins.** It has no members, no seat names and no brief of its own: the home starts a session for one
 entry in one stage of the flow, and the session ends with that stage; the flow's audits start on their
-own clocks; and five of the six built-in seats — the tech lead, the prompts seat, board answers, pull requests
-nobody holds and the sweeper — take their models and logins from the built-in set the team's repo uses
+own clocks; and six of the seven built-in seats — the tech lead, the prompts seat, board answers, pull requests
+nobody holds, the sweeper and the explainer — take their models and logins from the built-in set the team's repo uses
 (the gear, then **Built-in seats**; `ao builtins show`); the sixth, the sorter, acts for no repo and takes its own
 from the `default` set. All of a team is in the home's `settings.yml`
 under `teams.<team>`, written by the Teams page: **nothing of a team goes in `org.yml` or a repo's

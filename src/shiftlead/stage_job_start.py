@@ -27,7 +27,7 @@ from typing import Any
 from sessionorc import workorders
 from shiftlead import flow3, repoconfig, teams
 from shiftlead import org as orgmod
-from shiftlead.stage_job import CARRY, FIX, PR_KINDS, SEATS, is_answer, key_of
+from shiftlead.stage_job import CARRY, EXPLAINER, FIX, PR_KINDS, SEATS, is_answer, key_of
 from shiftlead.stage_start import READ_BY_REVIEW, ROLE_OF, RUN_THE_REVIEW, StageLaunch, Work
 from shiftlead.stage_start import launch as stage_launch
 
@@ -35,6 +35,8 @@ JOB_TEMPLATE = Path(__file__).resolve().parent / "briefs" / "job.md"
 JOB_BRIEFS = Path(__file__).resolve().parent / "briefs" / "job"
 REVIEW_BRIEFS = JOB_BRIEFS / "review"  # a review stage's own words for a job of a kind, after its brief (TD-3039)
 KIND_MARK = "<!-- kind -->"  # where a pull request's brief takes its kind's section
+EXPLAIN = "explain"  # the explainer's brief, `briefs/job/explain.md` (§4.9i)
+EXPLAIN_PREFIX = "explain:"  # the reference its session holds: never the entry, which it must not hold
 ANSWER = "answer"  # a moved repo's answered entry's brief, `briefs/job/answer.md` (§4.4b)
 SEAT_WORDS = {"board-answers": "board answers", "unheld-pull-requests": "pull requests nobody holds"}
 
@@ -44,6 +46,8 @@ def lane_of(record: Mapping[str, Any]) -> str:
     repo's answered entry, which the session claims (§4.4b), `pr:<n>` for a pull request nobody holds."""
     seat, obj = str(record.get("seat")), str(record.get("object"))
     key_of(seat, obj)  # refuses an object that is no seat's
+    if seat == EXPLAINER:
+        return f"{EXPLAIN_PREFIX}{obj}"
     if seat == "board-answers" and is_answer(obj):
         return obj
     return f"{workorders.PREFIX}{obj}" if seat == "board-answers" else f"{workorders.PR_PREFIX}{int(obj)}"
@@ -102,12 +106,55 @@ def _answer_words(record: Mapping[str, Any]) -> str:
     return text.replace("{entry}", str(record.get("object"))).replace("{asked}", _asked_lines(record))
 
 
+def _explain_words(record: Mapping[str, Any]) -> str:
+    """The explainer's brief, filled from what the offer kept of the question (`asked`, §4.9i *It is told*)."""
+    asked = record.get("asked") or {}
+    entry = str(record.get("object"))
+    lines = [f"- The entry: **{entry}** {asked.get('title') or ''}".rstrip()]
+    if asked.get("parent"):
+        lines.append(f"- It is part of **{asked['parent']}** {asked.get('parent_title') or ''}".rstrip())
+    if pr := asked.get("pr") or asked.get("design_pr"):
+        lines.append(f"- Its pull request: #{str(pr).lstrip('#')}")
+    synopsis = f"docs/synopses/{asked.get('parent') or entry}.md"
+    lines.append(f"- Its synopsis, where there is one, at that pull request's head: `{synopsis}`")
+    lines += ["", f"**The question:** {asked.get('ask') or ''}", "", "**The answers offered**, counted from 1:"]
+    lines += [f"{n}. {a}" for n, a in enumerate(asked.get("answers") or (), 1)]
+    said = asked.get("recommend") or "none"
+    lines += ["", f"**The session that asked recommends:** {said}. {asked.get('because') or ''}".rstrip()]
+    for name, title in (("context", "Its context and full reason"), ("caveats", "Its caveats")):
+        if asked.get(name):
+            lines += ["", f"**{title}:**", str(asked[name])]
+    for name, title in (("waiting", "Open entries that wait on this one"), ("given", "What the person has answered")):
+        if asked.get(name):
+            lines += ["", f"**{title}:**", *(f"- {x}" for x in asked[name])]
+    if was := asked.get("unclear"):
+        lines += ["", "**An earlier question here was marked Not clear.** These are the words they could not follow:"]
+        lines += [str(was.get("ask") or ""), *(f"- {a}" for a in was.get("answers") or ())]
+    text = (JOB_BRIEFS / f"{EXPLAIN}.md").read_text(encoding="utf-8").strip()
+    return text.replace("{entry}", entry).replace("{asked}", "\n".join(lines))
+
+
+def _explain_told(record: Mapping[str, Any], team: str) -> str:
+    return "\n".join(
+        [
+            f"You hold the job **{lane_of(record)}** of the built-in seat **explainer**, for team {team}.",
+            "It has no branch and opens no pull request: you read, you change nothing, and you push nothing.",
+            "\nEnd the job with one command: **`ao stage end explained --explanation <file>`**, the file your brief "
+            "describes, written in your scratch directory. The home checks it and refuses it with every problem at "
+            "once; you cure them and end again. Where you cannot explain the question, end `ao stage end other "
+            '--reason "…"`, which leaves it as it is and is told to nobody. No other outcome is yours.',
+        ]
+    )
+
+
 def brief_of(seat: str, kind: str | None = None, record: Mapping[str, Any] | None = None) -> str:
     """The seat's brief, the package's own. A pull request's is its order's words by `kind`, the record's (TD-2165):
     the seat's opening and close around its kind's section (`briefs/job/pr/<kind>.md`); a record that keeps no kind
     (one written before kinds were kept) is a red or a filing one's, and is told both. A `carry` job's is whole, filled
     from `record`: the seat's close, *the pull request you were given and no other*, is none of its. A moved repo's
     answered entry's is `briefs/job/answer.md`, filled from `record` (§4.4b)."""
+    if seat == EXPLAINER:
+        return _explain_words(record or {})
     if seat not in SEATS:
         raise ValueError(f"a job's seat is one of {SEATS}, not {seat!r}")
     if kind == CARRY:
@@ -127,6 +174,8 @@ def brief_of(seat: str, kind: str | None = None, record: Mapping[str, Any] | Non
 def told(record: Mapping[str, Any], *, team: str, adds_review: bool, came: str | None = None) -> str:
     """How the job is taken and ended: the `{flow}` of its session's prompt."""
     seat, lane = str(record["seat"]), lane_of(record)
+    if seat == EXPLAINER:
+        return _explain_told(record, team)
     lines = [f"You hold the job **{lane}** of the built-in seat **{SEAT_WORDS[seat]}**, for team {team}."]
     branch, pr = record.get("branch"), record.get("pr")
     carry = record.get("kind") == CARRY

@@ -524,6 +524,7 @@ def run(
                 ours=ours,
                 begins=begins,
                 gone=homes.listed_by_none(branch_of_homes),
+                text_of=lambda tid: entry_on(root, ref, at.read, tid, at.index).text,
             )
         except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
             log.exception("the job pass of %s failed", root)
@@ -1025,6 +1026,7 @@ def _jobs(
     ours: Callable[[], bool] | None = None,
     begins: stage_job_tick.Begins | None = None,
     gone: Callable[[str | None], bool] = lambda _team: False,
+    text_of: Callable[[str], str | None] | None = None,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
@@ -1068,6 +1070,7 @@ def _jobs(
         boards=boards,
         rows=rows,
         entries=entries,
+        text_of=text_of,
         sessions=sessions,
         checkouts=checkouts,
         local=local,
