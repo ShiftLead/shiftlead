@@ -318,36 +318,20 @@ def stop_held_title(s: Mapping[str, Any], line: str) -> str:
     return f"{line}: questions to it wait in its mailbox until the team's Start (design §6 rule 3)"
 
 
-def view(  # noqa: C901 — TD-3714
-    s: dict[str, Any],
-    fleet: list[dict[str, Any]] | None = None,
-    *,
-    fleet_known: bool = True,
-    icons: dict[tuple[str, str], tuple[str, str, str]] | None = None,
-    seats: Mapping[str, str] | None = None,
-    repos: Mapping[str, Any] | None = None,
-    waits: Mapping[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Everything a card or the Focus header needs, computed once. `fleet` is the other records,
-    needed only for the membership directions (design §4.8): who controls this session, and — for
-    a lead — which sessions it controls. Without it both come back empty, which is what a
-    caller that has only one record should show. `seats` is the ids a team definition names as a
-    seat, each with what would make it come (`teamrun.seat_ids`): without it, a seat with nobody in
-    it is drawn as the `exited` it is. `waits` is `waits_of` the person inbox: without it, no card
-    says what it waits on."""
-    now = datetime.now(UTC)
-    d = dict(s)
+def _presence_fields(
+    d: dict[str, Any],
+    s: Mapping[str, Any],
+    fleet: list[dict[str, Any]] | None,
+    seats: Mapping[str, str],
+    repos: Mapping[str, Any] | None,
+    now: datetime,
+) -> None:
+    """Whether it is a seat with nobody in it, unseen, restartable, when each kind of message is read, its ages."""
     state = s["state"]
-    # `closed` is its own class since TD-095: it was `done`, drawn green, and on a card green now
-    # means working and nothing else (design §4.5 *The card's anatomy*) — closed is over, and grey.
-    d["state_class"] = STATE_CLASS.get(state, state)
-    d["state_label"] = {"needs-you": "needs you", "closed": "closed"}.get(state, state)
-    d["rank"] = STATE_RANK.get(state, 9)
     # A seat with nobody in it reads *on call* (design §4.5 *The card's anatomy*, TD-097): composed
     # from `exited` / `closed` and the definition — the state stays what it
     # is in every payload. A seat ends between questions by design, and drawn as *exited* the one
     # card behaving exactly as designed looked like the one that had failed.
-    seats = seats or {}
     # the org's director seat (§4.9b *The director seat*, TD-642): drawn in a row of its own at the Org's top
     d["director"] = teamrun.is_director(s)
     d["seat"] = state in DEAD and s.get("id") in seats and not s.get("scale")  # a held extra is not on call
@@ -397,11 +381,15 @@ def view(  # noqa: C901 — TD-3714
     d["came_age"] = _age(s.get("created"), now) if d["seat"] else ""
     # *on call* is read from the seat's record, never from a screen: no dashed pill for it (TD-296 #10)
     d["scraped"] = s.get("confidence") == "scraped" and not d["seat"]  # a `tick` state is observed (TD-490)
+
+
+def _host_fields(d: dict[str, Any], s: Mapping[str, Any]) -> None:
+    """Its host, and what a link that is down says of it."""
+    state = s["state"]
     # Another host's record, as the home shows it (design §4.4a): its own host on the card, and a
     # VS Code link only when a container node's reach names one — the ssh URL below is built from
     # *this* host's alias, which would open the wrong machine.
     d["host"] = s.get("host") or host_name()
-    here = d["host"] == host_name()
     # An unreachable host's reason, and what the home is doing about a container node (§4.4a
     # "The home supervises it"): the overlay's line, on the state pill's title and as the flag.
     hl = s.get("host_link") or {}
@@ -424,9 +412,14 @@ def view(  # noqa: C901 — TD-3714
             "volatile": volatile,
             "live": live,
         }
+
+
+def _editor_fields(d: dict[str, Any], s: Mapping[str, Any]) -> None:
+    """The editor buttons; after `_host_fields`, whose `d["host"]` says whether the files are here."""
     # The editor button (§4.5a, §5 *The person's own*, TD-095): the person's `open_in:`. A container
     # node's record reaches VS Code by attaching to that container (§4.4a "Reach"), from what the
     # home derived when the node dialed in; any other host's record has no link.
+    here = d["host"] == host_name()
     d["editor"], reach = record_editor(s)
     # …and its file form beside it, which Focus fills with a path the host resolved (§4.6 *A path in
     # the pane is a link*, TD-501): no button, no file links — and what a press sends, the person's
@@ -444,6 +437,11 @@ def view(  # noqa: C901 — TD-3714
     # hidden there until the hook reports the file; another host's file is not at that path here
     d["transcript_editor"] = transcript_editor(str(s.get("transcript") or ""), here)
     d["transcript_drawn"] = bool(here and d["editor"])
+
+
+def _where_fields(d: dict[str, Any], s: Mapping[str, Any]) -> None:
+    """Its place, directory and branch, and the git flags; after `_host_fields`."""
+    state = s["state"]
     d["place"] = f"{d['host']} / {Path(s['repo']).name}" if s.get("repo") else f"{d['host']} / {s.get('dir', '')}"
     git = s.get("git") or {}
     where = s.get("dir", "")
@@ -485,6 +483,10 @@ def view(  # noqa: C901 — TD-3714
     # count. The number alone stays true; the full words are its `title`.
     short = [f for f in ("dirty" if dirty else "", str(unpushed or "")) if f]
     d["flag_short"] = " · ".join(short) if d["flag"] else ""
+
+
+def _model_fields(d: dict[str, Any], s: Mapping[str, Any]) -> None:
+    """Tool, account, model, context and what it was told at start."""
     prof = s.get("profile") or ""
     # the Session card's summary value (design §4.5 *The Focus screen's anatomy*, TD-964): the model
     # in use, or the tool alone until one is read; tool · account · model is its hover
@@ -520,6 +522,11 @@ def view(  # noqa: C901 — TD-3714
     d["start_parts"], d["start_alone"] = told_parts(s.get("start_parts")) if isinstance(told, str) else ([], "")
     bound = s.get("context_bound")
     d["context_bound"] = tokens_short(bound) if isinstance(bound, int) and bound > 0 else ""
+
+
+def _prompt_fields(d: dict[str, Any], s: Mapping[str, Any]) -> None:
+    """What is pending on it: the newest prompt, a subagent's asker, and the ones beneath."""
+    state = s["state"]
     # A record whose `pending` is not a dict — another build, a hand repair — costs its card its
     # pending line and nothing more, the rule `doing` and `out_of_work` already follow: every
     # reader below (the card, the Focus header, `state_kind`) gets one shape (review of PR #251).
@@ -533,6 +540,10 @@ def view(  # noqa: C901 — TD-3714
     # the open prompts beneath the newest, newest first, each answerable on its own line (§4.2 *Every
     # entry is answerable where it is drawn*, TD-950): the slot draws the newest, these under it
     d["others"] = [prompt_line(p, s) for p in open_prompts(s)[1:]] if state == "needs-you" else []
+
+
+def _report_fields(d: dict[str, Any], s: Mapping[str, Any], repos: Mapping[str, Any] | None, now: datetime) -> None:
+    """The report channels: the report line, what was filed, out of work."""
     # The report channels (design §4.8, §4.5a card **report line**, TD-028 step 4). One line, shown
     # only when a channel is non-empty: `report_line` is the same text `ao status -v` prints — one
     # formatter, so the card and the CLI cannot drift — and the findings count rides beside it. The
@@ -560,6 +571,17 @@ def view(  # noqa: C901 — TD-3714
     d["out_of_work"] = (
         {"why": str(oow.get("why") or "").strip(), "age": _age(oow.get("at"), now)} if oow.get("at") else None
     )
+
+
+def _waiting_fields(
+    d: dict[str, Any],
+    s: Mapping[str, Any],
+    fleet: list[dict[str, Any]] | None,
+    repos: Mapping[str, Any] | None,
+    waits: Mapping[str, Any] | None,
+) -> str | None:
+    """The marks of where it stands and what it waits on; returns an idle record's pill, else None."""
+    state = s["state"]
     d["brief_changed"] = brief_changed_view(s.get("brief_changed"))
     d["flow_mark"] = flow_mark(s, hosts.local_host().name) if s.get("team") else None
     d["waiting"] = waiting_view((waits or {}).get(s.get("id")))
@@ -577,6 +599,11 @@ def view(  # noqa: C901 — TD-3714
     if pill == "waiting":
         d["state_class"] = d["state_label"] = d["pill_word"] = "waiting"
         d["rank"] = STATE_RANK["working"] + 0.25  # after `working`, before `idle`
+    return pill
+
+
+def _own_work_fields(d: dict[str, Any], s: Mapping[str, Any], pill: str | None, now: datetime) -> None:
+    """An idle record drawn *working* while its own subagents or shells run."""
     # **working on its own** (§4.2 *Working on its own*, TD-734, TD-761): an `idle` session with a live
     # subagent or a live background shell (the view's `subagents_live`, `shells_live`) is drawn *working*,
     # whether or not a wait reads (*One order*, TD-1227), ranked and filtered with it, the unseen mark beside
@@ -595,6 +622,10 @@ def view(  # noqa: C901 — TD-3714
         d["own_slot"] = d["own_work"] + (f": {d['own_shell']}" if d["own_shell"] and not d["wait_reason"] else "")
         d["state_class"] = d["state_label"] = d["pill_word"] = "working"
         d["rank"] = STATE_RANK["working"]
+
+
+def _restart_fields(d: dict[str, Any], s: Mapping[str, Any], seats: Mapping[str, str], now: datetime) -> None:
+    """The *restarted* and *restart wanted* chips."""
     # design §4.5a **restart wanted** chip (§4.9a *A run that ends with work left*, TD-083): the
     # third ending — *my run is over and my lane is not*. Shaped exactly like `out_of_work` above,
     # and for the same reasons: fixed words, the `why` on hover because it is a sentence a card
@@ -629,6 +660,10 @@ def view(  # noqa: C901 — TD-3714
         if rw.get("at")
         else None
     )
+
+
+def _said_fields(d: dict[str, Any], s: Mapping[str, Any], now: datetime) -> None:
+    """The identity alarms, what it says it is doing, its title, and whether it is the person's own."""
     # design §4.8a (TD-077 step 2): the identity alarms kept on this record — requests that named
     # this session from somewhere it does not live. A **mark**, never a control: it says *a person
     # should look*, and what to do about it is a row in the Inbox. Shaped like the chips above, so
@@ -659,6 +694,16 @@ def view(  # noqa: C901 — TD-3714
     # runs itself and its team's Wind down or Start closes it, so Focus offers Close session as
     # the next act, and *ready to close ✓*, only on an own session, and folds its checklist away
     d["own"] = not s.get("team") or not s.get("unattended")
+
+
+def _role_fields(
+    d: dict[str, Any],
+    s: Mapping[str, Any],
+    fleet: list[dict[str, Any]] | None,
+    icons: dict[tuple[str, str], tuple[str, str, str]] | None,
+) -> None:
+    """The role's badge: its picture and label, a pool backup's and an extra's place."""
+    state = s["state"]
     # The role's icon (design §4.8 *Role presets*): resolved here from the role's *name* — nothing in
     # the core keys on a role (§9 invariant 9) and no icon is stored on the record. Without a map
     # (a caller that did not resolve one) the badge draws its word alone, as it always has.
@@ -685,6 +730,10 @@ def view(  # noqa: C901 — TD-3714
         d["role_label"] = f"{d['role_label'] or role} · {k}"
     # §4.8 *A role says when to message it* (TD-171): the definition's line, drawn as text — the
     # composer's first line and the Message control's `title`; "" for a role without one
+
+
+def _line_fields(d: dict[str, Any], s: Mapping[str, Any], fleet: list[dict[str, Any]] | None, now: datetime) -> None:
+    """The card's lines and marks of when it stops or starts, what holds it and what it may do."""
     # design §6 / §4.5a: when this session stops, from the same formatter `ao status -v` uses, in
     # the host's local clock. Empty for every session nothing will stop, which is most of them.
     d["stop_note"] = stop_note(s)
@@ -709,6 +758,10 @@ def view(  # noqa: C901 — TD-3714
     d["agent"] = s.get("agent") is not False
     # §4.3 *Permissions: no channel* (TD-785): the view's `permission_channel`, True where a view lacks it
     d["permission_channel"] = s.get("permission_channel") is not False
+
+
+def _mode_fields(d: dict[str, Any], s: Mapping[str, Any], now: datetime) -> None:
+    """Take over, Hand back, Resume and the limit's controls, with what each confirms; after `_line_fields`."""
     # The Focus header's mode toggle, under the name of what it does (design §4.5a, TD-096): Take
     # over an unattended session; hand an interactive one back where there is someone to hand it
     # to — its `controllers` as written, or a team it did not get from the person's own start — and
@@ -776,6 +829,15 @@ def view(  # noqa: C901 — TD-3714
         d["mode_place"] = ""
     else:
         d["mode_place"] = "slot" if d["mode_act"] in ("Take over", "Hand back") else "menu"
+
+
+def _membership_fields(
+    d: dict[str, Any],
+    s: Mapping[str, Any],
+    fleet: list[dict[str, Any]] | None,
+    repos: Mapping[str, Any] | None,
+) -> None:
+    """Who it is under and who is under it."""
     # Membership, both directions (design §4.8, §4.5a, TD-036 step 3). `controllers` is on the
     # record; `members` is derived across the records on every render and never stored — the same
     # rule `ao status -v` follows, so the page and the CLI cannot disagree. A controller whose
@@ -809,6 +871,18 @@ def view(  # noqa: C901 — TD-3714
         only and s.get("team") and only.get("team") == s.get("team") and has_control(only.get("capabilities"))
     )
     d["holds_control"] = has_control(s.get("capabilities"))
+
+
+def _closing_fields(
+    d: dict[str, Any],
+    s: Mapping[str, Any],
+    fleet: list[dict[str, Any]] | None,
+    fleet_known: bool,
+    now: datetime,
+) -> dict[str, str]:
+    """Ready to close, and what a close did or would do; returns the fleet's `{id: name}`."""
+    state = s["state"]
+    shells = shells_of(s)
     # `fleet_known=False`: the caller asked for the fleet and did not get it. An empty members list
     # then means *unknown*, and Ready to close must not read it as *none* (review of PR #195).
     d["ready"] = ready_to_close(s, d["members"] if fleet_known else None, now=now) if d["agent"] else []
@@ -842,6 +916,51 @@ def view(  # noqa: C901 — TD-3714
     # what the close did with the worktree its start made (§4.1, TD-979): after the directory on the Session card
     d["worktree_line"] = worktree_words(s, card=True)
     d["reaped"] = bool(s.get("worktree_reaped_at")) and state == "closed"
+    return names
+
+
+def view(
+    s: dict[str, Any],
+    fleet: list[dict[str, Any]] | None = None,
+    *,
+    fleet_known: bool = True,
+    icons: dict[tuple[str, str], tuple[str, str, str]] | None = None,
+    seats: Mapping[str, str] | None = None,
+    repos: Mapping[str, Any] | None = None,
+    waits: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Everything a card or the Focus header needs, computed once. `fleet` is the other records,
+    needed only for the membership directions (design §4.8): who controls this session, and — for
+    a lead — which sessions it controls. Without it both come back empty, which is what a
+    caller that has only one record should show. `seats` is the ids a team definition names as a
+    seat, each with what would make it come (`teamrun.seat_ids`): without it, a seat with nobody in
+    it is drawn as the `exited` it is. `waits` is `waits_of` the person inbox: without it, no card
+    says what it waits on."""
+    now = datetime.now(UTC)
+    d = dict(s)
+    state = s["state"]
+    # `closed` is its own class since TD-095: it was `done`, drawn green, and on a card green now
+    # means working and nothing else (design §4.5 *The card's anatomy*) — closed is over, and grey.
+    d["state_class"] = STATE_CLASS.get(state, state)
+    d["state_label"] = {"needs-you": "needs you", "closed": "closed"}.get(state, state)
+    d["rank"] = STATE_RANK.get(state, 9)
+    seats = seats or {}
+    _presence_fields(d, s, fleet, seats, repos, now)
+    _host_fields(d, s)
+    _editor_fields(d, s)
+    _where_fields(d, s)
+    _model_fields(d, s)
+    _prompt_fields(d, s)
+    _report_fields(d, s, repos, now)
+    pill = _waiting_fields(d, s, fleet, repos, waits)
+    _own_work_fields(d, s, pill, now)
+    _restart_fields(d, s, seats, now)
+    _said_fields(d, s, now)
+    _role_fields(d, s, fleet, icons)
+    _line_fields(d, s, fleet, now)
+    _mode_fields(d, s, now)
+    _membership_fields(d, s, fleet, repos)
+    names = _closing_fields(d, s, fleet, fleet_known, now)
     # the Focus Prompts card's sender (§4.5 *The Prompts card*, TD-977): a session's name as the Inbox's
     # `from_name` is made; `person`, `brief` and `system` are the page's words
     d["prompts"] = [
@@ -1306,17 +1425,8 @@ def seat_occupant(occupants: list[str], fleet: Collection[Mapping[str, Any]], no
     return f"{rec.get('name') or sid} holds it ({what})"
 
 
-def card_slot(d: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
-    """The card's slot (design §4.5 *The card's anatomy*, row 5; §4.5a **doing**, TD-095): **one
-    text, the first that applies**, and a caption. (a) what needs a person or explains a stop, (b)
-    an ending — exited, closed, or a declaration — (c) what the session says it is doing, then the
-    *brief changed* mark where it says nothing, (d) its last output. The caption: the time a pending
-    answer has left, else *ready to close ✓* whenever the checklist passes, else *says · age* under a
-    `doing` line. `text` is a session's or a tool's
-    words: escaped by the template, shown, never a control.
-
-    `kind` picks the rule's colour (`needs`, `lim`, `bad`, `ok`, `doing`, `tail`, or "") and `full`
-    is the hover; a working pane's two lines keep their line break (`tail`)."""
+def _slot_stopped(d: dict[str, Any]) -> tuple[str, str, str] | None:
+    """What needs a person or explains a stop."""
     state, pend = d["state"], d["pending"]
     ptext = str(pend.get("text") or "")
     kind, text, full = "", "", ""
@@ -1345,7 +1455,16 @@ def card_slot(d: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
         # §4.5a **brief not sent** (§4.1 *No prose in the argv*, TD-339): live and idle with nothing to
         # do, amber as the design words it — the needs family's colour, never its ring
         kind, text, full = "needs", d["brief_unsent"]["text"], d["brief_unsent"]["full"]
-    elif (
+    else:
+        return None
+    return kind, text, full
+
+
+def _slot_ceiling(d: dict[str, Any]) -> tuple[str, str, str] | None:
+    """A brief lost twice, or a seat at its restart or fill ceiling."""
+    state = d["state"]
+    kind, text, full = "", "", ""
+    if (
         isinstance(d.get("restart_ceiling"), dict)
         and d["restart_ceiling"].get("why") == "lost-brief"
         and (d.get("seat") or state == "exited")
@@ -1381,7 +1500,15 @@ def card_slot(d: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
                 f"{text}: the host agent filled this seat and the ones beside it as often as it will this hour "
                 "(design §6) — the host agent fills it again after the hour, when it is due"
             )
-    elif d.get("seat") and d.get("seat_off"):
+    else:
+        return None
+    return kind, text, full
+
+
+def _slot_seat(d: dict[str, Any]) -> tuple[str, str, str] | None:
+    """A seat with nobody in it: why it is off, or what would make it come."""
+    kind, text, full = "", "", ""
+    if d.get("seat") and d.get("seat_off"):
         # a switch-made sweep seat while the switch or its repo is off (§4.9b, TD-1091): never due
         text = d["seat_off"]
         full = f"{text}: nothing fills it while it is off, and its team's next start writes no seat (design §4.9b)"
@@ -1407,7 +1534,16 @@ def card_slot(d: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
             full = f"{text}: a question to it fills the seat, and it ends again once it has answered (design §4.9b)"
         else:
             full = f"{text}: the host agent fills the seat when that comes due, and it ends once it has run (§6)"
-    elif state == "exited" and isinstance(d.get("restart_ceiling"), dict):
+    else:
+        return None
+    return kind, text, full
+
+
+def _slot_ended(d: dict[str, Any]) -> tuple[str, str, str] | None:
+    """An ending: restarts exhausted, exited, or closed."""
+    state = d["state"]
+    kind, text, full = "", "", ""
+    if state == "exited" and isinstance(d.get("restart_ceiling"), dict):
         # an ending (§4.5 row 5 (b), §6 *Keeping a team running* rule 1, TD-103): the tick restarted
         # it as often as it will, and the session is a person's now
         n = d["restart_ceiling"].get("count")
@@ -1439,7 +1575,15 @@ def card_slot(d: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
             text, full = f"{text} — {said[0]}", f"{full} — {said[1]}"
         elif w := d.get("waiting"):  # what it waits on, where it declared nothing (§4.5a **waiting**, TD-274)
             text, full = f"{text} · {w['text']}", f"{full} · {w['full']}"
-    elif said := _declared(d):
+    else:
+        return None
+    return kind, text, full
+
+
+def _slot_declared(d: dict[str, Any]) -> tuple[str, str, str] | None:
+    """What it declared, or what it waits on."""
+    kind, text, full = "", "", ""
+    if said := _declared(d):
         text, full = said
     elif d.get("waiting"):
         # alone, on a session that declared nothing: still an ending's place, row 5 (b)
@@ -1456,7 +1600,15 @@ def card_slot(d: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
             what = d.get("own_what") or "subagents"
             full = f"{text}: the reader holds its ask for its claim's pull request, and its own {what} run — {own}"
             text = f"{text} · {own}"
-    elif d.get("own_work"):
+    else:
+        return None
+    return kind, text, full
+
+
+def _slot_busy(d: dict[str, Any]) -> tuple[str, str, str] | None:
+    """Its own work, open work, the flow's and the brief's marks, what it says it is doing."""
+    kind, text, full = "", "", ""
+    if d.get("own_work"):
         # §4.2 *Working on its own* (TD-734, TD-761): its turn ended, its own subagents or shells still run
         text = d.get("own_slot") or d["own_work"]
         what = d.get("own_what") or "subagents"
@@ -1479,13 +1631,28 @@ def card_slot(d: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
         # rule 7's mark (§4.5a **brief changed**, TD-217): not an ending — it stands on a working member
         # — so it takes the slot only where no `doing` line does, in place of the tail
         text, full = d["brief_changed"]["text"], d["brief_changed"]["full"]
-    elif state in ("working", "stalled?"):
+    else:
+        return None
+    return kind, text, full
+
+
+def _slot_tail(d: dict[str, Any]) -> tuple[str, str, str] | None:
+    """Its last output, which every card has."""
+    state = d["state"]
+    kind, text, full = "", "", ""
+    if state in ("working", "stalled?"):
         # the pane's last two lines, as they stand — for a shell or a command run that is the work
         tail = [str(line) for line in (d.get("tail") or [])[-2:] if str(line).strip()]
         kind, text = "tail", "\n".join(tail) or "at prompt"
     else:
         tail_last = (d.get("tail") or [""])[-1]
         text = f"last: {tail_last}" if tail_last else "at prompt"
+    return kind, text, full
+
+
+def _slot_caption(d: dict[str, Any], kind: str) -> tuple[str, str]:
+    """The slot's caption and its class."""
+    state = d["state"]
     caption, ccls = "", ""
     if state == "needs-you" and answerable(d):
         caption, ccls = "via hook", "countdown"  # the page's clock fills in the time left
@@ -1499,6 +1666,30 @@ def card_slot(d: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
         caption, ccls = "ready to close ✓", "ready"
     elif kind == "doing":
         caption = "says" + (f" · {d['doing']['age']} ago" if d["doing"]["age"] else "")
+    return caption, ccls
+
+
+def card_slot(d: dict[str, Any]) -> dict[str, Any]:
+    """The card's slot (design §4.5 *The card's anatomy*, row 5; §4.5a **doing**, TD-095): **one
+    text, the first that applies**, and a caption. (a) what needs a person or explains a stop, (b)
+    an ending — exited, closed, or a declaration — (c) what the session says it is doing, then the
+    *brief changed* mark where it says nothing, (d) its last output. The caption: the time a pending
+    answer has left, else *ready to close ✓* whenever the checklist passes, else *says · age* under a
+    `doing` line. `text` is a session's or a tool's
+    words: escaped by the template, shown, never a control.
+
+    `kind` picks the rule's colour (`needs`, `lim`, `bad`, `ok`, `doing`, `tail`, or "") and `full`
+    is the hover; a working pane's two lines keep their line break (`tail`)."""
+    kind, text, full = (
+        _slot_stopped(d)
+        or _slot_ceiling(d)
+        or _slot_seat(d)
+        or _slot_ended(d)
+        or _slot_declared(d)
+        or _slot_busy(d)
+        or _slot_tail(d)
+    )
+    caption, ccls = _slot_caption(d, kind)
     return {"kind": kind, "text": text, "full": full or text, "caption": caption, "ccls": ccls}
 
 

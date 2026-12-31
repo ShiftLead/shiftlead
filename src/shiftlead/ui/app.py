@@ -119,11 +119,35 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     STATE_CLASS,  # noqa: F401
     STATE_ICON_CLASSES,  # noqa: F401
     _clock,  # noqa: F401
+    _closing_fields,  # noqa: F401
     _count,  # noqa: F401
     _declared,  # noqa: F401
+    _editor_fields,  # noqa: F401
     _first_line,  # noqa: F401
     _held_words,  # noqa: F401
+    _host_fields,  # noqa: F401
+    _line_fields,  # noqa: F401
+    _membership_fields,  # noqa: F401
     _middle,  # noqa: F401
+    _mode_fields,  # noqa: F401
+    _model_fields,  # noqa: F401
+    _own_work_fields,  # noqa: F401
+    _presence_fields,  # noqa: F401
+    _prompt_fields,  # noqa: F401
+    _report_fields,  # noqa: F401
+    _restart_fields,  # noqa: F401
+    _role_fields,  # noqa: F401
+    _said_fields,  # noqa: F401
+    _slot_busy,  # noqa: F401
+    _slot_caption,  # noqa: F401
+    _slot_ceiling,  # noqa: F401
+    _slot_declared,  # noqa: F401
+    _slot_ended,  # noqa: F401
+    _slot_seat,  # noqa: F401
+    _slot_stopped,  # noqa: F401
+    _slot_tail,  # noqa: F401
+    _waiting_fields,  # noqa: F401
+    _where_fields,  # noqa: F401
     adapter_missing,  # noqa: F401
     alarm_note,  # noqa: F401
     alarm_to_view,  # noqa: F401
