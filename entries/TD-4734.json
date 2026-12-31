@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4734",
+ "holder": null,
  "branch": "design-td-4734",
  "pr": 7496,
  "entered_at": "2026-12-31T12:41:23Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "c82a5e625f2eae7af31ad4490f01467cd2688304",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "c82a5e625f2eae7af31ad4490f01467cd2688304",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -150,6 +155,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T12:41:23Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ready, six minor, read at c82a5e62. Rechecked against agent.py, timing.py, the live press file and the journal (51 sends median 376 ms; 69 median 1,162 ms, 37 over a second; four pane waits ran out). Builds are unaffected. (1) TD-4734 'Not worth keeping if' (<870 ms) is met by a quiet week with no build. (2) TD-4790 Fix 4: _append needs _FILE_LOCK and a seeded _LOADED. (3) design 4.4 carries a dated aside. (4) 0.59 s rests on holds stretched eightfold; at the measured holds the gain is 324 to 275 ms; TD-4791 and the synopsis should say it is a fit. (5) 'quickest sends of both weeks some 0.3 s, did not grow' is wrong: tenth percentile 223 ms then 348 ms; also in the PR body; TD-4790 edits 4.5 and can correct it. (6) synopsis 'Making the home less busy' is not among the design's 'Not taken'.",
+   "by": "ao-shiftlead-fact-check-td-4734",
+   "to": "merge",
+   "head": "c82a5e625f2eae7af31ad4490f01467cd2688304",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4734",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T12:42:21Z",
+    "ended": "2026-12-31T12:44:32Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 586508,
+      "cache_write": 94028,
+      "input": 16,
+      "output": 9352,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5283
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T12:44:32Z"
   }
  ],
  "intent": null,
@@ -165,5 +211,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c82a5e625f2eae7af31ad4490f01467cd2688304",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
