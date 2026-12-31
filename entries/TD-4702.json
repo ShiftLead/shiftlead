@@ -546,6 +546,7 @@
  "merging": {
   "head": "483f503c45b6946063f8546e6159db9e3fe8077a",
   "stage": "fact-check",
-  "outcome": "ship"
+  "outcome": "ship",
+  "unread_since": "2026-12-31T01:55:43Z"
  }
 }
