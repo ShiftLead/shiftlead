@@ -2,20 +2,20 @@
  "id": "TD-4713",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4713",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4713",
  "pr": 7422,
- "entered_at": "2026-12-31T00:43:54Z",
+ "entered_at": "2026-12-31T00:48:33Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:refused": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
+   "head": "fd034681c6103df240721301ed32b050db9411a5",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -513,6 +513,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:43:54Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready. Read #7422 at fd034681. The design's claims hold against the code: the vendored ledgerboard's archive as superseded points this ledger's waiters at the new entry, the helper prints each, it writes no live gate while the successor is open, and it refuses where the successor waits on a waiter; the home closes a record once its entry reads archived, whatever the Status; stage_end, stage_start, stage_question, feedback.md and the friction audit's brief have the places TD-4714 names. \u00a74.5e, \u00a74.5f and \u00a74.5g are unbuilt and their builds (TD-3987, TD-4032, TD-4037, TD-4038) carry the change. The three Worth keeping answers, the four answers on work given to a model and the synopsis are there and say what the design says. ledgerboard#TD-573 read on its own default branch fits the worked case. Two findings, both minor. 1: the first read's still stands at this head: neither \u00a74.9c nor TD-4714 says what the session does with design marks reading *designed, not built*, TD-n that name the entry being archived where what they mark is in the rest; tests/test_design_doc.py fails some such marks once their build is archived. TD-4714 should have the session point them, and any test table naming the id, at the new entry. 2: \u00a74.7's feedback sentence counts a superseded entry as built in part where it holds a What was done section, while \u00a74.5e, \u00a74.5f and \u00a74.5g say a section that is not out of date; TD-4714 should use the one condition.",
+   "by": "ao-shiftlead-second-read-td-4713",
+   "to": "fact-check",
+   "head": "fd034681c6103df240721301ed32b050db9411a5",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4713",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:44:57Z",
+    "ended": "2026-12-31T00:48:33Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2082455,
+      "cache_write": 105082,
+      "input": 44,
+      "output": 12119,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5829
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 32,
+      "output": 14428,
+      "cache_read": 1548637,
+      "cache_write": 114275,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7155
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:48:33Z"
   }
  ],
  "intent": null,
