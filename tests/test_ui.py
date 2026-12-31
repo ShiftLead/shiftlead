@@ -198,7 +198,7 @@ def test_events_stream_and_permission_buttons(client, tmp_path):
                 seen = ev
                 break
         assert seen and 'data-act="allow"' in seen["html"] and "rm -rf x" in seen["html"]
-        assert seen["session"]["pending"]["deadline"]
+        assert "session" not in seen and re.search(r'data-deadline="[^"N]', seen["html"])  # no view (TD-4810)
         assert client.post(f"/api/sessions/{sid}/deny", json={"reason": "nope"}).json() == {"ok": True}
         assert proc.wait(timeout=10) == 0
         out = proc.stdout.read()

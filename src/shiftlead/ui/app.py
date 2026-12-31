@@ -581,7 +581,9 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     DOING_SHOWN,  # noqa: F401
     FACETS,  # noqa: F401
     GREY_YOU,  # noqa: F401
+    HEADS_DELTA_EVERY,  # noqa: F401
     HEADS_EVERY,  # noqa: F401
+    HEADS_IDLE_EVERY,  # noqa: F401
     HOLDERS_WIDTH,  # noqa: F401
     LEDGER_VIEWS,  # noqa: F401
     LIGHT_KEYS,
@@ -10354,8 +10356,9 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
         return await heads(st.known, st.repos, st.doing)
 
     async def card_delta(s: dict[str, Any], st: SimpleNamespace) -> dict[str, Any]:
-        """One record's delta as every stream takes it — its view, compact form and rank — computed
-        once however many pages are connected (TD-617); the full streams add its card."""
+        """One record's delta — its view, compact form and rank — computed once however many pages are
+        connected (TD-617). A light stream focused on the record takes it as it is; a full stream takes
+        `card_event`'s form of it."""
         v = view(
             s,
             list(st.known.values()),
@@ -10368,6 +10371,13 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
         compact_in(v, st.known.values(), st.repos, team_def.repo if team_def else "")
         # the view's rank, the card's: waiting and own work move it; the unseen mark sorts within it (TD-1228)
         return {"event": "session", "id": s["id"], "state": s["state"], "rank": v["rank"], "session": v}
+
+    def card_event(delta: dict[str, Any]) -> dict[str, Any]:
+        """A record's delta as a full stream takes it: the card's markup in the view's place, which its page
+        never reads (§4.5 *What an open page is sent*, TD-4810)."""
+        event = {k: v for k, v in delta.items() if k != "session"}
+        event["html"] = render_card(delta["session"])
+        return event
 
     async def fan_kin(run: Any, s: dict[str, Any], was: dict[str, Any]) -> None:
         """Focus's members and its *under* chip are read across records (§4.4 *Per-session views*,
@@ -10418,17 +10428,16 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                 # them for the flush. A reshaping delta carries them even when a flush already sent this
                 # reading: a new card is placed by its own delta's groups.
                 if run.full:
-                    delta["html"] = render_card(delta["session"])
-                    await run.to_full(delta, always=reshaped)
+                    await run.to_full(card_event(delta), always=reshaped)
             finally:
                 # after the record's own fan-out, so a kin view that fails to draw costs only itself
                 if stirred:
                     await fan_kin(run, s, was)
         elif ev.get("event") in ("repos", "doing"):
             # A checkout's repo facts changed (design §4.4 *Repo facts*, TD-176), or a team member said
-            # what it is doing (§4.8 *the doing log*): kept here, passed through as the agent sent it
-            # (`repo: null` for a checkout the registry dropped), and the groups marked for the flush,
-            # so the team cards' summaries redraw (TD-176 slice 3).
+            # what it is doing (§4.8 *the doing log*): kept here, passed on (the doing event as the agent sent
+            # it, the repo's as its marks), and the groups marked for the flush, so the team cards' summaries
+            # redraw (TD-176 slice 3).
             if ev["event"] == "repos":
                 root = str(ev.get("root"))
                 marks: dict[str, str] | None = None
@@ -10439,12 +10448,10 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                     # the repo's PR marks, once for every page (§4.4 *Per-session views*, TD-617): a
                     # card looks its PRs up here, no session view carries them
                     marks = repo_pr_marks(root, ev["repo"])
-                    ev = {**ev, "pr_marks": marks}
-                run.to_all(run.full, ev)
-                # a light stream draws a repo's PR marks and nothing else of its facts, which run to
-                # most of a megabyte a push: the root and the marks alone (`pr_marks: null` for a
-                # dropped repo) — still on every push, which the Inbox re-reads its boards on (TD-670)
-                run.to_all(run.light(), {"event": "repos", "root": root, "pr_marks": marks})
+                # no page draws from a repo's facts on the stream, which run to most of a megabyte a push: every
+                # stream gets the root and the marks alone (`pr_marks: null` for a dropped repo; TD-4810) —
+                # still on every push, which the Inbox re-reads its boards on (TD-670)
+                run.to_all(run.live, {"event": "repos", "root": root, "pr_marks": marks})
             else:
                 if isinstance(entry := ev.get("entry"), dict):
                     # the host agent's keep rule (§4.8 *the doing log*, TD-702), by this process's clock. A line said
@@ -10455,7 +10462,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                         doing[team] = doing_kept([*doing.get(team, []), entry], datetime.now(UTC))
                 run.to_all(run.live, ev)
             if run.full:
-                run.dirty.set()
+                run.mark()
         elif ev.get("event") == "op":
             # a press's operation moved (§4.4 *A press is an operation*, TD-3193): passed to every page as it comes,
             # the page that waits on it ending its press by it, and the rows build reading a failed one
@@ -10484,9 +10491,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                 # 2026-09-13).
                 for other in list(known.values()):
                     if went in (other.get("controllers") or []):
-                        od = await card_delta(other, st)
-                        od["html"] = render_card(od["session"])
-                        run.to_all(run.full, od)
+                        run.to_all(run.full, card_event(await card_delta(other, st)))
             finally:
                 if gone_rec:
                     await fan_kin(run, gone_rec, gone_rec)
@@ -10513,8 +10518,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                     delta = await card_delta(s, st)
                     run.to_all(focused, delta)
                     if run.full:
-                        delta["html"] = render_card(delta["session"])
-                        run.to_all(run.full, delta)  # the groups are marked for the flush already
+                        run.to_all(run.full, card_event(delta))  # the groups are marked for the flush already
                 await fan_kin(run, s, s)
 
     async def settings_redraw(run: Any) -> None:

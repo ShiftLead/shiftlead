@@ -36,11 +36,16 @@ from .inbox import NEEDS_YOU_ROWS, PERSON_ASK_KINDS, state_kind
 
 # -- the team-first Org (design §4.5 screen 1 *The Sessions page, team-first*, TD-176 slice 3) ---------------
 
-# The events stream's groups (§4.5a *team groups*, TD-572): a delta that changes one of these fields on
-# its record — or names a record the stream has not seen — carries the groups with it, since it can
-# move a card or change a count; any other delta (a pane's tail, a context reading) leaves them to one
-# re-reading at most every `HEADS_EVERY` seconds, and a reading that matches the last one sent is not sent.
+# The events stream's groups (§4.5a *team groups*, TD-572; §4.5 *What an open page is sent*, TD-4810): a
+# delta that changes one of the `SHAPE_KEYS` on its record — or names a record the stream has not seen — carries
+# the groups with it, since it can move a card or change a count. Everything else marks them, and they are made
+# once per mark within a time counted from the last making, the nearer mark winning: `HEADS_EVERY` seconds
+# for a reading that moved and a full stream's joining, `HEADS_DELTA_EVERY` for any other delta and a `repos`
+# or `doing` event. With nothing marked they are made every `HEADS_IDLE_EVERY`. A making that matches the
+# last one sent is not sent.
 HEADS_EVERY = 1.0
+HEADS_DELTA_EVERY = 5.0
+HEADS_IDLE_EVERY = 60.0
 SHAPE_KEYS = ("state", "team", "controllers", "name", "seat", "unattended")
 # what a light stream (the Focus and Inbox pages) also hears of another record: the fields their re-reads
 # draw — Focus's members' lanes and reports, the Inbox's unseen and open-work rows, a claim. `seen_at`, so a

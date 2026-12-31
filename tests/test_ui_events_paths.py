@@ -31,7 +31,10 @@ pytestmark = pytest.mark.unit
 
 def client(monkeypatch, tmp_path, pushed, *, wait=1.6, doing_log=None, more=None):
     """g1 holds TD-301, g2 works; `subscribe` yields `pushed(g1, g2)` and stays open `wait` seconds:
-    one `HEADS_EVERY` and some, the flush's turn."""
+    one `HEADS_DELTA_EVERY` (a second here; its five are `test_ui_events_sent.py`'s) and some, the flush's turn."""
+    from shiftlead.ui import fanout
+
+    monkeypatch.setattr(fanout, "HEADS_DELTA_EVERY", 1.0)
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     root = str(tmp_path / "samscrape")
     claim = [{"ref": "TD-301", "status": "claimed", "at": NOW, "pr": 811}]
@@ -120,7 +123,7 @@ def test_the_pages_doing_ring_keeps_what_the_host_agents_keeps(tmp_path, monkeyp
 
 
 def test_a_repos_reading_is_passed_through_and_marks_the_groups_for_the_flush(tmp_path, monkeypatch):
-    """A checkout's repo facts changed: kept, passed through as sent, and the groups re-read."""
+    """A checkout's repo facts changed: kept, its marks passed on, and the groups re-read."""
 
     def pushed(g1, g2):
         root = g1["repo"]
@@ -130,7 +133,7 @@ def test_a_repos_reading_is_passed_through_and_marks_the_groups_for_the_flush(tm
     evs = received(client(monkeypatch, tmp_path, pushed), "/events")
     assert [e["event"] for e in evs] == ["session", "repos", "groups"]
     assert evs[2]["groups"] != evs[0]["groups"]
-    assert "pr_marks" not in evs[0]["session"]  # no session view carries them (TD-617)
+    assert "session" not in evs[0] and "repo" not in evs[1]  # neither a view nor a reading (TD-4810)
 
 
 def test_a_repos_push_carries_the_repos_pr_marks_once_for_every_stream(tmp_path, monkeypatch):
@@ -153,10 +156,10 @@ def test_a_repos_push_carries_the_repos_pr_marks_once_for_every_stream(tmp_path,
     assert [e["pr_marks"] for e in light if e["event"] == "repos"] == [{"811": "merged"}]
 
 
-def test_a_light_stream_takes_a_repos_marks_alone(tmp_path, monkeypatch):
+def test_every_stream_takes_a_repos_marks_alone(tmp_path, monkeypatch):
     """TD-670: a light stream (Focus, the Inbox) is sent a repo's root and PR marks, never its facts —
     which run to most of a megabyte a push — on every push, which the Inbox re-reads on; a dropped
-    repo is `pr_marks: null`. The full stream still takes every push whole."""
+    repo is `pr_marks: null`. A full stream takes the same (TD-4810): its page reads no reading either."""
 
     def pushed(g1, g2):
         root = g1["repo"]
@@ -176,7 +179,7 @@ def test_a_light_stream_takes_a_repos_marks_alone(tmp_path, monkeypatch):
         {"event": "repos", "root": root, "pr_marks": None},
     ]
     full = [e for e in received(client(monkeypatch, tmp_path, pushed), "/events") if e["event"] == "repos"]
-    assert [bool(e["repo"]) for e in full] == [True, True, False] and full[1]["repo"]["ledger"] == {"moved": True}
+    assert full == light
 
 
 def test_the_groups_are_built_off_the_loop(tmp_path, monkeypatch):

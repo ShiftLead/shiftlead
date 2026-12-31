@@ -211,9 +211,15 @@ class Page:
         return sum(int(n) for n in found)
 
     def card(self, sid: str) -> dict:
-        """The newest view this page was sent of one record, {} for none."""
-        got = [e["session"] for e in self.got if e.get("event") == "session" and e.get("id") == sid and "session" in e]
-        return got[-1] if got else {}
+        """The state and pill of the newest card this page was sent for one record, {} for none. A full stream is sent
+        the card's markup, never its view (TD-4810)."""
+        got = [e["html"] for e in self.got if e.get("event") == "session" and e.get("id") == sid and "html" in e]
+        if not got:
+            return {}
+        return {
+            "state": re.search(r'data-state="([^"]*)"', got[-1])[1],
+            "pill_word": re.search(r'data-pill="([^"]*)"', got[-1])[1],
+        }
 
 
 def settle(page: Page, quiet: float = 2.0) -> None:
@@ -661,13 +667,14 @@ def test_with_no_other_page_open_a_join_is_sent_what_moved_while_the_page_loaded
             assert c.get("/").status_code == 200  # the load reads `list` and takes the run's repos
             home.fleet[0] = {**home.fleet[0], "state": "idle"}
             home.fleet[1] = {**home.fleet[1], "state": "needs-you", "pending": {"kind": "question", "text": "which?"}}
-            prs = [{"number": 812, "title": "TD-302", "branch": "td302", "created": NOW, "author": "eye"}]
-            home.repos[home.root] = {**home.repos[home.root], "n": 2, "prs": {"open": prs}}
+            merged = [{"number": 812, "state": "merged"}]
+            home.repos[home.root] = {**home.repos[home.root], "n": 2, "prs": {"open": [], "recent": merged}}
         with c.websocket_connect("/events") as ws:
             page = Page(ws)
             assert until(lambda: page.card("g2").get("state") == "idle")
             assert until(lambda: page.card("g3").get("state") == "needs-you")
-            assert until(lambda: any(e.get("event") == "repos" and "812" in json.dumps(e) for e in page.got))
+            # a full stream takes a repo's PR marks and nothing else of its reading (TD-4810)
+            assert until(lambda: any(e.get("event") == "repos" and e["pr_marks"] == {"812": "merged"} for e in page.got))
             assert until(lambda: "which?" in page.said())
 
 
