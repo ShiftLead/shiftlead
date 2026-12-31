@@ -2,17 +2,17 @@
  "id": "TD-4702",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4702",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4702",
  "pr": 7431,
- "entered_at": "2026-12-31T00:26:15Z",
+ "entered_at": "2026-12-31T00:29:06Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8a48b07bc467895456f19d279295556495712f30",
+   "head": "6d098e0dcb3380d94def3060d91b2b38d728f8e2",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:26:15Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 6d098e0d. The design holds against the code otherwise; one finding must change. 1. build-changing: the Push card's \"Telegram's when empty\" is left standing. The \u00a74.5a Push row still says of secrets \"empty, sends read Telegram's, shown greyed as Telegram's when empty\", and the added text does not retract it, while \u00a74.10 \"Kept without Doppler\" says Telegram's config is not looked in for a push key except where push.json's place names it. TD-4721's Fix does not say to drop the greyed placeholder and note (settings.html push_secrets field, settings_page.push_view tg_secrets), so a builder can follow the row and keep them. TD-4720 also removes the fallback in settings.push() before TD-4721 touches the card: in that window a person who empties a named secrets and saves, on a card promising Telegram's config, gets ShiftLead's own new key and every device dropped, with no warning. Fix: mark that sentence of the row as superseded, and have TD-4720 change the card's words (or land the two together). 2. minor: TD-4702 \"Not worth keeping if\" cannot do its job. With nothing named, place reads own for both channels whether or not anyone turned either on (the push key makes itself), so one idle home with no Doppler keeps the test from ever firing. Count only homes with a device listed or Telegram on. 3. minor: Make a new key's \"was\" does not say what it is compared with. push_view blanks public_key unless the key reads \"key\" (the card's data-key), while push.json keeps the old public key when paused. A build that sends the card's value and compares it with the kept one refuses every press on a lost key, the case the button is for. Say was is push.json's kept public key, and have TD-4720's Done when hold a successful press on a lost and on an unreadable key.",
+   "by": "ao-shiftlead-first-read-td-4702",
+   "to": "design",
+   "head": "6d098e0dcb3380d94def3060d91b2b38d728f8e2",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4702",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:26:31Z",
+    "ended": "2026-12-31T00:29:06Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 546495,
+      "cache_write": 117109,
+      "input": 14,
+      "output": 7404,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5971
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 15520,
+      "cache_read": 1196358,
+      "cache_write": 147477,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8648
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:29:06Z"
   }
  ],
  "intent": null,
