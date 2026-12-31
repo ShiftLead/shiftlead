@@ -7,7 +7,7 @@ import contextlib
 import contextvars
 import json
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
@@ -157,10 +157,16 @@ class LocalClient:
             raise AgentError(resp["error"], resp.get("error_data"))
         return resp.get("result")
 
-    async def subscribe(self, omit: list[str] | None = None) -> AsyncIterator[dict[str, Any]]:
+    async def subscribe(
+        self, omit: list[str] | None = None, answered: Callable[[], None] | None = None
+    ) -> AsyncIterator[dict[str, Any]]:
         """Yield session/gone events until the connection drops; each `repos` event without the
-        dotted paths `omit` names (TD-754), as the `repos` RPC's `omit` serves a reading."""
+        dotted paths `omit` names (TD-754), as the `repos` RPC's `omit` serves a reading. `answered` is
+        called once the home has answered the subscribe: what it pushes from then on is missed by no read
+        begun after (§4.5 *The Sessions page's own time*, TD-4743)."""
         await self.call("subscribe", omit=omit or None)
+        if answered is not None:
+            answered()
         assert self._reader
         while line := await self._reader.readline():
             yield json.loads(line)

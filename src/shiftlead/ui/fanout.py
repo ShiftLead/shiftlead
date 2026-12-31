@@ -465,10 +465,12 @@ class Run:
         for sid in sorted(ids or ()):
             self.waiting.put({"event": "redraw", "ids": [sid]})
 
-    async def _read(self, c: Any, waiting: Folded) -> None:
-        """The subscription into `waiting`, never held up by a step (TD-2500)."""
+    async def _read(self, c: Any, waiting: Folded, answered: asyncio.Event) -> None:
+        """The subscription into `waiting`, never held up by a step (TD-2500). `answered` is set once the home has
+        answered the subscribe, which a pushed event also says."""
         try:
-            async for ev in c.subscribe(list(self._omit) or None):
+            async for ev in c.subscribe(list(self._omit) or None, answered=answered.set):
+                answered.set()
                 waiting.put(ev)
         except asyncio.CancelledError:
             raise
@@ -482,12 +484,23 @@ class Run:
         STREAM.set(self)  # this task's, and the tasks it starts: the readings the steps draw from never wait
         try:
             async with self._open() as c:
-                self.state = await self._seed()
-                self._at = self._clock()  # the load drew the groups: the first joining's making counts from here
-                flusher = asyncio.ensure_future(self._flush())
-                reader = asyncio.ensure_future(self._read(c, self.waiting))
+                # subscribed before the seed is read, so nothing falls between the two; what is pushed meanwhile
+                # waits and is stepped after it (§4.5 *The Sessions page's own time*, TD-4743)
+                answered = asyncio.Event()
+                reader = asyncio.ensure_future(self._read(c, self.waiting, answered))
+                beside: list[asyncio.Task[Any]] = [reader]
+                # told of a reading that moves from here on: what it redraws waits for the seed, as a push does
                 _RUNS.add(self)
                 try:
+                    first = asyncio.ensure_future(answered.wait())
+                    beside.append(first)
+                    await asyncio.wait([reader, first], return_when=asyncio.FIRST_COMPLETED)
+                    if not answered.is_set():  # a subscribe that failed, or ended unanswered, ends the run
+                        await self.waiting.get()
+                        return
+                    self.state = await self._seed()
+                    self._at = self._clock()  # the load drew the groups: the first joining's making counts from here
+                    beside.append(asyncio.ensure_future(self._flush()))
                     while (ev := await self.waiting.get()) is not None:
                         async with self.lock:
                             try:
@@ -503,7 +516,7 @@ class Run:
                         await asyncio.sleep(0)
                 finally:
                     _RUNS.discard(self)
-                    beside = [flusher, reader, *self._beside]
+                    beside += self._beside
                     for t in beside:
                         t.cancel()
                     await asyncio.gather(*beside, return_exceptions=True)

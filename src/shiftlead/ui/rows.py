@@ -558,6 +558,11 @@ class RowsKeeper:
         )
         return Pair(self._queue, self._kept, self.held(), self.rev, stands)
 
+    def kept_now(self) -> tuple[dict[str, Any], Hold] | None:
+        """The kept reading and the rows presses hold out of it, read in one step with no await: shared with every
+        reader and never written. None before a first build."""
+        return None if self._kept is None else (self._kept, self.held())
+
     async def found(
         self, at: Mapping[str, Any] | None = None, wait: float | None = None, press: int = 0
     ) -> tuple[Any, bool]:

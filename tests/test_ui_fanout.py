@@ -36,11 +36,18 @@ class Client:
     async def __aexit__(self, *a: Any) -> bool:
         return False
 
-    async def subscribe(self, omit=None):
+    async def subscribe(self, omit=None, answered=None):
+        if answered:
+            answered()
         while (ev := await self.events.get()) is not None:
             if isinstance(ev, BaseException):
                 raise ev
             yield ev
+
+
+def events_of(ws: Sock) -> list[dict[str, Any]]:
+    """What a stream was sent but the groups, which a join marks (§4.5 *The Sessions page's own time*, TD-4743)."""
+    return [m for m in ws.sent if m.get("event") != "groups"]
 
 
 def hub() -> tuple[Fanout, asyncio.Queue, list[int], list[dict[str, Any]]]:
@@ -79,7 +86,7 @@ async def test_every_stream_gets_each_event_from_one_step_and_the_last_leave_sto
     await events.put({"event": "doing", "n": 1})
     assert await wait_for(lambda: all(ws.sent for _, ws, _ in pages), timeout=2.0, step=0.01)
     assert opened == [1] and stepped == [{"event": "doing", "n": 1}]
-    assert all(ws.sent == [{"event": "doing", "n": 1}] for _, ws, _ in pages)
+    assert all(events_of(ws) == [{"event": "doing", "n": 1}] for _, ws, _ in pages)
     run = f.run
     assert run in fan_mod._RUNS  # a live run is told when a reading moves
     for s, _, t in pages:
@@ -113,7 +120,7 @@ async def test_an_event_that_fails_to_draw_is_skipped_and_every_stream_goes_on()
     await events.put({"event": "session", "bad": True})
     await events.put({"event": "doing", "n": 2})
     assert await wait_for(lambda: all(ws.sent for _, ws, _ in pages), timeout=2.0, step=0.01)
-    assert all(ws.sent == [{"event": "doing", "n": 2}] for _, ws, _ in pages)
+    assert all(events_of(ws) == [{"event": "doing", "n": 2}] for _, ws, _ in pages)
     assert not any(t.done() for _, _, t in pages) and f.run is not None
     for s, _, t in pages:
         f.leave(s)

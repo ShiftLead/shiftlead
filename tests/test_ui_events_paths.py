@@ -57,7 +57,9 @@ def client(monkeypatch, tmp_path, pushed, *, wait=1.6, doing_log=None, more=None
                 return {"entries": []}
             return replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             for ev in pushed(g1, g2):
                 yield ev
                 await drawn(runs)

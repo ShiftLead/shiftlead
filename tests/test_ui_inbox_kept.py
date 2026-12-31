@@ -80,7 +80,9 @@ class Home:
             async def __aexit__(self, *a):
                 return False
 
-            async def subscribe(self, *a, **k):
+            async def subscribe(self, omit=None, answered=None):
+                if answered:
+                    answered()
                 while True:
                     await asyncio.sleep(3600)
                     yield {}

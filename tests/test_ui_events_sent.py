@@ -42,7 +42,9 @@ def app_parts(monkeypatch, replies: dict[str, Any], events: asyncio.Queue) -> li
                 return {"entries": []}
             return replies.get(method, {})
 
-        async def subscribe(self, omit: Any = None):
+        async def subscribe(self, omit: Any = None, answered: Any = None):
+            if answered:
+                answered()
             while True:
                 yield await events.get()
 

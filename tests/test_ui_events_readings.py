@@ -67,7 +67,9 @@ def stream(tmp_path, monkeypatch, *, answer: Callable[[str], object], change: Ca
                 return got
             return {"repos": {root: reading(root)}, "list": [g1, g2], "inbox": {"entries": []}}.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             yield {"event": "session", "session": {**g2, "tail": ["one"]}}
             # Changed before the first drawing, the first readings already hold the change and nothing is redrawn.
             assert await asyncio.to_thread(drawn.wait, WAIT), "the page never drew the first delta"

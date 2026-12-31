@@ -977,7 +977,9 @@ def team_groups(  # noqa: C901 — TD-3721
         if team != NO_TEAM and not repo_name:
             repo_name = str((team_repo(members, repos or {}) or {}).get("name") or "")
         summary = (
-            team_summary(team, members, repos, doing, waiting, needs=needs, fleet=views, repo=repo_name)
+            team_summary(
+                team, members, repos, doing, waiting, needs=needs, fleet=views, repo=repo_name, shown_only=not repo_page
+            )
             if team != NO_TEAM
             else None
         )

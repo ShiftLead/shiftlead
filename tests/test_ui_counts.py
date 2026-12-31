@@ -42,7 +42,9 @@ class Client:
     async def call(self, method: str, **kw: Any) -> Any:
         return [{"id": "w", "state": "idle"}] if method == "list" else {}
 
-    async def subscribe(self, omit=None):
+    async def subscribe(self, omit=None, answered=None):
+        if answered:
+            answered()
         while True:
             yield await self.events.get()
 

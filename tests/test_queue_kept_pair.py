@@ -60,7 +60,9 @@ class Home:
             async def __aexit__(self, *a):
                 return False
 
-            async def subscribe(self, omit=None):
+            async def subscribe(self, omit=None, answered=None):
+                if answered:
+                    answered()
                 await asyncio.Event().wait()  # no event is pushed: the test asks each build
                 yield {}
 
