@@ -2922,8 +2922,14 @@ class Readings:
 
         async def read() -> None:
             got: dict[str, Any] = {}
-            with contextlib.suppress(Exception):
+            try:
                 got = {str(t.get("team")): t for t in (await self.call("seats", window="day")).get("teams") or []}
+            except HTTPException as e:
+                if e.status_code == 503:  # down is no answer: a load asks it beside the reads that say so
+                    return
+                log.debug("the seats read was refused; the spend figures are left off", exc_info=True)
+            except Exception:  # noqa: BLE001 — an agent too old: the figures are left off, never the page
+                log.debug("the seats read failed; the spend figures are left off", exc_info=True)
             c.update(teams=got, at=time.monotonic())
 
         due = c["teams"] is None or time.monotonic() - c["at"] > SPEND_TTL
@@ -4043,6 +4049,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
             "inbox": h.person_waits(fresh=True, settle=settle),
             "identity": identity_info(),
             "defs": h.defs(),
+            "seats": h.team_spend(),  # reads the home only where the last reading is past its time
         }
         if getattr(request.state, "settings_due", False):
             asks["settings"] = h.read_settings()
@@ -4055,27 +4062,24 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         got = dict(zip(tasks, await asyncio.gather(*tasks.values(), return_exceptions=True), strict=True))
         return got, taken_repos, taken_doing
 
-    @app.get("/", response_class=HTMLResponse)
-    async def org(request: Request):  # noqa: C901 — TD-3732
-        # An unreachable agent still gets a page: the banner + Retry are the recovery path
-        # (design §4.5 unreachable hosts), never a bare 503.
-        repos_omit(REPOS_OMIT_PAGE)
-        got, taken_repos, taken_doing = await asked_together(request)
-        asked = got["inbox"]
-        waits, answer = ({}, asked) if isinstance(asked, BaseException) else asked
-        # `list`, `usage`, `host`, `inbox`: the first that failed decides, and those after it count as not asked
-        order = ("list", "usage", "host", "inbox")
+    DECIDING = ("list", "usage", "host", "inbox")  # the reads whose failure decides the page, in the order asked
+
+    def decided(request: Request, got: dict[str, Any], answer: Any) -> tuple[int, bool, bool]:
+        """Which failure decides a load of the Sessions page (§4.5 *The Sessions page's own time*): of `list`, `usage`,
+        `host` and `inbox` the first that failed, those after it counting as not asked. Answers its place in that order
+        (4: none failed), whether the host agent is down and whether the mail was refused as no mail; any other
+        refusal is raised. Keeps the refused mark the *asked you* lines read."""
         answers = {**got, "inbox": answer}
-        first = next((i for i, k in enumerate(order) if isinstance(answers[k], BaseException)), len(order))
+        first = next((i for i, k in enumerate(DECIDING) if isinstance(answers[k], BaseException)), len(DECIDING))
         agent_down = refused = False
-        if first < len(order):
-            failed = answers[order[first]]
+        if first < len(DECIDING):
+            failed = answers[DECIDING[first]]
             if isinstance(failed, HTTPException) and failed.status_code == 503:
                 agent_down = True
-            elif order[first] == "inbox" and isinstance(failed, HTTPException) and no_mail(request, got["host"]):
+            elif DECIDING[first] == "inbox" and isinstance(failed, HTTPException) and no_mail(request, got["host"]):
                 refused = True
             else:
-                if order[first] == "inbox":
+                if DECIDING[first] == "inbox":
                     h.note_refused(False)
                 raise failed
         for k in ("identity", "defs"):
@@ -4083,6 +4087,122 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 raise got[k]
         if not agent_down:
             h.note_refused(refused and bool(_who_ctx(request)["who_note"]))
+        return first, agent_down, refused
+
+    def readings_of(
+        got: dict[str, Any], taken_repos: dict[str, Any] | None, taken_doing: dict[str, Any] | None
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """The load's repo readings and Doing log, taken from the events run or asked: one asked that failed reads as
+        none, the facets' *no repo here* (TD-176). The repos are the load's one reading of them from here on."""
+        asked_repos = got["repos"] if taken_repos is None else taken_repos
+        asked_doing = got["doing"] if taken_doing is None else taken_doing
+        repos = {} if isinstance(asked_repos, BaseException) else asked_repos
+        doing = {} if isinstance(asked_doing, BaseException) else asked_doing
+        entryid.learn(repos)
+        if (memo := _REPOS_MEMO.get()) is not None:
+            memo.update(got=repos, at=time.monotonic())
+        return repos, doing
+
+    async def home_rows(
+        info: dict[str, Any] | None,
+        sessions: list[dict[str, Any]],
+        strip: dict[str, Any],
+        repos: dict[str, Any],
+        vs: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """The rows the home's own readings put in *Needs you*, for a load that makes its sections."""
+        got = info or {}
+        home = str(got.get("home") or hosts.home_name())
+        # §4.5a *Inbox row: promote* (TD-132 slice 3): the same rows the Inbox counts, from the
+        # `host` reading this page already took, so the top bar and the Inbox cannot disagree
+        rows = promote_rows(got.get("promotes"))
+        # …and the team start rows (§4.5a, §6 rule 8), from the same reading
+        rows += work_rows(
+            got.get("work") or {},
+            {r["name"]: r["wound_down"] for r in strip["teams"] if r.get("wound_down")},
+            records=sessions,
+        )
+        # …and a red PR of a repo no team services, and after the cut-over a fork's sync (§4.5a, TD-613, TD-2165)
+        rows += red_pr_rows(repos, sessions, cut_over=await asyncio.to_thread(teamstore.first_shape_off))
+        # …and a job or audit that stopped and waits on the person (§4.5a *Inbox row: a notice*, TD-3599)
+        rows += notice_rows(repos)
+        # …and a fork's PR ready to precheck, in any repo (§4.5a *Inbox row: fork's PR*, TD-1292)
+        rows += fork_pr_rows(repos, sessions, home)
+        # …and another login's PR not handed over, in any repo (§4.5a *Inbox row: another login's PR*, TD-3151)
+        rows += login_pr_rows(repos, sessions, home)
+        # …and an account whose CI never starts (§4.5a *Inbox row: CI not starting*, TD-687)
+        rows += ci_not_run_rows(got.get("ci_spells"))
+        # …and a host's temporary space low (§4.5a *Inbox row: temporary space low*, TD-2083)
+        rows += disk_low_rows(got.get("disk_low"))
+        # …and the director's proposal of the person's preferences (§4.5a *Inbox row: preferences proposed*, TD-663)
+        rows += prefs_rows(got.get("prefs"))
+        # …and a host's memory or swap low (§4.5a *Inbox row: memory low*, TD-2136)
+        rows += memory_low_rows(got.get("memory_low"))
+        # …and a host's processes left behind by finished sessions
+        # (§4.5a *Inbox row: processes left behind*, TD-2137)
+        rows += left_behind_rows(got.get("left_behind"))
+        # …and a host where the home's own starts have waited for room
+        # (§4.5a *Inbox row: waiting for room*, TD-2887)
+        rows += room_wait_rows(got.get("room_waits"))
+        # …and the sessions the machine ended, an incident a row (§4.5a *Inbox row: sessions killed*, TD-2820)
+        rows += killed_rows(got.get("killed"), vs)
+        # …and stuck work the person is asked to see (§4.5a *Queue card / Inbox: stuck row*, TD-1497)
+        rows += stuck_rows(got.get("stuck"), records=sessions)
+        return rows
+
+    async def sections_made(
+        *,
+        sessions: list[dict[str, Any]],
+        vs: list[dict[str, Any]],
+        info: dict[str, Any] | None,
+        strip: dict[str, Any],
+        repos: dict[str, Any],
+        entries: list[dict[str, Any]],
+        handed: Any,
+        id_info: dict[str, Any],
+        agent_down: bool,
+    ) -> dict[str, Any] | None:
+        """The Inbox's sections made from this load's `inbox`, where the kept rows are not read (§4.5 *The Sessions
+        page's own time*); None with nothing to make them from."""
+        boards = [] if agent_down else (await board_items())[0]
+        promos = [] if agent_down else await home_rows(info, sessions, strip, repos, vs)
+        h.needs_cache["rows"] = []  # the host agent down, or nothing waiting: no *asked you* line (TD-354)
+        if not (entries or handed or vs or boards or promos):
+            return None
+        # a recommendation drawn under a ledger row is no FYI of its own, as on the Inbox (TD-3622)
+        recommended: Collection[str] = ()
+        if any(e.get("shows") == "recommend" for e in entries):
+            recommended = (await h.ledger_view(sessions, entries, handed)).get("recommended") or ()
+        cards, roots = await h.queue_cards(), await h.repo_roots()
+        with timing.step("rows"):
+            secs = inbox_sections(
+                entries,
+                states=state_rows(
+                    vs,
+                    host_alarms=alarm_view(id_info.get("alarms")),
+                    host=str(id_info.get("host") or host_name()),
+                    identity_mode=str(id_info.get("mode") or ""),
+                )
+                + promos,
+                boards=boards,
+                fleet=sessions,
+                handed=handed_rows(handed, {s.get("id"): s for s in sessions}, datetime.now(UTC)),
+                cards=cards,
+                roots=roots,
+                recommended=recommended,
+            )
+        h.needs_cache["rows"] = secs["needs"]
+        return secs
+
+    @app.get("/", response_class=HTMLResponse)
+    async def org(request: Request):
+        # An unreachable agent still gets a page: the banner + Retry are the recovery path
+        # (design §4.5 unreachable hosts), never a bare 503.
+        repos_omit(REPOS_OMIT_PAGE)
+        got, taken_repos, taken_doing = await asked_together(request)
+        asked = got["inbox"]
+        waits, answer = ({}, asked) if isinstance(asked, BaseException) else asked
+        first, agent_down, refused = decided(request, got, answer)
         sessions: list[dict[str, Any]] = [] if agent_down else got["list"]
         usage: dict[str, Any] = got["usage"] if first > 1 else {}
         info: dict[str, Any] | None = got["host"] if first > 2 else None
@@ -4091,19 +4211,10 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 with contextlib.suppress(Exception):
                     usage = with_lines(usage, got["gate"])
             usage = usage_accounts(usage, got["list"])  # one chip per account (§4.5a, TD-122)
-        mail: dict[str, Any] = answer if first == len(order) else {}
+        mail: dict[str, Any] = answer if first == len(DECIDING) else {}
         entries: list[dict[str, Any]] = mail.get("entries") or []
         handed: Any = mail.get("handed") or ()
-        repos: dict[str, Any] = {}
-        doing: dict[str, Any] = {}
-        if not agent_down:  # a read of the two that failed reads as none, the facets' *no repo here* (TD-176)
-            asked_repos = got["repos"] if taken_repos is None else taken_repos
-            asked_doing = got["doing"] if taken_doing is None else taken_doing
-            repos = {} if isinstance(asked_repos, BaseException) else asked_repos
-            doing = {} if isinstance(asked_doing, BaseException) else asked_doing
-            entryid.learn(repos)
-            if (memo := _REPOS_MEMO.get()) is not None:  # the load's one reading of the repos, whoever reads next
-                memo.update(got=repos, at=time.monotonic())
+        repos, doing = ({}, {}) if agent_down else readings_of(got, taken_repos, taken_doing)
         id_info = {} if agent_down else got["identity"]
         icons = await role_icons(sessions)
         seats = await seats_of(sessions)
@@ -4139,67 +4250,17 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         secs = kept
         if kept is None:
             vs = await asyncio.to_thread(views_read)
-            boards = [] if agent_down else (await board_items())[0]
-            # §4.5a *Inbox row: promote* (TD-132 slice 3): the same rows the Inbox counts, from the
-            # `host` reading this page already took, so the top bar and the Inbox cannot disagree
-            promos = [] if agent_down else promote_rows((info or {}).get("promotes"))
-            # …and the team start rows (§4.5a, §6 rule 8), from the same reading
-            work = {} if agent_down else (info or {}).get("work") or {}
-            promos += work_rows(
-                work, {r["name"]: r["wound_down"] for r in strip["teams"] if r.get("wound_down")}, records=sessions
+            secs = await sections_made(
+                sessions=sessions,
+                vs=vs,
+                info=info,
+                strip=strip,
+                repos=repos,
+                entries=entries,
+                handed=handed,
+                id_info=id_info,
+                agent_down=agent_down,
             )
-            # …and a red PR of a repo no team services, and after the cut-over a fork's sync (§4.5a, TD-613, TD-2165)
-            cut_over = False if agent_down else await asyncio.to_thread(teamstore.first_shape_off)
-            promos += red_pr_rows(repos, sessions, cut_over=cut_over)
-            # …and a job or audit that stopped and waits on the person (§4.5a *Inbox row: a notice*, TD-3599)
-            promos += notice_rows(repos)
-            # …and a fork's PR ready to precheck, in any repo (§4.5a *Inbox row: fork's PR*, TD-1292)
-            promos += fork_pr_rows(repos, sessions, str((info or {}).get("home") or hosts.home_name()))
-            # …and another login's PR not handed over, in any repo (§4.5a *Inbox row: another login's PR*, TD-3151)
-            promos += login_pr_rows(repos, sessions, str((info or {}).get("home") or hosts.home_name()))
-            # …and an account whose CI never starts (§4.5a *Inbox row: CI not starting*, TD-687)
-            promos += ci_not_run_rows(None if agent_down else (info or {}).get("ci_spells"))
-            # …and a host's temporary space low (§4.5a *Inbox row: temporary space low*, TD-2083)
-            promos += disk_low_rows(None if agent_down else (info or {}).get("disk_low"))
-            # …and the director's proposal of the person's preferences (§4.5a *Inbox row: preferences proposed*, TD-663)
-            promos += prefs_rows(None if agent_down else (info or {}).get("prefs"))
-            # …and a host's memory or swap low (§4.5a *Inbox row: memory low*, TD-2136)
-            promos += memory_low_rows(None if agent_down else (info or {}).get("memory_low"))
-            # …and a host's processes left behind by finished sessions
-            # (§4.5a *Inbox row: processes left behind*, TD-2137)
-            promos += left_behind_rows(None if agent_down else (info or {}).get("left_behind"))
-            # …and a host where the home's own starts have waited for room
-            # (§4.5a *Inbox row: waiting for room*, TD-2887)
-            promos += room_wait_rows(None if agent_down else (info or {}).get("room_waits"))
-            # …and the sessions the machine ended, an incident a row (§4.5a *Inbox row: sessions killed*, TD-2820)
-            promos += killed_rows(None if agent_down else (info or {}).get("killed"), vs)
-            # …and stuck work the person is asked to see (§4.5a *Queue card / Inbox: stuck row*, TD-1497)
-            promos += stuck_rows(None if agent_down else (info or {}).get("stuck"), records=sessions)
-            h.needs_cache["rows"] = []  # the host agent down, or nothing waiting: no *asked you* line (TD-354)
-            if entries or handed or vs or boards or promos:
-                # a recommendation drawn under a ledger row is no FYI of its own, as on the Inbox (TD-3622)
-                recommended: Collection[str] = ()
-                if any(e.get("shows") == "recommend" for e in entries):
-                    recommended = (await h.ledger_view(sessions, entries, handed)).get("recommended") or ()
-                cards, roots = await h.queue_cards(), await h.repo_roots()
-                with timing.step("rows"):
-                    secs = inbox_sections(
-                        entries,
-                        states=state_rows(
-                            vs,
-                            host_alarms=alarm_view(id_info.get("alarms")),
-                            host=str(id_info.get("host") or host_name()),
-                            identity_mode=str(id_info.get("mode") or ""),
-                        )
-                        + promos,
-                        boards=boards,
-                        fleet=sessions,
-                        handed=handed_rows(handed, {s.get("id"): s for s in sessions}, datetime.now(UTC)),
-                        cards=cards,
-                        roots=roots,
-                        recommended=recommended,
-                    )
-                h.needs_cache["rows"] = secs["needs"]
         # the rollup's *in the Inbox* is the Inbox tab's number (TD-932); *m overdue* still counts both homes
         tabs = tab_counts(secs) if secs else {"person_needs": 0, "person_queue_n": 0, "person_fyi": 0}
         needs = secs["needs"] if secs else []

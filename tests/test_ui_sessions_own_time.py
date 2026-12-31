@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import copy
 import json
 import queue
+import re
 import threading
 import time
 from types import SimpleNamespace
@@ -22,6 +24,7 @@ from test_ui_waiting_wiring import NOW, member, reading
 from sessionorc.client import AgentError, AgentUnavailable
 from shiftlead import teamrun
 from shiftlead.ui import app as ui
+from shiftlead.ui import counts as counts_mod
 from shiftlead.ui import rows as rows_mod
 from shiftlead.ui import timing
 
@@ -55,6 +58,7 @@ class Home:
         self.subscribers: list[queue.SimpleQueue] = []
         self.order: list[str] = []
         self.on_call = None  # an awaitable hook, `(method) -> None`, run before each answer
+        self.first_records = False  # whether the run's subscription begins with every repo and record, as a home's does
 
     def request_reads(self) -> list[str]:
         return [m for m, request in self.asked if request]
@@ -111,6 +115,11 @@ class _Client:
                 self.home.order.append("the run's subscribe answered")
             if answered:
                 answered()
+            if run and self.home.first_records:
+                for root, r in self.home.repos.items():
+                    q.put({"event": "repos", "root": root, "repo": dict(r)})
+                for rec in self.home.fleet:
+                    q.put({"event": "session", "session": dict(rec)})
             while True:
                 try:
                     yield q.get_nowait()
@@ -191,15 +200,77 @@ class Page:
     def groups(self) -> list[dict]:
         return [e for e in self.got if "groups" in e]
 
+    def said(self) -> str:
+        """The newest groups sent, as text."""
+        got = self.groups()
+        return json.dumps(got[-1]) if got else ""
 
-def test_a_load_with_rows_kept_and_a_run_live_asks_no_queue_repos_or_doing_log(home, drawn):
+    def needs(self) -> int:
+        """The rollup row's *Needs you* in the newest groups sent."""
+        found = re.findall(r"Needs you · (\d+)</div>", self.said().replace("\\u00b7", "·"))
+        return sum(int(n) for n in found)
+
+    def card(self, sid: str) -> dict:
+        """The newest view this page was sent of one record, {} for none."""
+        got = [e["session"] for e in self.got if e.get("event") == "session" and e.get("id") == sid and "session" in e]
+        return got[-1] if got else {}
+
+
+def settle(page: Page, quiet: float = 2.0) -> None:
+    """Wait until the page has been sent no groups for `quiet` seconds, past the run's own flush."""
+    n, since = len(page.groups()), time.monotonic()
+    while time.monotonic() - since < quiet:
+        time.sleep(0.05)
+        if len(page.groups()) != n:
+            n, since = len(page.groups()), time.monotonic()
+
+
+@pytest.fixture
+def told(monkeypatch):
+    """The open asks as each telling of them left them, the newest last."""
+    got: list = []
+    real = ui.Readings.tell_asks
+
+    def tell(self) -> None:
+        real(self)
+        got.append(self.asks_taken)
+
+    monkeypatch.setattr(ui.Readings, "tell_asks", tell)
+    return got
+
+
+@pytest.fixture
+def kept_app(monkeypatch):
+    """The app, with its rows keeper and its events fan-out as made, to read what they hold."""
+    made: dict = {}
+
+    def keeping(name: str, real):
+        def make(*a, **k):
+            made[name] = real(*a, **k)
+            return made[name]
+
+        return make
+
+    monkeypatch.setattr(ui, "RowsKeeper", keeping("rows", ui.RowsKeeper))
+    monkeypatch.setattr(ui, "Fanout", keeping("fan", ui.Fanout))
+    return made
+
+
+def test_a_load_with_rows_kept_and_a_run_live_asks_no_queue_repos_or_doing_log(home, drawn, kept_app):
     with TestClient(app()) as c:
         built(c)
         with c.websocket_connect("/events") as ws:
             page = Page(ws)
             assert until(page.groups), "the join marks the groups"
+            rows, state = kept_app["rows"], kept_app["fan"].run.state
+
+            def held() -> tuple:
+                return rows.peek(), state.known, state.repos, state.doing
+
+            before = copy.deepcopy(held())
             home.asked.clear()
             assert c.get("/").status_code == 200
+            assert held() == before, "a load writes neither the kept reading nor the run's state"
     reads = home.request_reads()
     assert not {"queue", "repos", "doing_log"} & set(reads), reads
     assert reads.count("inbox") == 1
@@ -209,11 +280,12 @@ def test_a_load_with_rows_kept_and_a_run_live_asks_no_queue_repos_or_doing_log(h
     assert waiting(got) == {"g3"}
 
 
-def test_the_lanes_of_a_team_with_no_session_are_read_from_the_loads_repos(home, drawn, monkeypatch):
+def test_the_lanes_of_a_team_with_no_session_are_read_from_the_readings_held(home, drawn, monkeypatch):
     handed: list = []
 
     def lanes(call, org, name, host):
         handed.append(call("repos"))
+        return {"roles": {}, "ids": ["TD-1", "TD-2"], "line": "two entries"}
 
     monkeypatch.setattr(teamrun, "lanes", lanes)
     monkeypatch.setattr(ui, "DEFS_TTL", 0)  # the lanes' reading is always past its time
@@ -225,7 +297,14 @@ def test_the_lanes_of_a_team_with_no_session_are_read_from_the_loads_repos(home,
             home.asked.clear()
             assert c.get("/").status_code == 200
             assert "repos" not in home.request_reads()
-    assert handed and all(list(r) == [home.root] for r in handed)
+            assert "its lanes hold 2 entries" in c.get("/").text
+            # and a making of the run's groups
+            n, made = len(page.groups()), len(handed)
+            home.asked.clear()
+            home.push({"event": "doing", "team": "grind", "entry": {"id": "g2", "text": "next", "at": NOW}})
+            assert until(lambda: len(page.groups()) > n and len(handed) > made)
+            assert not [m for m, _ in home.asked if m == "repos"], home.asked
+    assert all(list(r) == [home.root] for r in handed)
 
 
 def test_a_count_past_the_runs_asks_the_repos(home, monkeypatch):
@@ -307,6 +386,16 @@ def test_the_banners_whoami_answered_last_counts_no_mail_on_the_page_or_the_next
     assert got["person_needs"] == 1 and not waiting(got) and not asked_of(got)
 
 
+def test_an_inbox_answered_under_the_banner_is_counted(home, drawn):
+    home.who = {**UNKNOWN, "mode": "observe"}
+    with TestClient(app()) as c:
+        built(c)
+        r = c.get("/")
+    assert r.status_code == 200 and "whonote" in r.text
+    got = drawn[-1]
+    assert got["person_needs"] == 2 and waiting(got) == {"g3"} and [a["n"] for a in asked_of(got)] == [1]
+
+
 def test_a_refused_list_answered_before_the_whoami_still_draws_the_banner(home):
     home.who, home.slow["whoami"], home.fail["list"] = UNKNOWN, 0.3, REFUSED
     with TestClient(app()) as c:
@@ -316,7 +405,8 @@ def test_a_refused_list_answered_before_the_whoami_still_draws_the_banner(home):
 
 def test_the_reads_are_asked_together_and_the_page_is_made_off_the_loop(home, monkeypatch):
     monkeypatch.setattr(rows_mod, "KEEP", False)
-    together = {"whoami", "list", "usage", "gate", "host", "inbox", "settings", "identity", "repos", "doing_log"}
+    together = {"whoami", "list", "usage", "gate", "host", "inbox", "settings", "identity", "seats"}
+    together |= {"repos", "doing_log"}
     out: set[str] = set()
     everyone = asyncio.Event
     state = SimpleNamespace(event=None)
@@ -351,14 +441,21 @@ def test_the_reads_are_asked_together_and_the_page_is_made_off_the_loop(home, mo
     }
 
 
-@pytest.mark.parametrize("failed", ["doing_log", "repos"])
-def test_a_reading_the_seed_could_not_have_is_asked_by_the_next_load(home, drawn, monkeypatch, failed):
+@pytest.mark.parametrize(
+    "failed, stepped",
+    [("doing_log", False), ("repos", False), ("repos", True)],
+    ids=["doing_log", "repos", "repos-after-a-push"],
+)
+def test_a_reading_the_seed_could_not_have_is_asked_by_the_next_load(home, drawn, monkeypatch, failed, stepped):
     monkeypatch.setattr(rows_mod, "KEEP", False)
     home.fail[failed] = REFUSED
     with TestClient(app()) as c, c.websocket_connect("/events") as ws:
         page = Page(ws)
         assert until(page.groups)
         del home.fail[failed]
+        if stepped:  # a pushed reading makes no failed read whole
+            home.push({"event": "repos", "root": home.root, "repo": dict(home.repos[home.root])})
+            assert until(lambda: any(e.get("event") == "repos" for e in page.got))
         home.asked.clear()
         assert c.get("/").status_code == 200
         reads = home.request_reads()
@@ -401,9 +498,29 @@ def test_what_moves_as_the_run_starts_is_held_once(home, drawn, monkeypatch, whe
     assert [d["text"] for d in grind["summary"]["doing"]].count("said meanwhile") == 1
 
 
-def test_an_ask_the_build_meets_late_reaches_the_page_with_no_other_event(home, drawn, monkeypatch):
+@pytest.mark.parametrize("held_by_another", [False, True], ids=["new-run", "run-another-page-holds"])
+def test_an_ask_the_build_meets_between_the_load_and_the_join_reaches_the_page(home, drawn, told, held_by_another):
+    home.entries = []
+    with TestClient(app()) as c, contextlib.ExitStack() as other:
+        built(c)
+        if held_by_another:
+            first = Page(other.enter_context(c.websocket_connect("/events")))
+            assert until(first.groups)
+        home.entries = [ask("g3")]
+        assert c.get("/").status_code == 200
+        assert not asked_of(drawn[-1])
+        home.push({"event": "queue"})  # the keeper's ask for a build
+        if not held_by_another:  # no run yet, so no subscription of its own: the keeper's alone hears the push
+            assert until(lambda: told and told[-1])
+        with c.websocket_connect("/events") as ws:
+            page = Page(ws)
+            assert until(lambda: "asked you" in page.said())
+
+
+def test_the_line_follows_the_kept_rows_on_an_open_page(home, drawn):
     """The load's `inbox` holds an ask the kept rows do not yet: once a build puts it there, the open page is sent the
-    groups with the asker's line and the rollup's *Needs you* one more."""
+    groups with the asker's line and the rollup row's *Needs you* one more. As the ask leaves the rows, so does the
+    line."""
     home.entries = []
     with TestClient(app()) as c:
         built(c)
@@ -413,22 +530,144 @@ def test_an_ask_the_build_meets_late_reaches_the_page_with_no_other_event(home, 
         with c.websocket_connect("/events") as ws:
             page = Page(ws)
             assert until(page.groups)
-            assert "asked you" not in json.dumps(page.groups()[-1])
-            home.push({"event": "queue"})  # the keeper's ask for a build; no record's delta and no `repos`
-            assert until(lambda: "asked you" in json.dumps(page.groups()[-1]))
+            assert "asked you" not in page.said()
+            before = page.needs()
+            home.push({"event": "queue"})  # no record's delta and no `repos`
+            assert until(lambda: "asked you" in page.said())
+            assert page.needs() == before + 1
+            home.entries = []  # answered elsewhere
+            home.push({"event": "queue"})
+            assert until(lambda: "asked you" not in page.said())
+            assert page.needs() == before
+
+
+def test_a_presss_hold_takes_the_line_off_an_open_page(home):
+    with TestClient(app()) as c:
+        built(c)
+        with c.websocket_connect("/events") as ws:
+            page = Page(ws)
+            assert until(lambda: "asked you" in page.said())
+            home.slow["queue"] = 30.0  # no build gets past the press, so the hold stands
+            assert c.post("/api/person/dismiss", json={"msg": "m-a"}).status_code == 200
+            assert until(lambda: "asked you" not in page.said())
+
+
+def test_the_first_build_of_all_marks_the_groups(home):
+    release = threading.Event()
+
+    async def hold(method: str) -> None:
+        if method == "queue":
+            while not release.is_set():
+                await asyncio.sleep(0.01)
+
+    home.on_call = hold
+    with TestClient(app()) as c, c.websocket_connect("/events") as ws:
+        page = Page(ws)
+        assert until(page.groups)
+        assert "asked you" not in page.said()
+        release.set()
+        assert until(lambda: "asked you" in page.said())
+
+
+def test_the_loads_waits_redraw_an_open_pages_card_and_a_later_build_does_not(home, drawn, told):
+    home.entries = []
+    with TestClient(app()) as c:
+        built(c)
+        with c.websocket_connect("/events") as ws:
+            page = Page(ws)
+            assert until(page.groups)
+            home.entries = [ask("g3")]
+            assert c.get("/").status_code == 200
+            assert waiting(drawn[-1]) == {"g3"}
+            assert until(lambda: page.card("g3").get("pill_word") == "waiting"), "redrawn with no delta of its record"
+            home.push({"event": "queue"})
+            assert until(lambda: told and told[-1])  # the ask is in the kept rows
+            home.entries = []  # answered: the kept rows still hold it
+            assert c.get("/").status_code == 200
+            assert not waiting(drawn[-1])
+            assert until(lambda: page.card("g3").get("pill_word") != "waiting")
+            sent = len([e for e in page.got if e.get("event") == "session"])
+            n = len(page.groups())
+            home.push({"event": "queue"})
+            assert until(lambda: len(page.groups()) > n), "the build took the ask out of the rows"
+            assert len([e for e in page.got if e.get("event") == "session"]) == sent, "and changed no card"
+
+
+def test_the_refused_mail_takes_the_waiting_mark_off_an_open_pages_card(home):
+    with TestClient(app()) as c:
+        built(c)
+        with c.websocket_connect("/events") as ws:
+            page = Page(ws)
+            assert until(page.groups)
+            assert c.get("/").status_code == 200
+            home.who, home.fail["inbox"] = UNKNOWN, REFUSED
+            assert c.get("/").status_code == 200
+            assert until(lambda: page.card("g3") and page.card("g3")["pill_word"] != "waiting")
+
+
+def test_the_refused_mark_alone_takes_the_line_off_an_open_page(home):
+    """The kept rows still hold an ask that no `inbox` answers any more, so no card waits on it and the refusal moves no
+    wait: the mark is all that says the line goes."""
+    with TestClient(app()) as c:
+        built(c)
+        with c.websocket_connect("/events") as ws:
+            page = Page(ws)
+            assert until(lambda: "asked you" in page.said())
+            home.entries = []
+            assert c.get("/").status_code == 200
+            assert until(lambda: page.card("g3") and page.card("g3")["pill_word"] != "waiting")
+            settle(page)  # the redraw's own making of the groups is over, so none is owed when the mark is set
+            assert "asked you" in page.said()
+            home.who, home.fail["inbox"] = UNKNOWN, REFUSED
+            assert c.get("/").status_code == 200
+            assert until(lambda: "asked you" not in page.said())
+
+
+def test_the_counts_a_join_is_sent_are_put_right_by_the_next_recount(home, drawn, told, monkeypatch):
+    monkeypatch.setattr(counts_mod, "COUNTS_EVERY", 3.0)
+
+    def counted(page: Page) -> list[int]:
+        return [e["needs"] for e in page.got if e.get("event") == "counts"]
+
+    home.entries = []
+    with TestClient(app()) as c:
+        built(c)
+        with c.websocket_connect("/events") as ws:
+            first = Page(ws)
+            assert until(lambda: counted(first))
+            old = counted(first)[-1]
+            home.entries = [ask("g3")]
+            home.push({"event": "queue"})
+            assert until(lambda: told and told[-1])  # in the rows, and the recount still held back
+            assert c.get("/").status_code == 200
+            load = drawn[-1]["person_needs"]
+            assert load == old + 1
+            with c.websocket_connect("/events") as ws2:
+                page = Page(ws2)
+                assert until(lambda: counted(page))
+                assert counted(page)[0] == old
+                assert until(lambda: counted(page)[-1] == load)
 
 
 def test_with_no_other_page_open_a_join_is_sent_what_moved_while_the_page_loaded(home):
     """This build does not keep the run past its last stream: the new page's stream starts a run, and the home's
-    subscription begins with every record as it now stands."""
+    subscription begins with every repo's reading and every record as they now stand."""
+    home.first_records = True
+    home.fleet[0] = {**home.fleet[0], "state": "working"}
     with TestClient(app()) as c:
         with c.websocket_connect("/events") as ws:
             assert until(Page(ws).groups)
-        assert until(lambda: c.app is not None)
-        home.fleet[0] = {**home.fleet[0], "state": "needs-you", "pending": {"kind": "question", "text": "which?"}}
+            assert c.get("/").status_code == 200  # the load reads `list` and takes the run's repos
+            home.fleet[0] = {**home.fleet[0], "state": "idle"}
+            home.fleet[1] = {**home.fleet[1], "state": "needs-you", "pending": {"kind": "question", "text": "which?"}}
+            prs = [{"number": 812, "title": "TD-302", "branch": "td302", "created": NOW, "author": "eye"}]
+            home.repos[home.root] = {**home.repos[home.root], "n": 2, "prs": {"open": prs}}
         with c.websocket_connect("/events") as ws:
             page = Page(ws)
-            assert until(lambda: page.groups() and "which?" in json.dumps(page.groups()[-1]))
+            assert until(lambda: page.card("g2").get("state") == "idle")
+            assert until(lambda: page.card("g3").get("state") == "needs-you")
+            assert until(lambda: any(e.get("event") == "repos" and "812" in json.dumps(e) for e in page.got))
+            assert until(lambda: "which?" in page.said())
 
 
 def keeper(needs: list[dict]):
