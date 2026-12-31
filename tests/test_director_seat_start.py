@@ -19,6 +19,9 @@ from shiftlead import teamrun, teams
 HOST = "kmaster"
 
 
+ON_LOGIN = {"model": "opus", "logins": ["claude-code:test"]}  # what a director's launch picks from (§4.9e)
+
+
 def _org(tmp_path: Path, monkeypatch, director=None, *, title="Shift") -> orgmod.Org:
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
@@ -89,10 +92,11 @@ def test_no_director_defined_writes_none(tmp_path, monkeypatch):
 
 @pytest.mark.unit
 def test_the_director_is_a_held_seat_of_no_team_holding_permit(tmp_path, monkeypatch):
-    org = _org(tmp_path, monkeypatch, {"profile": "grind"})
+    org = _org(tmp_path, monkeypatch, dict(ON_LOGIN))
     p = teams.director_create(org)
     assert p is not None
-    assert (p["name"], p["role"], p["profile"], p["adapter"]) == ("director", "director", "grind", "claude-code")
+    assert (p["name"], p["role"], p["adapter"]) == ("director", "director", "claude-code")
+    assert (p["seat_model"], p["login_list"]) == ("opus", ["claude-code:test"]) and not p.get("profile")
     assert p["seat"] == {"trigger": "prompt", "prefs": {"own": None}}  # no layer set on the tests' machine
     assert p["capabilities"] == ["permit"] and p["controllers"] == []
     assert p["held"] and p["unattended"] and p["supervised"] and p["lane"] == []
@@ -110,13 +114,14 @@ def test_the_director_is_a_held_seat_of_no_team_holding_permit(tmp_path, monkeyp
 
 @pytest.mark.unit
 def test_a_brief_the_org_names_is_read_beside_the_org_file(tmp_path, monkeypatch):
-    org = _org(tmp_path, monkeypatch, {"brief": "mine.md"})
+    org = _org(tmp_path, monkeypatch, {"brief": "mine.md", **ON_LOGIN})
     (tmp_path / "home" / "mine.md").write_text("my director\n{org}\n")
     p = teams.director_create(org)
     assert p is not None and p["prompt"].startswith("my director\n" + brief.ORG_HEAD)
     assert p["prompt_from"]["base"] == str(tmp_path / "home" / "mine.md")
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 @pytest.mark.parametrize("profile", ["asks", "close"])
 def test_a_director_on_a_profile_that_asks_is_refused_and_said(tmp_path, monkeypatch, profile):
@@ -130,6 +135,7 @@ def test_a_director_on_a_profile_that_asks_is_refused_and_said(tmp_path, monkeyp
     assert not any(m == "create" for m, _ in calls)
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_start_writes_the_director_once_and_says_so(tmp_path, monkeypatch):
     org = _org(tmp_path, monkeypatch, {})
@@ -150,6 +156,7 @@ def test_a_start_writes_the_director_once_and_says_so(tmp_path, monkeypatch):
     assert teamrun.write_director(call, org) == [f"director: {teamrun.DIRECTOR_LINE}"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_an_apply_writes_the_director_on_a_stopped_team(tmp_path, monkeypatch):
     org = _org(tmp_path, monkeypatch, {})
@@ -159,6 +166,7 @@ def test_an_apply_writes_the_director_on_a_stopped_team(tmp_path, monkeypatch):
     assert [p["name"] for m, p in calls if m == "create"] == ["director"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_refused_create_is_said_and_the_start_stands(tmp_path, monkeypatch):
     org = _org(tmp_path, monkeypatch, {})
@@ -178,7 +186,7 @@ async def test_the_home_writes_the_director_held(agent, tmp_path, monkeypatch):
     """The create a Start hands is one the home takes from the person: a held seat with `permit`, in a
     directory of no repo, closed with no pane until rule 3 fills it."""
     await park_ticks(agent)
-    org = _org(tmp_path, monkeypatch, {})
+    org = _org(tmp_path, monkeypatch, dict(ON_LOGIN))
     p = teams.director_create(org)
     assert p is not None
     Path(p["dir"]).mkdir(parents=True)
@@ -193,12 +201,13 @@ async def test_the_home_writes_the_director_held(agent, tmp_path, monkeypatch):
 @pytest.mark.unit
 def test_a_sessions_start_writes_no_director_and_says_so(tmp_path, monkeypatch):
     """§4.8: the seat holds `permit`, which no session grants, so a session's own Start or Apply writes none."""
-    org = _org(tmp_path, monkeypatch, {})
+    org = _org(tmp_path, monkeypatch, dict(ON_LOGIN))
     call, calls = _fake()
     assert teamrun.write_director(call, org, "ao-alpha-lead") == [f"director: {teamrun.DIRECTOR_BY_PERSON}"]
     assert not any(m == "create" for m, _ in calls)
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_default_profile_that_asks_is_refused_too(tmp_path, monkeypatch):
     org = _org(tmp_path, monkeypatch, {})

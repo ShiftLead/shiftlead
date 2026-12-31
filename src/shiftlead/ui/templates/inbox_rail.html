@@ -6,8 +6,9 @@
 
    The counts are `rail_counts`' — rows on the page now — and read *n of all* while anything is
    picked or typed, a plain number otherwise; a line at 0 stays, dimmed, so a pick can be undone.
-   The page's script recounts on every press and every poll (`AO.railCounts`, the same rule); what
-   is drawn here is the first paint, from the picks in the URL. A team's name is the envelope's,
+   The page's script recounts on every press and every poll (`AO.railCounts`, the same rule), but
+   while a long list is cut, when the server's numbers stand (`data-rail`, TD-4769); what is drawn here is the first
+   paint, from the picks in the URL. A team's name is the envelope's,
    drawn as text. *Repos* (TD-722, built by TD-741) is each repo a board row on the page carries, in
    its row's words (*ContractMatch · samscrape* where its project has several repos): the board is
    the repo's, so its rows carry no team, and a team pick takes in the rows of the team's repo. The
@@ -38,7 +39,7 @@
 {%- endfor %}
 {%- endmacro %}
 
-{% macro rail_html(rail, picks, needs_title) -%}
+{% macro rail_html(rail, picks, needs_title, have=none) -%}
 <aside class="rail" id="rail" aria-label="Filters">
   <button type="button" class="btn sm railclear" id="railclear"{% if not rail.filtered %} disabled{% endif %} title="clear every pick and the find">Clear filters</button>
   <div class="railfind">
@@ -53,11 +54,11 @@
   </div>
   <div class="railgroup" role="group" aria-labelledby="railh-team">
     <div class="railh" id="railh-team">Teams</div>
-    <div id="railteams">{{ teams_group(rail, picks) }}</div>
+    <div id="railteams"{% if have %} data-have="{{ have.rail_teams }}"{% endif %}>{{ teams_group(rail, picks) }}</div>
   </div>
   <div class="railgroup" role="group" aria-labelledby="railh-repo">
     <div class="railh" id="railh-repo">Repos</div>
-    <div id="railrepos">{{ repos_group(rail, picks) }}</div>
+    <div id="railrepos"{% if have %} data-have="{{ have.rail_repos }}"{% endif %}>{{ repos_group(rail, picks) }}</div>
   </div>
   <div class="railgroup" role="group" aria-labelledby="railh-kind">
     <div class="railh" id="railh-kind">Kinds</div>

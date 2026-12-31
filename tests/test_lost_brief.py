@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import switched_seats
 
 from sessionorc import agent_common, paths
 from sessionorc.agent import RESTART_SETTLE
@@ -26,8 +27,18 @@ def _iso(t: datetime) -> str:
     return t.isoformat().replace("+00:00", "Z")
 
 
+@pytest.fixture(autouse=True)
+def _seats_world(request, monkeypatch):
+    """On a switched home the rule reaches a built-in seat and the director alone (§4.9e): team `t` is started."""
+    if "agent" in request.fixturenames:
+        switched_seats(request.getfixturevalue("agent"), monkeypatch, request.getfixturevalue("tmp_path"))
+
+
 async def _create(person, tmp_path, name: str, **kw) -> str:
+    """A record; a supervised one is a built-in tech lead's seat of team `t`."""
     (tmp_path / name).mkdir()
+    if kw.get("supervised"):
+        kw = {"seat": {"trigger": "asks"}, "builtin": "techlead", "team": "t", **kw}
     return (
         await person.call(
             "create", name=name, dir=str(tmp_path / name), adapter="shell", argv=["bash", "--norc", "--noprofile"],
@@ -47,7 +58,7 @@ def _system(agent, sid: str) -> list[str]:
     return [e.text for e in agent.sessions[sid].inbox if e.from_ == SYSTEM]
 
 
-async def test_a_marked_member_is_replayed_once_its_ask_moved_and_its_sender_told(agent, tmp_path):
+async def test_a_marked_seat_is_replayed_once_its_ask_moved_and_its_sender_told(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
         asker = await _create(person, tmp_path, "asker")
@@ -112,9 +123,7 @@ async def test_a_seats_replay_repeats_its_fills_context(agent, tmp_path):
     line = f"{FILLED_FOR}asks — m-q1"
     async with LocalClient() as person:
         asker = await _create(person, tmp_path, "asker")
-        sid = await _create(
-            person, tmp_path, "mgr", supervised=True, prompt=f"the seat's brief\n\n{line}", seat={"trigger": "team"}
-        )
+        sid = await _create(person, tmp_path, "mgr", supervised=True, prompt=f"the seat's brief\n\n{line}")
         old = agent.sessions[sid]
         filled = [{"by": "asks", "ask": "m-q1", "at": _iso(datetime.now(UTC))}]
         old.seat_filled = list(filled)

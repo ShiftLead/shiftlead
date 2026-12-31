@@ -62,6 +62,7 @@ def test_a_seat_reads_its_repos_set_and_the_first_usable_login_with_no_team_rese
     assert got["set"] == "default" and got["model"] == "haiku" and got["now"]["login"] == "c:two"
 
 
+@pytest.mark.first_shape
 def test_every_write_is_refused_before_the_marker():
     doc = {"builtins": {"x": {}}}
     v = bs.version(doc)

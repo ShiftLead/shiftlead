@@ -155,6 +155,7 @@ async def test_a_record_with_unread_mail_from_the_person_keeps_a_day(home) -> No
     assert home._forget_seen[s.id]["forget_at"] == iso(NOW - timedelta(hours=2) + CLOSED_KEEP)
 
 
+@pytest.mark.first_shape
 async def test_a_home_not_cut_over_forgets_nothing_new(home) -> None:
     s = record(home, "a", at=NOW - timedelta(hours=2), ended={"how": "gone"})
     await forget(home)

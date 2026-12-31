@@ -11,10 +11,19 @@ from datetime import UTC, datetime
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import seats_run
 
 from sessionorc import mail
 from sessionorc.client import LocalClient
 from sessionorc.models import PERSON, SYSTEM, MailEntry, Session, wake_digest
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
+
 
 NOW = datetime(2026, 10, 26, 12, 0, tzinfo=UTC)
 
@@ -22,7 +31,7 @@ NOW = datetime(2026, 10, 26, 12, 0, tzinfo=UTC)
 def _seat(state: str = "closed") -> Session:
     return Session(
         id="ao-tl", name="tl", kind="interactive", adapter="claude-code", dir="/r", state=state,
-        unattended=True, seat={"trigger": "asks"},
+        unattended=True, builtin="techlead", seat={"trigger": "asks"},
     )  # fmt: skip
 
 
@@ -162,6 +171,7 @@ async def _make_seat(person, tmp_path) -> str:
             unattended=True,
             supervised=True,
             prompt="the seat's brief",
+            builtin="techlead",
             seat={"trigger": "asks"},
         )  # fmt: skip
     )["id"]

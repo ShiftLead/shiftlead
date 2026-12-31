@@ -10,10 +10,18 @@ from pathlib import Path
 import pytest
 from conftest import park_ticks
 from test_intake import _asks, _draft, _notes, _registry, _techlead
+from test_seat_policy import seats_run
 
 from sessionorc import intake, ledger, paths, sorting
 from sessionorc.client import AgentError, LocalClient
 from shiftlead.ui import entries_review
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
 
 
 async def _handed(c, agent, seat: str, words: str, place: str = "catalog", **more) -> object:

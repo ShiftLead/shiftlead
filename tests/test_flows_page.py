@@ -240,10 +240,15 @@ setTimeout(() => console.log((el("flmain").innerHTML.match(/class="fltag">([^<]*
 """  # noqa: E501
 
 
-def test_the_pages_read_says_whether_the_format3_flows_are_in_use(home, tmp_path):
+@pytest.mark.first_shape
+def test_before_the_cut_over_the_pages_read_says_the_format3_flows_are_not_in_use(home):
     """TD-2467: the Flows page tags a built-in and the person's own *not yet in use* only before the cut-over (§4.9c
-    *The Flows page*): its read carries the marker's reading, and the head's tag follows it."""
+    *The Flows page*)."""
     assert flow_save.listing([])["in_use"] is False
+
+
+def test_the_pages_read_says_whether_the_format3_flows_are_in_use(home, tmp_path):
+    """TD-2467: the read carries the marker's reading, and the head's tag follows it (§4.9c *The Flows page*)."""
     (home / "settings.yml").write_text("cut_over: '2026-11-29'\n")
     assert flow_save.listing([])["in_use"] is True
     node = shutil.which("node")

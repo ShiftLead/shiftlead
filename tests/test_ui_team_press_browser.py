@@ -205,6 +205,7 @@ print(json.dumps(out))
 """
 
 
+@pytest.mark.first_shape
 def test_add_entrys_start_keeps_its_word_and_stays_after_a_failure(world, monkeypatch, browser_python):  # noqa: F811
     tmp_path, fleet = world
     plain = fleet.handle

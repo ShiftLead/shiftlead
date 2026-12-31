@@ -119,6 +119,13 @@ def _crash(agent, sid: str) -> None:
     agent.store.save(rec)
 
 
+async def _replayed(agent, sid: str) -> None:
+    """The home's replay of an ended run from its launch record, as rule 3's fill and a lost brief make it: no
+    rule's own test of whom it acts on stands between."""
+    _crash(agent, sid)
+    await agent._replay(agent.sessions[sid], "lost-brief", keep_mail=True)
+
+
 def _launched(sid: str) -> str:
     return json.loads((paths.launch_dir() / f"{sid}.json").read_text())["prompt"]
 
@@ -150,21 +157,20 @@ async def test_a_replay_hands_the_merged_brief_and_the_record_names_what_it_read
 
         _merge(repo, "second {lane}\n")  # a merged change to the supplement
         (repo / "docs" / "b.md").write_text("a branch's edit\n")  # and an unmerged one on top
-        _crash(agent, sid)
-        now = datetime.now(UTC)
-        await agent._keep_running(now)
+        await _replayed(agent, sid)
         new = agent.sessions[sid]
-        assert [r["why"] for r in new.restarts] == ["crash"] and "prompt" not in new.restarts[0]
+        assert [r["why"] for r in new.restarts] == ["lost-brief"] and "prompt" not in new.restarts[0]
         assert _launched(sid) == "P\nbase: second TD-1 / lane TD-1\n"  # what `create` was handed
         assert new.brief["sources"][1]["sha"] == _git(repo, "rev-parse", "origin/main:docs/b.md")
         assert new.brief["sources"][1]["sha"] != first["sources"][1]["sha"]
 
         # a file that cannot be read now: the stored prompt, and the entry says so
         Path(made["base"]).unlink()
-        _crash(agent, sid)
-        await agent._keep_running(now + RESTART_SETTLE + timedelta(seconds=1))
+        await _replayed(agent, sid)
         again = agent.sessions[sid]
-        assert [r["why"] for r in again.restarts] == ["crash", "crash"] and again.restarts[1]["prompt"] == "stored"
+        assert [r["why"] for r in again.restarts] == ["lost-brief", "lost-brief"] and again.restarts[1][
+            "prompt"
+        ] == "stored"
         assert again.brief is None  # what the create would record is not what the prompt was made from
         assert _launched(sid) == "P\nbase: second TD-1 / lane TD-1\n"
         await person.call("kill", id=sid)
@@ -275,8 +281,7 @@ async def test_a_prompt_typed_whole_replays_as_stored(agent, tmp_path):
             )
         )["id"]
         assert agent.sessions[sid].brief is None
-        _crash(agent, sid)
-        await agent._keep_running(datetime.now(UTC))
+        await _replayed(agent, sid)
         new = agent.sessions[sid]
         assert new.restarts[0]["prompt"] == "stored" and _launched(sid) == "just this"
         await person.call("kill", id=sid)
@@ -352,6 +357,7 @@ def _mark(rec) -> None:
     rec.git = {"dirty": 0, "unpushed": 0}
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_idle_member_whose_brief_changed_is_restarted_once_on_the_new_brief(agent, tmp_path):
     """Rule 7's second telling (TD-217 slice 4): an idle member, holding nothing, declared nothing,
@@ -391,6 +397,7 @@ async def test_an_idle_member_whose_brief_changed_is_restarted_once_on_the_new_b
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_what_the_brief_restart_leaves_alone(agent, tmp_path):
     """Never a working member, one holding a claim, one with work left or unknown, a declared one, a
@@ -435,6 +442,7 @@ async def test_what_the_brief_restart_leaves_alone(agent, tmp_path):
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_brief_restart_takes_a_member_holding_only_waiting_claims_and_carries_them(agent, tmp_path):
     """§6 rule 7 *A changed brief applies at the next entry boundary* (TD-1485, built by TD-1517): a waiting

@@ -36,18 +36,25 @@ def test_servicing_reads_only_a_current_built_in_tech_lead_in_the_declared_order
     assert [t["team"] for t in teams.builtin_servicing(records, root, ["b"])] == ["b", "a"]
 
 
-def test_a_doer_resolves_to_a_built_in_seat_after_the_marker_and_a_definition_before(roots, tmp_path):  # noqa: F811
+def test_a_doer_resolves_to_a_built_in_seat_after_the_marker(roots, tmp_path):  # noqa: F811
     org, _ = ui.org_here()
     board, other = str(roots["samscrape"].resolve()), roots["other"].resolve()
     records = [_seat(other, "web")]
-    assert ui.doer_target(org, board, "team oth", "kmaster", None, records)["team"] == "oth"
-    assert ui.doer_target(org, board, "team web", "kmaster", None, records) is None
     _mark(tmp_path)
     assert ui.doer_target(org, board, "team oth", "kmaster", None, records) is None  # the first shape's is not read
     got = ui.doer_target(org, board, "team web", "kmaster", None, records)
     assert got["team"] == "web" and got["root"] == str(other) and got["teams"][0]["seat"] == "ao-web-techlead"
     assert ui.doer_target(org, board, "other", "kmaster", None, records)["teams"][0]["team"] == "web"
     assert ui.doer_target(org, board, "other", "kmaster", None, []) is None
+
+
+@pytest.mark.first_shape
+def test_a_doer_resolves_to_a_definition_before_the_marker(roots, tmp_path):  # noqa: F811
+    org, _ = ui.org_here()
+    board, other = str(roots["samscrape"].resolve()), roots["other"].resolve()
+    records = [_seat(other, "web")]
+    assert ui.doer_target(org, board, "team oth", "kmaster", None, records)["team"] == "oth"
+    assert ui.doer_target(org, board, "team web", "kmaster", None, records) is None
 
 
 def test_td_add_sends_no_first_shape_teams_after_the_marker(cli_world, capsys, monkeypatch):  # noqa: F811
@@ -70,10 +77,16 @@ def test_td_add_sends_no_first_shape_teams_after_the_marker(cli_world, capsys, m
 def test_no_road_is_refused_for_want_of_a_team_after_the_marker(roots, tmp_path):  # noqa: F811
     org, _ = ui.org_here()
     nobody = str((tmp_path / "unserved").resolve())
-    assert "no team services" in ui.road_refusal(org, nobody, "session", "kmaster")
     _mark(tmp_path)
     for road in ("done", "design", "session"):
         assert ui.road_refusal(org, nobody, road, "kmaster") == ""
+
+
+@pytest.mark.first_shape
+def test_a_road_is_refused_for_want_of_a_team_before_the_marker(roots, tmp_path):  # noqa: F811
+    org, _ = ui.org_here()
+    nobody = str((tmp_path / "unserved").resolve())
+    assert "no team services" in ui.road_refusal(org, nobody, "session", "kmaster")
 
 
 def test_an_unreadable_settings_file_keeps_the_road_open_on_the_last_reading(roots, tmp_path, monkeypatch):  # noqa: F811

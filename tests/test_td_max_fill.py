@@ -62,6 +62,7 @@ async def _pass(agent, at: datetime | None = None) -> None:
     await agent._scale_pass(at or datetime.now(UTC))
 
 
+@pytest.mark.first_shape
 async def test_an_entry_becoming_pickable_with_every_member_leased_fills_exactly_one_extra(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -94,6 +95,7 @@ async def test_no_event_no_fill_and_a_free_member_means_no_fill(agent, tmp_path)
         assert not _live(agent, "grind-3")
 
 
+@pytest.mark.first_shape
 async def test_a_members_claim_with_pickable_work_left_fills(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -106,6 +108,7 @@ async def test_a_members_claim_with_pickable_work_left_fills(agent, tmp_path):
         assert _live(agent, "grind-3") and not _live(agent, "grind-4")
 
 
+@pytest.mark.first_shape
 async def test_a_line_whose_free_members_are_limited_or_gated_is_short(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -130,6 +133,7 @@ async def test_a_member_awaiting_rule_1s_restart_means_no_fill(agent, tmp_path):
         assert not _live(agent, "grind-3"), "it picks on its return"
 
 
+@pytest.mark.first_shape
 async def test_no_second_fill_until_the_first_claims(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -148,6 +152,7 @@ async def test_no_second_fill_until_the_first_claims(agent, tmp_path):
         assert _live(agent, "grind-4")
 
 
+@pytest.mark.first_shape
 async def test_ten_minutes_with_no_claim_lifts_the_guard_as_unstuck(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -167,6 +172,7 @@ async def test_ten_minutes_with_no_claim_lifts_the_guard_as_unstuck(agent, tmp_p
         assert _live(agent, "grind-4"), "a start that stuck is no reason to wait"
 
 
+@pytest.mark.first_shape
 async def test_a_closed_extra_holds_no_guard(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -187,6 +193,7 @@ async def test_a_closed_extra_holds_no_guard(agent, tmp_path):
         assert _live(agent, "grind-3"), "held again, it is the lowest-placed and fills"
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("guard", ["balance", "gated", "unstaffed", "wind-down", "finished", "ceiling"])
 async def test_each_guard_holds_a_fill_back(agent, tmp_path, monkeypatch, guard):
     await park_ticks(agent)
@@ -218,6 +225,7 @@ async def test_each_guard_holds_a_fill_back(agent, tmp_path, monkeypatch, guard)
             assert _live(agent, "grind-3")
 
 
+@pytest.mark.first_shape
 async def test_the_host_cap_writes_stopped_and_fills_the_tick_after_a_session_closes(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -240,6 +248,7 @@ async def test_the_host_cap_writes_stopped_and_fills_the_tick_after_a_session_cl
         assert _rec(agent, "grind-3").scale["last"]["did"] == "fill"
 
 
+@pytest.mark.first_shape
 async def test_the_host_cap_with_an_idle_extra_seat_to_close_fills(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -298,6 +307,7 @@ async def test_a_design_or_live_check_in_the_lane_is_no_pickable_entry(agent, tm
         assert not _live(agent, "grind-3")
 
 
+@pytest.mark.first_shape
 async def test_a_failed_fill_is_read_again_next_tick(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -317,6 +327,7 @@ async def test_a_failed_fill_is_read_again_next_tick(agent, tmp_path, monkeypatc
         assert _live(agent, "grind-3")
 
 
+@pytest.mark.first_shape
 async def test_a_claim_while_the_ledger_cannot_be_read_waits_for_the_reading(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -333,6 +344,7 @@ async def test_a_claim_while_the_ledger_cannot_be_read_waits_for_the_reading(age
         assert _live(agent, "grind-3")
 
 
+@pytest.mark.first_shape
 async def test_a_standing_guard_survives_a_homes_restart(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -350,6 +362,7 @@ async def test_a_standing_guard_survives_a_homes_restart(agent, tmp_path):
         assert _live(agent, "grind-4")
 
 
+@pytest.mark.first_shape
 async def test_a_held_extra_a_lowered_max_is_dropping_is_passed_over_for_the_next(agent, tmp_path):
     """The fill's pick (#3383, TD-1639): a held extra marked `scale.drop` is never refilled; the next one fills."""
     await park_ticks(agent)
@@ -362,6 +375,7 @@ async def test_a_held_extra_a_lowered_max_is_dropping_is_passed_over_for_the_nex
         assert not _live(agent, "grind-3") and _live(agent, "grind-4")
 
 
+@pytest.mark.first_shape
 async def test_a_crashed_extra_rule_1_restarts_is_not_filled(agent, tmp_path):
     """The fill's pick (#3383, TD-1639): an extra exited with a crash rule 1 restarts is no held extra to fill, so
     filling it would start it twice; the next one fills."""
@@ -377,6 +391,7 @@ async def test_a_crashed_extra_rule_1_restarts_is_not_filled(agent, tmp_path):
         assert _live(agent, "grind-4")
 
 
+@pytest.mark.first_shape
 async def test_a_node_runs_no_pass_and_records_no_claim(agent, tmp_path):
     """The home alone fills (#3383, TD-1641): a node's host agent reads no line and keeps no claim event, so an
     extra the home owns is never filled from a node."""
@@ -399,6 +414,7 @@ async def test_a_node_runs_no_pass_and_records_no_claim(agent, tmp_path):
         assert _live(agent, "grind-3"), "the event the node passed over is the home's to read"
 
 
+@pytest.mark.first_shape
 async def test_a_line_on_a_remote_host_is_read_and_its_held_extra_filled(agent, tmp_path, monkeypatch):
     """The pass reads `agent.remote` beside its own records (#3383, TD-1641): a line whose members and extras run
     on a node is read at the home, and its held extra there filled."""
@@ -425,6 +441,7 @@ async def test_a_line_on_a_remote_host_is_read_and_its_held_extra_filled(agent, 
         assert node[made[2].id].scale["last"]["did"] == "fill"
 
 
+@pytest.mark.first_shape
 async def test_a_fill_keeps_the_held_extras_mail(agent, tmp_path):
     """The fill creates the held extra with `keep_mail` (§6 rule 14 *Fill*, TD-1642): the record it replaces is
     superseded with its mail carried (`supersedes[].mail`), so what was sent to the held seat waits for the new run."""
@@ -440,6 +457,7 @@ async def test_a_fill_keeps_the_held_extras_mail(agent, tmp_path):
         assert got.supersedes[-1] == {**got.supersedes[-1], "id": held.id, "mail": True}, "the held record's mail kept"
 
 
+@pytest.mark.first_shape
 async def test_the_fill_ceiling_counts_only_fills_inside_the_window(agent, tmp_path):
     """The ceiling counts the line's extras' `fill` restarts inside `FILL_WINDOW` (§6 rule 14, TD-1642): six fills
     older than the window and six restarts for another reason hold nothing back."""
@@ -472,6 +490,7 @@ async def test_an_unserved_repos_pickable_entries_fill_nothing(agent, tmp_path):
         assert not _live(agent, "grind-3")
 
 
+@pytest.mark.first_shape
 async def test_a_work_order_in_the_lane_makes_the_line_short(agent, tmp_path):
     """The lane's pickable entries include its repo's work orders (§6 rule 14, `_orders`; TD-1643): a decided board
     line becoming an order, every member leased, fills an extra."""
@@ -488,6 +507,7 @@ async def test_a_work_order_in_the_lane_makes_the_line_short(agent, tmp_path):
         assert _rec(agent, "grind-3").scale["last"]["why"] == "filled: 1 pickable, every grind claimed"
 
 
+@pytest.mark.first_shape
 async def test_a_derived_claim_is_a_lease(agent, tmp_path):
     """A derived claim holds a lease whatever its age (§6 rule 14, §4.8 *A claim is a lease*; TD-1643): members whose
     claims the tick derived, older than `LEASE_TTL`, are busy, so the line is short and fills."""
@@ -505,6 +525,7 @@ async def test_a_derived_claim_is_a_lease(agent, tmp_path):
         assert _live(agent, "grind-3"), "every member holds a derived lease: the line is short"
 
 
+@pytest.mark.first_shape
 async def test_a_line_with_no_extra_left_forgets_its_memory(agent, tmp_path):
     """Rule 14's memory is per line with an extra (TD-1643): once a line's last extra record is gone, its last
     reading and its held-back mark go with it."""
@@ -524,6 +545,7 @@ async def test_a_line_with_no_extra_left_forgets_its_memory(agent, tmp_path):
         assert key not in agent._scale_held, "and so does its held-back mark"
 
 
+@pytest.mark.first_shape
 async def test_a_filled_extra_that_claimed_is_never_marked_unstuck(agent, tmp_path):
     """The guard's ten minutes lift only a start that has not claimed (§6 rule 14; TD-1643): an extra filled past
     `SCALE_STEP` ago that claimed keeps its `fill`."""

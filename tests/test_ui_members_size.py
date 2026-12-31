@@ -40,6 +40,7 @@ def _set(fleet) -> list[dict]:
     return [p["teams"] for m, p in fleet.calls if m == "set_settings"]
 
 
+@pytest.mark.first_shape
 def test_the_dialog_opens_on_a_repo_defined_team_with_add_and_remove_disabled(world, client):  # noqa: F811
     tmp_path, fleet = world
     _repo_team(tmp_path)
@@ -59,6 +60,7 @@ def test_the_dialog_opens_on_a_repo_defined_team_with_add_and_remove_disabled(wo
     assert client.get("/api/teams/ao-grind/members").json()["open_file"] is None
 
 
+@pytest.mark.first_shape
 def test_plus_on_a_stopped_team_writes_the_setting_and_says_from_the_next_start(world, client):  # noqa: F811
     tmp_path, fleet = world
     defs = {p: p.read_bytes() for p in (tmp_path / "home" / "org.yml", _repo_team(tmp_path))}
@@ -83,6 +85,7 @@ def _live(fleet, *names):
     ]
 
 
+@pytest.mark.first_shape
 def test_plus_and_minus_on_a_live_team_create_and_wind_down_one_member(world, client):  # noqa: F811
     tmp_path, fleet = world
     org_yml = (tmp_path / "home" / "org.yml").read_bytes()
@@ -105,6 +108,7 @@ def test_plus_and_minus_on_a_live_team_create_and_wind_down_one_member(world, cl
     assert (tmp_path / "home" / "org.yml").read_bytes() == org_yml
 
 
+@pytest.mark.first_shape
 def test_minus_is_refused_at_zero_and_at_a_listed_flows_need_with_its_words(world, client):  # noqa: F811
     tmp_path, fleet = world
     (tmp_path / "home" / "settings.yml").write_text("teams: {ao-grind: {size: {grind: 0}}}\n")
@@ -164,6 +168,7 @@ def _node(cases: list[dict]) -> list[dict]:
     return json.loads(out.stdout)
 
 
+@pytest.mark.first_shape
 def test_the_rows_words_and_minuses_confirm(world, client):  # noqa: F811
     tmp_path, fleet = world
     _live(fleet, "grind-1", "grind-2")
@@ -193,6 +198,7 @@ def test_the_rows_words_and_minuses_confirm(world, client):  # noqa: F811
     assert 'data-mremove="0" disabled title="defined in shiftlead' in got[1]["row"]
 
 
+@pytest.mark.first_shape
 def test_a_line_sharing_a_name_keeps_its_session_and_has_no_minus_or_plus(world, client):  # noqa: F811
     """Review of #2579: `twice` reads every name of a line, not its last — a `count: 3` grind beside a line
     named grind-2 — so Remove's confirm winds down only the names no other entry holds, and − / + are off

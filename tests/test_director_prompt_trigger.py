@@ -7,6 +7,7 @@ cause stands aside for an unattended member — one judge, not two."""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 from conftest import park_ticks
@@ -26,6 +27,14 @@ def _no_gh(monkeypatch):
     monkeypatch.setattr(reports, "merged_prs", lambda *a, **kw: None)
     # the groom pass's own cause (TD-663) is `test_prefs_groom.py`'s: here the director is filled for prompts alone
     monkeypatch.setattr(prefs_groom, "groom_cause", lambda *a, **kw: None)
+
+
+@pytest.fixture(autouse=True)
+def _fills(request, monkeypatch):
+    """A fill on a switched home picks its login from the record's list (`test_director_on_login`'s); here it replays
+    its launch as it stands."""
+    if "agent" in request.fixturenames:
+        monkeypatch.setattr(request.getfixturevalue("agent"), "_builtin_login", AsyncMock(return_value={}))
 
 
 async def _make(person, tmp_path, name: str, **kw) -> str:

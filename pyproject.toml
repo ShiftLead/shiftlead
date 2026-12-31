@@ -215,6 +215,7 @@ markers = [
     "unit: no tmux, sockets, or subprocesses; sub-second",
     "integration: spawns tmux, a host agent, git, or the hook script",
     "person_text: the home checks text a person reads at its writer (§4.10, TD-1846), off in every other test",
+    "first_shape: the test is about the first team shape and runs on a home that has not switched over (TD-4747)",
     "keeps_rows: the UI keeps the rows a page draws (§4.4, TD-3192), off in every other test",
 ]
 filterwarnings = [

@@ -235,6 +235,7 @@ async def test_a_stop_that_raises_takes_the_mark_back(agent, hooks_ride, tmp_pat
         await person.call("remove", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_dropped_extra_with_the_brief_due_is_stopped_and_forgotten_with_no_git_reading(
     agent, hooks_ride, tmp_path
 ):
