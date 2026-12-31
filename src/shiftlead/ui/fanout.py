@@ -5,7 +5,8 @@ Every page's `/events` socket is a `Stream`: a queue the page's own task drains 
 `Fanout` per UI process holds the host agent's subscription — the first stream starts it, the last one's
 going stops it — and hands each event to `step` once, which computes what the event costs (the session's
 view, its compact form, its rendered card, the groups) once and puts each stream its part: a full stream
-the card and, when it can move them, the groups; a light one `{id, state}` or its focus record whole.
+the card and, when it can move them, the groups, each part only where it differs from what that stream
+was last put (`sent.py`); a light one `{id, state}` or its focus record whole.
 `step` runs under the run's lock, as does the groups' coalescing `flush`, so a flush's reading is never
 put after a newer delta's. When the groups are made again is `Run.mark`'s (§4.5 *What an open page is sent*).
 
@@ -33,6 +34,7 @@ from sessionorc.client import AgentUnavailable
 
 from . import uiconf
 from .org import HEADS_DELTA_EVERY, HEADS_EVERY, HEADS_IDLE_EVERY
+from .partsput import Card, Making, Sent
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +48,7 @@ class Stream:
     def __init__(self, ws: Any, light: bool = False, focus: str = "", page: str = "", at: str = "") -> None:
         self.ws, self.light, self.focus = ws, light, focus
         self.page, self.at = page, at  # the `app.js` hash the page loaded and its path, as it says them (TD-694)
-        self.heads_key: str | None = None  # the groups this page last got, as their JSON
+        self.sent = Sent()  # what this page was last put (§4.5 *What an open page is sent*)
         self._queue: asyncio.Queue[tuple[str, str | None]] = asyncio.Queue()
         self.ended = False
 
@@ -64,6 +66,22 @@ class Stream:
         if not self.ended:
             self.ended = True
             self._queue.put_nowait(("end", error))
+
+    def message(
+        self,
+        base: dict[str, Any],
+        now: float,
+        *,
+        card: Card | None = None,
+        making: Making | None = None,
+        always: bool = False,
+    ) -> set[str]:
+        """`base` put for this page with what goes in of `card` and `making` (`Sent.message`), and the ids whose
+        cards this page must be redrawn."""
+        msg, again = self.sent.message(base, now, card=card, making=making, always=always)
+        if msg is not None:
+            self.put(json.dumps(msg))
+        return again
 
     async def pump(self) -> None:
         while True:
@@ -265,7 +283,7 @@ class Run:
         open_client: Callable[[], Any],
         seed: Callable[[], Awaitable[Any]],
         step: Step,
-        regroup: Callable[[Any], Awaitable[dict[str, Any]]],
+        regroup: Callable[[Any], Awaitable[Making | dict[str, Any]]],
         omit: tuple[str, ...] = (),
         clear: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
@@ -310,13 +328,14 @@ class Run:
         self.dirty.set()
         self._nearer.set()
 
-    async def heads(self) -> dict[str, Any]:
+    async def heads(self) -> Making:
         """The groups, read now: the marks are cleared first, so a delta that lands meanwhile marks the next. A
         making that fails marks them again, to be tried `HEADS_EVERY` later."""
         self._unmark()
         self._at = self._clock()
         try:
-            return await self._regroup(self.state)
+            got = await self._regroup(self.state)
+            return got if isinstance(got, Making) else Making(got)
         except Exception:
             self.mark(soon=True)
             raise
@@ -358,26 +377,31 @@ class Run:
             for s in streams:
                 s.put(text)
 
-    async def to_full(self, msg: dict[str, Any], *, always: bool) -> None:
-        """`msg` to every full stream, the groups on it where they are due: on every stream when
-        `always` (a delta that can move them, a `gone`), else on a stream that has none yet — and,
-        once read, on any whose last groups differ. Otherwise the groups wait for `flush`."""
+    def _send(
+        self, s: Stream, base: dict[str, Any], *, card: Card | None = None, making: Making | None = None, always=False
+    ) -> None:
+        for sid in sorted(s.message(base, self._clock(), card=card, making=making, always=always)):
+            self.waiting.put({"event": "redraw", "ids": [sid]})
+
+    def to_cards(self, card: Card) -> None:
+        """A record's delta to every full stream, its card on those it differs on."""
+        for s in self.full:
+            self._send(s, card.event, card=card)
+
+    async def to_full(self, msg: dict[str, Any], *, always: bool, card: Card | None = None) -> None:
+        """`msg` (a `card`'s delta, or a `gone`) to every full stream, a making offered to each where one is due:
+        `always` (a delta that can move them, a `gone`), else a stream that has had no groups. Otherwise they wait
+        for `_flush`."""
         full = self.full
         if not full:
             return
-        if not always and all(s.heads_key is not None for s in full):
+        making = None
+        if always or not all(s.sent.has_list for s in full):
+            making = await self.heads()
+        else:
             self.mark()
-            self.to_all(full, msg)
-            return
-        got = await self.heads()
-        key = json.dumps(got, sort_keys=True)
-        plain, carried = json.dumps(msg), json.dumps({**msg, **got})
         for s in full:
-            if always or s.heads_key != key:
-                s.heads_key = key
-                s.put(carried)
-            else:
-                s.put(plain)
+            self._send(s, msg, card=card, making=making, always=always)
 
     def soon(self, key: str, fn: Callable[[], Awaitable[None]], delay: float) -> None:
         """Run `fn` once, `delay` after the first call for `key`, however many calls come meanwhile —
@@ -418,15 +442,11 @@ class Run:
                 if self._left() > 0 or not self.full:  # a delta made them meanwhile, or the page went
                     continue
                 try:
-                    got = await self.heads()
+                    made = await self.heads()
                 except Exception:  # noqa: BLE001 — an agent that could not answer: `heads` marked them again
                     continue
-                key = json.dumps(got, sort_keys=True)
-                text = json.dumps({"event": "groups", **got})
                 for s in self.full:
-                    if s.heads_key != key:
-                        s.heads_key = key
-                        s.put(text)
+                    self._send(s, {"event": "groups"}, making=made)
 
     def beside_task(self, work: Awaitable[Any]) -> asyncio.Task[Any]:
         """`work` as a task beside the steps, cancelled when the run ends (TD-2500)."""
@@ -507,7 +527,7 @@ class Fanout:
         open_client: Callable[[], Any],
         seed: Callable[[], Awaitable[Any]],
         step: Step,
-        regroup: Callable[[Any], Awaitable[dict[str, Any]]],
+        regroup: Callable[[Any], Awaitable[Making | dict[str, Any]]],
         omit: tuple[str, ...] = (),
         clear: Callable[[], Awaitable[None]] | None = None,
     ) -> None:

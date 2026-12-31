@@ -78,12 +78,14 @@ def first_then(*evs):
 
 
 def test_a_gone_carries_the_groups_on_the_full_stream_even_unchanged_and_nothing_on_a_light_one(tmp_path, monkeypatch):
-    """A record nobody knew went: the groups read the same, and still ride on the `gone` (`always`),
-    so the page drops the card from its team count; a light page gets the `gone` alone."""
+    """A record nobody knew went: the groups read the same, and the list still rides on the `gone` (`always`),
+    no part with it (TD-4811); a light page gets the `gone` alone."""
     pushed = first_then({"event": "gone", "id": "ghost"})
     evs = received(client(monkeypatch, tmp_path, pushed, wait=0), "/events")
     (went,) = [e for e in evs if e["event"] == "gone"]
-    assert went["id"] == "ghost" and went["groups"] == evs[0]["groups"] and "rollup" in went
+    parts = ("html", "summary", "plus", "lanes")
+    listed = [{k: v for k, v in g.items() if k not in parts} for g in evs[0]["groups"]]
+    assert went["id"] == "ghost" and went["groups"] == listed and "rollup" not in went
     light = received(client(monkeypatch, tmp_path, pushed, wait=0), "/events?light=1")
     assert [e for e in light if e["event"] == "gone"] == [{"event": "gone", "id": "ghost"}]
 

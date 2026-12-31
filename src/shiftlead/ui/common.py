@@ -72,10 +72,13 @@ CLOCK_WORDS = (
     ("countdown", "data-deadline"),
     ("endsin", "data-deadline"),
     ("localtime", "data-at"),
+    ("dage", "data-doing-at"),
 )
 _CLOCK_CLASSES = "|".join(c for c, _ in CLOCK_WORDS)
+# …and any element with a `data-doing-at`, whatever its class: the page writes its age too (`showDoingAges`)
+_DOING_AT = r'(?<![\w-])data-doing-at="'
 _CLOCKED_TAG = re.compile(
-    rf'(<[a-z]+\s[^<>]*?(?<![\w-])class="(?:[^"]*\s)?(?:{_CLOCK_CLASSES})(?:\s[^"]*)?"[^<>]*>)'
+    rf'(<[a-z]+\s[^<>]*?(?:(?<![\w-])class="(?:[^"]*\s)?(?:{_CLOCK_CLASSES})(?:\s[^"]*)?"|{_DOING_AT})[^<>]*>)'
     r"[^<]+"
 )
 
@@ -86,8 +89,11 @@ def part_etag(html: bytes) -> str:
 
     def empty(m: re.Match[str]) -> str:
         tag = m[1]
-        classes = re.search(r'(?<![\w-])class="([^"]*)"', tag)[1].split()
-        clocked = any(c in classes and re.search(rf"\s{a}(?=[=\s/>])", tag) for c, a in CLOCK_WORDS)
+        found = re.search(r'(?<![\w-])class="([^"]*)"', tag)
+        classes = found[1].split() if found else []
+        clocked = re.search(_DOING_AT, tag) or any(
+            c in classes and re.search(rf"\s{a}(?=[=\s/>])", tag) for c, a in CLOCK_WORDS
+        )
         return tag if clocked else m[0]
 
     text = _CLOCKED_TAG.sub(empty, html.decode())
