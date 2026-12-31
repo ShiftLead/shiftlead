@@ -2,17 +2,17 @@
  "id": "TD-4731",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4731",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4731",
  "pr": 7482,
- "entered_at": "2026-12-31T10:37:34Z",
+ "entered_at": "2026-12-31T10:40:44Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "6e7fd4caf6fc7bdcd583abdcd7195dfa2dd05c04",
+   "head": "859f59818299e8e41bfeb2c69c4a7f58c4454b9b",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T10:37:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 859f598182. Two findings, one to fix. 1. build-changing (\u00a74.4 Per-session views; \u00a74.5 The Repo page's own time item 1; TD-4774 step 3): keeping the events run for a minute loses the new page's catch-up, on every page. Fanout.join only appends the stream to a running run (ui/fanout.py:474) and sends it no records. Today, leaving a one-tab page cancels the run, so the next page starts a new one whose new subscription begins with a full snapshot of every record (agent_serve.py, subscribe: an empty subscriber map), which fan_step sends to that page as card or record deltas. That repaints whatever changed between the page's load and its stream. With the run lingering, a page reached within a minute gets none of it: a session that went idle or needs-you, or was closed, in that gap stays drawn the old way on Sessions, Repo or Focus until that record next changes, which for a quiet session may be never. Two tabs have this gap today; the design makes it the normal navigation. Say what a stream joining a kept run is sent (e.g. every kept record's delta or gone and the groups, or a new subscription while the readings are kept), and give TD-4774 a test that changes and removes a record between a load and the join of a kept run. 2. minor (TD-4775, what waits for the 30 s poll): a column heading's 'who is on it' words come from the view's state_label (repo_board.py _people), which turns to 'waiting' from the person inbox's waits (cards.py:578) with no record field moving. Today the card's redraw re-reads the lists; under TD-4775 that redraw carries no lists, so the heading lags up to 30 s. It is not in the design's list of what waits for the poll: add it.",
+   "by": "ao-shiftlead-first-read-td-4731",
+   "to": "design",
+   "head": "859f59818299e8e41bfeb2c69c4a7f58c4454b9b",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4731",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T10:38:07Z",
+    "ended": "2026-12-31T10:40:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 776998,
+      "cache_write": 149722,
+      "input": 18,
+      "output": 12161,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7982
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 76,
+      "output": 49888,
+      "cache_read": 5675068,
+      "cache_write": 409279,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7037
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T10:40:44Z"
   }
  ],
  "intent": null,
