@@ -2,20 +2,20 @@
  "id": "TD-4813",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4813",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4813",
  "pr": 7541,
- "entered_at": "2026-12-31T20:48:18Z",
+ "entered_at": "2026-12-31T20:52:27Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "319728ccd846f4d33c70adb9577fbc527104caa5",
+   "head": "5b1428400f6dea6130b6c27c86c812663e4cca9e",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -504,6 +504,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T20:48:18Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 5b1428400f. Ready. Worked out again from docs/history/TD-4813.md: 669, 465, 448 and 448 ms, 781 and 539 with the drawing after the reads, 8, 5 and 4 loads past 500, and 376, 171 and 126 at the lower load all come out as written. Checked in the code and found true: board_choices runs on the loop in inbox_page; page_chips asks list; build_chip matches the checkout's path alone while installread._root_of also knows the promote tree; the home drops a profile no live session runs under, and usage_accounts takes only the hover's names from the sessions; every age in a row is the build's word but the one age_now; set_read tells its listeners only on a change. No work is given to a model, and both changed rows of 4.5a are marked designed, not built. Three minor findings, none needing another read. 1. minor: TD-4813 Worth keeping, 'Not worth keeping if', cannot find against the one new store, the kept boxes: the design's own figures put TD-4817 alone at 669 ms and 171 ms, under the 780 and 338 it sets, so the clause passes whether or not a load ever takes a kept set. A clause on TD-4818's render, or on how many of its loads took the kept boxes, would test it. 2. minor: docs/synopses/TD-4813.md, What it assumes, leaves out an assumption the design makes: that the dashboard is opened under one address (4.5 'One address is kept, which is enough while the dashboard is opened by one'). If wrong, the boxes made after a build may serve nobody and each build costs one more drawing. 3. minor: TD-4820's Done when says TD-4818's Kind line names its pull request; TD-4817's does not, though TD-4818 is blocked by both and 4.4b asks it of each build. The first read's five minor findings still stand at this head.",
+   "by": "ao-shiftlead-second-read-td-4813",
+   "to": "fact-check",
+   "head": "5b1428400f6dea6130b6c27c86c812663e4cca9e",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T20:49:24Z",
+    "ended": "2026-12-31T20:52:27Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1649986,
+      "cache_write": 124128,
+      "input": 32,
+      "output": 11997,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7962
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 34,
+      "output": 16449,
+      "cache_read": 1638614,
+      "cache_write": 117397,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8643
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T20:52:27Z"
   }
  ],
  "intent": null,
