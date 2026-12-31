@@ -4408,8 +4408,11 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
             taken_repos = taken_doing = None
         # the kept pair (TD-4704), shared and never to be written: the lists' kept part, For you's rows, the board's
         # rows and the `queue` reading; where it does not stand, the cards are read from `queue` and drawn with the rows
+        # …and with no pair yet, the rows as `kept` waits for them: before a first build the page waits as it did
         with timing.step("rows"):
             pair = await h.pair()
+            rows = pair.got if pair is not None else await h.kept()
+        rows = None if rows is None or rows.get("loading") else rows
         ask_queue = pair is None or not pair.stands or pair.queue is None
 
         def org_files() -> orgmod.Org:
@@ -4467,10 +4470,9 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
             if r is None:
                 raise HTTPException(404, f"no registered repo is named {name!r} — ao repo --all lists them")
             # before a first build, or for a repo the build has not read, the page derives its rows (today's road)
-            lists_base = ((pair.got.get("lists") or {}).get(str(root_key))) if pair is not None else None
-            fy_kept = (
-                (((pair.got.get("people") or {}).get(PERSON) or {}).get("ledger")) if lists_base is not None else None
-            )
+            lists_base = ((rows.get("lists") or {}).get(str(root_key))) if rows is not None else None
+            mine = (((rows or {}).get("people") or {}).get(PERSON) or {}) if lists_base is not None else {}
+            fy_kept = mine.get("ledger")
             # the person inbox, read only where For you has a row and is derived here: a held entry whose question the
             # person answered reads *answered — waiting on <asker>* (§4.5 screen 11 *For you*, TD-1316)
             led = (r.get("ledger") or {}).get("entries") or ()
@@ -4484,7 +4486,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
 
             async def board_read() -> tuple[dict[str, Any], str] | None:
                 if lists_base is not None:
-                    return None  # the pair's rows, made into the horizon with the rest, off the loop
+                    return None  # the kept rows, made into the horizon with the rest, off the loop
                 return await board_view()
 
             async def last_queue() -> Any:  # a pair that stood, but whose build had not read this repo
@@ -4513,17 +4515,17 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
             queue: Mapping[str, Any] | None
             if not isinstance(queue_got, BaseException) and queue_got is not None:
                 queue = queue_got
-            elif ask_queue or lists_base is None:
+            elif ask_queue or lists_base is None or pair is None:
                 queue = None
             else:  # the completed cards are not drawn here, so their ids stay out of the index
-                queue = {k: v for k, v in pair.queue.items() if k != "completed"}  # type: ignore[union-attr]
+                queue = {k: v for k, v in pair.queue.items() if k != "completed"}
             asked_rows = h.asked_rows()
 
         def made() -> Response:  # noqa: C901 — TD-3732
             # everything from the views to the template, off the loop and as one reading (§4.5 *The Repo page's own
             # time*, TD-4774); nothing here writes into the pair
-            # the pair stands for this repo where today's road read no board
-            board = board_got[0] if board_got is not None else horizon_view(*pair.got["board"])[0]  # type: ignore[union-attr]
+            # the kept rows hold this repo where today's road read no board
+            board = board_got[0] if board_got is not None else horizon_view(*rows["board"])[0]  # type: ignore[index]
             with timing.step("views"):
                 vs = [view(s, sessions, icons=icons, seats=seats, repos=repos, waits=waits) for s in sessions]
             with timing.step("groups"):

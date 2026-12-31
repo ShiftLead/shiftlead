@@ -129,7 +129,7 @@ def test_the_page_drawn_from_the_cut_reading_is_the_page_drawn_from_the_whole_on
         c = client(monkeypatch, tmp_path, _fake([], readings, _settings(cut_over), _fleet(alpha), cut=cut))
         r = c.get("/settings")
         assert r.status_code == 200
-        pages.append(re.sub(r"\b\d+[smhd] ago", "N ago", r.text))
+        pages.append(re.sub(r' data-asked="[^"]*"', "", re.sub(r"\b\d+[smhd] ago", "N ago", r.text)))
     assert pages[0] == pages[1]
     page = pages[1]
     assert "merged #7" in page and "no sync PR" in page and "swept" in page
