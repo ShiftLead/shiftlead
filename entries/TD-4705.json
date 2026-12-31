@@ -10,10 +10,39 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Measure it later": "build",
+  "Drop the check": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "c5a5ed333962-2c3c354908a9617f",
+  "ask": "Should a session measure the live Queue's speed once the live copy holds the two speed fixes?",
+  "context": "Nothing to build or measure yet: promote/live (24466e2b2) holds neither TD-4703 (#7426) nor TD-4704 (#7458). Step 0 done: #7466 logs it and gates TD-4705 until 2027-01-01; the entry stays open.",
+  "answers": {
+   "Measure it later \u2014 A session reads the live Queue after the gate lifts on 2027-01-01, and waits again if the fixes are not live.": "build",
+   "Drop the check \u2014 Nobody measures whether the live Queue now paints within a second; the home archives the entry.": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "TD-4705 times the live Queue page after two speed fixes, because the server was taking about six seconds against a target of one second.",
+   "rounds": [],
+   "open": "Nothing was measured: the live copy does not hold TD-4703 or TD-4704 yet. The note saying so is on #7466, whose precheck passed.",
+   "links": [],
+   "full": "Nothing to build or measure yet: promote/live (24466e2b2) holds neither TD-4703 (#7426) nor TD-4704 (#7458). Step 0 done: #7466 logs it and gates TD-4705 until 2027-01-01; the entry stays open.",
+   "recommend": "Measure it later",
+   "because": "The fixes are merged but not live yet, and only the live copy can show whether the Queue is fast enough.",
+   "by": "ao-shiftlead-build-td-4705"
+  },
+  "at": "2026-12-31T04:36:59Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,31 +84,7 @@
    "at": "2026-12-31T04:36:59Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should a session measure the live Queue's speed once the live copy holds the two speed fixes?",
-  "context": "Nothing to build or measure yet: promote/live (24466e2b2) holds neither TD-4703 (#7426) nor TD-4704 (#7458). Step 0 done: #7466 logs it and gates TD-4705 until 2027-01-01; the entry stays open.",
-  "answers": {
-   "Measure it later \u2014 A session reads the live Queue after the gate lifts on 2027-01-01, and waits again if the fixes are not live.": "build",
-   "Drop the check \u2014 Nobody measures whether the live Queue now paints within a second; the home archives the entry.": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "TD-4705 times the live Queue page after two speed fixes, because the server was taking about six seconds against a target of one second.",
-   "rounds": [],
-   "open": "Nothing was measured: the live copy does not hold TD-4703 or TD-4704 yet. The note saying so is on #7466, whose precheck passed.",
-   "links": [],
-   "full": "Nothing to build or measure yet: promote/live (24466e2b2) holds neither TD-4703 (#7426) nor TD-4704 (#7458). Step 0 done: #7466 logs it and gates TD-4705 until 2027-01-01; the entry stays open.",
-   "recommend": "Measure it later",
-   "because": "The fixes are merged but not live yet, and only the live copy can show whether the Queue is fast enough.",
-   "by": "ao-shiftlead-build-td-4705"
-  },
-  "at": "2026-12-31T04:36:59Z",
-  "nonce": "c5a5ed333962-2c3c354908a9617f",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
