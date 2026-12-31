@@ -11,18 +11,20 @@ A press is timed the same way (§4.5 *Responsiveness*, *How it is known*; TD-319
 sends — any method but GET — answers `Server-Timing`, kept under `<METHOD> <its route>` (`press_key`), and the
 page's own figures for the press, sent to `POST /api/timing`, are kept here by control (`PRESSES`, the last
 `KEPT`) and appended to `press-timings.jsonl` in the home (`press_file`), trimmed back to its last `FILE_KEPT`
-lines once it passes `FILE_KEPT + FILE_SLACK`, and read back on the first press or read after a restart.
+lines once it passes `FILE_KEPT + FILE_SLACK`, and read back on the first press or read after a restart. For the
+routes in `LINED` (§4.5 *A send's own time*, TD-4790) the server's own figures go into that file too, a line each,
+`{at, route, ms}` (`keep_route`): it names no `control`, so nothing that reads a press's figures counts it.
 
 The UI's builds of the rows a page draws (§4.4 *The rows a page draws*, TD-3217) are timed in a file of their own,
 `rows-timings.jsonl` (`rows_file`, `keep_build`), its last `ROWS_KEPT` lines kept: a build runs every minute whatever
 moved, and more often on a busy home, so in the press file its lines would push the person's presses out of the week
 the smoke reads.
 
-Every page route also answers **`lag`** (§4.5 *Responsiveness*, *The Inbox's own time*; TD-3261): how long, while the
-request ran, the UI's loop could run nothing. One sampler on the loop (`LoopLag`, started by the page middleware's first
-request) asks to wake every `LAG_EVERY` and notes how late each wake came; a request's `lag` is the sum of the lateness
-past `LAG_FLOOR` of the wakes that came within its span, and of the wake overdue at its end. It is wall time shared with
-the steps, said beside them and never added to them or taken from `total`."""
+Every page route and press route also answers **`lag`** (§4.5 *Responsiveness*, *The Inbox's own time*; TD-3261):
+how long, while the request ran, the UI's loop could run nothing. One sampler on the loop (`LoopLag`, started by the
+timing middleware's first request) asks to wake every `LAG_EVERY` and notes how late each wake came; a request's `lag`
+is the sum of the lateness past `LAG_FLOOR` of the wakes that came within its span, and of the wake overdue at its end.
+It is wall time shared with the steps, said beside them and never added to them or taken from `total`."""
 
 from __future__ import annotations
 
@@ -30,6 +32,7 @@ import asyncio
 import functools
 import gc
 import json
+import logging
 import math
 import re
 import threading
@@ -41,6 +44,8 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+log = logging.getLogger("uvicorn.error")  # the logger uvicorn already shows on the console
 
 KEPT = 20  # the last loads kept per route
 # The page routes, each with the key its loads are kept under (§4.5 *Page loads*): a fragment (`part=1`)
@@ -69,6 +74,7 @@ FIGURES = ("mark_ms", "answer_ms", "end_ms")  # the press to its mark, to its an
 ROWS_FILE = "rows-timings.jsonl"  # in the home: the rows' builds, a `rows` line each, apart from the presses
 ROWS_KEPT = 20_000  # the rows file's lines kept: two weeks of a build a minute
 UNTIMED = {"/api/timing"}  # the figures' own beacon and read: no press
+LINED = {"POST /api/sessions/{sid}/send"}  # the press routes whose server figures are kept in the press file
 LAG_EVERY = 0.020  # seconds between the loop sampler's wakes (TD-3261)
 LAG_FLOOR = 0.005  # a wake's lateness up to this is the loop's ordinary jitter, never `lag`
 LAG_KEPT = 4096  # the late wakes kept: over a minute of a loop late at every wake
@@ -130,8 +136,8 @@ LAG = LoopLag()
 
 
 def begin(lag: bool = False) -> dict[str, Any]:
-    """A request's figures, set for everything it runs: `{"ms": {name: ms}, "open": set()}`; a page's (`lag`)
-    also holds when it began, for its `lag`, the sampler started if it is not running."""
+    """A request's figures, set for everything it runs: `{"ms": {name: ms}, "open": set()}`; a page's or a press's
+    (`lag`) also holds when it began, for its `lag`, the sampler started if it is not running."""
     steps: dict[str, Any] = {"ms": {}, "open": set()}
     if lag:
         LAG.ensure()
@@ -280,7 +286,7 @@ def part(name: str) -> Iterator[None]:
 
 
 def finish(steps: dict[str, Any], key: str, total_ms: float) -> str:
-    """The request's `Server-Timing` value, its steps in the order first run, a page's `lag` after them and
+    """The request's `Server-Timing` value, its steps in the order first run, its `lag` after them and
     `total` last; the load kept under `key`, the oldest past `KEPT` dropped."""
     lag = {"lag": LAG.since(steps["t0"])} if "t0" in steps else {}
     got = {**steps["ms"], **lag, "total": total_ms}
@@ -366,6 +372,20 @@ def keep_press(home: Path, rec: dict[str, Any]) -> None:
         _load(path)
         PRESSES.setdefault(rec["control"], deque(maxlen=KEPT)).append(rec)
         _append(path, rec, FILE_KEPT)
+
+
+def keep_route(home: Path, route: str, ms: dict[str, float], now: datetime | None = None) -> None:
+    """A press route's server figures kept: `{at, route, ms}` appended to the press file, trimmed with the presses
+    (§4.5 *A send's own time*, TD-4790). A file that cannot be written is logged and the line lost, as the press is
+    answered by then. Blocking: run it off the loop."""
+    path = press_file(home)
+    rec = {"at": (now or datetime.now(UTC)).isoformat(timespec="seconds"), "route": route, "ms": ms}
+    try:
+        with _FILE_LOCK:
+            _load(path)
+            _append(path, rec, FILE_KEPT)
+    except OSError:
+        log.warning("the press file %s: %s's figures were not kept", path, route, exc_info=True)
 
 
 def keep_build(home: Path, rec: dict[str, Any]) -> None:
