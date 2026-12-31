@@ -204,6 +204,28 @@ def test_a_second_loss_gives_up_with_no_notice_and_is_not_tried_again(run):
     assert "person_reason" not in got and not got["closed_at"]
 
 
+def test_a_stages_question_the_ledger_reading_shows_tells_its_records_pull_request(run):
+    record = new_record("TD-5", "flow", "build", team="t")
+    run.store.put_entry(record, "test")
+    record = run.store.record_intent("TD-5", "paul", ASK, "why", {a: "build" for a in ANSWERS}, base=record)
+    asked = record["intent"]
+    run.store.put_entry({**record, "pr": 41, "intent": None, "waits": "person", "asked": asked}, "landed", again=True)
+    run.text = {"TD-5": f"{ENTRY}\n<!-- {asked['nonce']} -->\n"}  # its mark: the question is the reading's to give
+    run()
+    assert run.record()["asked"]["answers"] == ["Go — sessions build it"]  # the reading's words, not the record's
+    assert "- Its pull request: #41\n" in brief_of("explainer", record=run.record())
+
+
+@pytest.mark.parametrize(
+    "prs, line",
+    [([7069], "- Its pull request: #7069\n"), ([70, 82], "- Its pull requests, oldest first: #70, #82\n")],
+)
+def test_an_entry_with_a_design_pr_tells_its_numbers(run, prs, line):
+    run.entries = [entry(design_pr=prs)]
+    run()
+    assert line in brief_of("explainer", record=run.record())
+
+
 def put_entry_file(store, text):  # noqa: F811
     root = store.root
     path = root / "docs" / "ledger" / "TD-5.md"

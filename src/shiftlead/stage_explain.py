@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Collection, Iterable, Mapping
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -187,7 +187,8 @@ def read_questions(
     """Each question the reading holds, by its entry. `entries` are the home's reading of the ledger, `records` the
     stage records, whose intent is due from the moment the record holds it (§4.9c), `text_of` an open entry's text at
     the default branch, and `orders` the board's decided lines. An entry with none is absent: its question is answered,
-    put off or gone, but for a question its stage record holds that the reading does not show yet."""
+    put off or gone, but for a question its stage record holds that the reading does not show yet. Whichever gave the
+    question, what is told of it carries the open stage record's pull request (§4.9i *It is told*)."""
     since = (now.astimezone(UTC).date() - timedelta(days=29)).isoformat()  # *Not yet* asks again after 30
     answered = {t for o in orders if (t := workorders.design_of(dict(o)))}
     out: dict[str, Question] = {}
@@ -205,12 +206,23 @@ def read_questions(
             q = _unmoved_question(e, text_of(tid), answered, since)
         if q is not None:
             out[tid] = q
-    for tid, r in records.items():
-        if r.get("closed_at") or not (r.get("intent") or r.get("waits") == "person"):
-            continue
-        if (q := _record_question(r, text_of(tid), tid in out, now.astimezone(UTC).date())) is not None:
-            out[tid] = q
+    _add_stage_records(out, records, text_of, now.astimezone(UTC).date())
     return out
+
+
+def _add_stage_records(
+    out: dict[str, Question], records: Mapping[str, Mapping[str, Any]], text_of: TextOf, today: date
+) -> None:
+    """Into `out`, each question an open stage record holds that the reading does not show yet, and on every question
+    of an entry with one its record's pull request."""
+    for tid, r in records.items():
+        if r.get("closed_at"):
+            continue
+        held = bool(r.get("intent")) or r.get("waits") == "person"
+        if held and (q := _record_question(r, text_of(tid), tid in out, today)) is not None:
+            out[tid] = q
+        if tid in out and r.get("pr"):
+            out[tid] = replace(out[tid], told={**out[tid].told, "pr": r["pr"]})
 
 
 def items_of(boards: Mapping[str, Any] | None) -> dict[str, list[str]]:

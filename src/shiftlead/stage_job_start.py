@@ -113,10 +113,14 @@ def _explain_words(record: Mapping[str, Any]) -> str:
     lines = [f"- The entry: **{entry}** {asked.get('title') or ''}".rstrip()]
     if asked.get("parent"):
         lines.append(f"- It is part of **{asked['parent']}** {asked.get('parent_title') or ''}".rstrip())
-    if pr := asked.get("pr") or asked.get("design_pr"):
-        lines.append(f"- Its pull request: #{str(pr).lstrip('#')}")
+    pr = asked.get("pr") or asked.get("design_pr") or []
+    numbers = [f"#{str(n).lstrip('#')}" for n in (pr if isinstance(pr, list) else [pr])]
+    if numbers:
+        label = "Its pull requests, oldest first" if len(numbers) > 1 else "Its pull request"
+        lines.append(f"- {label}: {', '.join(numbers)}")
     synopsis = f"docs/synopses/{asked.get('parent') or entry}.md"
-    lines.append(f"- Its synopsis, where there is one, at that pull request's head: `{synopsis}`")
+    head = "the newest pull request's head" if len(numbers) > 1 else "that pull request's head"
+    lines.append(f"- Its synopsis, where there is one, at {head}: `{synopsis}`")
     lines += ["", f"**The question:** {asked.get('ask') or ''}", "", "**The answers offered**, counted from 1:"]
     lines += [f"{n}. {a}" for n, a in enumerate(asked.get("answers") or (), 1)]
     said = asked.get("recommend") or "none"
