@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4718",
+ "holder": null,
  "branch": "design-td-4718",
  "pr": 7438,
  "entered_at": "2026-12-31T07:35:55Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "7d9228d43f237f582d5c8a5c7ed186e7b54304db",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "7d9228d43f237f582d5c8a5c7ed186e7b54304db",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -776,6 +781,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T07:35:55Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "TD-4718 fact-check of #7438 at 7d9228d43f. Ship: 5 findings, all minor. Read by refs; no code or tests of the design were run (it changes documents only). The design covers the entry's Done when. 1. minor, new. A file moved out of a part's folder is not matched there. \u00a76 says a change waits for a part when it touches its paths, and neither \u00a76 nor TD-4725 says a rename counts under both names. git log --name-only, with its default rename detection, lists the new name alone (tried in a scratch repo; --no-renames lists both), so a commit that only moves files out of a part reads as live for it. held.py already matches a renamed file's old name too. Say the same here, in TD-4725's Fix, with a test in its Done when. 2. minor, from the second read, checked and still there. A typed repo whose Live ref: line names another ref: \u00a76 and TD-4725's Done when let the home's archive write its gate, while \u00a74.9b says no archive writes one there and the stage's refusal calls such a gate one that nothing lifts. 3. minor, from the second read, checked and still there. \u00a74.4c Its own copy each and One for all are not amended: the first gives a home one live commit, which a reading with several parts lacks, and the second's refusal says press it there, where a typed repo has no press. 4. minor, from the second read. The daily check session is new work for a model, and the diff answers none of the four questions of docs/briefs/designer-ao-1.md Work given to a model. 5. minor, from the second read, checked and still there. \u00a76 When a merged change is live calls a close merged since the reading unknown, but the reading's main and pending cannot tell it from a live one (common.close_state reads any commit not in pending as live). The builds' Done when test the behaviour; the text should say how it is told apart.",
+   "by": "ao-shiftlead-fact-check-td-4718",
+   "to": "merge",
+   "head": "7d9228d43f237f582d5c8a5c7ed186e7b54304db",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4718",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T07:36:23Z",
+    "ended": "2026-12-31T07:39:00Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1227785,
+      "cache_write": 179620,
+      "input": 20,
+      "output": 8782,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9291
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T07:39:00Z"
   }
  ],
  "intent": null,
@@ -816,6 +862,10 @@
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "7d9228d43f237f582d5c8a5c7ed186e7b54304db",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
