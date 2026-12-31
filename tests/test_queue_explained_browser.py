@@ -74,6 +74,19 @@ with sync_playwright() as p:
     out["boxed"] = {"text": pg.input_value(".qcard .qsay textarea"), "words": pg.locator(".qcard .qxp").count()}
     pg.close()
 
+    # a box opened once **Show them** stands: the press keeps it and says, once, why nothing is drawn
+    ctx.request.get(url + "/test/leave")
+    pg = load()
+    pg.request.get(url + "/test/arrive")
+    moved(pg)
+    pg.click(".qcard .qabar button:has-text('Something else…')")
+    pg.fill(".qcard .qsay textarea", "half a thought")
+    for _ in range(2):
+        pg.click("[data-xshow]")
+    out["offered"] = {"text": pg.input_value(".qcard .qsay textarea"), "words": pg.locator(".qcard .qxp").count(),
+                      "why": [t.strip() for t in pg.locator(".qcard .qxboxed").all_inner_texts()]}
+    pg.close()
+
     # the card's page: its panel waits with the row, and Show them draws both
     def panel(pg):
         return {"open": pg.locator(".qaboutp .qpctx:visible").all_inner_texts(),
@@ -87,6 +100,12 @@ with sync_playwright() as p:
     out["page_arrived"] = {**seen(pg), **panel(pg)}
     pg.click("[data-xshow]")
     out["page_shown"] = {**seen(pg), **panel(pg)}
+    out["pressed"] = []  # *How it got here* opens its fold at every press, the address already naming it too
+    for _ in range(2):
+        pg.click("a.qxhow")
+        pg.wait_for_timeout(300)
+        out["pressed"].append(pg.eval_on_selector("details.qhow", "d => d.open"))
+        pg.click("details.qhow > summary")
     pg.close()
 
     # other answers under the same Ask are another question: nothing of the old one waits to be shown
@@ -137,6 +156,8 @@ def test_words_that_arrive_wait_for_show_them_and_an_open_box_is_kept(served, br
     assert shown["words"] == 1 and shown["line"] == []
     assert got["next_load"]["words"] == 1 and got["next_load"]["line"] == []
     assert got["boxed"] == {"text": "half a thought", "words": 0}
+    assert got["offered"] == {**got["boxed"], "why": ["Send or close what you are writing first."]}
+    assert got["pressed"] == [True, True]
     page = got["page_before"]
     assert page["words"] == 0 and page["how"] == 0 and page["open"] == ["Context: The quokka rounds."]
     assert got["page_arrived"] == {**page, "line": got["page_arrived"]["line"]}

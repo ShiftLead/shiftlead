@@ -38,7 +38,7 @@ def _answer_lines(answers: Any, default: Any, consequences: Any = ()) -> list[st
     return out
 
 
-def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:  # noqa: C901 — TD-3714
+def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:
     """One attached item as a block (§4.7 *Each item's block*): its first line, then its body indented."""
     row = x.get("row") if isinstance(x.get("row"), Mapping) else {}
     which = str(row.get("row") or "")
@@ -47,15 +47,24 @@ def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:  # noqa: C90
     # a handed entry's the same, its id its own (TD-1497 slice 4)
     moves = which == "board" or bool(row.get("handed_row"))
     st = row.get("stuck") if moves and isinstance(row.get("stuck"), Mapping) else None
-    stuck = st if st is not None and not st.get("waiting") else None
+    lines = ["  " + " · ".join(h for h in _item_head(x, row, st, mail, cut) if h)]
+    for b in _item_body(row, which, st, cut):
+        lines += ["    " + ln if ln.strip() else "" for ln in b.strip("\n").splitlines()] if b.strip() else []
+    return lines
+
+
+def _item_head(
+    x: Mapping[str, Any], row: Mapping[str, Any], st: Mapping[str, Any] | None, mail: bool, cut: bool
+) -> list[str]:
+    """An item's first line, part by part: its id and kind, a mail item's sender and time, where it is from."""
+    which = str(row.get("row") or "")
+    stuck = st is not None and not st.get("waiting")
     kind = "stuck" if stuck else PR_KINDS.get(which) or str(row.get("kind") or "")
     head = [str(x.get("item") or row.get("id") or "")]
     if kind:
         head.append(kind)
-    if mail and (row.get("from_name") or row.get("from")):
-        head.append(f"from {row.get('from_name') or row.get('from')}")
-    if mail and row.get("at"):
-        head.append(_card_time(row["at"]))
+    if mail:
+        head += _mail_head(row)
     if x.get("on_row"):
         head.append(f"on {entryid.show(str(x['on_row']))}")
     if which == "board":
@@ -67,38 +76,63 @@ def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:  # noqa: C90
         head.append(f"due {row['due']}")
     if mail and cut:
         head.append(MAIL_WORDS_CUT)
-    body: list[str] = []
+    return head
+
+
+def _mail_head(row: Mapping[str, Any]) -> list[str]:
+    """Who a mail item is from and when, each where the row says it."""
+    head = []
+    if row.get("from_name") or row.get("from"):
+        head.append(f"from {row.get('from_name') or row.get('from')}")
+    if row.get("at"):
+        head.append(_card_time(row["at"]))
+    return head
+
+
+def _item_body(row: Mapping[str, Any], which: str, st: Mapping[str, Any] | None, cut: bool) -> list[str]:
+    """An item's words, by the kind of its row, then the home's own stuck words."""
     if which == "board":
-        card = row.get("card") if isinstance(row.get("card"), Mapping) else {}
-        body += [str(card.get(k) or "") for k in ("sentence", "leads", "context")]
-        body += [str(row.get("detail") or ""), *_answer_lines(row.get("answers"), row.get("default"))]
-        if st is not None:  # the stuck words, a line under the decided line's own (§6 rule 13, TD-1497)
-            body.append(str(st.get("text") or ""))
+        body = _board_body(row, st)
     elif which == "ledger":
-        body += [str(row.get(k) or "") for k in ("title", "ask", "detail")]
-        # a moved repo's (§4.4b), as the page says them above the controls: the answer that came back, then put off
-        body += [f"{s[0].upper()}{s[1:]}." for k in ("answer_line", "put_off") if (s := str(row.get(k) or ""))]
-        body += _answer_lines(row.get("answers"), row.get("default"), row.get("consequences"))
+        body = _ledger_body(row)
     elif which in PR_KINDS:
-        body += [str(row.get("title") or ""), str(row.get("text") or "")]
+        body = [str(row.get("title") or ""), str(row.get("text") or "")]
     elif which == "stuck":  # the home's words, never mail's: *stuck <age>: <the work> — <reason>* (TD-1497)
-        body.append(str(row.get("text") or ""))
-    elif not cut:
-        if row.get("handed_row"):
-            entry = row.get("entry") if isinstance(row.get("entry"), Mapping) else {}
-            body.append(str(entry.get("title") or ""))
-        else:
-            body += [str(row.get("subject") or ""), str(row.get("text") or "")]
-            body += _answer_lines(row.get("answers"), row.get("default"))
+        body = [str(row.get("text") or "")]
+    else:
+        body = [] if cut else _mail_body(row)
     if row.get("handed_row") and st is not None:  # the home's words, kept where mail's are cut (TD-1497 slice 4)
         body.append(str(st.get("text") or ""))
     body += _explained_lines(row)
     # a holder's or a pending row's stuck lines: work it is the actor of, under its own row (§6 rule 13, TD-1497)
     body += [str(ln.get("text") or "") for ln in row.get("stuck_lines") or () if isinstance(ln, Mapping)]
-    lines = ["  " + " · ".join(h for h in head if h)]
-    for b in body:
-        lines += ["    " + ln if ln.strip() else "" for ln in b.strip("\n").splitlines()] if b.strip() else []
-    return lines
+    return body
+
+
+def _board_body(row: Mapping[str, Any], st: Mapping[str, Any] | None) -> list[str]:
+    card = row.get("card") if isinstance(row.get("card"), Mapping) else {}
+    body = [str(card.get(k) or "") for k in ("sentence", "leads", "context")]
+    body += [str(row.get("detail") or ""), *_answer_lines(row.get("answers"), row.get("default"))]
+    if st is not None:  # the stuck words, a line under the decided line's own (§6 rule 13, TD-1497)
+        body.append(str(st.get("text") or ""))
+    return body
+
+
+def _ledger_body(row: Mapping[str, Any]) -> list[str]:
+    body = [str(row.get(k) or "") for k in ("title", "ask", "detail")]
+    # a moved repo's (§4.4b), as the page says them above the controls: the answer that came back, then put off
+    body += [f"{s[0].upper()}{s[1:]}." for k in ("answer_line", "put_off") if (s := str(row.get(k) or ""))]
+    return body + _answer_lines(row.get("answers"), row.get("default"), row.get("consequences"))
+
+
+def _mail_body(row: Mapping[str, Any]) -> list[str]:
+    """A mail item's words where they are not cut; a handed entry's row has its entry's title."""
+    if row.get("handed_row"):
+        entry = row.get("entry") if isinstance(row.get("entry"), Mapping) else {}
+        return [str(entry.get("title") or "")]
+    return [str(row.get("subject") or ""), str(row.get("text") or "")] + _answer_lines(
+        row.get("answers"), row.get("default")
+    )
 
 
 def _explained_lines(row: Mapping[str, Any]) -> list[str]:
@@ -143,59 +177,82 @@ def _card_row_line(r: Mapping[str, Any]) -> str:
     return "  " * (1 + int(r.get("depth") or 0)) + first + ("  " + " · ".join(rest) if rest else "")
 
 
-def card_text(got: Mapping[str, Any], cut: bool | None = None) -> list[str]:  # noqa: C901 — TD-3714
+def card_text(got: Mapping[str, Any], cut: bool | None = None) -> list[str]:
     """`ao card`'s text form (§4.7 *What it prints*): the header, the rows with every fold opened, the wants with
     each item's block, then what the items mention."""
     card = got.get("card") or {}
     top = card.get("top") or {}
     cut = got.get("mail") == "ids" if cut is None else cut or got.get("mail") == "ids"
-    group = str(card.get("group") or "")
-    where: list[str] = []
-    if group == "up_next":
-        places = [p for p in card.get("places") or () if isinstance(p, Mapping)]
-        if len(places) > 1:
-            where.append("up next " + ", ".join(f"{p.get('n')} in {p.get('repo')}" for p in places))
-        elif places or card.get("place"):
-            where.append(f"up next {places[0].get('n') if places else card.get('place')}")
-        else:
-            where.append("up next")
-    elif group == "waiting":
-        where.append("waiting")
-        wait = card.get("wait") if isinstance(card.get("wait"), Mapping) else {}
-        if wait.get("phrase"):
-            where.append(str(wait["phrase"]))
-        would = [p for p in card.get("would_be") or () if isinstance(p, Mapping)]
-        if would:
-            where.append(", ".join(f"would be {p.get('n')} in {p.get('repo')}" for p in would))
-    elif group:
-        where.append(group.replace("_", " "))
+    lines = [f"{entryid.show(str(card.get('id') or ''))} — {top.get('title') or ''}", _header_line(card), "rows"]
+    lines += [_card_row_line(r) for r in [top, *(card.get("rows") or ())] if isinstance(r, Mapping)]
+    return lines + _want_lines(got.get("wants") or {}, cut) + _mentioned_lines(got.get("mentioned") or {})
+
+
+def _header_line(card: Mapping[str, Any]) -> str:
+    """The card's second line: where it is on the Queue, its status, how much is done and what a start takes."""
+    where = _group_words(card)
     if card.get("status"):
         where.append(str(card["status"]))
     where.append(f"{card.get('done') or 0}/{card.get('of') or 0} done")
     if card.get("start"):
         where.append(f"start {entryid.show(str(card['start']))}")
-    lines = [f"{entryid.show(str(card.get('id') or ''))} — {top.get('title') or ''}", " · ".join(where), "rows"]
-    lines += [_card_row_line(r) for r in [top, *(card.get("rows") or ())] if isinstance(r, Mapping)]
-    wants = got.get("wants") or {}
+    return " · ".join(where)
+
+
+def _group_words(card: Mapping[str, Any]) -> list[str]:
+    group = str(card.get("group") or "")
+    if group == "up_next":
+        return [_up_next_words(card)]
+    if group == "waiting":
+        return _waiting_words(card)
+    return [group.replace("_", " ")] if group else []
+
+
+def _up_next_words(card: Mapping[str, Any]) -> str:
+    places = [p for p in card.get("places") or () if isinstance(p, Mapping)]
+    if len(places) > 1:
+        return "up next " + ", ".join(f"{p.get('n')} in {p.get('repo')}" for p in places)
+    if places or card.get("place"):
+        return f"up next {places[0].get('n') if places else card.get('place')}"
+    return "up next"
+
+
+def _waiting_words(card: Mapping[str, Any]) -> list[str]:
+    where = ["waiting"]
+    wait = card.get("wait") if isinstance(card.get("wait"), Mapping) else {}
+    if wait.get("phrase"):
+        where.append(str(wait["phrase"]))
+    would = [p for p in card.get("would_be") or () if isinstance(p, Mapping)]
+    if would:
+        where.append(", ".join(f"would be {p.get('n')} in {p.get('repo')}" for p in would))
+    return where
+
+
+def _want_lines(wants: Mapping[str, Any], cut: bool) -> list[str]:
+    """Each want the card has, with its count and each item's block."""
     groups: list[tuple[str, list[Any]]] = [("decide", wants.get("decide") or []), ("do", wants.get("do") or [])]
     read = wants.get("read") or {}
     labels = {"answered": "answered for you", "waiting": "waiting on them", "fyi": "fyi"}  # `READ_LINES`
     groups += [(labels.get(k, k), read.get(k) or []) for k in (*labels, *(k for k in read if k not in labels))]
     groups += [("with you", wants.get("with_you") or []), ("answered", wants.get("answered") or [])]
+    lines: list[str] = []
     for label, items in groups:
         if items:
             lines.append(f"{label} {len(items)}")
             for x in items:
                 lines += _card_item_lines(x, cut)
-    mentioned = got.get("mentioned") or {}
-    if mentioned:
-        lines.append("mentioned")
-        for qid, items in mentioned.items():
-            lines.append(f"  {entryid.show(str(qid))}")
-            for m in items:
-                words = " ".join(str(m.get("words") or "").split())
-                words = words if len(words) <= 100 else words[:99] + "…"
-                lines.append("    " + " · ".join(str(v) for v in (m.get("item"), m.get("kind"), words) if v))
+    return lines
+
+
+def _mentioned_lines(mentioned: Mapping[str, Any]) -> list[str]:
+    """What the items mention, under *mentioned*, by the entry that is named."""
+    lines = ["mentioned"] if mentioned else []
+    for qid, items in mentioned.items():
+        lines.append(f"  {entryid.show(str(qid))}")
+        for m in items:
+            words = " ".join(str(m.get("words") or "").split())
+            words = words if len(words) <= 100 else words[:99] + "…"
+            lines.append("    " + " · ".join(str(v) for v in (m.get("item"), m.get("kind"), words) if v))
     return lines
 
 

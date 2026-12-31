@@ -8285,7 +8285,17 @@
   if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("click", (e) => {
     const b = e.target && e.target.closest ? e.target.closest("[data-xshow]") : null;
     const u = b && b.closest(".mailrow[data-msg]");
-    if (!u || !u.qxNext || u.querySelector(AO.qBoxed)) return;
+    if (!u || !u.qxNext) return;
+    if (u.querySelector(AO.qBoxed)) {  // the box is kept, and the press says why nothing was drawn
+      const line = b.closest(".qxwait");
+      if (line && !line.querySelector(".qxboxed")) {
+        const why = document.createElement("span");
+        why.className = "qxboxed"; why.setAttribute("role", "status");
+        why.textContent = " Send or close what you are writing first.";
+        line.appendChild(why);
+      }
+      return;
+    }
     const n = u.qxNext, card = u.closest(".qcard");
     u.replaceWith(n);
     if (!card) return;
@@ -8300,6 +8310,7 @@
     const d = [...root.querySelectorAll("details.qhow")].find((x) => x.id === id);
     if (!d) return false;
     d.open = true;
+    if (AO.holdFoldOpen) AO.holdFoldOpen(d.dataset.fold);  // asked for: a re-read's copy keeps it open
     d.closest(".qpsec").scrollIntoView({ block: "start" });
     return true;
   };
@@ -9295,6 +9306,10 @@
     }
     let howOpened = false;
     window.addEventListener("hashchange", () => AO.qOpenHow(lists));
+    // a second press on *How it got here* changes no address, so no `hashchange`: opened after the press has set it
+    lists.addEventListener("click", (e) => {
+      if (e.target.closest && e.target.closest("a.qxhow")) setTimeout(() => AO.qOpenHow(lists));
+    });
     lists.addEventListener("qxshown", () => { openFolds(lists); cardLinks(); });
     lists.addEventListener("click", (e) => {
       const b = e.target.closest ? e.target.closest(".qsynmore") : null;

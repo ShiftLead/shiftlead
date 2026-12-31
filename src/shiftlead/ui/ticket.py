@@ -11,6 +11,7 @@ import html
 import re
 from collections import Counter
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any
 
 from markupsafe import Markup
@@ -119,18 +120,21 @@ def _places(c: Mapping[str, Any]) -> list[tuple[Any, str]]:
     return got
 
 
-def block(c: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
-    """The block at a card's left (§4.5 screen 12 *The block*): the first row of the table that holds, as
-    `{css, word, lines, title, read}` — `lines` its small print (`{text, href, title}`), `read` the qid of the entry
-    the words are read from, "" where they are read from none."""
+def _you_block(c: Mapping[str, Any], out: dict[str, Any]) -> dict[str, Any] | None:
+    """The card asks: *steer*, or **You**."""
     status, group = str(c.get("status") or ""), str(c.get("group") or "")
     n = (c.get("wants") or {}).get("n") or {}
-    out: dict[str, Any] = {"css": "", "word": "", "lines": [], "title": "", "read": ""}
     if status == "steer":  # the mail's *steer*, on a card whose items all run to a default: the word, in amber
         return {**out, "css": "you", "word": "steer"}
     if _asks(c) or status == "needs you" or (group == "waiting" and n.get("early")):
         lines = [_line(f"No. {p} in {r}") for p, r in _places(c)] if group == "up_next" else []
         return {**out, "css": "you", "word": "You", "lines": lines}
+    return None
+
+
+def _stalled_block(c: Mapping[str, Any], out: dict[str, Any]) -> dict[str, Any] | None:
+    """A stalled holder, or in its place a disk that is low."""
+    status = str(c.get("status") or "")
     if status == "stalled":
         row = next((r for r in _open(c) if str(r.get("state") or "") == "stalled"), None)
         h = c.get("stalled_holder")
@@ -143,6 +147,11 @@ def block(c: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
         lines = [_line(_name(disk), _focus(disk), disk_title(disk.get("holder")))]
         word = DISK_WORD.capitalize()
         return {**out, "css": "waiting", "word": word, "lines": lines, "read": str(disk.get("qid") or "")}
+    return None
+
+
+def _holder_block(c: Mapping[str, Any], out: dict[str, Any]) -> dict[str, Any] | None:
+    """What the card's holder makes it: *With you*, *Answered*, limited, working or in review."""
     held = _holder_row(c)
     if held is not None and _with(held):
         lines = [_line(f"in {_name(held)}", _focus(held))]
@@ -161,6 +170,12 @@ def block(c: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
     if held is not None:
         lines = [_line(_pr(held))] if _pr(held) else []
         return {**out, "css": "review", "word": "In review", "lines": lines, "read": str(held.get("qid") or "")}
+    return None
+
+
+def _group_block(c: Mapping[str, Any], out: dict[str, Any]) -> dict[str, Any]:
+    """Where nothing above holds, the card's group: waiting, working, or its place Up next."""
+    group = str(c.get("group") or "")
     if group == "waiting" and (w := c.get("wait")):
         column, phrase = str(w.get("column") or ""), str(w.get("phrase") or "")
         dated = WAIT_DATED.match(phrase)
@@ -178,6 +193,14 @@ def block(c: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3714
     nums = list(dict.fromkeys(str(p) for p, _ in places))
     lines = [_line(f"next in {r}" if len(nums) == 1 else f"{p} in {r}") for p, r in places]
     return {**out, "css": "next", "word": " · ".join(nums), "lines": lines}
+
+
+def block(c: Mapping[str, Any]) -> dict[str, Any]:
+    """The block at a card's left (§4.5 screen 12 *The block*): the first row of the table that holds, as
+    `{css, word, lines, title, read}` — `lines` its small print (`{text, href, title}`), `read` the qid of the entry
+    the words are read from, "" where they are read from none."""
+    out: dict[str, Any] = {"css": "", "word": "", "lines": [], "title": "", "read": ""}
+    return _you_block(c, out) or _stalled_block(c, out) or _holder_block(c, out) or _group_block(c, out)
 
 
 def answered_block(c: Mapping[str, Any]) -> dict[str, str]:
@@ -524,7 +547,22 @@ def _label(span: str) -> str:
     return _text(m.group(1)) if m else ""
 
 
-def recommended_first(markup: str, pick: str | None) -> tuple[str, str]:
+_RECOMMENDED = re.compile(r"^[ \t]*(?:- )?\*\*Recommended:\*\*[ \t]*(.*)$", re.M)
+_HEAD_ENDS = r"(?=[ \t]*(?:$|[—–:.,;(]|- ))"
+
+
+def _recommended_form(spans: list[str], detail: str) -> str:
+    """The form the asking session recommends, by its head, "" for none: a form is never the marked answer, so its
+    name opening **Recommended** in the item's `detail` is all that says it."""
+    said = m.group(1) if (m := _RECOMMENDED.search(detail)) else ""
+    for span in spans:
+        head = _label(span).removesuffix("…")
+        if "data-form" in span and re.match(re.escape(head) + _HEAD_ENDS, said, re.I):
+            return head
+    return ""
+
+
+def recommended_first(markup: str, pick: str | None, detail: str = "") -> tuple[str, str]:
     """An item's row with the explainer's answer `pick` filled and first, none filled where it is None, and *In your
     own words.* beside **Something else…**: `(row, the label the asking session recommends, "" for none)`."""
     spans = _answer_spans(markup)
@@ -545,6 +583,7 @@ def recommended_first(markup: str, pick: str | None) -> tuple[str, str]:
             first.append(span.replace('class="btn sm answer', 'class="btn sm answer rec', 1))
         else:
             drawn.append(span)
+    asker = asker or _recommended_form([markup[a:b] for a, b in spans], detail)
     ordered = iter(first + drawn)
     out, at = [], 0
     for a, b in spans:
@@ -554,11 +593,127 @@ def recommended_first(markup: str, pick: str | None) -> tuple[str, str]:
     return "".join(out), asker
 
 
+def _explained_row(markup: str, words: Mapping[str, Any], detail: str) -> tuple[str, str, bool]:
+    """An explained question's row before it is cut up: `(row, the asker's label, whether a *context* fold is behind
+    it)`."""
+    markup, asker = recommended_first(markup, words.get("recommend"), detail)
+    return markup, asker, _take_context(markup)[0] != markup  # the fold, lazy on the Queue
+
+
+def _explain_row(new: str, explain: Mapping[str, Any], asker: str, how: str, page: bool) -> tuple[str, str, str]:
+    """`(what stands above the answers, the bar, the quiet line under it)` of an explained question."""
+    lines = _explain_parts("words", explain["words"], asker)
+    after = _explain_parts("links", how, page, explain.get("synopsis"), explain.get("pr"), explain.get("pr_url"))
+    return lines, new.replace(_BAR, _BAR.replace("qabar", "qabar qx"), 1), after
+
+
+def _drop_of(page: bool, line: bool, words: object) -> Any:
+    """What `_cut` takes out of a row, None on a card's page."""
+    if page:
+        return None
+    if line:
+        return _not_on_line
+    return _not_on_explained if words else _not_on_ticket
+
+
 def _explain_parts(macro: str, *args: Any) -> str:
     return str(getattr(templates.env.get_template("queue_explain.html").module, macro)(*args))
 
 
-def item(  # noqa: C901 — TD-3714
+def _page_parts(markup: str, page: bool) -> tuple[str, str, str, str, str]:
+    """`(markup, context, full, paths, sentence)`: on the card's page the context is taken out of the row."""
+    context = full = paths = sentence = ""
+    if page:
+        # the question's own sentence names its panel where two are about one entry
+        sentence = _text(s.group(1)) if (s := _SENTENCE.search(markup)) else ""
+        # the context keeps its row's path links where it is moved to (§4.6, TD-1108)
+        paths = " ".join(m.group(0) for m in _PATHS.finditer(markup))
+        markup, context, full = _take_context(markup)
+    return markup, context, full, paths, sentence
+
+
+def _has_else_form(bar: str) -> bool:
+    """A **Something else…** that opens a form."""
+    return any(
+        "data-form" in attrs and _text(body).startswith("Something else")
+        for attrs, body in (
+            (mm.group(2) or "", mm.group(3) or "") for mm in _CONTROL.finditer(bar) if mm.group(1) == "button"
+        )
+    )
+
+
+def _lead_lines(pairs: list[tuple[dict[str, str], str, str]], want: str, page: bool, line: bool) -> str:
+    """The quiet line of what an answer leads to, drawn above the bar."""
+    rec = [i for i, (attrs, _, _) in enumerate(pairs) if "rec" in attrs.get("class", "").split()]
+    drawn = drawn_leads(rec, want, len(pairs))
+    leads = [(label, c) for i, (_, label, c) in enumerate(pairs) if i in drawn]
+
+    lines = "".join(
+        f'<p class="qlead">{html.escape(label.strip(chr(8220) + chr(8221)))}: {html.escape(c.rstrip("."))}.</p>'
+        for label, c in leads
+        if c and not page and not line  # the page says each consequence beside its button
+    )
+    return lines
+
+
+def _proxy(more: list[dict[str, str]], tag: str, attrs: dict[str, str], body: str) -> str:
+    """A control hidden in place, named in `more` for the ⋯."""
+    label = _text(body)
+    if label == "Answer…":
+        label = "Answer in your own words…"
+    n = str(len(more))
+    more.append({"label": label})
+    return f'<{tag} data-px="{n}" data-pxl="{html.escape(label)}">{body}</{tag.split()[0]}>'
+
+
+def _ticket_control(more: list[dict[str, str]], want: str, question: bool, else_form: bool, mm: re.Match[str]) -> str:
+    """One control of the bar as the card draws it: kept, filled, hidden behind a proxy, or gone."""
+    whole = mm.group(0)
+    if whole.startswith("<details"):  # an item's own ⋯: its items become the ticket's proxies
+        at = whole.index('<div class="menu"')
+        head = whole[len('<details class="more qdots">') : at]
+
+        def menu_item(x: re.Match[str]) -> str:
+            raw = x.group(2)
+            return _proxy(more, f"{x.group(1)}{_add_class(raw, 'qhid')}", _attrs(raw), x.group(3))
+
+        return '<details class="more qdots qhid">' + head + _CONTROL.sub(menu_item, whole[at:])
+    tag, raw, body = mm.group(1), mm.group(2), mm.group(3)
+    attrs = _attrs(raw)
+    cls = attrs.get("class", "").split()
+    label = _text(body)
+    if "qstart" in cls:
+        if want == "do":
+            return f"<{tag}{_add_class(raw, 'primary')}>{body}</{tag}>"
+        return whole
+    if not question:
+        return whole
+    answer = "answer" in cls and attrs.get("data-act") != "not-clear" and "qentry" not in cls
+    if answer or label == "Done":
+        if want == "do" and "rec" in cls:
+            raw = raw.replace(" rec", "")
+        return f"<{tag}{raw}>{body}</{tag}>"
+    if label == "Answer…" and else_form:
+        return ""  # no name and no key reaches it
+    return _proxy(more, f"{tag}{_add_class(raw, 'qhid')}", attrs, body)
+
+
+def _ticket_said(mm: re.Match[str]) -> str:
+    """The sentence after a drawn control: none on a hidden one, a ⋯, or an answer with its own consequence."""
+    if mm.group(1) is None:
+        return mm.group(0)
+    attrs = _attrs(mm.group(2))
+    if "qhid" in attrs.get("class", "").split():
+        return mm.group(0)
+    if mm.string[mm.end() :].lstrip().startswith('<span class="st alead">'):
+        return mm.group(0)
+    body = mm.group(3)
+    al = re.search(r'<span class="alabel">(.*?)</span>', body, re.S)
+    line = _sentence(_text(al.group(1) if al else body), attrs)
+    return mm.group(0) + (f'<span class="qbwhat">{html.escape(line)}</span>' if line else "")
+
+
+def item(
     markup: str,
     want: str = "decide",
     href: str = "",
@@ -578,21 +733,14 @@ def item(  # noqa: C901 — TD-3714
     none, one quiet line says a session has the question."""
     markup = str(markup)  # a Markup would escape every plain string joined to it
     msg = m.group(1) if (m := _MSG.search(markup)) else ""
-    context = full = paths = sentence = ""
-    words = (explain or {}).get("words") if _bar_span(markup) else None
-    asker, behind = "", False
-    if words:
-        markup, asker = recommended_first(markup, words.get("recommend"))
-        behind = _take_context(markup)[0] != markup  # a *context* fold, lazy on the Queue
-    if page:
-        # the question's own sentence names its panel where two are about one entry
-        sentence = _text(s.group(1)) if (s := _SENTENCE.search(markup)) else ""
-        # the context keeps its row's path links where it is moved to (§4.6, TD-1108)
-        paths = " ".join(m.group(0) for m in _PATHS.finditer(markup))
-        markup, context, full = _take_context(markup)
+    words, asker, behind = None, "", False
+    if explain and explain.get("words") and _bar_span(markup):
+        words = explain["words"]
+        markup, asker, behind = _explained_row(markup, words, str(explain.get("detail") or ""))
+    markup, context, full, paths, sentence = _page_parts(markup, page)
     span = _bar_span(markup)
     more: list[dict[str, str]] = []
-    drop = None if page else _not_on_line if line else _not_on_explained if words else _not_on_ticket
+    drop = _drop_of(page, line, words)
     out = {
         "more": more,
         "msg": msg,
@@ -607,94 +755,19 @@ def item(  # noqa: C901 — TD-3714
     a, b = span
     bar = markup[a:b]
     question = 'class="row gap wrap sugg qanswers"' in bar
-    else_form = any(
-        "data-form" in attrs and _text(body).startswith("Something else")
-        for attrs, body in (
-            (mm.group(2) or "", mm.group(3) or "") for mm in _CONTROL.finditer(bar) if mm.group(1) == "button"
-        )
-    )
+    else_form = _has_else_form(bar)
     pairs = [(_attrs(x.group(1)), _text(x.group(2)), _text(x.group(3))) for x in _QANS.finditer(bar)]
-    rec = [i for i, (attrs, _, _) in enumerate(pairs) if "rec" in attrs.get("class", "").split()]
-    drawn = drawn_leads(rec, want, len(pairs))
-    leads = [(label, c) for i, (_, label, c) in enumerate(pairs) if i in drawn]
-
-    def proxy(tag: str, attrs: dict[str, str], body: str) -> str:
-        label = _text(body)
-        if label == "Answer…":
-            label = "Answer in your own words…"
-        n = str(len(more))
-        more.append({"label": label})
-        return f'<{tag} data-px="{n}" data-pxl="{html.escape(label)}">{body}</{tag.split()[0]}>'
-
-    def control(mm: re.Match[str]) -> str:
-        whole = mm.group(0)
-        if whole.startswith("<details"):  # an item's own ⋯: its items become the ticket's proxies
-            at = whole.index('<div class="menu"')
-            head = whole[len('<details class="more qdots">') : at]
-
-            def menu_item(x: re.Match[str]) -> str:
-                raw = x.group(2)
-                return proxy(f"{x.group(1)}{_add_class(raw, 'qhid')}", _attrs(raw), x.group(3))
-
-            return '<details class="more qdots qhid">' + head + _CONTROL.sub(menu_item, whole[at:])
-        tag, raw, body = mm.group(1), mm.group(2), mm.group(3)
-        attrs = _attrs(raw)
-        cls = attrs.get("class", "").split()
-        label = _text(body)
-        if "qstart" in cls:
-            if want == "do":
-                return f"<{tag}{_add_class(raw, 'primary')}>{body}</{tag}>"
-            return whole
-        if not question:
-            return whole
-        answer = "answer" in cls and attrs.get("data-act") != "not-clear" and "qentry" not in cls
-        if answer or label == "Done":
-            if want == "do" and "rec" in cls:
-                raw = raw.replace(" rec", "")
-            return f"<{tag}{raw}>{body}</{tag}>"
-        if label == "Answer…" and else_form:
-            return ""  # no name and no key reaches it
-        return proxy(f"{tag}{_add_class(raw, 'qhid')}", attrs, body)
-
-    def said(mm: re.Match[str]) -> str:
-        """The sentence after a drawn control: none on a hidden one, a ⋯, or an answer with its own consequence."""
-        if mm.group(1) is None:
-            return mm.group(0)
-        attrs = _attrs(mm.group(2))
-        if "qhid" in attrs.get("class", "").split():
-            return mm.group(0)
-        if mm.string[mm.end() :].lstrip().startswith('<span class="st alead">'):
-            return mm.group(0)
-        body = mm.group(3)
-        al = re.search(r'<span class="alabel">(.*?)</span>', body, re.S)
-        line = _sentence(_text(al.group(1) if al else body), attrs)
-        return mm.group(0) + (f'<span class="qbwhat">{html.escape(line)}</span>' if line else "")
-
-    new = _CONTROL.sub(control, bar)
+    new = _CONTROL.sub(partial(_ticket_control, more, want, question, else_form), bar)
     if page:
-        new = _CONTROL.sub(said, new)
+        new = _CONTROL.sub(_ticket_said, new)
     if href and not words:
         link = f'<a class="btn sm ghost qdetails" href="{html.escape(href)}" data-cardhref>Details</a>'
         at = new.find('<span class="row gap qabarright">')
         new = new[:at] + link + new[at:] if at >= 0 else new + link
-    lines = "".join(
-        f'<p class="qlead">{html.escape(label.strip(chr(8220) + chr(8221)))}: {html.escape(c.rstrip("."))}.</p>'
-        for label, c in leads
-        if c and not page and not line and not words  # the page, and an explained card, say each beside its button
-    )
-    after = ""
+    lines, after = _lead_lines(pairs, want, page, line), ""
     if explain and words:
-        how = f"#how-{msg}" if page else f"{href}#how-{msg}"
-        lines = _explain_parts("words", words, asker)
-        after = _explain_parts(
-            "links",
-            how if behind else "",
-            page,
-            explain.get("synopsis"),
-            explain.get("pr"),
-            explain.get("pr_url"),
-        )
-        new = new.replace(_BAR, _BAR.replace("qabar", "qabar qx"), 1)
+        how = f"{'' if page else href}#how-{msg}" if behind else ""
+        lines, new, after = _explain_row(new, explain, asker, how, page)
     elif explain:
         lines = _explain_parts("waiting") + lines
     end = markup.index("</div>", b) + len("</div>")  # the bar's own end

@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 from test_moved_needs import _ask, _cards, _moved, _q, _view
 from test_queue import NOW
+from test_queue_covers_once import drawn, ledger_row
 
 from sessionorc import board, ledger
 from sessionorc.agent_tick import TickMixin
@@ -192,3 +193,37 @@ def test_two_questions_on_one_cards_page_each_say_whose_how_it_got_here_is(tmp_p
     for panel in panels:
         head = re.search(r'<div class="qph">(.*?)</div>', panel, re.S)
         assert head and "About the question" not in head[1] and re.search(r"TD-00[12]", head[1])
+
+
+def _line_draws(context: str, *explained: int) -> list[str]:
+    """What an unmoved repo's board line draws where TD-050 and its part TD-048 ask, the entries in `explained` each
+    with words of their own: each drawn item's `about`."""
+    line = {"row": "board", "kind": "decide", "repo_name": "r", "id": "board:/r:3", "key": "board:k1", "text": "Pick.",
+            "context": context, "parts": ["TD-048"], "decided": None, "home": "queue", "on_card": "r#TD-050",
+            "on_row": "r#TD-050"}  # fmt: skip
+    rows = [ledger_row(n, "r#TD-050") for n in (48, 50)]
+    for row, n in zip(rows, (48, 50), strict=True):
+        if n in explained:
+            row["explained"] = {"words": {"about": str(n)}, "pr": None}
+    got = attach({"needs": [line]}, drawn, rows)["cards"]["r#TD-050"]
+    return [m["explain"]["words"]["about"] for items in got.values() for m in items if "explain" in m]
+
+
+def test_a_board_line_draws_its_own_entrys_words_never_those_of_one_it_only_names():
+    asks = "TD-050 decision (paul)."
+    assert _line_draws(asks, 48, 50) == ["50"] and _line_draws(asks, 50) == ["50"]
+    assert _line_draws(asks, 48) == []  # its part's question is another's
+    assert _line_draws("TD-050 · the design.", 48, 50) == []  # no gate: the explainer counts it under none
+
+
+def test_a_form_the_asker_recommends_is_named_beside_the_explainers_answer(tmp_path):
+    body = (
+        "**Ask:** Do it?\n\n**Answers:** Go — I do it | Hold: <note> — nothing is done\n\n**Lifts:** Go\n\n"
+        "**Recommended:** Hold — the reviews are still open.\n\n"
+    )
+    _c, html = _card(tmp_path, {**WORDS, "recommend": "Go"}, body=body)
+    assert "Recommended: Go.</b>" in html and "The session that asked recommends Hold." in html
+    assert _buttons(html)[0] == ("Go", True)
+    other = body.replace("Hold — the", "Holding off: the")  # a word that only starts like the form names none
+    _c, html = _card(tmp_path / "o", {**WORDS, "recommend": "Go"}, body=other)
+    assert "The session that asked" not in html
