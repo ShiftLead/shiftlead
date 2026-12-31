@@ -2,17 +2,17 @@
  "id": "TD-4809",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-4809",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-4809",
  "pr": 7536,
- "entered_at": "2026-12-31T18:57:48Z",
+ "entered_at": "2026-12-31T19:13:25Z",
  "counts": {
-  "design:work-pushed": 1,
+  "design:work-pushed": 2,
   "first-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -103,6 +103,55 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:57:48Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "The first read's five findings are answered in the design, TD-4814 and the synopsis; precheck green on 4a0911abfd",
+   "by": "ao-shiftlead-design-td-4809",
+   "to": "first-read",
+   "head": "4a0911abfd2bdeaf31007c9c8d234c4cd9ed4877",
+   "run": {
+    "session": "ao-shiftlead-design-td-4809",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:59:37Z",
+    "ended": "2026-12-31T19:13:25Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1545201,
+      "cache_write": 146282,
+      "input": 28,
+      "output": 15117,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7817
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 40,
+      "output": 25475,
+      "cache_read": 3093463,
+      "cache_write": 211465,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8201
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T19:13:25Z"
   }
  ],
  "intent": null,
