@@ -2,17 +2,17 @@
  "id": "TD-4718",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4718",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4718",
  "pr": 7438,
- "entered_at": "2026-12-31T01:34:47Z",
+ "entered_at": "2026-12-31T01:37:41Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "1a214eed16beb5be83c6a55d2cfb5cc469409406",
+   "head": "3aa9bd84c3792c1a1a44f55b26dfa4d61dcec51e",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T01:34:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7438 at 3aa9bd84c3: 4 findings, 1 build-changing. 1. build-changing: nothing says what a live check's session does when the build is not live in a typed repo, and the texts disagree. \u00a74.9b now says \"where the person types the deploy, a session writes no such gate\". \u00a74.9c (*A live check under a flow*, the row \"It waits for an event nobody can cause\") and the live-check mechanics in src/shiftlead/stage_start.py (LIVE_CHECK) still tell every such session to add a fresh event gate and end check-waits. check-waits is refused unless the pull request adds a blocker that holds (CHECK_WAITS_FACT). So a session that obeys \u00a74.9b has no stated outcome, and the check stays pickable, to be claimed again until the person deploys. One that obeys its mechanics writes a gate on promote/live, which never moves there. \u00a76 (\"the session that takes it finds out whether the change is running\") and TD-4725 to TD-4727 name no change to \u00a74.9c or stage_start.py. Say what holds the check in such a repo (a gate, a decision, or the home not offering it while the reading says not live, which the home can now read), and put it in \u00a74.9b, \u00a74.9c and a build's Fix and Done when. 2. minor: \u00a74.5 screens 11 and 12 still say a close is \"not yet live\" when its closing commit is in live..main. For a typed repo with paths that is untrue by \u00a76 *When a merged change is live*, which cites those screens. Only the \u00a74.5a rows carry the other rule. 3. minor: \u00a76 *A block that turns from run to typed* says a run then going \"ends by itself, unwatched\". The home's bounds go with the watch: PROMOTE_BOUND is applied where the in-flight file is concluded, and PRECHECK_BOUND for a precheck on main in precheck_on_main, which TD-4725 stops calling for such a block. A hung run is never killed. The turn says nothing of a precheck going on main. 4. minor: docs/history/TD-4718.md has sections for \u00a75, \u00a76, \u00a74.5d and \u00a74.5e only; the diff also changes \u00a74.4b, \u00a74.4c, \u00a74.5, \u00a74.5a, \u00a74.7 and \u00a74.9b, and AGENTS.md asks for the dated fact under the same section. Checked and holding: the three Worth keeping lines are there and answer the three questions; a fetch of origin main brings no tag (tried, git 2.48.1); the synopsis has the README's shape; TD-4718's Done when is met apart from what finding 1 leaves open. No code or UI changes in the diff.",
+   "by": "ao-shiftlead-first-read-td-4718",
+   "to": "design",
+   "head": "3aa9bd84c3792c1a1a44f55b26dfa4d61dcec51e",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4718",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T01:35:25Z",
+    "ended": "2026-12-31T01:37:41Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 949276,
+      "cache_write": 150217,
+      "input": 18,
+      "output": 12510,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.821
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 16717,
+      "cache_read": 1583598,
+      "cache_write": 166563,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9918
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T01:37:41Z"
   }
  ],
  "intent": null,
