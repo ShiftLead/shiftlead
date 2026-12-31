@@ -3,18 +3,18 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-4787",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "td4787-live-read",
+ "pr": 7542,
  "entered_at": "2026-12-31T16:29:47Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Go back to the check \u2014 a session clears the conflict on pull request 7506 and times the page there if your live copy has the fix by then; if not, you may be asked again.",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -108,6 +108,55 @@
    "to": "build",
    "head": null,
    "at": "2026-12-31T16:29:47Z"
+  },
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Read the live card page with TD-4786 live: first byte 659 ms (budget 500), DOM ready 1,055 ms (budget 1,000). #7542 files TD-4819 (the cure) and blocks TD-4787 on it.",
+   "by": "ao-shiftlead-build-td-4787",
+   "to": "merge",
+   "head": "55cfaf96357be5a607faf3870b7f51bb9335c780",
+   "run": {
+    "session": "ao-shiftlead-build-td-4787",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T19:33:19Z",
+    "ended": "2026-12-31T19:45:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2638653,
+      "cache_write": 184978,
+      "input": 64,
+      "output": 18597,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1898
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 7809,
+      "cache_read": 988010,
+      "cache_write": 68731,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4519
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T19:45:46Z"
   }
  ],
  "intent": null,
@@ -132,7 +181,12 @@
   "ao-shiftlead-review-td-4787": {}
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
- "check_waits": null,
- "merging": null,
- "gate_after_merge": false
+ "check_waits": 7542,
+ "merging": {
+  "head": "55cfaf96357be5a607faf3870b7f51bb9335c780",
+  "stage": "build",
+  "outcome": "check-waits"
+ },
+ "gate_after_merge": false,
+ "last_step": null
 }
