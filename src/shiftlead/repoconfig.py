@@ -136,7 +136,7 @@ ENTRY_PLACEHOLDER = "{entry}"
 # not a brief — its first sentence `WORK_OPENING`'s by the chosen entry's `why_key` (its own slots the page it
 # was pressed on, the id, the repo and the ledger file), then the card's ids, waits on me and the rest.
 WORK_TEMPLATE = "work.md"
-WORK_SLOTS = ("{opening}", "{mine}", "{rest}", "{held}")
+WORK_SLOTS = ("{opening}", "{mine}", "{rest}", "{held}", "{close}")
 WORK_CARD = "{card}"  # filled last, after `WORK_SLOTS` (TD-1903)
 WORK_OPENING = {
     "yours": "I opened this session from the {where} to work {id} of {repo}'s ledger ({ledger}) myself: it waits "
@@ -476,6 +476,31 @@ def merge_line(check: str, squash: str) -> str:
     )
 
 
+# **Tell me more** (design §4.9i *Tell me more*, TD-4169): the opening sentences in place of `WORK_OPENING`'s on a
+# question's button, `{item}` the question's item id and `{id}` the entry it is about
+WORK_TELL = (
+    "I opened this session from the Queue with Tell me more on {item}, a question about {id} of {repo}'s ledger "
+    "({ledger}). First explain the question to me in under 150 words, checked against the entry, its pull request "
+    "and its last review, and say where you disagree with the card. Then answer what I ask. Change nothing but the "
+    "answer I give you."
+)
+# …the closing paragraph of `work.md` on any other press, and Tell me more's in its place: how the answer is recorded
+WORK_CLOSE = (
+    "Read the entry, check the code and the design for what is already built or decided, and tell me in a few lines "
+    "what it asks of me and what you would do first."
+)
+WORK_TELL_CLOSE = (
+    "When I give you my answer, repeat its label back to me and then record it with `agent-cadence lift {id} --answer "
+    '"<label>"`, and land it as cadence §2.4.7 has a person\'s own session do, on the branch you are on. For *Not '
+    "yet*, or where the lift is refused, tell me which button on the card to press instead."
+)
+# …and its holder sentence: the answer is still this session's to record, the holder's work still its own
+WORK_TELL_HELD = (
+    "{id} is held by {name}{branch}{review}, so the work on it is that session's: read its branch and its PR, but "
+    "never push to them. Recording my answer is still yours to do."
+)
+
+
 def work_text(
     id_: str,
     repo: str,
@@ -491,6 +516,7 @@ def work_text(
     added: str = "",
     held: Mapping[str, Any] | None = None,
     steps: Sequence[str] = (),
+    tell: str = "",
 ) -> str:
     """`work.md` filled: the opening prompt **Start session** sends (TD-678, TD-912). `why` a key of
     `WORK_OPENING` — *yours* (`Owner: paul`), *decision* (`decision (paul)`), *step* (a moved repo's `step (paul)`),
@@ -522,15 +548,21 @@ def work_text(
         opening = (WORK_STEPS_ENTRIES if lines else WORK_STEPS).replace("{steps}", ", ".join(steps))
     for slot, value in (("{where}", where), ("{id}", id_), ("{repo}", repo), ("{ledger}", ledger)):
         opening = opening.replace(slot, value)
+    close = WORK_CLOSE
+    if tell:  # **Tell me more**: the question first, and the answer recorded (§4.9i, TD-4169)
+        opening, close = WORK_TELL.replace("{item}", tell), WORK_TELL_CLOSE.replace("{id}", id_)
+        for slot, value in (("{id}", id_), ("{repo}", repo), ("{ledger}", ledger)):
+            opening = opening.replace(slot, value)
     ids = [", ".join(mine) or "none", ", ".join(rest) or "none"]
-    for slot, value in zip(WORK_SLOTS, (opening, *ids, _held(held, id_, kept)), strict=True):
+    holder = _held(held, id_, kept, WORK_TELL_HELD if tell else "")
+    for slot, value in zip(WORK_SLOTS, (opening, *ids, holder, close), strict=True):
         text = text.replace(slot, value)
     # no card: the slot and its blank lines go, one paragraph as before the slot (TD-1903)
     text = text.replace(WORK_CARD, "\n".join(card)) if card else text.replace(f"\n\n{WORK_CARD}\n\n", " ")
     return _with(text.strip(), added)
 
 
-def _held(held: Mapping[str, Any] | None, id_: str, kept: bool) -> str:
+def _held(held: Mapping[str, Any] | None, id_: str, kept: bool, sentence: str = "") -> str:
     """`{held}` filled: `" "` and `WORK_HELD` where another session holds `id_`, else `""` (TD-1984)."""
     held = held or {}
     name = str(held.get("name") or "")
@@ -538,7 +570,7 @@ def _held(held: Mapping[str, Any] | None, id_: str, kept: bool) -> str:
         return ""
     branch = str(held.get("branch") or held.get("git_branch") or "")
     pr = held.get("pr") or held.get("review_pr")
-    text = WORK_HELD + ("" if kept else WORK_HELD_TAKE)
+    text = sentence or WORK_HELD + ("" if kept else WORK_HELD_TAKE)
     for slot, value in (
         ("{branch}", f" on its branch {branch}" if branch else ""),
         ("{review}", f", in review #{pr}" if pr else ""),

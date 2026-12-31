@@ -278,7 +278,7 @@ def test_an_early_ledger_item_is_grey_counted_on_no_pill_and_counts_for_start_se
     assert answered_case({"row": "ledger", "early": True}) == "early"
     assert answered_case({"row": "ledger", "early": True, "then_yours": ["r#TD-9"]}) == "then_yours"
     marked = {**ledger_row(1), "early": True, "early_line": "once TD-002 closes"}
-    got = drawn_attach({}, lambda e, sec: e.get("id"), [marked], lambda c, ref, on: {"repo": "r", "ref": ref})
+    got = drawn_attach({}, lambda e, sec: e.get("id"), [marked], lambda c, ref, on, *_: {"repo": "r", "ref": ref})
     items = got["cards"]["r#TD-001"]["needs"]
     assert [(m["item"], m["want"]) for m in items] == [("r#TD-001", "answered")] and items[0]["starts"]
     w = card_wants({"needs": items}, "r#TD-001", True)
