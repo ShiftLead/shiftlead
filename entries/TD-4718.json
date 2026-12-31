@@ -2,17 +2,17 @@
  "id": "TD-4718",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4718",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4718",
  "pr": 7438,
- "entered_at": "2026-12-31T02:05:16Z",
+ "entered_at": "2026-12-31T02:09:22Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3aa9bd84c3792c1a1a44f55b26dfa4d61dcec51e",
+   "head": "2e82bdc96a26feadf1942f887965a99ba065bc6b",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T02:05:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of TD-4718 (#7438) at 2e82bdc96a26. Five findings, three build-changing. 1. build-changing (\u00a76 \"A deploy only the person can run\"; \u00a74.5d): a part whose `check` answers a commit that main cannot be compared with is not defined. This is likely where the person deploys from an unpushed commit: the home's checkout lacks it, so live..main cannot be listed. \u00a74.5d gives the words \"cannot be compared with main\", but \u00a76 sets `pending` null only for a failed check and for over 1,000 behind, and never says such a part is \"not read\". The line is drawn only while something waits or a part is \"not read\", and a change is \"live\" when every part was read and it waits for none. A builder who counts this part as read, with nothing waiting, hides the line, marks closes live and offers live checks for a build that may not be deployed. Say it is not read (`pending` null, line drawn, marks unknown, live check \"no\"), and add it to the tests in TD-4725 and TD-4726. 2. build-changing (entry, \"Worth keeping\"): \"Stores or adds: nothing on disk\" is false. \u00a76 \"A typed block is kept whole\" writes `promotes/<repo>/block.json` as `{sha, promote}`, every key of the block, and TD-4725 or TD-2363 builds it. Name it, with why (main cannot be read). 3. build-changing (\u00a74.9b, the items next to the new one): two statements are now false for a typed repo. \"The lane\" still says what is pickable is what cadence's `ledger.py --pickable` says, since the gate is a blocker it reads; the home's mark has no gate, so `--pickable` lists a check ShiftLead holds. \"The `Kind:` line\" still says a PR is live when its squash commit is an ancestor of `promotes.<repo>.live`; with `paths` or several parts, \u00a76 \"When a merged change is live\" decides, and several parts have no single `live`. 4. minor: `ao doctor` reads the promote reading too and is in neither TD-4725 nor \u00a74.7. `cli._this_promote` takes the reading of the current checkout, or the only one there is, and `doctor._build` words it as the agent's own build. A typed repo would give a standing warning there (\"live X, main Y ... auto off\", or \"not read\" with several parts, which have no `live`). A typed reading should not be taken for the agent line. 5. minor (synopsis, \"What it assumes\"): it leaves out that each part's `paths` cover what the part is made of. A change outside every listed folder (shared code, say) never shows as waiting, reads as live, and its live check is offered at once. Checked and holding: the stage pass takes its entries from the home's reading, so the new waiting mark reaches it; `check-waits` accepts an `until` for the next day; history has a line under each changed section.",
+   "by": "ao-shiftlead-first-read-td-4718",
+   "to": "design",
+   "head": "2e82bdc96a26feadf1942f887965a99ba065bc6b",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4718",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T02:06:07Z",
+    "ended": "2026-12-31T02:09:22Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1875336,
+      "cache_write": 192745,
+      "input": 28,
+      "output": 17045,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.129
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 50,
+      "output": 32389,
+      "cache_read": 2894136,
+      "cache_write": 325529,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9155
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T02:09:22Z"
   }
  ],
  "intent": null,
