@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-4705",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-31T04:26:35Z",
@@ -16,8 +16,70 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "Nothing to build or measure yet: promote/live (24466e2b2) holds neither TD-4703 (#7426) nor TD-4704 (#7458). Step 0 done: #7466 logs it and gates TD-4705 until 2027-01-01; the entry stays open.",
+   "by": "ao-shiftlead-build-td-4705",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-4705",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T04:26:33Z",
+    "ended": "2026-12-31T04:36:59Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 532900,
+      "cache_write": 70921,
+      "input": 16,
+      "output": 3959,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3766
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T04:36:59Z"
+  }
+ ],
+ "intent": {
+  "person": "paul",
+  "ask": "Should a session measure the live Queue's speed once the live copy holds the two speed fixes?",
+  "context": "Nothing to build or measure yet: promote/live (24466e2b2) holds neither TD-4703 (#7426) nor TD-4704 (#7458). Step 0 done: #7466 logs it and gates TD-4705 until 2027-01-01; the entry stays open.",
+  "answers": {
+   "Measure it later \u2014 A session reads the live Queue after the gate lifts on 2027-01-01, and waits again if the fixes are not live.": "build",
+   "Drop the check \u2014 Nobody measures whether the live Queue now paints within a second; the home archives the entry.": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "TD-4705 times the live Queue page after two speed fixes, because the server was taking about six seconds against a target of one second.",
+   "rounds": [],
+   "open": "Nothing was measured: the live copy does not hold TD-4703 or TD-4704 yet. The note saying so is on #7466, whose precheck passed.",
+   "links": [],
+   "full": "Nothing to build or measure yet: promote/live (24466e2b2) holds neither TD-4703 (#7426) nor TD-4704 (#7458). Step 0 done: #7466 logs it and gates TD-4705 until 2027-01-01; the entry stays open.",
+   "recommend": "Measure it later",
+   "because": "The fixes are merged but not live yet, and only the live copy can show whether the Queue is fast enough.",
+   "by": "ao-shiftlead-build-td-4705"
+  },
+  "at": "2026-12-31T04:36:59Z",
+  "nonce": "c5a5ed333962-2c3c354908a9617f",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
@@ -25,5 +87,6 @@
  "spent_before": {
   "ao-shiftlead-build-td-4705": {}
  },
- "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+ "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
+ "check_waits": null
 }
