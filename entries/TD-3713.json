@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3713",
+ "holder": null,
  "branch": "build-td-3713",
  "pr": 7483,
  "entered_at": "2026-12-31T10:21:56Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "cab71add1052ebf19dfbcd1322b58ecd47f233e1",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "cab71add1052ebf19dfbcd1322b58ecd47f233e1",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T10:21:56Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at cab71add10. No behaviour difference found, reading the whole diff of queue.py, rank.py and agent_rank.py against the old text by eye. Two minor findings, both the review's own and still open; neither blocks. 1. minor: TD-4778 understates its fault: a live claim naming no PR raises the same AttributeError in _repo_prs as one that names a PR (reproduced with both), so its Why and Done when should say any live claim on an entry with no PR by branch. 2. minor: the pull request files TD-4782, but its body names only TD-4777 and TD-4778 as found on the way. Checked: 88 non-browser Queue, rank, moved, held and complexity test files pass on the head (1284 passed); test_queue_slices.py and test_moved_needs.py pass on the code before the cut (55 passed); ruff's C901 passes on the three files with no mark left in them; the count of 15 is right; main has not touched the three files since the branch's base and the merge is clean; the head's precheck is green. Browser tests were not run here.",
+   "by": "ao-shiftlead-protected-read-td-3713",
+   "to": "merge",
+   "head": "cab71add1052ebf19dfbcd1322b58ecd47f233e1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3713",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T10:22:51Z",
+    "ended": "2026-12-31T10:31:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 344021,
+      "cache_write": 119358,
+      "input": 10,
+      "output": 6047,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1446
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T10:31:53Z"
   }
  ],
  "intent": null,
@@ -244,5 +290,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "cab71add1052ebf19dfbcd1322b58ecd47f233e1",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
