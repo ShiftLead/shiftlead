@@ -674,7 +674,8 @@ def test_with_no_other_page_open_a_join_is_sent_what_moved_while_the_page_loaded
             assert until(lambda: page.card("g2").get("state") == "idle")
             assert until(lambda: page.card("g3").get("state") == "needs-you")
             # a full stream takes a repo's PR marks and nothing else of its reading (TD-4810)
-            assert until(lambda: any(e.get("event") == "repos" and e["pr_marks"] == {"812": "merged"} for e in page.got))
+            said = {"812": "merged"}
+            assert until(lambda: any(e.get("event") == "repos" and e["pr_marks"] == said for e in page.got))
             assert until(lambda: "which?" in page.said())
 
 
