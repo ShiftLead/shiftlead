@@ -311,6 +311,7 @@ async def test_the_host_gives_the_forms_lines_alone_and_none_of_the_sorters(agen
     assert set(stubs.needles) == {"FRICTION:"}
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_every_line_from_two_profiles_a_gone_directory_and_a_node(agent, tmp_path, monkeypatch, capsys, no_scrub):
     default = tmp_path / "claude"

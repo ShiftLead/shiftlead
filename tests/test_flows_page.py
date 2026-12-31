@@ -240,6 +240,7 @@ setTimeout(() => console.log((el("flmain").innerHTML.match(/class="fltag">([^<]*
 """  # noqa: E501
 
 
+@pytest.mark.first_shape
 def test_the_pages_read_says_whether_the_format3_flows_are_in_use(home, tmp_path):
     """TD-2467: the Flows page tags a built-in and the person's own *not yet in use* only before the cut-over (§4.9c
     *The Flows page*): its read carries the marker's reading, and the head's tag follows it."""

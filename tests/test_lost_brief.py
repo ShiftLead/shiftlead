@@ -47,6 +47,7 @@ def _system(agent, sid: str) -> list[str]:
     return [e.text for e in agent.sessions[sid].inbox if e.from_ == SYSTEM]
 
 
+@pytest.mark.first_shape
 async def test_a_marked_member_is_replayed_once_its_ask_moved_and_its_sender_told(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -72,6 +73,7 @@ async def test_a_marked_member_is_replayed_once_its_ask_moved_and_its_sender_tol
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_second_loss_is_not_replayed_and_reads_brief_lost_twice(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -105,6 +107,7 @@ async def test_a_second_loss_is_not_replayed_and_reads_brief_lost_twice(agent, t
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_seats_replay_repeats_its_fills_context(agent, tmp_path):
     """The fill's *why it came* line, kept in the launch record's prompt, and `seat_filled`, as rule 3's
     fill wrote them; `lost-brief` is not a fill, so the fill ceiling does not count it."""
@@ -284,6 +287,7 @@ async def test_a_close_that_closed_then_failed_is_replayed_next_tick_without_a_s
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_two_records_marked_in_one_tick_are_each_replayed_once(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -299,6 +303,7 @@ async def test_two_records_marked_in_one_tick_are_each_replayed_once(agent, tmp_
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_the_closed_run_is_left_by_the_rest_of_the_pass(agent, tmp_path):
     """A seat still due when its brief was lost (an `every` seat keeps its `seat_due`) is replayed, and
     the rest of the tick's pass leaves its closed run alone: no fill on top of the replay."""

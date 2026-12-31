@@ -335,6 +335,7 @@ def test_the_line_text_is_ao_gates():
     )
 
 
+@pytest.mark.first_shape
 def test_trust_a_reading_for_writes_usage_max_age(client, subprocess_agent):
     """§4.5a *Settings page: Usage* **trust a reading for** (TD-233): drawn at the hour until set,
     written through `set_settings {usage}`, refused in place out of its bounds, empty clearing it."""
@@ -561,6 +562,7 @@ console.log(JSON.stringify({{flat: r("30"), day: r("10/day", "{resets}"), none: 
     assert "not a percent" in got["pct"]["error"] and got["clear"] == {"says": "no amount"}
 
 
+@pytest.mark.first_shape
 def test_the_page_draws_every_section_and_the_tab(client, subprocess_agent):
     r = client.get("/settings")
     assert r.status_code == 200
@@ -573,6 +575,7 @@ def test_the_page_draws_every_section_and_the_tab(client, subprocess_agent):
     assert org.index('id="personinbox"') < org.index('id="settingstab"')
 
 
+@pytest.mark.first_shape
 def test_the_teams_card_says_it_holds_the_flow_pick_and_points_at_the_team_page(client, subprocess_agent):
     """TD-2551: the Teams section's *i* text gives the card only what §4.5a's row keeps (the flow pick,
     Save, the link); the schedule, stop time, reserve priority, *when work appears* and balance moved to
@@ -598,6 +601,7 @@ def grind_profile(subprocess_agent):
         f.unlink(missing_ok=True)
 
 
+@pytest.mark.first_shape
 def test_a_save_writes_settings_yml_through_set_settings(client, subprocess_agent, grind_profile):
     """Each section's write goes through `set_settings` (§5): a reserve in `ao gate`'s forms, the
     promote switch, the person's editor and terminal — the refusals in the same words, and a team the
@@ -742,6 +746,7 @@ def test_the_you_card_draws_and_saves_the_file_link_and_a_templates_file(client,
         call_sync("set_settings", person={"open_in": None, "file_link": None})
 
 
+@pytest.mark.first_shape
 def test_a_team_card_sets_the_stop_time_and_priority(client, subprocess_agent):
     from sessionorc.client import call_sync
 

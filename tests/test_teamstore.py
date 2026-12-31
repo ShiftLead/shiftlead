@@ -31,6 +31,7 @@ def _row(account="acct", models=("opus",), state="signed_in", **more):
     return {"account": account, "models": list(models), "state": state, **more}
 
 
+@pytest.mark.first_shape
 def test_every_write_is_refused_before_the_marker():
     doc = _doc()
     del doc["cut_over"]
@@ -281,6 +282,7 @@ def test_team_show_reads_this_hosts_logins_with_the_teams_reserve(agent, monkeyp
     assert seen["node_mark"] == {"model": "opus"}, "the home's mark of a team on a node reaches the read"
 
 
+@pytest.mark.first_shape
 def test_after_the_cut_over_a_switched_teams_head_reads_its_started_mark(agent):
     """§4.9d *The page*, *Start and Wind down* (TD-2065): running while started, else who stopped it, with the
     sessions still ending as `finishing`; before the cut-over the head is read off the records as it was."""
@@ -326,6 +328,7 @@ def test_a_new_team_is_stopped_with_an_empty_login_list():
     assert ts.switched(doc, "db")
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize(
     ("doc", "name", "words"),
     [
@@ -339,6 +342,7 @@ def test_a_new_team_is_refused(doc, name, words):
         ts.new(doc, name, label=None, repo="r", host="h", flow="build")
 
 
+@pytest.mark.first_shape
 def test_delete_takes_the_version_and_the_marker():
     doc = _cut(a={"repo": "r", "logins": []}, b={"repo": "r"})
     for bad, words in ((None, "changed since"), ("old", "changed since")):
@@ -506,6 +510,7 @@ def test_team_mark_starts_and_winds_down_a_switched_team_and_saves_the_record(ag
     asyncio.run(go())
 
 
+@pytest.mark.first_shape
 def test_team_mark_is_refused_before_the_cut_over_for_an_unswitched_team_and_without_a_word(agent, monkeypatch):
     a = _agent_on(monkeypatch, SimpleNamespace())
 

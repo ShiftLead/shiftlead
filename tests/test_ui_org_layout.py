@@ -98,6 +98,7 @@ def page(items) -> str:
     )
 
 
+@pytest.mark.first_shape
 def test_two_teams_on_one_repo_are_two_cards_under_one_line_each_drawing_the_repo_facet(tmp_path, monkeypatch):
     """§4.9, §4.5a *team card: Repo facet* (TD-1189): two teams on one repo are two whole cards under one
     repo line, each drawing the Repo facet first with its own lanes *i*; the line's is rendered too, for

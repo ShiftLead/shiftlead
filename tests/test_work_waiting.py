@@ -60,6 +60,7 @@ def test_the_home_reads_wound_down_as_the_card_does():
     assert teamrun.wound_down is work.wound_down
 
 
+@pytest.mark.first_shape
 async def test_a_wound_down_teams_lane_news_waits_the_settle_then_is_written(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     replays: list[tuple] = []
@@ -104,6 +105,7 @@ async def test_a_wound_down_teams_lane_news_waits_the_settle_then_is_written(age
     assert "g" not in (agent._host_rec.get("teams") or {})
 
 
+@pytest.mark.first_shape
 async def test_a_build_seen_then_made_a_live_check_is_work_once_live(agent, tmp_path, monkeypatch):
     """TD-411 (§6 rule 8, TD-407): both members saw TD-005 as a build and declared; merged, it reads as
     a live check behind its `event (live)` gate, which leaves their `lane_seen` (rule 6 prunes a gone
@@ -146,6 +148,7 @@ async def test_a_build_seen_then_made_a_live_check_is_work_once_live(agent, tmp_
     assert waiting()["members"] == {"grinder-ao-1": ["TD-005"], "grinder-ao-2": ["TD-005"]}
 
 
+@pytest.mark.first_shape
 async def test_on_work_off_writes_nothing_and_a_stopped_team_is_read(agent, tmp_path):
     """`off` writes nothing; a team with nobody live that is not wound down is *stopped* and its lanes are read
     all the same (§6 rule 8 *A team that stopped*, TD-781), the mark carrying `stopped`; once it reads wound
@@ -173,6 +176,7 @@ async def test_on_work_off_writes_nothing_and_a_stopped_team_is_read(agent, tmp_
     assert mark["members"] == {"grinder-ao-1": ["TD-002"]} and "stopped" not in mark
 
 
+@pytest.mark.first_shape
 async def test_a_ledger_that_cannot_be_read_keeps_the_mark(agent, tmp_path):
     """The techlead's read of #788: *could not look* is none of rule 8's three removals. A tick
     whose ledger reading carries `error` keeps the mark and its `at`, and the ids read back need no
@@ -204,6 +208,7 @@ def test_on_work_is_ask_start_or_off():
     assert settings_mod.teams({"teams": {"g": {"on_work": "later", "reserve": 5}}}) == {"g": {"reserve": 5}}
 
 
+@pytest.mark.first_shape
 async def test_dismiss_adds_the_ids_to_lane_seen_and_a_later_entry_asks_again(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -256,6 +261,7 @@ def _orphan(id: str, kind: str, name: str, ref: str, repo: str, team: str = "g",
     )  # fmt: skip
 
 
+@pytest.mark.first_shape
 async def test_a_questions_end_is_work_for_a_wound_down_team(agent, tmp_path, monkeypatch):
     """TD-274 slice 4, design §6 rule 8 *A question's end is work*: an orphaned steer's lapse writes
     `work_waiting` for its wound-down team with no settle — the reference under the asker's name and
@@ -289,6 +295,7 @@ async def test_a_questions_end_is_work_for_a_wound_down_team(agent, tmp_path, mo
     assert agent.sessions["ao-t-designer"].lane_seen["ids"] == []  # a question ends once
 
 
+@pytest.mark.first_shape
 async def test_a_lane_id_no_longer_new_leaves_the_questions_refs_alone(agent, tmp_path, monkeypatch):
     """§6 rule 8: a mark whose members gained a lane's id beside a question's reference, once that id
     is no longer new (the entry resolved on main), keeps the question's reference alone — the id is
@@ -324,6 +331,7 @@ async def test_a_questions_end_on_a_stopped_or_live_team_or_under_off_writes_not
     assert "g" not in (agent._host_rec.get("teams") or {}), "off: nothing written"
 
 
+@pytest.mark.first_shape
 async def test_a_decided_board_line_is_work_for_a_wound_down_team(agent, tmp_path, monkeypatch):
     """TD-384 (§6 rule 8): the repo's work orders count as entries do — a decided line in a wound-down
     grinder's `free-pick` lane, owner words or not, is written as the team's work, by `board:<key>`."""

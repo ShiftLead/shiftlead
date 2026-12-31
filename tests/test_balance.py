@@ -382,6 +382,7 @@ async def test_a_member_of_a_team_over_its_line_is_refused_a_new_claim(agent, tm
         assert rec.balance_refused is None, "the line cleared and it claimed: nothing left to ring"
 
 
+@pytest.mark.first_shape
 async def test_a_stage_session_claims_the_one_entry_its_lane_names_over_the_line(agent, tmp_path):
     """Design §4.9d *Holds new work* (TD-2065): after the cut-over an entry already in a stage carries on while its
     team is over a line, so the claim of the session the home started for it, its lane that one entry, passes; any
@@ -478,6 +479,7 @@ async def test_a_refused_member_is_neither_nudged_nor_told_of_its_lane_while_the
 # -- the notes (slice 3) ----------------------------------------------------------------------------
 
 
+@pytest.mark.first_shape
 async def test_a_started_switched_team_with_no_live_session_is_held_over_its_line(agent, tmp_path):
     """Design §6 *Balance*, after the cut-over; §4.9d *Holds new work* (TD-2540): a switched team is read against its
     `repo` key with no live session, so a started team over its line is offered no new entry (`over_line`, which the
@@ -544,6 +546,7 @@ async def test_a_stopped_switched_team_carries_no_mark_and_is_told_nothing(agent
     assert len(_system(agent.person_inbox)) == 1, "a team that stopped is sent no clearing"
 
 
+@pytest.mark.first_shape
 async def test_a_switched_team_reads_its_repo_key_and_never_its_seats_queue(agent, tmp_path, monkeypatch):
     """§6 *Balance*, §4.9d *Holds new work* (TD-2540): with live sessions, a switched team is read against its `repo`
     key, not the repo its records name, and its `review` line is not read though a seat's queue is past its bound —
@@ -727,6 +730,7 @@ async def test_a_teams_started_mark_is_set_cleared_and_served_on_the_host_read(a
         assert set((await person.call("host"))["team_marks"]["db"]) == {"stopped"}
 
 
+@pytest.mark.first_shape
 async def test_a_switched_teams_stop_time_clears_its_started_mark_once(agent):
     """§6 *Team stop time*, *After the cut-over* (TD-2065): at the instant the home clears a switched team's mark and
     writes `stopped` by the stop time; a Start after the instant is not stopped again, and a team that is not switched,

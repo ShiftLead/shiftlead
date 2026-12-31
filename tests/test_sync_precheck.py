@@ -151,6 +151,7 @@ def test_a_killed_runs_tree_is_dropped_by_its_own_prefix(monkeypatch, tmp_path):
 # -- at the home --------------------------------------------------------------------------------------------
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_pass_prechecks_a_green_head_that_carries_no_status(agent, gh, pre):  # noqa: F811
     _reading(agent, _pr(checks="green", prechecked=False))  # every job skipped (TD-4164)
@@ -158,6 +159,7 @@ async def test_the_pass_prechecks_a_green_head_that_carries_no_status(agent, gh,
     assert _names(gh) == ["login", "check"] and _ran(pre, 1) == ["--pr 1097"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_pass_runs_the_precheck_before_the_gate_and_the_pr_waits_then_its_status_is_gated(agent, gh, pre):  # noqa: F811
     _reading(agent, _none())
@@ -185,6 +187,7 @@ async def test_the_pass_runs_the_precheck_before_the_gate_and_the_pr_waits_then_
     assert _entry(agent)["verdict"] == "merged"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_precheck_unset_is_no_candidate_and_the_none_pr_is_the_teams(agent, gh, pre):  # noqa: F811
     pre["command"] = None
@@ -198,6 +201,7 @@ async def test_precheck_unset_is_no_candidate_and_the_none_pr_is_the_teams(agent
     assert [o["id"] for o in await _orders(agent)] == ["pr:1097"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "why", ["the checkout has 1 uncommitted change", "the checkout is at bbbbbbb, not origin/main's head"]
@@ -213,6 +217,7 @@ async def test_a_checkout_that_cannot_run_it_is_an_uncounted_wait_without_the_ch
     assert await _orders(agent) == []
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_mains_run_going_is_an_uncounted_wait_and_the_pass_goes_on(agent, gh, pre):  # noqa: F811
     p = subprocess.Popen(["sleep", "30"], start_new_session=True)
@@ -230,6 +235,7 @@ async def test_mains_run_going_is_an_uncounted_wait_and_the_pass_goes_on(agent, 
         p.wait()
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_run_that_ended_with_no_status_is_counted_once_and_a_later_pass_starts_another(agent, gh, pre):  # noqa: F811
     pre["then"] = "exit 3"
@@ -251,6 +257,7 @@ async def test_a_run_that_ended_with_no_status_is_counted_once_and_a_later_pass_
     assert "counted" not in promote.precheck_pr_run(REPO)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_pid_null_file_is_dropped_uncounted(agent, gh, pre):  # noqa: F811
     promote._write(promote.repo_dir(REPO) / "precheck-pr.json", {"pr": 1097, "sha": HEAD, "at": now_iso(), "pid": None})
@@ -260,6 +267,7 @@ async def test_a_pid_null_file_is_dropped_uncounted(agent, gh, pre):  # noqa: F8
     assert promote.precheck_pr_run(REPO) is None and _entry(agent)["tries"] == 0
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize("moved", [True, False], ids=["head-moved", "pr-closed"])
 async def test_a_moved_head_or_a_closed_pr_kills_the_run_and_drops_the_file(agent, gh, pre, moved):  # noqa: F811
@@ -274,6 +282,7 @@ async def test_a_moved_head_or_a_closed_pr_kills_the_run_and_drops_the_file(agen
     assert not promote.alive(f["pid"], f["started"]) and promote.precheck_pr_run(REPO) is None
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_bound_kills_the_run_and_the_sync_pass_counts_it(agent, gh, pre):  # noqa: F811
     _reading(agent, _none())
@@ -287,6 +296,7 @@ async def test_the_bound_kills_the_run_and_the_sync_pass_counts_it(agent, gh, pr
     assert e["tries"] == 1 and "killed at the 20-minute bound" in e["why"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_day_waiting_at_one_head_is_refused_and_the_teams_order(agent, gh, pre):  # noqa: F811
     pre["checkout"] = "the checkout has 1 uncommitted change"

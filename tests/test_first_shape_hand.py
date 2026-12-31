@@ -36,6 +36,7 @@ def test_servicing_reads_only_a_current_built_in_tech_lead_in_the_declared_order
     assert [t["team"] for t in teams.builtin_servicing(records, root, ["b"])] == ["b", "a"]
 
 
+@pytest.mark.first_shape
 def test_a_doer_resolves_to_a_built_in_seat_after_the_marker_and_a_definition_before(roots, tmp_path):  # noqa: F811
     org, _ = ui.org_here()
     board, other = str(roots["samscrape"].resolve()), roots["other"].resolve()
@@ -67,6 +68,7 @@ def test_td_add_sends_no_first_shape_teams_after_the_marker(cli_world, capsys, m
     assert "handed to ao-web-techlead" in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_no_road_is_refused_for_want_of_a_team_after_the_marker(roots, tmp_path):  # noqa: F811
     org, _ = ui.org_here()
     nobody = str((tmp_path / "unserved").resolve())

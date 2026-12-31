@@ -60,6 +60,7 @@ def test_compose_says_what_the_brief_was_made_from_and_filling_it_gives_the_text
     assert repoconfig.prefixed(made, "B")["prefix"] == "B"
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_team_start_hands_each_member_its_prompt_from(world):  # noqa: F811
     tmp_path, state = world
@@ -78,6 +79,7 @@ def test_a_team_start_hands_each_member_its_prompt_from(world):  # noqa: F811
     assert member["slots"]["{repo}"] == {"file": str(docs / "b.md")} and member["prefix"].startswith("## Project")
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_ao_new_sends_prompt_from_with_a_role_and_never_with_a_typed_prompt(world):  # noqa: F811
     tmp_path, state = world

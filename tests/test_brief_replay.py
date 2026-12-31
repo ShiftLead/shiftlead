@@ -123,6 +123,7 @@ def _launched(sid: str) -> str:
     return json.loads((paths.launch_dir() / f"{sid}.json").read_text())["prompt"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_replay_hands_the_merged_brief_and_the_record_names_what_it_read(agent, tmp_path):
     await park_ticks(agent)
@@ -258,6 +259,7 @@ async def test_a_merged_change_marks_brief_changed_after_the_settle(agent, tmp_p
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_prompt_typed_whole_replays_as_stored(agent, tmp_path):
     await park_ticks(agent)
@@ -352,6 +354,7 @@ def _mark(rec) -> None:
     rec.git = {"dirty": 0, "unpushed": 0}
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_idle_member_whose_brief_changed_is_restarted_once_on_the_new_brief(agent, tmp_path):
     """Rule 7's second telling (TD-217 slice 4): an idle member, holding nothing, declared nothing,
@@ -391,6 +394,7 @@ async def test_an_idle_member_whose_brief_changed_is_restarted_once_on_the_new_b
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_what_the_brief_restart_leaves_alone(agent, tmp_path):
     """Never a working member, one holding a claim, one with work left or unknown, a declared one, a
@@ -435,6 +439,7 @@ async def test_what_the_brief_restart_leaves_alone(agent, tmp_path):
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_brief_restart_takes_a_member_holding_only_waiting_claims_and_carries_them(agent, tmp_path):
     """§6 rule 7 *A changed brief applies at the next entry boundary* (TD-1485, built by TD-1517): a waiting

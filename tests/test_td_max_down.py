@@ -41,6 +41,7 @@ def _out(rec) -> None:
     rec.out_of_work = {"at": now_iso(), "why": "nothing pickable"}
 
 
+@pytest.mark.first_shape
 async def test_an_out_of_work_extra_is_back_to_held_at_the_first_clean_tick_its_kept_sibling_runs_on(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -90,6 +91,7 @@ async def test_an_open_pr_of_its_own_or_unread_mail_holds_it_open(agent, tmp_pat
         assert rec.progress[0].status == "done", "a done claim is never dropped"
 
 
+@pytest.mark.first_shape
 async def test_an_extra_exited_after_declaring_is_held_and_never_restarted(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:

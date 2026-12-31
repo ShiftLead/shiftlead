@@ -253,6 +253,7 @@ async def test_work_a_paused_session_holds_is_served_at_waiting(home):  # noqa: 
     assert served["waiting"] is True and "waiting_until" not in served
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_gates_mark_carries_the_account_whether_switched_and_when_a_projection_was_read(agent, tmp_path):
     from test_usage_gate import _worker

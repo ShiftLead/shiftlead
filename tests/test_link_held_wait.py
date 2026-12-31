@@ -55,6 +55,7 @@ async def bring_back(agent, mux, after=0.2, snapshot_after=0.0):
     agent._snapshot_sent = True
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("rpc", ["wait", "pr_wait"])
 async def test_a_blocking_call_is_held_across_a_drop_and_sent_again_with_the_time_it_has_left(agent, rpc):
     as_node(agent)
@@ -108,7 +109,8 @@ async def test_a_cancelled_call_is_not_sent_again(agent):
     new = Answering()
     await bring_back(agent, new, after=0.0)
     await asyncio.sleep(0.3)
-    assert new.sent == []
+    # a switched node sends its tools' report on a new link, which is no held call
+    assert [method for method, _ in new.sent if method != "tools_report"] == []
 
 
 async def test_a_msg_over_a_dropped_link_is_refused_as_today(agent):

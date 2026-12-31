@@ -152,6 +152,7 @@ async def _submitted(agent, sid: str) -> list[str]:
     return [t.rstrip() for t in await agent.rpc_tail(sid, 30) if t.startswith("SUBMITTED ")]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_idle_member_over_its_bound_is_told_and_told_again_after_twenty_minutes(
     agent, composerstubs, tmp_path

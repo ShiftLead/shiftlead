@@ -56,6 +56,7 @@ async def _idle_for(agent, sid: str, now: datetime, long: timedelta) -> None:
     agent.sessions[sid].since = _iso(now - long)
 
 
+@pytest.mark.first_shape
 async def test_an_idle_member_with_open_work_is_nudged_once_per_stretch(agent, composerstubs, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -118,6 +119,7 @@ def _answered(mid: str, at: str) -> MailEntry:
     return MailEntry(id=mid, from_="w", to=["person"], at=at, kind="ask", text="which?", closed_reason="replied")
 
 
+@pytest.mark.first_shape
 async def test_an_owed_outcome_is_open_work_and_named_apart(agent, composerstubs, tmp_path):
     """Rule 4's owed clause (TD-258 slice 4): a member with nothing in its lane and an outcome owed
     is nudged about the outcome alone; one with both reads both, the debt after its reference; four
@@ -187,6 +189,7 @@ def _asked(mid: str, to: str, at: str, from_: str = "ao-peer", **kw) -> MailEntr
     return MailEntry(id=mid, from_=from_, to=[to], at=at, kind="ask", text="which?", **{"read_at": at, **kw})
 
 
+@pytest.mark.first_shape
 async def test_a_member_that_is_no_seat_is_nudged_for_the_questions_waiting_on_it(agent, composerstubs, tmp_path):
     """Rule 4 (TD-1435, TD-1456): a question waiting on a member that is no seat, read or not, is named
     — alone, after its open reference, from the person too — once per stretch; a closed one, an
@@ -263,6 +266,7 @@ async def test_a_member_that_is_no_seat_is_nudged_for_the_questions_waiting_on_i
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_wanted_restart_with_its_work_pushed_is_closed_and_restarted(agent, composerstubs, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -309,6 +313,7 @@ async def test_a_suspended_member_s_wanted_restart_is_never_run(agent, composers
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_wanted_restart_with_work_left_is_held_then_runs_once_pushed(agent, composerstubs, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -333,6 +338,7 @@ async def test_a_wanted_restart_with_work_left_is_held_then_runs_once_pushed(age
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_wanted_restart_counts_toward_the_ceiling_and_a_failed_close_is_retried(
     agent, composerstubs, tmp_path, monkeypatch
 ):
@@ -368,6 +374,7 @@ async def test_a_wanted_restart_counts_toward_the_ceiling_and_a_failed_close_is_
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_wanted_restart_and_its_next_ticks_leave_one_entry(agent, composerstubs, tmp_path):
     """TD-186: the run a wanted restart closed may end after the new one is created under the same
     id. Its `SessionEnd`, carrying the old run's tool id, is not the new run's exit and is ignored;
@@ -401,6 +408,7 @@ async def test_a_wanted_restart_and_its_next_ticks_leave_one_entry(agent, compos
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_ceiling_whose_window_emptied_lets_a_clean_wanted_restart_run(agent, composerstubs, tmp_path):
     """TD-186: the ceiling guards against a crash loop, not a member that has worked for hours
     since. Inside the window it holds a clean `restart_wanted`; once the window holds fewer than
@@ -427,6 +435,7 @@ async def test_a_ceiling_whose_window_emptied_lets_a_clean_wanted_restart_run(ag
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_person_s_close_after_a_wanted_restart_is_never_undone(agent, composerstubs, tmp_path):
     """TD-235: a successful wanted restart leaves its `wanted` entry, with no `error`, on the new
     record. That run declares again and a person closes it: the `closed` record is the person's,
@@ -476,6 +485,7 @@ async def test_a_person_s_close_after_a_failed_wanted_restart_is_never_undone(ag
         assert agent.sessions[sid] is rec and rec.state == "closed" and len(rec.restarts) == 1
 
 
+@pytest.mark.first_shape
 async def test_the_ticks_own_failed_close_is_marked_and_a_person_s_close_in_the_same_second_clears_it(
     agent, composerstubs, tmp_path, monkeypatch
 ):
@@ -512,6 +522,7 @@ async def test_the_ticks_own_failed_close_is_marked_and_a_person_s_close_in_the_
         assert agent.sessions[sid] is rec and rec.state == "closed" and len(rec.restarts) == 1
 
 
+@pytest.mark.first_shape
 async def test_a_close_that_fails_before_marking_the_record_leaves_no_mark(agent, composerstubs, tmp_path, monkeypatch):
     """TD-237, from the review of #752: a close that raised before it marked the record closed leaves it
     idle with its `error` entry and no `closed_for`, so a later close some other way is never read as
@@ -539,6 +550,7 @@ async def test_a_close_that_fails_before_marking_the_record_leaves_no_mark(agent
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_restart_twenty_minutes_in_is_replayed_with_new_work_and_early_without(agent, composerstubs, tmp_path):
     """TD-249 slice 7, design §4.9a *Early is decided from the record*: declared twenty minutes into
     the run, a `restart` whose run reported a new `done` is rule 2's within a tick, and one that
@@ -571,6 +583,7 @@ async def test_a_restart_twenty_minutes_in_is_replayed_with_new_work_and_early_w
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_an_exited_wanted_restart_waits_while_its_profile_is_over_the_line(agent, composerstubs, tmp_path):
     """The gate clears `gated` on an exited record, so rule 2 reads the profile's usage itself (§6 *Usage
     gate*, TD-2938): a clean member that declared `restart_wanted` and exited on its own is not replayed

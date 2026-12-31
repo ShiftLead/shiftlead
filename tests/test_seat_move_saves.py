@@ -98,6 +98,7 @@ def _raise_on(agent, monkeypatch, sid: str) -> list[str]:
 # -- the receiving record is saved first ----------------------------------------------------------------------------
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_movers_save_writes_the_receiving_record_first(agent, tmp_path, monkeypatch, no_fill):
     await park_ticks(agent)
@@ -147,6 +148,7 @@ async def test_a_failed_fill_appends_nothing_the_own_record_already_holds(agent,
 # -- the leftover rule ----------------------------------------------------------------------------------------------
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_killed_moves_leftover_on_a_held_extra_is_dropped_and_nothing_filled(agent, tmp_path, no_fill):
     """Both saves landed, the mark did not: the held extra and the own record hold one unread ask, each `to` naming
@@ -164,6 +166,7 @@ async def test_a_killed_moves_leftover_on_a_held_extra_is_dropped_and_nothing_fi
         assert [e.id for e in agent.store.load(tl3).inbox] == [], "the record it read is saved"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_failed_fills_leftover_note_on_a_held_extra_goes_as_an_ask_does(agent, tmp_path, no_fill):
     await park_ticks(agent)
@@ -193,6 +196,7 @@ async def test_a_live_extras_copy_is_left_alone(agent, tmp_path, no_fill):
         assert _ids(agent, tl2) == ["m-1"] and _ids(agent, own) == ["m-1"], "a live record reads its own mail"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_seat_whose_records_hold_different_ids_is_moved_as_today(agent, tmp_path, no_fill):
     await park_ticks(agent)
@@ -246,6 +250,7 @@ async def test_a_controllers_copy_named_in_copies_is_left_alone(agent, tmp_path,
 # -- the mark of `to` -----------------------------------------------------------------------------------------------
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_move_whose_to_no_longer_names_its_record_adds_the_target_and_drops_the_seat_records_without_it(
     agent, tmp_path, no_fill
@@ -260,6 +265,7 @@ async def test_a_move_whose_to_no_longer_names_its_record_adds_the_target_and_dr
         assert _to(agent, own, "m-1") == [["ao-other", own]] and _to(agent, w1, "m-1") == [["ao-other", own]]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_move_to_a_record_already_holding_the_id_appends_nothing(agent, tmp_path, no_fill):
     await park_ticks(agent)

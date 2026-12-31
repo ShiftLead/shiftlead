@@ -84,6 +84,7 @@ def _switch(**fields) -> None:
     settings_mod.save({"sweep": {"on": True, **fields}})
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_only_the_first_live_teams_switch_made_seat_is_due_and_a_stop_hands_it_on(agent, tmp_path):
     await park_ticks(agent)
@@ -101,6 +102,7 @@ async def test_only_the_first_live_teams_switch_made_seat_is_due_and_a_stop_hand
         await person.call("kill", id=b)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_teams_own_sweeper_wins_and_an_off_switch_clears_a_standing_due(agent, tmp_path):
     await park_ticks(agent)
@@ -128,6 +130,7 @@ async def test_a_teams_own_sweeper_wins_and_an_off_switch_clears_a_standing_due(
         await person.call("kill", id=a)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_switch_made_seats_duration_is_the_switchs_every_at_the_next_tick(agent, tmp_path):
     await park_ticks(agent)
@@ -147,6 +150,7 @@ async def test_the_switch_made_seats_duration_is_the_switchs_every_at_the_next_t
 # ── what the cards and the Settings page say (slice 2) ─────────────────────────────────────────
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_tick_records_why_a_switch_made_seat_is_held_back(agent, tmp_path):
     """§4.9b *What a sweep seat's card says*: the seat the tick holds back carries why, in `seat_count`
@@ -170,6 +174,7 @@ async def test_the_tick_records_why_a_switch_made_seat_is_held_back(agent, tmp_p
         await person.call("kill", id=b)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_mark_that_is_the_seats_only_change_is_saved(agent, tmp_path):
     """TD-1124: a seat that is not due, whose only change in a tick is its held-back mark, is saved
@@ -269,6 +274,7 @@ def test_the_sweep_cards_line_per_repo_says_what_sweeps_it(tmp_path):
     assert not setmod.sweep_card(None, [], [], {}, {})["read"], "an older agent: no card"
 
 
+@pytest.mark.first_shape
 def test_the_sweep_card_saves_the_switch_and_each_repos_line(subprocess_agent):
     from fastapi.testclient import TestClient
 

@@ -434,6 +434,7 @@ async def test_nothing_waiting_draws_no_section(served, browser_python):
     assert await _drive(browser_python, url, "empty") == {"sections": 0}
 
 
+@pytest.mark.first_shape
 async def test_the_section_is_drawn_and_fits_a_phone(served, browser_python):
     url, _ = served
     _seed()
@@ -450,6 +451,7 @@ async def test_the_section_is_drawn_and_fits_a_phone(served, browser_python):
     assert got["grouped"] == 0  # the find does not read it, and a card is no mate in a move
 
 
+@pytest.mark.first_shape
 async def test_each_press_does_its_effect(served, browser_python):
     url, _ = served
     _seed()
@@ -470,6 +472,7 @@ async def test_each_press_does_its_effect(served, browser_python):
     assert _part("n-00000001.2")["state"] == "ready"  # the create was refused: the part still waits
 
 
+@pytest.mark.first_shape
 async def test_leaving_the_page_sends_a_held_answer_once(served, agent, browser_python):
     url, seat = served
     _seed()
@@ -477,6 +480,7 @@ async def test_leaving_the_page_sends_a_held_answer_once(served, agent, browser_
     assert _part("n-00000001.1")["state"] == "sent" and len(_asks(agent, seat)) == 1
 
 
+@pytest.mark.first_shape
 async def test_approve_all_sends_what_was_drawn_and_leaves_a_refused_one_with_its_why(
     served, agent, browser_python, monkeypatch
 ):
@@ -501,6 +505,7 @@ async def test_approve_all_sends_what_was_drawn_and_leaves_a_refused_one_with_it
     assert len(_asks(agent, seat)) == 2
 
 
+@pytest.mark.first_shape
 async def test_approve_all_s_why_goes_once_the_part_reads_otherwise(
     served, agent, browser_python, tmp_path, monkeypatch
 ):
@@ -542,6 +547,7 @@ async def test_a_read_that_began_before_an_answer_was_written_does_not_take_its_
     assert await _drive(browser_python, url, "late_read") == {"held_reads": 1, "lines": 1, "cards": 0}
 
 
+@pytest.mark.first_shape
 async def test_cancel_on_approve_all_puts_the_button_back_and_sends_nothing(served, browser_python):
     url, _ = served
     _seed()
@@ -549,6 +555,7 @@ async def test_cancel_on_approve_all_puts_the_button_back_and_sends_nothing(serv
     assert _part("n-00000001.1")["state"] == "ready"
 
 
+@pytest.mark.first_shape
 async def test_each_answer_kind_does_its_effect_and_a_repo_with_no_techlead_is_never_approved(
     served, agent, browser_python
 ):

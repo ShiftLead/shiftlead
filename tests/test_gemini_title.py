@@ -317,6 +317,7 @@ async def test_the_no_saved_fallback_is_the_titles_to_overrule(agent, gem, tmp_p
     assert (s.state, s.confidence) == ("working", "title")
 
 
+@pytest.mark.first_shape
 async def test_explain_on_a_live_record_at_the_box_gives_the_rules_reason(agent, hookstub, tmp_path, monkeypatch):
     ad = GeminiAdapter(binary="gemini")
     monkeypatch.setattr(type(hookstub), "state_in_title", True, raising=False)

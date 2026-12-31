@@ -148,6 +148,7 @@ def git_repo(tmp_path):
     return root
 
 
+@pytest.mark.first_shape
 def test_ao_repo_says_what_each_row_waits_for_and_that_a_lane_only_waits(git_repo, monkeypatch, capsys):
     from shiftlead import cli
 

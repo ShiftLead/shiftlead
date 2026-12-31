@@ -84,7 +84,11 @@ def test_pages_and_shell_flow(client, tmp_path):
     assert roles["controllers"] == ["orc"] and [x["name"] for x in roles["roles"]][-1] == "inspector"
     (tmp_path / ".shiftlead.yml").write_text("roles: {grinder: {grants: [fly]}}\n")
     assert "unknown grant 'fly'" in client.get(f"/api/roles?dir={tmp_path}").json()["error"]
-    r = client.post("/new", data={"name": "x", "dir": str(tmp_path), "role": "grinder"}, follow_redirects=False)
+    r = client.post(
+        "/new",
+        data={"name": "x", "dir": str(tmp_path), "role": "grinder", "login": "claude-code:test"},
+        follow_redirects=False,
+    )
     assert r.status_code == 400 and "unknown grant" in r.text  # a malformed file: Start says so, nothing starts
     (tmp_path / ".shiftlead.yml").unlink()
     r = client.post("/shell", data={"dir": str(tmp_path), "name": "sh1"}, follow_redirects=False)
@@ -117,7 +121,11 @@ def test_pages_and_shell_flow(client, tmp_path):
     r = client.post(f"/api/sessions/{sid}/wrapup")
     assert r.status_code == 400 and "a shell runs no turns" in r.json()["detail"]
     # …and on an agent it is marked as one, which holds the doorbell off (design §4.10)
-    r = client.post("/new", data={"dir": str(tmp_path), "name": "ag", "adapter": "agentshell"}, follow_redirects=False)
+    r = client.post(
+        "/new",
+        data={"dir": str(tmp_path), "name": "ag", "adapter": "agentshell", "login": "agentshell:test"},
+        follow_redirects=False,
+    )
     assert r.status_code == 303, r.text
     aid = r.headers["location"].rsplit("/", 1)[-1]
     wait_state(client, aid, "idle")
@@ -139,6 +147,7 @@ def session_tail(client, sid):
     return s.get("tail") or []
 
 
+@pytest.mark.first_shape
 def test_new_form_errors_are_clean(client, tmp_path):
     r = client.post(
         "/new", data={"name": "x", "dir": str(tmp_path / "nope"), "adapter": "shell"}, follow_redirects=False
@@ -150,7 +159,11 @@ def test_new_form_errors_are_clean(client, tmp_path):
 
 def test_events_stream_and_permission_buttons(client, tmp_path):
     # hook-fed adapter (the child registers `hookstub`): a shell's scraped state would race the hook
-    r = client.post("/new", data={"dir": str(tmp_path), "name": "ev", "adapter": "hookstub"}, follow_redirects=False)
+    r = client.post(
+        "/new",
+        data={"dir": str(tmp_path), "name": "ev", "adapter": "hookstub", "login": "hookstub:test"},
+        follow_redirects=False,
+    )
     assert r.status_code == 303, r.text
     sid = r.headers["location"].rsplit("/", 1)[-1]
     wait_state(client, sid, "working")
@@ -780,7 +793,9 @@ def test_focus_watches_an_unattended_session(client, subprocess_agent, tmp_path)
     header toggle is named for what it does, and after **Take over** the next attach takes keys."""
     # an agent stand-in: a shell is the person's and is never made unattended (design §4.3)
     r = client.post(
-        "/new", data={"dir": str(tmp_path), "name": "watch", "adapter": "agentshell"}, follow_redirects=False
+        "/new",
+        data={"dir": str(tmp_path), "name": "watch", "adapter": "agentshell", "login": "agentshell:test"},
+        follow_redirects=False,
     )
     sid = r.headers["location"].rsplit("/", 1)[-1]
     wait_state(client, sid, "idle")
@@ -861,7 +876,9 @@ def test_hand_back_clears_a_stop_time_that_passed_while_the_person_held_it(clien
 
     # an agent stand-in: a shell is the person's and is never made unattended (design §4.3)
     r = client.post(
-        "/new", data={"dir": str(tmp_path), "name": "handback", "adapter": "agentshell"}, follow_redirects=False
+        "/new",
+        data={"dir": str(tmp_path), "name": "handback", "adapter": "agentshell", "login": "agentshell:test"},
+        follow_redirects=False,
     )
     sid = r.headers["location"].rsplit("/", 1)[-1]
     wait_state(client, sid, "idle")
@@ -920,7 +937,11 @@ def test_the_card_report_line_and_the_focus_reports_panel(client, tmp_path):
     assert "TD-027~ → #60" in html and 'class="meta scraped"' in html and "did not declare it" in html
 
     # an agent's Focus: a shell's draws no Reports and no grants (§4.5a *A record with no agent*, TD-666)
-    r = client.post("/new", data={"dir": str(tmp_path), "name": "rep", "adapter": "agentshell"}, follow_redirects=False)
+    r = client.post(
+        "/new",
+        data={"dir": str(tmp_path), "name": "rep", "adapter": "agentshell", "login": "agentshell:test"},
+        follow_redirects=False,
+    )
     sid = r.headers["location"].rsplit("/", 1)[-1]
     page = client.get(f"/focus/{sid}").text
     assert 'id="reportscard"' in page and 'id="progresslist"' in page and 'id="findinglist"' in page
@@ -986,7 +1007,7 @@ def test_the_membership_controls(client, tmp_path):
 
     # the live pages
     # the worker an agent: a shell's Focus draws no controllers chip (§4.5a *A record with no agent*, TD-666)
-    form = {"dir": str(tmp_path), "name": "mw", "adapter": "agentshell"}
+    form = {"dir": str(tmp_path), "name": "mw", "adapter": "agentshell", "login": "agentshell:test"}
     r = client.post("/new", data=form, follow_redirects=False)
     worker = r.headers["location"].rsplit("/", 1)[-1]
     r = client.post("/shell", data={"dir": str(tmp_path), "name": "morc"}, follow_redirects=False)
@@ -1091,6 +1112,7 @@ def test_the_new_session_form_shows_the_grants_it_would_give_and_only_starts_wha
             "name": "g1",
             "dir": str(tmp_path),
             "adapter": "hookstub",
+            "login": "hookstub:test",
             "role": "manager",
             "grant": "control",
         },
@@ -1104,7 +1126,14 @@ def test_the_new_session_form_shows_the_grants_it_would_give_and_only_starts_wha
     # worker presets' own is, and so is the default on an unattended start
     assert got["context_bound"] == ""  # the card's text: no bound
     for name, role, extra, bound in (("g4", "grinder", {}, "300k"), ("g5", "manager", {"unattended": "on"}, "300k")):
-        form = {"name": name, "dir": str(tmp_path / name), "adapter": "hookstub", "role": role, **extra}
+        form = {
+            "name": name,
+            "dir": str(tmp_path / name),
+            "adapter": "hookstub",
+            "login": "hookstub:test",
+            "role": role,
+            **extra,
+        }
         (tmp_path / name).mkdir()
         made = client.post("/new", data=form, follow_redirects=False)
         assert made.status_code == 303, made.text
@@ -1117,7 +1146,7 @@ def test_the_new_session_form_shows_the_grants_it_would_give_and_only_starts_wha
     other.mkdir()
     r = client.post(
         "/new",
-        data={"name": "g2", "dir": str(other), "adapter": "hookstub", "role": "manager"},
+        data={"name": "g2", "dir": str(other), "adapter": "hookstub", "login": "hookstub:test", "role": "manager"},
         follow_redirects=False,
     )
     assert r.status_code == 303
@@ -1185,7 +1214,14 @@ def test_a_stop_time_can_be_set_and_cleared_from_focus(client, tmp_path):
     """
     r = client.post(
         "/new",
-        data={"name": "st", "dir": str(tmp_path), "adapter": "hookstub", "unattended": "on", "until": "+8h"},
+        data={
+            "name": "st",
+            "dir": str(tmp_path),
+            "adapter": "hookstub",
+            "login": "hookstub:test",
+            "unattended": "on",
+            "until": "+8h",
+        },
         follow_redirects=False,
     )
     assert r.status_code == 303
@@ -1212,7 +1248,11 @@ def test_focus_offers_no_stop_control_on_an_interactive_session(client, tmp_path
     refuses one either way, and a control that is always refused is worse than none."""
     other = tmp_path / "interactive"
     other.mkdir()
-    r = client.post("/new", data={"name": "si", "dir": str(other), "adapter": "hookstub"}, follow_redirects=False)
+    r = client.post(
+        "/new",
+        data={"name": "si", "dir": str(other), "adapter": "hookstub", "login": "hookstub:test"},
+        follow_redirects=False,
+    )
     assert r.status_code == 303
     sid = r.headers["location"].rsplit("/", 1)[-1]
     assert 'data-act="stop"' not in client.get(f"/focus/{sid}").text
@@ -1271,7 +1311,7 @@ def test_the_inbox_panel_the_unread_chip_message_reply_and_delete(client, tmp_pa
 
     def mk(name):  # an agent stand-in, one directory each: mail is an agent's, and the anchor rule (§4.3, §9)
         (tmp_path / name).mkdir()
-        data = {"dir": str(tmp_path / name), "name": name, "adapter": "agentshell"}
+        data = {"dir": str(tmp_path / name), "name": name, "adapter": "agentshell", "login": "agentshell:test"}
         r = client.post("/new", data=data, follow_redirects=False)
         return r.headers["location"].rsplit("/", 1)[-1]
 
@@ -1359,7 +1399,9 @@ def test_the_top_bar_person_inbox_lists_replies_and_deletes(own_client, tmp_path
     client = own_client
     # an agent stand-in: a reply lands in its inbox, and nothing reads a shell's (design §4.3)
     r = client.post(
-        "/new", data={"dir": str(tmp_path), "name": "asker", "adapter": "agentshell"}, follow_redirects=False
+        "/new",
+        data={"dir": str(tmp_path), "name": "asker", "adapter": "agentshell", "login": "agentshell:test"},
+        follow_redirects=False,
     )
     sender = r.headers["location"].rsplit("/", 1)[-1]
     assert 'class="badge needs hidden" id="personneeds"></span>' in client.get("/").text  # hidden at zero
@@ -2223,6 +2265,7 @@ def test_restart_from_the_page_is_the_rpc_and_its_refusal_is_the_toast(client, s
     assert next(x for x in client.get("/api/sessions").json() if x["id"] == sid)["state"] == "idle"  # untouched
 
 
+@pytest.mark.first_shape
 def test_the_new_session_form_asks_in_the_order_a_person_starts_a_session(client, tmp_path):
     """§4.5a New session **the reworked form** (TD-277; TD-284 slice 1): Name and Host first, then
     Role and Profile, Team, the directory, Where, Lane, At and Until, the opening prompt,
@@ -2242,6 +2285,7 @@ def test_the_new_session_form_asks_in_the_order_a_person_starts_a_session(client
     assert '<details class="fold" id="morefields" open>' in client.get("/new?resume=abc-123").text
 
 
+@pytest.mark.first_shape
 def test_profile_is_the_one_tool_pick(client, tmp_path):
     """§4.5a New session **the reworked form** (TD-284 slice 2): no Adapter field — every profile
     names its adapter and the two could disagree — the Profile list ending with *shell (no agent)*,

@@ -549,6 +549,7 @@ async def test_the_interview_is_the_persons_own(agent, tmp_path):
         await person.call("kill", id=w)
 
 
+@pytest.mark.first_shape
 async def test_after_the_switch_over_the_interview_launches_on_the_last_used_login(agent, monkeypatch):
     """Either road — the page's and `ao prefs interview`, which names none — launches on a login after the
     switch-over, as `ao new` does (§4.9e *The launch on a login*; review of #5163, finding 2)."""

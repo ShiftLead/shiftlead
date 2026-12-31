@@ -243,6 +243,7 @@ async def test_a_refused_send_retried_once_its_cause_is_gone_lands(agent, tmp_pa
     assert not got.get("repeat") and len(_at_person(agent, second)) == 1
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_rerouted_question_folds_onto_its_moved_copy_until_that_is_answered(agent, tmp_path):
     await park_ticks(agent)
@@ -395,6 +396,7 @@ async def _move(agent) -> None:
     await agent._reroute_waiting(datetime.now(UTC))
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize("after", [False, True])
 async def test_a_reroute_to_a_seat_killed_at_the_targets_save_leaves_it_in_one_place_or_both(
@@ -433,6 +435,7 @@ async def test_a_reroute_to_the_person_killed_at_its_save_leaves_it_in_one_place
     assert len(_at_person(agent, "may I drop it?")) == (1 if after else 0)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize("after", [False, True])
 async def test_an_entry_moved_to_its_techlead_seat_killed_at_its_save_is_never_lost(
@@ -453,6 +456,7 @@ async def test_an_entry_moved_to_its_techlead_seat_killed_at_its_save_is_never_l
     assert _holds(agent, tl, "file: the parser drops rows") == (1 if after else 0)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize("after", [False, True])
 async def test_a_handed_entry_moved_to_another_team_killed_at_its_save_is_never_lost(
@@ -481,6 +485,7 @@ async def test_a_handed_entry_moved_to_another_team_killed_at_its_save_is_never_
     assert _holds(agent, second, "blank") == (1 if after else 0)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_reroute_killed_after_its_close_lands_the_retry_on_a_seat(agent, tmp_path, monkeypatch):
     await park_ticks(agent)

@@ -124,6 +124,7 @@ async def _hand(person, sid, **kw):
     return await person.call("entry_add", **{**args, "key": KEY, "doer": "agent-cadence", **kw})
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_keyed_hand_off_stores_its_fields_on_the_send_and_is_found_by_its_key(agent, tmp_path):
     repo_dir = tmp_path / "shiftlead"
@@ -150,6 +151,7 @@ async def test_a_keyed_hand_off_stores_its_fields_on_the_send_and_is_found_by_it
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_two_concurrent_keyed_calls_send_one_ask_and_a_rerouted_copy_is_skipped(agent, tmp_path):
     repo_dir = tmp_path / "shiftlead"

@@ -51,6 +51,7 @@ def _team(state, *, members: str = "exited", seat: dict | None = None, manager: 
             }  # fmt: skip
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize(
     "seat, words",
     [
@@ -73,6 +74,7 @@ def test_exited_members_start_and_a_busy_seat_is_left_running(world, capsys, sea
     assert f"techlead-ao left running ({words})" in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_left_running_is_in_the_result_and_rows_agree_with_the_start(world):  # noqa: F811
     tmp_path, state = world
     state["host"] = {"host": "local"}
@@ -236,6 +238,7 @@ def test_a_live_sweep_seat_refuses_with_its_clause_and_an_idle_clean_one_is_clos
     assert "sweep-ao-grind" in [c["name"] for c in result["closed"]]
 
 
+@pytest.mark.first_shape
 def test_startable_is_none_after_the_switch_over_marker(world):  # noqa: F811
     """Its `closes` is the *concluded* reading, which §4.9e draws for no team (TD-2076)."""
     tmp_path, state = world

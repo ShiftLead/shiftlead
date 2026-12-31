@@ -54,6 +54,7 @@ def test_no_record_is_no_first_shape_record():
     assert stuck.first_shape_record(None, "2026-12-01") is False
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
 def test_a_decided_line_names_no_lane_after_the_marker(agent, monkeypatch, marked):
     if marked:
@@ -87,6 +88,7 @@ async def test_a_schedule_replays_nobody_after_the_marker(agent, monkeypatch):
     assert spy.await_count == 0
 
 
+@pytest.mark.first_shape
 async def test_a_schedule_is_read_before_the_marker(agent, monkeypatch):
     _mark("teams:\n  g:\n    schedule: {start: reset, profile: p, window: week}\n")
     agent._read_cut_over()
@@ -104,6 +106,7 @@ def test_the_marker_date_survives_a_restart_with_an_unreadable_file(agent):
     assert again._first_shape_off and again._first_shape_cut == "2026-12-01"
 
 
+@pytest.mark.first_shape
 def test_the_page_draws_no_concluded_after_the_marker(world, client):  # noqa: F811
     tmp_path, fleet = world
     write_org(tmp_path, org_doc(tmp_path))
@@ -329,6 +332,7 @@ def _reading() -> dict:
     return {**sboard(), "prs": {"open": [], "recent": []}}
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
 async def test_a_repo_no_team_names_is_read_and_stale_readings_drop(agent, monkeypatch, marked):
     await _own_the_pass(agent)

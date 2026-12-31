@@ -30,6 +30,7 @@ async def _note(c, nid: str) -> dict:
     return next(n for n in await _notes(c) if n["id"] == nid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_only_the_holder_sends_back_and_only_words_the_ask_has(agent, tmp_path):
     repos = _registry(tmp_path, "catalog", "shopfront")
@@ -49,6 +50,7 @@ async def test_only_the_holder_sends_back_and_only_words_the_ask_has(agent, tmp_
         assert [n for n in await _notes(c) if n["source"] == "back"] == []
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_named_repo_is_ready_to_send_and_any_other_name_is_sorted(agent, tmp_path):
     repos = _registry(tmp_path, "catalog", "shopfront", "bare")
@@ -86,6 +88,7 @@ async def test_a_named_repo_is_ready_to_send_and_any_other_name_is_sorted(agent,
         assert "catalog's techlead says this is not catalog's." in sorting.Item.text(item)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_sorted_parts_card_names_no_project_the_techlead_did_not(agent, tmp_path):
     repos = _registry(tmp_path, "catalog", "shopfront")
@@ -113,6 +116,7 @@ async def test_a_sorted_parts_card_names_no_project_the_techlead_did_not(agent, 
         assert r["block"]["word"] == "shopfront" and r["sent_back"] == line
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_part_sent_back_outlives_its_first_note_and_is_a_new_ask_when_approved(agent, tmp_path):
     repos = _registry(tmp_path, "catalog", "shopfront")
@@ -130,6 +134,7 @@ async def test_a_part_sent_back_outlives_its_first_note_and_is_a_new_ask_when_ap
         assert again.entry["key"] == f"intake:{got['part']}"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_part_from_the_end_of_a_long_hand_off_is_found(agent, tmp_path):
     repos = _registry(tmp_path, "catalog")
@@ -143,6 +148,7 @@ async def test_a_part_from_the_end_of_a_long_hand_off_is_found(agent, tmp_path):
         assert (await _note(c, sent["id"]))["words"] == "the very last thing is the till"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize("node", [False, True])
 async def test_a_part_takes_the_pictures_in_its_words_and_no_other(agent, tmp_path, node):
@@ -167,6 +173,7 @@ async def test_a_part_takes_the_pictures_in_its_words_and_no_other(agent, tmp_pa
         assert "index" not in again.text
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_pictures_are_kept_while_a_named_entry_is_open(agent, tmp_path):
     repos = _registry(tmp_path, "catalog")
@@ -209,6 +216,7 @@ async def test_pictures_are_kept_while_a_named_entry_is_open(agent, tmp_path):
         assert not folder.is_dir()
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_entry_the_persons_is_offered_to_no_session_in_the_hand_off(agent, tmp_path):
     repos = _registry(tmp_path, "catalog")
@@ -250,6 +258,7 @@ def test_the_persons_own_entry_is_offered_to_no_session(gate):
     assert e["pickable"] == "no" and not ledger.lane_matches(["free-pick"], e)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_all_of_it_sent_back_closes_the_hand_off_as_an_fyi(agent, tmp_path):
     repos = _registry(tmp_path, "catalog", "shopfront")

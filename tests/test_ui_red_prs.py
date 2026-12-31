@@ -206,6 +206,7 @@ def test_the_inbox_draws_the_row_with_open_and_snooze_and_counts_it(tmp_path, mo
     assert c.get("/api/person/inbox").json()["needs"] == 1
 
 
+@pytest.mark.first_shape
 def test_after_the_cut_over_the_inbox_draws_a_forks_sync_in_a_serviced_repo(tmp_path, monkeypatch):
     """TD-2165: the Inbox page and its count read the cut-over, so a fork's sync in a serviced repo is the person's."""
     from sessionorc import teamstore
@@ -221,6 +222,7 @@ def test_after_the_cut_over_the_inbox_draws_a_forks_sync_in_a_serviced_repo(tmp_
     assert c.get("/api/person/inbox").json()["needs"] == 1  # the count reads the same rows
 
 
+@pytest.mark.first_shape
 def test_after_the_cut_over_the_org_page_counts_a_forks_sync_in_a_serviced_repo(tmp_path, monkeypatch):
     """TD-2214: the Org page's top bar reads the cut-over as the Inbox does, so its number counts a fork's sync in a
     serviced repo only after the cut-over, and nothing while the host agent is down."""

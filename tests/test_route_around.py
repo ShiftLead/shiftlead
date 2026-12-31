@@ -39,6 +39,7 @@ def _in_person(agent, mid: str):
     return next((e for e in agent.person_inbox if e.id == mid), None)
 
 
+@pytest.mark.first_shape
 async def test_a_general_ask_to_an_unable_review_seat_goes_to_the_techlead_carrying_routed(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -120,6 +121,7 @@ async def test_the_techleads_own_ask_to_an_unable_review_seat_goes_to_the_person
         assert got["entry"]["to"] == [PERSON] and got["routed"]["seat"] == rv, "never back to its own sender"
 
 
+@pytest.mark.first_shape
 async def test_the_view_says_why_a_seat_cannot_answer_and_where_its_questions_go(agent, tmp_path):
     """§4.5a card *routed around* line (TD-1473 slice 4b): the home's view of an `asks` seat `seat_able` reads
     unable carries `seat_unable` (the why) and `seat_routed_to` — *the techlead* while the team's techlead is

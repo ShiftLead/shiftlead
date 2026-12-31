@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
+import pytest
 from test_queue import _cards, _entry, _repo
 from test_queue import _rec as _qrec
 from test_queue_kept_start import _ask, _kq, _press
@@ -178,6 +179,7 @@ def test_a_name_used_once_sends_the_next_press_to_the_next_name(tmp_path, monkey
     assert kw["worktree"] == "with-td-9-2" and kw["lane"] == []
 
 
+@pytest.mark.first_shape
 def test_with_all_nine_names_taken_the_form_names_the_first_and_carries_no_lane(tmp_path, monkeypatch):
     names = ["with-td-9", *(f"with-td-9-{k}" for k in range(2, 10))]
     checks = {n: {"verdict": "supersede"} for n in names}

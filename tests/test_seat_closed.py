@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from conftest import park_ticks
 from test_finished_tick import _Home, _manager, _rec
 
@@ -32,6 +33,7 @@ def _mk(person, tmp_path):
     return mk
 
 
+@pytest.mark.first_shape
 async def test_a_question_to_a_closed_seat_survives_a_refused_fill_and_is_there_at_the_fill(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -85,6 +87,7 @@ def test_a_closed_manager_on_call_is_still_the_manager_and_its_team_reads_withou
     assert work.finished([_manager(state="working", seat=ON_CALL), g1, g2])["why"] == ["manager working"]
 
 
+@pytest.mark.first_shape
 async def test_rule_nine_winds_down_a_team_whose_manager_on_call_is_closed(agent, monkeypatch):
     """The members are closed and the person told; the closed seat gets no line, is not filled for
     it, and is never the *manager did not close* row, which reads `finished_sent_at`."""

@@ -481,7 +481,7 @@ def client(subprocess_agent):
 
 def sender_session(client, tmp_path, name="asker"):
     # an agent stand-in: a reply lands in its inbox, and nothing reads a shell's (design §4.3)
-    data = {"dir": str(tmp_path), "name": name, "adapter": "agentshell"}
+    data = {"dir": str(tmp_path), "name": name, "adapter": "agentshell", "login": "agentshell:test"}
     r = client.post("/new", data=data, follow_redirects=False)
     return r.headers["location"].rsplit("/", 1)[-1]
 
@@ -1272,7 +1272,11 @@ def test_a_permission_is_a_row_the_page_the_poll_and_the_top_bar_all_count(clien
     import sys
 
     before = client.get("/api/person/inbox").json()["needs"]
-    r = client.post("/new", data={"dir": str(tmp_path), "name": "perm", "adapter": "hookstub"}, follow_redirects=False)
+    r = client.post(
+        "/new",
+        data={"dir": str(tmp_path), "name": "perm", "adapter": "hookstub", "login": "hookstub:test"},
+        follow_redirects=False,
+    )
     sid = r.headers["location"].rsplit("/", 1)[-1]
     env = {**os.environ, "SHIFTLEAD_SESSION": sid, "SHIFTLEAD_PERMISSION_WAIT": "30"}
     payload = {"hook_event_name": "PermissionRequest", "tool_name": "Bash",

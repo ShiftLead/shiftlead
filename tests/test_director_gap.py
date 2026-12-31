@@ -109,6 +109,7 @@ def test_file_it_is_the_persons_pick_of_the_answer_labelled_file_it():
 # -- in a scratch home ------------------------------------------------------------------------------------------
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("work_after", ["on", "off"])
 async def test_a_file_it_is_filed_once_handed_at_the_fill_the_answer_makes_due(
     agent, tmp_path, live, monkeypatch, work_after

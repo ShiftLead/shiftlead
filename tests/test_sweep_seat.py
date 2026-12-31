@@ -205,6 +205,7 @@ def _end(agent, sid: str) -> None:
     agent.store.save(rec)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize(
     ("swept", "error", "due"),
@@ -231,6 +232,7 @@ async def test_the_swept_cause_reads_the_repos_stamp(agent, tmp_path, swept, err
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_swept_fill_is_remembered_and_not_due_again_within_its_duration(agent, tmp_path):
     await park_ticks(agent)
@@ -258,6 +260,7 @@ async def test_a_swept_fill_is_remembered_and_not_due_again_within_its_duration(
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_standing_swept_due_is_read_again_and_an_unreadable_board_fills_nothing(agent, tmp_path):
     await park_ticks(agent)
@@ -283,6 +286,7 @@ async def test_a_standing_swept_due_is_read_again_and_an_unreadable_board_fills_
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_idle_sweeper_whose_cause_was_met_while_it_ran_is_closed(agent, tmp_path):
     await park_ticks(agent)

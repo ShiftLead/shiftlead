@@ -206,6 +206,7 @@ async def test_a_node_askers_chain_is_read_as_the_home_keys_it(agent):
         del agent.remote["laptop"]
 
 
+@pytest.mark.first_shape
 async def test_a_team_or_a_repo_addresses_its_question_seat(agent, tmp_path, monkeypatch):
     """`msg`'s `team=` / `repo=` (design §4.10 *A team or a repo as the address*, TD-1000 slice 2): resolved
     at the home from the records, the kind an `ask` unless given, every refusal in the design's words."""
@@ -274,6 +275,7 @@ async def test_a_team_or_a_repo_addresses_its_question_seat(agent, tmp_path, mon
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_session_asks_another_repos_seat_for_a_ledger_entry(agent, tmp_path):
     """`entry_add` from a session (design §4.7 *Entries*, §4.10 *An entry handed to a seat*, TD-1000 slice 3):
     for another repo, the session's own `ask` to its question seat carrying `entry`, not `handed`, with no
@@ -341,6 +343,7 @@ async def test_a_session_asks_another_repos_seat_for_a_ledger_entry(agent, tmp_p
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_closed_seat_is_the_address_and_the_ask_fills_it(agent, tmp_path):
     """TD-1128, design §4.10 *A team or a repo as the address*: rule 3 leaves an empty seat `closed`
     (§4.10 *A seat is the exception*), so `--repo` and `--team` resolve to it while its team runs, and
@@ -409,6 +412,7 @@ def test_a_teams_question_seat_is_live_then_on_call_then_closed():
     assert one("t", [closed, rec("d", "idle", tags=False)]) is closed, "the techlead seat wins among two"
 
 
+@pytest.mark.first_shape
 async def test_a_sessions_own_ledger_request_waits_on_its_unable_seat(agent, tmp_path):
     """A session's own ledger request (TD-995: `entry`, no `handed` mark) waits on its seat even when that seat
     cannot answer: it never takes a general question's road to the person (§4.9b, TD-1443, TD-1473 slice 3)."""
@@ -444,6 +448,7 @@ def test_an_entry_request_resolves_only_to_the_techlead_seat_able_or_not():
     assert one("t", [fc], entry=True) is fc, "a team with no techlead seat keeps its one seat"
 
 
+@pytest.mark.first_shape
 async def test_a_sessions_ledger_request_lands_on_the_unable_techlead_seat_not_the_fact_check_seat(agent, tmp_path):
     """TD-1565: `ao td add --repo` while the team's techlead seat is unable and its fact-check seat is able."""
     await park_ticks(agent)  # a tick would read `tl`'s real pane over the hand-set `limited` (TD-1608)
@@ -465,6 +470,7 @@ async def test_a_sessions_ledger_request_lands_on_the_unable_techlead_seat_not_t
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_seats_extra_is_never_a_teams_question_seat(agent, tmp_path):
     """td-max (design §4.9 *Scaling with the work*, TD-1545): a seat's extra carries `seat: {trigger: asks}`, and
     its seat stands for it — `--team` resolves to the seat, never the extra, even while the extra is live."""

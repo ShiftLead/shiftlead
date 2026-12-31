@@ -149,6 +149,7 @@ def test_the_form_reads_its_own_directory_field():
     assert 'name="dir"' not in base  # the Shell's directory is asked by a dialog of its own (§4.9f)
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_start_on_another_host_carries_that_hosts_brief_and_ledger(form):
     c, calls = form
@@ -165,6 +166,7 @@ def test_start_on_another_host_carries_that_hosts_brief_and_ledger(form):
     assert ("host_files", {"host": "node1", "dir": "/srv/node/alpha", "paths": ["docs/scout.md"]}) in calls
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_start_on_a_container_node_names_the_nodes_own_launcher(form, monkeypatch):
     """TD-1014 (5), design §5 *The layout slots*: a pinned repo's `{gate}` in a brief started from the form
@@ -189,6 +191,7 @@ def test_start_on_a_container_node_names_the_nodes_own_launcher(form, monkeypatc
         assert f"Gate: {words}." in prompt, (host, prompt)
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_brief_outside_the_checkout_on_another_host_stops_start(form):
     c, calls = form
@@ -201,6 +204,7 @@ def test_a_brief_outside_the_checkout_on_another_host_stops_start(form):
     assert "create" not in [m for m, _ in calls]  # nothing was started
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_start_on_a_host_that_does_not_answer_creates_nothing(form):
     c, calls = form
@@ -209,6 +213,7 @@ def test_start_on_a_host_that_does_not_answer_creates_nothing(form):
     assert "create" not in [m for m, _ in calls]
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_role_the_other_hosts_checkout_defines_is_listed_and_started(form):
     # TD-313: the form once read none of that checkout's role directories, so a repo-defined role there

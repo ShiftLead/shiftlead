@@ -201,6 +201,7 @@ def test_the_re_read_carries_the_title_line_and_the_seams_and_never_the_cards(tm
 # -- TD-764: *needs a team*, the stale-team notes, and the hand's `entry.team` ------------------------
 
 
+@pytest.mark.first_shape
 def test_the_debt_heading_says_what_needs_a_team_and_what_is_stale_and_the_row_is_marked(tmp_path, monkeypatch):
     """§4.5 screen 11 *Technical debt*, §4.4 *An entry names its team* (TD-764): under the lanes lines,
     the repo's *needs a team* line as `ao repo` prints it, and a note for a declared name no definition
@@ -243,6 +244,7 @@ def test_the_debt_heading_says_what_needs_a_team_and_what_is_stale_and_the_row_i
     assert 'class="meta teamnote' not in html and "· needs a team</span>" in html
 
 
+@pytest.mark.first_shape
 def test_the_plan_lists_the_teams_in_the_ledgers_order(tmp_path, monkeypatch):
     """§4.10 *An entry handed to a seat* (TD-764): the teams a hand-off is sent carry the ledger's `Team` order,
     which a blank pick takes — here sam-db, though sam-grind is defined first."""

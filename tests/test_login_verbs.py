@@ -309,6 +309,7 @@ def test_add_takes_a_billing_with_the_add_and_on_a_node_after_it(monkeypatch, ca
     assert "grok:g was added, but its billing was not set" in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_verbs_are_the_persons_and_refused_before_the_switch(agent, tmp_path):
     from conftest import park_ticks

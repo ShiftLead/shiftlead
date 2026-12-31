@@ -237,6 +237,7 @@ async def test_a_pass_writes_the_entry_and_nothing_else(agent, composerstubs, tm
         await person.call("kill", id=rec.id)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_fail_types_the_line_once_and_a_second_fail_marks_the_row(agent, composerstubs, tmp_path, monkeypatch):
     await park_ticks(agent)
@@ -300,6 +301,7 @@ async def test_a_merged_fail_marks_the_row_at_once_and_one_pr_is_read_a_run(
         await person.call("kill", id=rec.id)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_who_is_read_and_who_is_told(agent, composerstubs, tmp_path, monkeypatch):
     """No registry root, a seat, an unsupervised session: no reading. No gate (an unserved repo,

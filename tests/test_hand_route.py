@@ -67,6 +67,7 @@ def roots(tmp_path, monkeypatch):
     return world(tmp_path)
 
 
+@pytest.mark.first_shape
 def test_the_doer_resolves_to_a_seat_the_boards_own_repo_or_nothing(roots):
     org, _ = ui.org_here()
     board = str(roots["samscrape"].resolve())
@@ -134,6 +135,7 @@ NONE = ({"existing": False}, [])
 SENT = ({"id": "m-1", "to": "tl-oth", "team": "oth", "doer": "other"}, [])
 
 
+@pytest.mark.first_shape
 def test_a_press_hands_the_line_to_the_doers_seat_and_closes_it_naming_the_ask(roots, monkeypatch):
     s = Script(entry_add=[NONE, SENT], board_find=[(FOUND, [])], board_edit=[({"line": 9}, [])])
     got = press(roots, monkeypatch, s)
@@ -154,6 +156,7 @@ def test_a_press_hands_the_line_to_the_doers_seat_and_closes_it_naming_the_ask(r
     assert done["action"] == "done" and done["why"] == "handed to other: m-1" and done["key"] == KEY
 
 
+@pytest.mark.first_shape
 def test_a_team_doer_passes_the_team_and_its_repo(roots, monkeypatch):
     s = Script(entry_add=[NONE, SENT], board_find=[({**FOUND, "doer": "team oth"}, [])], board_edit=[({}, [])])
     assert press(roots, monkeypatch, s).json()["toast"] == "handed to team oth"
@@ -161,6 +164,7 @@ def test_a_team_doer_passes_the_team_and_its_repo(roots, monkeypatch):
     assert send["team"] == "oth" and send["repo"] == str(roots["other"].resolve()) and send["doer"] == "team oth"
 
 
+@pytest.mark.first_shape
 def test_a_refusal_before_the_send_makes_the_decide_and_with_no_lane_a_409(roots, monkeypatch):
     # an unresolved doer: TD-1624's press, the refusal in the toast
     s = Script(entry_add=[NONE], board_find=[({**FOUND, "doer": "loose"}, [])], board_edit=[({"line": 9}, [])])
@@ -187,6 +191,7 @@ def test_a_refusal_before_the_send_makes_the_decide_and_with_no_lane_a_409(roots
     assert s.of("board_edit") == []
 
 
+@pytest.mark.first_shape
 def test_a_found_ask_only_retries_the_done_and_a_closed_line_is_taken(roots, monkeypatch):
     had = ({"id": "m-0", "to": "tl-oth", "team": "oth", "doer": "other", "existing": True}, [])
     s = Script(entry_add=[had], board_edit=[(AgentError(f"no line {KEY} on the board — reworded or closed"), [])])
@@ -200,6 +205,7 @@ def test_a_found_ask_only_retries_the_done_and_a_closed_line_is_taken(roots, mon
     assert press(roots, monkeypatch, s).json()["end"] == "taken"
 
 
+@pytest.mark.first_shape
 def test_a_done_refused_or_lost_after_the_send_leaves_the_line_open_and_says_so(roots, monkeypatch):
     s = Script(entry_add=[NONE, SENT], board_find=[(FOUND, [])], board_edit=[(AgentError("the merge failed"), [])])
     got = press(roots, monkeypatch, s)
@@ -235,6 +241,7 @@ def test_a_failed_look_stops_the_press_and_an_older_agent_says_so(roots, monkeyp
     assert "older" not in got.json()["detail"]
 
 
+@pytest.mark.first_shape
 def test_a_keyless_send_is_taken_red_and_its_failed_done_says_a_second_press_sends_again(roots, monkeypatch):
     keyless = (SENT[0], ["doer", "key", "refs"])
     s = Script(entry_add=[NONE, keyless], board_find=[(FOUND, [])], board_edit=[({}, [])])
@@ -260,6 +267,7 @@ def test_a_keyless_send_is_taken_red_and_its_failed_done_says_a_second_press_sen
     )
 
 
+@pytest.mark.first_shape
 def test_a_keyless_done_meeting_a_closed_line_is_taken_red(roots, monkeypatch):
     keyless = (SENT[0], ["doer", "key", "refs"])
     s = Script(entry_add=[NONE, keyless], board_find=[(FOUND, [])],

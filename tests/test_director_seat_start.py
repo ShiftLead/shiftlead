@@ -87,6 +87,7 @@ def test_no_director_defined_writes_none(tmp_path, monkeypatch):
     assert teamrun.write_director(call, org) == [] and calls == []
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_the_director_is_a_held_seat_of_no_team_holding_permit(tmp_path, monkeypatch):
     org = _org(tmp_path, monkeypatch, {"profile": "grind"})
@@ -108,6 +109,7 @@ def test_the_director_is_a_held_seat_of_no_team_holding_permit(tmp_path, monkeyp
     assert "{org}" not in p["prompt"] and brief.ORG_HEAD in p["prompt"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_brief_the_org_names_is_read_beside_the_org_file(tmp_path, monkeypatch):
     org = _org(tmp_path, monkeypatch, {"brief": "mine.md"})
@@ -117,6 +119,7 @@ def test_a_brief_the_org_names_is_read_beside_the_org_file(tmp_path, monkeypatch
     assert p["prompt_from"]["base"] == str(tmp_path / "home" / "mine.md")
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 @pytest.mark.parametrize("profile", ["asks", "close"])
 def test_a_director_on_a_profile_that_asks_is_refused_and_said(tmp_path, monkeypatch, profile):
@@ -130,6 +133,7 @@ def test_a_director_on_a_profile_that_asks_is_refused_and_said(tmp_path, monkeyp
     assert not any(m == "create" for m, _ in calls)
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_start_writes_the_director_once_and_says_so(tmp_path, monkeypatch):
     org = _org(tmp_path, monkeypatch, {})
@@ -150,6 +154,7 @@ def test_a_start_writes_the_director_once_and_says_so(tmp_path, monkeypatch):
     assert teamrun.write_director(call, org) == [f"director: {teamrun.DIRECTOR_LINE}"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_an_apply_writes_the_director_on_a_stopped_team(tmp_path, monkeypatch):
     org = _org(tmp_path, monkeypatch, {})
@@ -159,6 +164,7 @@ def test_an_apply_writes_the_director_on_a_stopped_team(tmp_path, monkeypatch):
     assert [p["name"] for m, p in calls if m == "create"] == ["director"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_refused_create_is_said_and_the_start_stands(tmp_path, monkeypatch):
     org = _org(tmp_path, monkeypatch, {})
@@ -173,6 +179,7 @@ def test_a_refused_create_is_said_and_the_start_stands(tmp_path, monkeypatch):
     assert any(n.startswith("director: the org's director seat not written — needs") for n in result["notes"])
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_home_writes_the_director_held(agent, tmp_path, monkeypatch):
     """The create a Start hands is one the home takes from the person: a held seat with `permit`, in a
@@ -190,6 +197,7 @@ async def test_the_home_writes_the_director_held(agent, tmp_path, monkeypatch):
     assert s.unattended and s.supervised and not s.team and not s.project and s.dir == p["dir"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_sessions_start_writes_no_director_and_says_so(tmp_path, monkeypatch):
     """§4.8: the seat holds `permit`, which no session grants, so a session's own Start or Apply writes none."""
@@ -199,6 +207,7 @@ def test_a_sessions_start_writes_no_director_and_says_so(tmp_path, monkeypatch):
     assert not any(m == "create" for m, _ in calls)
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_default_profile_that_asks_is_refused_too(tmp_path, monkeypatch):
     org = _org(tmp_path, monkeypatch, {})

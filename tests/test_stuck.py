@@ -404,6 +404,7 @@ async def test_two_holders_are_both_actors_and_a_seat_holding_the_lease_is_one(h
     assert home._host_rec["stuck"][KEY]["actor"]["id"] == "ao-rv", "the seat holding the lease is the actor"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_released_line_is_clocked_from_the_release_and_goes_back_to_its_lanes(home):
     w = member("w", progress=[claimed(KEY, NOW - timedelta(hours=3))])
@@ -427,6 +428,7 @@ async def test_a_released_line_is_clocked_from_the_release_and_goes_back_to_its_
     assert "holder" not in home._host_rec["stuck_open"][KEY], "a lease past LEASE_TTL holds nothing"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_team_held_at_day_reads_that_reason_and_a_line_no_lane_takes_reads_no_lane(home):
     done = {"at": _z(NOW - timedelta(hours=4))}
@@ -453,6 +455,7 @@ def routed(**fields) -> dict:
     return got
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_design_answer_routed_to_the_designer_names_the_designer_never_a_grinder(home):
     # TD-1924: rule 13 reads the joined orders, so a design's answer is the design-first lane's (2026-11-16: the
@@ -629,6 +632,7 @@ def test_waiting_until_is_the_earliest_instant_when_every_actor_names_one():
     assert stuck.comes_back({"state": "idle"}) is None
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_line_the_person_is_asked_about_is_muted_and_clocked_from_the_answer(home):
     w = member("w", state="limited")
@@ -655,6 +659,7 @@ async def test_a_line_the_person_is_asked_about_is_muted_and_clocked_from_the_an
     home.person_inbox[:] = [e for e in home.person_inbox if e.id not in ("m-q", "m-s", "m-o")]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_waiting_until_is_served_beside_the_stuck_row_and_never_stored(home):
     reset = NOW + timedelta(minutes=10)
@@ -696,6 +701,7 @@ async def test_the_tick_mutes_on_a_steer_and_a_paused_steer(home, kw):
         home.person_inbox[:] = [e for e in home.person_inbox if e.id != "m-k"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "kw",
@@ -712,6 +718,7 @@ async def test_the_tick_mutes_nothing_for_these(home, kw):
         home.person_inbox[:] = [e for e in home.person_inbox if e.id != "m-k"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_unreadable_snooze_mutes_and_a_snooze_clocks_the_line_until_it_ends(home):
     _muted_home(home, member("w", state="limited"))
@@ -734,6 +741,7 @@ async def test_an_unreadable_snooze_mutes_and_a_snooze_clocks_the_line_until_it_
         home.person_inbox[:] = [e for e in home.person_inbox if e.id != "m-k"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize("reason", ["withdrawn", "expired"])
 async def test_a_withdrawn_ask_or_a_lapsed_steer_clocks_the_line_from_its_close(home, reason):
@@ -778,6 +786,7 @@ async def test_an_answer_while_unread_is_clocked_from_the_first_good_read_and_a_
         home.person_inbox[:] = [e for e in home.person_inbox if e.id != "m-k"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_registry_name_unlike_its_directory_mutes_that_repos_line(home):
     home._repos = {ROOT: {**board(), "name": "reg-name"}}
@@ -795,6 +804,7 @@ async def test_a_registry_name_unlike_its_directory_mutes_that_repos_line(home):
         home.person_inbox[:] = [e for e in home.person_inbox if e.id != "m-k"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_team_held_early_waits_and_its_flip_is_pushed(home):
     done = {"at": _z(NOW)}

@@ -89,6 +89,7 @@ def check(capsys) -> tuple[int, dict]:
     return code, json.loads(capsys.readouterr().out)
 
 
+@pytest.mark.first_shape
 def test_ao_org_prints_each_team_its_file_its_repo_and_where_it_lands(world, capsys):
     tmp_path, home, _ = world
     assert cli.main(["--json", "org"]) == 0
@@ -121,6 +122,7 @@ def test_ao_org_prints_each_team_its_file_its_repo_and_where_it_lands(world, cap
     assert "no history yet" in out and "settings.yml  not there" in out
 
 
+@pytest.mark.first_shape
 def test_ao_org_says_a_placed_a_shadowed_and_a_twice_named_team_and_each_files_last_commit(world, capsys):
     tmp_path, home, org = world
     (tmp_path / "alpha" / ".shiftlead.yml").write_text(
@@ -141,6 +143,7 @@ def test_ao_org_says_a_placed_a_shadowed_and_a_twice_named_team_and_each_files_l
     assert "the home's definitions, first tracked" in out and "settings.yml  not there" in out
 
 
+@pytest.mark.first_shape
 def test_a_whole_org_checks_ok_and_exits_0(world, capsys):
     code, got = check(capsys)
     assert (code, got) == (0, {"ok": True, "lacks": [], "warnings": []})
@@ -148,6 +151,7 @@ def test_a_whole_org_checks_ok_and_exits_0(world, capsys):
     assert capsys.readouterr().out.strip() == "ok: 2 teams"
 
 
+@pytest.mark.first_shape
 def test_a_registered_checkout_that_is_not_there_is_lacking(world, capsys):
     tmp_path, home, _ = world
     (home / "repos.txt").write_text(f"{tmp_path / 'alpha'}\n{tmp_path / 'beta'}\n{tmp_path / 'gone'}\n")
@@ -191,6 +195,7 @@ def test_a_gate_key_is_warned_as_gone(world, capsys):
     assert not [x for x in got["lacks"] if "gate:" in x]
 
 
+@pytest.mark.first_shape
 def test_a_settings_team_no_definition_names_is_lacking(world, capsys):
     _, home, _ = world
     kept = {"alpha-grind": {"reserve": 5}, "old": {"reserve": 5}}
@@ -200,6 +205,7 @@ def test_a_settings_team_no_definition_names_is_lacking(world, capsys):
     assert got["lacks"][0].startswith("settings.yml: teams.old — no definition names a team 'old'")
 
 
+@pytest.mark.first_shape
 def test_a_profile_not_held_a_missing_brief_and_a_place_on_no_linked_host_are_each_lacking(world, capsys):
     tmp_path, home, org = world
     teams_ = {
@@ -220,6 +226,7 @@ def test_a_profile_not_held_a_missing_brief_and_a_place_on_no_linked_host_are_ea
     assert len([x for x in got["lacks"] if x.startswith("team alpha-grind:")]) == 1  # one line per lack
 
 
+@pytest.mark.first_shape
 def test_a_name_defined_twice_is_lacking_once(world, capsys):
     tmp_path, _, _ = world
     (tmp_path / "beta" / ".shiftlead.yml").write_text(yaml.safe_dump({"teams": {"alpha-grind": TEAM}}))
@@ -229,6 +236,7 @@ def test_a_name_defined_twice_is_lacking_once(world, capsys):
     assert code == 1 and len(got["lacks"]) == 1 and "defined twice" in got["lacks"][0]
 
 
+@pytest.mark.first_shape
 def test_a_team_naming_one_session_twice_is_lacking(world, capsys):
     """TD-268: Add member once wrote a member's name a second time; the check says a definition that holds one."""
     tmp_path, home, org = world
@@ -250,6 +258,7 @@ def test_a_team_naming_one_session_twice_is_lacking(world, capsys):
     assert "team alpha-grind names hunter twice — take one of its lines out of .shiftlead.yml" in got["lacks"]
 
 
+@pytest.mark.first_shape
 def test_a_name_two_teams_on_one_repo_give_is_lacking_naming_both(world, capsys):
     """§4.9 *Names are the org's*: an agent's name is its repo's, so the org file's `span` and alpha's
     own `alpha-grind`, both on alpha, cannot both start a `hunter`; the check names the two and the name."""
@@ -264,6 +273,7 @@ def test_a_name_two_teams_on_one_repo_give_is_lacking_naming_both(world, capsys)
     ), got["lacks"]
 
 
+@pytest.mark.first_shape
 def test_a_checkout_off_its_default_branch_or_holding_changes_warns_and_does_not_fail(world, capsys):
     tmp_path, home, org = world
     git(tmp_path / "beta", "checkout", "-q", "-b", "topic")
@@ -313,6 +323,7 @@ def test_neither_writes_a_file_or_calls_anything_that_changes_a_record(world, ca
     assert set(calls) <= {"host", "host_repos", "host_files", "host_dir", "repos"}  # reads alone
 
 
+@pytest.mark.first_shape
 def test_a_place_on_a_host_whose_registry_cannot_be_asked_is_one_lack_not_two(world, capsys):
     """The review of #833: the landing's own note already says the host could not be read."""
     _, home, org = world
@@ -322,6 +333,7 @@ def test_a_place_on_a_host_whose_registry_cannot_be_asked_is_one_lack_not_two(wo
     assert "`place:` puts it on mars, whose registry could not be read" in got["lacks"][0]
 
 
+@pytest.mark.first_shape
 def test_a_repo_held_only_on_a_node_is_listed_and_warned_of_and_an_unread_registry_said(world, capsys, monkeypatch):
     """§4.9 *A definition is read at the home, and only there* (TD-318): a repo a linked node's
     registry holds that the home's does not is listed by `ao org` and warned of by its check, which
@@ -367,6 +379,7 @@ def _reading(world, monkeypatch, led: dict) -> None:
     monkeypatch.setattr(cli, "call_sync", agent)
 
 
+@pytest.mark.first_shape
 def test_a_declared_name_no_definition_holds_is_lacking_and_names_its_entries(world, monkeypatch, capsys):
     """§4.4 *A stale team*: alpha holds alpha-grind and span; `gone` is declared and defined nowhere."""
     entries = [{"id": "TD-001", "team": "gone"}, {"id": "TD-002", "team": "span"}]
@@ -378,6 +391,7 @@ def test_a_declared_name_no_definition_holds_is_lacking_and_names_its_entries(wo
     )
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("declared", [[], ["span"]])
 def test_a_team_of_a_two_team_repo_its_ledger_does_not_declare_is_lacking(world, monkeypatch, capsys, declared):
     """§4.4 *The move from one team to two* (TD-791): the remedy names the declared teams and every left-out one,
@@ -407,6 +421,7 @@ def test_a_ledger_that_did_not_parse_says_no_lack(world, monkeypatch, capsys):
     assert (code, got["lacks"]) == (0, [])
 
 
+@pytest.mark.first_shape
 def test_entries_that_need_a_team_where_no_team_has_a_techlead_seat_are_lacking(world, monkeypatch, capsys):
     led = {"declared_teams": ["alpha-grind", "span"], "entries": [], "needs_team": ["TD-003"]}
     _reading(world, monkeypatch, led)
@@ -437,6 +452,7 @@ def check_at(capsys, wt: Path | str) -> tuple[int, dict]:
     return code, json.loads(capsys.readouterr().out)
 
 
+@pytest.mark.first_shape
 def test_a_branch_naming_a_profile_not_held_lacks_it_before_it_merges(world, capsys):
     """Done when: the profile `profiles.yml` lacks is named from the branch, the same file unmerged;
     the first line and `--json`'s `root` name the repo (the checkout's name, not the worktree's) and `<dir>`."""
@@ -456,6 +472,7 @@ def test_without_root_the_json_carries_no_root_key(world, capsys):
     assert "root" not in got
 
 
+@pytest.mark.first_shape
 def test_a_brief_only_the_branch_holds_is_read_at_dir_over_the_org_files_path(world, capsys):
     """The org file's heading gives alpha's path on this host; `--root` reads the branch's briefs all the same."""
     teams_ = {"alpha-grind": {**TEAM, "members": [{"role": "hunter", "brief": "docs/briefs/new.md"}]}}
@@ -473,6 +490,7 @@ def test_a_brief_only_the_branch_holds_is_read_at_dir_over_the_org_files_path(wo
     assert (code, got["lacks"]) == (0, []), got
 
 
+@pytest.mark.first_shape
 def test_the_ledger_as_merged_is_paired_with_the_branchs_teams(world, monkeypatch, capsys):
     """A `Team` declaration on main naming a team only the branch defines reads clean with `--root`, a
     lack without it; a branch that drops a team the ledger still declares reads that lack."""
@@ -504,6 +522,7 @@ def test_a_branch_renaming_the_old_repo_file_reads_no_td553_lack(world, capsys):
     assert not [x for x in got["lacks"] if ".agentorc.yml" in x], got
 
 
+@pytest.mark.first_shape
 def test_root_at_the_registered_checkout_reads_as_without_it_but_for_the_header_and_its_state(world, capsys):
     tmp_path, _, _ = world
     alpha = tmp_path / "alpha"
@@ -539,6 +558,7 @@ def test_only_check_takes_root(world, capsys):
     assert "only `ao org check` takes --root" in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 def test_a_team_placed_on_another_host_warns_its_briefs_are_read_there(world, capsys, monkeypatch):
     tmp_path, home, org = world
     org["projects"]["both"] = {"repos": {"alpha": {HOST: str(tmp_path / "alpha"), "devenv": "/work/alpha"}}}
@@ -562,6 +582,7 @@ def test_a_role_directory_only_the_branch_holds_is_read_at_dir(world, capsys):
     assert code == 1 and [x for x in got["lacks"] if x.startswith("role scout (")], got
 
 
+@pytest.mark.first_shape
 def test_a_name_two_teams_share_through_an_extra_is_lacking_until_one_is_off(world, capsys):
     """§4.9 *Names, the size and the ceiling* (TD-1545): alpha's `alpha-grind` runs `hunter` with the default
     ceiling, so its extras are `hunter-2` and `-3`; the org file's `span` on alpha naming `hunter-2` parses (the
@@ -579,6 +600,7 @@ def test_a_name_two_teams_share_through_an_extra_is_lacking_until_one_is_off(wor
     assert check(capsys) == (0, {"ok": True, "lacks": [], "warnings": []})
 
 
+@pytest.mark.first_shape
 def test_a_resumed_switch_over_lands_a_placed_team_where_the_first_run_did(world, monkeypatch):
     """TD-2395 (§4.9e *The window* step 6): what a host's registry answered for a team placed on it is kept beside the
     window's journal, so a run resumed with the host agents stopped, which cannot ask it again, lands the team on

@@ -2765,6 +2765,7 @@ def _no_bare(out: str) -> str:
     return out.replace("((default), ", "(")
 
 
+@pytest.mark.first_shape
 def test_ao_gate_sets_shows_and_is_a_persons(subprocess_agent, grind_profile, tmp_path, capsys, monkeypatch):
     """`ao gate` end to end: the reserves land in settings.yml through `set_settings`, `ao gate`
     shows them, a session's `ao gate` is refused by the host agent, and `ao new --unattended`
@@ -2926,6 +2927,7 @@ def test_ao_schedule_says_the_instant_in_the_readers_clock_and_a_held_start(monk
         time.tzset()
 
 
+@pytest.mark.first_shape
 def test_ao_team_until_and_reserve_and_ao_settings(subprocess_agent, tmp_path, capsys, monkeypatch):
     """TD-146 slice 3 end to end (design §4.7): `ao team until` and `ao team reserve` write
     `teams.<team>` through `set_settings`, a team the org does not define is refused naming the

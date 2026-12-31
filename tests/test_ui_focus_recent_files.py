@@ -218,7 +218,11 @@ def test_focus_paints_the_row_and_the_rail_from_each_view_with_its_editor():
 def test_focus_draws_the_editor_button_on_the_session_cards_summary_and_not_the_header(client, tmp_path):  # noqa: F811
     d = tmp_path / "edited"
     d.mkdir()
-    r = client.post("/new", data={"name": "ed", "dir": str(d), "adapter": "hookstub"}, follow_redirects=False)
+    r = client.post(
+        "/new",
+        data={"name": "ed", "dir": str(d), "adapter": "hookstub", "login": "hookstub:test"},
+        follow_redirects=False,
+    )
     sid = r.headers["location"].rsplit("/", 1)[-1]
     html = client.get(f"/focus/{sid}").text
     assert html.count('class="btn sm link editor"') == 1

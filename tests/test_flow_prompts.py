@@ -180,6 +180,7 @@ def _launch_record(address: str) -> dict:
     return json.loads((paths.launch_dir() / f"{address}.json").read_text())
 
 
+@pytest.mark.first_shape
 async def test_create_refuses_another_word_and_a_host_not_switched_making_nothing(agent, tmp_path, launched):
     await park_ticks(agent)
     async with LocalClient() as person:

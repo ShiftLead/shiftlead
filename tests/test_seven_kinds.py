@@ -8,6 +8,7 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
 from test_ui_repo_page import client, fake
 from test_ui_team_summary import NOW, member
 
@@ -120,6 +121,7 @@ def test_one_entry_of_each_kind_and_the_residue_flagged():
     assert ledger.flags(got) == [*FLAGS, EVAL_FLAG]
 
 
+@pytest.mark.first_shape
 def test_the_kind_bar_draws_the_seven_kinds_in_order_with_a_legend():
     r = _reading("/r/samscrape")
     s = ui.team_summary("grind", [member("g1", "idle")], {"/r/samscrape": r}, {}, now=NOW)
@@ -187,6 +189,7 @@ def test_the_repo_page_board_places_each_kind_and_flags_the_other(tmp_path, monk
     assert f'<span class="meta flag">· {ledger.NO_LANE}</span>' in row[: row.index("</div>")]
 
 
+@pytest.mark.first_shape
 def test_ao_repo_reads_the_seven_counts_and_lists_by_the_mapping(tmp_path, monkeypatch, capsys):
     """§4.7: pickable rows are *pickable* plus a live check nothing blocks; design rows *design*; the
     blocked rows what only waits, a live check behind its `event (live…)` gate among them (TD-3487); a live

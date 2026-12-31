@@ -31,6 +31,8 @@ def repo(tmp_path, monkeypatch):
         calls.append((method, params))
         if method == "list":
             return FLEET
+        if method == "last_login":
+            return {"claude-code": "claude-code:test"}
         if method == "create":
             return {"id": "ao-repo-new", "name": params["name"], "adapter": params["adapter"], "dir": params["dir"],
                     "controllers": params.get("controllers") or [], "previous_run": None}  # fmt: skip
@@ -45,6 +47,7 @@ def created(calls):
     return next(p for m, p in calls if m == "create")
 
 
+@pytest.mark.first_shape
 def test_role_fills_brief_lane_grants_profile_and_the_record(repo, capsys):
     root, calls = repo
     (root / ".shiftlead.yml").write_text("roles: {grinder: {profile: grind}}\nledger: docs/debt.md\n")

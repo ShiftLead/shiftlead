@@ -221,6 +221,7 @@ def test_a_live_check_row_says_whether_its_build_is_live(tmp_path, monkeypatch):
     assert "live" not in row[: row.index("</div>")]
 
 
+@pytest.mark.first_shape
 def test_the_count_line_carries_the_lanes_line_of_each_team_servicing_the_repo(tmp_path, monkeypatch):
     """§4.5 screen 11 (§4.4 *In a team's lanes*, TD-361): the Technical debt heading's count line has
     its lanes line once per team servicing the repo, from the one reader; the lists are not split."""
@@ -255,6 +256,7 @@ def _held_elsewhere(tmp_path):
     return root, r, fleet
 
 
+@pytest.mark.first_shape
 def test_the_team_card_reads_what_is_held_across_the_fleet_not_its_members_alone(tmp_path, monkeypatch):
     """§4.4 *In a team's lanes* (TD-361, TD-364): what is held is read from every live record of the
     repo, so a member out of work is not warned for entries a record outside its team holds — through
@@ -279,6 +281,7 @@ ORDER = {
 }
 
 
+@pytest.mark.first_shape
 def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds_it(tmp_path, monkeypatch):
     """TD-384 slice 2 (§4.5a *Repo page: decided lines*): a work order heads the *pickable* list —
     `board:<key>`, its head text, *decided <answer> · <date>*, *pickable by <team>* or *held by* —
@@ -313,6 +316,7 @@ def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds
     assert "6 pickable · 0 in grind&#39;s lanes · grinder 6" in re.findall(r"\d+ pickable · [^<\"]*", html)
 
 
+@pytest.mark.first_shape
 def test_a_designs_answer_is_drawn_for_its_designer_from_the_stored_order(tmp_path, monkeypatch):
     """TD-1705 step 4 (§4.5a *Repo page: decided lines*): a decided line whose stored order the join routed to the
     `design-first` lanes reads its fields there — *pickable by <team>* from the lanes, which take it by its `for`,

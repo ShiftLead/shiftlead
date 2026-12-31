@@ -195,6 +195,7 @@ def test_a_repo_maps_to_the_first_team_whose_repo_it_is(tmp_path):
     assert repo_teams(org, "kmaster") == {str(here.resolve()): "ao-grind"}
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_board_row_names_its_repo_and_every_team_that_works_it(tmp_path):
     """§4.5 screen 6, §4.5a *the rail* (TD-722, built by TD-741): the board is the repo's — a row of it

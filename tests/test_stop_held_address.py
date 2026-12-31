@@ -85,6 +85,7 @@ def _person_closed(agent, sid: str) -> None:
     r.state, r.closer = "closed", {"by": "person", "at": _z(datetime.now(UTC))}
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_ask_by_team_lands_on_the_held_seat_and_its_reply_line_says_so_before_any_pass(agent, tmp_path):
     await park_ticks(agent)
@@ -125,6 +126,7 @@ async def test_an_ask_by_team_lands_on_the_held_seat_and_its_reply_line_says_so_
         await person.call("kill", id=asker)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_blank_pick_passes_a_held_seat_and_the_tick_moves_one_off_it(agent, tmp_path):
     repo = tmp_path / "shiftlead"

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from conftest import park_ticks
 
 from sessionorc import work
@@ -67,6 +68,7 @@ class _Home:
         return [e.text for e in self.agent.person_inbox if e.from_ == SYSTEM]
 
 
+@pytest.mark.first_shape
 async def test_a_member_marked_with_nothing_sent_is_closed_at_once_whatever_it_declared(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -78,6 +80,7 @@ async def test_a_member_marked_with_nothing_sent_is_closed_at_once_whatever_it_d
     assert home.sent == [], "the manager waits the settle, as rule 9 has it"
 
 
+@pytest.mark.first_shape
 async def test_a_wrap_up_sent_closes_once_its_turn_ran_and_the_member_sat_idle(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -98,6 +101,7 @@ async def test_a_wrap_up_sent_closes_once_its_turn_ran_and_the_member_sat_idle(a
     assert home.closed == ["g1"]
 
 
+@pytest.mark.first_shape
 async def test_a_wrap_up_whose_turn_never_shows_closes_after_the_grace(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -113,6 +117,7 @@ async def test_a_wrap_up_whose_turn_never_shows_closes_after_the_grace(agent, mo
     assert home.closed == ["g1"]
 
 
+@pytest.mark.first_shape
 async def test_one_at_work_or_with_work_left_stays_open_and_is_tried_again(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -150,6 +155,7 @@ def test_finished_reads_a_live_marked_member_winding_down_and_passes_over_an_end
     assert work.finished([manager, live, gone])["why"] == []
 
 
+@pytest.mark.first_shape
 async def test_a_team_the_person_wound_down_owes_the_person_no_note(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -166,6 +172,7 @@ async def test_a_team_the_person_wound_down_owes_the_person_no_note(agent, monke
     assert home.notes() == [], "the person ended it, and the page said so"
 
 
+@pytest.mark.first_shape
 async def test_a_marked_member_takes_no_wind_down_back_and_nothing_is_owed(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -200,6 +207,7 @@ async def test_only_this_runs_marks_hold_the_note_back(agent, monkeypatch):
     assert home.closed == []
 
 
+@pytest.mark.first_shape
 async def test_a_sessions_wind_down_still_tells_the_person(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -213,6 +221,7 @@ async def test_a_sessions_wind_down_still_tells_the_person(agent, monkeypatch):
     assert home.closed == ["g1", "manager"] and len(home.notes()) == 1, "only the person's press holds it back"
 
 
+@pytest.mark.first_shape
 async def test_a_session_press_tells_the_manager_and_the_person_in_wound_down_words(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -233,6 +242,7 @@ async def test_a_session_press_tells_the_manager_and_the_person_in_wound_down_wo
     assert "g1: did not declare" in note and "g2: all done" in note
 
 
+@pytest.mark.first_shape
 async def test_the_persons_press_names_the_person_on_the_managers_line_and_close(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -248,6 +258,7 @@ async def test_the_persons_press_names_the_person_on_the_managers_line_and_close
     assert home.closers["manager"]["wound_down_by"] == "person" and home.notes() == []
 
 
+@pytest.mark.first_shape
 async def test_with_no_live_manager_the_last_marked_close_tells_and_another_hands_close_does_not(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -273,6 +284,7 @@ async def test_with_no_live_manager_the_last_marked_close_tells_and_another_hand
     assert [n for n in home2.notes() if n.startswith("h ")] == []
 
 
+@pytest.mark.first_shape
 async def test_a_manager_that_closed_itself_after_the_line_carries_who_wound_it_down(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -293,6 +305,7 @@ def test_closer_of_keeps_wound_down_by_from_the_tick_and_drops_it_from_a_session
     assert closer_of("ao-t-manager", handed, "t") == {"by": "ao-t-manager", "why": None, "at": "t"}
 
 
+@pytest.mark.first_shape
 async def test_a_last_marked_close_after_the_managers_told_close_writes_no_second_note(agent, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)

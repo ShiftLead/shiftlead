@@ -63,6 +63,7 @@ def _mark(agent) -> dict | None:
     return ((agent._host_rec.get("teams") or {}).get("g") or {}).get("work_waiting")
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("on_work", ["ask", "start"])
 async def test_a_question_on_a_held_seat_makes_a_held_only_mark_that_starts_nothing(
     agent, tmp_path, monkeypatch, on_work
@@ -102,6 +103,7 @@ async def test_a_question_on_a_held_seat_makes_a_held_only_mark_that_starts_noth
     assert _mark(agent) is None
 
 
+@pytest.mark.first_shape
 async def test_under_off_nothing_is_written_and_a_seat_with_nothing_waiting_is_not_keyed(agent, tmp_path):
     await park_ticks(agent)
     settings_mod.save({"teams": {"g": {"on_work": "off"}}})
@@ -126,6 +128,7 @@ async def test_a_crash_holds_nothing_so_no_held_part(agent, tmp_path):
     assert _mark(agent) is None
 
 
+@pytest.mark.first_shape
 async def test_lane_news_carries_the_held_part_and_news_after_dismiss_is_aged_from_itself(agent, tmp_path):
     await park_ticks(agent)
     settings_mod.save({"teams": {"g": {"on_work": "ask"}}})
@@ -157,6 +160,7 @@ async def test_lane_news_carries_the_held_part_and_news_after_dismiss_is_aged_fr
     assert mark["members"] == {"g1": ["TD-002"]} and mark["at"] != OLD
 
 
+@pytest.mark.first_shape
 async def test_a_wound_down_teams_held_only_mark_carries_no_stopped(agent, tmp_path):
     await park_ticks(agent)
     settings_mod.save({"teams": {"g": {"on_work": "start"}}})
@@ -170,6 +174,7 @@ async def test_a_wound_down_teams_held_only_mark_carries_no_stopped(agent, tmp_p
     assert _mark(agent)["seats_held"] == {"ao-t-tl": 1}
 
 
+@pytest.mark.first_shape
 async def test_telegram_tells_an_until_hold_on_its_own_row_and_a_persons_never(agent, tmp_path):
     await park_ticks(agent)
     settings_mod.save({"teams": {"g": {"on_work": "start"}}})

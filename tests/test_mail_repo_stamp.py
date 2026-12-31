@@ -72,6 +72,7 @@ async def test_a_nodes_record_is_named_against_its_own_hosts_registry(agent, tmp
     assert await agent._record_repo(None) is None
 
 
+@pytest.mark.first_shape
 async def test_a_rerouted_copy_keeps_its_repo_and_team(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:

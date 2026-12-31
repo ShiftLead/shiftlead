@@ -251,6 +251,7 @@ async def _orders(agent) -> list[dict]:
     return (agent._repos[ROOT].get("pr_orders") or {}).get("orders") or []
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_reviewed_bump_is_merged_with_its_note_and_is_no_order(agent, gh):
     _reading(agent, _pr())
@@ -271,6 +272,7 @@ async def test_a_reviewed_bump_is_merged_with_its_note_and_is_no_order(agent, gh
     assert agent.repos_store.load()[ROOT]["sync"]["1097"]["verdict"] == "merged"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_another_login_is_refused_at_once_with_no_comment_and_the_order_says_why(agent, gh):
     _reading(agent, _pr(author="mallory"))
@@ -281,6 +283,7 @@ async def test_another_login_is_refused_at_once_with_no_comment_and_the_order_sa
     assert order["id"] == "pr:1097" and "author mallory is not the home's" in order["context"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_another_logins_sync_stamped_by_the_reading_is_no_order_and_a_handed_one_is_the_teams(agent, gh):
     """TD-3150, design §6 *Sync*: the decline reads no hand-over, so a handed sync is refused by the pass too and is
@@ -305,6 +308,7 @@ async def test_a_repo_with_no_gate_is_unserved_its_sync_pr_not_read_and_nothing_
     assert agent._repos[ROOT].get("sync", {}) == {} and gh["calls"] == []
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_repo_unserved_but_by_an_older_tree_has_its_sync_pr_left_and_an_older_tree_is_judged(agent, gh):
     """§6 *Sync*, TD-1018: a repo with the gate but no ledger is unserved, its sync PR not read and nothing
@@ -323,6 +327,7 @@ async def test_a_repo_unserved_but_by_an_older_tree_has_its_sync_pr_left_and_an_
     assert agent._repos[ROOT]["sync"]["1097"]["verdict"] == "merged"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_v2_ledgers_predates_is_an_older_tree_the_sync_cures(agent, gh):
     """§6 *Sync*, TD-1144: a v2 ledger under an agent-cadence older than `OLDEST_V2` (`ledger_age`) is judged as an
@@ -338,6 +343,7 @@ async def test_a_v2_ledgers_predates_is_an_older_tree_the_sync_cures(agent, gh):
     assert agent._repos[ROOT]["sync"]["1097"]["verdict"] == "merged"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_head_moved_before_the_merge_or_a_new_holder_is_not_merged_and_gets_no_verdict(agent, gh, monkeypatch):
     _reading(agent, _pr())
@@ -352,6 +358,7 @@ async def test_a_head_moved_before_the_merge_or_a_new_holder_is_not_merged_and_g
     assert "merge" not in _names(gh) and entry["verdict"] == "" and entry["kind"] == "bump"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_failed_gate_leaves_the_block_and_the_order(agent, gh):
     gh["gate"] = {"verdict": "fail", "failed": ["ci"]}
@@ -362,6 +369,7 @@ async def test_a_failed_gate_leaves_the_block_and_the_order(agent, gh):
     assert order["context"].endswith("ci")
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_switch_off_merges_nothing_and_every_sync_pr_is_the_teams(agent, gh):
     settings_mod.save({"repos": {"samscrape": {"sync": {"auto": False}}}})
@@ -382,6 +390,7 @@ def test_the_switch_is_a_repo_setting():
         settings_mod.parse_repo({"sync": {"auto": "no"}})
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_pass_that_covers_the_repo_holds_a_green_pr_back_and_one_that_cannot_does_not(agent, gh):
     gh["gate"] = None  # a retry: no verdict yet
@@ -407,6 +416,7 @@ async def test_off_is_written_once_per_head(agent, gh, monkeypatch):
     assert saved == [], "nothing changed: nothing saved or pushed"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_kept_merged_entry_is_saved_once_and_never_judged(agent, gh, monkeypatch):
     """The newest *merged* entry outlives its PR (§6 *Sync*, for the Repos card): a pass over the repo

@@ -58,6 +58,7 @@ def _idle(agent, sid: str, now: datetime, **git) -> None:
     rec.git = {"branch": "main", "dirty": 0, "unpushed": 0, **git}
 
 
+@pytest.mark.first_shape
 async def test_an_every_seat_comes_due_on_the_clock_and_is_filled_with_its_mail(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -77,6 +78,7 @@ async def test_an_every_seat_comes_due_on_the_clock_and_is_filled_with_its_mail(
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_an_asks_seat_is_due_while_a_question_waits(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -101,6 +103,7 @@ async def test_an_asks_seat_is_due_while_a_question_waits(agent, tmp_path):
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_prs_seat_counts_merges_since_it_came_and_an_outage_is_not_zero(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -133,6 +136,7 @@ async def test_a_prs_seat_counts_merges_since_it_came_and_an_outage_is_not_zero(
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_six_fills_an_hour_over_seats_sharing_a_controller(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -154,6 +158,7 @@ async def test_six_fills_an_hour_over_seats_sharing_a_controller(agent, tmp_path
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_fellows_lost_brief_ceiling_does_not_trip_the_fill_ceiling(agent, tmp_path):
     """Only a `why: fill` ceiling says a fellow's fill tripped it (§6 rule 3, TD-720): a seat whose brief
     was lost twice beside it leaves the seat whose fill reaches `FILL_CEILING` to carry the mark."""
@@ -179,6 +184,7 @@ def _mins(n: int) -> list[timedelta]:
     return [timedelta(minutes=2 * (i + 1)) for i in range(n)]  # 25 of them fit the hour
 
 
+@pytest.mark.first_shape
 async def test_a_plain_fill_mark_lapses_after_the_hour_and_the_seat_is_filled_when_due(agent, tmp_path):
     """§6 rule 3 *The ceiling is a rate, not a stop* (TD-1422): a plain fill mark is cleared on the first pass
     after `FILL_WINDOW`, cause due or not, `fill_lapsed` written; the seat is then filled when due, and the
@@ -229,6 +235,7 @@ async def test_a_fill_mark_not_yet_an_hour_old_a_lost_brief_mark_and_a_held_mark
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_trip_whose_fills_all_postdate_a_lapse_is_held_and_one_counting_an_older_fill_is_plain(agent, tmp_path):
     """The held second trip (TD-1422): every counted fill newer than the newest `fill_lapsed.at` among the
     fellows, that lapse no more than two windows old, writes `held: true`; a trip counting an older fill, or
@@ -263,6 +270,7 @@ async def test_a_trip_whose_fills_all_postdate_a_lapse_is_held_and_one_counting_
                 await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_persons_restart_clears_a_seats_fill_ceiling_and_its_next_fill_goes_past_the_count(agent, tmp_path):
     """§6 rule 2 *A person's restart* on a seat at its fill ceiling (TD-1429): the mark and `fill_lapsed`
     cleared, `restarts` the one `{why: person}`, no record created; the next tick fills the due seat though
@@ -308,6 +316,7 @@ async def test_a_persons_restart_clears_a_seats_fill_ceiling_and_its_next_fill_g
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_an_asks_seat_lingers_fifteen_minutes_idle_and_a_team_seat_closes_at_the_grace(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -336,6 +345,7 @@ def test_a_seats_plain_fill_mark_is_not_told_and_a_held_one_is():
     assert agent_notify._restart_at(s) == "2026-11-05T15:04:38Z", "a held mark is told, once per its at"
 
 
+@pytest.mark.first_shape
 async def test_an_idle_seat_with_nothing_due_and_nothing_left_is_closed(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -359,6 +369,7 @@ async def test_an_idle_seat_with_nothing_due_and_nothing_left_is_closed(agent, t
         await person.call("kill", id=due)
 
 
+@pytest.mark.first_shape
 async def test_a_prs_seat_that_came_due_mid_run_is_closed_once_idle_and_pushed_then_filled(agent, tmp_path):
     """TD-700: a `prs` seat whose `seat_due` was met while it ran sat idle forever — `_seat_done`
     read the due as work left for that run, so the tick never closed it and so never filled it."""
@@ -387,6 +398,7 @@ async def test_a_prs_seat_that_came_due_mid_run_is_closed_once_idle_and_pushed_t
             await person.call("kill", id=s)
 
 
+@pytest.mark.first_shape
 async def test_an_idle_seat_waiting_on_its_own_pr_is_left_open_until_a_reader_holds_it_or_the_wait_runs_out(
     agent, tmp_path
 ):
@@ -508,6 +520,7 @@ async def _keep_running_asked(agent, now) -> None:
         await agent._keep_running(now)
 
 
+@pytest.mark.first_shape
 async def test_the_first_declared_live_teams_seat_is_filled_once_per_id_set(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -546,6 +559,7 @@ async def test_the_first_declared_live_teams_seat_is_filled_once_per_id_set(agen
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_stopped_teams_seat_is_never_the_tagging_seat(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -578,6 +592,7 @@ async def test_no_seat_carrying_tags_means_no_tag_due(agent, tmp_path):
             await person.call("kill", id=s)
 
 
+@pytest.mark.first_shape
 async def test_a_question_holds_the_tagging_seats_due_as_asks_and_tag_follows(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -603,6 +618,7 @@ async def test_a_question_holds_the_tagging_seats_due_as_asks_and_tag_follows(ag
             await person.call("kill", id=s)
 
 
+@pytest.mark.first_shape
 async def test_an_idle_tagging_seat_with_a_tag_due_is_closed_and_filled_an_asks_due_holds_it(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -625,6 +641,7 @@ async def test_an_idle_tagging_seat_with_a_tag_due_is_closed_and_filled_an_asks_
             await person.call("kill", id=s)
 
 
+@pytest.mark.first_shape
 async def test_an_asks_fill_of_a_tagging_seat_writes_no_seat_filled_entry(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -663,6 +680,7 @@ async def test_a_repo_with_no_reading_yet_keeps_a_standing_tag_due(agent, tmp_pa
     assert agent._tag_cause(seat, [seat]) is due
 
 
+@pytest.mark.first_shape
 async def test_the_same_uncovered_ids_keep_the_dues_first_at(agent, tmp_path):
     """Two ticks over the same uncovered ids: the second returns the first's due, `at` and all
     (TD-776), so a standing due is not made new each tick."""
@@ -676,6 +694,7 @@ async def test_the_same_uncovered_ids_keep_the_dues_first_at(agent, tmp_path):
     assert agent._tag_cause(seat, [seat]) is seat.seat_due
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize(
     "bad",
     [
@@ -707,6 +726,7 @@ def test_filled_for_names_a_tag_causes_ids():
     )
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize(
     ("builtin", "fills", "filled"),
     [("techlead", 24, True), ("techlead", 25, False), ("sweeper", 24, True), ("sweeper", 25, False)],

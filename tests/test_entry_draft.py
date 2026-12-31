@@ -105,6 +105,7 @@ async def test_open_a_session_claims_the_draft_for_the_new_session(agent, tmp_pa
         await c.call("kill", id=s["id"])
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_hand_to_the_techlead_claims_the_draft_for_the_ask(agent, tmp_path):
     """*Hand to the techlead* hands `draft` to `entry_add`: the claim's `by` is `hand:<the ask's id>`,

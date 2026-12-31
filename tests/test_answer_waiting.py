@@ -173,6 +173,7 @@ def _end(agent, sid: str) -> None:
     agent.store.save(rec)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_person_reply_to_the_seats_own_steer_fills_the_closed_seat_once(agent, tmp_path):
     await park_ticks(agent)
@@ -232,6 +233,7 @@ async def test_a_sessions_reply_closing_the_seats_own_ask_fills_it(agent, tmp_pa
             await person.call("kill", id=x)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize("how", ["lapse", "go_with_it", "decline"])
 async def test_the_homes_note_carries_the_questions_thread_and_fills_the_seat(agent, tmp_path, how):

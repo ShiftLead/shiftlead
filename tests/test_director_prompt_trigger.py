@@ -48,6 +48,7 @@ def test_a_fill_for_a_prompt_names_the_member():
     assert filled_for({"by": "prompt", "member": "ao-x-w"}).endswith("prompt — ao-x-w")
 
 
+@pytest.mark.first_shape
 async def test_the_director_is_filled_once_per_unanswered_prompt_of_an_unattended_record(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -139,6 +140,7 @@ async def test_with_a_director_the_manager_leaves_an_unattended_members_prompt(a
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_second_prompt_raised_before_a_tick_saw_the_first_answered_fills_the_director_afresh(agent, tmp_path):
     """The techlead's note on #4264: a prompt is a cause by its own id (§6 rule 3), so a member that answered one
     prompt and raised the next between two ticks is not left on the first fill's `seat_filled` entry."""
@@ -176,6 +178,7 @@ async def test_a_second_prompt_raised_before_a_tick_saw_the_first_answered_fills
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_prompt_under_another_keeps_its_own_fill(agent, tmp_path):
     """Each open permission on a member's stack is a cause of its own (§6 rule 3): two parallel calls fill the
     director once each, and the first coming back to the top after the second is answered fills nothing more."""

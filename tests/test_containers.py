@@ -339,6 +339,7 @@ def test_a_container_that_is_gone_is_built(home):
     assert [c[1] for c in ours] == ["build", "up"] and "--expect-existing-container" not in ours[1]
 
 
+@pytest.mark.first_shape
 def test_host_up_brings_it_up_provisions_it_and_starts_the_agent(home, tmp_path):
     r = Fake()
     out = containers.host_up("contractmatch", r)
@@ -476,6 +477,7 @@ def test_after_the_cut_over_host_up_adds_the_logins_a_nodes_lists_name_and_touch
     assert again["logins"]["added"] == [] and logins.load(node_home) == got, "re-provisioning adds only the missing"
 
 
+@pytest.mark.first_shape
 def test_after_the_cut_over_a_node_with_no_logins_file_is_given_one_and_before_it_none(home):
     n = containers.node("contractmatch")
     before = containers.host_up("contractmatch", Fake())
@@ -498,6 +500,7 @@ def test_after_the_cut_over_a_node_with_no_logins_file_is_given_one_and_before_i
     assert told["added"] == [] and told["passed"][0].startswith("no login added to contractmatch: ")
 
 
+@pytest.mark.first_shape
 def test_a_switched_home_before_the_cut_over_still_writes_the_nodes_profiles(home):
     """TD-2303: a home with a `logins.yml` is switched, but until the cut-over's marker a node gets its profiles and
     no `logins.yml`, though a team on it lists logins (§4.9e *What decides which shape runs*)."""

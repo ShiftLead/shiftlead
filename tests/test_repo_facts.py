@@ -439,6 +439,7 @@ def test_a_node_refuses_the_repo_facts_while_its_home_is_unreachable():
 # -- ao repo ---------------------------------------------------------------------------------------
 
 
+@pytest.mark.first_shape
 def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, capsys):
     from shiftlead import cli
 
@@ -1111,6 +1112,7 @@ def test_in_lanes_orders_the_rest_by_falling_count_and_reads_an_owner_in_any_cas
     assert got["rest"][0]["ids"] == ["TD-2", "TD-3", "TD-4"]
 
 
+@pytest.mark.first_shape
 def test_repo_lanes_reads_the_repos_own_records_and_a_claim_only_while_its_holder_lives(repo, tmp_path):
     """§4.4 *In a team's lanes* (TD-361, TD-363): a record of another repo is no team of this one,
     lane or not, and a claim held by an ended record holds nothing — the entry is unheld and the
@@ -1138,6 +1140,7 @@ def test_repo_lanes_reads_the_repos_own_records_and_a_claim_only_while_its_holde
     assert teamrun.repo_lanes(entries, repo, sessions)["ao-grind"]["out_of_work"] == []  # a live holder holds it
 
 
+@pytest.mark.first_shape
 def test_a_red_prs_order_is_every_free_pick_lanes_as_a_board_line_is(repo):
     """§4.4 *A red PR nobody holds is a work order* (TD-613), §4.9b *No anchor seat* (TD-757): `pr:<n>`
     is on the grinders' pick list — every `free-pick` lane takes it, as it takes a decided board line —
@@ -1168,6 +1171,7 @@ def test_a_red_prs_order_is_every_free_pick_lanes_as_a_board_line_is(repo):
     assert teamrun.lane_entries(r3) == [] and teamrun.pr_orders(r3) == [] and teamrun.work_orders(r3) == []
 
 
+@pytest.mark.first_shape
 def test_ao_repo_splits_its_first_line_by_the_teams_lanes_and_names_who_is_out_of_work(repo, monkeypatch, capsys):
     """§4.7 `ao repo` (TD-361): the first line's parentheses, one per servicing team; a member out of
     work with unheld work in its lane on a line of its own; `--json` carries `lanes` by team;
@@ -1257,6 +1261,7 @@ def test_in_lanes_gives_each_member_its_own_count_and_reads_out_of_work_from_it(
     assert [m["name"] for m in got["out_of_work"]] == ["checker-ao-1"]  # its own count is 0 once all are held
 
 
+@pytest.mark.first_shape
 def test_ao_repo_names_an_out_of_work_member_by_its_own_count(repo, monkeypatch, capsys):
     """§4.7 `ao repo` (TD-428): the *is out of work with n* line reads the per-member count — an
     out-of-work member that has ended, with an unheld entry in its lane, and a member that declared

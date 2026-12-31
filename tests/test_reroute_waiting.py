@@ -44,6 +44,7 @@ async def _move(agent) -> None:
     await agent._reroute_waiting(datetime.now(UTC))
 
 
+@pytest.mark.first_shape
 async def test_an_ask_waiting_on_a_seat_that_turns_limited_moves_to_the_techlead_on_its_thread(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -131,6 +132,7 @@ async def test_a_readers_ask_moves_to_the_person_with_no_bound_and_no_answers(ag
         assert not agent.sessions[tl].inbox, "a reader's ask is never re-seated"
 
 
+@pytest.mark.first_shape
 async def test_thread_follows_the_move_and_is_refused_once_the_person_holds_it(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -170,6 +172,7 @@ async def test_a_readers_rerouted_ask_leaves_the_pr_asked_while_its_copy_is_out(
         assert len(reads) == 1 and reads[0]["open"] is False and reads[0]["replied_at"]
 
 
+@pytest.mark.first_shape
 async def test_an_entry_request_found_on_a_fact_check_seat_moves_to_the_techlead_seat_able_or_not(agent, tmp_path):
     """TD-1565 (§4.9b *An entry is a techlead seat's*): an `entry` envelope waiting on an `asks` seat that is not
     the techlead seat files nowhere: the tick lands it on the team's techlead seat, even an unable one, carrying
@@ -194,6 +197,7 @@ async def test_an_entry_request_found_on_a_fact_check_seat_moves_to_the_techlead
         assert not any(e.root == got["entry"]["root"] for e in agent.person_inbox)
 
 
+@pytest.mark.first_shape
 async def test_an_entry_moved_off_a_fact_check_seat_takes_the_able_techlead_seat_first(agent, tmp_path):
     """TD-1565, the techlead's read of #3263: with two techlead seats in the team, the first unable and the second
     able, the entry lands on the able one, whatever the name order."""

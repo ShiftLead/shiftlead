@@ -167,6 +167,7 @@ def git_repo(tmp_path):
     return root
 
 
+@pytest.mark.first_shape
 def test_ao_repo_says_needs_a_team_and_json_carries_the_three_fields(git_repo, monkeypatch, capsys):
     from shiftlead import cli
 

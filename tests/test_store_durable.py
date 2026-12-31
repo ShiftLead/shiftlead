@@ -426,6 +426,7 @@ async def test_the_moves_a_note_and_a_mark_sync_and_a_hook_does_not(agent, tmp_p
     assert writes and not any(w.sync for w in writes if w.name == f"{b}.json"), writes
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_reroute_syncs_the_record_it_lands_on(agent, tmp_path, writes):
     await park_ticks(agent)

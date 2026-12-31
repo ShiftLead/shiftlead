@@ -81,6 +81,7 @@ def test_a_persons_answer_on_a_handed_thread_fills_a_seat_on_call():
     assert rw(idle, "reply", NOW, refills=True) == rw(idle, "note", NOW), "only a seat on call reads it so"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_seat_is_filled_for_a_handed_entry_and_waits_on_its_own_question(agent, tmp_path):
     await park_ticks(agent)
@@ -194,6 +195,7 @@ def test_entry_add_is_the_homes_edit():
     assert why and "kmaster (home) is unreachable" in why
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_entry_add_hands_the_words_to_the_seat_with_no_bound(agent, tmp_path):
     repo = tmp_path / "shiftlead"
@@ -241,6 +243,7 @@ async def test_entry_add_hands_the_words_to_the_seat_with_no_bound(agent, tmp_pa
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_entry_add_carries_the_team_pick_and_a_blank_one_takes_the_first_seat(agent, tmp_path):
     """The form's **Team** pick and `ao td add --team` (§4.10 *An entry handed to a seat*, TD-764): the
@@ -276,6 +279,7 @@ async def test_entry_add_carries_the_team_pick_and_a_blank_one_takes_the_first_s
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_blank_pick_goes_to_the_first_able_techlead_and_a_persons_pick_waits(agent, tmp_path):
     """A seat that cannot answer is routed around (§4.9b, §4.10 *An entry handed to a seat*, TD-1443, TD-1473
@@ -313,6 +317,7 @@ async def test_a_blank_pick_goes_to_the_first_able_techlead_and_a_persons_pick_w
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_blank_pick_waiting_on_a_seat_that_turns_unable_moves_and_a_persons_pick_stays(agent, tmp_path):
     """A question already waiting (§4.9b, TD-1480): a handed entry with a blank pick on a techlead that turns
@@ -356,6 +361,7 @@ async def test_a_blank_pick_waiting_on_a_seat_that_turns_unable_moves_and_a_pers
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_entry_add_is_refused_in_words(agent, tmp_path):
     repo = tmp_path / "shiftlead"
@@ -381,6 +387,7 @@ async def test_entry_add_is_refused_in_words(agent, tmp_path):
             await person.call("entry_add", **{**ok, "teams": [{"team": "ao-grind", "seat": ""}]})
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_entry_add_by_name_with_no_teams_hands_to_the_repos_question_seat(agent, tmp_path):
     """The person's shell on a node (§4.7 *Entries*, TD-1404): its registry has no such repo and it reads no
@@ -674,6 +681,7 @@ async def test_a_read_of_one_entry_answers_that_entry_alone(agent, tmp_path):
         assert len((await person.call("inbox", id=PERSON))["entries"]) == 2
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_looks_hand_off_passes_an_unable_first_tech_lead_and_names_the_seat_that_took_it(agent, tmp_path):
     """A live look's hand-off carries no team (§4.5 screen 12 *What follows an answer*), so the home chooses as for
