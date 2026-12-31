@@ -9279,12 +9279,11 @@
     gate.ask({ whole: !!nav && nav.type === "back_forward" });
     setInterval(() => { if (!streamsUp) gate.poll(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     // the kept rows moved (§4.4 *The rows a page draws*, TD-3192): read again once, after the build, never on an
-    // event alone — a `queue` event is a build first, and its `rows` follows
-    let rowsRev = null;
+    // event alone — a `queue` event is a build first, and its `rows` follows. Joined from the `rev` the page was
+    // drawn at (`data-rev`, TD-4704), so a build kept before the stream's first event is read, not missed
+    const onRows = AO.rowsMoved("rev", lists.dataset.rev === undefined ? NaN : Number(lists.dataset.rev));
     connectEvents((ev) => {
-      if (ev.event !== "rows") return;
-      if (rowsRev !== null && ev.rev !== rowsRev) gate.moved();
-      rowsRev = ev.rev;
+      if (onRows(ev)) gate.moved();
     }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     let rev = null;
     document.addEventListener("ao:counts", (e) => {
@@ -11787,13 +11786,13 @@
     setInterval(() => review.read(), 30000);
     const qrefresh = $("#qrefresh", box);
     if (qrefresh) qrefresh.addEventListener("click", () => review.refresh());
-    // the kept rows moved (TD-3192): read again once the build is kept, not on the `queue` event before it
-    let rowsRev = null;
+    // the kept rows moved (TD-3192): read again once the build is kept, not on the `queue` event before it, joined
+    // from the `rev` the page was drawn at (`data-rev`, TD-4704)
+    const drawnRev = ($("#queuelists", box) || box).dataset.rev;
+    const onRows = AO.rowsMoved("rev", drawnRev === undefined ? NaN : Number(drawnRev));
     connectEvents((ev) => {
       if (ev.event === "intake") review.read();
-      if (ev.event !== "rows") return;
-      if (rowsRev !== null && ev.rev !== rowsRev) gate.moved();
-      rowsRev = ev.rev;
+      if (onRows(ev)) gate.moved();
     }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     // …and on the mail a card carries (§4.5 screen 12, TD-771): the Inbox's counts moved, so a question
     // was asked or answered — read again, as the Inbox does
