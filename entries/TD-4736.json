@@ -2,22 +2,29 @@
  "id": "TD-4736",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4736",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4736",
  "pr": 7452,
- "entered_at": "2026-12-31T14:28:22Z",
+ "entered_at": "2026-12-31T14:30:54Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "3c0ae549577e8605dc749f09705867b236245f15",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T14:28:22Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3c0ae54957 (PR #7452). Changes wanted: 7 findings, 3 build-changing. 1. build-changing: the design still says the opposite of the new \u00a74.9i in places this PR does not touch or mark. \u00a74.5a \"Queue card: Start session\" counts an asked-early item toward drawing the header's button (\"an *asked early* one too (TD-2172)\"); \u00a74.9i says it does not count, and that the header opens what a team would take next, which the row does not say either. \u00a74.4 \"A question whose entry only waits is asked early\" says its question is drawn whole on every surface, \"the Queue's item\" among them; \u00a74.9i makes it one closed line. \u00a74.5 *Colour* still makes a Waiting card holding an early item amber. TD-4738's Fix leaves \u00a74.4's and \u00a74.5's correction to the build; this repo changes the design in the design PR. Also say what the Repo page and Inbox rows do with an early question (\u00a74.4 says drawn whole, \u00a74.9i says nothing). 2. build-changing: \u00a74.9i *Next* (and TD-4737) writes a second copy of \"can a team take it\": nothing blocks it, no gate, not settling, no holder, no open PR. \u00a74.4 *Whether a session can take an entry is one answer* (ledger.classify) also holds an entry with open parts, one under an open stage record (no claim and no PR between stages), one marked needs_team and one the person owns. As written, Next can say \"Ready for a team\" of a parent whose parts are all blocked, or of work already between stages. Say it is classify's answer, plus the holder and PR tests wanted beyond it. 3. build-changing: the \"Not worth keeping if\" / \"worth keeping\" figure cannot be looked up. It is \"of the first forty names written, more than one in five\" sent back, and `ao feedback digest` is said to give both counts by week. Only the Name this again press is logged. No log line is designed for a name being written, and the card-TD-<n> record holds only the latest `words`/`written` and is rewritten. Add a home-log line per name written (as questions have), and name it. 4. minor: the record is card-TD-<n>, n the top entry when first written. When a card divides, the record stays with the larger part; if entry n is in the smaller part and that part still needs a name, its record name is taken. Say what it is called then. 5. minor: the entry's Worth keeping \"Stores or adds\" names only the large-card words and their session. It leaves out the other things the design adds: an explain-TD-<n> record and a session when an early question is first opened (TD-4741), and the name-again line in the home's log. 6. minor: synopsis \"What it assumes\" has one bullet that is a consequence of a choice, and leaves out the assumption the worth-keeping measure rests on: that you will press Name this again on a bad name (an unpressed bad name counts as right). 7. minor: TD-4736's Done when says Paul has seen the three cards and said which they want, and has answered TD-4742. Neither has happened; the look lapsed to its default (the entry says so). The entry should not be closed as done on this PR.",
+   "by": "ao-shiftlead-first-read-td-4736",
+   "to": "design",
+   "head": "3c0ae549577e8605dc749f09705867b236245f15",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4736",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T14:28:31Z",
+    "ended": "2026-12-31T14:30:54Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1060948,
+      "cache_write": 140436,
+      "input": 22,
+      "output": 11604,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7839
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T14:30:54Z"
   }
  ],
  "intent": null,
