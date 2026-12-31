@@ -491,6 +491,11 @@ details.fold[open] > summary { margin-bottom: 3px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
 /* Org team groups (design §4.5a, §4.9): a header row per team over its own grid; the flat page is one headerless group */
 #groups { display: flex; flex-direction: column; gap: 22px; } .tgroup[hidden] { display: none; }
+/* design §4.5 *The Sessions page's own time* item 2 (TD-4745): while the root carries `data-soon`, an item of `#groups`
+   out of the window is skipped, at a stand-in height, until an idle step or `AO.qLayRest` marks it `data-laid`. For the
+   load alone: kept for good, the containment would cut off a ⋯'s menu at its section's edge */
+html[data-soon] #groups > .tgroup:not([data-laid]) { content-visibility: auto; contain-intrinsic-block-size: auto 420px; }
+html[data-soon] #groups > :is(.phead, .rline):not([data-laid]) { content-visibility: auto; contain-intrinsic-block-size: auto 60px; }
 .tgroup > .startline { margin: 0 0 8px; }  .qcard .qmain > .startline { flex-basis: 100%; margin: 4px 0 0; }  .bcard .brows > .startline { margin: 6px 14px 2px; }  /* **starting <name>…** (§4.5a, TD-3523) */
 /* A team is one card holding its sessions' cards (design §4.5a **team groups**, 2026-09-16); *No
    team* and the flat grid (`data-team=""`) stay plain sections. */
