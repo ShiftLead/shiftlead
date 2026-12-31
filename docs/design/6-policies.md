@@ -2586,7 +2586,8 @@ is agent code and needs no grant; a session doing the same work does.
   still for over half an hour, and the fix for Paul's lagging terminals stayed off the live copy that
   long): the reading keeps `ahead_since`, the time main first moved past the live commit — while a failure
   stands whose `blocks` main's head has moved past, the time main first moved past `blocks` (the first
-  commit of `blocks..main`, TD-1554) — cleared when live catches up, and the settle is a batching rule, never a hold without limit. **The person's
+  commit of `blocks..main`, TD-1554) — cleared when live catches up, and the settle is a batching rule, never a hold without limit. A number the person may set adds a second way to start,
+  which waits for neither clock (*A number of entries sets off a promote*, below). **The person's
   press stands under `auto` too**: the Inbox row (§4.5a *Inbox row: promote*, drawn under FYI while
   main is ahead, saying when the home will act) and `ao promote` (§4.7) promote main's head at once —
   the settle and the wait are the policy's clocks, not preconditions, so a press skips both and is
@@ -2693,7 +2694,8 @@ is agent code and needs no grant; a session doing the same work does.
   on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*; for (2) main's reading's own
   `checks_why`, so a checkout in the way reads *checks on main are unknown: precheck waits: <the tree's why>*), or *waiting for a live
   reading — <check's reason>* while `check` is not answering. **`since`** is the later of `ahead_since`
-  and `stale.json`'s **`waiting`**, the first `auto` pass that found the policy not starting with none of
+  and `stale.json`'s **`waiting`** (and, while a number of entries is set, of a third time: *A number of entries sets
+  off a promote*, *A wait that stands*; *designed, not built*, TD-4814), the first `auto` pass that found the policy not starting with none of
   the exclusions above standing — main ahead with a precondition unmet, or live or main unread (no
   `ahead_since`, so `waiting` alone) — written then, and cleared when the wait ends (a run starts, live
   catches up) and on any pass where an exclusion stands (something in flight, another home's promote or this home held back,
@@ -2832,8 +2834,8 @@ is agent code and needs no grant; a session doing the same work does.
   precheck on main took 335–423 s a commit, the team merged every one to ten minutes, and `auto` did not
   promote for over three hours while every precheck on main passed). So the home keeps **the newest commit of
   main its own precheck passed**, and a person's press can make that commit live while main's head is still
-  prechecking — a **forward promote**, which writes no hold. `auto` itself is unchanged: it promotes main's
-  head alone (Paul: changing `auto` to promote a green commit behind the head is out of scope for now).
+  prechecking — a **forward promote**, which writes no hold. `auto` by itself promotes main's head alone; where the
+  person has set a number of entries, it promotes this commit too (*A number of entries sets off a promote*, below).
   - **What is kept.** `~/.shiftlead/promotes/<repo>/green.json`, `{sha, at}`: the commit and when its green
     verdict was read, written only where the reading's `precheck` is not None (the repo sets `precheck`). A
     readings' pass writes it when the checks on main's head read `green` (writing `verdict` `green` onto
@@ -2928,6 +2930,66 @@ is agent code and needs no grant; a session doing the same work does.
     it stops no later `auto` start: where no failure stood before it, its row is a failure's at an older commit — under `auto`, the FYI *retry*
     row with the policy's clock, `ahead_since` counting from the first commit past it; with `auto` off, the
     plain failure, counted — and the *failed* note is sent as for any failure; a failed smoke rolls back to `from`, as any smoke does (*The smoke*).
+  **A number of entries sets off a promote** (TD-4809; *designed, not built*: the home's side TD-4814, the page's
+  TD-4815). While merges land faster than a precheck runs, main's head is never green and `auto` starts nothing. The
+  person may give a repo a number, `repos.<repo>.promote_at` (§5): **once that many completed entries are ready to go
+  live, the home promotes the newest commit that has passed, main's head or not.** Unset, which is how it starts, `auto`
+  does what the text above says and nothing here is read.
+  - **It only ever adds.** With a number set, a green main's head still goes live on the settle and the wait, however few
+    entries are ready. So setting a number never makes anything go live later, and work that closes no entry is never
+    left waiting for a count it does not raise.
+  - **What is counted** is §4.5e's *ready to go live*: the completed entries, less those set apart, whose closing commit
+    is at or before the **passed commit** (the reading's `passed`, §4.5e *The reading*). It is the number in the title of
+    the repo's promote line, by the same function, so there is one number to know. Other changes are not in it.
+  - **When it is counted.** On each readings' pass (every five minutes), only where `auto` is on and a number is set,
+    from the pass's `pending` and `passed` and the repo reading's `completed`. The files each commit touches and the
+    entries' text at main's head are read once and kept until live, `passed`, main's head or `completed` moves. A close
+    `completed` does not hold yet is counted on a later pass. Where the count cannot be made (no `completed` read yet,
+    git failing, live or main not compared) it is unknown, and an unknown count starts nothing. A watch pass and a press
+    count nothing.
+  - **When it starts.** On that pass, where main's head does not start by `auto`'s own clocks, the home starts the
+    passed commit at once when the count is at or over the number and all of these hold. They are what the person's own
+    **Promote `<sha7>`** asks, and what `auto` asks:
+    - (1) and (3) are met, and live was read on this pass and is not main's head; (2) is not asked, since it is about
+      main's head;
+    - no rollback's hold stands. So after a failed smoke that put the last copy back, nothing starts by the number until
+      a promote the person presses has concluded (*The hold*);
+    - this home promotes the repo, and does not wait for one press after the shared work moved here (§4.4c), asked again
+      as the run is about to begin, as for main's head;
+    - **no failure stands at the passed commit or at a later one**: one whose `blocks` is the passed commit, or a commit
+      the passed commit is an ancestor of, holds it until a commit past the failed one has passed. Where git cannot say,
+      it waits for the next pass. So no commit is tried twice by the home, and a commit that failed is not gone round by
+      an older one;
+    - the commit's checks, read again as the press reads them (`read_checks`, `rule=True`, `keep=False`), still pass as
+      *What is kept* asks. Where the passed commit is main's head they were read on this pass, and are not read again.
+      A read that does not pass starts nothing and is no failure; the next pass asks again.
+  - **Main's head failing its precheck does not hold it**, nor does a head still being checked: the passed commit is an
+    earlier one, whole and tested.
+  - **What it starts** is a promote as **Promote `<sha7>`** starts one (*It is a promote, not a rollback*), `by` *auto*:
+    the tree, the `run` and the `smoke` of that commit, no hold, `green: true` on the intent where the commit is not
+    main's head, so the note says *main is m ahead*. In one thing it differs: a failure still standing is by the test
+    above at an earlier commit, so **this start clears it**, as every other start does, on the start and on the pass
+    that finds both files after a restart (`kept_beside`). A run that fails blocks its own commit and is told as any
+    failure is; one whose tree cannot be made or whose `run` cannot be spawned is a failure at that commit too (*A tree
+    that cannot be made*). Once live has moved the count begins again from what is left.
+  - **With `auto` off** the number starts nothing and is kept. A repo with a typed block, and one whose agents run in a
+    sandbox node, has no `auto`, so none of this.
+  - **In a repo with no `precheck`** only main's head can be the passed commit, since only the home's own runs write
+    `green.json`. The number then does no more than skip the settle and the wait on a green head. Its field says so
+    (§4.5a).
+  - **What the row and the line say.** The reading carries **`by_count`**, `{at, ready, why}`: the number, the count
+    (null where unknown) and why nothing starts, null while the count is below the number. It is null where no number is
+    set, `auto` is off, live is main's head, a run is in flight, a hold stands, or another home promotes the repo or this
+    one waits for a press. After `auto`'s own clause, wherever that is drawn, `ao promote status` among them, stands
+    *, or once 10 completed entries are ready (7 now)*; with the count unknown, *(not counted: <why>)*; with the number
+    reached and something holding it, *· 10 completed entries are ready, but <why>*, the why being *the promote of
+    `<sha7>` failed: it waits for a later commit to pass*, or *checks on `<sha7>` are <verdict>*.
+  - **A wait that stands** counts, while the number is set and the count is known and below it, from no earlier than the
+    passed commit's `at` in `green.json` where that commit is ahead of live. A busy main whose prechecks go on passing
+    is then what the person asked for, and is not told as a wait; two hours in which nothing passed is told as ever.
+
+  Not taken: a number that also holds a green main's head back, which would strand the last few entries of a quiet day
+  unless a time limit came with it; and a limit in hours, which Paul turned down for a count.
   **The live ref (TD-1437).** For each repo with a `promote:` block that has a `run`, the home keeps a tag on the
   repo's origin, **`promote/live`**, at the live commit, so a check run against the forge can see what
   runs (§4.9b *A live check waits on a gate for its build to be live*). A tag rather than a branch: it is
