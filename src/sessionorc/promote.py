@@ -302,7 +302,7 @@ def _gh_json(root: str | Path, path: str) -> tuple[Any, str | None]:
         return None, "gh api printed something that is not JSON"
 
 
-def read_checks(
+def read_checks(  # noqa: C901 — TD-3728
     root: str | Path, sha: str, keep: bool = True, rule: bool = False
 ) -> tuple[str, str, dict[str, Any] | None, str | None]:
     """The CI verdict on `sha`: the check runs of `commits/<sha>/check-runs` and the commit statuses of
@@ -1000,7 +1000,7 @@ def drop_precheck_tree(root: str | Path, sha: str, prefix: str | None = None) ->
     _git(root, "worktree", "prune")
 
 
-def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: datetime) -> None:
+def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: datetime) -> None:  # noqa: C901 — TD-3728
     """The home's own precheck on main's head (design §6 *The precheck on main*, TD-1038), on a pass that
     read the checks: `r` is the reading, with `live`, `tree`, `inflight`, `failed` and `held` read. Where
     the repo sets `precheck` (`r["precheck"]` not None), `auto` on or off: a run past `PRECHECK_BOUND` is
@@ -1227,7 +1227,7 @@ def waited(ahead_since: Any, now: datetime) -> bool:
     return age is not None and age >= PROMOTE_MAX_WAIT
 
 
-def acts(r: dict[str, Any], now: datetime) -> dict[str, Any] | None:
+def acts(r: dict[str, Any], now: datetime) -> dict[str, Any] | None:  # noqa: C901 — TD-3728
     """When the home will act on a reading under `auto: true` (§4.5a *Inbox row: promote*, TD-581),
     for the Inbox row, the build chip's hover and `ao promote status`: `{"waiting": "live"}` while
     `check` is not answering, `{"checks": <verdict>}` while they are not green, `{"settles_in": s}`
@@ -1688,7 +1688,7 @@ def _take_given(repo: str, given: str, tag: str | None) -> None:
     mark.write_text(given + "\n", encoding="utf-8")
 
 
-def keep_live_ref(root: str | Path, repo: str, live: str, given: str | None = None) -> tuple[list[str], bool]:
+def keep_live_ref(root: str | Path, repo: str, live: str, given: str | None = None) -> tuple[list[str], bool]:  # noqa: C901 — TD-3728
     """Keep `promote/live` on `root`'s origin at `live`, a commit a run finished at (§6 *The live ref*):
     read the tag and a branch of its name, then act by what is found — `(notes, moved)`, `notes` the
     person's `system` notes, each once per ref and sha it was found at, and `moved` whether a push landed
@@ -1749,7 +1749,7 @@ def _on_main(root: str | Path, live: str, main: str | None) -> bool:
     return not why
 
 
-def survey(
+def survey(  # noqa: C901 — TD-3728
     roots: list[str],
     prev: dict[str, dict[str, Any]],
     full: bool,
@@ -1953,7 +1953,7 @@ def _git_why(root: str | Path, *args: str) -> tuple[bool, str]:
     return False, first[:200]
 
 
-def pull(root: str | Path, on: bool, occupant: str | None, now: datetime) -> tuple[dict[str, Any], str | None]:
+def pull(root: str | Path, on: bool, occupant: str | None, now: datetime) -> tuple[dict[str, Any], str | None]:  # noqa: C901 — TD-3728
     """One registered checkout's pull, in a thread: `(reading, fetch_why)`. The reading is `{at,
     outcome, why, from, to, commits, occupant}`, `outcome` one of `PULL_OUTCOMES`; `fetch_why` is
     this pass's fetch of `main` for the promote to reuse — `""` when it went through, None when no

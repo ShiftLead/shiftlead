@@ -286,7 +286,7 @@ def forge_visibility(root: Path | str, remote: str) -> str | None:
     return word if word in ("private", "internal", "public") else None
 
 
-def host_log(root: Path | str, gate: dict[str, Any], *, conf: str, host: dict[str, Any]) -> dict[str, Any]:
+def host_log(root: Path | str, gate: dict[str, Any], *, conf: str, host: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3728
     """One `host-log` gate's `{outcome, evidence, why}` from agent-cadence's reader, run through `root`'s pin as
     the home runs every agent-cadence word, with `conf` (the repo's `log-sources.toml`) on standard input and
     `host`'s `repo` id, `visibility` and `host_file`. The reader's `none` is outcome None (left out of the sweep's
@@ -505,7 +505,7 @@ def prs(root: Path | str, *narrow: str, state: str = "all", extra: tuple[str, ..
     ]
 
 
-def _ship(
+def _ship(  # noqa: C901 — TD-3728
     root: Path | str,
     tree: Path,
     branch: str,
@@ -659,7 +659,7 @@ def _lift_why(x: dict[str, Any]) -> str:
     return "date reached" if x.get("kind") == "until" else " ".join(str(x.get("evidence") or "").split())
 
 
-def write_lifts(
+def write_lifts(  # noqa: C901 — TD-3728
     root: Path | str,
     base: str,
     lifts: list[dict[str, Any]],

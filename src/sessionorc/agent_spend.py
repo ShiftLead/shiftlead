@@ -121,7 +121,7 @@ class SpendMixin:
         except Exception:  # noqa: BLE001 — a detached task: log it, and the next tick tries again
             log.exception("the spend pass failed")
 
-    async def _refresh_spend_inner(self) -> None:
+    async def _refresh_spend_inner(self) -> None:  # noqa: C901 — TD-3728
         # one definition of live with the quota poll (`_usage_live`), or one pass would write a reading
         # the other drops, tick after tick (the techlead's read of #681)
         live = {(s.adapter, s.profile) for s in self._usage_live()}
@@ -352,7 +352,7 @@ class SpendMixin:
         marks = {p: spend_mod.reading(window_sums, mine, "")["windows"] for p in sorted(profiles)}
         return json.dumps({p: [(w["pct"], w["resets"]) for w in ws] for p, ws in marks.items()}, sort_keys=True)
 
-    async def _push_spend_usage(self, now: datetime) -> None:
+    async def _push_spend_usage(self, now: datetime) -> None:  # noqa: C901 — TD-3728
         """Each linked node's accounts, `usage {account, sums}`, where its readings moved since it was
         last told — by the home's own turns or another node's. A notification, refused not queued:
         a node whose link is down reads the sums in the reply to its first `spend` on the next dial.
@@ -531,7 +531,7 @@ class SpendMixin:
 
     # -- a node's seat turns (§4.4 *Spend per seat*, *A node's turns*; TD-833) ----------------------
 
-    async def _seats_to_home(
+    async def _seats_to_home(  # noqa: C901 — TD-3728
         self, live: set[tuple[str, str]], metered: dict[tuple[str, str], Any], began: datetime | None = None
     ) -> None:
         """A node's seat pass: the seat ledger and its cursors are the home's, which holds this node's

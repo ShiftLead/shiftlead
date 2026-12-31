@@ -138,7 +138,7 @@ def commit(message: str, *, home: Path | None = None, files: tuple[str, ...] = D
         return _commit(message, home, files)
 
 
-def _commit(message: str, home: Path, files: tuple[str, ...]) -> bool:
+def _commit(message: str, home: Path, files: tuple[str, ...]) -> bool:  # noqa: C901 — TD-3728
     try:
         tracked = set(_git(home, "ls-files", "-z").stdout.split("\0"))
         if _let_in(home):

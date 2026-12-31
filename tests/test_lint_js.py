@@ -60,6 +60,12 @@ def test_the_tree_passes(tree: Path, capfd: pytest.CaptureFixture[str]) -> None:
         ("team.js", "void { a: 1, a: 2 };", "no-dupe-keys"),
         ("team.js", "(function () { return; void 0; })();", "no-unreachable"),
         ("team.js", "(function (a) { if (a = 1) return a; })();", "no-cond-assign"),
+        # the style that can hide a fault (TD-3450)
+        ("team.js", "(function (a) { if (a == 1) return a; })();", "eqeqeq"),
+        ("team.js", "(function (a) { [a].forEach((a) => a); })();", "no-shadow"),
+        ("team.js", "(function () { let a = 1; return a; })();", "prefer-const"),
+        ("sw.js", "function added() {} added();", "no-implicit-globals"),
+        ("team.js", "void /\\x1b/;", "no-control-regex"),
         ("team.js", "// oxlint-disable-next-line no-undef -- excuses nothing\nvoid 0;", "Unused oxlint-disable"),
     ],
 )
@@ -67,6 +73,12 @@ def test_a_fault_fails_it(tree: Path, capfd: pytest.CaptureFixture[str], name: s
     plant(tree, name, line)
     code, out = run(tree, capfd)
     assert code != 0 and said in out and name in out, out
+
+
+def test_equal_to_null_is_let_by(tree: Path, capfd: pytest.CaptureFixture[str]) -> None:
+    plant(tree, "team.js", "(function (a) { if (a == null) return a; })();")
+    code, out = run(tree, capfd)
+    assert code == 0, out
 
 
 def test_a_new_file_is_read_and_a_vendored_one_is_not(tree: Path, capfd: pytest.CaptureFixture[str]) -> None:

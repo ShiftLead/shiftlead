@@ -190,7 +190,7 @@ def gemini_layer(machine: dict[str, Any]) -> list[dict[str, Any]]:
     return [_row("hooks", verdict, f"hooks — {words}{why}: {machine.get('install')}", layer=machine)]
 
 
-def hooks(r: dict[str, Any], now: datetime) -> list[dict[str, Any]]:
+def hooks(r: dict[str, Any], now: datetime) -> list[dict[str, Any]]:  # noqa: C901 — TD-3729
     """Each profile's layers name a hook command that resolves; each live agent session is fed by
     hooks; the queue holds nothing the tick should have applied."""
     out: list[dict[str, Any]] = []
@@ -275,7 +275,7 @@ def _windows(usage: dict[str, Any]) -> str:
     return " · ".join(f"{w.get('label')} {round(float(w.get('pct') or 0))}%" for w in usage.get("windows") or [])
 
 
-def profiles(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def profiles(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:  # noqa: C901 — TD-3729
     """Each profile: its credentials, then its usage endpoint's answer; a metered profile is never
     polled, only its key read (§4.2a). The login cure is the adapter's own words (`login`), since
     the core names no tool."""

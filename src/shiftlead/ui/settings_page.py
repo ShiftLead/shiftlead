@@ -306,7 +306,7 @@ def keep_body(text: Any) -> Any:
     return int(raw) if raw.isdigit() else raw
 
 
-def weights_body(rows: Any, as_of: Any = "") -> dict[str, Any]:
+def weights_body(rows: Any, as_of: Any = "") -> dict[str, Any]:  # noqa: C901 — TD-3719
     """The card's rows as `set_settings`' `spend` (§5 `spend.weights`): each row that is not the design's own
     at its own prices — a new model, or a shipped one repriced — and `as_of` where it is not the default's;
     `{}` when nothing differs, so the design's default holds. A row removed that the design ships comes back
@@ -1303,7 +1303,7 @@ def _set_text(key: str, v: Any) -> list[tuple[str, str]]:
     return [(key, "none" if v is None or v == "" else str(v))]
 
 
-def org_cards(org: Any, *, cut_over: bool = False) -> list[dict[str, Any]]:
+def org_cards(org: Any, *, cut_over: bool = False) -> list[dict[str, Any]]:  # noqa: C901 — TD-3719
     """**Org** (§4.5 screen 8, screen 16 *What moves*; TD-3215): every top-level key `org.load` reads, read-only,
     so no value of `org.yml` is drawn nowhere — a card per project, headed by its `title:` with its name beside it
     where it has one, a row per repo with its checkouts as *host: path*; one for the `roles:` overlay, a row per role
@@ -1657,7 +1657,7 @@ def _login_why(read: Any, lk: str, where: str) -> str:
     return f"'s tool is not found {where}"
 
 
-def kept_reserves(
+def kept_reserves(  # noqa: C901 — TD-3719
     accounts: Mapping[str, Any] | None,
     drawn: Iterable[str] | None,
     home: Mapping[str, Any] | None,

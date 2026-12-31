@@ -251,7 +251,7 @@ class Fake(Runner):
     def devcontainer(self):
         return self.cli
 
-    def run(self, cmd, *, check=True, stream=False):
+    def run(self, cmd, *, check=True, stream=False):  # noqa: C901 — TD-3730
         self.calls.append(list(cmd))
         text = " ".join(cmd)
         rc, out = 0, ""

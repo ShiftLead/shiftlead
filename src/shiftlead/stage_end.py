@@ -882,7 +882,7 @@ def _question(
     return got
 
 
-def end(
+def end(  # noqa: C901 — TD-3724
     store: StageStore,
     tid: str,
     caller: str,
@@ -1348,7 +1348,7 @@ def _read_findings(
     return wheres, goals, body
 
 
-def _check_filing(
+def _check_filing(  # noqa: C901 — TD-3724
     facts: Facts,
     root: str,
     store: StageStore,

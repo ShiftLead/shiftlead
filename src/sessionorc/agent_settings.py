@@ -417,7 +417,7 @@ class SettingsMixin:
             doc.pop("unattended_ok", None)
         return withdrawn
 
-    def _gate_accounts(
+    def _gate_accounts(  # noqa: C901 — TD-3719
         self, whole: dict[str, Any], raw: dict[str, Any], watched: set[str], now: datetime
     ) -> dict[str, Any]:
         """The `gate` reply's `accounts` (§6 *The readers*, TD-1610): `{<key>: {profiles, billing, reserves |
@@ -507,7 +507,7 @@ class SettingsMixin:
             out[key] = entry
         return out
 
-    def _gate_on(self) -> Callable[[str], dict[str, Any]] | None:
+    def _gate_on(self) -> Callable[[str], dict[str, Any]] | None:  # noqa: C901 — TD-3719
         """What is on each account, as the `gate` entry's `on` says it on a switched host (§6 *The readers*, §4.2b
         *Kept reserves*, TD-3214): for a key, `{logins, nodes, unsaid}` — the home's `logins.yml` logins whose account
         is the key (its own `held`, never the entry's `profiles`, whose names are unique only per host); each node of
@@ -730,7 +730,7 @@ class SettingsMixin:
                 resets = instant(w.get("resets"), no_offset="unreadable") or resets
         return resets
 
-    def _schedule_starts(self, team: str, rule: Any, now: datetime) -> dict[str, Any]:
+    def _schedule_starts(self, team: str, rule: Any, now: datetime) -> dict[str, Any]:  # noqa: C901 — TD-3719
         """When a team's schedule next fires (§4.7 `ao schedule`, §4.5a *starts* note, TD-133): the
         upcoming reset the tick last read for this rule (`schedule_next` on the home's host record), else
         the reset in the profile's reading while it is ahead — `{at}`, with `held` while a passed reset
@@ -838,7 +838,7 @@ class SettingsMixin:
         served = (await asyncio.to_thread(seams_mod.reading, here, roster))["serve"]["ok"]
         return {"root": root, "name": here.name, "served": served}
 
-    async def rpc_set_settings(
+    async def rpc_set_settings(  # noqa: C901 — TD-3719
         self,
         profile: str = "",
         reserves: dict[str, Any] | None = None,
@@ -1188,7 +1188,7 @@ class SettingsMixin:
         await self._team_store_saved(before, doc)
         return {"team": name, "change": words, "version": teamstore.version(doc, str(name))}
 
-    async def rpc_team_mark(self, team: str = "", started: Any = None, caller: Any = None) -> dict[str, Any]:
+    async def rpc_team_mark(self, team: str = "", started: Any = None, caller: Any = None) -> dict[str, Any]:  # noqa: C901 — TD-3719
         """**Start** and **Wind down** of a switched team (§4.9d *Started is a mark the home keeps*, *Start and Wind
         down*; §4.7 `ao team start|stop`, TD-2065): a person's own act, refused before the cut-over and for a team
         that is not switched; a Start is refused too for a repo's second team its ledger's `Fields:` line does not
@@ -1241,7 +1241,7 @@ class SettingsMixin:
         log.info("team %s %s by the person", name, "started" if started else "wound down")
         return {"team": name, "started": started, "change": f"{name} {'started' if started else 'wound down'}"}
 
-    async def rpc_team_delete(self, team: str = "", version: str | None = None, caller: Any = None) -> dict[str, Any]:
+    async def rpc_team_delete(self, team: str = "", version: str | None = None, caller: Any = None) -> dict[str, Any]:  # noqa: C901 — TD-3719
         """**Delete** (§4.9d *Delete*, §4.5a, TD-2063): a person's own act, version-checked, refused before the
         cut-over, while the team is started (the home's started mark), while any session of the team is live and
         while it has open stage records, naming them. The state branch's copy goes first, so a failed removal leaves
@@ -1825,7 +1825,7 @@ class SettingsMixin:
             home_call(TEAM).repo_size, repo=str(repo or ""), roots=hosts.local_host().repos()
         )
 
-    async def rpc_team_node_cannot(
+    async def rpc_team_node_cannot(  # noqa: C901 — TD-3719
         self,
         team: str = "",
         model: str = "",
@@ -1881,7 +1881,7 @@ class SettingsMixin:
         log.info("team %s cannot run on its node: no login of its list offers %s", name, model)
         return {"team": name, **mark}
 
-    async def rpc_builtins_node_cannot(
+    async def rpc_builtins_node_cannot(  # noqa: C901 — TD-3719
         self,
         set: str = "",  # noqa: A002
         seat: str = "",
@@ -2125,7 +2125,7 @@ class SettingsMixin:
         return settings_mod.sweep(settings_mod.load())
 
     @staticmethod
-    def _notify_change(current: Any, notify: Any) -> dict[str, Any]:
+    def _notify_change(current: Any, notify: Any) -> dict[str, Any]:  # noqa: C901 — TD-3719
         """`set_settings`'s `notify` half: `{telegram: {on?, secrets?, link?} | None, push: {on?, telegram?,
         secrets?} | None}` laid over what the file holds, each field checked, a None clearing it; Telegram
         refused when it is switched on with no secrets to send with (§4.10, TD-319, TD-1302)."""
@@ -2193,7 +2193,7 @@ class SettingsMixin:
             log.exception("committing the home's definitions failed")
             return False
 
-    def _reserves_change(self, doc: dict[str, Any], prof: str, reserves: Any, account: Any = None) -> dict[str, Any]:
+    def _reserves_change(self, doc: dict[str, Any], prof: str, reserves: Any, account: Any = None) -> dict[str, Any]:  # noqa: C901 — TD-3719
         """`set_settings`'s usage-gate half, laid onto `doc` in place (the caller writes the file): the
         reserves of `account`, or of the account `prof` runs under (§6 *A reserve is the account's*,
         TD-1581). Its billing, prices and labels are its profiles' (`_account_on`), one billing (§4.2a);
@@ -2286,7 +2286,7 @@ class SettingsMixin:
             "unchecked": windows is None,
         }
 
-    def _account_on(self, key: str, known: dict[str, str | None] | None = None) -> dict[str, str]:
+    def _account_on(self, key: str, known: dict[str, str | None] | None = None) -> dict[str, str]:  # noqa: C901 — TD-3719
         """The profiles on the account `key`, each to its billing (§6 *The profiles on an account*): those
         its adapter's `profiles()` lists on it, those a record here or on a node runs under that resolve to
         it, and those a node's usage or spend call named under it (a node's spend is metered). `known` are the
@@ -2504,7 +2504,7 @@ class SettingsMixin:
         self._reserves_unclean = (since, True, told)
 
     @staticmethod
-    def _person_change(current: Any, change: Any) -> dict[str, Any]:
+    def _person_change(current: Any, change: Any) -> dict[str, Any]:  # noqa: C901 — TD-3719
         """`person:` with `change` laid over it: a key set to None cleared; `terminal`, `inbox`, `attach` and
         `file_link` merged field by field, a field set to None cleared. Validated whole before it is returned."""
         known = settings_mod.PERSON_KEYS

@@ -257,7 +257,7 @@ def merging_prs(records: Iterable[Any]) -> list[int]:
     )
 
 
-def with_merging(
+def with_merging(  # noqa: C901 — TD-3724
     prs: Mapping[str, Any] | None,
     records: Iterable[Any],
     read_one: Callable[[int], Mapping[str, Any] | None],

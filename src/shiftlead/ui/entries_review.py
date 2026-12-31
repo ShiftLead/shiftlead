@@ -185,7 +185,7 @@ def _sent_back(note: Mapping[str, Any]) -> str:
     return f"You sent this to {repo}. Its techlead says {said}{f': {why}' if why else ''}."
 
 
-def _part(
+def _part(  # noqa: C901 — TD-3721
     note: Mapping[str, Any], p: Mapping[str, Any], personal: bool, now: datetime, titles: Mapping[str, str]
 ) -> tuple[str, dict[str, Any]]:
     """One sorted part's group and record."""

@@ -783,7 +783,7 @@ class RowsKeeper:
         blob = pickled(got)
         return Ended((rest, inbox), moved, inbox_moved, blob, (time.perf_counter() - t0) * 1000)
 
-    def _put(
+    def _put(  # noqa: C901 — TD-3721
         self,
         got: dict[str, Any],
         end: Ended,

@@ -122,7 +122,7 @@ class LiftsMixin:
                 out[branch] = e
         await self._lifts_set(root, out)
 
-    async def _lifts_repo(self, root: str) -> None:
+    async def _lifts_repo(self, root: str) -> None:  # noqa: C901 — TD-3722
         """One repo's landing pass (§4.4 *The home lands it*)."""
         reading = self._repos.get(root) or {}
         prs_r = reading.get("prs") or {}
@@ -182,7 +182,7 @@ class LiftsMixin:
         opened = instant(pr.get("created"))
         return opened is not None and datetime.now(UTC) - opened < ORPHAN_AFTER
 
-    async def _lift_land(
+    async def _lift_land(  # noqa: C901 — TD-3722
         self, root: str, pr: dict[str, Any], command: str | None, unread: str | None, counted: bool
     ) -> None:
         branch, head, n = str(pr["branch"]), str(pr.get("head") or ""), int(pr["number"])

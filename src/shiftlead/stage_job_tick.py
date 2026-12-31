@@ -171,7 +171,7 @@ def begins_pr(n: int, begins: Begins, teams: Mapping[int, tuple[str, bool]], row
     return begins(team=team, takes=takes, mine_pr=not outside)
 
 
-def board_waits(
+def board_waits(  # noqa: C901 — TD-3724
     records: Mapping[str, Mapping[str, Any]],
     orders: Iterable[Mapping[str, Any]],
     f: JobFacts,
@@ -239,7 +239,7 @@ def board_waits(
 PR_SEAT = "unheld-pull-requests"
 
 
-def pr_waits(
+def pr_waits(  # noqa: C901 — TD-3724
     records: Mapping[str, Mapping[str, Any]],
     jobs: Mapping[str, Mapping[str, Any]],
     audits: Mapping[tuple[str, str], Mapping[str, Any]],
@@ -433,7 +433,7 @@ class _Places:
     """What holds each team's places (§6 rule 13 *It waits for a place*): its `stage_size.Room` as the pass left the
     records, the same with the pass's starts held for room taken, and the sessions of it by what each holds."""
 
-    def __init__(
+    def __init__(  # noqa: C901 — TD-3724
         self,
         records: Mapping[str, Mapping[str, Any]],
         audits: Mapping[tuple[str, str], Mapping[str, Any]],
@@ -558,7 +558,7 @@ def _past_job_stage(record: Mapping[str, Any], f: JobFacts) -> bool:
     return record.get("stage") is not None and doc is not None and record["stage"] != stage_job_start.job_stage(doc)
 
 
-def run(
+def run(  # noqa: C901 — TD-3724
     store: StageStore,
     reach: JobReach,
     *,

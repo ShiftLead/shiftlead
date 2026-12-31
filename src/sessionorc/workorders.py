@@ -952,7 +952,7 @@ def red_row_orders(reading: Mapping[str, Any] | None, root: str | Path, records:
     return [] if not orders or serviced(root, records, (reading or {}).get("homes")) else orders
 
 
-def red_holders(
+def red_holders(  # noqa: C901 — TD-3722
     open_prs: list[dict[str, Any]],
     records: list[Any],
     now: datetime,
@@ -1307,7 +1307,7 @@ def pr_order(pr: dict[str, Any], priorities: dict[str, str] | None = None) -> di
     }
 
 
-def red_prs(
+def red_prs(  # noqa: C901 — TD-3722
     open_prs: list[dict[str, Any]],
     records: list[Any],
     now: datetime,

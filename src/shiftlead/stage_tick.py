@@ -307,7 +307,7 @@ def sorter_brief() -> str:
     return stage_seats.sorter_brief()
 
 
-def run(
+def run(  # noqa: C901 — TD-3724
     *,
     root: Path | str,
     teams: Mapping[str, Mapping[str, Any]],
@@ -948,7 +948,7 @@ def _seat_records(
         log.exception("the director record could not be written in the stage pass of %s", root)
 
 
-def accounts(
+def accounts(  # noqa: C901 — TD-3724
     got: RepoPass,
     jobs: Mapping[str, Any] | None,
     audits: Iterable[stage_audit_pass.AuditStep] | None,

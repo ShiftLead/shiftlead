@@ -252,7 +252,7 @@ def checked(record: Mapping[str, Any], s: Reading) -> bool:
     return bool(pr) and s.pr_state == "merged" and pr in (record.get("check_waits"), record.get("last_step"))
 
 
-def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
+def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:  # noqa: C901 — TD-3724
     waits = record.get("waits")
     if waits == "merging" and s.merge_running:  # the home's own merge closes the record itself
         return _SETTLED

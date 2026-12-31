@@ -169,7 +169,7 @@ class HookMixin:
             self._waiters.pop(key, None)
             self._prompt_calls.pop(key, None)
 
-    async def _by_rule(self, s: Any, event: dict[str, Any]) -> dict[str, Any] | None:
+    async def _by_rule(self, s: Any, event: dict[str, Any]) -> dict[str, Any] | None:  # noqa: C901 — TD-3723
         """The person's written rules, the first line in front of them (design §4.9b *The director seat
         answers permission prompts for the person*, TD-641): for an **unattended** record only, its
         role's `deny` and then its `allow` in `settings.yml`'s `permissions:`, matched by the record's
@@ -266,7 +266,7 @@ class HookMixin:
         note.answered = {"question": prompt, "asker": asker or s.id, "answerer": mail.RULES, "source": source}
         self._file_person_system(note)  # the `system` FYIs' cap (§4.10 rule 1, TD-2639)
 
-    async def rpc_decide(
+    async def rpc_decide(  # noqa: C901 — TD-3723
         self,
         id: str,
         tool_use_id: str,

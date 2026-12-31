@@ -79,7 +79,7 @@ def in_turns(ups: list[Any]) -> list[Any]:
     return sorted(ups, key=lambda c: min((p["n"] for p in c.get("places") or ()), default=0))
 
 
-def intent(
+def intent(  # noqa: C901 — TD-3713
     cards: list[dict[str, Any]],
     ids: list[str],
     prev: str | None,
@@ -206,7 +206,7 @@ def places(cards: list[dict[str, Any]], card_id: str, keys: Mapping[str, str]) -
     return next((c["places"] for c in ordered if c["id"] == card_id), [])
 
 
-def derive(it: Mapping[str, Any], cards: list[dict[str, Any]], keys: dict[str, str]) -> tuple[dict, str] | None:
+def derive(it: Mapping[str, Any], cards: list[dict[str, Any]], keys: dict[str, str]) -> tuple[dict, str] | None:  # noqa: C901 — TD-3713
     """An intent re-derived against the cards as they are now (§4.4 *A move lands*): the moved card (its
     current open members) and its new key, between the keys of the cards it sits between in the whole
     order — `keys` standing in for the keys of cards an earlier intent of the same flush moved. The named

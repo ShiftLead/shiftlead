@@ -380,7 +380,7 @@ def _unserved_held(mark: Mapping[str, Any], r: Session) -> dict[str, Any]:
 class MailMixin:
     # -- mail (design §4.10, TD-052 step 1) ------------------------------------------------------
 
-    async def rpc_msg(
+    async def rpc_msg(  # noqa: C901 — TD-3712
         self,
         text: str,
         to: list[str] | str | None = None,
@@ -596,7 +596,7 @@ class MailMixin:
         log.info("%s: a send to the person refused for its depth — its watch reads again", r.id)
         self._save(r)
 
-    async def _director_checks(
+    async def _director_checks(  # noqa: C901 — TD-3712
         self,
         sender: str,
         to: Any,
@@ -896,7 +896,7 @@ class MailMixin:
         if id in self._board_adding:
             raise RpcError(f"{id} is already being answered")
 
-    def _lift_send(
+    def _lift_send(  # noqa: C901 — TD-3712
         self, lift: Any, kind: str, named: list[str], picks: list[str], about: str | None, repo: str | None
     ) -> list[str] | None:
         """`--lift`'s send checks (§4.10 *An `ask` that lifts the person's gate*, TD-1833), in the section's order:
@@ -1117,7 +1117,7 @@ class MailMixin:
         rank = {"exited": 1, "closed": 2}  # live first, then on call, then closed
         return min(leads, key=lambda r: (rank.get(r.state, 0), r.name))
 
-    async def _seat_move(self, now: datetime) -> None:
+    async def _seat_move(self, now: datetime) -> None:  # noqa: C901 — TD-3712
         """Once a tick, at the home, before routing around (§4.9 *Mail to a scaled seat*, §6 rule 3 *An extra seat*,
         TD-1547): an unread open `ask` on a scaled seat's record is chosen a record again by the send's rules
         (`_seat_pick`, `seat_send.choose`) and moved there where that is another record of the seat — mail left on
@@ -1229,7 +1229,7 @@ class MailMixin:
             changed = True
         return changed
 
-    async def _reroute_waiting(self, now: datetime) -> None:
+    async def _reroute_waiting(self, now: datetime) -> None:  # noqa: C901 — TD-3712
         """Once a tick, at the home (§4.9b *A question already waiting*, TD-1480): an open `ask` already waiting on
         an `asks` seat that cannot answer is moved by the send's rules — a general question (no `pr`, no `entry`)
         on a pool member to the first able member after it whose counts take it (`_pool_next`, TD-1476), else to
@@ -1558,7 +1558,7 @@ class MailMixin:
         lead = self._route_lead(s, records, now)
         return {"seat_unable": why, "seat_routed_to": "the techlead" if lead is not None else "you"}
 
-    async def _question_seat(self, team: str | None = None, repo: str | None = None, entry: bool = False) -> Session:
+    async def _question_seat(self, team: str | None = None, repo: str | None = None, entry: bool = False) -> Session:  # noqa: C901 — TD-3712
         """The question seat `--team` or `--repo` names (§4.10 *A team or a repo as the address*,
         TD-1000), read from the org's records alone: a record of that team, or of a repo of that name
         (`Path(repo).name`), holding a seat whose trigger is `asks` and not superseded — live, on call,
@@ -1767,7 +1767,7 @@ class MailMixin:
             )
         return e
 
-    def _owing_question(self, sender: str, mid: str, intent: str = "") -> MailEntry:
+    def _owing_question(self, sender: str, mid: str, intent: str = "") -> MailEntry:  # noqa: C901 — TD-3712
         """The entry `mid` settles, checked to owe an outcome from this caller (design §4.10
         *Outcomes*). Every refusal says which of the five it is, because the remedy differs:
         wait, nothing, ask again, nothing, and it is not yours.
@@ -1884,7 +1884,7 @@ class MailMixin:
         ]
         return out
 
-    async def _msg(
+    async def _msg(  # noqa: C901 — TD-3711
         self,
         sender: str,
         text: str,
@@ -2975,7 +2975,7 @@ class MailMixin:
         t = r.threads.get(f"pair:{other}")
         return None if t is None else _roll(t, now)
 
-    def _check_bounds(self, sender: str, named: list[str], root: str, now: datetime) -> None:
+    def _check_bounds(self, sender: str, named: list[str], root: str, now: datetime) -> None:  # noqa: C901 — TD-3712
         """A send is refused when the sender's tally, or any named addressee's, is at the bound —
         never a copy recipient's — and `bound_hit` is written on every record holding the thread
         so the other side learns the exchange stopped (design §4.10 "A bounded exchange")."""
@@ -3114,7 +3114,7 @@ class MailMixin:
                 "(design §4.10)"
             )
 
-    def _mark(self, msg_id: str, *, person: bool = True, **fields: Any) -> None:
+    def _mark(self, msg_id: str, *, person: bool = True, **fields: Any) -> None:  # noqa: C901 — TD-3712
         """Write the same fact on every copy of one message, so both cards show it: the home is
         the one writer (design §4.4a). `pending=<id>` appends to the list; anything else is set.
         `person=False` marks the copies in session records alone, leaving the person inbox unwritten and
@@ -3318,7 +3318,7 @@ class MailMixin:
                 self.person_inbox[:] = [e for e in self.person_inbox if id(e) not in gone]
         self.person_store.save(self.person_inbox)
 
-    async def rpc_pass_up(
+    async def rpc_pass_up(  # noqa: C901 — TD-3712
         self,
         id: str,
         recommend: str,
@@ -3551,7 +3551,7 @@ class MailMixin:
             await self._push_changes()
         return {"id": PERSON, "msg": id, "closed_reason": "withdrawn", "closed_at": e.closed_at}
 
-    async def rpc_inbox(
+    async def rpc_inbox(  # noqa: C901 — TD-3712
         self,
         id: str | None = None,
         unread: bool = False,

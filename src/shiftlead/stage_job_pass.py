@@ -193,7 +193,7 @@ def _object_of(key: str) -> str | int:
     return int(obj) if kind == "pr" else obj
 
 
-def step(
+def step(  # noqa: C901 — TD-3724
     store: StageStore,
     seat: str,
     key: str,

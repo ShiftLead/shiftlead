@@ -123,7 +123,7 @@ SYNOPSIS_KEY = "synopsis:"
 DESIGN_TITLE = re.compile(rf"^\s*({entryid.ID})\s+design(?=[\s:]|$)", re.I)
 
 
-def design_prs(
+def design_prs(  # noqa: C901 — TD-3713
     roots: Mapping[str, str],
     prs: Mapping[str, Any],
     open_: Mapping[str, Mapping[str, Any]],
@@ -185,7 +185,7 @@ def design_prs(
 INDEXED = ("cards", "completed", "origins", "pr_refs", "holds", "design_prs")
 
 
-def card_index(reading: Mapping[str, Any] | None) -> dict[str, tuple[str, ...]]:
+def card_index(reading: Mapping[str, Any] | None) -> dict[str, tuple[str, ...]]:  # noqa: C901 — TD-3713
     """The open cards' entries (§4.5 screen 6 *Where a row is drawn*): each `<repo>#TD-n` a card holds —
     its top entry and every row, an open card's archived rows among them — to `(card id, row qid)`, and
     the bare `TD-n` too where one repo alone holds it, and `<origin path>#TD-n` where the reading's `origins`
@@ -779,7 +779,7 @@ def answered_hold(
     )
 
 
-def _mail_hold(
+def _mail_hold(  # noqa: C901 — TD-3713
     member: Mapping[str, Any],
     questions: Iterable[Any],
     states: Mapping[str, str],
@@ -1407,7 +1407,7 @@ def _carried_rank(ln: Mapping[str, Any]) -> int:
     return max((entryid.number(m[0]) for m in found if m), default=0)
 
 
-def board_hold(
+def board_hold(  # noqa: C901 — TD-3713
     member: Mapping[str, Any],
     boards: Mapping[str, Iterable[Mapping[str, Any]]],
     refs_open: Mapping[str, str],
@@ -1808,7 +1808,7 @@ def _pressing(
     return pressing
 
 
-def lay_held(queue: Mapping[str, Any], repos: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+def lay_held(queue: Mapping[str, Any], repos: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:  # noqa: C901 — TD-3713
     """The Queue held back after a restart (`_queue_pass`, TD-1471) with the press marks of `repos` (the readings
     with `lay_applying`'s marks) laid over its members, so a press during the hold is drawn at once (TD-1518): a
     marked open row reads `applying_words` with no need, as `reading` draws it; a row the person holds
@@ -1861,7 +1861,7 @@ def lay_held(queue: Mapping[str, Any], repos: Mapping[str, Mapping[str, Any]]) -
     return {**queue, "cards": [card(c) for c in queue.get("cards") or ()]}
 
 
-def reading(
+def reading(  # noqa: C901 — TD-3713
     repos: Mapping[str, Mapping[str, Any]],
     records: Iterable[Any],
     now: datetime,
@@ -2083,7 +2083,7 @@ def reading(
         syn = d.get("synopsis")
         return dict(syn) if d.get("own") and isinstance(syn, Mapping) and syn.get("exists") else None
 
-    def row(q: str) -> dict[str, Any]:
+    def row(q: str) -> dict[str, Any]:  # noqa: C901 — TD-3713
         if q in open_:
             e = open_[q]
             st, needs, hold, restart = _state(e, held.get(q, []), prs.get(q), recs, now, waits, disk_full or {})
@@ -2399,7 +2399,7 @@ class Counted(NamedTuple):
     gates: dict[str, list[str]]
 
 
-def counted_work(
+def counted_work(  # noqa: C901 — TD-3713
     entries: Mapping[str, Mapping[str, Any]],
     xref: Callable[[str], str | None],
     held: Mapping[str, str],
@@ -2697,7 +2697,7 @@ def _at_work(claims: list[tuple[Any, Any]], now: datetime) -> tuple[Any, Any]:
     return next((c for c in claims if not limit_holds(c[0], now)), claims[0])
 
 
-def _state_word(
+def _state_word(  # noqa: C901 — TD-3713
     e: Mapping[str, Any],
     claims: list[tuple[Any, Any]],
     pr: Mapping[str, Any] | None,
@@ -2749,7 +2749,7 @@ def _elsewhere(entry: Mapping[str, Any]) -> str:
     return str(mark.get("why") or "") if isinstance(mark, Mapping) and mark.get("by") == "home" else ""
 
 
-def _card(
+def _card(  # noqa: C901 — TD-3713
     members: list[str],
     open_: Mapping[str, Mapping[str, Any]],
     blockers: Mapping[str, set[str]],
@@ -2942,7 +2942,7 @@ def _own(e: Mapping[str, Any]) -> bool:
     return ledger_mod.decided_by(dict(e), PERSON) and not e.get("counted_work") and not e.get("early")
 
 
-def _wait(
+def _wait(  # noqa: C901 — TD-3713
     members: list[str],
     open_: Mapping[str, Mapping[str, Any]],
     blockers: Mapping[str, set[str]],
@@ -3076,7 +3076,7 @@ def _first_doing(log: list[Mapping[str, Any]], rid: str, since: str) -> str:
     return ""
 
 
-def _completed(
+def _completed(  # noqa: C901 — TD-3713
     archived: Mapping[str, Mapping[str, Any]],
     open_: Mapping[str, Mapping[str, Any]],
     names_open: Mapping[str, set[str]],

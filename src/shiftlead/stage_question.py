@@ -238,7 +238,7 @@ def _file(text: str) -> tuple[dict[str, Any], str | None]:
     return (doc, None) if isinstance(doc, dict) else ({}, "the file is not a mapping of the question's parts")
 
 
-def read(text: str, c: Choice) -> tuple[Question | None, list[str]]:
+def read(text: str, c: Choice) -> tuple[Question | None, list[str]]:  # noqa: C901 — TD-3724
     """The question in the file's `text`, held to the check, or None and every problem it has."""
     doc, unread = _file(text)
     if unread:

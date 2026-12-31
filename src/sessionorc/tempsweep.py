@@ -115,7 +115,7 @@ def _unquiet(path: Path, is_dir: bool, now: float, age: float, give: bool) -> st
     return None if max(scratch._written_at(st.st_mtime, now), st.st_ctime) <= now - age else _YOUNG
 
 
-def sweep(
+def sweep(  # noqa: C901 — TD-3727
     tmp: Path,
     tools: list[tuple[str, Path]],
     transcripts: list[Path],

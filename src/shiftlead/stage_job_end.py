@@ -206,7 +206,7 @@ def _asked_anew(base: str | None, head: str, gate: str) -> bool:
     return False
 
 
-def _check_pushed(
+def _check_pushed(  # noqa: C901 — TD-3724
     record: Mapping[str, Any],
     facts: Any,
     board: str,
@@ -437,7 +437,7 @@ def _close_unmerged(
     return {"entry": ref, "outcome": CLOSED_UNMERGED, "went": CLOSED, "repeat": False}
 
 
-def end_job(
+def end_job(  # noqa: C901 — TD-3724
     store: StageStore,
     ref: str,
     caller: str,
