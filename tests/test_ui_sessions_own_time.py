@@ -586,10 +586,11 @@ def test_the_loads_waits_redraw_an_open_pages_card_and_a_later_build_does_not(ho
             assert c.get("/").status_code == 200
             assert not waiting(drawn[-1])
             assert until(lambda: page.card("g3").get("pill_word") != "waiting")
+            settle(page)  # every redraw the load's read asked for is in
             sent = len([e for e in page.got if e.get("event") == "session"])
-            n = len(page.groups())
             home.push({"event": "queue"})
-            assert until(lambda: len(page.groups()) > n), "the build took the ask out of the rows"
+            assert until(lambda: "asked you" not in page.said()), "the build took the ask out of the rows"
+            settle(page)
             assert len([e for e in page.got if e.get("event") == "session"]) == sent, "and changed no card"
 
 
@@ -624,7 +625,7 @@ def test_the_refused_mark_alone_takes_the_line_off_an_open_page(home):
 
 
 def test_the_counts_a_join_is_sent_are_put_right_by_the_next_recount(home, drawn, told, monkeypatch):
-    monkeypatch.setattr(counts_mod, "COUNTS_EVERY", 3.0)
+    monkeypatch.setattr(counts_mod, "COUNTS_EVERY", 10.0)  # long enough that a slow load still joins before it
 
     def counted(page: Page) -> list[int]:
         return [e["needs"] for e in page.got if e.get("event") == "counts"]
