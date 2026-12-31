@@ -2,18 +2,19 @@
  "id": "TD-4736",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4736",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4736",
  "pr": 7452,
- "entered_at": "2026-12-31T15:21:27Z",
+ "entered_at": "2026-12-31T15:25:07Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "af5ba872c11d44ff36f45bbd995d905fa4c78dc1",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "af5ba872c11d44ff36f45bbd995d905fa4c78dc1",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T15:21:27Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at af5ba872. Ready; 8 findings, all minor, none changes what the builds make past their own Done when. 1. minor: the branch still conflicts with main in 4.9d-teams.md and 4.9i (TD-4167 is built there). The sync keeps main's 'built (TD-4167)' wording and the sixth seat, and adds only TD-4736's parts. 2. minor: 4.9i and TD-4741 say opening an early question writes explain-TD-n with that moment as due and the rest is the explainer's own road. On main stage_explain.py's _keep writes no record for a question that is not due and _offer_one passes over one, so the build needs a named mark for 'opened' and a change to the pass; say so. 3. minor: Next calls an entry free on ledger.classify's held being empty, then falls back to one 'free but marked no_lane'. classify does not read no_lane, so by the first sentence such an entry is named 'Ready for a team'. Say the first pass leaves out a no_lane mark. 4. minor: the card job's session is given no reference. The explainer's end is known by explain:TD-n (stage_explain_end.is_ref), and card-TD-n and explain-TD-n can be open for the same n, so the design should name the card's reference. 5. minor: Name this again is offered while a card has written words, and Send makes it due at once, but a card is due only while it needs a name. On a card that kept its title and no longer needs one, the text does not say whether a session starts or the title is dropped. 6. minor: picture 1-many, which TD-4740 names as its look, lists TD-2219 first under What's left; by 4.9i the top entry TD-2215 is the first row there since it does not head the page. 7. minor: the card record's entries holds every open entry of a card over several repos, on the state branch of one; where that repo is public the other repos' names and ids are published, though the words name no other project. 8. minor: 4.4 (about line 5532) still says Start session's entry is 'chosen by key alone and never by what is already claimed' beside the new note; rule 4 takes Next, which other sessions' claims and open pull requests change. Checked and sound: the Worth keeping answers (each store has a reason, the measure is countable from the log), the four answers on work given to a model, the 4.5a rows, the synopsis against its README (35 lines), the figures (36 names in 9 days is four a day), and classify, _pick_order, _start, head_entry and witness.py as the design names them.",
+   "by": "ao-shiftlead-second-read-td-4736",
+   "to": "fact-check",
+   "head": "af5ba872c11d44ff36f45bbd995d905fa4c78dc1",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4736",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T15:21:51Z",
+    "ended": "2026-12-31T15:25:07Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1281768,
+      "cache_write": 108948,
+      "input": 28,
+      "output": 12937,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5172
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T15:25:07Z"
   }
  ],
  "intent": null,
