@@ -2,22 +2,29 @@
  "id": "TD-3200",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3200",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3200",
  "pr": 7445,
- "entered_at": "2026-12-31T01:47:50Z",
+ "entered_at": "2026-12-31T01:50:00Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "55e25d8139b16fffaf4598c9c73567f59f4bbf32",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -113,6 +120,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T01:47:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 55e25d8139. Re-derived from press-timings.jsonl: send 69 presses, 2.6/1,162 ms, 37 over a second, worst 11.7 s; close 22, 9/596 ms; remove 21, 4/246 ms; no other control has twenty. The over-budget columns match the budgets in Page loads and rule 4, the load is inside the judged bound, and each miss has an entry. The page-load figures themselves were not re-measured. Three minor findings, none blocking. (1) minor: docs/design/4.5-ui.md, Responsiveness rule 2, still says 'a send, measured under one, is answered at its end', which the new Read again paragraph above it contradicts (1,162 ms); say it was under one on 2026-12-22 and is over now, TD-4734. (2) minor: the Read again table gives the Queue a DOM ready (5.7 s) earlier than its first byte (6.59 s); the pull request body explains that first byte comes from five plain GETs and DOM ready from five separate browser loads, but the design says only 'the median of five loads'; say they are separate loads. (3) minor: TD-3252's new log line says TD-4703 is not built; it merged as #7426 at 00:20 UTC on 2026-12-31, before this branch's commit, and was only not live at 24466e2b223c; say 'not live'.",
+   "by": "ao-shiftlead-review-td-3200",
+   "to": "protected-read",
+   "head": "55e25d8139b16fffaf4598c9c73567f59f4bbf32",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3200",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T01:48:41Z",
+    "ended": "2026-12-31T01:50:00Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 215239,
+      "cache_write": 83892,
+      "input": 8,
+      "output": 2976,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7737
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T01:50:00Z"
   }
  ],
  "intent": null,
