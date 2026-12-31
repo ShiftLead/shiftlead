@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": "ao-shiftlead-review-td-3640",
+ "holder": null,
  "branch": "build-td-3640",
  "pr": 7392,
  "entered_at": "2026-12-31T02:04:50Z",
@@ -16,15 +16,18 @@
  "moves": 10,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "build",
+  "count": "review:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "55020259a74e945c47115c879d62a3708cb8f766",
+   "head": "597ade0ea07083e7379039f1a9fd827d74e7df2f",
    "stage": "review",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "protected-read": {
    "head": "55020259a74e945c47115c879d62a3708cb8f766",
@@ -506,9 +509,104 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T02:04:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 597ade0ea0. One finding blocks, two are minor. The last review's five findings are fixed. The precheck on this head is green; tests/test_personal.py, test_entries_review.py, test_ledger_writes.py, test_person_only.py, test_slow_home.py, test_ui_server_timing.py, test_term_wire.py and lint pass here, and the four screenshots match their lines. 1. build-changing: with a Personal repo set, a Personal part that may already be an entry has a card whose way on is refused. The server now asks `_sendable` (true for Personal once set), but the page still asks the part's `techlead`, which `_intake_view` (src/sessionorc/agent_intake.py) sets from `_can_hand`, always false for Personal. So `_asks_seen` (src/shiftlead/ui/entries_review.py) draws \"No, it is new\" (choice `new`), and `_intake_answer` refuses `new` because the part is sendable and has no question. Run here through the agent with a repo set and a part `clarify`, place `personal`, `seen` Personal#ME-009: the card's answers are \"Yes, drop it\" and \"No, it is new\"; pressing the second answers \"first: is this Personal#ME-009? Yes drops it, or say it is not\". The choice `send`, which files it, is never drawn. Design 4.9f says \"No, send it\" is drawn where the part has a place and no question of its own. The sorter can produce this part: `check_item` allows a `seen` beside the place `personal` in a note that did not name Personal, and this change is what puts Personal's own entries in the accounts it picks `seen` from. The same cause hides the `as_is` answer: `_answers` leaves it out where `techlead` is false, so a Personal part with a question and an `as_is` answer (\"File it, decide later\") does not show it, while the server takes that pick and files the part (run here: `filed`, ME-001). Wanted: the page draws both by whether the place would take the part (a techlead, or Personal where one is set), unchanged where none is set, and tests that draw each card with Personal set and press what it draws. 2. minor: the question on that card names the entry `Personal#ME-009`, the accounts' name, but the Queue's id for it is `<folder>#ME-009`. So `titles` finds no title for it, and its link, /queue#Personal%23ME-009, names a repo the Queue does not have. Turn the accounts' Personal back into the checkout's roster name when `seen` is stored or drawn. 3. minor: where the roster reaches the checkout by a symlink of another name, a large file's claim is written with `root.name`, the resolved folder's name (`_personal_claim`, src/sessionorc/agent_personal.py). `_entries_archived` (src/sessionorc/agent_tick.py) looks the repo up by the roster line's name, finds none and answers no, so the file is never removed after its entry is archived. Nothing is lost, but 4.9f says it goes `runs_keep_days` after. Found by reading, not run.",
+   "by": "ao-shiftlead-review-td-3640",
+   "to": "person",
+   "head": "597ade0ea07083e7379039f1a9fd827d74e7df2f",
+   "blocked": {
+    "to": "build",
+    "count": "review:changes-wanted"
+   },
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3640",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T02:05:10Z",
+    "ended": "2026-12-31T02:11:40Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 975399,
+      "cache_write": 164568,
+      "input": 18,
+      "output": 9703,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7058
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 74,
+      "output": 47395,
+      "cache_read": 3870533,
+      "cache_write": 563781,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.2325
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T02:11:40Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Should a session fix the one fault left in the Personal list for your own errands, and have it reviewed again?",
+  "context": "Read at 597ade0ea0. One finding blocks, two are minor. The last review's five findings are fixed. The precheck on this head is green; tests/test_personal.py, test_entries_review.py, test_ledger_writes.py, test_person_only.py, test_slow_home.py, test_ui_server_timing.py, test_term_wire.py and lint pass here, and the four screenshots match their lines. 1. build-changing: with a Personal repo set, a Personal part that may already be an entry has a card whose way on is refused. The server now asks `_sendable` (true for Personal once set), but the page still asks the part's `techlead`, which `_intake_view` (src/sessionorc/agent_intake.py) sets from `_can_hand`, always false for Personal. So `_asks_seen` (src/shiftlead/ui/entries_review.py) draws \"No, it is new\" (choice `new`), and `_intake_answer` refuses `new` because the part is sendable and has no question. Run here through the agent with a repo set and a part `clarify`, place `personal`, `seen` Personal#ME-009: the card's answers are \"Yes, drop it\" and \"No, it is new\"; pressing the second answers \"first: is this Personal#ME-009? Yes drops it, or say it is not\". The choice `send`, which files it, is never drawn. Design 4.9f says \"No, send it\" is drawn where the part has a place and no question of its own. The sorter can produce this part: `check_item` allows a `seen` beside the place `personal` in a note that did not name Personal, and this change is what puts Personal's own entries in the accounts it picks `seen` from. The same cause hides the `as_is` answer: `_answers` leaves it out where `techlead` is false, so a Personal part with a question and an `as_is` answer (\"File it, decide later\") does not show it, while the server takes that pick and files the part (run here: `filed`, ME-001). Wanted: the page draws both by whether the place would take the part (a techlead, or Personal where one is set), unchanged where none is set, and tests that draw each card with Personal set and press what it draws. 2. minor: the question on that card names the entry `Personal#ME-009`, the accounts' name, but the Queue's id for it is `<folder>#ME-009`. So `titles` finds no title for it, and its link, /queue#Personal%23ME-009, names a repo the Queue does not have. Turn the accounts' Personal back into the checkout's roster name when `seen` is stored or drawn. 3. minor: where the roster reaches the checkout by a symlink of another name, a large file's claim is written with `root.name`, the resolved folder's name (`_personal_claim`, src/sessionorc/agent_personal.py). `_entries_archived` (src/sessionorc/agent_tick.py) looks the repo up by the roster line's name, finds none and answers no, so the file is never removed after its entry is archived. Nothing is lost, but 4.9f says it goes `runs_keep_days` after. Found by reading, not run.",
+  "answers": {
+   "Fix it and review again \u2014 a session corrects the card and its two small neighbours, then the work is reviewed again; you do nothing": {
+    "blocked": true
+   },
+   "Not yet \u2014 nobody works on it, the Personal list stays unbuilt, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Drop the work \u2014 the home closes the entry and its pull request, and errands that are no project's still have no list; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "It gives errands that belong to no project a private list of their own. You name a repo or have one made on the Settings page, and what you approve on the Queue is filed there.",
+   "rounds": [
+    "Review, 30 December: Copying a large file could undo a press you made on another errand at the same time. Fixed.",
+    "Review, 30 December: A file that the repo or you had told git to ignore was left out of what was filed, with nothing said. Fixed.",
+    "Review, 30 December: The Settings page waited on GitHub each time it was opened. Fixed.",
+    "Protected read, 30 December: The health check told you to adopt rules this repo cannot have, and nothing could be filed where git had no name set. Fixed.",
+    "Review, 31 December: When an errand may already be on the list, the card's button \"No, it is new\" is refused, and the button that would file it is not shown."
+   ],
+   "open": "The last fault is not fixed. Two small ones go with it. That card's link to the existing errand leads nowhere, and a large file can be kept for longer than it should be. Nothing is lost by either.",
+   "links": [
+    "[Pull request #7392](https://github.com/ShiftLead/shiftlead/pull/7392)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/597ade0ea07083e7379039f1a9fd827d74e7df2f/docs/synopses/TD-3500.md)"
+   ],
+   "full": "Read at 597ade0ea0. One finding blocks, two are minor. The last review's five findings are fixed. The precheck on this head is green; tests/test_personal.py, test_entries_review.py, test_ledger_writes.py, test_person_only.py, test_slow_home.py, test_ui_server_timing.py, test_term_wire.py and lint pass here, and the four screenshots match their lines. 1. build-changing: with a Personal repo set, a Personal part that may already be an entry has a card whose way on is refused. The server now asks `_sendable` (true for Personal once set), but the page still asks the part's `techlead`, which `_intake_view` (src/sessionorc/agent_intake.py) sets from `_can_hand`, always false for Personal. So `_asks_seen` (src/shiftlead/ui/entries_review.py) draws \"No, it is new\" (choice `new`), and `_intake_answer` refuses `new` because the part is sendable and has no question. Run here through the agent with a repo set and a part `clarify`, place `personal`, `seen` Personal#ME-009: the card's answers are \"Yes, drop it\" and \"No, it is new\"; pressing the second answers \"first: is this Personal#ME-009? Yes drops it, or say it is not\". The choice `send`, which files it, is never drawn. Design 4.9f says \"No, send it\" is drawn where the part has a place and no question of its own. The sorter can produce this part: `check_item` allows a `seen` beside the place `personal` in a note that did not name Personal, and this change is what puts Personal's own entries in the accounts it picks `seen` from. The same cause hides the `as_is` answer: `_answers` leaves it out where `techlead` is false, so a Personal part with a question and an `as_is` answer (\"File it, decide later\") does not show it, while the server takes that pick and files the part (run here: `filed`, ME-001). Wanted: the page draws both by whether the place would take the part (a techlead, or Personal where one is set), unchanged where none is set, and tests that draw each card with Personal set and press what it draws. 2. minor: the question on that card names the entry `Personal#ME-009`, the accounts' name, but the Queue's id for it is `<folder>#ME-009`. So `titles` finds no title for it, and its link, /queue#Personal%23ME-009, names a repo the Queue does not have. Turn the accounts' Personal back into the checkout's roster name when `seen` is stored or drawn. 3. minor: where the roster reaches the checkout by a symlink of another name, a large file's claim is written with `root.name`, the resolved folder's name (`_personal_claim`, src/sessionorc/agent_personal.py). `_entries_archived` (src/sessionorc/agent_tick.py) looks the repo up by the roster line's name, finds none and answers no, so the file is never removed after its entry is archived. Nothing is lost, but 4.9f says it goes `runs_keep_days` after. Found by reading, not run.",
+   "recommend": "Fix it and review again",
+   "because": "The fault is small and its cause is known, each earlier fault was fixed when it was found, and the rest of the work passes its tests.",
+   "by": "ao-shiftlead-review-td-3640"
+  },
+  "at": "2026-12-31T02:11:40Z",
+  "nonce": "cabc4f960b38-f5f1bd56e0d77348",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
