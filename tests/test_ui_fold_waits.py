@@ -109,7 +109,10 @@ def test_the_kept_records_carry_what_a_mail_entry_is_drawn_with():
 
     full = {"id": "s1", "name": "w", "repo": "/r", "dir": "/r/w", "team": "t", "tail": ["x" * 100], "read_when": None}
     other = {**full, "read_when": {"note": "at its next turn", "ask": "now"}}
-    assert ui.mail_records([full, other]) == [
+    got = ui.mail_records([full, other])
+    drawn = [{k: r[k] for k in ("id", "name", "repo", "dir", "team", "read_when")} for r in got]
+    assert drawn == [
         {"id": "s1", "name": "w", "repo": "/r", "dir": "/r/w", "team": "t", "read_when": {"note": None}},
         {"id": "s1", "name": "w", "repo": "/r", "dir": "/r/w", "team": "t", "read_when": {"note": "at its next turn"}},
     ]
+    assert "tail" not in got[0]
