@@ -2,22 +2,29 @@
  "id": "TD-4732",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4732",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4732",
  "pr": 7487,
- "entered_at": "2026-12-31T10:00:03Z",
+ "entered_at": "2026-12-31T10:02:55Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "739490f6e306a051576935f102a3185e1ea6272a",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T10:00:03Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 739490f6. Ready: 3 minor findings. (1) \u00a75 (docs/design/5-configuration.md, the settings paragraph) still says the UI reads person: through the settings read at most every five seconds before it serves a request; part 3 makes /settings an exception, so TD-4780 should carry that sentence. (2) Records kept by the rows build are stale without bound while builds fail (a kept reading is never dropped), and /settings would not ask list then: the Sweep lines, director grants and usage hover could be old while list itself answers; \u00a74.5 bounds them only 'while builds keep a reading'. Either ask list while the last build failed or say this is accepted. (3) \u00a74.9f Setting it says the page does not wait on gh, but the first personal_read after the home starts still waits, as \u00a74.5 part 4 says.",
+   "by": "ao-shiftlead-first-read-td-4732",
+   "to": "second-read",
+   "head": "739490f6e306a051576935f102a3185e1ea6272a",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4732",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T10:00:13Z",
+    "ended": "2026-12-31T10:02:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1524596,
+      "cache_write": 128332,
+      "input": 32,
+      "output": 10688,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7727
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T10:02:55Z"
   }
  ],
  "intent": null,
