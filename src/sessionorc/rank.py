@@ -79,7 +79,63 @@ def in_turns(ups: list[Any]) -> list[Any]:
     return sorted(ups, key=lambda c: min((p["n"] for p in c.get("places") or ()), default=0))
 
 
-def intent(  # noqa: C901 — TD-3713
+def _moved_card(cards: list[dict[str, Any]], ids: list[str], scope: str | None) -> dict[str, Any]:
+    """The Up next card a move of `ids` names in the repo `scope`, or the refusal."""
+    if not ids:
+        raise Refused("a move names the card's ids")
+    if not scope:
+        raise Refused("a move names the repo it is made in")
+    card = card_of(cards, ids[0])
+    if card is None:
+        raise Refused(f"{ids[0]} is not on an open card")
+    if any(card_of(cards, q) is not card for q in ids):
+        raise Refused(f"{', '.join(ids)} are not one card's")
+    if card.get("group") != "up_next":
+        raise Refused(f"{card['id']}'s card is {GROUPS.get(card.get('group'), 'In progress')}, which does not move")
+    return card
+
+
+def _neighbour(cards: list[dict[str, Any]], card: Mapping[str, Any], q: str | None) -> dict[str, Any] | None:
+    """The card a move names as a neighbour by `q`: another Up next card, or the refusal; None for no `q`."""
+    if q is None:
+        return None
+    c = card_of(cards, q)
+    if c is None:
+        raise Refused(f"{q} is not on an open card")
+    if c is card:
+        raise Refused(f"{q} is on the moved card itself")
+    if c.get("group") != "up_next":
+        raise Refused(
+            f"{q}'s card is {GROUPS.get(c.get('group'), 'In progress')}, not in Up next: "
+            "a card moves only among Up next cards"
+        )
+    return c
+
+
+def _place(
+    card: Mapping[str, Any],
+    rest: list[dict[str, Any]],
+    p: dict[str, Any] | None,
+    n: dict[str, Any] | None,
+    scope: str,
+) -> int | None:
+    """Where among `rest` the moved card lands, as the flush derives it: just after `p`, else just before `n`; None
+    where neither is named. Refused: neighbours that give no place in `scope`, or out of order."""
+    at_p = rest.index(p) if p is not None else -1
+    at_n = rest.index(n) if n is not None else len(rest)
+    if scope not in (card.get("repos") or ()):
+        raise Refused(f"{card['id']}'s card has no entry of {scope}, the repo it is moved in")
+    named = [c for c in (p, n) if c is not None]
+    if not named:
+        return None  # it names no place: nothing lands
+    if all(scope not in (c.get("repos") or ()) for c in named):
+        raise Refused(f"no neighbour named has an entry of {scope}: a card moves among its own repo's cards")
+    if at_n <= at_p:
+        raise Refused("the neighbours are not in order in the Up next order")
+    return at_p + 1 if p is not None else at_n
+
+
+def intent(
     cards: list[dict[str, Any]],
     ids: list[str],
     prev: str | None,
@@ -97,49 +153,13 @@ def intent(  # noqa: C901 — TD-3713
     two. The card lands just after `prev`, else just before `next_`, whatever stands on the other side. None
     where that leaves the order of the scope's cards as it is. Refused also: no `scope`, a card with no member
     in `scope`, neighbours named where none has one, and two neighbours out of order."""
-    if not ids:
-        raise Refused("a move names the card's ids")
-    if not scope:
-        raise Refused("a move names the repo it is made in")
-    card = card_of(cards, ids[0])
-    if card is None:
-        raise Refused(f"{ids[0]} is not on an open card")
-    if any(card_of(cards, q) is not card for q in ids):
-        raise Refused(f"{', '.join(ids)} are not one card's")
-    if card.get("group") != "up_next":
-        raise Refused(f"{card['id']}'s card is {GROUPS.get(card.get('group'), 'In progress')}, which does not move")
+    card = _moved_card(cards, ids, scope)
     ups = up_next(cards)
     rest = [c for c in ups if c is not card]
-    ends: list[dict[str, Any] | None] = []
-    for q in (prev, next_):
-        if q is None:
-            ends.append(None)
-            continue
-        c = card_of(cards, q)
-        if c is None:
-            raise Refused(f"{q} is not on an open card")
-        if c is card:
-            raise Refused(f"{q} is on the moved card itself")
-        if c.get("group") != "up_next":
-            raise Refused(
-                f"{q}'s card is {GROUPS.get(c.get('group'), 'In progress')}, not in Up next: "
-                "a card moves only among Up next cards"
-            )
-        ends.append(c)
-    p, n = ends
-    at_p = rest.index(p) if p is not None else -1
-    at_n = rest.index(n) if n is not None else len(rest)
-    if scope not in (card.get("repos") or ()):
-        raise Refused(f"{card['id']}'s card has no entry of {scope}, the repo it is moved in")
-    named = [c for c in ends if c is not None]
-    if not named:
+    p, n = (_neighbour(cards, card, q) for q in (prev, next_))
+    at_card = _place(card, rest, p, n, str(scope))
+    if at_card is None:
         return None  # it names no place: nothing lands
-    if all(scope not in (c.get("repos") or ()) for c in named):
-        raise Refused(f"no neighbour named has an entry of {scope}: a card moves among its own repo's cards")
-    if at_n <= at_p:
-        raise Refused("the neighbours are not in order in the Up next order")
-    # where it lands, as the flush derives it: just after `prev`, else just before `next_`
-    at_card = at_p + 1 if p is not None else at_n
     landed = [*rest[:at_card], card, *rest[at_card:]]
 
     def mine(cs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -206,7 +226,45 @@ def places(cards: list[dict[str, Any]], card_id: str, keys: Mapping[str, str]) -
     return next((c["places"] for c in ordered if c["id"] == card_id), [])
 
 
-def derive(it: Mapping[str, Any], cards: list[dict[str, Any]], keys: dict[str, str]) -> tuple[dict, str] | None:  # noqa: C901 — TD-3713
+def _key_of(c: Mapping[str, Any] | None, keys: Mapping[str, str]) -> str | None:
+    """A card's key, `keys` standing in; None for no card."""
+    return None if c is None else keys.get(c["id"], str(c.get("key") or ""))
+
+
+def _first_there(cards: list[dict[str, Any]], qs: list[Any]) -> dict[str, Any] | None:
+    """The card of the first of `qs` that is still on one."""
+    for q in qs:
+        if q and (c := card_of(cards, str(q))) is not None:
+            return c
+    return None
+
+
+def _between(
+    it: Mapping[str, Any], card: Mapping[str, Any], whole: list[dict[str, Any]], keys: Mapping[str, str]
+) -> tuple[str | None, str | None]:
+    """The keys an intent's moved card goes between, in the whole order without it (`whole`); None for an end."""
+    above = [it.get("prev"), *(it.get("prevs") or ())]
+    below = [it.get("next"), *(it.get("nexts") or ())]
+    p, n = _first_there(whole, above), _first_there(whole, below)
+    # a move naming `next` alone lands just before a card: the cards below the place come first
+    if it.get("scope") and it.get("prev") is None and n is not None:
+        p = None
+    if p is not None:  # just after the card ranked before it, whatever now follows that one
+        i = whole.index(p)
+        lo, hi = _key_of(p, keys), _key_of(whole[i + 1], keys) if i + 1 < len(whole) else None
+    elif n is not None:  # just before the card after it, whatever now precedes that one
+        i = whole.index(n)
+        lo, hi = _key_of(whole[i - 1], keys) if i > 0 else None, _key_of(n, keys)
+    elif it.get("scope"):  # never to the top or the end of the whole order for want of a neighbour
+        raise Refused(f"every card remembered beside the place of {card['id']}'s card is gone: it keeps its key")
+    elif it.get("prev") is None:  # the top, its next gone
+        lo, hi = None, _key_of(whole[0], keys) if whole else None
+    else:  # every neighbour gone: the end of the order
+        lo, hi = _key_of(whole[-1], keys) if whole else None, None
+    return lo, hi
+
+
+def derive(it: Mapping[str, Any], cards: list[dict[str, Any]], keys: dict[str, str]) -> tuple[dict, str] | None:
     """An intent re-derived against the cards as they are now (§4.4 *A move lands*): the moved card (its
     current open members) and its new key, between the keys of the cards it sits between in the whole
     order — `keys` standing in for the keys of cards an earlier intent of the same flush moved. The named
@@ -220,33 +278,7 @@ def derive(it: Mapping[str, Any], cards: list[dict[str, Any]], keys: dict[str, s
         return None
     whole = [c for c in order(cards, keys) if c is not card]
 
-    def key(c: Mapping[str, Any] | None) -> str | None:
-        return None if c is None else keys.get(c["id"], str(c.get("key") or ""))
-
-    def first(qs: list[Any]) -> dict[str, Any] | None:
-        for q in qs:
-            if q and (c := card_of(whole, str(q))) is not None:
-                return c
-        return None
-
-    above = [it.get("prev"), *(it.get("prevs") or ())]
-    below = [it.get("next"), *(it.get("nexts") or ())]
-    p, n = first(above), first(below)
-    # a move naming `next` alone lands just before a card: the cards below the place come first
-    if it.get("scope") and it.get("prev") is None and n is not None:
-        p = None
-    if p is not None:  # just after the card ranked before it, whatever now follows that one
-        i = whole.index(p)
-        lo, hi = key(p), key(whole[i + 1]) if i + 1 < len(whole) else None
-    elif n is not None:  # just before the card after it, whatever now precedes that one
-        i = whole.index(n)
-        lo, hi = key(whole[i - 1]) if i > 0 else None, key(n)
-    elif it.get("scope"):  # never to the top or the end of the whole order for want of a neighbour
-        raise Refused(f"every card remembered beside the place of {card['id']}'s card is gone: it keeps its key")
-    elif it.get("prev") is None:  # the top, its next gone
-        lo, hi = None, key(whole[0]) if whole else None
-    else:  # every neighbour gone: the end of the order
-        lo, hi = key(whole[-1]) if whole else None, None
+    lo, hi = _between(it, card, whole, keys)
     try:
         new = lb.midpoint(lo, hi)
     except lb.Refused as e:

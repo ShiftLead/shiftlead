@@ -228,7 +228,7 @@ class RankMixin:
             # no reading: the page asks for its own (TD-2589); the counts it is at (TD-3217)
             await self._broadcast({"event": "queue", "counts": self._queue_said()})
 
-    def _rank_flush(  # noqa: C901 — TD-3713
+    def _rank_flush(
         self,
         cards: list[dict[str, Any]],
         repos: Mapping[str, tuple[str, str, Any]],
@@ -241,7 +241,6 @@ class RankMixin:
         intent that touches it, retried at the next flush, and its cards read *not landed*; an intent that no
         longer derives is dropped. Returns the
         roots a PR landed in, for `_rank_run` to re-read (TD-1508)."""
-        landed: set[str] = set()
         with self.rank_store.lock:
             state = self.rank_store.load()
         # the moves only once `RANK_FLUSH` has passed since the last one, so a run of drags lands as one PR
@@ -249,21 +248,23 @@ class RankMixin:
         due = state["intents"] and time.time() - float(state["moved_at"] or 0) >= rank_mod.RANK_FLUSH
         taken = list(state["intents"]) if due else []
         keys = _landed(cards, state)  # a move derives against the keys landed moves gave, not the stale reading
-        lines: dict[str, str | None] = {}
-        made: list[tuple[dict[str, Any], dict[str, Any]]] = []
-        for it in taken:
-            try:
-                got = rank_mod.derive(it, cards, keys)
-            except rank_mod.Refused as e:
-                log.warning("a rank move by %s is dropped: %s", it.get("by"), e)
-                continue
-            if got is None:
-                continue  # every member archived since the move
-            card, key = got
-            lines.update({q: key for q in card.get("order") or ()})
-            made.append((it, card))
+        lines, made = _derived(taken, cards, keys)
+        landed, failed, missed = self._rank_land(cards, repos, lines, keys, not_joined or {})
+        self._rank_settle(cards, taken, made, keys, failed, missed)
+        return landed
+
+    def _rank_land(
+        self,
+        cards: list[dict[str, Any]],
+        repos: Mapping[str, tuple[str, str, Any]],
+        lines: Mapping[str, str | None],
+        keys: Mapping[str, str],
+        not_joined: Mapping[str, bool | None],
+    ) -> tuple[set[str], dict[str, str], bool]:
+        """Land the moves' `lines`, then the joins, one PR per repo and kind: the roots one landed in, why each
+        repo's rank PR failed, and whether a join did not land, to be found again at the next tick."""
+        landed: set[str] = set()
         failed: dict[str, str] = {}
-        not_joined = not_joined or {}
         missed = False  # a join that did not land: found again at the next tick
         batches = (("rank", lines), ("join", rank_mod.joins(cards, keys)))
         done = rank_mod.by_repo(rank_mod.prunes(cards, self._rank_lined(repos)))  # go with a write, never alone
@@ -291,6 +292,18 @@ class RankMixin:
                 if got:
                     landed.add(str(root))
                     log.info("rank flush %s %s: %s", kind, repo, f"PR #{got['pr']}" if got.get("pr") else "pushed")
+        return landed, failed, missed
+
+    def _rank_settle(
+        self,
+        cards: list[dict[str, Any]],
+        taken: list[dict[str, Any]],
+        made: list[tuple[dict[str, Any], dict[str, Any]]],
+        keys: Mapping[str, str],
+        failed: Mapping[str, str],
+        missed: bool,
+    ) -> None:
+        """Write what a flush left behind: the intents kept for a retry, why each did not land, the keys landed."""
         keep = [it for it, card in made if set(card.get("repos") or ()) & failed.keys()]
         t = time.time()
         with self.rank_store.lock:
@@ -312,7 +325,6 @@ class RankMixin:
             elif not state["intents"]:
                 state["moved_at"] = None
             self.rank_store.save(state)
-        return landed
 
     def _rank_lined(self, repos: Mapping[str, tuple[str, str, Any]]) -> dict[str, list[str]]:
         """Repo name → the ids its rank file gives a line that are open or archived — what a prune may weigh. A
@@ -329,6 +341,27 @@ class RankMixin:
             if isinstance(lined, list):
                 out[name] = [str(t) for t in lined]
         return out
+
+
+def _derived(
+    taken: list[dict[str, Any]], cards: list[dict[str, Any]], keys: dict[str, str]
+) -> tuple[dict[str, str | None], list[tuple[dict[str, Any], dict[str, Any]]]]:
+    """Re-derive each intent in the order made: the lines to land, and each intent with its card. `keys` takes each
+    moved card's new key, so a later intent derives against it."""
+    lines: dict[str, str | None] = {}
+    made: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for it in taken:
+        try:
+            got = rank_mod.derive(it, cards, keys)
+        except rank_mod.Refused as e:
+            log.warning("a rank move by %s is dropped: %s", it.get("by"), e)
+            continue
+        if got is None:
+            continue  # every member archived since the move
+        card, key = got
+        lines.update({q: key for q in card.get("order") or ()})
+        made.append((it, card))
+    return lines, made
 
 
 def _signature(found: Mapping[str, str]) -> list[list[Any]]:
