@@ -2,18 +2,19 @@
  "id": "TD-4718",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4718",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4718",
  "pr": 7438,
- "entered_at": "2026-12-31T07:31:44Z",
+ "entered_at": "2026-12-31T07:35:55Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "7d9228d43f237f582d5c8a5c7ed186e7b54304db",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "7d9228d43f237f582d5c8a5c7ed186e7b54304db",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -729,6 +735,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T07:31:44Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "TD-4718 second read of #7438 at 7d9228d43f. 4 findings, all minor; none changes what TD-4725 to TD-4727 build as their Fix and Done when are written. Checked against the code at that head: every function the builds name exists (promote._parse_block, repoconfig._promote, held.matches, survey, start, rpc_promote, precheck_on_main, keep_live_ref, board._gate_live_checks, board_moved._keeps_checks, stage_tick._not_live_checks, cli._this_promote, common.build_chip, _live_commits, stage_start.LIVE_CHECK and told, AO.copyWith, promote_lines, promote_rows); the builder's brief has the five places \u00a74.9b lists and LIVE_CHECK the two; an older live copy does refuse the whole file over an unknown promote key (repoconfig._promote); the thousand is build.PENDING_CAP; the home's fetch is of main alone, with no tags, and check runs through a shell, so the release example works; \u00a75's three YAML examples parse; the synopsis has its five sections, 36 lines, no code, and says what the design says; Worth keeping answers all three, the third one countable; the dated facts are in docs/history/TD-4718.md alone; each \u00a74.5a row added or changed is marked designed, not built. 1. minor, new. A typed repo whose ledger keeps a Live ref: line that names a ref other than promote/live is handled two ways. \u00a74.4b and TD-4725's Done when have the home's archive go through there (\"with a line that names another ref they are not\" refused), so ledgerboard's writer adds event (live-td<m>) to the waiting check. \u00a74.9b says without exception that such a repo has no live ref and that \"no build, no archive and no check's own session writes one\", and ao stage end refuses the same gate by its name when a session's archive adds it, in words that say nothing lifts it. Say which is meant: either any Live ref: line is refused in a typed repo, or a ref the person's own deploy moves is allowed and the stage's refusal and the build stage's paragraph leave such a gate alone. 2. minor, as the first read's 1. \u00a74.4c \"Its own copy each\" and \"One for all\" are not amended: the first still gives a home with each_home one live commit to read an event (live\u2026) section at, which a reading with several parts does not have, and the second's refusal \"<name> promotes <repo>: press it there\" names a press a typed repo lacks. TD-4725's Fix has stage_tick._not_live_checks ask whether the block has a run, so the build is right; the section should say so, and which refusal wins on a home that does not do the shared work. 3. minor, as the first read's 2. One session a day for each waiting check is new work for a model, and the design does not answer the four questions of docs/briefs/designer-ao-1.md \"Work given to a model\" where it describes it (\u00a74.9b, \u00a74.9c). It is an existing stage's session through an adapter, so nothing is tied to one tool; the answers are only missing. 4. minor, as the first read's 3. \u00a76 \"When a merged change is live\" treats a close merged since the reading as unknown, but the reading's keys (main, pending) cannot tell it from a live one, and common.close_state reads any sha not in pending as live. Say what tells them apart: an ancestry read against the reading's main, or a key in the reading. Both builds' Done when already test the behaviour.",
+   "by": "ao-shiftlead-second-read-td-4718",
+   "to": "fact-check",
+   "head": "7d9228d43f237f582d5c8a5c7ed186e7b54304db",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4718",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T07:32:11Z",
+    "ended": "2026-12-31T07:35:55Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1181547,
+      "cache_write": 140058,
+      "input": 22,
+      "output": 10937,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9149
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T07:35:55Z"
   }
  ],
  "intent": null,
