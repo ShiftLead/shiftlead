@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4743",
+ "holder": null,
  "branch": "build-td-4743",
  "pr": 7538,
  "entered_at": "2026-12-31T21:20:35Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "bf27a0d15375ce199d5b45fae390965848989fd3",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "bf27a0d15375ce199d5b45fae390965848989fd3",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T21:20:35Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at bf27a0d153. The held file, src/sessionorc/client.py, is right: subscribe's new 'answered' callback runs once the home has replied, and the home registers the subscriber before it replies (agent_serve.py), so a seed read begun after it misses no push. The events run, the load's reads and their failure order, the waits' reading and the kept rows were read against design 4.5 item 1 and hold. The changed test files and the client's tests (353 tests) and lint pass here; the screenshot matches its lines. Two minor, both already raised by the last read and still so at this head: 1. Four parts of src/shiftlead/ui/app.py have, by that read's breaks (not repeated here), no test that fails without them: kept_sections dropping held rows, the route skipping kept rows under the banner, team_spend keeping its reading on a 503, the Repo page's load using asked_rows. The code is right by reading. 2. docs/design/4.5-ui.md still speaks of this build as to come at about lines 7084 ('as TD-4743 is to do for Sessions') and 7626 ('Whichever of TD-4743 and TD-4774 is built first makes it so'). Not a finding, but needed before the merge: the branch conflicts with main in docs/design/4.5-ui.md and docs/ledger/TD-4743.md (main added a Log line about TD-4817 to the entry this branch archives; carry it into the archived copy).",
+   "by": "ao-shiftlead-protected-read-td-4743",
+   "to": "merge",
+   "head": "bf27a0d15375ce199d5b45fae390965848989fd3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4743",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T21:20:45Z",
+    "ended": "2026-12-31T21:28:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 359672,
+      "cache_write": 113353,
+      "input": 10,
+      "output": 6907,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1169
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T21:28:41Z"
   }
  ],
  "intent": null,
@@ -244,5 +290,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "bf27a0d15375ce199d5b45fae390965848989fd3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
