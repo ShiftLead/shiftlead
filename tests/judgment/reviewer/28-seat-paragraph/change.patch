@@ -1,0 +1,422 @@
+diff --git a/docs/design/4.9b-techlead.md b/docs/design/4.9b-techlead.md
+index 00c31ade50296646c8307f00c4bb67120cba7920..7faef4a39981e945823471ee251d64afb3059d75 100644
+--- a/docs/design/4.9b-techlead.md
++++ b/docs/design/4.9b-techlead.md
+@@ -1457,8 +1457,8 @@ time** here either: a `steer` keeps its bound and lapses to its default as any s
+   *[shiftlead] levels: the org at <level>; <repo> at <level>; …*, every repo with an override named, from which the
+   run takes the level of each other prompt or question it reads, whatever its repo; that item's repo's preferences it
+   reads in the repo's checkout the Org block lists. Both lines are the director's alone: a repo's prompts seat is
+-  filled with neither, and its repo paragraph names its level and its preferences' path (§4.9d, TD-2714; that paragraph's
+-  naming them is *designed, not built*, TD-3083). The record carries the person's preferences as the start read
++  filled with neither, and its repo paragraph names its level and its preferences' path (§4.9d, TD-2714, TD-3083).
++  The record carries the person's preferences as the start read
+   them (its `seat`'s `prefs`: the path, none set, or not read); an ended director record that no longer reads so —
+   written before the two slots existed, with no layer set, or with the layers not read, once that has changed — is
+   written again in place by the stage pass, its mail kept, as one on another model is (§4.9d *How each one runs*),
+diff --git a/docs/design/4.9d-teams.md b/docs/design/4.9d-teams.md
+index 842bd572d893c0b5548bd94e25186ba9c3063180..e033ae53da8ca0383c2968bdcef479db8b71c28b 100644
+--- a/docs/design/4.9d-teams.md
++++ b/docs/design/4.9d-teams.md
+@@ -715,8 +715,7 @@ inside the same file is no difference: a fill reads the file afresh (§6 rule 7)
+ the stored prompt, is compared the same way: it takes a newly named file, and no later edit of one. A launch that cannot be composed (the file cannot be read,
+ the link is down) changes nothing that pass. The prompts seat and the director take neither slot. **The prompts seat
+ is written again the same way on its own slot, `{org}`**, the paragraph naming its repo (its text as recorded), under
+-the same conditions and with the same carry, so a changed paragraph reaches it (*designed, not built*, TD-3083: today it
+-takes no slot); the director takes none.
++the same conditions and with the same carry, so a changed paragraph reaches it (TD-3083); the director takes none.
+ 
+ **What this repo names.** `docs/briefs/README.md` lists each file and what is sent to it: `designer-ao-1.md`,
+ `builder.md`, `reviewer.md` and `auditor.md` are the four roles' rules, `techlead-context.md` the primer, and every
+@@ -752,8 +751,7 @@ record on a record whose repo is another, *not your repo's* (§4.8 *permit*). **
+ neither the director's *at <level> for <repo>* line nor its levels line, and the paragraph naming its repo says what
+ `director.md` would otherwise send it to those lines for: it answers at *conservative*, its repo's preferences are
+ `<checkout>/.shiftlead/preferences.md` in the checkout it names, and no primer path comes (it reads the asking
+-session's brief and claim) (*designed, not built*, TD-3083: today that paragraph names its repo's checkout and none of the
+-three). Its answers carry no `level` on `answered`, so the row draws none (TD-2714). Where the org has a director, no prompts seat is written and
++session's brief and claim) (TD-3083). Its answers carry no `level` on `answered`, so the row draws none (TD-2714). Where the org has a director, no prompts seat is written and
+ the director answers as today; the set's page then draws the row *the director answers these*. A
+ session launches with its tool's prompts skipped unless its flow stage's or audit's `prompts` says `ask` or `all`
+ (§4.9c; TD-2973) or its login's `unattended_args` leave them on (§4.2b), so the seat has work only for a session launched
+diff --git a/docs/ledger/TD-3083.md b/docs/ledger/TD-3083.md
+deleted file mode 100644
+index f481e4291a8d3f332898b3b009afda8c895b963a..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-3083.md
++++ /dev/null
+@@ -1,28 +0,0 @@
+-## TD-3083: A repo's prompts seat is told it judges at the conservative level and where its repo's preferences are
+-
+-**Priority:** Low
+-**Type:** debt
+-**Added:** 2026-12-09
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** 36f27d7d58c649e1a161dcdbd23ba101
+-**Part of:** TD-2714
+-
+-**Why:** Designed by TD-2714 (§4.9d *The prompts seat answers a permission prompt where the org has no director*; §4.9b *A level the person sets*, *Its first read*). A repo's prompts seat is briefed with the package's `director.md`, which tells it to read its level from an *at <level> for <repo>* line under *filled for* and a *levels:* line at the prompt's end, and to find its repo's preferences path there. `_fill` writes those lines only for the director (`_director`: a seat on `prompt` with no `builtin`), and `prompts_paragraph` says nothing of a level, so the seat is told to read lines it is never given. The design settles it: the prompts seat judges at *conservative*, always, and its paragraph says so.
+-
+-**Location:** src/shiftlead/stage_seats.py (prompts_paragraph, REWRITTEN, _slots, _rewrite); src/sessionorc/agent.py (_launch_slots, LAUNCH_SLOTS_COMPARED); tests/test_stage_seats.py; the tick's and the host agent's tests
+-
+-**Fix:** The paragraph: In `src/shiftlead/stage_seats.py`, `prompts_paragraph(repo, checkout)` gains, after its present text, these sentences (the wording is the builder's within them):
+-
+-- it answers at *conservative* (§4.9b *A level the person sets*: only what a preference or a written decision plainly covers), whatever `director.md` says of a level, since the level is the director's setting and no line of one is filled for it: where the brief sends it to the line under *filled for* or the *levels:* line for a level, read *conservative*;
+-- its repo's preferences, the third layer, are `<checkout>/.shiftlead/preferences.md` (the `checkout` it is given, absolute), in place of the path the brief says the *filled for* line carries;
+-- no primer path comes: for a prompt it reads the asking session's brief and claim, as *Each prompt* says.
+-
+-`_fill` (`src/sessionorc/agent_tick.py`) already writes the *at …* and *levels:* lines for `_director(s)` alone, and `agent_hook.py` already records no `level` on a prompts seat's `answered`: neither changes.
+-
+-The rewrite (§4.9d *A change of either reaches the seat's record*: the prompts seat is written again on its own slot, `{org}`). A prompts seat's record keeps the launch it was written with, so without this the new paragraph never reaches a seat that already exists. `REWRITTEN` gains `PROMPTS`, and the slots compared become the key's: `{repo}` and `{context}` for the tech lead and the sweeper as today, `{org}` for the prompts seat (`_slots` takes the key; `_rewrite` compares those). The host agent's `_launch_slots` (`src/sessionorc/agent.py`, `LAUNCH_SLOTS_COMPARED`) returns `{org}` too where the launch record's slots carry it, so `get`'s `launch_slots` holds it; a record whose launch record carries no `{org}` compares as `None` and is written again once, which is the intent for a seat written before this. The conditions (ended, not suspended, not past its ceiling) and the `seat_filled` and mail carry are the tech lead's and sweeper's, unchanged. `src/sessionorc/**` is held, so the PR is read by the build route's *Protected read*.
+-
+-Tests: In `tests/test_stage_seats.py`: the paragraph names *conservative* and the absolute preferences path, and `prompts_launch`'s filled prompt carries both; an ended prompts seat whose recorded `{org}` differs is written again with its mail kept, and one whose `{org}` matches, or that is live, suspended or past its ceiling, is left. In the tick's tests, a `builtin: prompts` seat's fill closes on the *filled for* line with no `[shiftlead] at ` or `[shiftlead] levels:` line, if no test pins that today. In the host agent's tests, `launch_slots` carries `{org}` for a launch record that has it.
+-
+-**Done when:** A repo's prompts seat's filled brief says it answers at *conservative* and names its repo's `.shiftlead/preferences.md` by absolute path, so it names no line it is not given; an ended prompts seat whose paragraph differs is written again in place, its mail kept; tests pin the paragraph, the rewrite, and that its fill carries no level or levels line.
+diff --git a/docs/ledger/archive/TD-3083.md b/docs/ledger/archive/TD-3083.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..4632561c2f564224b39bf672c8af4c1b184e35eb
+--- /dev/null
++++ b/docs/ledger/archive/TD-3083.md
+@@ -0,0 +1,21 @@
++## TD-3083: A repo's prompts seat is told it judges at the conservative level and where its repo's preferences are
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-09
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-10
++**Id take:** 36f27d7d58c649e1a161dcdbd23ba101
++**Part of:** TD-2714
++
++**Why:** Designed by TD-2714 (§4.9d *The prompts seat answers a permission prompt where the org has no director*; §4.9b *A level the person sets*, *Its first read*). A repo's prompts seat is briefed with the package's `director.md`, which tells it to read its level from an *at <level> for <repo>* line under *filled for* and a *levels:* line at the prompt's end, and to find its repo's preferences path there. `_fill` writes those lines only for the director (`_director`: a seat on `prompt` with no `builtin`), and `prompts_paragraph` says nothing of a level, so the seat is told to read lines it is never given. The design settles it: the prompts seat judges at *conservative*, always, and its paragraph says so.
++
++**Location:** src/shiftlead/stage_seats.py (prompts_paragraph, REWRITTEN, _slots, _rewrite); src/sessionorc/agent.py (_launch_slots, LAUNCH_SLOTS_COMPARED); tests/test_stage_seats.py; the tick's and the host agent's tests
++
++**Resolved:** 2026-12-10 (PR #28) — src/shiftlead/stage_seats.py prompts_paragraph, REWRITTEN; tests/test_prompts_seat_level.py
++
++**Done when:** A repo's prompts seat's filled brief says it answers at *conservative* and names its repo's `.shiftlead/preferences.md` by absolute path, so it names no line it is not given; an ended prompts seat whose paragraph differs is written again in place, its mail kept; tests pin the paragraph, the rewrite, and that its fill carries no level or levels line.
++
++**Log:**
++- 2026-12-10: archived: Resolved — A repo's prompts seat's paragraph names conservative and its preferences' absolute path, and is written again on its {org} slot
+diff --git a/src/sessionorc/agent.py b/src/sessionorc/agent.py
+index c8742b04946dd90584fe1c58122a3ca882825eaf..adfc8da8d0cce382af281c3ffff5a7dabf5de1e6 100644
+--- a/src/sessionorc/agent.py
++++ b/src/sessionorc/agent.py
+@@ -382,8 +382,10 @@ def _stamp_start(s: Session) -> None:
+ 
+ 
+ # The slots of a built-in seat's launch the home's stage pass compares with the launch it would write now (design §4.9d
+-# *A change of either reaches the seat's record*, TD-2530): the repo's rules and the tech lead's primer
++# *A change of either reaches the seat's record*, TD-2530, TD-3083): the repo's rules and the tech lead's primer, and a
++# prompts seat's repo paragraph (`{org}`, returned only where the launch record's slots carry it)
+ LAUNCH_SLOTS_COMPARED = ("{repo}", "{context}")
++LAUNCH_SLOTS_IF_CARRIED = ("{org}",)
+ 
+ 
+ def _carry_filled(old: Session, new: Session) -> None:
+@@ -1850,15 +1852,18 @@ class HostAgent(
+         return v
+ 
+     def _launch_slots(self, address: str) -> dict[str, Any] | None:
+-        """The `{repo}` and `{context}` slots of a record's launch record's `prompt_from`, as recorded (design §4.9d *A
+-        change of either reaches the seat's record*, TD-2530); None where there is no launch record, it cannot be read,
+-        or it was made from no `prompt_from`."""
++        """The `{repo}` and `{context}` slots of a record's launch record's `prompt_from`, as recorded, and its `{org}`
++        where it carries one (design §4.9d *A change of either reaches the seat's record*, TD-2530, TD-3083); None where
++        there is no launch record, it cannot be read, or it was made from no `prompt_from`."""
+         try:
+             made = self._read_launch(address).get("prompt_from")
+         except (RpcError, ValueError, OSError):
+             return None
+         slots = made.get("slots") if isinstance(made, dict) else None
+-        return {k: slots.get(k) for k in LAUNCH_SLOTS_COMPARED} if isinstance(slots, dict) else None
++        if not isinstance(slots, dict):
++            return None
++        got = {k: slots.get(k) for k in LAUNCH_SLOTS_COMPARED}
++        return got | {k: slots[k] for k in LAUNCH_SLOTS_IF_CARRIED if k in slots}
+ 
+     def _live_here(self, replaced: frozenset[str] | set[str] = frozenset()) -> list[Session]:
+         """This host's records that hold a slot under `scale.live`: every one not `exited` or `closed`, but the
+diff --git a/src/shiftlead/stage_seats.py b/src/shiftlead/stage_seats.py
+index cfd3dd4757013f1be643dad7c7cc6c9c35cea5eb..5cad6b37bc2d50397868bb5a71038cf30439e74f 100644
+--- a/src/shiftlead/stage_seats.py
++++ b/src/shiftlead/stage_seats.py
+@@ -51,11 +51,12 @@ TECHLEAD = "techlead"  # the seat key, `builtinstore`'s, and the role the seat r
+ TECHLEAD_SEAT = {"trigger": "asks", "tags": True}
+ SWEEPER = teams.SWEEPER  # the sweeper's seat key and role
+ PROMPTS = "prompts"  # the prompts seat's key, `builtinstore`'s; it runs in the director seat's role
+-# The seats whose ended record is written again when the repo's rules or primer it was launched with change (§4.9d *A
+-# change of either reaches the seat's record*, TD-2530), and the launch's slots compared: the prompts seat and the
+-# director take neither
+-REWRITTEN = (TECHLEAD, SWEEPER)
++# The seats whose ended record is written again when a slot of the launch it was launched with changes (§4.9d *A change
++# of either reaches the seat's record*, TD-2530, TD-3083), each with the slots compared: the tech lead's and the
++# sweeper's the repo's rules and primer, the prompts seat's its repo paragraph; the director takes none
++ORG_PLACEHOLDER = "{org}"
+ COMPARED = (repoconfig.REPO_PLACEHOLDER, repoconfig.CONTEXT_PLACEHOLDER)
++REWRITTEN: dict[str, tuple[str, ...]] = {TECHLEAD: COMPARED, SWEEPER: COMPARED, PROMPTS: (ORG_PLACEHOLDER,)}
+ 
+ 
+ def techlead_name(team: str) -> str:
+@@ -109,7 +110,13 @@ def prompts_paragraph(repo: str, checkout: str) -> str:
+         f"You are **{repo}'s prompts seat** (`{prompts_name(repo)}`), not the org's director: the org has no director, "
+         f"so you answer the permission prompts of {repo}'s unattended sessions alone — its teams' and its built-in "
+         f"seats' — whose checkout is `{checkout}`. Where this brief says the org or any unattended session, read "
+-        f"{repo}'s: the home refuses your `ao allow` or `ao deny` on a session of another repo."
++        f"{repo}'s: the home refuses your `ao allow` or `ao deny` on a session of another repo.\n\n"
++        "You answer at **conservative**, always: only what a preference or a written decision plainly covers. The "
++        "level is the director's setting and none is filled for you, so where this brief sends you to the line under "
++        "*filled for* or to the *levels:* line for a level, read *conservative*. "
++        f"{repo}'s preferences, the third layer, are `{Path(checkout) / '.shiftlead' / 'preferences.md'}`, in place "
++        "of the path this brief says the *filled for* line carries. No primer path comes either: for a prompt you read "
++        "the asking session's brief and claim, as *Each prompt* says."
+     )
+ 
+ 
+@@ -121,7 +128,7 @@ def prompts_launch(org: orgmod.Org, team: orgmod.TeamDef, *, host: str, here: st
+     where = f"team {team.name}: {name}"
+     checkout, _read = teams._checkout(org, team, team.repo, host, here, None, where)
+     base = Path(orgmod.__file__).parent / "briefs" / "director.md"
+-    prompt_from = {"base": str(base), "slots": {"{org}": {"text": prompts_paragraph(team.repo, str(checkout))}}}
++    prompt_from = {"base": str(base), "slots": {ORG_PLACEHOLDER: {"text": prompts_paragraph(team.repo, str(checkout))}}}
+     try:
+         prompt = brief_mod.fill(prompt_from, merged=False)[0]
+     except brief_mod.Unreadable as e:
+@@ -477,8 +484,9 @@ def _write_or_move(
+     by it with its mail moved (`seat_moved`). The host is read again only while the record is ended and not suspended,
+     since a seat's live session finishes where it runs; otherwise nothing is done. Where a record already stands on
+     `host` beside an ended one elsewhere — a move whose `seat_moved` failed — only `seat_moved` is asked again.
+-    Where the one current record stands on `host`, a tech lead's or a sweeper's is written again in place when the
+-    launch it would get now differs from its own (`_rewrite`). Returns the id written, "" where nothing was."""
++    Where the one current record stands on `host`, a tech lead's, a sweeper's or a prompts seat's is written again in
++    place when the launch it would get now differs from its own (`_rewrite`). Returns the id written, "" where nothing
++    was."""
+     if not currents:
+         return _write(call, launch, key, of)
+ 
+@@ -505,17 +513,19 @@ def _write_or_move(
+     return got
+ 
+ 
+-def _slots(prompt_from: Any) -> dict[str, Any] | None:
+-    """The compared slots of a launch's `prompt_from`, as recorded (a file's path, or a text); None with none."""
++def _slots(prompt_from: Any, key: str) -> dict[str, Any] | None:
++    """The slots of a launch's `prompt_from` compared for the seat `key` (`REWRITTEN`), as recorded (a file's path, or
++    a text); None with none."""
+     slots = prompt_from.get("slots") if isinstance(prompt_from, Mapping) else None
+-    return {k: slots.get(k) for k in COMPARED} if isinstance(slots, Mapping) else None
++    return {k: slots.get(k) for k in REWRITTEN[key]} if isinstance(slots, Mapping) else None
+ 
+ 
+ def _rewrite(
+     call: Callable[..., Any], s: Session, address: str, launch: Callable[[], teams.Launch], key: str, of: str
+ ) -> str:
+-    """Write an ended seat record again in place where the `{repo}` or `{context}` slot of the launch it would get now
+-    differs from its launch record's (§4.9d *A change of either reaches the seat's record*, TD-2530): its mail kept, and
++    """Write an ended seat record again in place where a slot `REWRITTEN` compares for `key` — a tech lead's or a
++    sweeper's `{repo}` or `{context}`, a prompts seat's `{org}` — of the launch it would get now differs from its launch
++    record's (§4.9d *A change of either reaches the seat's record*, TD-2530, TD-3083): its mail kept, and
+     its `seat_filled` with it (the host agent's held `create` with `keep_mail` carries it onto the new record). A live,
+     suspended or past-its-ceiling record is left (a person's to bring back, §4.8a, §6 rule 3), as is one whose launch
+     record cannot be read (`get`'s `launch_slots` None), and a launch that cannot be composed changes nothing this pass.
+@@ -536,15 +546,15 @@ def _rewrite(
+     except Exception as e:  # noqa: BLE001 — a launch that cannot be composed changes nothing this pass
+         log.warning("%s: its %s launch could not be composed, so %s is left: %s", of, key, address, e)
+         return ""
+-    now = _slots(x.prompt_from)
+-    if now is None or all(had.get(k) == now[k] for k in COMPARED):
++    now = _slots(x.prompt_from, key)
++    if now is None or all(had.get(k) == now[k] for k in REWRITTEN[key]):
+         return ""
+     try:
+         made = call("create", **create_params(x, keep_mail=True, builtin=key))
+     except Exception:  # noqa: BLE001 — one not written is a log line and the next pass's to try again
+         log.exception("%s: its %s record %s could not be written again", of, key, address)
+         return ""
+-    log.info("%s: its %s record %s written again: the rules or primer it launched with changed", of, key, address)
++    log.info("%s: its %s record %s written again: a slot it launched with changed", of, key, address)
+     _say_missing(x, of, key)
+     return str(made["id"]) if isinstance(made, Mapping) and made.get("id") else ""
+ 
+diff --git a/tests/test_prompts_seat_level.py b/tests/test_prompts_seat_level.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..d107842b9bc25a4a541227fd141de52ecb28cbf2
+--- /dev/null
++++ b/tests/test_prompts_seat_level.py
+@@ -0,0 +1,74 @@
++"""TD-3083, design §4.9d *The prompts seat answers a permission prompt where the org has no director*: a repo's prompts
++seat's fill closes on the *filled for* line alone, with neither the director's *at <level>* line nor its levels line;
++and the host agent's `launch_slots` carries a launch record's `{org}`, the slot its rewrite compares."""
++
++from __future__ import annotations
++
++from datetime import UTC, datetime
++
++import pytest
++from conftest import park_ticks
++
++from sessionorc import reports
++from sessionorc.agent_tick import filled_for
++from sessionorc.client import LocalClient
++
++pytestmark = pytest.mark.integration
++
++SHELL = {"adapter": "agentshell", "argv": ["bash", "--norc", "--noprofile"], "unattended": True, "supervised": True}
++
++
++@pytest.fixture(autouse=True)
++def _no_gh(monkeypatch):
++    monkeypatch.setattr(reports, "merged_prs", lambda *a, **kw: None)
++
++
++async def _make(person, tmp_path, name: str, **kw) -> str:
++    (tmp_path / name).mkdir(exist_ok=True)
++    return (await person.call("create", **{**SHELL, "name": name, "dir": str(tmp_path / name), **kw}))["id"]
++
++
++@pytest.mark.parametrize("builtin", ["prompts", None], ids=["prompts-seat", "director"])
++async def test_a_prompts_seat_s_fill_carries_no_level_or_levels_line(agent, tmp_path, monkeypatch, builtin):
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        kw = {"builtin": builtin} if builtin else {}
++        p = await _make(person, tmp_path, "prompts-r", prompt="brief", seat={"trigger": "prompt"}, **kw)
++        rec = agent.sessions[p]
++        rec.state, rec.exit_code = "exited", 0
++        due = {"by": "prompt", "member": "ao-x-w", "prompt": "toolu_a", "at": "2026-12-10T00:00:00Z"}
++        rec.seat_due = dict(due)
++        closings: list[str | None] = []
++
++        async def replay(s, why, *, closing=None, **_kw):
++            closings.append(closing)
++
++        async def login(*_a, **_kw):
++            return {}
++
++        async def refused(*_a, **_kw):
++            return False
++
++        monkeypatch.setattr(agent, "_replay", replay)
++        monkeypatch.setattr(agent, "_builtin_login", login)
++        monkeypatch.setattr(agent, "_start_refused", refused)
++        await agent._fill(rec, datetime.now(UTC), [rec])
++        [said] = closings
++        assert said and said.startswith(filled_for(due)), said
++        if builtin:
++            assert said == filled_for(due), "the filled for line alone"
++            assert "[shiftlead] at " not in said and "[shiftlead] levels:" not in said, said
++        else:
++            assert "[shiftlead] at " in said and "[shiftlead] levels:" in said, "the director's, for contrast"
++        await person.call("kill", id=p)
++
++
++async def test_launch_slots_carry_org_where_the_launch_record_has_it(agent, monkeypatch):
++    org = {"text": "## Your repo\n\nthe paragraph"}
++    made = {
++        "a": {"prompt_from": {"slots": {"{org}": org}}},
++        "b": {"prompt_from": {"slots": {"{repo}": {"text": "none"}, "{context}": {"text": "p.md"}}}},
++    }
++    monkeypatch.setattr(agent, "_read_launch", lambda address: made[address])
++    assert agent._launch_slots("a") == {"{repo}": None, "{context}": None, "{org}": org}
++    assert agent._launch_slots("b") == {"{repo}": {"text": "none"}, "{context}": {"text": "p.md"}}, "no {org}: none"
+diff --git a/tests/test_seat_launch_changes.py b/tests/test_seat_launch_changes.py
+index 1197db7dd1acff4e69a892becc9cd7beaa979a54..cd1d3cc8c3de552dfb93689cb4652759864e8412 100644
+--- a/tests/test_seat_launch_changes.py
++++ b/tests/test_seat_launch_changes.py
+@@ -145,7 +145,7 @@ class Home:
+             return {"id": params["id"], "launch_slots": self.slots}
+         assert method == "create", method
+         self.created.append(params)
+-        self.slots = {k: params["prompt_from"]["slots"][k] for k in ("{repo}", "{context}")}
++        self.slots = dict(params["prompt_from"]["slots"])
+         return {"id": f"ao-r-{params['name']}"}
+ 
+ 
+@@ -266,7 +266,7 @@ def test_a_seat_on_a_node_is_read_and_written_there(world):
+     assert home.created[0]["keep_mail"] is True
+ 
+ 
+-def test_the_sweeper_takes_a_change_and_the_prompts_seat_takes_none(world):
++def test_the_sweeper_takes_a_change(world):
+     org, team, root = world
+     org.director = None
+     _roles(root, "{}", "{brief: null}")
+@@ -276,8 +276,52 @@ def test_the_sweeper_takes_a_change_and_the_prompts_seat_takes_none(world):
+     on = {"on": True, "every": "7d", "off": []}
+     assert stage_seats.write_sweepers(home, org, {"t": {}}, {sw.id: sw}, STARTED, "h", on) == ["ao-r-sweeper-r"]
+     assert home.created[0]["builtin"] == "sweeper" and home.created[0]["keep_mail"] is True
+-    home = Home({"{repo}": {"text": "something else"}, "{context}": {"text": "none"}})
+-    pr = record(id="ao-r-prompts-r", name="prompts-r", team="", builtin="prompts")
++
++
++def _prompts(**kw) -> Session:
++    return record(id="ao-r-prompts-r", name="prompts-r", team="", builtin="prompts", **kw)
++
++
++def test_an_ended_prompts_seat_whose_paragraph_differs_is_written_again_its_mail_kept(world):
++    """§4.9d *A change of either reaches the seat's record* (TD-3083): the prompts seat on its own slot, `{org}`; a
++    launch record carrying no `{org}` (written before it) is written again once."""
++    org, team, _root = world
++    org.director = None
++    now = stage_seats.prompts_launch(org, team, host="h", here="h").prompt_from["slots"]["{org}"]
++    for had in ({"{org}": {"text": "an older paragraph"}}, {"{repo}": None, "{context}": None}):
++        home = Home(had)
++        pr = _prompts()
++        assert stage_seats.write_prompts(home, org, {"t": {}}, {pr.id: pr}, STARTED, "h") == ["ao-r-prompts-r"], had
++        [made] = home.created
++        assert (made["keep_mail"], made["held"], made["builtin"], made["name"]) == (True, True, "prompts", "prompts-r")
++        assert made["prompt_from"]["slots"]["{org}"] == now
++        assert stage_seats.write_prompts(home, org, {"t": {}}, {pr.id: pr}, STARTED, "h") == [], "found as written"
++
++
++def test_a_prompts_seat_whose_paragraph_matches_is_left_whatever_its_other_slots(world):
++    org, team, _root = world
++    org.director = None
++    now = stage_seats.prompts_launch(org, team, host="h", here="h").prompt_from["slots"]["{org}"]
++    home = Home({"{org}": now, "{repo}": {"text": "something else"}, "{context}": {"text": "other"}})
++    pr = _prompts()
++    assert stage_seats.write_prompts(home, org, {"t": {}}, {pr.id: pr}, STARTED, "h") == []
++    assert home.created == [] and home.got == [pr.id]
++
++
++@pytest.mark.parametrize(
++    "over",
++    [
++        {"state": "idle"},
++        {"suspended": {"at": "2026-11-25T10:00:00Z", "by": "person"}},
++        {"restart_ceiling": {"at": "2026-11-25T10:00:00Z", "count": 3}},
++    ],
++    ids=["live", "suspended", "past-its-ceiling"],
++)
++def test_a_live_suspended_or_past_its_ceiling_prompts_seat_is_left(world, over):
++    org, _team, _root = world
++    org.director = None
++    home = Home({"{org}": {"text": "an older paragraph"}})
++    pr = _prompts(**over)
+     assert stage_seats.write_prompts(home, org, {"t": {}}, {pr.id: pr}, STARTED, "h") == []
+     assert home.created == [] and home.got == []
+ 
+diff --git a/tests/test_stage_seats.py b/tests/test_stage_seats.py
+index ae84ef4edd887a9df462d1712e7387192b5b3e95..63008f2b2d0e4883046df9e688d2a2666967c861 100644
+--- a/tests/test_stage_seats.py
++++ b/tests/test_stage_seats.py
+@@ -222,6 +222,20 @@ def test_the_prompts_seats_launch_is_the_repos_record_in_the_directors_role_nami
+     assert (p["unattended"], p["supervised"]) == (True, True)
+ 
+ 
++def test_the_prompts_paragraph_names_conservative_and_its_repo_s_preferences_by_absolute_path(world):
++    """§4.9d *The prompts seat answers a permission prompt where the org has no director* (TD-3083): no level line is
++    filled for it, so the paragraph says the level and the preferences' path the brief would send it to those for."""
++    org, team, root = world
++    said = stage_seats.prompts_paragraph("r", str(root))
++    prefs_path = f"`{root / '.shiftlead' / 'preferences.md'}`"
++    assert "**conservative**" in said and prefs_path in said and (root / ".shiftlead").is_absolute()
++    assert "*levels:*" in said and "*filled for*" in said, "it names the lines it is not given, to say what stands in"
++    assert "No primer path comes" in said and "brief and claim" in said
++    x = stage_seats.prompts_launch(org, team, host="h", here="h")
++    assert said in x.prompt, "the filled prompt carries it"
++    assert x.prompt_from["slots"]["{org}"] == {"text": said}
++
++
+ def test_a_repo_with_a_started_team_gets_one_prompts_record_while_the_org_has_no_director(world):
+     org, _team, _ = world
+     org.director = None

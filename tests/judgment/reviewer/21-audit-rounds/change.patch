@@ -1,0 +1,522 @@
+diff --git a/docs/design/4.5a-controls.md b/docs/design/4.5a-controls.md
+index b47f2921457c217e3d1169b0ff9ef2952483e7e7..9e8b2d81f7a9eff0a6dab966a589a4905dde4bfd 100644
+--- a/docs/design/4.5a-controls.md
++++ b/docs/design/4.5a-controls.md
+@@ -253,7 +253,7 @@ the strip only once it is built.
+ | Team page: the flow it runs | the flow pick; **Edit on Flows** | (TD-1153, built by TD-2062; §4.9d *The flow pick and a switch*) a pick of every flow the team could be given — the package's, the org's, its repo's — each it cannot run disabled with the reason (*cannot run here*: the check's problem, or the model no login in the list offers; every built-in flow, *unknown: `<repo>`'s .shiftlead.yml could not be read at `<origin's branch>`*, while the repo's settings cannot be read; §4.9c *A repo sets a built-in flow's audits without copying it*). Picking another flow writes nothing: it opens the switch preview. **Edit on Flows** is a link to the flow on the Flows page. Under the pick stands the line that says what the built-in flow picked is for, and none for any other flow (*designed, not built*, TD-4122; §4.9c *What each built-in flow is for, in the person's words*) |
+ | Team page: the switch preview | **Switch now**, **Keep `<flow>`** | (TD-1153, built by TD-2062; §4.9d *The flow pick and a switch*) the preview lists every open stage record and what the switch does to it (stays; its session ended and the entry comes to you; re-enters; still waits on you), drawn from the function the switch runs. **Switch now** sends `team_switch {team, flow, version}` (`/api/teams/<team>/switch`), a person's own act, taking effect at once — there is no Apply; disabled while the team cannot run the flow picked; allowed on a stopped team, the preview saying no session is ended; a record marked `merging` is drawn *merging, not touched*. The home pushes the team's new copy to the state branch before it writes the key, and a refused push refuses the switch. **Keep** closes the preview and puts the pick back |
+ | Team page: the route map | a stop's **− / +**; the team's **− / +** | (TD-1153, built by TD-2060 and TD-2061; §4.9d *Sessions at once*) on each stop, *at most n at once*: − and + send `team_set {team, at_once: {<stage key>: n}, version}`; under the map, the team's limit — *no team limit* with **Set one**, or *at most n stage and audit sessions at once* with −, + and **Remove**: `team_set {team, most: n, version}`, or `team_set {team, clear: most, version}` for **Remove** (the client sends no null) (`/api/teams/<team>/set`), each a person's own act, 1 the least and no `most` no limit, which is how a team is made. A number applies from the next session the home starts and ends none; `ao team set` sends the same write from a shell (§4.7, TD-2833, built by TD-3001), `--at-once` and `--most` |
+-| Team page: the route map | lines, stops, pills; **Beside the path** | display only (TD-1153, built by TD-2061, the *Built-in seats* line by TD-2066, an audit's next clock by TD-2053; §4.9d *The page*): a line per way in, a stop per stage with its kind, model and the login a session would start on now, a filled pill per stage record held there and a dashed pill per record waiting on the person at the stage that asked, each pill a link to its entry's page; the flow's audits with their clocks and when each next comes round, read-only (they are set on the Flows page), each audit of a built-in flow followed by the keys the repo sets in the copy the team runs (*touching, fixes set in .shiftlead.yml*; TD-3178; §4.9c *A repo sets a built-in flow's audits without copying it*), and the line *Built-in seats: set `<set>`*, a link to the set's page, with *cannot run `<seat>`: no login in its list offers `<model>`* where that is so; under the map a last group, *waiting on you, its stage is gone*, holds the dashed pill of a record that waits on the person in a stage the team's flow no longer has. An audit at `every: never` reads *off* in place of its clock and next round, and says no login (TD-3644; §4.9c *A repo sets a built-in flow's audits without copying it*) |
++| Team page: the route map | lines, stops, pills; **Beside the path** | display only (TD-1153, built by TD-2061, the *Built-in seats* line by TD-2066, an audit's next clock by TD-2053; §4.9d *The page*): a line per way in, a stop per stage with its kind, model and the login a session would start on now, a filled pill per stage record held there and a dashed pill per record waiting on the person at the stage that asked, each pill a link to its entry's page; the flow's audits with their clocks and when each next comes round (for a `list:` audit *running now*, *waits for `<team>`'s run*, a time left or *waits for the last list* in place of *due now* while its start is held, §4.9d *The page*), read-only (they are set on the Flows page), each audit of a built-in flow followed by the keys the repo sets in the copy the team runs (*touching, fixes set in .shiftlead.yml*; TD-3178; §4.9c *A repo sets a built-in flow's audits without copying it*), and the line *Built-in seats: set `<set>`*, a link to the set's page, with *cannot run `<seat>`: no login in its list offers `<model>`* where that is so; under the map a last group, *waiting on you, its stage is gone*, holds the dashed pill of a record that waits on the person in a stage the team's flow no longer has. An audit at `every: never` reads *off* in place of its clock and next round, and says no login (TD-3644; §4.9c *A repo sets a built-in flow's audits without copying it*) |
+ | Team page: the route map | *no such stage*: **Remove** | (TD-1153, built by TD-2060; §4.9d *The flow pick and a switch*) a sessions-at-once number whose key names no stage of the team's flow (a repo flow's rename by pull request, which re-keys nothing) is drawn under the map with its number, *no such stage*; **Remove** sends `team_set {team, at_once: {<key>: null}, version}`, a person's own act, and drops the key; `ao team set` sends the same write from a shell (§4.7, TD-2833, built by TD-3001), `--at-once <key>=none` |
+ | Team page: logins | **▲**, **▼**, **×**; **Add a login**; *Tools* | (TD-1153, built by TD-2060; §4.9d *The logins, in order*) each sends the whole new list, `team_set {team, logins: [...], version}`, a person's own act: ▲ and ▼ move a login one place, × removes it (sessions on it finish; no login is refused, the last one and the one the schedule names included: the schedule then reads the first login of the list, the row saying so, and a team whose list is emptied *cannot run* and its schedule names none and starts nothing), **Add a login** is a pick of the host's logins not in the list and appends it — for a team on a node, the logins of the node's last report not in the list, and a typed `<tool>:<name>` too, typed alone where the home holds no report (§4.9d *A team on a node*; TD-2621, built by TD-2769); the list holds each login as `<tool>:<name>`. A row's tool, account, pin, models, gauge, *Usable* or *Passed over* and *names none of its models* are display only — for a team on a node read from the node's last report, *as `<node>` reported T ago* while its link is down, a list login the report lacks drawn *`<tool>` is not installed on `<node>`* or *not on `<node>`*, and with no report held each name drawn *on `<node>`: not reported yet* and the band saying *not checked: `<node>` has not reported its logins* (TD-2621, built by TD-2769); *Tools* is a link to the Tools page; `ao team set` sends the same write from a shell (§4.7, TD-2833, built by TD-3001), `--logins` |
+ | Team page, Built-in seats page: *cannot run* | **Clear pin**, **Sign in**, **Check again**, **Add**; the cure's links | (TD-2621, built by TD-2770; §4.9d *A team that cannot run says why*) after a *cannot run* reason, on the flow band and each stop, a set's seat line and a node's line on the set's page, the cure named in the same line: for each list login whose account offers the model but whose pin is another family, *— `<login>` is pinned to `<pin>` · Clear pin*, which sends `login_set {login, key: pin, value: "", version, host}` on the login's host (a node's through the home, row *Tools page: a node's part*), a person's own act, version-checked against the entry the page read; a list login not signed in or with its account not named, whose tool can offer the model, *— `<login>` is not signed in: Sign in* (the Tools page's **Sign in** on the home's host, the same press, which opens the login's tools shell; *sign in inside `<node>`: `ao login shell <name>`* on a node) or *— `<login>` is signed in: Name its account* (a link to the login's row on the Tools page, whose **Name its account** it is), both cures where it is also pinned; where none such, *— add a login whose account offers `<model>`*, linking the band's **Add a login** and *Tools*; a list login whose tool needs the person's OK to run unattended (§4.3 *Unattended work needs a usage reading and a limit*) and can offer the model, *— `<login>` is on `<tool>`, which needs your OK to run unattended: Allow it on Tools* (a link to that tool's line on the Tools page), said after any other cure of that login as *, and it is on `<tool>`, …*, and in `ao` with *ao tools allow <tool>* as the verb; and each login on the host that offers the model and is not in the list, *· or add `<login>`, which offers `<model>` · Add* (the band's add of it; on the team page's line for its built-in set, a link to that set's page). A node team's list login its report lacks reads *`<tool>` is not installed on `<node>`: `ao tools install <tool>` in its shell, then Check again* (the node part's **Check again**) or *`<login>` is not on `<node>`: add it there on Tools*; a home team's whose tool is not found here, *`<tool>` is not installed here: Install*, linking the Tools page's card; an empty list, *— add a login*. With no report of a node held the line ends *— `<node>` has not reported its logins* with a link to Tools, and where a mark stands while the held report already offers the model, *— the next report from `<node>` will lift it*, naming no cure. `ao team show`, `ao builtins show` and `ao org` print the same line with the verb in place of the press |
+diff --git a/docs/design/4.9d-teams.md b/docs/design/4.9d-teams.md
+index 01cfc89f06545f763c3992d9e0018efa6942e3f7..24e39cd88e5c6ff2fdc4fa381691f5572bb07023 100644
+--- a/docs/design/4.9d-teams.md
++++ b/docs/design/4.9d-teams.md
+@@ -455,7 +455,10 @@ The page has these bands, in order:
+ 2. **The flow it runs** — the pick, with **Edit on Flows**; the switch preview while another flow is
+    picked; then **the route map** (below); under it **Beside the path**, read-only, the flow's audits
+    each with its clock, when it next comes round and which of its keys the repo sets (§4.9c *A repo sets a built-in
+-   flow's audits without copying it*), and the line *Built-in seats: set `<set>`*, a link to
++   flow's audits without copying it*). A `list:` audit's next round is read from the repo's newest run under its key
++   (§4.9c *When it starts*), and is never *due now* while something holds its start: it reads *running now* for the
++   team's own run, *waits for `<team>`'s run* for another team's, the time left while the repo is younger than the
++   clock, and *waits for the last list* once the clock has come round and the list is open or cannot be read. Then the line *Built-in seats: set `<set>`*, a link to
+    the set's page;
+    then the whole-team limit: *no team limit* (with what the stages' numbers add up to) and **Set
+    one**, or *at most n stage and audit sessions at once* with −, + and **Remove**.
+diff --git a/docs/history/TD-4101.md b/docs/history/TD-4101.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..37c0ef0f3bf1928c6b5bbb156d14f164d1757b96
+--- /dev/null
++++ b/docs/history/TD-4101.md
+@@ -0,0 +1,8 @@
++## §4.9d
++
++- 2026-12-25 (TD-4101, built): the team page gives a `list:` audit its next round from the repo's newest run under its
++  key, and says what holds the start in place of *due now*.
++
++## §4.5a
++
++- 2026-12-25 (TD-4101, built): the route map's *Beside the path* names those words for a `list:` audit.
+diff --git a/docs/ledger/TD-4101.md b/docs/ledger/TD-4101.md
+deleted file mode 100644
+index 914ac8d0703ae9abef6ed24938fdefa09f3f726f..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-4101.md
++++ /dev/null
+@@ -1,18 +0,0 @@
+-## TD-4101: The team page can say a one-list audit is due while it waits for an answer
+-
+-**Priority:** Low
+-**Type:** debt
+-**Added:** 2026-12-25
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** e5641824131b43f7ab7d5e56e5feda25
+-**Part of:** TD-3513
+-
+-**Why:** The team page draws when each audit next comes round from that team's own run record and its clock alone. An audit with `list:` has the repo's clock (the newest record under its key, of any team), waits while a new repo is younger than its clock, and waits while its last list is unanswered (TD-3645), so the page can read *due now* for one that will not start for weeks.
+-
+-**Location:** src/shiftlead/team_show.py, src/shiftlead/stage_audit.py
+-
+-**Fix:** In `team_show`'s reading of the audits, take the newest record under a `list:` audit's key, and say what holds it (*waits for the last list*) in place of *due now*. The words are design §4.9d *The page*, changed first.
+-
+-**Done when:** A `list:` audit held by another team's run, a young repo or an open list is never drawn *due now*, and a test holds each.
+diff --git a/docs/ledger/archive/TD-4101.md b/docs/ledger/archive/TD-4101.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..5861701691d548797648ce802c3f747910c3d2c7
+--- /dev/null
++++ b/docs/ledger/archive/TD-4101.md
+@@ -0,0 +1,21 @@
++## TD-4101: The team page can say a one-list audit is due while it waits for an answer
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-25
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-26
++**Id take:** e5641824131b43f7ab7d5e56e5feda25
++**Part of:** TD-3513
++
++**Why:** The team page draws when each audit next comes round from that team's own run record and its clock alone. An audit with `list:` has the repo's clock (the newest record under its key, of any team), waits while a new repo is younger than its clock, and waits while its last list is unanswered (TD-3645), so the page can read *due now* for one that will not start for weeks.
++
++**Location:** src/shiftlead/team_show.py, src/shiftlead/stage_audit.py
++
++**Resolved:** 2026-12-26 (PR #21) — design §4.9d The page; tests/test_team_show.py
++
++**Done when:** A `list:` audit held by another team's run, a young repo or an open list is never drawn *due now*, and a test holds each.
++
++**Log:**
++- 2026-12-26: archived: Resolved — The team page reads a list: audit's next round from the repo's newest run under its key and says what holds its start, never due now while held.
+diff --git a/src/sessionorc/agent_settings.py b/src/sessionorc/agent_settings.py
+index 4f2f42d1aea4c727807ce7f27653206c2b34c350..82dacc5efa8038baa3c85d4c08211c420df6002e 100644
+--- a/src/sessionorc/agent_settings.py
++++ b/src/sessionorc/agent_settings.py
+@@ -1764,6 +1764,10 @@ class SettingsMixin:
+             node=got if node else None,
+             own=None if node else got,
+             elsewhere=await self._logins_elsewhere(node),
++            # what says whether another team's `list:` audit run still holds (§4.9d *The page*, TD-4101)
++            marks=dict(self._host_rec.get("teams") or {}),
++            graph=dict(self._graph()),  # type: ignore[attr-defined]
++            snapshotted=frozenset(self._intent_sent),  # type: ignore[attr-defined]
+             head=self._team_head(name, doc),
+             entries=entries,
+             here=hosts.local_host().name,
+diff --git a/src/shiftlead/stage_audit.py b/src/shiftlead/stage_audit.py
+index 9efa6d61f509ccd4828b41fc2e29b600e2001939..2aae79748f409b6e3eff97e35d87a159e8e84baf 100644
+--- a/src/shiftlead/stage_audit.py
++++ b/src/shiftlead/stage_audit.py
+@@ -180,6 +180,26 @@ def next_round(run: Mapping[str, Any] | None, every: Clock | None, merged_since:
+     return f"in {_span(left)}" if left > timedelta(0) else "due now"
+ 
+ 
++def next_listed(every: Clock, s: AuditReading, team: str, owner: str, now: datetime) -> str:
++    """`next_round` for a `list:` audit, whose clock is the repo's (§4.9d *The page*, TD-4101): read from `s.repo_run`,
++    `owner`'s record, and never `due now` while something `due_listed` reads holds the start: `running now` for the
++    team's own run, `waits for <team>'s run` for another's, a young repo's time left, and `waits for the last list`
++    once the clock has come round and the list is open or could not be read. `""` where the clock cannot be told."""
++    if every.off:
++        return "off"
++    run = s.repo_run
++    if run is None:
++        if s.born is None:
++            return ""
++        span = timedelta(hours=every.n) if every.unit == "hours" else timedelta(days=every.n)
++        left = s.born + span - now
++        return f"in {_span(left)}" if left > timedelta(0) else "due now"
++    if run.get("holder"):
++        return "running now" if owner == team else f"waits for {owner}'s run"
++    got = next_round(run, every, None, now)
++    return "waits for the last list" if got == "due now" and s.list_open is not False else got
++
++
+ def due_listed(every: Clock, s: AuditReading, now: datetime) -> bool | None:
+     """Whether a `list:` audit is due (§4.9c *An audit looks for work that earns too little* → *When it starts*,
+     TD-3645): by its `every` from the repo's newest start under its key, and with none only once the default branch's
+diff --git a/src/shiftlead/stage_audit_pass.py b/src/shiftlead/stage_audit_pass.py
+index a64a62f522c5d54396cb586a499962b24f0e91e3..04a34bf9d31a013d29f0756eb1783412c7ff6151 100644
+--- a/src/shiftlead/stage_audit_pass.py
++++ b/src/shiftlead/stage_audit_pass.py
+@@ -331,7 +331,11 @@ def _records(store: StageStore, key: str) -> dict[str, dict[str, Any]]:
+     return {t: r for (t, k), r in store.audits().items() if k == key}
+ 
+ 
+-def list_open(end: Mapping[str, Any] | None, r: AuditReach) -> bool | str | None:
++def list_open(
++    end: Mapping[str, Any] | None,
++    pr_state: Callable[[int], str | None] | None,
++    entry_open: Callable[[str], bool | None] | None,
++) -> bool | str | None:
+     """Whether the list a `list:` audit's last end named is still before the person (§4.9c *When it starts*, TD-3645):
+     True while its filing pull request is open or its entry is open in the ledger, False once it is archived or the end
+     named none, `"unfiled"` where the pull request closed unmerged, None where it could not be read."""
+@@ -339,17 +343,35 @@ def list_open(end: Mapping[str, Any] | None, r: AuditReach) -> bool | str | None
+         return False
+     try:
+         if (pr := stage_audit._pr_of(end)) is not None:
+-            state = r.pr_state(pr) if r.pr_state is not None else None
++            state = pr_state(pr) if pr_state is not None else None
+             if state == "CLOSED":
+                 return "unfiled"
+             if state != "MERGED":
+                 return True if state == "OPEN" else None
+-        return r.entry_open(str(end["entry"])) if r.entry_open is not None else None
++        return entry_open(str(end["entry"])) if entry_open is not None else None
+     except Exception:  # noqa: BLE001 — not read is a wait, never a start beside an open list
+         log.exception("whether the list %s is open could not be read", end.get("entry"))
+         return None
+ 
+ 
++def repo_newest(
++    records: Mapping[str, Mapping[str, Any]], team: str, f: AuditFacts
++) -> tuple[str, Mapping[str, Any]] | None:
++    """Of a `list:` audit's `records` by team, the one started last and its team, as `team` reads it (§4.9c *When it
++    starts*, TD-3645): another team's holder holds it only while that team is started or its session still runs, so
++    without either its record is given with no holder. None with no record."""
++    run = stage_audit.newest(records.values())
++    if run is None:
++        return None
++    owner = next(t for t, v in records.items() if v is run)
++    held = str(run.get("holder") or "")
++    if held and owner != team and owner not in f.started:
++        _, session = _session(f, held)
++        if session is None or is_ended(session.state):
++            run = {**run, "holder": None}
++    return owner, run
++
++
+ def _listed(
+     store: StageStore, team: str, key: str, s: AuditReading, every: stage_audit.Clock, f: AuditFacts, r: AuditReach
+ ) -> AuditReading:
+@@ -358,21 +380,16 @@ def _listed(
+     list whose filing pull request closed unmerged is dropped from that record's `ends` here. Another team's holder
+     holds the run while that team is started or its session still runs."""
+     records = _records(store, key)
+-    run = stage_audit.newest(records.values())
+-    if run is None:
++    newest = repo_newest(records, team, f)
++    if newest is None:
+         born_at = r.born() if r.born is not None else None
+         return replace(s, listed=True, born=born_at)
+-    owner = next(t for t, v in records.items() if v is run)
+-    held = str(run.get("holder") or "")
+-    if held and owner != team and owner not in f.started:
+-        read, session = _session(f, held)
+-        if read and (session is None or is_ended(session.state)):
+-            run = {**run, "holder": None}
++    owner, run = newest
+     s = replace(s, listed=True, repo_run=run)
+     if not (s.may_start and s.within_size and not run.get("holder") and stage_audit.due(run, every, s, f.now)):
+         return s
+     ends = run.get("ends") or []
+-    got = list_open(ends[-1] if ends else None, r)
++    got = list_open(ends[-1] if ends else None, r.pr_state, r.entry_open)
+     if got != "unfiled":
+         return replace(s, list_open=got)
+     with store.locked():
+diff --git a/src/shiftlead/team_show.py b/src/shiftlead/team_show.py
+index 7bd0f17190672071b8f858578636969263285e70..632fddcd73ec1ebf3dbf8bc6c45fdd3a801e7ff6 100644
+--- a/src/shiftlead/team_show.py
++++ b/src/shiftlead/team_show.py
+@@ -10,19 +10,22 @@ from __future__ import annotations
+ 
+ from collections.abc import Collection, Iterable, Mapping
+ from contextlib import nullcontext
++from dataclasses import replace
+ from datetime import UTC, datetime
+ from pathlib import Path
+ from typing import Any
+ 
+ import yaml
+ 
+-from sessionorc import builtinstore, cadence, gitinfo, logins, teamstore
++from sessionorc import builtinstore, cadence, gitinfo, ledger, logins, teamstore
+ from sessionorc.cadence import NO_PRECHECK, NO_PRECHECK_CURE
+ from sessionorc.instants import instant
++from sessionorc.models import Session
+ from shiftlead import cure, flow3, flow_save, flowdefs, repoconfig, stage_audit, stage_audit_pass
+ from shiftlead import org as orgmod
+ from shiftlead.stage_acts import switch_case
+-from shiftlead.stage_fetch import repo_flows_at
++from shiftlead.stage_fetch import SessionsRead, repo_flows_at, sessions_read
++from shiftlead.stage_pass import addressed
+ from shiftlead.stage_read import flow_on
+ from shiftlead.stagerecord import StageStore, StateError
+ 
+@@ -586,26 +589,75 @@ def drop_copy(team: str, repo: str, roots: Iterable[str | Path]) -> None:
+     StageStore(root).drop_flow(team)
+ 
+ 
++def _listed_round(
++    team: str,
++    key: str,
++    every: stage_audit.Clock,
++    own: Mapping[str, Any] | None,
++    records: Mapping[tuple[str, str], Mapping[str, Any]],
++    root: Path,
++    f: stage_audit_pass.AuditFacts,
++) -> str:
++    """A `list:` audit's next round, from the records its key has under the repo's teams and what holds its start
++    (§4.9c *When it starts*, `stage_audit.next_listed`): the repo is read only where it can decide the words. It writes
++    nothing; a list closed unmerged is the pass's to drop."""
++    if own and own.get("holder") and not every.off:
++        return "running now"
++    ref = f"origin/{gitinfo.default_branch(root)}"
++    newest = stage_audit_pass.repo_newest({t: r for (t, k), r in records.items() if k == key}, team, f)
++    if newest is None:
++        born = None if every.off else stage_audit_pass.born(root, ref)()
++        return stage_audit.next_listed(every, stage_audit.AuditReading(born=born), team, team, f.now)
++    owner, run = newest
++    s = stage_audit.AuditReading(repo_run=run, list_open=False)
++    if stage_audit.next_listed(every, s, team, owner, f.now) == "due now" and (ends := run.get("ends")):
++        end = ends[-1] if isinstance(ends, list) else None
++        got = None  # a hand-edited end that is no object: unread, so the list counts as open
++        if isinstance(end, Mapping):
++            pr_state = stage_audit_pass.pr_state(root)
++            entry_open = stage_audit_pass.entry_open(root, ref, ledger.ledger_path(root))
++            got = stage_audit_pass.list_open(end, pr_state, entry_open)
++        s = replace(s, list_open=False if got == "unfiled" else got)
++    return stage_audit.next_listed(every, s, team, owner, f.now)
++
++
+ def audit_rounds(
+-    team: str, flow_doc: Any, store: StageStore | None, root: Path | None, now: datetime | None = None
++    team: str,
++    flow_doc: Any,
++    store: StageStore | None,
++    root: Path | None,
++    now: datetime | None = None,
++    *,
++    sessions: SessionsRead | None = None,
++    started: Collection[str] = (),
+ ) -> dict[str, str]:
+     """When each of the flow's audits next comes round (`stage_audit.next_round`), by key, from its run record on the
+     state branch and, on a `merged-pull-requests` clock, the merges since its base on the default branch that its
+-    `touching:` counts (TD-3037). An audit
++    `touching:` counts (TD-3037). A `list:` audit's clock is the repo's, and `sessions` and the `started` teams say
++    whether another team's run still holds it (TD-4101). An audit
+     whose record cannot be read is left out, so the page draws it with no next clock."""
+     if store is None or root is None or not isinstance(flow_doc, Mapping):
+         return {}
+     now = now or datetime.now(UTC)
++    read = sessions or SessionsRead({}, frozenset(), frozenset())  # not read: another team's holder stands
++    facts = stage_audit_pass.AuditFacts(now=now, sessions=read.sessions, read_nodes=read.read_nodes, started=started)
++    records: dict[tuple[str, str], dict[str, Any]] | None = None
+     count = None
+     out: dict[str, str] = {}
+     for a in _maps(flow_doc.get("audits")):
+         key, every = flow3.key_of(a.get("name")), stage_audit.clock(a.get("every"))
++        listed = every is not None and flow3.list_of(a) is not None
+         try:
+             run = store.audit(team, key)
++            if listed and records is None:
++                records = store.audits()
+         except UNREADABLE:
+             continue
+         if run is not None and not isinstance(run, Mapping):
+             continue  # a hand-edited record that is no object: unread, never the page's failure
++        if listed:
++            out[key] = _listed_round(team, key, every, run, records, root, facts)
++            continue
+         merged = None
+         if every is not None and every.unit == "merged-pull-requests" and run and run.get("base"):
+             if count is None:
+@@ -630,11 +682,15 @@ def call(
+     unserved: Iterable[str] = (),
+     own: teamstore.HostLogins | None = None,
+     elsewhere: Collection[str] = (),
++    marks: Mapping[str, Any] | None = None,
++    graph: Mapping[str, Session] | None = None,
++    snapshotted: Collection[str] = (),
+ ) -> dict[str, Any]:
+     """The `team_show` RPC's body, in a thread of the host agent. `node_mark` is the home's *cannot run* mark of a
+     team on a node (§4.9d *A team on a node*), as the host record keeps it, `set_marks` its marks of the built-in sets,
+     `node` the node's logins as it last reported them, `own` the home's read for a team here, and `elsewhere` the logins
+-    hosts other than the team's hold. A state branch that cannot be read costs
++    hosts other than the team's hold, `graph` and `snapshotted` the home's sessions and the nodes whose snapshot has
++    arrived, which say whether another team's `list:` run still holds. A state branch that cannot be read costs
+     the entries and the team's own copy of its flow, said in `unread`, and never the rest of the read."""
+     where = [Path(r).expanduser() for r in roots]
+     if not teamstore.switched(doc, team):
+@@ -659,7 +715,11 @@ def call(
+                     flow_doc = _flow_doc(team, name, None, where, str(teams[team]["repo"]))
+                 except UNREADABLE as again:
+                     unread = f"{unread}; the flow could not be read: {again}"
+-        rounds = audit_rounds(team, flow_doc, store, root) if unread is None else {}
++        rounds: dict[str, str] = {}
++        if unread is None:
++            read = None if graph is None else addressed(sessions_read(graph, snapshotted), here)
++            started = tuple(t for t in teams if teamstore.started(marks, t))
++            rounds = audit_rounds(team, flow_doc, store, root, sessions=read, started=started)
+     bare = root is not None and cadence.sets_no_precheck(root)
+     reply = view(
+         team, doc, rows, head, here, flow_doc, records, director=director, rounds=rounds, node_mark=node_mark,
+diff --git a/tests/test_no_precheck.py b/tests/test_no_precheck.py
+index ab6b367c16f4230e4e919c7b3b103775103cc104..1b624cf1498e62507d7c149343b8006521cc06e8 100644
+--- a/tests/test_no_precheck.py
++++ b/tests/test_no_precheck.py
+@@ -115,7 +115,7 @@ class _Store:
+ def test_the_team_page_says_a_repo_sets_no_precheck_with_the_cure(tmp_path, monkeypatch, toml, said):
+     root = _repo(tmp_path, toml)
+     monkeypatch.setattr(team_show, "StageStore", _Store)
+-    monkeypatch.setattr(team_show, "audit_rounds", lambda *a: {})
++    monkeypatch.setattr(team_show, "audit_rounds", lambda *a, **k: {})
+     monkeypatch.setattr(team_show, "_flow_doc", lambda *a: {"name": "build", **FLOW})
+     head = {"word": "stopped"}
+     got = team_show.call(team="t", doc=_doc(), rows={}, head=head, here="home", roots=[root])
+diff --git a/tests/test_team_show.py b/tests/test_team_show.py
+index 49404478821335ecf62f18a3c76f4dfaaeaf6293..b0295cca20e3dc29452c26673c26a9928dd5a9c8 100644
+--- a/tests/test_team_show.py
++++ b/tests/test_team_show.py
+@@ -353,7 +353,7 @@ def test_the_call_hands_the_page_each_audits_next_clock(tmp_path, monkeypatch):
+     root.mkdir()
+     seen: list[tuple] = []
+ 
+-    def rounds(team, flow_doc, store, at):
++    def rounds(team, flow_doc, store, at, **held):
+         seen.append((team, flow_doc["name"], at))
+         return {"docs": "in 4h"}
+ 
+@@ -409,7 +409,7 @@ def test_a_state_branch_that_cannot_be_read_draws_no_next_clock(tmp_path, monkey
+     root = tmp_path / "shiftlead"
+     root.mkdir()
+     monkeypatch.setattr(team_show, "StageStore", lambda r: _AuditStore(r, broken=True))
+-    monkeypatch.setattr(team_show, "audit_rounds", lambda *a: {"docs": "in 4h"})
++    monkeypatch.setattr(team_show, "audit_rounds", lambda *a, **k: {"docs": "in 4h"})
+     got = team_show.call(team="t", doc=_doc(), rows={}, head=HEAD, here="home", roots=[root])
+     assert "could not be read" in got["unread"]
+     assert [(a["name"], a["next"]) for a in got["audits"]] == [("Docs", None)]
+@@ -421,7 +421,7 @@ def test_the_call_hands_the_homes_node_mark_to_the_reading(tmp_path, monkeypatch
+     root = tmp_path / "shiftlead"
+     root.mkdir()
+     monkeypatch.setattr(team_show, "StageStore", _AuditStore)
+-    monkeypatch.setattr(team_show, "audit_rounds", lambda *a: {})
++    monkeypatch.setattr(team_show, "audit_rounds", lambda *a, **k: {})
+     mark = {"model": "opus", "logins": ["claude:a", "claude:b"], "flow": "build", "at": _TWO_HOURS_AGO}
+     got = team_show.call(
+         team="t", doc=_doc(host="node1"), rows={}, head=HEAD, here="home", roots=[root], node_mark=mark
+@@ -477,3 +477,106 @@ def test_an_audit_turned_off_needs_no_model_and_no_login():
+     assert got["audits"][0]["every"] == "never" and got["audits"][0]["cure"] is None
+     on = team_show.view("t", _doc(), rows, HEAD, "home", FLOW, ())
+     assert on["cannot_run"] == "t cannot run build: no login in its list offers sonnet"
++
++
++# -- a `list:` audit's next clock is the repo's, and says what holds it (TD-4101) -----------------------------------
++
++_LISTED = {"name": "Waste", "model": "opus", "every": "6 hours", "list": 5, "brief": "waste"}
++_OLD = "2026-11-01T00:00:00Z"
++_END = {"outcome": "findings-filed", "entry": "TD-9", "pr": 7}
++
++
++def _ran(**more):
++    return {"started_at": _OLD, "holder": None, "base": "b0", **more}
++
++
++def _listed_next(
++    monkeypatch, tmp_path, records, *, born=None, open_entry=True, pr="MERGED", started=(), live=(), audit=_LISTED
++):
++    """What the page draws beside the `list:` audit for team `t`, the repo's run records given by team."""
++    store = SimpleNamespace(
++        audit=lambda team, key: records.get(team), audits=lambda: {(t, "waste"): r for t, r in records.items()}
++    )
++    monkeypatch.setattr(team_show.gitinfo, "default_branch", lambda root: "main")
++    monkeypatch.setattr(team_show.stage_audit_pass, "born", lambda root, ref: lambda: born)
++    monkeypatch.setattr(team_show.stage_audit_pass, "pr_state", lambda root: lambda n: pr)
++    monkeypatch.setattr(team_show.stage_audit_pass, "entry_open", lambda root, ref, path: lambda tid: open_entry)
++    monkeypatch.setattr(team_show.ledger, "ledger_path", lambda root: "docs/ledger")
++    sessions = team_show.SessionsRead({a: SimpleNamespace(state="working") for a in live}, frozenset(), frozenset())
++    got = team_show.audit_rounds(
++        "t", {**FLOW, "audits": [audit]}, store, tmp_path, NOW, sessions=sessions, started=started
++    )
++    return got.get("waste")
++
++
++def test_a_list_audit_held_by_another_teams_run_is_not_due(tmp_path, monkeypatch):
++    theirs = _ran(started_at=_TWO_HOURS_AGO, holder="ao-x")
++    records = {"t": _ran(), "other": theirs}
++    for held_by in ({"started": ("other",)}, {"live": ("ao-x",)}):
++        assert _listed_next(monkeypatch, tmp_path, records, **held_by) == "waits for other's run"
++    # a stopped team's holder whose session is gone holds nothing: the clock is that run's start
++    assert _listed_next(monkeypatch, tmp_path, records) == "in 4h"
++    # the team's own run reads as any audit's does
++    assert _listed_next(monkeypatch, tmp_path, {"t": _ran(holder="ao-me")}) == "running now"
++
++
++def test_a_list_audits_clock_is_the_repos_newest_start(tmp_path, monkeypatch):
++    records = {"t": _ran(), "other": _ran(started_at=_TWO_HOURS_AGO)}
++    assert _listed_next(monkeypatch, tmp_path, records) == "in 4h"
++
++
++def test_a_list_audit_in_a_young_repo_is_not_due(tmp_path, monkeypatch):
++    born = datetime(2026, 11, 23, 10, tzinfo=UTC)
++    assert _listed_next(monkeypatch, tmp_path, {}, born=born) == "in 4h"
++    assert _listed_next(monkeypatch, tmp_path, {}, born=datetime(2026, 11, 1, tzinfo=UTC)) == "due now"
++    assert _listed_next(monkeypatch, tmp_path, {}, born=None) == ""  # not read: never a guess of due
++
++
++def test_a_list_audit_waits_for_its_last_list(tmp_path, monkeypatch):
++    records = {"t": _ran(ends=[_END])}
++    waits = "waits for the last list"
++    assert _listed_next(monkeypatch, tmp_path, records) == waits  # the entry is open
++    assert _listed_next(monkeypatch, tmp_path, records, pr="OPEN", open_entry=False) == waits
++    assert _listed_next(monkeypatch, tmp_path, records, pr=None) == waits  # unread counts as open
++    assert _listed_next(monkeypatch, tmp_path, records, open_entry=None) == waits
++    assert _listed_next(monkeypatch, tmp_path, {"t": _ran(ends=["junk"])}) == waits  # hand-edited
++    assert _listed_next(monkeypatch, tmp_path, records, open_entry=False) == "due now"  # answered
++    assert _listed_next(monkeypatch, tmp_path, records, pr="CLOSED") == "due now"  # closed unmerged: reached nobody
++    # another team's list holds this team's too
++    newer = _ran(started_at="2026-11-02T00:00:00Z", ends=[_END])
++    assert _listed_next(monkeypatch, tmp_path, {"t": _ran(), "other": newer}) == waits
++    # while the clock runs, the time left is what is said
++    assert _listed_next(monkeypatch, tmp_path, {"t": _ran(started_at=_TWO_HOURS_AGO, ends=[_END])}) == "in 4h"
++
++
++def test_a_list_audit_turned_off_reads_off(tmp_path, monkeypatch):
++    assert _listed_next(monkeypatch, tmp_path, {}, audit={**_LISTED, "every": "never"}) == "off"
++
++
++def test_the_page_read_is_given_the_homes_started_teams_and_sessions(tmp_path, monkeypatch):
++    """`call` hands `audit_rounds` what says whether another team's `list:` run still holds."""
++    root = tmp_path / "shiftlead"
++    root.mkdir()
++    seen: dict = {}
++
++    def rounds(*a, **k):
++        seen.update(k)
++        return {}
++
++    monkeypatch.setattr(team_show, "audit_rounds", rounds)
++    monkeypatch.setattr(team_show, "StageStore", _AuditStore)
++    monkeypatch.setattr(team_show.cadence, "sets_no_precheck", lambda r: False)
++    doc = _doc()
++    doc["teams"]["other"] = {**doc["teams"]["t"]}
++    team_show.call(
++        team="t",
++        doc=doc,
++        rows={},
++        head=HEAD,
++        here="home",
++        roots=[root],
++        marks={"other": {"started": {"since": _TWO_HOURS_AGO}}},
++        graph={"ao-x": SimpleNamespace(state="working", outbox=[])},
++    )
++    assert seen["started"] == ("other",)
++    assert {"ao-x", "ao-x@home"} <= set(seen["sessions"].sessions) and "home" in seen["sessions"].read_nodes
+diff --git a/tests/test_teamstore.py b/tests/test_teamstore.py
+index a5dbbd9676114ef6d865edb328c48b661039ca77..999a03e284060220024508e252e6527af4bdddb3 100644
+--- a/tests/test_teamstore.py
++++ b/tests/test_teamstore.py
+@@ -265,7 +265,7 @@ def test_team_show_reads_this_hosts_logins_with_the_teams_reserve(agent, monkeyp
+         return {"team": kw["team"]}
+ 
+     agent.rpc_tools, agent.rpc_gate = tools, gate
+-    agent._graph, agent._host_rec = (lambda: {}), {}
++    agent._graph, agent._host_rec, agent._intent_sent = (lambda: {}), {}, set()
+     agent._usage, agent._usage_acct = {}, {}
+     held = {"tools": [{"adapter": "claude", "accounts": [], "logins": [{"name": "far"}]}]}
+     agent._node_tools = {"laptop": {"read": held}, "box": {"too_large": True}}

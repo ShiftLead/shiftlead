@@ -1,0 +1,545 @@
+diff --git a/docs/design/4.10-messages.md b/docs/design/4.10-messages.md
+index 94b35e99bb131c99e149e07b828806cad546c156..4df02c33e542b90e85507e207c367cffc310c665 100644
+--- a/docs/design/4.10-messages.md
++++ b/docs/design/4.10-messages.md
+@@ -2963,10 +2963,10 @@ and lands none twice (a move: *designed, not built*, below). A repeat is harmles
+   file keeps its mail. The rename comes before the first tick and before any call is served. The person is told
+   in one note naming every file set aside at that start. The note is the home's; a node, which holds no person
+   inbox, logs the file.
+-- **A move outside a send saves the side the mail lands on first (TD-2605; *designed, not built*: TD-2686, TD-2687 and
+-  TD-2688, each road's mark below naming its build, which removes it as it lands — today each road saves the side it
+-  empties or marks first, so a hard kill between its two saves can leave the moved mail in neither place, and no road
+-  reads a leftover).** The roads that move mail between records
++- **A move outside a send saves the side the mail lands on first (TD-2605; *designed, not built*: TD-2686 and
++  TD-2688, each road's mark below naming its build, which removes it as it lands — today each of those roads saves the
++  side it empties or marks first, so a hard kill between its two saves can leave the moved mail in neither place, and
++  none of them reads a leftover; the mover and a failed fill's move back are built, TD-2687).** The roads that move mail between records
+   with no send behind it — a scaled seat's mover, a failed fill's move back, a pass up to the person or the director
+   and its undo by **Not clear**, and a carry of a record's mail to its successor (a resume's, a rename's, a host
+   move's, and the home's take of a node's report of one) — each save the record the mail lands on, or the copy that
+@@ -2976,8 +2976,7 @@ and lands none twice (a move: *designed, not built*, below). A repeat is harmles
+   repeat, and never in neither; across a crash of the machine that holds once the first save is synced (the save
+   bullet above). Each road reads the second copy such a kill leaves as a leftover and keeps one, at its next run, tick
+   or start. Road by road:
+-  - **The mover** (§4.9 *Mail to a scaled seat*; *designed, not built*, TD-2687: today `_seat_move_one` saves the
+-    record it leaves before the one it moves to and has no leftover rule) saves the record it moves an ask to, then the record it leaves, then
++  - **The mover** (§4.9 *Mail to a scaled seat*; `_seat_move_one`, `_seat_leftovers`) saves the record it moves an ask to, then the record it leaves, then
+     marks the copies' `to`, putting the record it moved to in place of the record it left — or, where a kill left `to`
+     not naming that record, adding the record it moved to and dropping every record of the seat that no longer holds
+     the entry — every other name kept and none twice; where the record it moves to already holds the id in its inbox,
+@@ -2996,8 +2995,7 @@ and lands none twice (a move: *designed, not built*, below). A repeat is harmles
+     up by its addressee) until another mark names it; nothing is lost. The rule reads every unread entry, of any kind,
+     on a record the mover reads, so a failed fill's leftover note goes as its leftover ask does. A leftover on a
+     record the mover does not read — a live one, which reads its own mail — is read there, a repeat.
+-  - **A failed fill's move back** (*designed, not built*, TD-2687: today `_send_fill_failed` saves the extra before
+-    the seat's own record) saves the seat's own record, holding the mail, before the extra it leaves; the
++  - **A failed fill's move back** (`_send_fill_failed`) saves the seat's own record, holding the mail, before the extra it leaves; the
+     mover's leftover rule clears what a kill left on the extra. Its marks, one an entry, can be cut off partway,
+     leaving a moved entry's `to` naming the extra: the window the mover names, standing until a move of that entry
+     corrects it.
+@@ -3087,7 +3085,7 @@ and lands none twice (a move: *designed, not built*, below). A repeat is harmles
+ What this does not do: queue on a node (an ungated spool, §4.4a); make a send's several records one atomic write
+ (the window is synchronous code, which only a kill of the process can split); make the roads that move mail outside
+ a send one atomic write either (they save the side the mail lands on first, above, as a reroute does, so a kill
+-there repeats; *designed, not built*, TD-2686, TD-2687 and TD-2688); move mail to a database (TD-131); or tell a working session of its mail mid-turn (TD-2598).
++there repeats; *designed, not built*, TD-2686 and TD-2688); move mail to a database (TD-131); or tell a working session of its mail mid-turn (TD-2598).
+ 
+ **Rejected alternatives.** *Widen `send` for peers*: keystrokes stay the delivery, every message
+ interrupts a turn, and a worker has no upward path. *A shared bus or room*: removes the addressee,
+diff --git a/docs/history/TD-2687.md b/docs/history/TD-2687.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..1fa72acef1d3745c000abadc6b66a4fa4bc917fb
+--- /dev/null
++++ b/docs/history/TD-2687.md
+@@ -0,0 +1,3 @@
++## §4.10
++
++- 2026-12-09 (TD-2687): the mover and a failed fill's move back are built as *A move outside a send saves the side the mail lands on first* says: `_seat_move_one` saves the record it moves an ask to before the record it leaves (appending nothing where that record already holds the id) and marks `to` by the move's rule (`_moved_to`), `_send_fill_failed` saves the seat's own record before the extra, and the mover's leftover rule (`_seat_leftovers`) drops a kill's second copy from a record it reads. Their two *designed, not built* marks, and TD-2687 from the bullet's lead and from *What this does not do*, are removed.
+diff --git a/docs/ledger/TD-2687.md b/docs/ledger/TD-2687.md
+deleted file mode 100644
+index 0c79c2b079fe1b72e8e7db7ae0ed71d2062599f9..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-2687.md
++++ /dev/null
+@@ -1,27 +0,0 @@
+-## TD-2687: The scaled seat's mover and a failed fill save the receiving record first, and the mover drops a kill's leftover
+-
+-**Priority:** Low
+-**Type:** debt
+-**Added:** 2026-12-03
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** 6b4de11b27384344a10d8c01a8d5400c
+-**Part of:** TD-2605
+-
+-**Why:** Design TD-2605 (§4.10 *What survives a restart and a dropped link*, its bullet *A move outside a send saves the side the mail lands on first*, the mover and a failed fill). `_seat_move_one` saves the record it leaves before the one it moves an ask to, and `_send_fill_failed` the extra before the seat's own record, so a kill between the saves can leave the mail in neither; and the mover, finding a copy a kill left behind, would append it to the receiver again.
+-
+-**Location:** src/sessionorc/agent_mail.py (_seat_move, _seat_move_one, _send_fill_failed)
+-
+-**Fix:** Build design §4.10 *A move outside a send saves the side the mail lands on first*, its mover and failed-fill sub-bullets:
+-1. `_seat_move_one`: save `to`, then `r`, then `_mark(e.id, to=…)`, as now; where `to` already holds `e.id`, append nothing and only drop `e` from `r`.
+-2. `_send_fill_failed`: save `own`, then `extra`, then the marks.
+-3. The leftover rule in `_seat_move`: for each record `r` the mover reads (the records its loop does not skip), before choosing, one entry at a time against the records as they then stand: an unread entry in `r.inbox` (any kind, not only the open asks it moves) whose id another record H of the seat (`own` or one of `seat_send.extras_in_place`) holds in its **inbox**, and whose `to` and `copies` both leave H unnamed, is dropped from `r`; `r` is saved, and `_mark(id, to=…)` names H by item 4's rule for `to`. Nothing is appended and no fill is started for it. Outboxes never count. Log one line per leftover.
+-4. `_seat_move_one`'s mark puts `choice.to` in place of `r.id` where `to` names `r`; where it does not (a kill cut a mark short), it adds `choice.to` and drops every seat record that no longer holds the entry in its inbox; every other name kept and none twice (today it strips every seat id), so a copy a send put on two records of one seat stays named on both.
+-
+-Fixed, not reviewed; the builder checks it (docs/reviews/TD-2605.md): F56 the leftover's mark by item 4's rule, F57 the leaving side changed only once the receiver's save returns, F60 and F70 Done when, F69 a failed fill's stale `to` stands until a move.
+-
+-**Done when:** Tests hold each: the move's and the failed fill's saves write the receiving record first (a save that raises after it leaves the entry in both files); a tick over a seat whose held extra and own record both hold one unread ask drops the extra's copy, appends nothing, fills nothing, and leaves the copies' `to` naming the own record; the same for a note left on the held extra by a failed fill killed between its saves; a live extra's copy is left alone; a move of an entry whose `to` no longer names the record it sits on adds the target and drops the seat records that do not hold it; a seat whose records hold different ids is moved as today; a send naming the own record and an extra keeps its copy on each; an unread ask from the own record in a held extra's inbox (the own record's outbox holding it) is left alone; a controller's copy named in `copies` is left alone.
+-
+-**Log:**
+-- 2026-12-05: §4.10 marks this build's road *designed, not built* (TD-2728): remove the mark in the PR that builds it, archiving this entry there; tests/test_design_doc.py holds the mark while this entry is open.
+diff --git a/docs/ledger/archive/TD-2687.md b/docs/ledger/archive/TD-2687.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..b69fdf130e62b3be77e1c1aa48d21ff27a2837c8
+--- /dev/null
++++ b/docs/ledger/archive/TD-2687.md
+@@ -0,0 +1,22 @@
++## TD-2687: The scaled seat's mover and a failed fill save the receiving record first, and the mover drops a kill's leftover
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-03
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-09
++**Id take:** 6b4de11b27384344a10d8c01a8d5400c
++**Part of:** TD-2605
++
++**Why:** Design TD-2605 (§4.10 *What survives a restart and a dropped link*, its bullet *A move outside a send saves the side the mail lands on first*, the mover and a failed fill). `_seat_move_one` saves the record it leaves before the one it moves an ask to, and `_send_fill_failed` the extra before the seat's own record, so a kill between the saves can leave the mail in neither; and the mover, finding a copy a kill left behind, would append it to the receiver again.
++
++**Location:** src/sessionorc/agent_mail.py (_seat_move, _seat_move_one, _send_fill_failed)
++
++**Resolved:** 2026-12-09 (PR #24) — design §4.10 *A move outside a send saves the side the mail lands on first*; tests/test_seat_move_saves.py
++
++**Done when:** Tests hold each: the move's and the failed fill's saves write the receiving record first (a save that raises after it leaves the entry in both files); a tick over a seat whose held extra and own record both hold one unread ask drops the extra's copy, appends nothing, fills nothing, and leaves the copies' `to` naming the own record; the same for a note left on the held extra by a failed fill killed between its saves; a live extra's copy is left alone; a move of an entry whose `to` no longer names the record it sits on adds the target and drops the seat records that do not hold it; a seat whose records hold different ids is moved as today; a send naming the own record and an extra keeps its copy on each; an unread ask from the own record in a held extra's inbox (the own record's outbox holding it) is left alone; a controller's copy named in `copies` is left alone.
++
++**Log:**
++- 2026-12-05: §4.10 marks this build's road *designed, not built* (TD-2728): remove the mark in the PR that builds it, archiving this entry there; tests/test_design_doc.py holds the mark while this entry is open.
++- 2026-12-09: archived: Resolved — the mover and a failed fill save the receiving record first, and the mover drops a kill's leftover
+diff --git a/src/sessionorc/agent_mail.py b/src/sessionorc/agent_mail.py
+index 4ccd45151d496c7d344b0648b83a229d6334a42e..33675226c62ada85c770e52153fe015616a44366 100644
+--- a/src/sessionorc/agent_mail.py
++++ b/src/sessionorc/agent_mail.py
+@@ -126,6 +126,31 @@ def _fillable(r: Session) -> bool:
+     return bool(r.supervised and r.unattended) and not r.suspended and not r.sit_out and not work_mod.sat_out(r)
+ 
+ 
++def _key(records: Any, rec: Session) -> str:
++    """A record's address in the graph (`id`, or `id@host` for another host's)."""
++    return next((k for k, v in records.items() if v is rec), rec.id)
++
++
++def _moved_to(records: Any, seat: list[Session], e: MailEntry, left: Session, dest: Session) -> list[str]:
++    """A seat move's mark of `to` (§4.10 *A move outside a send saves the side the mail lands on first*, its mover,
++    TD-2687): `dest` in place of `left` where `to` names `left`; where it does not (a kill cut a mark short), `dest`
++    added and every record of the seat that no longer holds the entry in its inbox dropped. Every other name kept,
++    none twice — so a copy a send put on two records of one seat stays named on both."""
++    gone = {_key(records, left), left.id}
++    here = _key(records, dest)
++    if gone & set(e.to):
++        out = [here if x in gone else x for x in e.to]
++    else:
++        drop = {
++            n
++            for h in seat
++            if h is not dest and not any(x.id == e.id for x in h.inbox)
++            for n in (_key(records, h), h.id)
++        }
++        out = [*(x for x in e.to if x not in drop), here]
++    return list(dict.fromkeys(out))
++
++
+ def _hhmmz(at: datetime) -> str:
+     return at.astimezone(UTC).strftime("%H:%MZ")
+ 
+@@ -753,6 +778,8 @@ class MailMixin:
+                     continue  # filled on its cause, as today
+                 if r is not own and (r.state not in seat_send.DEAD or (r.state == "exited" and self._crashed(r, now))):
+                     continue  # live, or rule 1's to restart: it reads its own mail
++                if self._seat_leftovers(records, [own, *extras], r):
++                    changed = True
+                 # an `entry` envelope is a techlead seat's, routed by its own rules (§4.9b), never moved here
+                 for e in [x for x in r.inbox if x.kind == "ask" and x.open and not x.read_at and not x.entry]:
+                     if self._seat_move_one(records, own, r, e):
+@@ -779,12 +806,20 @@ class MailMixin:
+         if to is None:
+             return False
+         if to is not r:
++            # the side the mail lands on is saved first, and the side it leaves changed only once that save has
++            # returned (§4.10 *A move outside a send saves the side the mail lands on first*, TD-2687): a kill
++            # between leaves a repeat, which the leftover rule (`_seat_leftovers`) clears, never a loss
++            if not any(x.id == e.id for x in to.inbox):
++                to.inbox.append(e)
++                try:
++                    self._save(to, sync=True)
++                except Exception:
++                    to.inbox = [x for x in to.inbox if x is not e]
++                    raise
+             r.inbox = [x for x in r.inbox if x is not e]
+-            to.inbox.append(e)
+             self._save(r, sync=True)
+-            self._save(to, sync=True)
+-            seat_ids = {own.id, *(x.id for x in seat_send.extras_in_place(own, records.values()))}
+-            self._mark(e.id, to=[*(x for x in e.to if x not in seat_ids), choice.to])  # other addressees kept
++            seat = [own, *seat_send.extras_in_place(own, records.values())]
++            self._mark(e.id, to=_moved_to(records, seat, e, r, to))
+             log.info("%s: unread ask %s moved to %s (§4.9 Mail to a scaled seat)", r.id, e.id, choice.to)
+         if choice.fill is not None:
+             extra = choice.fill
+@@ -792,6 +827,36 @@ class MailMixin:
+             self._send_filling[extra.id] = asyncio.create_task(self._send_fill(extra, own.name, own.id))
+         return True
+ 
++    def _seat_leftovers(self, records: dict[str, Session], seat: list[Session], r: Session) -> bool:
++        """The mover's leftover rule (§4.10 *A move outside a send saves the side the mail lands on first*, its
++        mover, TD-2687), on a record `r` of the seat the mover reads, before it chooses: an unread entry of any kind in
++        `r`'s inbox whose id another record H of the seat holds in its **inbox**, while neither the entry's `to` nor
++        its `copies` names H, is the second copy a kill between a move's saves left — dropped from `r`, `r` saved,
++        and `to` marked with H by the move's rule (`_moved_to`). Nothing is appended and nothing filled. Outboxes never
++        count, and a copy a send put on two records of the seat names both. Read one entry at a time against the
++        records as they then stand. Returns whether anything changed."""
++        changed = False
++        for e in list(r.inbox):
++            if e.read_at or not any(x is e for x in r.inbox):
++                continue
++            named = {*e.to, *e.copies}
++            holder = next(
++                (
++                    h
++                    for h in seat
++                    if h is not r and not ({_key(records, h), h.id} & named) and any(x.id == e.id for x in h.inbox)
++                ),
++                None,
++            )
++            if holder is None:
++                continue
++            r.inbox = [x for x in r.inbox if x is not e]
++            self._save(r, sync=True)
++            self._mark(e.id, to=_moved_to(records, seat, e, r, holder))
++            log.info("%s: leftover %s dropped, %s holds it (§4.10 a move's leftover)", r.id, e.id, holder.id)
++            changed = True
++        return changed
++
+     async def _reroute_waiting(self, now: datetime) -> None:
+         """Once a tick, at the home (§4.9b *A question already waiting*, TD-1480): an open `ask` already waiting on
+         an `asks` seat that cannot answer is moved by the send's rules — a general question (no `pr`, no `entry`)
+@@ -2291,10 +2356,19 @@ class MailMixin:
+         back = [e for e in extra.inbox if not e.read_at]
+         if not back:
+             return
++        # the seat's own record, which the mail lands on, is saved before the extra it leaves (§4.10 *A move outside
++        # a send saves the side the mail lands on first*, TD-2687); the mover's leftover rule clears a kill's repeat
++        held = {x.id for x in own.inbox}
++        landing = [e for e in back if e.id not in held]
++        if landing:
++            own.inbox.extend(landing)
++            try:
++                self._save(own, sync=True)
++            except Exception:
++                own.inbox = [x for x in own.inbox if not any(x is e for e in landing)]
++                raise
+         extra.inbox = [e for e in extra.inbox if e.read_at]
+-        own.inbox.extend(back)
+         self._save(extra, sync=True)
+-        self._save(own, sync=True)
+         for e in back:
+             self._mark(e.id, to=[own_id])
+         log.info("%s: the send's fill failed: %d unread back on %s", extra.id, len(back), own_id)
+diff --git a/tests/test_seat_move_saves.py b/tests/test_seat_move_saves.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..158ee53c8def09099f0a829d11ecb9979b14a110
+--- /dev/null
++++ b/tests/test_seat_move_saves.py
+@@ -0,0 +1,292 @@
++"""A scaled seat's mover and a failed fill save the side the mail lands on first, and the mover drops a kill's leftover
++(design §4.10 *A move outside a send saves the side the mail lands on first*, its mover and failed-fill sub-bullets,
++TD-2605, TD-2687): a save that raises after the receiving record's leaves the entry in both files, never in neither; a
++copy a kill left on a record the mover reads, which another record of the seat holds in its inbox while neither `to`
++nor `copies` names that record, is dropped with nothing appended or filled and `to` naming the holder; a copy a send
++put on two records, a controller's copy, the seat's own mail to itself and a live extra's copy are left alone."""
++
++from __future__ import annotations
++
++from datetime import UTC, datetime
++
++import pytest
++from conftest import park_ticks
++
++from sessionorc import models
++from sessionorc.agent_mail import _moved_to
++from sessionorc.client import LocalClient
++
++AGENT = {"adapter": "agentshell", "argv": ["bash", "--norc", "--noprofile"]}
++HOOK = "2026-11-11T08:00:00Z"
++
++
++async def _mk(person, tmp_path, name, **kw):
++    d = tmp_path / name
++    d.mkdir(exist_ok=True)
++    kw.setdefault("unattended", True)
++    return (await person.call("create", name=name, dir=str(d), **AGENT, **kw))["id"]
++
++
++async def _seat(agent, person, tmp_path, *, own_live: bool, live_extras: int = 0):
++    """A techlead seat `tl` of team beta: its own record (live or held) and its extras `tl-2`, `tl-3` in place order,
++    the first `live_extras` of them live, the rest held; and an asker `w1` of team alpha."""
++    seat = {"trigger": "asks"}
++    own = await _mk(
++        person, tmp_path, "tl", team="beta", seat=seat, supervised=True, **({} if own_live else {"held": True})
++    )
++    made = []
++    for k in (2, 3):
++        held = {} if k - 2 < live_extras else {"held": True}
++        made.append(
++            await _mk(
++                person, tmp_path, f"tl-{k}", team="beta", seat=seat, scale={"line": "tl"}, supervised=True, **held
++            )
++        )
++    for sid in (own, *made):
++        agent.sessions[sid].git = {"dirty": 0, "unpushed": 0}
++    w1 = await _mk(person, tmp_path, "w1", team="alpha")
++    return own, made, w1
++
++
++def _put(agent, sid: str, mid: str, *, frm: str, to: list[str], kind: str = "ask", copies: list[str] | None = None):
++    """A copy of one message in `sid`'s inbox, as a send, a move or a kill between a move's saves left it."""
++    e = models.MailEntry(id=mid, from_=frm, to=list(to), at=HOOK, kind=kind, text="read it?", root=mid)
++    e.copies = list(copies or [])
++    agent.sessions[sid].inbox.append(e)
++    return e
++
++
++def _sent(agent, frm: str, mid: str, to: list[str], kind: str = "ask") -> None:
++    agent.sessions[frm].outbox.append(models.MailEntry(id=mid, from_=frm, to=list(to), at=HOOK, kind=kind, text="q"))
++
++
++def _ids(agent, sid: str) -> list[str]:
++    return [e.id for e in agent.sessions[sid].inbox]
++
++
++def _to(agent, sid: str, mid: str) -> list[list[str]]:
++    return [e.to for e in agent.sessions[sid].holds(mid)]
++
++
++@pytest.fixture
++def no_fill(agent, monkeypatch):
++    """`_replay` recorded and never run: a fill the mover starts is seen, and nothing is launched."""
++    calls: list[str] = []
++
++    async def replay(s, why, **kw):
++        calls.append(s.id)
++
++    monkeypatch.setattr(agent, "_replay", replay)
++    return calls
++
++
++def _raise_on(agent, monkeypatch, sid: str) -> list[str]:
++    """`_save` that writes as it does, recording the order, and raises at `sid`'s save — a kill between two saves."""
++    saved: list[str] = []
++    real = agent._save
++
++    def save(s, *, sync=False):
++        saved.append(s.id)
++        if s.id == sid:
++            raise OSError("killed between the saves")
++        real(s, sync=sync)
++
++    monkeypatch.setattr(agent, "_save", save)
++    return saved
++
++
++# -- the receiving record is saved first ----------------------------------------------------------------------------
++
++
++@pytest.mark.integration
++async def test_the_movers_save_writes_the_receiving_record_first(agent, tmp_path, monkeypatch, no_fill):
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (_tl2, tl3), w1 = await _seat(agent, person, tmp_path, own_live=False)
++        _put(agent, tl3, "m-1", frm=w1, to=[tl3])
++        _sent(agent, w1, "m-1", [tl3])
++        for sid in (own, tl3, w1):
++            agent._save(agent.sessions[sid], sync=True)
++        saved = _raise_on(agent, monkeypatch, tl3)
++        with pytest.raises(OSError):
++            await agent._seat_move(datetime.now(UTC))
++        assert saved == [own, tl3], "the record it moves to, then the record it leaves"
++        assert [e.id for e in agent.store.load(own).inbox] == ["m-1"]
++        assert [e.id for e in agent.store.load(tl3).inbox] == ["m-1"], "in both files: a repeat, never neither"
++
++
++@pytest.mark.integration
++async def test_a_failed_fills_save_writes_the_own_record_first(agent, tmp_path, monkeypatch):
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (tl2, _tl3), w1 = await _seat(agent, person, tmp_path, own_live=True)
++        _put(agent, tl2, "m-1", frm=w1, to=[tl2])
++        _put(agent, tl2, "m-2", frm=w1, to=[tl2], kind="note")
++        for sid in (own, tl2):
++            agent._save(agent.sessions[sid], sync=True)
++        saved = _raise_on(agent, monkeypatch, tl2)
++        with pytest.raises(OSError):
++            agent._send_fill_failed(agent.sessions[tl2], own)
++        assert saved == [own, tl2], "the seat's own record, holding the mail, before the extra it leaves"
++        assert [e.id for e in agent.store.load(own).inbox] == ["m-1", "m-2"]
++        assert [e.id for e in agent.store.load(tl2).inbox] == ["m-1", "m-2"]
++
++
++@pytest.mark.integration
++async def test_a_failed_fill_appends_nothing_the_own_record_already_holds(agent, tmp_path):
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (tl2, _tl3), w1 = await _seat(agent, person, tmp_path, own_live=True)
++        _put(agent, tl2, "m-1", frm=w1, to=[tl2])
++        _put(agent, own, "m-1", frm=w1, to=[tl2])  # a run killed before this one saved the own record
++        agent._send_fill_failed(agent.sessions[tl2], own)
++        assert _ids(agent, own) == ["m-1"] and not _ids(agent, tl2)
++        assert _to(agent, own, "m-1") == [[own]]
++
++
++# -- the leftover rule ----------------------------------------------------------------------------------------------
++
++
++@pytest.mark.integration
++async def test_a_killed_moves_leftover_on_a_held_extra_is_dropped_and_nothing_filled(agent, tmp_path, no_fill):
++    """Both saves landed, the mark did not: the held extra and the own record hold one unread ask, each `to` naming
++    the extra. The tick drops the extra's copy, appends nothing, fills nothing, and `to` names the own record."""
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (_tl2, tl3), w1 = await _seat(agent, person, tmp_path, own_live=False)
++        _put(agent, tl3, "m-1", frm=w1, to=[tl3])
++        _put(agent, own, "m-1", frm=w1, to=[tl3])
++        _sent(agent, w1, "m-1", [tl3])
++        await agent._seat_move(datetime.now(UTC))
++        assert not _ids(agent, tl3) and _ids(agent, own) == ["m-1"], "dropped, nothing appended"
++        assert no_fill == [] and not agent._send_filling, "nothing filled"
++        assert _to(agent, own, "m-1") == [[own]] and _to(agent, w1, "m-1") == [[own]]
++        assert [e.id for e in agent.store.load(tl3).inbox] == [], "the record it read is saved"
++
++
++@pytest.mark.integration
++async def test_a_failed_fills_leftover_note_on_a_held_extra_goes_as_an_ask_does(agent, tmp_path, no_fill):
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (tl2, _tl3), w1 = await _seat(agent, person, tmp_path, own_live=True)
++        agent.sessions[own].set_state("working", confidence="hook")
++        agent.sessions[own].hook_seen_at = HOOK
++        _put(agent, tl2, "m-n", frm=w1, to=[tl2], kind="note")
++        _put(agent, own, "m-n", frm=w1, to=[tl2], kind="note")
++        _sent(agent, w1, "m-n", [tl2], kind="note")
++        await agent._seat_move(datetime.now(UTC))
++        assert not _ids(agent, tl2) and _ids(agent, own) == ["m-n"]
++        assert no_fill == [] and not agent._send_filling
++        assert _to(agent, own, "m-n") == [[own]] and _to(agent, w1, "m-n") == [[own]]
++
++
++@pytest.mark.integration
++async def test_a_live_extras_copy_is_left_alone(agent, tmp_path, no_fill):
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (tl2, _tl3), w1 = await _seat(agent, person, tmp_path, own_live=False, live_extras=1)
++        agent.sessions[tl2].set_state("working", confidence="hook")
++        agent.sessions[tl2].hook_seen_at = HOOK
++        _put(agent, tl2, "m-1", frm=w1, to=[tl2], kind="note")
++        _put(agent, own, "m-1", frm=w1, to=[tl2], kind="note")
++        await agent._seat_move(datetime.now(UTC))
++        assert _ids(agent, tl2) == ["m-1"] and _ids(agent, own) == ["m-1"], "a live record reads its own mail"
++
++
++@pytest.mark.integration
++async def test_a_seat_whose_records_hold_different_ids_is_moved_as_today(agent, tmp_path, no_fill):
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (_tl2, tl3), w1 = await _seat(agent, person, tmp_path, own_live=False)
++        _put(agent, tl3, "m-a", frm=w1, to=[tl3])
++        _put(agent, own, "m-b", frm=w1, to=[own])
++        _sent(agent, w1, "m-a", [tl3])
++        await agent._seat_move(datetime.now(UTC))
++        assert not _ids(agent, tl3) and _ids(agent, own) == ["m-b", "m-a"]
++        assert _to(agent, w1, "m-a") == [[own]] and no_fill == []
++
++
++@pytest.mark.integration
++async def test_a_send_naming_the_own_record_and_an_extra_keeps_its_copy_on_each(agent, tmp_path, no_fill):
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (_tl2, tl3), w1 = await _seat(agent, person, tmp_path, own_live=False)
++        _put(agent, tl3, "m-1", frm=w1, to=[own, tl3], kind="note")
++        _put(agent, own, "m-1", frm=w1, to=[own, tl3], kind="note")
++        await agent._seat_move(datetime.now(UTC))
++        assert _ids(agent, tl3) == ["m-1"] and _ids(agent, own) == ["m-1"]
++        assert _to(agent, own, "m-1") == [[own, tl3]]
++
++
++@pytest.mark.integration
++async def test_the_own_records_ask_in_a_held_extras_inbox_is_left_alone(agent, tmp_path, no_fill):
++    """Mail one record of a seat sends another sits in the sender's outbox and the addressee's inbox: never a
++    leftover, and the seat's own mail to itself is never moved."""
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (_tl2, tl3), _w1 = await _seat(agent, person, tmp_path, own_live=False)
++        _put(agent, tl3, "m-o", frm=own, to=[tl3])
++        _sent(agent, own, "m-o", [tl3])
++        await agent._seat_move(datetime.now(UTC))
++        assert _ids(agent, tl3) == ["m-o"] and not _ids(agent, own)
++        assert [e.id for e in agent.sessions[own].outbox] == ["m-o"]
++
++
++@pytest.mark.integration
++async def test_a_controllers_copy_named_in_copies_is_left_alone(agent, tmp_path, no_fill):
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (_tl2, tl3), w1 = await _seat(agent, person, tmp_path, own_live=False)
++        _put(agent, tl3, "m-c", frm=w1, to=[tl3], kind="note", copies=[own])
++        _put(agent, own, "m-c", frm=w1, to=[tl3], kind="note", copies=[own])
++        await agent._seat_move(datetime.now(UTC))
++        assert _ids(agent, tl3) == ["m-c"] and _ids(agent, own) == ["m-c"]
++
++
++# -- the mark of `to` -----------------------------------------------------------------------------------------------
++
++
++@pytest.mark.integration
++async def test_a_move_whose_to_no_longer_names_its_record_adds_the_target_and_drops_the_seat_records_without_it(
++    agent, tmp_path, no_fill
++):
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (tl2, tl3), w1 = await _seat(agent, person, tmp_path, own_live=False)
++        _put(agent, tl3, "m-1", frm=w1, to=["ao-other", tl2])  # a kill cut a mark short: `to` names tl2
++        _sent(agent, w1, "m-1", ["ao-other", tl2])
++        await agent._seat_move(datetime.now(UTC))
++        assert _ids(agent, own) == ["m-1"] and not _ids(agent, tl3)
++        assert _to(agent, own, "m-1") == [["ao-other", own]] and _to(agent, w1, "m-1") == [["ao-other", own]]
++
++
++@pytest.mark.integration
++async def test_a_move_to_a_record_already_holding_the_id_appends_nothing(agent, tmp_path, no_fill):
++    await park_ticks(agent)
++    async with LocalClient() as person:
++        own, (_tl2, tl3), w1 = await _seat(agent, person, tmp_path, own_live=False)
++        _put(agent, tl3, "m-1", frm=w1, to=[own, tl3])
++        _put(agent, own, "m-1", frm=w1, to=[own, tl3])
++        await agent._seat_move(datetime.now(UTC))
++        assert _ids(agent, own) == ["m-1"] and not _ids(agent, tl3)
++        assert _to(agent, own, "m-1") == [[own]], "named once"
++
++
++def _rec(sid: str, held: list[str]) -> models.Session:
++    s = models.Session(id=sid, name=sid, kind="claude", adapter="claude-code", dir=f"/{sid}")
++    s.inbox = [models.MailEntry(id=m, from_="ao-w", to=[], at=HOOK, kind="ask", text="q") for m in held]
++    return s
++
++
++@pytest.mark.unit
++def test_moved_to_replaces_the_record_left_and_keeps_every_other_name_once():
++    own, e2, e3 = _rec("ao-tl", ["m"]), _rec("ao-tl-2", []), _rec("ao-tl-3", ["m"])
++    records = {r.id: r for r in (own, e2, e3)}
++    e = models.MailEntry(id="m", from_="ao-w", to=["ao-x", "ao-tl-2", "ao-tl-3"], at=HOOK, kind="ask", text="q")
++    assert _moved_to(records, [own, e2, e3], e, e2, own) == ["ao-x", "ao-tl", "ao-tl-3"]
++    e.to = ["ao-tl", "ao-tl-2"]
++    assert _moved_to(records, [own, e2, e3], e, e2, own) == ["ao-tl"]
++    e.to = ["ao-x", "ao-tl-2"]  # names neither the record left nor the target: e2 holds nothing, e3 still does
++    assert _moved_to(records, [own, e2, e3], e, _rec("ao-tl-4", []), own) == ["ao-x", "ao-tl"]
++    e.to = ["ao-tl-3"]
++    assert _moved_to(records, [own, e2, e3], e, e2, own) == ["ao-tl-3", "ao-tl"], "e3 still holds it: kept"

@@ -1,0 +1,19 @@
+pinned = "de645d6d7cda853ceba70d3e6e6ba16b78c44ce9"
+entry = "TD-3600"
+origin = "escaped"
+reviewed_by = "claude-opus-5-6"
+opened = 2026-12-26
+
+[[defect]]
+id = "D1"
+file = "src/sessionorc/agent_numbers.py"
+lines = [77, 82]
+says = "A git add, commit or push that times out while numbers are given raises an exception neither the giver nor the pass takes as a failure, so no wait is recorded and every pass reserves fresh ids again."
+
+[[defect.also]]
+file = "src/sessionorc/numbering.py"
+lines = [163, 166]
+
+[[defect.also]]
+file = "src/sessionorc/agent_numbers.py"
+lines = [22, 22]

@@ -1,0 +1,324 @@
+diff --git a/docs/ledger/TD-3019.md b/docs/ledger/TD-3019.md
+deleted file mode 100644
+index 6db3649d45fb8d298a3a54226fed5246885fb2cb..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-3019.md
++++ /dev/null
+@@ -1,23 +0,0 @@
+-## TD-3019: A seat holding more than a third of the shared temporary space is told on one hourly reading
+-
+-**Priority:** High
+-**Type:** debt
+-**Added:** 2026-12-08
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** b038a17385a749ffa4e7ba1bf44dc11b
+-**Part of:** TD-3010
+-
+-**Why:** Part of TD-3010: on 2026-11-29 the 16:01Z hourly pass read one seat at 598,426 inodes of `/tmp`'s 1,048,576, but a spell needs two readings over `SEAT_BUDGET`, so the seat was never told, and the pool ran out at 16:18Z. Design §4.6 *A seat is told instead* now opens the spell on one reading over a third of the pool's inodes (`SEAT_SHARE`).
+-
+-**Location:** src/sessionorc/scratch.py, design §4.6 *A seat is told instead*
+-
+-**Fix:** Build design §4.6 *A seat is told instead*'s share rule, as TD-3010 wrote it, in `src/sessionorc/scratch.py`.
+-1. `SEAT_SHARE = 3` beside `SEAT_BUDGET`: a count is over the share when `count * SEAT_SHARE > pool`, `pool` the pool's `f_files`.
+-2. `keep_alive` reads the pool's `os.statvfs(p).f_files` once per call (one root), after `ensure_parent`; a failed `statvfs` gives 0. `seat_count` gains a `pool` argument and puts `"pool": <int>` in each seat's dict (the skipped and newly made seats' dicts carry it too where read).
+-3. `seat_step`: a count over `SEAT_BUDGET` whose reading's `pool` is over 0 and is over the share opens the spell on this pass (`since = now`), with `"share": true` and that reading's `"pool"` on the spell; otherwise the two-reading rule is unchanged. A cut walk's lower bound can open it the same way. `seat_step` rebuilds each spell from `passes`, `inodes`, `largest` and `since` on every pass, so it also carries `share` and `pool` from the old spell to the new while `since` stays, unchanged by later readings (a spell opened by two readings never gains them), and they go when the spell ends; a `skipped` seat keeps its whole spell, as now. Ending a spell is unchanged.
+-4. `seat_note`: where the spell has `share`, after its first sentence add "That is more than a third of the {pool:,} files the shared temporary space holds, so it is told at once." (the `pool` kept on the spell). `seats_over` carries `share` and `pool` through so the home's note can say it; the home's `seats_told` logic is unchanged.
+-5. Tests: one reading at 598,426 with `pool` 1,048,576 opens the spell at once and its note names the share; one at 260,000 with the same pool does not (second reading does, as now); one at 598,426 with `pool` 0 waits for a second reading; a spell opened by the share keeps `share` and `pool` through a later pass that reads the seat still over `SEAT_BUDGET_CLEAR` (a note not yet delivered names the share on the later pass: `seats_over` after the second `seat_step` carries both, and `seat_note` of it holds the share sentence), and loses both once it ends; a `keep_alive` over a scratch root hands `pool` with each seat.
+-
+-**Done when:** One hourly reading of a seat holding more than a third of its pool's inodes, and over `SEAT_BUDGET`, opens its spell and sends that seat its note, which says it holds more than a third of the pool, on whichever pass the note is delivered; a reading under the share still needs two passes, and a pool with no inode count keeps the two-reading rule alone. Tests show each.
+diff --git a/docs/ledger/archive/TD-3019.md b/docs/ledger/archive/TD-3019.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..28ae04c0dfc03bc98c1f6bb912dc4002edc0362e
+--- /dev/null
++++ b/docs/ledger/archive/TD-3019.md
+@@ -0,0 +1,21 @@
++## TD-3019: A seat holding more than a third of the shared temporary space is told on one hourly reading
++
++**Priority:** High
++**Type:** debt
++**Added:** 2026-12-08
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-09
++**Id take:** b038a17385a749ffa4e7ba1bf44dc11b
++**Part of:** TD-3010
++
++**Why:** Part of TD-3010: on 2026-11-29 the 16:01Z hourly pass read one seat at 598,426 inodes of `/tmp`'s 1,048,576, but a spell needs two readings over `SEAT_BUDGET`, so the seat was never told, and the pool ran out at 16:18Z. Design §4.6 *A seat is told instead* now opens the spell on one reading over a third of the pool's inodes (`SEAT_SHARE`).
++
++**Location:** src/sessionorc/scratch.py, design §4.6 *A seat is told instead*
++
++**Resolved:** 2026-12-09 (PR #25) — src/sessionorc/scratch.py (SEAT_SHARE, seat_step), tests/test_seat_budget.py
++
++**Done when:** One hourly reading of a seat holding more than a third of its pool's inodes, and over `SEAT_BUDGET`, opens its spell and sends that seat its note, which says it holds more than a third of the pool, on whichever pass the note is delivered; a reading under the share still needs two passes, and a pool with no inode count keeps the two-reading rule alone. Tests show each.
++
++**Log:**
++- 2026-12-09: archived: Resolved — a seat over SEAT_BUDGET and over a third of its pool's inodes opens its spell on one hourly reading, its note naming the share
+diff --git a/src/sessionorc/scratch.py b/src/sessionorc/scratch.py
+index a6e8dcbac5ea5c1d50ad13336b06d6f263f18b5f..ff404a4ea08788a0b18aa669a417d6b0ccdfa014 100644
+--- a/src/sessionorc/scratch.py
++++ b/src/sessionorc/scratch.py
+@@ -253,13 +253,15 @@ def keep_alive(
+     One elsewhere, not this uid's, or whose `owner.json` names another record or home is left alone. Returns
+     the ids past `SWEEP_TOUCH_FILES`, each logged *large scratch* by the caller. `tally` (a `diskbook.Tally`)
+     lists each directory touched and takes its size where the walk reached the end, and, where its `seat` is a
+-    dict, each record's count of inodes (`seat_count`), which the seat budget reads (TD-2133)."""
++    dict, each record's count of inodes (`seat_count`), which the seat budget reads (TD-2133), with the pool's
++    inode count (`f_files`, read once a call; 0 where `statvfs` fails) as its `pool` (`SEAT_SHARE`, TD-3010)."""
+     try:
+         p = ensure_parent(root)
+     except (ScratchError, OSError):
+         if tally is not None:
+             tally.seat = None  # no seat walked under this root: the pass moves no spell (TD-2133)
+         return []
++    pool = pool_files(p)
+     large: list[str] = []
+     for record, given in records.items():
+         path = Path(given)
+@@ -272,7 +274,7 @@ def keep_alive(
+                 path.mkdir(mode=0o700)
+                 write_owner(path, record, home)
+                 if tally is not None and tally.seat is not None:
+-                    tally.seat[record] = {"inodes": 0, "largest": [], "cut": False}
++                    tally.seat[record] = {"inodes": 0, "largest": [], "cut": False, "pool": pool}
+                 continue
+             if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+                 _skipped(tally, record)
+@@ -292,7 +294,7 @@ def keep_alive(
+         if cut:
+             large.append(record)
+         if tally is not None and tally.seat is not None:  # §4.6 *A seat is told instead* (TD-2133)
+-            tally.seat[record] = seat_count(inodes, cut)
++            tally.seat[record] = seat_count(inodes, cut, pool)
+         if tally is not None:
+             if size:
+                 tally.measure(path, size[0] + st.st_size)  # the directory's own entry too, as `size_of` counts
+@@ -313,6 +315,20 @@ def _skipped(tally: Any, record: str) -> None:
+ SEAT_BUDGET = 250_000  # inodes a live seat's scratch may hold; over it on two hourly passes running, a spell starts
+ SEAT_BUDGET_CLEAR = 200_000  # under it (a walk not cut short) the spell ends
+ SEAT_LARGEST = 3  # the largest entries a spell, and its note, names
++SEAT_SHARE = 3  # a count over the budget and over 1/SEAT_SHARE of the pool's inodes opens a spell at once (TD-3010)
++
++
++def pool_files(path: str | Path) -> int:
++    """The inodes the file system under `path` holds (`f_files`), 0 where `statvfs` fails or knows no count."""
++    try:
++        return max(0, int(os.statvfs(path).f_files))
++    except (OSError, ValueError, OverflowError):
++        return 0
++
++
++def over_share(count: int, pool: int) -> bool:
++    """More than a third of a known pool (§4.6 *A seat is told instead*, TD-3010); never where `pool` is 0."""
++    return pool > 0 and count * SEAT_SHARE > pool
+ 
+ 
+ def _count(v: Any) -> int:
+@@ -323,14 +339,16 @@ def _count(v: Any) -> int:
+         return 0
+ 
+ 
+-def seat_count(inodes: dict[str, int], cut: bool) -> dict[str, Any]:
++def seat_count(inodes: dict[str, int], cut: bool, pool: int = 0) -> dict[str, Any]:
+     """One seat's reading for `tally.seat`: its total inodes, its `SEAT_LARGEST` largest entries directly under the
+-    scratch (`{"name", "inodes"}`, largest first, then by name) and whether the walk was cut short."""
++    scratch (`{"name", "inodes"}`, largest first, then by name), whether the walk was cut short, and the inodes its
++    pool holds (`pool`, 0 where unknown; TD-3010)."""
+     top = sorted(inodes.items(), key=lambda kv: (-kv[1], kv[0]))[:SEAT_LARGEST]
+     return {
+         "inodes": sum(inodes.values()),
+         "largest": [{"name": n, "inodes": c} for n, c in top],
+         "cut": bool(cut),
++        "pool": _count(pool),
+     }
+ 
+ 
+@@ -341,7 +359,9 @@ def seat_step(old: dict[str, Any], seats: dict[str, dict[str, Any]], now: str) -
+     `SEAT_BUDGET` adds one to the record's run of passes over, and the second running opens the spell (`since`); an
+     open spell ends under `SEAT_BUDGET_CLEAR` from a walk that reached the end. A cut walk counts what it saw, a
+     lower bound: over the budget it counts, and otherwise it changes nothing, so it can start a spell and never end
+-    one. A reading under the budget with no spell open ends the run."""
++    one. A reading under the budget with no spell open ends the run. A count over the budget that is also over a third
++    of its reading's `pool` (`SEAT_SHARE`, TD-3010) opens the spell on this pass, marked `share` with that `pool`,
++    which the spell keeps while it is open; a spell opened by two readings never gains them."""
+     out: dict[str, dict[str, Any]] = {}
+     for record, got in seats.items():
+         was = old.get(record) if isinstance(old.get(record), dict) else {}
+@@ -354,9 +374,15 @@ def seat_step(old: dict[str, Any], seats: dict[str, dict[str, Any]], now: str) -
+         count = _count(got.get("inodes"))
+         cut = bool(got.get("cut"))
+         since = was.get("since") if isinstance(was.get("since"), str) else None
++        share = bool(was.get("share")) if since else False
++        pool = _count(was.get("pool")) if share else 0
+         if count > SEAT_BUDGET:
+             passes = _count(was.get("passes")) + 1
+-            since = since or (now if passes >= 2 else None)
++            if not since:
++                if over_share(count, _count(got.get("pool"))):
++                    since, share, pool = now, True, _count(got.get("pool"))
++                elif passes >= 2:
++                    since = now
+         elif since:
+             if count < SEAT_BUDGET_CLEAR and not cut:
+                 continue
+@@ -369,6 +395,8 @@ def seat_step(old: dict[str, Any], seats: dict[str, dict[str, Any]], now: str) -
+         one: dict[str, Any] = {"passes": passes, "inodes": count, "largest": list(got.get("largest") or [])}
+         if since:
+             one["since"] = since
++        if share:
++            one["share"], one["pool"] = True, pool
+         out[record] = one
+     return out
+ 
+@@ -387,6 +415,8 @@ def seats_over(spells: dict[str, Any]) -> list[dict[str, Any]]:
+                     "largest": [x for x in one.get("largest") or [] if isinstance(x, dict)],
+                 }
+             )
++            if one.get("share"):
++                out[-1].update(share=True, pool=_count(one.get("pool")))
+     return out
+ 
+ 
+@@ -399,6 +429,12 @@ def seat_note(spell: dict[str, Any]) -> str:
+     return (
+         f"Your scratch holds {_count(spell.get('inodes')):,} files, over the {SEAT_BUDGET:,} a seat may keep "
+         "(design §4.6 *A live seat's rebuildable copies*)."
++        + (
++            f" That is more than a third of the {_count(spell.get('pool')):,} files the shared temporary space holds,"
++            " so it is told at once."
++            if spell.get("share")
++            else ""
++        )
+         + (f" The largest entries in it: {largest}." if largest else "")
+         + " Move a copy you still need under $SHIFTLEAD_SCRATCH/copies/, release a finished one by renaming it to"
+         " $SHIFTLEAD_SCRATCH/copies/.gone-<name> (the next hourly pass removes it), and remove what you no longer"
+diff --git a/tests/test_seat_budget.py b/tests/test_seat_budget.py
+index 6c4fab30869669587ec5e6068703928258215d96..6c4727ca18b2dfa25878f110b01693672d3f3d63 100644
+--- a/tests/test_seat_budget.py
++++ b/tests/test_seat_budget.py
+@@ -8,6 +8,7 @@ from __future__ import annotations
+ 
+ import json
+ import os
++import secrets
+ import time
+ from datetime import UTC, datetime
+ from pathlib import Path
+@@ -280,3 +281,117 @@ async def test_odd_node_answers_tell_nothing(agent, monkeypatch):
+     monkeypatch.setattr(agent, "_disk_everywhere", everywhere)
+     await agent._disk_low_pass()
+     assert "seats_told" not in agent._host_rec
++
++
++# -- one reading over a third of the pool (design §4.6 *A seat is told instead*, TD-3010, TD-3019) -------------------
++
++POOL = 1_048_576  # /tmp's inodes on 2026-11-29
++
++
++def _pooled(n: int, pool: int = POOL, cut: bool = False) -> dict:
++    return {**_seat(n, cut), "pool": pool}
++
++
++@pytest.mark.unit
++def test_one_reading_over_a_third_of_the_pool_opens_the_spell_and_its_note_names_the_share():
++    one = scratch.seat_step({}, {"ao-w": _pooled(598_426)}, "T1")
++    assert one["ao-w"]["since"] == "T1" and one["ao-w"]["share"] is True and one["ao-w"]["pool"] == POOL
++    over = scratch.seats_over(one)
++    assert [(o["record"], o["since"], o["share"], o["pool"]) for o in over] == [("ao-w", "T1", True, POOL)]
++    note = scratch.seat_note(over[0])
++    assert note.startswith("Your scratch holds 598,426 files, over the 250,000 a seat may keep")
++    assert (
++        "That is more than a third of the 1,048,576 files the shared temporary space holds, so it is told at once."
++        in note
++    )
++
++
++@pytest.mark.unit
++def test_a_reading_under_the_share_still_needs_two_passes():
++    one = scratch.seat_step({}, {"ao-w": _pooled(260_000)}, "T1")
++    assert "since" not in one["ao-w"] and "share" not in one["ao-w"] and scratch.seats_over(one) == []
++    two = scratch.seat_step(one, {"ao-w": _pooled(260_000)}, "T2")
++    assert two["ao-w"]["since"] == "T2" and "share" not in two["ao-w"]
++    assert "more than a third" not in scratch.seat_note(scratch.seats_over(two)[0])
++
++
++@pytest.mark.unit
++def test_a_pool_with_no_inode_count_keeps_the_two_reading_rule():
++    one = scratch.seat_step({}, {"ao-w": _pooled(598_426, pool=0)}, "T1")
++    assert "since" not in one["ao-w"] and scratch.seats_over(one) == []
++    assert scratch.seat_step(one, {"ao-w": _pooled(598_426, pool=0)}, "T2")["ao-w"]["since"] == "T2"
++
++
++@pytest.mark.unit
++def test_a_cut_walk_over_the_share_opens_the_spell_too():
++    one = scratch.seat_step({}, {"ao-w": _pooled(598_426, cut=True)}, "T1")
++    assert one["ao-w"]["since"] == "T1" and one["ao-w"]["share"] is True
++
++
++@pytest.mark.unit
++def test_a_share_spell_keeps_its_mark_while_open_and_loses_it_once_it_ends():
++    one = scratch.seat_step({}, {"ao-w": _pooled(598_426)}, "T1")
++    # a later pass under the share but still over the clear line, its pool read otherwise: the spell keeps both
++    two = scratch.seat_step(one, {"ao-w": _pooled(scratch.SEAT_BUDGET_CLEAR + 1, pool=2 * POOL)}, "T2")
++    assert two["ao-w"]["since"] == "T1" and two["ao-w"]["share"] is True and two["ao-w"]["pool"] == POOL
++    over = scratch.seats_over(two)
++    assert over[0]["share"] is True and over[0]["pool"] == POOL, "a note not yet delivered still names the share"
++    assert "more than a third of the 1,048,576 files" in scratch.seat_note(over[0])
++    assert scratch.seat_step(two, {"ao-w": {"skipped": True}}, "T3") == two, "a skipped seat keeps its whole spell"
++    assert scratch.seat_step(two, {"ao-w": _pooled(scratch.SEAT_BUDGET_CLEAR - 1)}, "T3") == {}
++    again = scratch.seat_step({}, {"ao-w": _pooled(260_000)}, "T4")
++    assert "share" not in again["ao-w"] and "pool" not in again["ao-w"], "the mark went with the spell"
++
++
++@pytest.mark.unit
++def test_a_spell_opened_by_two_readings_never_gains_the_share():
++    spell = scratch.seat_step(scratch.seat_step({}, {"ao-w": _pooled(260_000)}, "T1"), {"ao-w": _pooled(260_000)}, "T2")
++    later = scratch.seat_step(spell, {"ao-w": _pooled(598_426)}, "T3")
++    assert later["ao-w"]["since"] == "T2" and "share" not in later["ao-w"] and "pool" not in later["ao-w"]
++
++
++@pytest.mark.unit
++def test_keep_alive_hands_the_pool_with_each_seat(tmp_path, monkeypatch):
++    root = hosts.DEFAULT_SCRATCH_ROOT  # a short root: `ensure_parent` refuses a long one
++    home = str(tmp_path / "home")
++    walked = made(root, home, "ao-w")
++    fresh = walked.parent / secrets.token_hex(4)  # a token name, as `_under` wants, not yet made
++    _files(walked, "a/1")
++    t = diskbook.Tally()
++    t.seat = {}
++    try:
++        scratch.keep_alive(root, {"ao-w": str(walked), "ao-new": str(fresh)}, home, time.time_ns(), t)
++        want = os.statvfs(walked.parent).f_files
++        assert t.seat["ao-w"]["pool"] == want and t.seat["ao-w"]["inodes"] == 3, "owner.json, a and a/1"
++        assert t.seat["ao-new"] == {"inodes": 0, "largest": [], "cut": False, "pool": want}
++
++        def fails(_p):
++            raise OSError("no statvfs")
++
++        monkeypatch.setattr(os, "statvfs", fails)
++        t.seat = {}
++        scratch.keep_alive(root, {"ao-w": str(walked)}, home, time.time_ns(), t)
++        assert t.seat["ao-w"]["pool"] == 0, "a failed statvfs gives 0"
++    finally:
++        for d in (walked, fresh):
++            scratch._remove(d)
++
++
++@pytest.mark.integration
++async def test_a_seat_over_a_third_of_its_pool_is_told_on_one_pass(agent, small, monkeypatch):
++    await park_ticks(agent)
++    monkeypatch.setattr(scratch, "pool_files", lambda _p: 12)  # 6 files are over a third of 12
++    root = hosts.DEFAULT_SCRATCH_ROOT
++    big = made(root, str(paths.home()), "ao-x-w")
++    _files(big, "pytest-of-k/a", "pytest-of-k/b", "review/c")
++    r = Session(id="ao-x-w", name="w", kind="agent", adapter="agentshell", dir="/tmp/x", host=agent.host)
++    agent.sessions[r.id] = r
++    try:
++        agent._prune_runs(datetime.now(UTC), set(), set(), {"ao-x-w": str(big)}, {})
++        over = agent._disk_here()["seats_over"]
++        assert [(o["record"], o["inodes"], o["share"], o["pool"]) for o in over] == [("ao-x-w", 6, True, 12)]
++        await agent._disk_low_pass()
++        assert len(_notes(r)) == 1 and "more than a third of the 12 files" in _notes(r)[0]
++    finally:
++        agent.sessions.pop(r.id, None)
++        scratch._remove(big)

@@ -1,0 +1,210 @@
+diff --git a/docs/design/4.2a-profiles.md b/docs/design/4.2a-profiles.md
+index ce03a21de042f64ffdd0f39616737557f41d282d..659d507a771e1685c5d3b11778a34748730e1628 100644
+--- a/docs/design/4.2a-profiles.md
++++ b/docs/design/4.2a-profiles.md
+@@ -72,18 +72,19 @@ Settings*):
+ - **`permission_wait`**, seconds, 600 by default: how long the permission hook holds a prompt for an answer
+   before the tool's own dialog takes it, for an interactive and an unattended session alike (§4.2 says what
+   happens then); Claude Code's hook is given it in its environment and a timeout 15 seconds past it. A wait
+-  of 0 is no zero hold: the hook gives up after 10 seconds, its call's own margin, and the tool's dialog takes
+-  the prompt, while the host agent reads 0 as no wait given and keeps the record's prompt to a 600-second
+-  deadline (TD-2721).
++  of 0 is a zero hold: the host agent reads it as 0, as the hook does, so the record's prompt and the hook's
++  wait share one deadline, the moment the prompt is asked, and the tool's dialog takes it at once; 600 stands
++  only where the event names no wait (TD-2721).
+ 
+ Each is checked where it is set: `ao login set` and the Tools page's Settings refuse an argument list that is
+ not a list of strings and a wait that is not a whole number of seconds at least 0. A `logins.yml` edited by
+ hand is read more loosely: a value that is not a list reads as none and a list's items are read as strings, and
+-a wait that is not a whole number reads as the default while a negative one is taken as written (TD-2721).
++a wait that is not a whole number of seconds at least 0 (a negative one, a fraction, a string) reads as the
++default. A `profiles.yml` is read as `ao login set` checks: a wait that is not a whole number of seconds at
++least 0 fails its load, in words naming the profile (TD-2721).
+ `profiles.yml` refuses at its load, naming the profile and the key, an argument list that is not a list of
+ strings, as its other fields are (`extra_args: --verbose` would otherwise pass each character as an argument,
+-TD-2718); it reads its wait as Python's `int()` does: `3.7` loads as 3, `"12"` as 12 and `-5` as -5 (TD-2721),
+-and only a value `int()` refuses fails the file's load.
++TD-2718).
+ 
+ **How a profile is billed** (TD-128): a profile carries **`billing`** —
+ `subscription`, the default and every profile today, whose bound is the account's quota windows
+diff --git a/docs/history/TD-2721.md b/docs/history/TD-2721.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..cc40bfdf539efa901b66c9cdab20bc3c1544e54b
+--- /dev/null
++++ b/docs/history/TD-2721.md
+@@ -0,0 +1,8 @@
++## §4.2a
++
++- 2026-12-10 (TD-2721): a permission wait is read one way everywhere, as `ao login set` checks it: a whole number
++  of seconds at least 0. A hand-edited `logins.yml` wait that is not one (a negative one was taken as written, so
++  the host agent timed the prompt out at once) reads as the default, 600; a `profiles.yml` wait that is not one
++  (`int()` read 3.7 as 3, `"12"` as 12 and -5 as -5) fails its load naming the profile. A wait of 0 is a zero hold:
++  the host agent reads it as 0, as the hook does, where it read 0 as no wait given and held the record's prompt to
++  a 600-second deadline after the tool's own dialog had taken it.
+diff --git a/docs/ledger/TD-2721.md b/docs/ledger/TD-2721.md
+deleted file mode 100644
+index 868af40f8967ad1401070ab4126d0c231b032aba..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-2721.md
++++ /dev/null
+@@ -1,17 +0,0 @@
+-## TD-2721: A profile's permission wait is read three ways, and a wait of 0 holds the prompt for 600 seconds
+-
+-**Priority:** Low
+-**Type:** debt
+-**Added:** 2026-12-03
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** b7efce2a65a546b79a6509aa5e57886f
+-
+-**Why:** Found building TD-2473 (review of #5176). A profile's `permission_wait` is checked as a whole number of seconds at least 0 by `ao login set` (`sessionorc/logins.py`), but three readers do not hold to that rule. `profiles._login_profile` takes any int from a hand-edited `logins.yml`, so `-5` is used as -5 and the host agent times the held prompt out at once; `profiles.load` reads a `profiles.yml` wait with `int()`, so `3.7` loads as 3, `"12"` as 12 and `-5` as -5. And a wait of 0, which the check allows, is not a zero hold: Claude Code's hook gives up after `wait + 10` = 10 s, while `agent_hook._await_permission` reads `float(wait_seconds) or 600`, so the record holds the prompt to a 600 s deadline after the tool's own dialog has taken it. §4.2a (TD-2473) says each of these as it stands.
+-
+-**Location:** src/shiftlead/profiles.py; src/sessionorc/agent_hook.py; docs/design/4.2a-profiles.md
+-
+-**Fix:** Read a wait one way everywhere: `_login_profile` and `profiles.load` take a whole number at least 0 (a negative or non-integer hand edit reads as the default in a login, and fails a `profiles.yml` load in words naming the profile); `_await_permission` reads a wait of 0 as 0 (`600` only when the event names none), or `ao login set` refuses 0 if a zero hold is not wanted. Change §4.2a's sentences to match; a test for each.
+-
+-**Done when:** A login with `permission_wait: -5` launches with 600, a `profiles.yml` with `permission_wait: -5` or `3.7` fails its load naming the profile, a wait of 0 gives the record and the hook the same deadline, and §4.2a says so.
+diff --git a/docs/ledger/archive/TD-2721.md b/docs/ledger/archive/TD-2721.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..5429dc9c32dfb965ce143931ca05de515e13fbd1
+--- /dev/null
++++ b/docs/ledger/archive/TD-2721.md
+@@ -0,0 +1,20 @@
++## TD-2721: A profile's permission wait is read three ways, and a wait of 0 holds the prompt for 600 seconds
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-03
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-10
++**Id take:** b7efce2a65a546b79a6509aa5e57886f
++
++**Why:** Found building TD-2473 (review of #5176). A profile's `permission_wait` is checked as a whole number of seconds at least 0 by `ao login set` (`sessionorc/logins.py`), but three readers do not hold to that rule. `profiles._login_profile` takes any int from a hand-edited `logins.yml`, so `-5` is used as -5 and the host agent times the held prompt out at once; `profiles.load` reads a `profiles.yml` wait with `int()`, so `3.7` loads as 3, `"12"` as 12 and `-5` as -5. And a wait of 0, which the check allows, is not a zero hold: Claude Code's hook gives up after `wait + 10` = 10 s, while `agent_hook._await_permission` reads `float(wait_seconds) or 600`, so the record holds the prompt to a 600 s deadline after the tool's own dialog has taken it. §4.2a (TD-2473) says each of these as it stands.
++
++**Location:** src/shiftlead/profiles.py; src/sessionorc/agent_hook.py; docs/design/4.2a-profiles.md
++
++**Resolved:** 2026-12-10 (PR #26) — docs/design/4.2a-profiles.md (permission_wait); tests/test_profiles.py, tests/test_agent.py
++
++**Done when:** A login with `permission_wait: -5` launches with 600, a `profiles.yml` with `permission_wait: -5` or `3.7` fails its load naming the profile, a wait of 0 gives the record and the hook the same deadline, and §4.2a says so.
++
++**Log:**
++- 2026-12-10: archived: Resolved — A permission wait is read as whole seconds at least 0 everywhere; a wait of 0 is a zero hold
+diff --git a/src/sessionorc/agent_hook.py b/src/sessionorc/agent_hook.py
+index 68fb5f2f43bfeff807af8f9935087f4dec110907..55dda9933d146d92564419cd36595583a9a8f455 100644
+--- a/src/sessionorc/agent_hook.py
++++ b/src/sessionorc/agent_hook.py
+@@ -113,7 +113,12 @@ class HookMixin:
+             self._sure_end[session] = time.monotonic()  # a decision: the notice that follows is its (§4.2)
+             await self._push_changes()
+             return ruled
+-        wait = float(event.get("wait_seconds") or 600)
++        # the event's own wait, 0 included (a zero hold, the hook's own: §4.2a, TD-2721); 600 only where it names none
++        given = event.get("wait_seconds")
++        try:
++            wait = 600.0 if given is None or isinstance(given, bool) else max(0.0, float(given))
++        except (TypeError, ValueError):
++            wait = 600.0
+         deadline = (datetime.now(UTC) + timedelta(seconds=wait)).replace(microsecond=0)
+         # keyed by its call (design §4.2 *A waiter is keyed by its call*, TD-950): the event's own id where
+         # it names one (a stub's; Claude Code's names none), else the oldest open call of its thread with
+diff --git a/src/shiftlead/profiles.py b/src/shiftlead/profiles.py
+index 21508eb16d48fe8a0eba20ff9547860256d67b87..2a902b54c3e37e8dcc450aab91a7d80bde4a46a9 100644
+--- a/src/shiftlead/profiles.py
++++ b/src/shiftlead/profiles.py
+@@ -107,6 +107,22 @@ def _arg_list(name: str, raw: dict, key: str) -> list[str]:
+     return list(value)
+ 
+ 
++def _is_wait(value: object) -> bool:
++    """A permission wait as `ao login set` checks one (§4.2a, TD-2721): a whole number of seconds at least 0."""
++    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
++
++
++def _permission_wait(name: str, raw: dict) -> int:
++    """`permission_wait` (§4.2a, TD-2721): the default when absent; a whole number of seconds at least 0, else the
++    file's error, named — `int()` read 3.7 as 3 and -5 as a hold the host agent timed out at once."""
++    value = raw.pop("permission_wait", None)
++    if value is None:
++        return DEFAULT_PERMISSION_WAIT
++    if not _is_wait(value):
++        raise ValueError(f"profiles.yml: {name}.permission_wait is a whole number of seconds at least 0, not {value!r}")
++    return value
++
++
+ def _permission_prompts(name: str, raw: dict) -> str:
+     """`permission_prompts: skip | ask | all` (§4.2a, TD-641, TD-823), `skip` when absent; anything else is the file's
+     error, named — a guess either way launches a member with or without its prompts."""
+@@ -226,7 +242,7 @@ def _load(path: Path, with_logins: bool) -> tuple[dict[str, Profile], str]:
+             account=str(raw.pop("account", "") or ""),
+             model=raw.pop("model", None),
+             config_dir=Path(cfg).expanduser() if cfg else None,
+-            permission_wait=int(raw.pop("permission_wait", DEFAULT_PERMISSION_WAIT)),
++            permission_wait=_permission_wait(name, raw),
+             extra_args=_arg_list(name, raw, "extra_args"),
+             unattended_args=_arg_list(name, raw, "unattended_args"),
+             permission_prompts=_permission_prompts(name, raw),
+@@ -293,7 +309,7 @@ def _login_profile(lk: str, entry: dict) -> Profile:
+         account=_bare_account(tool, logins.account_of(lk, entry)),
+         model=str(entry["pin"]) if entry.get("pin") else None,
+         config_dir=Path(str(folder)).expanduser() if folder else None,
+-        permission_wait=int(wait) if isinstance(wait, int) and not isinstance(wait, bool) else DEFAULT_PERMISSION_WAIT,
++        permission_wait=wait if _is_wait(wait) else DEFAULT_PERMISSION_WAIT,
+         extra_args=_args(entry.get("extra_args")),
+         unattended_args=_args(entry.get("unattended_args")),
+         billing=str(billing),
+diff --git a/tests/test_agent.py b/tests/test_agent.py
+index 4ed3ca8dcd0c1cbd2ee18e583ab4e52bf7e91427..7169c2c7534cfaec49e4115f2b7880ac38b21315 100644
+--- a/tests/test_agent.py
++++ b/tests/test_agent.py
+@@ -2713,3 +2713,18 @@ async def test_a_session_started_without_a_name_exports_the_one_it_was_given(age
+             await asyncio.sleep(0.1)
+         assert s["name"] and out.read_text().strip() == s["name"]
+         await c.call("kill", id=s["id"])
++
++
++async def test_a_wait_of_0_holds_the_record_no_longer_than_the_hook(agent, hookstub, tmp_path):
++    """TD-2721, design §4.2a: a wait of 0 was read as none given, holding the record's prompt to a 600-second
++    deadline after the tool's own dialog had taken it; now record and hook share the one deadline, at once."""
++    async with LocalClient() as c:
++        s = await c.call("create", name="t", dir=str(tmp_path), adapter=hookstub.name)
++        sid = s["id"]
++        t0 = time.monotonic()
++        res = await asyncio.wait_for(
++            c.call("hook", session=sid, kind="permission", text="Edit: x", tool_use_id="tu0", wait_seconds=0), 5
++        )
++        assert res is None and time.monotonic() - t0 < 5
++        st = await c.call("get", id=sid)
++        assert st["state"] == "needs-you" and st["pending"]["kind"] == "question", "fell through to the dialog"
+diff --git a/tests/test_profiles.py b/tests/test_profiles.py
+index 9915b1d1f0ccef8c45d6c4c9b9ef98437fce7810..221d6ef2bc4c32be4c5698155f9fa8b4ff42a05a 100644
+--- a/tests/test_profiles.py
++++ b/tests/test_profiles.py
+@@ -494,3 +494,26 @@ def test_an_absent_or_empty_argument_list_is_none(tmp_path, key):
+     for value in ("", "[]"):
+         got = _load(tmp_path, f"profiles:\n  grind:\n    {key}: {value}\n")["grind"]
+         assert getattr(got, key) == []
++
++
++@pytest.mark.parametrize("value", ["-5", "3.7", '"12"', "true", "[1]"])
++def test_a_permission_wait_that_is_not_whole_seconds_at_least_0_fails_the_load_naming_the_profile(tmp_path, value):
++    """TD-2721, design §4.2a: `int()` read 3.7 as 3, "12" as 12 and -5 as -5 — a hold timed out at once."""
++    with pytest.raises(ValueError, match=r"profiles\.yml: grind\.permission_wait is a whole number of seconds"):
++        _load(tmp_path, f"profiles:\n  grind:\n    permission_wait: {value}\n")
++
++
++@pytest.mark.parametrize(("value", "want"), [("", 600), ("0", 0), ("90", 90)])
++def test_a_permission_wait_absent_zero_or_whole_is_read_as_written(tmp_path, value, want):
++    assert _load(tmp_path, f"profiles:\n  grind:\n    permission_wait: {value}\n")["grind"].permission_wait == want
++
++
++@pytest.mark.parametrize(("value", "want"), [("-5", 600), ("3.7", 600), ('"12"', 600), ("true", 600), ("0", 0)])
++def test_a_hand_edited_logins_wait_that_is_not_whole_seconds_at_least_0_reads_as_the_default(tmp_path, value, want):
++    """TD-2721, design §4.2a: a login with `permission_wait: -5` was launched with -5, timed out at once."""
++    (tmp_path / "logins.yml").write_text(
++        f"logins:\n  claude-code:grind:\n    folder: /c/grind\n    permission_wait: {value}\n"
++        "accounts: {}\nforgotten: {}\n"
++    )
++    got = profiles.load(tmp_path / "profiles.yml")[0]["grind"]
++    assert got.permission_wait == want, "the wait a launch writes as SHIFTLEAD_PERMISSION_WAIT"
