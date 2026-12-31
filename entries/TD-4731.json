@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4731",
+ "holder": null,
  "branch": "design-td-4731",
  "pr": 7482,
  "entered_at": "2026-12-31T11:38:28Z",
@@ -14,13 +14,16 @@
  "moves": 7,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "design",
+  "count": "first-read:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "859f59818299e8e41bfeb2c69c4a7f58c4454b9b",
+   "head": "52c1310e66c71db9e64750e5172051f24642a609",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -356,9 +359,103 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T11:38:28Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 52c1310e. Two findings, one blocking. Both are about TD-4774/TD-4775 making the Repo page act on repo readings differently. It merges cleanly with main. 1. build-changing: the design now contradicts itself on when the Repo page re-reads. docs/design/4.4-host-agent.md, \"The rows a page draws\" (about line 3561), still says, unmarked, that \"the Repo page re-reads its lists on `rows`, never on a `repos` or `queue` event\", and just above it gives the reason: no `rows` push draws the repo readings past the cards. This PR's own text says the opposite: TD-4775 re-reads on a `repos` event whose reading moved, on a session, gone, doing or joined event naming the repo, and knowingly draws the new reading with the ledger rows as last kept (4.5, \"The Repo page's own time\", item 2; the Per-session views paragraph of 4.4 about 850 lines below). Change: mark that sentence designed-not-built (TD-4775) with the new rule, and say how the older guarantee about readings and cards now stands. docs/design/4.5-ui.md rule 1 (about line 6417: a page re-reads `part=1` when its `rows` rev is behind, \"not on every event\", the Repo page named) needs the same pointer. 2. minor: taking the repo readings from the events run (TD-4774 step 2) loses fields the home works out when it is asked. `_repo_view` (src/sessionorc/agent_tick.py, about line 7144) reads settings.yml at view time for `about` and `about_own`, and a hand edit of that file pushes no `repos` event. The run would keep the old description, and both the load and the 30 s poll would draw it (repo_head.html) until that repo's reading next moves or the run ends; today each asks the home and shows the edit. The design's list of what waits for the poll does not cover this. Either push `repos` when the settings move a reading, or say in the design that the description waits for the repo's next reading. Checked and found to hold: the fan-out, rows keeper and `AO.repo` behaviour the design describes as today's; `people.ledger` is in the card part, so For you moves `rev`; the one-neighbour move at a column's end lands where it does today; the synopsis links carry no commit.",
+   "by": "ao-shiftlead-first-read-td-4731",
+   "to": "person",
+   "head": "52c1310e66c71db9e64750e5172051f24642a609",
+   "blocked": {
+    "to": "design",
+    "count": "first-read:changes-wanted"
+   },
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4731",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T11:40:34Z",
+    "ended": "2026-12-31T11:44:57Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3296987,
+      "cache_write": 181404,
+      "input": 48,
+      "output": 26889,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3243
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 104,
+      "output": 68594,
+      "cache_read": 7369311,
+      "cache_write": 586764,
+      "turns": 52,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7701
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T11:44:57Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Should a session fix the remaining gap in the faster repo page design, so it can be read again?",
+  "context": "Read at head 52c1310e. Two findings, one blocking. Both are about TD-4774/TD-4775 making the Repo page act on repo readings differently. It merges cleanly with main. 1. build-changing: the design now contradicts itself on when the Repo page re-reads. docs/design/4.4-host-agent.md, \"The rows a page draws\" (about line 3561), still says, unmarked, that \"the Repo page re-reads its lists on `rows`, never on a `repos` or `queue` event\", and just above it gives the reason: no `rows` push draws the repo readings past the cards. This PR's own text says the opposite: TD-4775 re-reads on a `repos` event whose reading moved, on a session, gone, doing or joined event naming the repo, and knowingly draws the new reading with the ledger rows as last kept (4.5, \"The Repo page's own time\", item 2; the Per-session views paragraph of 4.4 about 850 lines below). Change: mark that sentence designed-not-built (TD-4775) with the new rule, and say how the older guarantee about readings and cards now stands. docs/design/4.5-ui.md rule 1 (about line 6417: a page re-reads `part=1` when its `rows` rev is behind, \"not on every event\", the Repo page named) needs the same pointer. 2. minor: taking the repo readings from the events run (TD-4774 step 2) loses fields the home works out when it is asked. `_repo_view` (src/sessionorc/agent_tick.py, about line 7144) reads settings.yml at view time for `about` and `about_own`, and a hand edit of that file pushes no `repos` event. The run would keep the old description, and both the load and the 30 s poll would draw it (repo_head.html) until that repo's reading next moves or the run ends; today each asks the home and shows the edit. The design's list of what waits for the poll does not cover this. Either push `repos` when the settings move a reading, or say in the design that the description waits for the repo's next reading. Checked and found to hold: the fan-out, rows keeper and `AO.repo` behaviour the design describes as today's; `people.ledger` is in the card part, so For you moves `rev`; the one-neighbour move at a column's end lands where it does today; the synopsis links carry no commit.",
+  "answers": {
+   "Fix it and go on \u2014 A session corrects the contradicting sentence and settles the minor point about the repo's description, and the design is read again.": {
+    "blocked": true
+   },
+   "Not yet \u2014 Nobody works on it; you are asked again in 30 days, and the repo page stays as slow as it is.": {
+    "wait": true
+   },
+   "Drop the work \u2014 The home archives the entry and closes its pull request, and the repo page stays slow; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A repo's page on the dashboard takes about two seconds to answer, against a target of half a second. This design makes it use what is already in memory, and re-read its lists only when something in that repo moved.",
+   "rounds": [
+    "First read, 31 December: Seven problems: chiefly that a newly opened or failing pull request would not show at once, and it was unclear which changes made the page read again.",
+    "First read, 31 December: Five problems: chiefly that a change in any other repo would still make this page read everything again.",
+    "First read, 31 December: Two problems: chiefly that a page opened soon after another could keep showing sessions as they were before it loaded.",
+    "First read, 31 December: Two problems: an older sentence still forbids the new way of re-reading, and a hand-edited repo description could stay old on the page."
+   ],
+   "open": "One older sentence in the design still says the opposite of the new rule on when the page reads again. Also, a repo description edited by hand in the settings file could stay old until the repo next changes.",
+   "links": [
+    "[Pull request #7482](https://github.com/ShiftLead/shiftlead/pull/7482)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/52c1310e66c71db9e64750e5172051f24642a609/docs/synopses/TD-4731.md)"
+   ],
+   "full": "Read at head 52c1310e. Two findings, one blocking. Both are about TD-4774/TD-4775 making the Repo page act on repo readings differently. It merges cleanly with main. 1. build-changing: the design now contradicts itself on when the Repo page re-reads. docs/design/4.4-host-agent.md, \"The rows a page draws\" (about line 3561), still says, unmarked, that \"the Repo page re-reads its lists on `rows`, never on a `repos` or `queue` event\", and just above it gives the reason: no `rows` push draws the repo readings past the cards. This PR's own text says the opposite: TD-4775 re-reads on a `repos` event whose reading moved, on a session, gone, doing or joined event naming the repo, and knowingly draws the new reading with the ledger rows as last kept (4.5, \"The Repo page's own time\", item 2; the Per-session views paragraph of 4.4 about 850 lines below). Change: mark that sentence designed-not-built (TD-4775) with the new rule, and say how the older guarantee about readings and cards now stands. docs/design/4.5-ui.md rule 1 (about line 6417: a page re-reads `part=1` when its `rows` rev is behind, \"not on every event\", the Repo page named) needs the same pointer. 2. minor: taking the repo readings from the events run (TD-4774 step 2) loses fields the home works out when it is asked. `_repo_view` (src/sessionorc/agent_tick.py, about line 7144) reads settings.yml at view time for `about` and `about_own`, and a hand edit of that file pushes no `repos` event. The run would keep the old description, and both the load and the 30 s poll would draw it (repo_head.html) until that repo's reading next moves or the run ends; today each asks the home and shows the edit. The design's list of what waits for the poll does not cover this. Either push `repos` when the settings move a reading, or say in the design that the description waits for the repo's next reading. Checked and found to hold: the fan-out, rows keeper and `AO.repo` behaviour the design describes as today's; `people.ledger` is in the card part, so For you moves `rev`; the one-neighbour move at a column's end lands where it does today; the synopsis links carry no commit.",
+   "recommend": "Fix it and go on",
+   "because": "The remaining blocking problem is a sentence the design forgot to update, which is a small edit, and each earlier round's problems were answered.",
+   "by": "ao-shiftlead-first-read-td-4731"
+  },
+  "at": "2026-12-31T11:44:57Z",
+  "nonce": "f39a4e89a7ce-c42a8f9a9838bc98",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
