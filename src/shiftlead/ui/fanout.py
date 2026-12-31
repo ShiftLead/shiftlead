@@ -7,7 +7,7 @@ going stops it — and hands each event to `step` once, which computes what the 
 view, its compact form, its rendered card, the groups) once and puts each stream its part: a full stream
 the card and, when it can move them, the groups; a light one `{id, state}` or its focus record whole.
 `step` runs under the run's lock, as does the groups' coalescing `flush`, so a flush's reading is never
-put after a newer delta's.
+put after a newer delta's. When the groups are made again is `Run.mark`'s (§4.5 *What an open page is sent*).
 
 A run whose subscription ends — the host agent gone, or a failure — ends every stream it holds, each
 page reconnects, and the next stream starts a run of its own, seeded afresh.
@@ -32,7 +32,7 @@ from typing import Any
 from sessionorc.client import AgentUnavailable
 
 from . import uiconf
-from .org import HEADS_EVERY
+from .org import HEADS_DELTA_EVERY, HEADS_EVERY, HEADS_IDLE_EVERY
 
 log = logging.getLogger(__name__)
 
@@ -274,7 +274,9 @@ class Run:
         self._omit = omit  # what the subscription's `repos` events leave out (TD-754)
         self.streams: list[Stream] = []
         self.state: Any = None
-        self.dirty = asyncio.Event()  # a delta moved what the groups read; `flush` re-reads them
+        self.dirty = asyncio.Event()  # the groups are marked (`mark`); `_flush` makes them
+        self._within: float | None = None  # how soon after the last making the marks want them
+        self._nearer = asyncio.Event()  # a mark that may shorten the wait `_flush` is in
         self.lock = asyncio.Lock()
         self._at = 0.0  # when the groups were last read
         self.waiting = Folded()  # the subscription's events not yet stepped (TD-2500)
@@ -299,11 +301,56 @@ class Run:
             out = [s for s in out if s.focus != other]
         return out
 
+    def mark(self, *, soon: bool = False) -> None:
+        """The groups are to be made again (§4.5 *What an open page is sent*): within `HEADS_EVERY` of the last
+        making for `soon` (a reading that moved, a full stream's joining), else within `HEADS_DELTA_EVERY`. The
+        nearer of the marks wins."""
+        within = HEADS_EVERY if soon else HEADS_DELTA_EVERY
+        self._within = within if self._within is None else min(within, self._within)
+        self.dirty.set()
+        self._nearer.set()
+
     async def heads(self) -> dict[str, Any]:
-        """The groups, read now: `dirty` is cleared first, so a delta that lands meanwhile marks the next."""
+        """The groups, read now: the marks are cleared first, so a delta that lands meanwhile marks the next. A
+        making that fails marks them again, to be tried `HEADS_EVERY` later."""
+        self._unmark()
+        self._at = self._clock()
+        try:
+            return await self._regroup(self.state)
+        except Exception:
+            self.mark(soon=True)
+            raise
+
+    def _unmark(self) -> None:
         self.dirty.clear()
-        self._at = time.monotonic()
-        return await self._regroup(self.state)
+        self._within = None
+
+    def _clock(self) -> float:
+        return time.monotonic()
+
+    def _left(self) -> float:
+        """Seconds until a making is due: the marks' time, or with none `HEADS_IDLE_EVERY`, from the last one."""
+        within = (self._within or HEADS_EVERY) if self.dirty.is_set() else HEADS_IDLE_EVERY
+        return self._at + within - self._clock()
+
+    async def _wait(self, woken: asyncio.Event, seconds: float) -> None:
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(woken.wait(), seconds)
+
+    async def _until_due(self) -> None:
+        """Return once a making is due for a full stream; with none open nothing is, and marks are dropped."""
+        while True:
+            if not self.full:
+                self._unmark()
+                await self.dirty.wait()  # a full stream's joining marks
+                continue
+            if (left := self._left()) <= 0:
+                return
+            if self.dirty.is_set():
+                self._nearer.clear()
+                await self._wait(self._nearer, left)
+            else:
+                await self._wait(self.dirty, left)
 
     def to_all(self, streams: list[Stream], msg: dict[str, Any]) -> None:
         if streams:
@@ -319,7 +366,7 @@ class Run:
         if not full:
             return
         if not always and all(s.heads_key is not None for s in full):
-            self.dirty.set()
+            self.mark()
             self.to_all(full, msg)
             return
         got = await self.heads()
@@ -364,20 +411,15 @@ class Run:
 
     async def _flush(self) -> None:
         while True:
-            await self.dirty.wait()
-            await asyncio.sleep(max(0.0, self._at + HEADS_EVERY - time.monotonic()))
+            await self._until_due()
             if self._clear is not None:  # before the lock, so no delta waits with it
                 await self._clear()
             async with self.lock:
-                if not self.dirty.is_set():
-                    continue
-                if not self.full:
-                    self.dirty.clear()
+                if self._left() > 0 or not self.full:  # a delta made them meanwhile, or the page went
                     continue
                 try:
                     got = await self.heads()
-                except Exception:  # noqa: BLE001 — an agent that could not answer: try again next time
-                    self.dirty.set()
+                except Exception:  # noqa: BLE001 — an agent that could not answer: `heads` marked them again
                     continue
                 key = json.dumps(got, sort_keys=True)
                 text = json.dumps({"event": "groups", **got})
@@ -397,7 +439,7 @@ class Run:
         """A reading the steps draw from changed (TD-2500): the groups are marked for the flush, and the records drawn
         from it (`None`, every one) are redrawn by a step each, so none keeps what the last reading drew and a redraw of
         every record holds the lock for one record at a time."""
-        self.dirty.set()
+        self.mark(soon=True)
         if ids is None:
             self.waiting.put({"event": "redraw", "ids": None})  # the step puts one for each record it keeps
         for sid in sorted(ids or ()):
@@ -421,6 +463,7 @@ class Run:
         try:
             async with self._open() as c:
                 self.state = await self._seed()
+                self._at = self._clock()  # the page's load drew the groups: the first joining's making is counted from here
                 flusher = asyncio.ensure_future(self._flush())
                 reader = asyncio.ensure_future(self._read(c, self.waiting))
                 _RUNS.add(self)
@@ -479,6 +522,8 @@ class Fanout:
             run.task = asyncio.ensure_future(self._main(run))
         else:
             run.streams.append(s)
+        if not s.light:  # a full stream's joining: its groups within `HEADS_EVERY` (TD-4810)
+            run.mark(soon=True)
 
     async def _main(self, run: Run) -> None:
         try:
