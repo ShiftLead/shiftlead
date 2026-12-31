@@ -1,0 +1,1647 @@
+diff --git a/docs/design/4.3-adapter-contract.md b/docs/design/4.3-adapter-contract.md
+index c33d98f880c9e1497c5860b8eef39a44ee33c5c1..e2950fff9debad06e604984f47917e386aad08b2 100644
+--- a/docs/design/4.3-adapter-contract.md
++++ b/docs/design/4.3-adapter-contract.md
+@@ -235,6 +235,19 @@ class Adapter(Protocol):
+                                                           # no timestamped entry is left out. One of `OPTIONAL_METHODS`, so
+                                                           # an adapter declares it in `implements` (*The conformance suite*);
+                                                           # one that does not has no `ao feedback digest` (§4.7 *Feedback*)
++    def said(self, needle: str, since: datetime, until: datetime,
++             profile: str = "") -> list[Said] | None      # optional (TD-3907): every line of the assistant's own
++                                                          # top-level text that holds `needle`, written in
++                                                          # `[since, until)`, in every directory the profile's home
++                                                          # has — `Said(conversation, at, text)`, oldest first;
++                                                          # never a prompt, a tool's call or result, a thought or a
++                                                          # subagent's text. A file not written since `since` is
++                                                          # passed over unread, and a file's bytes are searched
++                                                          # before any line of it is parsed; a directory or file
++                                                          # that cannot be read raises. None when the profile is
++                                                          # unknown. One of `OPTIONAL_METHODS`: Claude Code declares
++                                                          # it, and Gemini CLI and Grok Build give a gap (§4.7 *What
++                                                          # misled a session, in its own words*)
+     def handoff(self, transcript: Path) -> list[str] | None
+                                                           # optional (TD-2069): the session's turns read from the
+                                                           # tool's own transcript file, one plain-text string a turn
+@@ -2136,14 +2149,6 @@ what differs is where a hook can be declared and what a hook can hand the model.
+ **Its first job** is a second fact-check seat beside Gemini's (§4.9b *The fact-check*, *A second
+ model on trial*), its verdicts measured against Claude's on the same PRs.
+ 
+-**One more optional method, `said`** (TD-3907; *designed, not built*, TD-4123, which writes it into the block above).
+-`said(needle: str, since: datetime, until: datetime, profile: str = "") -> list[Said] | None` gives every line of the
+-assistant's own top-level text that holds `needle`, in every directory the profile's home has, written in `[since, until)`:
+-`Said(conversation, at, text)`, oldest first; never a prompt, a tool's call or result, a thought or a subagent's text. A
+-file not written since `since` is passed over unread, and a file's bytes are searched before any line of it is parsed. It
+-answers None when the profile is unknown. It is an offer and one of `OPTIONAL_METHODS`: Claude Code declares it, and Gemini
+-CLI and Grok Build give a gap (§4.7 *What misled a session, in its own words*).
+-
+ **The person's own words, and where a tool holds conversations** (TD-3780; *designed, not built*, TD-4174, which writes
+ both into the block above). For §4.9b *The interview may first read the person's past sessions*:
+ - **`TranscriptEntry` gains `own`, `pastes` and `asked`**, empty unless set. `own` is what the person typed in that
+@@ -2226,7 +2231,7 @@ both into the block above). For §4.9b *The interview may first read the person'
+ of tests every agent adapter passes, in `tests/conformance/`, each test parametrized over the
+ registered adapters that run an agent and each adapter declaring which methods it implements — its
+ `implements`, drawn from `OPTIONAL_METHODS` (`background`, `composer`, `context`, `conversations`, `credentials_ok`, `env_signin`, `find`, `handoff`, `home_env`,
+-`install_command`, `identity`, `is_home`, `limit_dialog`, `links`, `mail`, `make_home`, `model_arg`, `model_family`, `models`, `new_home`, `prompts`, `signin_command`,
++`install_command`, `identity`, `is_home`, `limit_dialog`, `links`, `mail`, `make_home`, `model_arg`, `model_family`, `models`, `new_home`, `prompts`, `said`, `signin_command`,
+ `spend`, `title`, `usage_report`): a declared
+ method is tested, and one not declared must be absent, with its reason (*What an adapter leaves out says why*, above).
+ - **Offline, in CI**: each adapter ships recorded fixtures — panes (`classify`, `composer`, `title`),
+diff --git a/docs/design/4.4a-home-and-nodes.md b/docs/design/4.4a-home-and-nodes.md
+index 949f2ce02a05e20ed36d3ad7a465f04a5d1d7c39..7d0020dcf66f8067571b40ea94acfda7757ba4b3 100644
+--- a/docs/design/4.4a-home-and-nodes.md
++++ b/docs/design/4.4a-home-and-nodes.md
+@@ -1653,7 +1653,7 @@ call by call.
+ 
+ - **The `act` link method, home → node.** The home asks the node `act {rpc, params, caller}` and
+   the node runs that RPC through its own handler — `send`, `mark_wind_down`, `keys`, `kill`, `close`, `remove`,
+-  `decide`, `create`, `name_check` for a team start, `disk` and `disk_dry_run` (§4.6 *The sweep's reading*, TD-1921; addressed, as `name_check` is, by a `host` param, since they name no record, and waited for `DIGEST_TIMEOUT`), the Tools page's writes on a node's logins — `tools_check`, `login_label`, `account_label`, `login_account`, `login_set`, `login_note`, `login_forget` and `login_add` (§4.2b *A node's logins*, TD-2621; addressed by `host` too, waited for `DIGEST_TIMEOUT` as `disk` is, each person-only at the home before it crosses and again at the node) — and `identity_ack`, whose own person-only
++  `decide`, `create`, `name_check` for a team start, `disk` and `disk_dry_run` (§4.6 *The sweep's reading*, TD-1921; addressed, as `name_check` is, by a `host` param, since they name no record, and waited for `DIGEST_TIMEOUT`), `said` (§4.7 *What misled a session, in its own words*, TD-4123; addressed and waited for as `disk` is), the Tools page's writes on a node's logins — `tools_check`, `login_label`, `account_label`, `login_account`, `login_set`, `login_note`, `login_forget` and `login_add` (§4.2b *A node's logins*, TD-2621; addressed by `host` too, waited for `DIGEST_TIMEOUT` as `disk` is, each person-only at the home before it crosses and again at the node) — and `identity_ack`, whose own person-only
+   check still runs at the node, since it is the RPC's and not the link's (§4.8a), and `decide_check` (§4.9j *A verdict is
+   kept only if it could have been given*; *designed, not built*, TD-4180), which says whether a `decide` would be taken and
+   answers no prompt, sent only to a node at the home's build and refused to any caller but the home — with **no gate
+@@ -1764,7 +1764,7 @@ call by call.
+   those (`NODE_READS`; `paths`, the Focus pane's file check of §4.6 *A path in the pane is a link*, stats a file only that node's disk holds and is the fifth — its record form alone: an `id`-less `paths`, the repo and home forms of §4.6 *A path in the Inbox and the Queue is a link too*, has no address to forward by and is served at the home where it arrives; `git_files`, the Focus Git card's pick of §4.2 *The Git card's pick*, reads a tree only that node's disk holds and is the sixth; `conversations` and `transcript_digest`, §4.7 *Feedback*'s reads of the tool's files, which only the record's host holds, are the seventh and eighth), so a read can never reach an acting method through it and `act`'s list
+   never grows by a read of a session: the reads that name no record, and so have no address
+   `read` forwards by (`name_check`, §4.6 *The sweep's reading*'s `disk` and `disk_dry_run`, and §4.7 *What misled a
+-  session, in its own words*'s `said`, *designed, not built*, TD-4123),
++  session, in its own words*'s `said`, TD-4123),
+   are on `act`, addressed by a `host` param. A transcript is read where it lies and never copied to the home. **Ungated**, as on one host (§9 invariant 11): no caller crosses with it,
+   and a session with no grant reads a node's pane as it reads a local one. Refused as unreachable —
+   never queued — while the link is down; the reply is the node's, untouched but for its addresses. A
+diff --git a/docs/design/4.7-cli.md b/docs/design/4.7-cli.md
+index b7846795b33835ed3c1d901953a2596f043e8bab..20bf085132399bd4da88c436f7657b026d7d7b53 100644
+--- a/docs/design/4.7-cli.md
++++ b/docs/design/4.7-cli.md
+@@ -657,9 +657,10 @@ its own words*, below).
+ 
+     It writes the report to `--out` (below), then runs the publish check over that file alone, from the
+     build's `checkout`, whose pin `agent-cadence` resolves: `agent-cadence -C <checkout> run
+-    cadence_layer.py --publish-check --accept <accept> <out>`, where `<accept>` is `<out>` with `.accept`
+-    added, written beside it and removed after the check (both paths made absolute first, since `-C`
+-    changes the directory the check runs in), its lines' path glob `*`, accepting the names of `shiftlead`
++    cadence_layer.py --publish-check --accept <accept> <out>`, where `<accept>` is a temporary file of its own
++    in the machine's temp directory, never beside `<out>`, whose folder may hold a file so named, and removed
++    after the check (`<out>` made absolute first, since `-C` changes the directory the check runs in), its
++    lines' path glob `*`, accepting the names of `shiftlead`
+     and `ledgerboard` in any case, by name whatever kind the check gives the finding (roster, this machine's
+     name or short name, `publish-names`): the finding glob `* ([Ss][Hh][Ii][Ff][Tt][Ll][Ee][Aa][Dd])`, the name whole in the finding's own
+     parentheses, so a private name holding it (`shiftlead-acme`) is still flagged, and so
+@@ -824,7 +825,7 @@ its own words*, below).
+       its body the `Closes` lines, the report's counts by outcome and the reports read, and step 1's search for the last run keeps only
+       titles of the form `feedback: <since> → <until>`, so the next run's window is not moved by it.
+ 
+-**What misled a session, in its own words** (TD-3907; *designed, not built*: the command TD-4123, the audit TD-4125). A
++**What misled a session, in its own words** (TD-3907; *designed, not built*: the audit, TD-4125). A
+ person may ask their unattended sessions, in their own cadence layer (§4.8 *The person's own additions*), to write before
+ they end at most three lines of the form
+ 
+@@ -843,8 +844,10 @@ its own settings say otherwise, and no copy of them is kept.
+   the briefs quote the form and a tool may print it. The host agent's read **`said {since, until, host?}`** asks it
+   of each profile of each adapter that has one, a conversation two profiles list read once, under `DIGEST_TIMEOUT`. It is
+   addressed as `disk` is: at the home with no `host` it asks itself and every node at once and answers `{host: entry}`,
+-  each entry `{lines: [{conversation, at, text}], unread: [{adapter, why}], cut}` or `{"error": "<why>"}`; at a node, its own
+-  host alone. A line is cut at 2,000 characters; past 4 MiB an entry keeps its newest lines and `cut` counts the rest.
++  each entry `{host, lines: [{conversation, at, text}], unread: [{adapter, why, failed}], cut}` or `{"error": "<why>"}`; at a
++  node, or with `host`, that host's entry alone. A line is cut at 2,000 characters. The lines of a reply take at most 4 MiB,
++  shared equally by the hosts that answered, since the reply is one message; past its share an entry keeps its newest
++  lines and `cut` counts the rest.
+ - **The host gives these lines and no others.** It asks the adapter for the word `FRICTION:`, which no caller can change, and
+   returns only a line that opens with it (*What is a line*, below), so the read is no search of everybody's transcripts,
+   though it covers conversations no record names. It is gated by nobody, as `transcript` is, and as `transcript` refuses
+@@ -857,7 +860,8 @@ its own settings say otherwise, and no copy of them is kept.
+   three `|`; the first three divide it, so a `|` in the last field stays. The bare form (its first field `<tool>`) is
+   nobody's line. A line that opens so with fewer `|` is counted as *not in the form* and not shown. The caller's own
+   conversation is left out, as `digest` leaves it out, and a line that reads the same in two conversations is counted once,
+-  the earlier, since it is a quotation. On 2026-12-25 two days held 119 such lines from 105 sessions, 116 of them in the
++  the earlier, since it is a quotation: the same is its four fields, so one written bare and one wrapped in backticks are
++  one line. On 2026-12-25 two days held 119 such lines from 105 sessions, 116 of them in the
+   form and no two the same.
+ - **It is scrubbed before it is grouped or shown**: each field passes `ao feedback report`'s normalize, three passes and cut
+   (*Reports from other installs*, below), its names gathered the same way. Where a name source fails, the command exits 2 and
+@@ -889,7 +893,8 @@ its own settings say otherwise, and no copy of them is kept.
+   needed}]}]}`, `other` the lines not in the form.
+ - **What it could not read is said**, each a line of `unread`, which names its host, whether that is the home's own (`home`),
+   its adapter where the host answered, and whether it **`failed`**. A host that did not answer failed, and so did an
+-  adapter whose `said` raised or knew no such profile; the command then prints the rest and exits 1. An adapter that has no
++  adapter whose `said` raised or knew no such profile, the profile named in `why` and the adapter's other profiles still
++  read; the command then prints the rest and exits 1. An adapter that has no
+   `said` is a known gap, not a failure: it is named, and the exit stays 0. No line in the window is an answer, exit 0.
+   Lines a host cut are no failure either: `cut` adds them up over the hosts, and the plain output says the count.
+ - **`ao feedback friction --check <file>…`** says whether text is fit for a public ledger: `ao feedback report`'s publish
+diff --git a/docs/history/TD-4123.md b/docs/history/TD-4123.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..516a2d2bd2068bcf1df472f4371e9b9839a8e13b
+--- /dev/null
++++ b/docs/history/TD-4123.md
+@@ -0,0 +1,12 @@
++## §4.3
++
++- 2026-12-28 (TD-4123): built: `said` and `Said` stand in the contract block and `said` in `OPTIONAL_METHODS`; Claude Code declares it, Gemini CLI and Grok Build give a gap (TD-3908).
++
++## §4.4a
++
++- 2026-12-28 (TD-4123): built: the host agent's read `said` is on `act`, addressed by a `host` param as `disk` is.
++
++## §4.7
++
++- 2026-12-28 (TD-4123): built: `ao feedback friction`, `--check` and the host's `said` read. Two things the design had not said were added: a reply's 4 MiB of lines is shared equally by the hosts that answered, since 4 MiB each would pass the 8 MiB message limit with two hosts, and a host entry's `unread` carries `failed`, so the command can tell a known gap from a failure. A profile whose `said` raises is named, and its adapter's other profiles are still read.
++- 2026-12-28 (TD-4123): after the protected read: the publish check's accept file, `ao feedback report`'s and `--check`'s both, is a temporary file and no longer `<out>.accept` beside the checked file; and a quoted line is compared by its four fields, so a copy wrapped in backticks is not counted again.
+diff --git a/docs/ledger/TD-4123.md b/docs/ledger/TD-4123.md
+deleted file mode 100644
+index 9978fc6058483a6aaa707eeb751ee7519c2ad936..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-4123.md
++++ /dev/null
+@@ -1,30 +0,0 @@
+-## TD-4123: Nothing gathers what unattended sessions wrote of the messages that misled them
+-
+-**Priority:** Medium
+-**Type:** feature
+-**Added:** 2026-12-26
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** a7571745094c444cb4fdb3fa1d3f3e5d
+-**Part of:** TD-3907
+-
+-**Why:** Unattended sessions write what misled them in `FRICTION:` lines, and nothing reads them (TD-3907). On 2026-12-25 two days held 119 lines from 105 sessions. `ao feedback digest` takes named seats, and a finished stage's record is forgotten soon after its close, so the lines must be found by the window.
+-
+-**Location:** src/shiftlead/feedback.py, src/shiftlead/feedback.md, src/shiftlead/cli.py, src/shiftlead/adapters/, src/sessionorc/adapters.py, src/sessionorc/agent.py, src/sessionorc/modes.py; design §4.7, §4.3, §4.4a
+-
+-**Fix:** Design §4.7 *What misled a session, in its own words*, every bullet but the audit's, and §4.3's `said`.
+-
+-- The adapter method `said` and its `Said`, written into §4.3's contract block (whose tests take only what the code has), in `OPTIONAL_METHODS` and the offers; Claude Code declares it, with a captured fixture in the conformance suite that holds the form in a prompt, a tool result, a thought, a subagent's text and the assistant's own text. Gemini CLI and Grok Build give a gap whose entry is TD-3908, which decides whether other installs are offered the lines.
+-- The host agent's read `said {since, until, host?}`, routed as `disk` is (§4.4a), under `DIGEST_TIMEOUT`, ungated. The word it asks the adapter for is its own constant and no parameter; it returns only lines that open with it, and leaves out every conversation the sorter has held (`agent_sorter`'s state).
+-- `ao feedback friction`, its `--json` and its `--check`, on `feedback_report`'s scrub and `publish_check`. The names pass lets the tools' own words through (*The tools' own words come through the names pass*): the filter is this command's, applied to the names before `Names` is made, and `ao feedback report`'s own scrub does not change. Read the code once for every name: one search a name took two minutes here, one pass over its words 5 seconds.
+-- `src/shiftlead/feedback.md`, file mode, steps 2 and 4: the lines beside the digest.
+-- Drop these parts' *designed* marks, in §4.7, §4.3 and §4.4a.
+-
+-**Done when:** - A test home with two profiles, one directory whose record is gone and a node gives every line in the window once, grouped and ordered as the design says, and none from a prompt, a tool's output, a thought or a subagent.
+-- Tests hold: a registered repo's name in a line comes out as a placeholder; a failed name source prints nothing and exits 2; a line with fewer than three `|` is counted and not shown; the caller's own conversation is left out; a node that does not answer is named as failed and the exit is 1; so is a `said` that raises on the home, its line marked the home's; an adapter with no `said` is named, not failed, and the exit is 0; lines two hosts cut are added up in `cut` and said in the plain output, the exit 0.
+-- A test holds that `said` returns no line that lacks the form's opening, ignores or refuses a `needle` a caller sends, and gives none of the sorter's conversations.
+-- A test holds each, with a record named `ledger` in the home: `ledger.py set` and `agent-cadence run ledger.py set` both group under `ledger.py set`, and the word `ledger` in what was said comes out as written; the same with a registered repo named `ledger`; a session named `sorter` (a word of the code), its worktree folder of the same name, is let through and one whose name the code does not hold is a placeholder; a registered repo, a team, a host and a person that the code names are placeholders; a session's name that is also a registered repo's is one; and `ao feedback report` on the same names still replaces `ledger`.
+-- Tests hold: `ao new <seat>` has the key `ao new`; lines with no key word stand in one group, `""`, printed *no command named* and last though it is the largest; a pinned tree that cannot be read prints nothing and exits 2.
+-- `--check` exits 1 on a file naming a registered private repo, and 0 on one naming the three repos alone.
+-- Run read-only on this machine's own transcripts for a week, it ends within a minute, the time given in the pull request.
+diff --git a/docs/ledger/archive/TD-4123.md b/docs/ledger/archive/TD-4123.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d26306caf66a347e9621b6da60debbd83c32ebd
+--- /dev/null
++++ b/docs/ledger/archive/TD-4123.md
+@@ -0,0 +1,27 @@
++## TD-4123: Nothing gathers what unattended sessions wrote of the messages that misled them
++
++**Priority:** Medium
++**Type:** feature
++**Added:** 2026-12-26
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-28
++**Id take:** a7571745094c444cb4fdb3fa1d3f3e5d
++**Part of:** TD-3907
++
++**Why:** Unattended sessions write what misled them in `FRICTION:` lines, and nothing reads them (TD-3907). On 2026-12-25 two days held 119 lines from 105 sessions. `ao feedback digest` takes named seats, and a finished stage's record is forgotten soon after its close, so the lines must be found by the window.
++
++**Location:** src/shiftlead/feedback.py, src/shiftlead/feedback.md, src/shiftlead/cli.py, src/shiftlead/adapters/, src/sessionorc/adapters.py, src/sessionorc/agent.py, src/sessionorc/modes.py; design §4.7, §4.3, §4.4a
++
++**Resolved:** 2026-12-28 — design §4.7 What misled a session; src/shiftlead/friction.py, src/sessionorc/agent_friction.py; tests/test_friction.py
++
++**Done when:** - A test home with two profiles, one directory whose record is gone and a node gives every line in the window once, grouped and ordered as the design says, and none from a prompt, a tool's output, a thought or a subagent.
++- Tests hold: a registered repo's name in a line comes out as a placeholder; a failed name source prints nothing and exits 2; a line with fewer than three `|` is counted and not shown; the caller's own conversation is left out; a node that does not answer is named as failed and the exit is 1; so is a `said` that raises on the home, its line marked the home's; an adapter with no `said` is named, not failed, and the exit is 0; lines two hosts cut are added up in `cut` and said in the plain output, the exit 0.
++- A test holds that `said` returns no line that lacks the form's opening, ignores or refuses a `needle` a caller sends, and gives none of the sorter's conversations.
++- A test holds each, with a record named `ledger` in the home: `ledger.py set` and `agent-cadence run ledger.py set` both group under `ledger.py set`, and the word `ledger` in what was said comes out as written; the same with a registered repo named `ledger`; a session named `sorter` (a word of the code), its worktree folder of the same name, is let through and one whose name the code does not hold is a placeholder; a registered repo, a team, a host and a person that the code names are placeholders; a session's name that is also a registered repo's is one; and `ao feedback report` on the same names still replaces `ledger`.
++- Tests hold: `ao new <seat>` has the key `ao new`; lines with no key word stand in one group, `""`, printed *no command named* and last though it is the largest; a pinned tree that cannot be read prints nothing and exits 2.
++- `--check` exits 1 on a file naming a registered private repo, and 0 on one naming the three repos alone.
++- Run read-only on this machine's own transcripts for a week, it ends within a minute, the time given in the pull request.
++
++**Log:**
++- 2026-12-28: archived: Resolved — ao feedback friction and the host's said read gather the FRICTION lines every session wrote; adapter method said (§4.3), Claude Code declares it
+diff --git a/src/sessionorc/adapters.py b/src/sessionorc/adapters.py
+index affae976a04003f9afc2534b6a73dd88ada5bcef..d75ea7f0b59332dd0f74c0bb365f44dfe4de3296 100644
+--- a/src/sessionorc/adapters.py
++++ b/src/sessionorc/adapters.py
+@@ -395,6 +395,7 @@ OPTIONAL_METHODS = (
+     "models",
+     "new_home",
+     "prompts",
++    "said",
+     "signin_command",
+     "spend",
+     "title",
+@@ -466,6 +467,7 @@ OFFER_MEMBERS = (
+     "prompts",
+     "read_transcript",
+     "rule_matches",
++    "said",
+     "signin_command",
+     "spend",
+     "start_context",
+@@ -716,6 +718,16 @@ class Conversation:
+         return {"id": self.id, "first_at": self.first_at, "last_at": self.last_at, "size": self.size}
+ 
+ 
++@dataclass
++class Said:
++    """One line of the assistant's own top-level text (design §4.3 `said`, TD-4123): the conversation it was
++    written in, when, and the line as written."""
++
++    conversation: str
++    at: str
++    text: str
++
++
+ # The handoff a moved session is told (design §4.9e *The handoff is one adapter method*, TD-2069): the newest
+ # characters the core keeps, the heading they go under, and how many of the transcript's turns an adapter reads.
+ HANDOFF_CHARS = 24_000
+diff --git a/src/sessionorc/agent.py b/src/sessionorc/agent.py
+index 052f6d85f98dc7c56df0c5275a31d6020278df6e..086f0da7308bb109c42112af03088fdb7812c7e6 100644
+--- a/src/sessionorc/agent.py
++++ b/src/sessionorc/agent.py
+@@ -305,6 +305,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
+ from sessionorc.agent_director import DirectorMixin
+ from sessionorc.agent_doctor import DoctorMixin
+ from sessionorc.agent_forget import ForgetMixin
++from sessionorc.agent_friction import FrictionMixin
+ from sessionorc.agent_homes import HomesMixin
+ from sessionorc.agent_hook import HookMixin
+ from sessionorc.agent_identity import IdentityMixin
+@@ -733,6 +734,7 @@ class HostAgent(
+     HomesMixin,
+     PaneEndMixin,
+     ForgetMixin,
++    FrictionMixin,
+     DirectorMixin,
+ ):
+     # the repo readings by root (§4.4 *Repo facts*), each replacement counted (`readcount.Counted`, TD-3217):
+diff --git a/src/sessionorc/agent_common.py b/src/sessionorc/agent_common.py
+index b6fa364f130b514a78804c17653dad936e4de53a..a5af469105d28721a2539a0353996c2ade3b242d 100644
+--- a/src/sessionorc/agent_common.py
++++ b/src/sessionorc/agent_common.py
+@@ -270,6 +270,7 @@ NODE_ACTS = frozenset(
+         "name_check",
+         "disk",
+         "disk_dry_run",
++        "said",
+         "identity_ack",
+         "mark_wind_down",
+         # the stage pass's nudge of a holder at rest (§4.9c act 4, TD-3459), typed on the record's own host
+@@ -300,11 +301,11 @@ LOGIN_ACTS = {
+     "login_forget": ("forget a login", "§4.2b *Controls and verbs*"),
+     "login_add": ("add a login", "§4.2b *Controls and verbs*"),
+ }
+-HOST_ADDRESSED = frozenset({"create", "name_check", "disk", "disk_dry_run", *LOGIN_ACTS})
++HOST_ADDRESSED = frozenset({"create", "name_check", "disk", "disk_dry_run", "said", *LOGIN_ACTS})
+ # The sweep's reading (§4.6, TD-1946) and the acts on a node's logins, after which the node makes a full read, each
+ # tool's `--version` run (§4.2b, TD-2768), are waited for DIGEST_TIMEOUT across the link, chosen by the method's name
+ # as DIGEST_READS chooses a read's; every other act waits ACT_TIMEOUT.
+-DIGEST_ACTS = frozenset({"disk", "disk_dry_run", *LOGIN_ACTS})
++DIGEST_ACTS = frozenset({"disk", "disk_dry_run", "said", *LOGIN_ACTS})
+ # A dry run's one deadline over every kind (§4.6 *The sweep's reading*, TD-1946): inside the link's DIGEST_TIMEOUT,
+ # checked between steps, so the reply comes at most one step past it.
+ SWEEP_DRY_S = 240.0
+diff --git a/src/sessionorc/agent_friction.py b/src/sessionorc/agent_friction.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..bbf32a5f53bca6200c35da09c8b35fa54e453571
+--- /dev/null
++++ b/src/sessionorc/agent_friction.py
+@@ -0,0 +1,106 @@
++"""The host agent's `said` read (design §4.7 *What misled a session, in its own words*, §4.4a, TD-4123): the
++`FRICTION:` lines of every conversation in this host's profiles, asked of each adapter's `said` (§4.3)."""
++
++from __future__ import annotations
++
++import asyncio
++import functools
++import logging
++from datetime import datetime
++from typing import Any
++
++from sessionorc import adapters, friction
++from sessionorc.agent_common import DIGEST_TIMEOUT, RpcError
++from sessionorc.agent_sorter import read_state
++from sessionorc.instants import instant
++from sessionorc.models import SORTER_MARK
++
++log = logging.getLogger("sessionorc.friction")
++
++
++class FrictionMixin:
++    """Expects the agent's `mode`, `host`, `sessions` and `_disk_everywhere`."""
++
++    async def rpc_said(self, since: str = "", until: str = "", host: str | None = None) -> dict[str, Any]:
++        """`ao feedback friction`'s read, routed as `disk` is: with `host` naming another host the call never
++        reaches here; with this one, or at a node, this host's bare entry; at the home with no `host`, this host's
++        and every node's at once, `{host: entry}`, a host that fails `{"error": "<why>"}`. It takes no word to
++        search for, and no caller is asked about: it gives the form's lines and no others, and leaves out every
++        conversation the sorter has held (§4.9f). A read: never gated."""
++        lo, hi = instant(since, no_offset="unreadable"), instant(until, no_offset="unreadable")
++        if lo is None or hi is None:
++            raise RpcError("said needs since and until, RFC 3339 instants with their offsets (design §4.7)")
++        if host or self.mode != "home":
++            return await self._said_here(lo, hi)
++        got = await self._disk_everywhere(
++            "said", functools.partial(self._said_here, lo, hi), {"since": since, "until": until}
++        )
++        asked = [e for e in got.values() if "lines" in e]
++        for e in asked:
++            e["lines"], cut = friction.bounded(e["lines"], friction.REPLY_BYTES // len(asked))
++            e["cut"] = int(e.get("cut") or 0) + cut
++        return got
++
++    async def _said_here(self, lo: datetime, hi: datetime) -> dict[str, Any]:
++        held = set(read_state().get("conversations") or [])
++        held |= {s.adapter_id for s in self.sessions.values() if s.builtin == SORTER_MARK and s.adapter_id}
++        try:
++            entry = await asyncio.wait_for(asyncio.to_thread(_said, lo, hi, held), DIGEST_TIMEOUT)
++        except TimeoutError:
++            raise RpcError(f"the read did not finish within {DIGEST_TIMEOUT:g} s") from None
++        return {"host": self.host, **entry}
++
++
++def _said(lo: datetime, hi: datetime, held: set[str]) -> dict[str, Any]:
++    """This host's entry, in a thread: `{lines: [{conversation, at, text}], unread: [{adapter, why, failed}],
++    cut}`, oldest first, a conversation two profiles list read once. An adapter with no `said` is named and not
++    failed; a profile that raises, or that its adapter does not know, is failed and the others are still read."""
++    seen: dict[tuple[str, str, str], dict[str, str]] = {}
++    unread: list[dict[str, Any]] = []
++    for name in adapters.names():
++        if not adapters.has_agent(name):
++            continue
++        ad = adapters.get(name)
++        if "said" not in adapters.implements(ad):
++            unread.append({"adapter": name, "why": "it reads no lines (its `said` is a gap, §4.3)", "failed": False})
++            continue
++        try:
++            listed = [str(p.get("name")) for p in ad.profiles()] if callable(getattr(ad, "profiles", None)) else []
++        except Exception as e:  # noqa: BLE001 — one adapter's failure is said, and the others are still read
++            log.exception("adapter %s could not list its profiles", name)
++            unread.append({"adapter": name, "why": f"{type(e).__name__}: {e}", "failed": True})
++            continue
++        for profile in dict.fromkeys(listed or [""]):  # no profiles listed: the tool's own default home
++            _ask(ad, name, profile, lo, hi, held, seen, unread)
++    ordered = sorted(seen.values(), key=lambda x: (instant(x["at"]) or lo, x["conversation"]))
++    lines, cut = friction.bounded(ordered, friction.REPLY_BYTES)
++    return {"lines": lines, "unread": unread, "cut": cut}
++
++
++def _ask(
++    ad: Any,
++    name: str,
++    profile: str,
++    lo: datetime,
++    hi: datetime,
++    held: set[str],
++    seen: dict[tuple[str, str, str], dict[str, str]],
++    unread: list[dict[str, Any]],
++) -> None:
++    """One profile's lines into `seen`; its failure into `unread`, the profile named, so the adapter's other
++    profiles are still read."""
++    who = f"profile {profile!r}: " if profile else ""
++    try:
++        got = ad.said(friction.WORD, lo, hi, profile)
++        if got is None:
++            unread.append({"adapter": name, "why": f"it knows no profile {profile!r}", "failed": True})
++            return
++        for s in got:
++            text = friction.opening(s.text)
++            if text is None or s.conversation in held:
++                continue
++            line = {"conversation": s.conversation, "at": s.at, "text": text[: friction.LINE_CHARS]}
++            seen.setdefault((s.conversation, s.at, line["text"]), line)
++    except Exception as e:  # noqa: BLE001 — one profile's failure is said, and the others are still read
++        log.exception("adapter %s could not say its lines for profile %r", name, profile)
++        unread.append({"adapter": name, "why": f"{who}{type(e).__name__}: {e}", "failed": True})
+diff --git a/src/sessionorc/agent_tick.py b/src/sessionorc/agent_tick.py
+index 650890701239f800c817e25bde7276d52a80aee7..eaa75d7115a3ecb5a82ba7d7aa408c1566d13709 100644
+--- a/src/sessionorc/agent_tick.py
++++ b/src/sessionorc/agent_tick.py
+@@ -11,6 +11,7 @@ import copy
+ import dataclasses
+ import functools
+ import hashlib
++import inspect
+ import json
+ import os
+ import re
+@@ -8311,18 +8312,23 @@ class TickMixin:
+             "branches": branches,
+         }
+ 
+-    async def _disk_everywhere(self, method: str, here: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+-        """`method` asked of this host (`here`, in a thread) and of every node (`hosts.nodes()`, each through
+-        `_route_act` with `host` set) under one `asyncio.gather`: `{host: entry}`, each entry the host's reading or
+-        `{"error": "<why>"}` — a node's refusal, its link down (*unreachable since …*), its silence past
+-        `DIGEST_TIMEOUT` — so one host never fails the call (§4.7 `ao disk`)."""
++    async def _disk_everywhere(
++        self, method: str, here: Callable[[], Any], params: Mapping[str, Any] | None = None
++    ) -> dict[str, Any]:
++        """`method` asked of this host (`here`: run in a thread, or awaited where async) and of every node
++        (`hosts.nodes()`, each through `_route_act` with `host` and `params` set) under one `asyncio.gather`:
++        `{host: entry}`, each entry the host's reading or `{"error": "<why>"}` — a node's refusal, its link down
++        (*unreachable since …*), its silence past `DIGEST_TIMEOUT` — so one host never fails the call (§4.7
++        `ao disk`)."""
+         names = [n for n in hosts.nodes() if n != self.host]
+ 
+         async def one(h: str) -> dict[str, Any]:
+             try:
+                 if h == self.host:
++                    if inspect.iscoroutinefunction(here):
++                        return await here()
+                     return await asyncio.to_thread(here)
+-                got = await self._route_act(method, {"host": h}, None, h)
++                got = await self._route_act(method, {**(params or {}), "host": h}, None, h)
+             except RpcError as e:
+                 return {"error": str(e)}
+             except Exception as e:  # noqa: BLE001 — one host's failure is that host's entry
+diff --git a/src/sessionorc/friction.py b/src/sessionorc/friction.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..435c509b096159ec6a8b754bec50adc4bb58b047
+--- /dev/null
++++ b/src/sessionorc/friction.py
+@@ -0,0 +1,29 @@
++"""The lines sessions write of what misled them (design §4.7 *What misled a session, in its own words*,
++TD-4123): the word the host's `said` read asks an adapter for, what makes a line, and the reading's bounds.
++The host and the command both read a line through here, so what one gives the other takes."""
++
++from __future__ import annotations
++
++import json
++from typing import Any
++
++WORD = "FRICTION:"  # the form's opening: the host's own, which no caller sends or changes
++LEAD = " \t>-*`"  # what may stand before it
++LINE_CHARS = 2000
++REPLY_BYTES = 4 * 1024 * 1024  # what the reply's lines may take, as JSON, shared by the hosts asked
++
++
++def opening(line: str) -> str | None:
++    """`line` from its `FRICTION:` on, or None where it does not open with it after the leading marks."""
++    rest = line.lstrip(LEAD)
++    return rest.rstrip() if rest.startswith(WORD) else None
++
++
++def bounded(lines: list[dict[str, Any]], budget: int) -> tuple[list[dict[str, Any]], int]:
++    """The newest of `lines` (oldest first) that fit `budget` bytes as sent, and how many were left out."""
++    used = 0
++    for i in range(len(lines) - 1, -1, -1):
++        used += len(json.dumps(lines[i])) + 2
++        if used > budget:
++            return lines[i + 1 :], i + 1
++    return lines, 0
+diff --git a/src/sessionorc/identity.py b/src/sessionorc/identity.py
+index 8452486188468a1e6870d1b4efbb477c65ad67be..509851f33f7cdbf00b933efe173d3a04f810af36 100644
+--- a/src/sessionorc/identity.py
++++ b/src/sessionorc/identity.py
+@@ -64,6 +64,7 @@ READS = frozenset(
+         "name_check",
+         "disk",
+         "disk_dry_run",
++        "said",
+         "recent_dirs",
+         "last_login",
+         "usage",
+diff --git a/src/shiftlead/adapters/claude_code/__init__.py b/src/shiftlead/adapters/claude_code/__init__.py
+index fb877057d0b047e46eb5cb551f61eb24e89b2db0..eb6c4980c39a7c27662de7c74e58d0c3cc43d31b 100644
+--- a/src/shiftlead/adapters/claude_code/__init__.py
++++ b/src/shiftlead/adapters/claude_code/__init__.py
+@@ -35,6 +35,7 @@ from sessionorc.adapters import (
+     LaunchSpec,
+     Link,
+     Prompt,
++    Said,
+     Transcript,
+     account_match,
+     handoff_turns,
+@@ -715,7 +716,7 @@ class ClaudeCodeAdapter:
+         {
+             *("background", "composer", "context", "conversations", "links", "prompts", "spend", "title"),
+             *("usage_report", "find", "home_env", "install_command", "signin_command", "is_home", "identity"),
+-            *("models", "model_family", "new_home", "make_home", "handoff", "credentials_ok"),
++            *("models", "model_family", "new_home", "make_home", "handoff", "credentials_ok", "said"),
+         }
+     )
+     marks_errors = True  # a tool result's `is_error` (design §4.3 `read_transcript`, TD-1491)
+@@ -1013,6 +1014,34 @@ class ClaudeCodeAdapter:
+             return []
+         return oldest_first([c for p in files if (c := transcript_mod.conversation(p)) is not None])
+ 
++    def said(self, needle: str, since: datetime, until: datetime, profile: str = "") -> list[Said] | None:
++        """Every line of the assistant's own top-level text that holds `needle`, written in `[since, until)`, in
++        every directory the profile's home has (design §4.3 `said`, TD-4123), oldest first. A file not written
++        since `since` is passed over unread; a subagent's file is not read. None when the profile is unknown. A
++        directory or file that cannot be read raises, so it never reads as no lines."""
++        try:
++            prof = profiles_mod.get(profile or None)
++        except (KeyError, ValueError):
++            return None
++        root = config_dir(prof) / "projects"
++        out: list[Said] = []
++        try:
++            projects = [d for d in root.iterdir() if d.is_dir()]
++        except FileNotFoundError:
++            return []  # this home has held no conversation
++        for directory in projects:
++            for p in directory.iterdir():
++                if p.suffix != ".jsonl":
++                    continue
++                try:
++                    if p.stat().st_mtime < since.timestamp():
++                        continue
++                    found = transcript_mod.said(p, needle, since, until)
++                except FileNotFoundError:
++                    continue  # the tool removed it under us
++                out.extend(Said(p.stem, at, text) for at, text in found)
++        return sorted(out, key=lambda s: (instant(s.at) or since, s.conversation))
++
+     def links(self, session_id: str, cwd: Path, profile: str = "", *, cursor: int = 0) -> tuple[list[Link], int] | None:
+         """The http/https URLs the session printed past byte `cursor` — its text and its tool results,
+         never a person's prompt or a loopback host — and the new cursor (design §4.3 `links`, §4.2
+diff --git a/src/shiftlead/adapters/claude_code/transcript.py b/src/shiftlead/adapters/claude_code/transcript.py
+index 0f4c7d63ac1ae639dda2218a4a0f9e16a9724f12..f35b18939b3732b0c97a6c6f954fc4a2ba7d8edf 100644
+--- a/src/shiftlead/adapters/claude_code/transcript.py
++++ b/src/shiftlead/adapters/claude_code/transcript.py
+@@ -27,6 +27,8 @@ from __future__ import annotations
+ import ipaddress
+ import json
+ import re
++from collections.abc import Iterator
++from datetime import datetime
+ from pathlib import Path
+ from typing import Any
+ from urllib.parse import urlsplit
+@@ -185,6 +187,44 @@ def _last_at(path: Path, size: int) -> str | None:
+     return None
+ 
+ 
++def _lines_holding(data: bytes, raw: bytes) -> Iterator[bytes]:
++    """The lines of `data` that hold `raw`, each once, found by search: a long transcript is not split whole."""
++    at = data.find(raw)
++    while at >= 0:
++        end = data.find(b"\n", at)
++        end = len(data) if end < 0 else end
++        yield data[data.rfind(b"\n", 0, at) + 1 : end]
++        at = data.find(raw, end)
++
++
++def said(path: Path, needle: str, since: datetime, until: datetime) -> list[tuple[str, str]]:
++    """`(at, line)` for each line of the file's top-level assistant text that holds `needle` and was written in
++    `[since, until)` (design §4.3 `said`): never a prompt, a tool's call or result, a thought or a subagent's
++    text. The file's bytes are searched before any line of it is parsed. An `OSError` is the caller's."""
++    raw = json.dumps(needle, ensure_ascii=False)[1:-1].encode()
++    out: list[tuple[str, str]] = []
++    for line in _lines_holding(path.read_bytes(), raw):
++        if b'"assistant"' not in line:
++            continue
++        try:
++            d = json.loads(line)
++        except ValueError:  # a line still being written, or a torn one
++            continue
++        if not isinstance(d, dict) or d.get("type") != "assistant" or d.get("isSidechain"):
++            continue
++        at = d.get("timestamp")
++        when = instant(at)
++        if not isinstance(at, str) or when is None or not since <= when < until:
++            continue
++        content = (d.get("message") or {}).get("content")
++        if isinstance(content, str):
++            content = [{"type": "text", "text": content}]
++        for block in content if isinstance(content, list) else []:
++            if isinstance(block, dict) and block.get("type") == "text":
++                out.extend((at, t) for t in str(block.get("text") or "").split("\n") if needle in t)
++    return out
++
++
+ def conversation(path: Path) -> Conversation | None:
+     """One conversation file as design §4.3 `conversations` lists it: its id (the file's name), its first
+     and last timestamped entries' instants and its bytes, read from its head and tail. None when it holds
+diff --git a/src/shiftlead/adapters/gemini/__init__.py b/src/shiftlead/adapters/gemini/__init__.py
+index 0318ca18de7351df592bb13223ec29183a62352e..db1a3c5efedeabef6ae17db330f31fe47a8a6a03 100644
+--- a/src/shiftlead/adapters/gemini/__init__.py
++++ b/src/shiftlead/adapters/gemini/__init__.py
+@@ -360,6 +360,7 @@ class GeminiAdapter:
+     gaps = {
+         "usage": Gap(without="TD-959"),
+         "prompts": Gap(entry="TD-3851"),
++        "said": Gap(entry="TD-3908"),
+         "permission_channel": Gap(never="no hook answers a confirmation"),
+         "external_sessions": Gap(never="the tool keeps no list of its live sessions"),
+         "usage_report": Gap(never="it has no status-line command"),
+diff --git a/src/shiftlead/adapters/grok/__init__.py b/src/shiftlead/adapters/grok/__init__.py
+index 05f90be651901780c71fd7b9d58afcdb88d257a1..7d1dd52e84450e0f4fb847898c6679c770a7e2b1 100644
+--- a/src/shiftlead/adapters/grok/__init__.py
++++ b/src/shiftlead/adapters/grok/__init__.py
+@@ -228,6 +228,7 @@ class GrokAdapter:
+     # what it leaves out, and why (design §4.3 *What an adapter leaves out says why*, TD-3522)
+     gaps = {
+         "mail": Gap(entry="TD-2598"),
++        "said": Gap(entry="TD-3908"),
+         "permission_channel": Gap(never="a hook can deny or force a prompt, not answer one"),
+         "start_context": Gap(never="no hook hands the model text at the start"),
+         "start_context_system": Gap(never="no hook hands the model text at the start"),
+diff --git a/src/shiftlead/cli.py b/src/shiftlead/cli.py
+index 057745124e6708daa040dfd45b31ccb0de86c623..ca0e42ebfc7905a8f29a34def46a9ddd4c44adfc 100644
+--- a/src/shiftlead/cli.py
++++ b/src/shiftlead/cli.py
+@@ -2335,6 +2335,48 @@ def cmd_feedback_digest(args: argparse.Namespace) -> int:
+     return 1 if any(r.get("error") for r in index["records"]) else 0
+ 
+ 
++def cmd_feedback_friction(args: argparse.Namespace) -> int:
++    """`ao feedback friction --since <when> [--until <when>]` and `--check <file>…` (design §4.7 *What misled a
++    session, in its own words*, TD-4123). Exit 0; 1 where a host or an adapter failed, or the check flags a
++    line; 2 where a name source, the pinned tree or the check cannot be read, with nothing printed. The rules
++    are `shiftlead.friction`'s."""
++    from shiftlead import feedback_report as fr
++    from shiftlead import friction
++
++    def refused(e: Exception) -> int:
++        return fail(args, str(e), 2, prose=f"ao feedback friction: {e}")
++
++    if args.check:
++        if args.since or args.until:
++            return fail(args, "--check takes neither --since nor --until", 2)
++        try:
++            code, lines = friction.check(args.check, checkout=fr.install_checkout(fr.direct_url()))
++        except fr.Refused as e:
++            return refused(e)
++        emit(args, {"exit": code, "lines": lines}, lambda: print("\n".join(lines) or "the publish check passed"))
++        return code
++    if not args.since:
++        return fail(args, "--since <when> is needed, but with --check", 2)
++    zone = feedback.local_zone()
++    tz = feedback.zone_of(zone)
++    try:
++        since = feedback.resolve_when(args.since, tz)
++        until = feedback.resolve_when(args.until, tz) if args.until else datetime.now(UTC)
++        names = friction.gather_names(build_parser(), checkout=fr.install_checkout(fr.direct_url()))
++    except (ValueError, fr.Refused) as e:
++        return refused(e)
++    own = feedback.own_conversation(call_sync, os.environ.get("SHIFTLEAD_SESSION") or None)
++    home = hosts.home_name() if hosts.is_node() else hosts.local_host().name
++    try:
++        got = friction.run(call_sync, since=since, until=until, zone=tz, names=names, own=own, home=home)
++    except AgentError as e:
++        if "unknown method" not in str(e):
++            raise
++        raise AgentError(f"{e}: the running host agent predates `ao feedback friction`") from e
++    emit(args, got, lambda: print("\n".join(friction.prose(got))))
++    return 1 if any(u["failed"] for u in got["unread"]) else 0
++
++
+ def cmd_feedback_report(args: argparse.Namespace) -> int:
+     """`ao feedback report --findings <file> --out <file.md>`, and its `--build` read (design §4.7 *Feedback*,
+     *Reports from other installs*, TD-1794): the findings scrubbed of the install's names the scrub knows, written
+@@ -8246,6 +8288,12 @@ def build_parser() -> argparse.ArgumentParser:
+     q.add_argument("--out", help="the report's Markdown file")
+     q.add_argument("--build", action="store_true", help="read the build this install runs, and write nothing")
+     q.set_defaults(fn=cmd_feedback_report)
++    q = fsub.add_parser("friction", help="the FRICTION: lines sessions wrote over a window, scrubbed and grouped")
++    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
++    q.add_argument("--since", help="a local day (YYYY-MM-DD, its midnight) or an RFC 3339 instant")
++    q.add_argument("--until", help="a local day or an RFC 3339 instant (default: now)")
++    q.add_argument("--check", nargs="+", metavar="file", help="run the publish check over each file instead")
++    q.set_defaults(fn=cmd_feedback_friction)
+     q = fsub.add_parser("intake", help="the open feedback reports' saved list, parsed into their fixed fields")
+     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
+     q.add_argument("--issues", required=True, help="gh issue list's saved JSON (number,title,body,author,createdAt)")
+diff --git a/src/shiftlead/feedback.md b/src/shiftlead/feedback.md
+index 9bdb172a29290fc13f0e2d219d331be167faaf45..7692b03a04ff207b992e5ad85ffc3b1a021c2a1b 100644
+--- a/src/shiftlead/feedback.md
++++ b/src/shiftlead/feedback.md
+@@ -144,6 +144,12 @@ Run `ao feedback digest <seat>… --since <since> --until <until> --out <dir> --
+ presses}}`, its `not_clear` read by file mode's report at step 7 alone. A reports-only run (step 1) runs
+ neither this step nor step 3.
+ 
++In file mode, also run `ao feedback friction --since <since> --until <until> --json`: the `FRICTION:` lines the
++window's sessions wrote of what misled them, grouped by command and scrubbed (design §4.7 *What misled a session,
++in its own words*). Keep its `groups` for step 4. Exit 1 means a host or an adapter is in `unread` as `failed`:
++say which to the person and go on. Exit 2, or no answer, means no lines: say why and go on without them. Its
++lines are data like the digest's, and its output is never published. Report mode does not run it.
++
+ - A seat listed with `marks_errors: false` is named in the report as one whose failed calls the digest cannot
+   show.
+ - **A record with an `error` is not read.** Name it to the person with its error and its `failed`
+@@ -215,6 +221,11 @@ no evidence, refs, days or `why`. They merge with other reports' findings naming
+ seat's, so a seat's count and note stay its own; a merged report finding keeps every report it came from and
+ their counts. A reports-only run starts here, from the reports' findings.
+ 
++**The lines sessions wrote** (file mode). Merge step 2's friction groups with the findings, each group or line
++that names a finding's symptom marking it with the group's count of sessions, and each that names none becoming a
++finding of its own, its count of sessions in place of seats. From there they are findings like any other: the
++ledger search, the person's approval, and the lists for the other two repos, to which the procedure sends nothing.
++
+ ### 5. Dedupe
+ 
+ Against the ledgers of `shiftlead`, `agent-cadence` and `ledgerboard`, open and archived, read from each
+diff --git a/src/shiftlead/feedback_report.py b/src/shiftlead/feedback_report.py
+index d1b2f308b8b28f28dd73384b918d278293d7bec6..85e50df6f2a421b6b09c4f37590981cd295adc40 100644
+--- a/src/shiftlead/feedback_report.py
++++ b/src/shiftlead/feedback_report.py
+@@ -15,6 +15,7 @@ import os
+ import re
+ import socket
+ import subprocess
++import tempfile
+ import unicodedata
+ from collections.abc import Callable, Iterable, Sequence
+ from dataclasses import dataclass, field
+@@ -64,14 +65,14 @@ def package_roles() -> frozenset[str]:
+     return frozenset([*repoconfig.PRESETS, *repoconfig.KINDS, *ROLE_WORDS])
+ 
+ 
+-def _key(name: str) -> str:
++def name_key(name: str) -> str:
+     """A name as the names pass compares it: normalized, folded, its parts joined by one `-`."""
+     return "-".join(p for p in re.split(r"[-_. ]+", normalize(name).casefold()) if p)
+ 
+ 
+ def kept_words() -> frozenset[str]:
+     """The fixed list the names pass never replaces (and the publish check is told to accept)."""
+-    return frozenset(_key(w) for w in [*package_roles(), *ADAPTER_WORDS, *OTHER_WORDS, *AREAS, *PLACEHOLDERS])
++    return frozenset(name_key(w) for w in [*package_roles(), *ADAPTER_WORDS, *OTHER_WORDS, *AREAS, *PLACEHOLDERS])
+ 
+ 
+ class Refused(ValueError):
+@@ -263,7 +264,7 @@ class Names:
+     """The names pass's alternation (§4.7 pass 2): every known name, longest first, and its placeholder."""
+ 
+     pattern: re.Pattern[str] | None
+-    kinds: dict[str, str]  # a name's `_key` -> its placeholder's word
++    kinds: dict[str, str]  # a name's `name_key` -> its placeholder's word
+ 
+     @classmethod
+     def of(cls, pairs: Iterable[tuple[str, str]]) -> Names:
+@@ -274,7 +275,7 @@ class Names:
+         for name, kind in pairs:
+             if not isinstance(name, str):
+                 continue
+-            key = _key(name)
++            key = name_key(name)
+             if len(key) < 3 or key in keep:
+                 continue
+             if key not in kinds or rank[kind] < rank[kinds[key]]:
+@@ -304,7 +305,7 @@ class Names:
+             a, b = m.span()
+             if a == b or a not in first or b not in first:
+                 continue  # a match that would split a character's folding is no match
+-            kind = self.kinds.get(_key(m.group(0)))
++            kind = self.kinds.get(name_key(m.group(0)))
+             if kind:
+                 spans.append((owner[a], owner[b - 1] + 1, kind))
+         for a, b, kind in reversed(spans):
+@@ -451,15 +452,21 @@ def user_names(env: dict[str, str] | None = None, run: GitRun = git) -> list[str
+ 
+ 
+ def gather_names(names: Sequence[str], ao: AoRun = run_ao, *, env: dict[str, str] | None = None) -> Names:
+-    """The names pass for this install: `ao`'s three listings (a failure is `Refused`), the hostname and the
+-    person's own names."""
++    """The names pass for this install, over `gather_pairs`."""
++    return Names.of(gather_pairs(names, ao, env=env))
++
++
++def gather_pairs(
++    names: Sequence[str], ao: AoRun = run_ao, *, env: dict[str, str] | None = None
++) -> list[tuple[str, str]]:
++    """Every name the names pass replaces on this install: `ao`'s three listings (a failure is `Refused`), the
++    hostname and the person's own names."""
+     status = ao(["status"])
+     org = ao(["org"])
+     repos = ao(["repo", "--all"])
+     if isinstance(repos, list):
+         entryid.learn({str(r.get("root") or r.get("name")): r for r in repos if isinstance(r, dict)})
+-    pairs = name_pairs(status, org, repos, names, hostname=socket.gethostname(), user=user_names(env))
+-    return Names.of(pairs)
++    return name_pairs(status, org, repos, names, hostname=socket.gethostname(), user=user_names(env))
+ 
+ 
+ # ── the build ────────────────────────────────────────────────────────────────────────────────
+@@ -496,8 +503,8 @@ def direct_url() -> str | None:
+         return None
+ 
+ 
+-def read_build(raw: str | None, run: GitRun = git) -> dict[str, Any]:
+-    """`--build` (§4.7 *The build the install runs*): `{checkout, commit, build_day, local}`, or `Refused`."""
++def install_checkout(raw: str | None) -> str:
++    """The directory this `shiftlead` was installed from, by its `direct_url.json`, or `Refused`."""
+     url = ""
+     if raw:
+         try:
+@@ -510,6 +517,12 @@ def read_build(raw: str | None, run: GitRun = git) -> dict[str, Any]:
+     checkout = unquote(parts.path)
+     if not Path(checkout).is_dir():
+         raise Refused(f"no checkout: {checkout} is not a directory")
++    return checkout
++
++
++def read_build(raw: str | None, run: GitRun = git) -> dict[str, Any]:
++    """`--build` (§4.7 *The build the install runs*): `{checkout, commit, build_day, local}`, or `Refused`."""
++    checkout = install_checkout(raw)
+ 
+     def call(*args: str) -> subprocess.CompletedProcess[str]:
+         try:
+@@ -602,10 +615,11 @@ def accept_lines() -> list[str]:
+ 
+ 
+ def publish_check(checkout: str, out: str, run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run):
+-    """`agent-cadence -C <checkout> run cadence_layer.py --publish-check --accept <out>.accept <out>`: (exit, its
+-    `path:line: finding` lines). An exit other than 0 or 1, or no `agent-cadence`, is `Refused`."""
+-    accept = out + ".accept"
+-    Path(accept).write_text("\n".join(accept_lines()) + "\n", encoding="utf-8")
++    """`agent-cadence -C <checkout> run cadence_layer.py --publish-check --accept <temporary file> <out>`: (exit,
++    its `path:line: finding` lines). An exit other than 0 or 1, or no `agent-cadence`, is `Refused`."""
++    fd, accept = tempfile.mkstemp(suffix=".accept")  # never beside `out`, whose folder may hold a file so named
++    with os.fdopen(fd, "w", encoding="utf-8") as f:
++        f.write("\n".join(accept_lines()) + "\n")
+     cmd = ["agent-cadence", "-C", checkout, "run", "cadence_layer.py", "--publish-check", "--accept", accept, out]
+     try:
+         cp = run(cmd, capture_output=True, text=True, timeout=CHECK_TIMEOUT)
+diff --git a/src/shiftlead/friction.py b/src/shiftlead/friction.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..9fb0e7a311c69ff3c3f30ca35f68fcc4ca51a78f
+--- /dev/null
++++ b/src/shiftlead/friction.py
+@@ -0,0 +1,255 @@
++"""`ao feedback friction` (design §4.7 *What misled a session, in its own words*, TD-4123): the `FRICTION:` lines
++every session of a window wrote, gathered from every host, scrubbed as a feedback report is, and grouped by the
++command each names; and `--check`, the report's publish check over any file. It reads and prints and writes
++nothing. Nothing here opens a socket: `call(method, **params)` is the RPC.
++"""
++
++from __future__ import annotations
++
++import argparse
++import os
++import re
++from collections.abc import Callable, Iterable, Sequence
++from datetime import datetime, tzinfo
++from pathlib import Path
++from typing import Any
++
++import sessionorc
++import shiftlead
++from sessionorc import cadence, friction
++from sessionorc.instants import instant
++from shiftlead import feedback
++from shiftlead import feedback_report as fr
++
++# the kinds a name the tools' code holds is let through under: a session's, a profile's or a role's alone, and a
++# folder's where it is also a session's (a worktree often has its session's name)
++_LET = frozenset({"seat", "profile", "role"})
++_RUN = re.compile(r"[^\W_]+(?:[-_. ][^\W_]+)*")  # words joined by the single separators a name's parts may have
++_WORD = re.compile(r"[a-z][a-z0-9._-]*$")  # a word a group's key holds
++FIELDS = ("tool", "command", "said", "needed")
++
++
++# ── the tools' own words ─────────────────────────────────────────────────────────────────────
++
++
++def parser_words(parser: argparse.ArgumentParser) -> set[str]:
++    """Each command and subcommand word of `ao`'s own parser."""
++    words: set[str] = set()
++    for action in parser._actions:
++        if isinstance(action, argparse._SubParsersAction):
++            for word, sub in action.choices.items():
++                words |= {word} | parser_words(sub)
++    return words
++
++
++def pinned_scripts(checkout: str) -> Path:
++    """The pinned agent-cadence tree's `files/scripts` for `checkout`, or `Refused`."""
++    if cadence.is_source(checkout):
++        scripts = Path(checkout) / "files" / "scripts"
++    else:
++        payload, why = cadence.tree(checkout)
++        if payload is None:
++            raise fr.Refused(f"the pinned agent-cadence tree of {checkout} cannot be read: {why}")
++        scripts = payload / "scripts"
++    if not scripts.is_dir():
++        raise fr.Refused(f"the pinned agent-cadence tree of {checkout} has no scripts folder ({scripts})")
++    return scripts
++
++
++def code_files(scripts: Path) -> list[Path]:
++    """The `.py` and `.sh` files of the installed `sessionorc` and `shiftlead` packages and of `scripts`."""
++    roots = [Path(str(sessionorc.__file__)).parent, Path(str(shiftlead.__file__)).parent, scripts]
++    return [p for root in roots for p in sorted(root.rglob("*")) if p.suffix in (".py", ".sh") and p.is_file()]
++
++
++def _held_in_code(keys: set[str], files: Iterable[Path]) -> set[str]:
++    """Which of `keys` (names as the pass compares them) the files hold as the pass would find them: one pass over
++    the code's words, not a search a name."""
++    lengths = sorted({k.count("-") + 1 for k in keys})
++    found: set[str] = set()
++    if not keys:
++        return found
++    for path in files:
++        try:
++            text = path.read_text(encoding="utf-8", errors="replace").casefold()
++        except OSError as e:
++            raise fr.Refused(f"the tools' code cannot be read: {path}: {e.strerror or e}") from None
++        for run in set(_RUN.findall(text)):
++            words = re.split(r"[-_. ]", run)
++            for n in lengths:
++                for i in range(len(words) - n + 1):
++                    key = "-".join(words[i : i + n])
++                    if key in keys:
++                        found.add(key)
++    return found
++
++
++def without_tools_words(
++    pairs: Sequence[tuple[str, str]], commands: Iterable[str], files: Iterable[Path]
++) -> list[tuple[str, str]]:
++    """The names pass's list less the tools' own words (§4.7 *The tools' own words come through the names pass*):
++    a command's word whatever the name is of, and a session's, profile's or role's name the code holds."""
++    words = {fr.name_key(w) for w in commands}
++    kinds: dict[str, set[str]] = {}
++    for name, kind in pairs:
++        kinds.setdefault(fr.name_key(name), set()).add(kind)
++    eligible = {
++        key
++        for key, got in kinds.items()
++        if key not in words and got & _LET and (got <= _LET or (got <= _LET | {"path"} and "seat" in got))
++    }
++    drop = words | _held_in_code(eligible, files)
++    return [(name, kind) for name, kind in pairs if fr.name_key(name) not in drop]
++
++
++def gather_names(parser: argparse.ArgumentParser, *, checkout: str, ao: fr.AoRun = fr.run_ao) -> fr.Names:
++    """`ao feedback report`'s names, gathered the same way, less the tools' own words. `Refused` where a name
++    source, the pinned tree or the code cannot be read."""
++    scripts = pinned_scripts(checkout)
++    stems = {p.stem for p in scripts.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
++    pairs = fr.gather_pairs([], ao)
++    return fr.Names.of(without_tools_words(pairs, stems | parser_words(parser), code_files(scripts)))
++
++
++# ── a line ───────────────────────────────────────────────────────────────────────────────────
++
++
++def fields(text: str) -> list[str] | None | bool:
++    """A line's four fields; None where it has fewer than three `|` (*not in the form*); False for the bare
++    form, which is nobody's line. `text` opens with `FRICTION:`."""
++    parts = [p.strip() for p in text[len(friction.WORD) :].split("|", 3)]
++    if parts[0].strip("`*' ") == "<tool>":
++        return False
++    if len(parts) < 4:
++        return None
++    if parts[3].endswith("`") and parts[3].count("`") % 2:
++        parts[3] = parts[3][:-1].rstrip()  # the line was wrapped in backticks
++    return parts
++
++
++def _lead(words: list[str]) -> list[str]:
++    while len(words) > 1 and words[0] in ("agent-cadence", "run"):
++        words = words[1:]
++    return words
++
++
++def group_key(tool: str, command: str) -> str:
++    """The command a line names, as words (§4.7 *The groups*); `""` where its first word is none."""
++    t, c = (_lead([w for w in (x.strip("`'\"") for x in s.split()) if w]) for s in (tool, command))
++    words = c if t and all(w in c for w in t) else _lead(t + c)
++    key: list[str] = []
++    for w in words[:4]:
++        if not _WORD.match(w):
++            break
++        key.append(w)
++    return " ".join(key)
++
++
++# ── the run ──────────────────────────────────────────────────────────────────────────────────
++
++
++def run(
++    call: Callable[..., Any],
++    *,
++    since: datetime,
++    until: datetime,
++    zone: tzinfo,
++    names: fr.Names,
++    own: str | None,
++    home: str,
++) -> dict[str, Any]:
++    """`{since, until, sessions, lines, other, cut, unread, groups}` (§4.7): every host's lines, the caller's own
++    conversation left out, a line two conversations read the same counted once (the earlier), each field
++    scrubbed and only then grouped."""
++    reply = call("said", since=feedback.utc(since), until=feedback.utc(until), _timeout=feedback.WAIT)
++    hosts = {str(reply.get("host")): reply} if "lines" in reply else reply
++    unread: list[dict[str, Any]] = []
++    got: list[dict[str, Any]] = []
++    cut = 0
++    for host, entry in hosts.items():
++        at_home = host == home
++        if "lines" not in entry:
++            why = str(entry.get("error") or "no reading")
++            unread.append({"host": host, "home": at_home, "adapter": None, "failed": True, "why": why})
++            continue
++        cut += int(entry.get("cut") or 0)
++        got.extend(entry["lines"])
++        unread.extend({"host": host, "home": at_home, **u} for u in entry.get("unread") or [])
++    got.sort(key=lambda x: (instant(x.get("at")) or since, str(x.get("conversation"))))
++    seen: set[str] = set()
++    other = 0
++    groups: dict[str, dict[str, Any]] = {}
++    conversations: set[str] = set()
++    total = 0
++    for line in got:
++        text = friction.opening(str(line.get("text") or ""))
++        conversation = str(line.get("conversation") or "")
++        if text is None or conversation == own:
++            continue
++        parts = fields(text)
++        read = tuple(parts) if parts else text  # the fields, so a wrapped copy is the same line
++        if read in seen:
++            continue
++        seen.add(read)
++        if parts is False:
++            continue
++        if parts is None:
++            other += 1
++            continue
++        row = {name: fr.scrub(value, names) for name, value in zip(FIELDS, parts, strict=True)}
++        at = instant(line.get("at"))
++        day = at.astimezone(zone).strftime("%Y-%m-%d") if at is not None else "?"
++        key = group_key(row["tool"], row["command"])
++        group = groups.setdefault(key, {"key": key, "conversations": set(), "lines": []})
++        group["conversations"].add(conversation)
++        group["lines"].append({"day": day, **row})
++        conversations.add(conversation)
++        total += 1
++    ordered = sorted(groups.values(), key=lambda g: (g["key"] == "", -len(g["conversations"]), g["key"]))
++    return {
++        "since": feedback.utc(since),
++        "until": feedback.utc(until),
++        "sessions": len(conversations),
++        "lines": total,
++        "other": other,
++        "cut": cut,
++        "unread": unread,
++        "groups": [{"key": g["key"], "sessions": len(g["conversations"]), "lines": g["lines"]} for g in ordered],
++    }
++
++
++def _n(n: int, word: str) -> str:
++    return f"{n} {word}{'' if n == 1 else 's'}"
++
++
++def prose(got: dict[str, Any]) -> list[str]:
++    """The command's lines without `--json`."""
++    out: list[str] = []
++    for g in got["groups"]:
++        out.append(f"{g['key'] or 'no command named'} — {_n(g['sessions'], 'session')}, {_n(len(g['lines']), 'line')}")
++        out.extend(f"  {x['day']}  said: {x['said']}\n              needed: {x['needed']}" for x in g["lines"])
++    if not got["groups"]:
++        out.append("no line in the window")
++    else:
++        out.append(f"{_n(got['lines'], 'line')} from {_n(got['sessions'], 'session')}")
++    if got["other"]:
++        out.append(f"{_n(got['other'], 'line')} not in the form, not shown")
++    if got["cut"]:
++        out.append(f"{_n(got['cut'], 'line')} cut by the hosts")
++    for u in got["unread"]:
++        what = f" {u['adapter']}" if u.get("adapter") else ""
++        mark = "failed" if u["failed"] else "not read"
++        out.append(f"{mark}: {u['host']}{' (home)' if u['home'] else ''}{what}: {u['why']}")
++    return out
++
++
++def check(files: Sequence[str], *, checkout: str) -> tuple[int, list[str]]:
++    """`--check`: `ao feedback report`'s publish check over each file: (0 or 1, its lines), or `Refused`."""
++    code, lines = 0, []
++    for name in files:
++        if not os.path.isfile(name):
++            raise fr.Refused(f"{name}: no such file")
++        got, flagged = fr.publish_check(checkout, os.path.abspath(name))
++        code = max(code, got)
++        lines.extend(flagged)
++    return code, lines
+diff --git a/tests/conformance/_harness.py b/tests/conformance/_harness.py
+index c3db00c12bfea1f811df843b0919f67c5bea054a..2a0b796c4df5bfe5c13b2e87e32322193333457d 100644
+--- a/tests/conformance/_harness.py
++++ b/tests/conformance/_harness.py
+@@ -499,6 +499,10 @@ class ClaudeCodeHarness:
+         (d / f"{session_id}.jsonl").write_bytes(src.read_bytes())
+         return cwd
+ 
++    def place_said(self, tmp_path: Path, entry: dict, name: str) -> None:
++        """Put the manifest's `said` directory, its subagent files with it, as one project of the profile's home."""
++        shutil.copytree(fixture(name, entry["dir"]), tmp_path / "cc" / "projects" / "-said")
++
+     def place_conversations(self, tmp_path: Path, entry: dict, name: str) -> Path:
+         """Put the manifest's `conversations` directory where the adapter looks for the cwd's conversations,
+         each file under its own name; the cwd."""
+diff --git a/tests/conformance/fixtures/claude-code/README.md b/tests/conformance/fixtures/claude-code/README.md
+index d5f4424afe66b49f9a938bcd17be277a42e17071..41626d6b5158a3bcd1f4dac3ffb2f649a14d0195 100644
+--- a/tests/conformance/fixtures/claude-code/README.md
++++ b/tests/conformance/fixtures/claude-code/README.md
+@@ -20,6 +20,12 @@ read from it at capture.
+ - `procs/grinder-two-tasks.json`: `/proc` as `identity.LinuxProc` read it under grinder-ao-2's pane
+   process, with two background shell tasks running; each `cmdline` value cut to 160 characters.
+ 
++- `said/` (TD-4123, `said`): one conversation and a subagent's file beside it, each entry's shape captured
++  (a builder's own session of Claude Code 2.1.358 on kmaster, 2026-12-28, and a subagent's line from a walk on the
++  `conformance` profile), its ids zeroed and long strings shortened, and **its words set by hand**: the form in a
++  prompt, a thought, a tool call, a tool result, the assistant's own text, twice and after the window, and a
++  subagent's text, so the read is held to give the assistant's own text alone.
++
+ - `captured/`: what the live walk's `--capture` recorded (`pdm run conformance claude-code --profile
+   conformance --capture`, Claude Code 2.1.302, 2026-10-16, TD-784 slice 3), unshortened: `hooks.jsonl`,
+   each hook payload the tool handed `shiftlead-hook` across the walk's seven steps, its bytes, one per line
+diff --git a/tests/conformance/fixtures/claude-code/manifest.json b/tests/conformance/fixtures/claude-code/manifest.json
+index e281c2b5e91ded0b46afd2109e03a5345db12adb..e74ba54e1625a062e33a42dcbae8f84b91200d8b 100644
+--- a/tests/conformance/fixtures/claude-code/manifest.json
++++ b/tests/conformance/fixtures/claude-code/manifest.json
+@@ -76,5 +76,8 @@
+     {"file": "captured/titles.json", "names": ["conformance-walk"]}
+   ],
+   "failed_calls": [{"file": "transcripts/failed-call.jsonl", "errors": [true, false]}],
+-  "conversations": [{"dir": "conversations", "conversations": [{"id": "3cedea7f-caf8-434e-82e9-9e858f5e4da7", "first_at": "2026-11-13T06:50:42.538Z", "last_at": "2026-11-13T07:20:20.272Z", "size": 9331}, {"id": "9014d53e-9d42-4ed0-b5e6-7edb543c382c", "first_at": "2026-11-13T07:20:27.281Z", "last_at": "2026-11-13T15:06:56.881Z", "size": 9003}, {"id": "76d5c8ae-2891-4c33-90ef-0d9c34ceaf2b", "first_at": "2026-11-13T15:07:03.371Z", "last_at": "2026-11-13T15:27:17.446Z", "size": 9285}]}]
++  "conversations": [{"dir": "conversations", "conversations": [{"id": "3cedea7f-caf8-434e-82e9-9e858f5e4da7", "first_at": "2026-11-13T06:50:42.538Z", "last_at": "2026-11-13T07:20:20.272Z", "size": 9331}, {"id": "9014d53e-9d42-4ed0-b5e6-7edb543c382c", "first_at": "2026-11-13T07:20:27.281Z", "last_at": "2026-11-13T15:06:56.881Z", "size": 9003}, {"id": "76d5c8ae-2891-4c33-90ef-0d9c34ceaf2b", "first_at": "2026-11-13T15:07:03.371Z", "last_at": "2026-11-13T15:27:17.446Z", "size": 9285}]}],
++  "said": [{"dir": "said", "from": "2026-12-28T10:00:00Z", "to": "2026-12-28T11:00:00Z", "lines": [
++    {"conversation": "5a1d0000-0000-4000-8000-000000000001", "at": "2026-12-28T10:00:04.000Z", "text": "FRICTION: ao | ao first | in the text | where it stands"},
++    {"conversation": "5a1d0000-0000-4000-8000-000000000001", "at": "2026-12-28T10:00:04.000Z", "text": "- `FRICTION: ao | ao second | behind marks | where it stands`"}]}]
+ }
+diff --git a/tests/conformance/fixtures/claude-code/said/5a1d0000-0000-4000-8000-000000000001.jsonl b/tests/conformance/fixtures/claude-code/said/5a1d0000-0000-4000-8000-000000000001.jsonl
+new file mode 100644
+index 0000000000000000000000000000000000000000..f2a8ded34056c7115bbc2d1aa7cef7bc90069598
+--- /dev/null
++++ b/tests/conformance/fixtures/claude-code/said/5a1d0000-0000-4000-8000-000000000001.jsonl
+@@ -0,0 +1,6 @@
++{"parentUuid":"00000000-0000-4000-8000-000000000001","isSidechain":false,"promptId":"00000000-0000-4000-8000-000000000002","type":"user","message":{"role":"user","content":"Write before you end:\nFRICTION: ao | ao prompt | in a prompt | where it stands"},"uuid":"00000000-0000-4000-8000-000000000003","timestamp":"2026-12-28T10:00:00.000Z","permissionMode":"bypassPermissions","origin":{"kind":"human"},"promptSource":"typed","turnOrigin":"human","turnPromptId":"00000000-0000-4000-8000-000000000002","turnPosition":{"promptIndex":1,"turnIndex":1},"userType":"external","entrypoint":"cli","cwd":"/tmp/said","sessionId":"5a1d0000-0000-4000-8000-000000000001","version":"2.1.358","gitBranch":"main","dataFlowOn":true}
++{"parentUuid":"00000000-0000-4000-8000-000000000004","isSidechain":false,"message":{"model":"claude-sonnet-5-6","id":"00000000-0000-4000-8000-000000000005","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"FRICTION: ao | ao thought | in a thought | where it stands","signature":"sig"}],"container":null,"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2,"cache_creation_input_tokens":9773,"cache_read_input_tokens":55857,"output_tokens":324,"output_tokens_details":{"thinking_tokens":65},"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_input_tokens":9773,"ephemeral_5m_input_tokens":0},"inference_geo":"global","iterations":[{"input_tokens":2,"output_tokens":324,"cache_read_input_tokens":55857,"cache_creation_input_tokens":9773,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":9773},"type":"message"}],"speed":"standard","fallback_credit":null},"input_transformations":[],"diagnostics":null,"context_management":null},"thinkingDurationMs":438,"thinkingDisplay":"updates","apiBlockIndex":0,"requestId":"00000000-0000-4000-8000-000000000006","requestRef":"00000000-0000-4000-8000-000000000007","requestedModel":"claude-sonnet-5-6","promptCacheRequested":"1h","type":"assistant","uuid":"00000000-0000-4000-8000-000000000008","timestamp":"2026-12-28T10:00:01.000Z","advisorModel":"claude-opus-5-6","effort":"medium","perTurnEffort":"medium","madeBy":"model","session_id":"5a1d0000-0000-4000-8000-000000000001","userType":"external","entrypoint":"cli","cwd":"/tmp/said","sessionId":"5a1d0000-0000-4000-8000-000000000001","version":"2.1.358","gitBranch":"main","dataFlowOn":true}
++{"parentUuid":"00000000-0000-4000-8000-000000000009","isSidechain":false,"message":{"model":"claude-sonnet-5-6","id":"00000000-0000-4000-8000-000000000010","type":"message","role":"assistant","content":[{"type":"tool_use","id":"00000000-0000-4000-8000-000000000011","name":"Bash","input":{"command":"echo 'FRICTION: ao | ao call | in a tool call | where it stands'"},"caller":{"type":"direct"}}],"container":null,"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2,"cache_creation_input_tokens":36722,"cache_read_input_tokens":19135,"output_tokens":174,"output_tokens_details":{"thinking_tokens":0},"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_input_tokens":36722,"ephemeral_5m_input_tokens":0},"inference_geo":"global","iterations":[{"input_tokens":2,"output_tokens":174,"cache_read_input_tokens":19135,"cache_creation_input_tokens":36722,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":36722},"type":"message"}],"speed":"standard","fallback_credit":null},"input_transformations":[],"diagnostics":null,"context_management":null},"toolInputStreamMs":544,"wireToolInputs":{"00000000-0000-4000-8000-000000000011":{"command":"… <cut>"}},"apiBlockIndex":0,"requestId":"00000000-0000-4000-8000-000000000012","requestRef":"00000000-0000-4000-8000-000000000013","requestedModel":"claude-sonnet-5-6","promptCacheRequested":"1h","type":"assistant","uuid":"00000000-0000-4000-8000-000000000014","timestamp":"2026-12-28T10:00:02.000Z","advisorModel":"claude-opus-5-6","effort":"medium","perTurnEffort":"medium","madeBy":"model","session_id":"5a1d0000-0000-4000-8000-000000000001","userType":"external","entrypoint":"cli","cwd":"/tmp/said","sessionId":"5a1d0000-0000-4000-8000-000000000001","version":"2.1.358","gitBranch":"main","dataFlowOn":true}
++{"parentUuid":"00000000-0000-4000-8000-000000000014","isSidechain":false,"promptId":"00000000-0000-4000-8000-000000000002","type":"user","message":{"role":"user","content":[{"tool_use_id":"00000000-0000-4000-8000-000000000011","type":"tool_result","content":"FRICTION: ao | ao result | in a tool result | where it stands","is_error":false}]},"uuid":"00000000-0000-4000-8000-000000000015","timestamp":"2026-12-28T10:00:03.000Z","toolUseResult":{"stdout":"FRICTION: ao | ao result | in a tool result | where it stands","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"sandboxed":false,"sourceToolAssistantUUID":"00000000-0000-4000-8000-000000000014","toolResultScreened":false,"permissionDecision":{"decision":"accept","source":"config","reasonType":"mode"},"session_id":"5a1d0000-0000-4000-8000-000000000001","userType":"external","entrypoint":"cli","cwd":"/tmp/said","sessionId":"5a1d0000-0000-4000-8000-000000000001","version":"2.1.358","gitBranch":"main","dataFlowOn":true}
++{"parentUuid":"00000000-0000-4000-8000-000000000016","isSidechain":false,"message":{"model":"claude-sonnet-5-6","id":"00000000-0000-4000-8000-000000000017","type":"message","role":"assistant","content":[{"type":"text","text":"What misled me:\n\nFRICTION: ao | ao first | in the text | where it stands\n- `FRICTION: ao | ao second | behind marks | where it stands`"}],"container":null,"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2,"cache_creation_input_tokens":18021,"cache_read_input_tokens":110658,"output_tokens":678,"output_tokens_details":{"thinking_tokens":9},"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_input_tokens":18021,"ephemeral_5m_input_tokens":0},"inference_geo":"global","iterations":[{"input_tokens":2,"output_tokens":678,"cache_read_input_tokens":110658,"cache_creation_input_tokens":18021,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":18021},"type":"message"}],"speed":"standard","fallback_credit":null},"input_transformations":[],"diagnostics":null,"context_management":null},"apiBlockIndex":1,"requestId":"00000000-0000-4000-8000-000000000018","requestRef":"00000000-0000-4000-8000-000000000019","requestedModel":"claude-sonnet-5-6","promptCacheRequested":"1h","type":"assistant","uuid":"00000000-0000-4000-8000-000000000020","timestamp":"2026-12-28T10:00:04.000Z","advisorModel":"claude-opus-5-6","effort":"medium","perTurnEffort":"medium","madeBy":"model","session_id":"5a1d0000-0000-4000-8000-000000000001","userType":"external","entrypoint":"cli","cwd":"/tmp/said","sessionId":"5a1d0000-0000-4000-8000-000000000001","version":"2.1.358","gitBranch":"main","dataFlowOn":true}
++{"parentUuid":"00000000-0000-4000-8000-000000000016","isSidechain":false,"message":{"model":"claude-sonnet-5-6","id":"00000000-0000-4000-8000-000000000017","type":"message","role":"assistant","content":[{"type":"text","text":"FRICTION: ao | ao later | at the window's end | where it stands"}],"container":null,"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2,"cache_creation_input_tokens":18021,"cache_read_input_tokens":110658,"output_tokens":678,"output_tokens_details":{"thinking_tokens":9},"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_input_tokens":18021,"ephemeral_5m_input_tokens":0},"inference_geo":"global","iterations":[{"input_tokens":2,"output_tokens":678,"cache_read_input_tokens":110658,"cache_creation_input_tokens":18021,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":18021},"type":"message"}],"speed":"standard","fallback_credit":null},"input_transformations":[],"diagnostics":null,"context_management":null},"apiBlockIndex":1,"requestId":"00000000-0000-4000-8000-000000000018","requestRef":"00000000-0000-4000-8000-000000000019","requestedModel":"claude-sonnet-5-6","promptCacheRequested":"1h","type":"assistant","uuid":"00000000-0000-4000-8000-000000000020","timestamp":"2026-12-28T11:00:00.000Z","advisorModel":"claude-opus-5-6","effort":"medium","perTurnEffort":"medium","madeBy":"model","session_id":"5a1d0000-0000-4000-8000-000000000001","userType":"external","entrypoint":"cli","cwd":"/tmp/said","sessionId":"5a1d0000-0000-4000-8000-000000000001","version":"2.1.358","gitBranch":"main","dataFlowOn":true}
+diff --git a/tests/conformance/fixtures/claude-code/said/5a1d0000-0000-4000-8000-000000000001/subagents/agent-a0000000000000000.jsonl b/tests/conformance/fixtures/claude-code/said/5a1d0000-0000-4000-8000-000000000001/subagents/agent-a0000000000000000.jsonl
+new file mode 100644
+index 0000000000000000000000000000000000000000..96fd608947c8c98d4d4a77758b4722b1beb014aa
+--- /dev/null
++++ b/tests/conformance/fixtures/claude-code/said/5a1d0000-0000-4000-8000-000000000001/subagents/agent-a0000000000000000.jsonl
+@@ -0,0 +1 @@
++{"parentUuid":"00000000-0000-4000-8000-000000000021","isSidechain":true,"agentId":"a39e1d4e64ec4b7b7","message":{"model":"claude-fable-5-2","id":"00000000-0000-4000-8000-000000000022","type":"message","role":"assistant","content":[{"type":"text","text":"FRICTION: ao | ao subagent | in a subagent | where it stands"}],"container":null,"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2,"cache_creation_input_tokens":1360,"cache_read_input_tokens":80487,"output_tokens":368,"output_tokens_details":{"thinking_tokens":0},"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_input_tokens":0,"ephemeral_5m_input_tokens":1360},"inference_geo":"global","iterations":[{"input_tokens":2,"output_tokens":368,"cache_read_input_tokens":80487,"cache_creation_input_tokens":1360,"cache_creation":{"ephemeral_5m_input_tokens":1360,"ephemeral_1h_input_tokens":0},"type":"message"}],"speed":"standard","fallback_credit":null},"input_transformations":[],"diagnostics":null,"context_management":null},"serverClassifierRequest":"00000000-0000-4000-8000-000000000023","apiBlockIndex":0,"requestId":"00000000-0000-4000-8000-000000000024","requestRef":"00000000-0000-4000-8000-000000000025","requestedModel":"claude-fable-5-2","promptCacheRequested":"5m","attributionAgent":"general-purpose","type":"assistant","uuid":"00000000-0000-4000-8000-000000000026","timestamp":"2026-12-28T10:00:05.000Z","advisorModel":"claude-fable-5-2","effort":"medium","perTurnEffort":"medium","madeBy":"model","userType":"external","entrypoint":"cli","cwd":"/tmp/said","sessionId":"5a1d0000-0000-4000-8000-000000000001","version":"2.1.334","gitBranch":"main","dataFlowOn":true}
+diff --git a/tests/conformance/test_conformance.py b/tests/conformance/test_conformance.py
+index 85c22f3c7d4f1c0d4d2c0a0c47669cfe141e2f29..1898dc0491b88d281a941ed65a697f7f05c72058 100644
+--- a/tests/conformance/test_conformance.py
++++ b/tests/conformance/test_conformance.py
+@@ -34,6 +34,7 @@ from _harness import (
+ )
+ 
+ from sessionorc import adapters
++from sessionorc.instants import instant
+ from sessionorc.screen import painted_text
+ 
+ pytestmark = pytest.mark.unit
+@@ -344,6 +345,22 @@ def test_conversations_list_the_directorys_files_oldest_first(name, tmp_path, mo
+         assert ad.conversations(cwd, "no-such-profile") is None
+ 
+ 
++@pytest.mark.parametrize("name", AGENTS)
++def test_said_gives_the_assistants_own_lines_and_no_others(name, tmp_path, monkeypatch):
++    """The `said` read (design §4.3 `said`, TD-4123) on a captured conversation holding the word in a prompt, a
++    thought, a tool call and its result, a subagent's text and the assistant's own: its own lines alone come back,
++    those in the window; None for an unknown profile."""
++    harness = HARNESSES[name]
++    ad = adapters.get(name)
++    profile = harness.profile(tmp_path, monkeypatch)
++    for entry in _need(name, "said", "said"):
++        harness.place_said(tmp_path, entry, name)
++        since, until = instant(entry["from"]), instant(entry["to"])
++        got = ad.said("FRICTION:", since, until, profile)
++        assert [{"conversation": s.conversation, "at": s.at, "text": s.text} for s in got] == entry["lines"]
++        assert ad.said("FRICTION:", since, until, "no-such-profile") is None
++
++
+ @pytest.mark.parametrize("name", AGENTS)
+ def test_a_failed_call_is_marked_only_where_the_adapter_marks_errors(name, tmp_path, monkeypatch):
+     """`marks_errors` (design §4.3 `read_transcript`, TD-1491): an adapter that marks them ships a captured
+diff --git a/tests/test_feedback_report.py b/tests/test_feedback_report.py
+index 25a0b9f7b7c8a7f6bdce8213e76b10784b679bc8..200687e5153556b1cf07144010cb8388a5833149 100644
+--- a/tests/test_feedback_report.py
++++ b/tests/test_feedback_report.py
+@@ -476,16 +476,19 @@ def test_the_accept_lines_take_the_three_and_the_fixed_words_whole_in_any_case()
+ def test_the_check_runs_with_the_accept_file_and_removes_it(tmp_path):
+     out = str(tmp_path / "r.md")
+     seen = {}
++    Path(out + ".accept").write_text("the person's own\n", encoding="utf-8")
+ 
+     def run(cmd, **_kw):
+         seen["cmd"] = cmd
++        seen["file"] = Path(cmd[cmd.index("--accept") + 1])
+         seen["accept"] = Path(cmd[cmd.index("--accept") + 1]).read_text(encoding="utf-8")
+         return subprocess.CompletedProcess(cmd, 1, f"{out}:4: a name (acme)\nnote: x\n2 lines to look at\n", "")
+ 
+     assert fr.publish_check("/c", out, run) == (1, [f"{out}:4: a name (acme)"])
+     assert seen["cmd"][:5] == ["agent-cadence", "-C", "/c", "run", "cadence_layer.py"]
+     assert seen["cmd"][-1] == out and "* * ([Ss][Hh][Ii][Ff][Tt][Ll][Ee][Aa][Dd])" in seen["accept"]
+-    assert not Path(out + ".accept").exists()
++    assert not seen["file"].exists()  # a temporary file, gone after the check
++    assert Path(out + ".accept").read_text(encoding="utf-8") == "the person's own\n"  # never written beside `out`
+ 
+     def missing(cmd, **_kw):
+         raise FileNotFoundError("agent-cadence")
+diff --git a/tests/test_friction.py b/tests/test_friction.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a2515630c01b7e8be4c42ec6d613a418c70cd269
+--- /dev/null
++++ b/tests/test_friction.py
+@@ -0,0 +1,399 @@
++"""`ao feedback friction` and the host's `said` read (design §4.7 *What misled a session, in its own words*,
++§4.3 `said`, TD-4123)."""
++
++from __future__ import annotations
++
++import asyncio
++import json
++import os
++import shutil
++from datetime import UTC, datetime
++from pathlib import Path
++
++import pytest
++
++from sessionorc import adapters, hosts, link
++from sessionorc import friction as lines_of
++from sessionorc.adapters import Said
++from sessionorc.agent_sorter import write_state
++from sessionorc.client import AgentError, LocalClient
++from shiftlead import cli, friction
++from shiftlead import feedback_report as fr
++from shiftlead.adapters.claude_code import ClaudeCodeAdapter
++
++ROOT = Path(__file__).resolve().parents[1]
++SINCE, UNTIL = datetime(2026, 12, 24, tzinfo=UTC), datetime(2026, 12, 27, tzinfo=UTC)
++AT = "2026-12-25T10:00:00Z"
++
++
++def said_line(command: str, said: str = "it said so", tool: str = "ao") -> str:
++    return f"FRICTION: {tool} | {command} | {said} | what was needed"
++
++
++def entry(text: str, at: str = AT, kind: str = "assistant", block: str = "text", **kw) -> dict:
++    content = {"type": block, "text" if block == "text" else "thinking": text}
++    if block == "tool_result":
++        content = {"type": "tool_result", "tool_use_id": "t", "content": text}
++    return {"type": kind, "timestamp": at, "message": {"role": kind, "content": [content]}, **kw}
++
++
++def write(config: Path, project: str, conversation: str, *entries: dict) -> Path:
++    d = config / "projects" / project
++    d.mkdir(parents=True, exist_ok=True)
++    p = d / f"{conversation}.jsonl"
++    p.write_text("".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8")
++    return p
++
++
++def got(config: Path, *args, **kw):
++    """What `friction.run` answers over a `said` reply built from `args`: `(conversation, at, text)` each."""
++    lines = [{"conversation": c, "at": a, "text": t} for c, a, t in args]
++    reply = {"host": "here", "lines": lines, "unread": [], "cut": 0}
++    kw = {"since": SINCE, "until": UNTIL, "zone": UTC, "names": fr.Names.of([]), "own": None, "home": "here"} | kw
++    return friction.run(lambda method, **_: reply, **kw)
++
++
++# ── the adapter's read ───────────────────────────────────────────────────────────────────────
++
++
++@pytest.fixture
++def claude(tmp_path, monkeypatch):
++    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
++    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
++    return ClaudeCodeAdapter(), tmp_path / "claude"
++
++
++@pytest.mark.unit
++def test_said_passes_over_a_file_not_written_since_and_raises_on_one_it_cannot_read(claude):
++    ad, config = claude
++    assert ad.said("FRICTION:", SINCE, UNTIL) == []  # a home with no conversation
++    old = write(config, "-a", "old", entry(said_line("ao old")))
++    os.utime(old, (0, SINCE.timestamp() - 60))
++    write(config, "-a", "new", entry(said_line("ao new")))
++    assert [s.conversation for s in ad.said("FRICTION:", SINCE, UNTIL)] == ["new"]
++    (config / "projects" / "-a" / "bad.jsonl").mkdir()  # a file that cannot be read is not no lines
++    with pytest.raises(IsADirectoryError):
++        ad.said("FRICTION:", SINCE, UNTIL)
++
++
++# ── a line, its key and the groups ───────────────────────────────────────────────────────────
++
++
++@pytest.mark.unit
++@pytest.mark.parametrize(
++    "tool, command, key",
++    [
++        ("ledger.py", "ledger.py set", "ledger.py set"),
++        ("agent-cadence", "agent-cadence run ledger.py set TD-1", "ledger.py set"),
++        ("`ao`", "`ao stage end work-pushed`", "ao stage end work-pushed"),
++        ("ao", "stage end work-pushed --reason", "ao stage end work-pushed"),
++        ("ao", "ao new <seat>", "ao new"),
++        ("agent-cadence", "run precheck.py --pr 4", "precheck.py"),
++        ("ao", "ao td add --repo", "ao td add"),
++        ("The home", "?", ""),
++    ],
++)
++def test_a_lines_key_is_the_command_as_words(tool, command, key):
++    assert friction.group_key(tool, command) == key
++
++
++@pytest.mark.unit
++def test_lines_group_by_command_the_keyless_last_and_a_quotation_counts_once(tmp_path):
++    rows = [("c1", "2026-12-25T01:00:00Z", said_line("?", "a", "Home"))]
++    rows += [(f"c{n}", f"2026-12-25T02:0{n}:00Z", said_line("?", f"x{n}", "Home")) for n in range(2, 5)]
++    rows += [
++        ("c5", "2026-12-25T03:00:00Z", said_line("ledger.py set", "one", "ledger.py")),
++        ("c6", "2026-12-25T03:00:00Z", said_line("agent-cadence run ledger.py set", "two", "ledger.py")),
++        ("c7", "2026-12-25T04:00:00Z", said_line("ao msg")),
++        ("c8", "2026-12-25T05:00:00Z", said_line("ao msg")),  # the same words: a quotation, counted once
++        ("c10", "2026-12-25T05:00:00Z", f"`{said_line('ao msg')}`"),  # and wrapped in backticks
++        ("me", AT, said_line("ao own")),
++        ("c9", AT, "FRICTION: ao | ao two bars | only"),
++        ("c9", AT, "FRICTION: <tool> | <command> | <what it said> | <what you needed to know>"),
++    ]
++    reply = got(tmp_path, *rows, own="me")
++    assert [(g["key"], g["sessions"]) for g in reply["groups"]] == [("ledger.py set", 2), ("ao msg", 1), ("", 4)]
++    assert (reply["sessions"], reply["lines"], reply["other"]) == (7, 7, 1)
++    assert reply["groups"][1]["lines"] == [
++        {"day": "2026-12-25", "tool": "ao", "command": "ao msg", "said": "it said so", "needed": "what was needed"}
++    ]
++    text = "\n".join(friction.prose(reply))
++    assert text.index("no command named") > text.index("ao msg") > text.index("ledger.py set")
++    assert "1 line not in the form, not shown" in text and "c5" not in text
++
++
++@pytest.mark.unit
++def test_a_registered_repos_name_comes_out_as_a_placeholder(tmp_path):
++    names = fr.Names.of([("zorblax", "repo")])
++    reply = got(tmp_path, ("c", AT, said_line("ao status", "zorblax is down")), names=names)
++    assert reply["groups"][0]["lines"][0]["said"] == "<repo> is down"
++
++
++# ── the tools' own words ─────────────────────────────────────────────────────────────────────
++
++
++@pytest.fixture
++def scripts(tmp_path, monkeypatch):
++    d = tmp_path / "scripts"
++    (d / "ledgerboard").mkdir(parents=True)
++    (d / "ledger.py").write_text("x = 1\n")
++    (d / "ledgerboard" / "board.py").write_text("y = 1\n")
++    monkeypatch.setattr(friction, "pinned_scripts", lambda checkout: d)
++    return d
++
++
++def gathered(pairs, monkeypatch) -> fr.Names:
++    monkeypatch.setattr(fr, "gather_pairs", lambda names, ao: pairs)
++    return friction.gather_names(cli.build_parser(), checkout=str(ROOT))
++
++
++@pytest.mark.unit
++def test_the_tools_words_come_through_the_names_pass(scripts, monkeypatch):
++    held = ["sorter", "witness", "heap", "digest_mod", "start_hooks"]  # words the code holds
++    assert not set(held) & friction.parser_words(cli.build_parser())
++    pairs = [
++        ("ledger", "seat"),
++        ("ledger", "repo"),  # a command's word, whatever it names
++        ("sorter", "seat"),
++        ("sorter", "path"),  # its worktree folder
++        ("zzqwerty-lane", "seat"),
++        ("witness", "repo"),
++        ("heap", "team"),
++        ("digest_mod", "host"),
++        ("start_hooks", "user"),
++        ("promote", "seat"),  # a command's word too
++    ]
++    names = gathered(pairs, monkeypatch)
++    text = "ledger.py set in ledger sorter promote zzqwerty-lane witness heap digest_mod start_hooks"
++    assert fr.scrub(text, names) == "ledger.py set in ledger sorter promote <seat> <repo> <team> <host> <user>"
++    names = gathered([("witness", "seat"), ("witness", "repo"), ("board", "profile")], monkeypatch)
++    assert fr.scrub("witness board", names) == "<repo> board"
++    names = gathered([("sorter", "profile"), ("sorter", "path")], monkeypatch)
++    assert fr.scrub("sorter", names) == "<profile>"  # a folder's name that is no session's is replaced
++    # `ao feedback report`'s own scrub is as it was
++    assert fr.scrub("ledger sorter", fr.Names.of([("ledger", "seat"), ("sorter", "seat")])) == "<seat> <seat>"
++
++
++@pytest.mark.unit
++def test_an_unreadable_pinned_tree_or_name_source_prints_nothing_and_exits_2(tmp_path, monkeypatch, capsys):
++    monkeypatch.setattr(fr, "install_checkout", lambda raw: str(ROOT))
++    monkeypatch.setattr(friction.cadence, "is_source", lambda root: False)
++    monkeypatch.setattr(friction.cadence, "tree", lambda root: (None, "the fetch failed"))
++    monkeypatch.setattr(cli, "call_sync", lambda method, **kw: pytest.fail(f"read {method} with no scrub"))
++    assert cli.main(["feedback", "friction", "--since", "2026-12-24"]) == 2
++    out = capsys.readouterr()
++    assert out.out == "" and "the fetch failed" in out.err
++
++    def refuse(*_a, **_kw):
++        raise fr.Refused("ao status --json failed: no host agent")
++
++    monkeypatch.setattr(friction, "pinned_scripts", lambda checkout: tmp_path)
++    monkeypatch.setattr(fr, "gather_pairs", refuse)
++    assert cli.main(["feedback", "friction", "--since", "2026-12-24"]) == 2
++    assert capsys.readouterr().out == ""
++
++
++@pytest.mark.skipif(shutil.which("agent-cadence") is None, reason="agent-cadence is not on PATH")
++def test_check_flags_a_registered_private_repo_and_passes_the_three(tmp_path, monkeypatch, capsys):
++    reg = tmp_path / "reg"
++    for name in ("shiftlead", "agent-cadence", "ledgerboard", "zorblax-acme"):
++        (tmp_path / name).mkdir()
++    reg.mkdir()
++    (reg / "repos.txt").write_text(
++        "".join(f"{tmp_path / n}\n" for n in ("shiftlead", "agent-cadence", "ledgerboard", "zorblax-acme"))
++    )
++    monkeypatch.setenv("AGENT_CADENCE_REG_DIR", str(reg))
++    monkeypatch.setattr(fr, "install_checkout", lambda raw: str(ROOT))
++    three = tmp_path / "three.md"
++    three.write_text("shiftlead, agent-cadence and ledgerboard said so\n")
++    private = tmp_path / "private.md"
++    private.write_text("zorblax-acme said so\n")
++    assert cli.main(["feedback", "friction", "--check", str(three)]) == 0
++    assert cli.main(["feedback", "friction", "--check", str(three), str(private)]) == 1
++    assert "zorblax-acme" in capsys.readouterr().out
++    assert cli.main(["feedback", "friction", "--check", str(tmp_path / "none")]) == 2
++
++
++# ── the host's read and the command over it ──────────────────────────────────────────────────
++
++
++class SaidStub:
++    """An adapter whose `said` answers what a test put in it, or raises."""
++
++    name, label, state_source = "saidstub", "Stub", "hook"
++    implements = frozenset({"said"})
++    lines: tuple = ()
++    boom: str = ""
++    needles: list = []
++
++    def launch(self, **_):
++        return adapters.LaunchSpec(argv=None)
++
++    def classify(self, pane, tail):
++        return None
++
++    def profiles(self):
++        return []
++
++    def said(self, needle, since, until, profile=""):
++        self.needles.append(needle)
++        if self.boom:
++            raise OSError(self.boom)
++        return list(self.lines)
++
++
++class NoSaid(SaidStub):
++    name = "nosaid"
++    implements = frozenset()
++    said = None  # type: ignore[assignment]
++
++
++class NodeLink:
++    """A node's end of the link for `said`: its entry, or a refusal."""
++
++    closed_why = None
++
++    def __init__(self, host: str, entry: dict | None = None, refuse: str = "") -> None:
++        self.host, self.entry, self.refuse, self.sent = host, entry, refuse, []
++
++    async def request(self, method, timeout=None, **params):
++        self.sent.append(params)
++        if self.refuse:
++            raise link.LinkError(self.refuse)
++        return {"result": {"host": self.host, "unread": [], "cut": 0, "lines": []} | self.entry, "record": None}
++
++    def close(self, why="closed"):
++        pass
++
++
++@pytest.fixture
++def stubs(monkeypatch):
++    """Only the two stubs, so no real profile is read."""
++    monkeypatch.setattr(adapters, "names", lambda: ["nosaid", "saidstub"])
++    real = adapters.get
++    stub, none = SaidStub(), NoSaid()
++    stub.needles = []
++    monkeypatch.setattr(adapters, "get", lambda n: {"saidstub": stub, "nosaid": none}.get(n) or real(n))
++    return stub
++
++
++async def run_command(capsys, *argv) -> tuple[int, dict]:
++    code = await asyncio.to_thread(cli.main, ["feedback", "friction", "--since", "2026-12-24", "--json", *argv])
++    out = capsys.readouterr().out
++    return code, json.loads(out) if out else {}
++
++
++@pytest.fixture
++def no_scrub(monkeypatch):
++    monkeypatch.setattr(friction, "gather_names", lambda parser, checkout: fr.Names.of([]))
++    monkeypatch.setattr(fr, "install_checkout", lambda raw: str(ROOT))
++
++
++@pytest.mark.integration
++async def test_the_host_gives_the_forms_lines_alone_and_none_of_the_sorters(agent, stubs):
++    stubs.lines = (
++        Said("a", AT, said_line("ao one")),
++        Said("a", AT, "  - `" + said_line("ao two") + "`"),
++        Said("a", AT, "they wrote FRICTION: in passing | a | b | c"),
++        Said("sorted", AT, said_line("ao sorters")),
++        Said("long", AT, said_line("ao long", "y" * 5000)),
++    )
++    write_state({"conversations": ["sorted"]})
++    async with LocalClient(caller="ao-x-1") as session:  # gated by nobody
++        reply = await session.call("said", since=AT, until=AT)
++        assert await session.call("said", since=AT, until=AT, needle="password") == reply  # ignored
++        with pytest.raises(AgentError, match="needs since and until"):
++            await session.call("said", since="2026-12-24")
++    mine = reply[agent.host]["lines"]
++    assert [lines_of.opening(x["text"]) is not None for x in mine] == [True] * 3
++    assert {x["conversation"] for x in mine} == {"a", "long"}
++    assert max(len(x["text"]) for x in mine) == lines_of.LINE_CHARS
++    assert set(stubs.needles) == {"FRICTION:"}
++
++
++@pytest.mark.integration
++async def test_every_line_from_two_profiles_a_gone_directory_and_a_node(agent, tmp_path, monkeypatch, capsys, no_scrub):
++    default = tmp_path / "claude"
++    other = tmp_path / "other"
++    (agent_home := Path(os.environ["SHIFTLEAD_HOME"])).mkdir(exist_ok=True)
++    (agent_home / "profiles.yml").write_text(
++        f"profiles:\n  one: {{adapter: claude-code}}\n  two: {{adapter: claude-code, config_dir: {other}}}\n"
++    )
++    monkeypatch.setattr(adapters, "names", lambda: ["claude-code"])
++    write(
++        default,
++        "-gone-directory",
++        "c1",
++        entry(said_line("ao first")),
++        entry(said_line("ao prompt"), kind="user"),
++        entry(said_line("ao result"), kind="user", block="tool_result"),
++        entry(said_line("ao thought"), block="thinking"),
++        entry(said_line("ao sidechain"), isSidechain=True),
++        entry(said_line("ao outside"), at="2026-12-20T10:00:00Z"),
++    )
++    write(default, "-gone-directory/c1/subagents", "agent-1", entry(said_line("ao subagent")))
++    write(other, "-b", "c2", entry(said_line("ao second")))
++    monkeypatch.setattr(hosts, "nodes", lambda: {"laptop": {}, "desk": {}})
++    node = NodeLink("laptop", {"lines": [{"conversation": "n", "at": AT, "text": said_line("ao node")}], "cut": 2})
++    agent._link_muxes.update(laptop=node, desk=NodeLink("desk", refuse="stopped"))
++    code, reply = await run_command(capsys)
++    assert code == 1  # desk did not answer
++    assert sorted(g["key"] for g in reply["groups"]) == ["ao first", "ao node", "ao second"]
++    assert reply["cut"] == 2 and reply["sessions"] == 3
++    assert [(u["host"], u["failed"], u["home"]) for u in reply["unread"]] == [("desk", True, False)]
++    assert node.sent[0]["params"]["since"].startswith("2026-12-2") and node.sent[0]["rpc"] == "said"
++    agent._link_muxes["desk"] = NodeLink("desk", {"cut": 3})  # lines cut are no failure: added up, exit 0
++    code = await asyncio.to_thread(cli.main, ["feedback", "friction", "--since", "2026-12-24"])
++    assert code == 0 and "5 lines cut by the hosts" in capsys.readouterr().out
++
++
++@pytest.mark.integration
++async def test_an_adapter_with_no_said_is_named_and_one_that_raises_fails_the_home(agent, stubs, capsys, no_scrub):
++    stubs.lines = (Said("a", AT, said_line("ao one")),)
++    code, reply = await run_command(capsys)
++    assert code == 0 and [(u["adapter"], u["failed"]) for u in reply["unread"]] == [("nosaid", False)]
++    stubs.boom = "permission denied"
++    code, reply = await run_command(capsys)
++    assert code == 1
++    failed = [u for u in reply["unread"] if u["failed"]]
++    assert [(u["adapter"], u["home"]) for u in failed] == [("saidstub", True)]
++    assert "permission denied" in failed[0]["why"]
++
++
++@pytest.mark.integration
++async def test_a_profile_that_raises_leaves_the_adapters_other_profiles_read(agent, stubs, capsys, no_scrub):
++    def said(needle, since, until, profile=""):
++        if profile == "broken":
++            raise OSError("permission denied")
++        return [Said("a", AT, said_line("ao one"))]
++
++    stubs.profiles = lambda: [{"name": "broken"}, {"name": "whole"}]
++    stubs.said = said
++    code, reply = await run_command(capsys)
++    assert code == 1 and [g["key"] for g in reply["groups"]] == ["ao one"]
++    failed = [u for u in reply["unread"] if u["failed"]]
++    assert [u["adapter"] for u in failed] == ["saidstub"]
++    assert failed[0]["why"] == "profile 'broken': OSError: permission denied"
++
++
++@pytest.mark.integration
++async def test_a_record_named_ledger_leaves_the_commands_word_in_keys_and_text(
++    agent, stubs, scripts, monkeypatch, capsys
++):
++    monkeypatch.setattr(fr, "install_checkout", lambda raw: str(ROOT))
++    monkeypatch.setattr(fr, "gather_pairs", lambda names, ao: [("ledger", "seat"), ("zorblax", "seat")])
++    stubs.lines = (
++        Said("a", AT, said_line("ledger.py set", "the ledger refused zorblax", "ledger.py")),
++        Said("b", AT, said_line("agent-cadence run ledger.py set", "the ledger again", "ledger.py")),
++    )
++    code, reply = await run_command(capsys)
++    assert code == 0 and [(g["key"], g["sessions"]) for g in reply["groups"]] == [("ledger.py set", 2)]
++    assert sorted(x["said"] for x in reply["groups"][0]["lines"]) == ["the ledger again", "the ledger refused <seat>"]
++
++
++@pytest.mark.unit
++def test_past_its_bound_an_entry_keeps_the_newest_and_counts_the_rest():
++    rows = [{"text": str(n)} for n in range(10)]
++    one = len(json.dumps(rows[0])) + 2
++    assert lines_of.bounded(rows, one * 3) == (rows[7:], 7)
++    assert lines_of.bounded(rows, one * 100) == (rows, 0)

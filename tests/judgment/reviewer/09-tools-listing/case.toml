@@ -1,0 +1,31 @@
+pinned = "6dff4fb6aa7c9c1e6409b331363624afc31d13a3"
+entry = "TD-2465"
+origin = "escaped"
+reviewed_by = "claude-fable-5-2"
+opened = 2026-12-03
+
+[[defect]]
+id = "D1"
+file = "src/shiftlead/cli.py"
+lines = [981, 998]
+says = "`ao tools`' login tree prints none of a login's warnings, so a billing mismatch, a shared environment key or a login that moved account under a running session shows on the page and never on the command line."
+
+[[defect.also]]
+file = "src/shiftlead/cli.py"
+lines = [1012, 1015]
+
+[[defect.also]]
+file = "src/shiftlead/ui/app.py"
+lines = [1247, 1251]
+
+[[defect.also]]
+file = "src/shiftlead/ui/app.py"
+lines = [1278, 1278]
+
+[[defect.also]]
+file = "src/sessionorc/tools.py"
+lines = [272, 288]
+
+[[defect.also]]
+file = "docs/design/4.2b-tools.md"
+lines = [231, 231]

@@ -1,0 +1,19 @@
+pinned = "76ba8b42545ff970da09f5e785267dc6ef760ed1"
+entry = "TD-4123"
+origin = "escaped"
+reviewed_by = "claude-opus-5-6"
+opened = 2026-12-28
+
+[[defect]]
+id = "D1"
+file = "src/shiftlead/adapters/claude_code/__init__.py"
+lines = [1032, 1042]
+says = "A project directory removed between the listing of projects and the listing of its files raises out of `said`, so every line of that profile is lost and the host is marked failed, and the Friction audit can end with nothing filed."
+
+[[defect.also]]
+file = "src/shiftlead/adapters/claude_code/__init__.py"
+lines = [1019, 1021]
+
+[[defect.also]]
+file = "src/sessionorc/agent_friction.py"
+lines = [93, 106]

@@ -1,0 +1,23 @@
+pinned = "d891239c470edacda3460dfaf95c350e9b5d17c0"
+entry = "TD-3854"
+origin = "caught"
+reviewed_by = "claude-opus-5-6"
+opened = 2026-12-24
+
+[[defect]]
+id = "D1"
+file = "src/sessionorc/agent_tick.py"
+lines = [7486, 7494]
+says = "Where seat_root is on another file system than scratch_root, the shared pool running full is never logged, so ao disk shows no spell for a /tmp that filled."
+
+[[defect.also]]
+file = "src/sessionorc/agent_tick.py"
+lines = [7501, 7507]
+
+[[defect.also]]
+file = "src/sessionorc/agent_tick.py"
+lines = [7529, 7538]
+
+[[defect.also]]
+file = "docs/design/4.6-transport.md"
+lines = [1597, 1601]

@@ -9,11 +9,14 @@ import argparse
 import dataclasses
 import importlib.util
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
 import threading
 import time
+from collections import Counter
 from datetime import date
 from pathlib import Path
 
@@ -72,31 +75,85 @@ def shallow() -> bool:
     return out.stdout.strip() == "true"
 
 
+def patched(c: jr.Case, tmp_path: Path):
+    """`git`, seeing the case's head: its pin and its patch in an index of their own, their new objects kept out of this
+    repository. A case's whole repository takes seconds to make, too long for 28 of them in every run."""
+    objects = subprocess.run(
+        ["git", "rev-parse", "--git-path", "objects"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    (tmp_path / "objects").mkdir()
+    env = {
+        **os.environ,
+        "GIT_INDEX_FILE": str(tmp_path / "index"),
+        "GIT_OBJECT_DIRECTORY": str(tmp_path / "objects"),
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES": str((ROOT / objects).resolve()),
+    }
+
+    def run(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=ROOT, env=env, check=True, capture_output=True).stdout.decode()
+
+    run("read-tree", c.pinned)
+    run("apply", "--cached", "--whitespace=nowarn", str(c.patch.resolve()))
+    return run
+
+
 @pytest.mark.parametrize("c", CASES, ids=lambda c: c.name)
 def test_a_cases_patch_applies_to_its_pin_and_its_ranges_exist(c, tmp_path):
     if shallow():
         pytest.skip("a shallow clone does not hold the case's pinned commit")
     text = c.patch.read_text(encoding="utf-8")
-    assert "Binary files" not in text and "docs/cadence.toml" not in text
+    assert "Binary files" not in text and "diff --git a/docs/cadence.toml " not in text  # touched, not named
     for stripped in judge.STRIPPED:
         assert stripped not in text and stripped not in c.body.read_text(encoding="utf-8")
+    at_head = patched(c, tmp_path)
+    assert jr.case_brief(ROOT, c)
+    ledger = at_head("ls-files", "docs/ledger").split()
+    assert any(path.endswith(f"/{c.entry}.md") for path in ledger), c.entry
+    for span in c.defect.spans() if c.defect else ():
+        lines = at_head("show", f":{span.file}").splitlines()
+        assert 1 <= span.a <= span.b <= len(lines) + 1 and span.b - span.a < judge.WIDEST, span
+
+
+def resolved_numbers(c: jr.Case) -> list[int]:
+    """The pull request numbers the case's `**Resolved:**` lines for its own entry name."""
+    numbers, own = [], False
+    for line in c.patch.read_text(encoding="utf-8").splitlines():
+        if line.startswith("+++ "):
+            own = line.endswith(f"/{c.entry}.md")
+        elif own and line.startswith("+**Resolved:**"):
+            numbers += [int(n) for n in re.findall(r"PR #(\d+)", line)]
+    return numbers
+
+
+@pytest.mark.parametrize("c", CASES, ids=lambda c: c.name)
+def test_a_cases_own_entry_is_resolved_by_its_place_in_the_set(c):
+    place = [x.name for x in CASES].index(c.name) + 1
+    assert set(resolved_numbers(c)) <= {place}
+
+
+def test_a_cases_repository_holds_the_change_on_its_branch(tmp_path):
+    if shallow():
+        pytest.skip("a shallow clone does not hold the case's pinned commit")
+    c = CASES[0]
     head = jr.case_repo(ROOT, c, tmp_path)
     clone = tmp_path / "clone"
     assert git("rev-parse", "--abbrev-ref", "HEAD", cwd=clone) == "main"
     assert git("rev-parse", "origin/change", cwd=clone) == head
     assert not (clone / "tests" / "judgment").exists() and not (clone / "docs" / "judgment").exists()
     assert jr.run_pin(clone) == jr.run_pin(ROOT)
-    assert jr.case_brief(ROOT, c)
-    for span in c.defect.spans() if c.defect else ():
-        lines = git("show", f"{head}:{span.file}", cwd=clone).splitlines()
-        assert 1 <= span.a <= span.b <= len(lines) + 1 and span.b - span.a < judge.WIDEST, span
 
 
-def test_the_three_cases_and_a_whole_runs_counts():
-    assert sorted(c.origin for c in CASES) == ["caught", "clean", "planted"]
-    assert jr.counts_problem(CASES).startswith("the set does not hold 7 escaped")
-    whole = [case(f"{o}{i}", o, None) for o, n in jr.COUNTS.items() for i in range(n)]
-    assert jr.counts_problem(whole) is None and jr.counts_problem(whole[1:]) is not None
+def test_the_set_holds_a_whole_runs_counts():
+    assert jr.counts_problem(CASES) is None
+    assert jr.counts_problem(CASES[1:]).startswith("the set does not hold 7 escaped")
+    assert [c.name[:2] for c in CASES] == [f"{n:02d}" for n in range(1, 29)]
+    assert len({c.entry for c in CASES}) == len(CASES), "one pull request is not two cases"
+
+
+@pytest.mark.parametrize("origin", ["escaped", "caught"])
+def test_no_model_family_holds_more_than_four_of_a_group(origin):
+    families = Counter(c.reviewed_by.split("-")[1] for c in CASES if c.origin == origin)
+    assert set(families) <= {"opus", "sonnet", "fable"} and max(families.values()) <= 4, families
 
 
 def test_a_case_is_refused_without_its_one_defect(tmp_path):
@@ -163,7 +220,7 @@ def never(*_a, **_k):
 def test_without_go_nothing_starts_and_the_sets_day_is_said(capsys):
     assert jr.run(args(go=False), {}, never) == 0
     out = capsys.readouterr().out
-    assert "nothing is started" in out and "2026-12-13" in out and "$49" in out
+    assert "nothing is started" in out and f"opened {min(c.opened for c in CASES)}" in out and "$49" in out
 
 
 @pytest.mark.parametrize(
@@ -176,7 +233,9 @@ def test_without_go_nothing_starts_and_the_sets_day_is_said(capsys):
         ({"case": "nope"}, "no case"),
     ],
 )
-def test_a_run_that_cannot_be_is_refused_before_any_session(over, why, capsys):
+def test_a_run_that_cannot_be_is_refused_before_any_session(over, why, capsys, monkeypatch):
+    if not over:
+        monkeypatch.setattr(jr, "load_cases", lambda _set: CASES[:3])  # a set short of its counts
     assert jr.run(args(**over), {}, never) == 2
     assert why in capsys.readouterr().err
 
