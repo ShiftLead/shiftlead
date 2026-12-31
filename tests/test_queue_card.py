@@ -144,7 +144,7 @@ def test_card_view_shapes_its_own_card_alone(monkeypatch):
     q, got = fixture()
     (cid, *_) = [c["id"] for c in q["cards"]]
     card_view(q, got, cid, NOW, [], words=False)
-    assert asked == [cid]
+    assert asked == [(cid,)]
 
 
 def test_a_card_in_no_group_the_page_draws_is_none():

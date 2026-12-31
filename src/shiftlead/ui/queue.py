@@ -10,9 +10,9 @@ reading for the page — the three groups, furthest through first, the window pi
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import datetime, timedelta
-from functools import partial
+from functools import cached_property, partial
 from itertools import chain
 from pathlib import Path
 from typing import Any
@@ -1633,7 +1633,7 @@ def card_view(  # noqa: C901 — TD-3714
         return None
     cid = index[key][0]
     m = mail or {}
-    view = queue_view(q, now, m, None, fleet, only=cid)
+    view = queue_view(q, now, m, None, fleet, only=(cid,))
     shaped = next((c for g in ("in_progress", "waiting", "up_next") for c in view[g] if str(c["id"]) == cid), None)
     if shaped is None:  # a card in no group the page draws: the page shows none, so neither does this
         return None
@@ -2124,7 +2124,7 @@ def queue_view(  # noqa: C901 — TD-3714
     mail: Mapping[str, Any] | None = None,
     promotes: Any = None,
     fleet: Fleet = None,
-    only: str = "",
+    only: Collection[str] | None = None,
     draw: bool = True,
 ) -> dict[str, Any]:
     """The page's groups from the `queue` reading (§4.5 screen 12 *Groups*):
@@ -2151,7 +2151,9 @@ def queue_view(  # noqa: C901 — TD-3714
     reading's: each completed line's `live` is its close's promote state, *not yet live* or *live* by the
     newest close it holds, "" where its repo promotes nothing or live is unknown (§4.5 screen 12, TD-904). `fleet`
     is the live records: each open card's `session` (`card_session`) is what its **Start session** reads (TD-912).
-    With `only` the groups hold that card alone, shaped as among them all, and no completed card is read.
+    With `only`, a set of card ids, no other card is shaped: the open, kept and loose cards and the completed lines
+    are those ids' alone, each as among them all, and no archived row's line is made. `one_repo`, `repos` and
+    `served` are still read from the whole reading.
 
     **Two steps** (§4.5 screen 12 *The Queue's own time* item 1, TD-4703). The first, for every card, is what the
     counts, the order, the picks, the find, the grouped steps and a stub read: its `top` and `rows` as the reading has
@@ -2166,23 +2168,21 @@ def queue_view(  # noqa: C901 — TD-3714
         str(e.get("qid") or "").partition("#")[0] for c in q.get("completed") or [] for e in c.get("entries") or ()
     }
     one_repo = len(repos - {""}) <= 1
-    if only:  # one card for `card_view`: every other card shaped beside it was most of what that read cost (TD-4619)
-        cards = [c for c in cards if str(c.get("id")) == only]
-        q = {**q, "completed": []}
-
+    served = q.get("at") is not None or bool(cards)
     mentioned = (mail or {}).get("mentioned") or {}
     attached = (mail or {}).get("cards") or {}
+    completed = [c for c in q.get("completed") or [] if isinstance(c, Mapping)]
+    if only is not None:  # a card's page and `ao card`: every card shaped beside theirs was most of what a read cost
+        cards = [c for c in cards if str(c.get("id")) in only]
+        completed = [c for c in completed if str(c.get("id") or "") in only]
+        attached = {cid: got for cid, got in attached.items() if cid in only}
     shaped = [_open_card(c, attached.get(str(c["id"])), one_repo, mentioned, now, sessions) for c in cards]
     in_progress = [c for c in shaped if c.get("group") == "in_progress"]
     waiting = [c for c in shaped if c.get("group") == "waiting"]
     # Up next as it is drawn, the repos taking turns, and its key order (§4.5 screen 12 *The repos take turns*)
     keyed = [c for c in shaped if c.get("group") == "up_next"]
     up_next = rank_mod.in_turns(keyed)
-    kept = [
-        k
-        for c in q.get("completed") or []
-        if isinstance(c, Mapping) and (k := _kept_card(c, attached.get(str(c.get("id"))), one_repo, mentioned))
-    ]
+    kept = [k for c in completed if (k := _kept_card(c, attached.get(str(c.get("id"))), one_repo, mentioned))]
     # a loose card is drawn while an item that needs the person is attached to it (TD-1468)
     loose = [_loose_card(cid, got, one_repo) for cid, got in sorted(attached.items()) if cid.startswith(LOOSE)]
     loose = [c for c in loose if c["wants"]["n"]["decide"] or c["wants"]["n"]["do"]]
@@ -2196,8 +2196,8 @@ def queue_view(  # noqa: C901 — TD-3714
         return close_state(readings[repo], sha)
 
     lines: list[dict[str, Any]] = []
-    for c in q.get("completed") or []:
-        if not isinstance(c, Mapping) or str(c.get("id")) in kept_ids:
+    for c in completed:
+        if str(c.get("id")) in kept_ids:
             continue  # a kept card is drawn as a card, outside the window's count, until its item closes (TD-1468)
         ents = [e for e in c.get("entries") or [] if isinstance(e, Mapping)]
         at = _when(c.get("at") or c.get("closed"), now)
@@ -2222,7 +2222,7 @@ def queue_view(  # noqa: C901 — TD-3714
                 "live": live(str(c.get("id") or "").partition("#")[0], (ents[0] if ents else {}).get("sha")),
             }
         )
-    for c in in_progress + waiting + up_next:
+    for c in [] if only is not None else in_progress + waiting + up_next:  # a card alone is drawn with no row line
         for r in c["rows"]:
             if not r.get("archived"):
                 continue
@@ -2289,7 +2289,7 @@ def queue_view(  # noqa: C901 — TD-3714
         "n": n,
         "one_repo": one_repo,
         "repos": sorted(repos - {""}),
-        "served": q.get("at") is not None or bool(cards),
+        "served": served,
     }
     if draw:
         draw_view(view)
@@ -2455,49 +2455,111 @@ def card_page_find(view: Mapping[str, Any], id: str) -> dict[str, Any] | None:
     return None
 
 
-def card_page_goto(view: Mapping[str, Any], index: Mapping[str, Any], row: str, item: str) -> str:
-    """Where a card's page whose id the view holds no card for opens at load (§4.5 screen 12 *Opening a card's
-    page*, TD-1762): the card that draws the address's `item=`, else its `row=` — by `card_index` for an open
-    card, its `kept:` key for a kept one, and the loose cards' own rows — as that card's id; "" where neither is
-    drawn."""
-    every = [*(c for g in ("in_progress", "waiting", "up_next", "kept", "loose") for c in view.get(g) or ())]
-    if item:
-        for c in every:
-            w = c.get("wants") or {}
-            blocks = [
-                w.get("decide"),
-                w.get("do"),
-                w.get("with_you"),
-                w.get("answered"),
-                *(w.get("read") or {}).values(),
-            ]
-            if any(str(m.get("id") or "") == item for b in blocks for m in b or () if isinstance(m, Mapping)):
-                return str(c["id"])
-    if row:
-        key = _spelled(row)
-        for k in (key, KEPT + key):
-            if k in index:
-                return str(index[k][0])
-        for c in view.get("loose") or ():
-            if any(_spelled(str(r.get("qid") or "")) == key for r in [c.get("top") or {}, *(c.get("rows") or ())]):
-                return str(c["id"])
-    return ""
+def card_page_ids(queue: Mapping[str, Any] | None, mail: Mapping[str, Any] | None, id: str) -> set[str]:
+    """The ids of the cards in the reading that a card page's `id` can name (§4.5 *The card page's own time*,
+    TD-4786), for `queue_view`'s `only` before anything is shaped: a `loose:` id among the loose cards alone, any
+    other among the open and completed cards, whole or spelled by `_refs`. `card_page_find` then picks among them,
+    passing over one the page would not draw."""
+    if id.startswith(LOOSE):
+        want = _spelled(id[len(LOOSE) :])
+        loose = (str(c) for c in (mail or {}).get("cards") or {} if str(c).startswith(LOOSE))
+        return {c for c in loose if c == id or _spelled(c[len(LOOSE) :]) == want}
+    q, want = queue or {}, _spelled(id)
+    held = [c for c in q.get("cards") or () if isinstance(c, Mapping) and c.get("top")]
+    held += [c for c in q.get("completed") or () if isinstance(c, Mapping)]
+    ids = (str(c.get("id") or "") for c in held)
+    return {c for c in ids if c and (c == id or _spelled(c) == want)}
 
 
-def card_page_now(view: Mapping[str, Any], index: Mapping[str, Any], cid: str, keys: Iterable[str]) -> dict[str, str]:
-    """Where the view now draws each unit a card's page drew and the re-read no longer holds on it (§4.5 screen 12
-    *The card's page*: *gone — now on <card> ›*, TD-1762): `{key: card id}` for each `m:<item>` or `r:<row>` key
-    another card than `cid` draws — an item by the cards' wants, a row by `card_index` for open and kept cards and
-    the loose cards' own rows, as `card_page_goto` finds them. A key no card draws, or `cid` draws, is left out."""
-    out: dict[str, str] = {}
-    for k in keys:
-        kind, _, x = k.partition(":")
-        if kind not in ("m", "r") or not x:
-            continue
-        to = card_page_goto(view, index, x if kind == "r" else "", x if kind == "m" else "")
-        if to and to != cid:
-            out[k] = to
-    return out
+class CardPageElsewhere:
+    """Which other card draws what a card's page asks about (§4.5 screen 12 *The card's page*, *Opening a card's
+    page*, TD-1762; *The card page's own time*, TD-4786): made once a request, its two indexes each only on the first
+    lookup, and no card shaped but one asked about. `mail` is `attach`'s answer; `view_of(ids)` is `queue_view` over
+    those cards alone."""
+
+    def __init__(
+        self,
+        queue: Mapping[str, Any] | None,
+        mail: Mapping[str, Any] | None,
+        view_of: Callable[[Collection[str]], Mapping[str, Any]],
+    ) -> None:
+        self._queue, self._mail, self._view_of = queue, mail or {}, view_of
+
+    @cached_property
+    def _items(self) -> dict[str, set[str]]:
+        """`{item id: the ids of the cards it is attached to}`."""
+        out: dict[str, set[str]] = {}
+        for cid, got in (self._mail.get("cards") or {}).items():
+            for sec in CARD_SECTIONS:
+                for m in got.get(sec) or ():
+                    out.setdefault(str(m.get("id") or ""), set()).add(str(cid))
+        return out
+
+    @cached_property
+    def _index(self) -> Mapping[str, tuple[str, ...]]:
+        return card_index(self._queue)
+
+    def draws(self, asked: Iterable[tuple[str, str]]) -> dict[tuple[str, str], str]:
+        """`{(kind, value): card id}` for each `("m", item id)` or `("r", row ref)` of `asked` that a card draws:
+        an item by the cards' wants, a row by `card_index` for open and kept cards (`kept:` keys) and else the loose
+        cards' own rows. The cards that must be shaped to say so are shaped in one view."""
+        out: dict[tuple[str, str], str] = {}
+        look: dict[tuple[str, str], set[str]] = {}  # what only the shaped card can say, and the cards to shape for it
+        for kind, x in asked:
+            if kind == "m":
+                if cards := self._items.get(x):
+                    look[kind, x] = cards
+                continue
+            key = _spelled(x)
+            if to := next((str(self._index[k][0]) for k in (key, KEPT + key) if k in self._index), ""):
+                out[kind, x] = to
+            else:
+                if cards := card_page_ids(self._queue, self._mail, LOOSE + x):
+                    look[kind, x] = cards
+        if not look:
+            return out
+        view = self._view_of(set().union(*look.values()))
+        drawn = [c for g in ("in_progress", "waiting", "up_next", "kept", "loose") for c in view.get(g) or ()]
+        for (kind, x), cards in look.items():
+            for c in drawn:
+                if str(c["id"]) in cards and (kind == "r" or x in _item_ids(c)):
+                    out[kind, x] = str(c["id"])
+                    break
+        return out
+
+    def goto(self, row: str, item: str) -> str:
+        """Where a card's page whose id the view holds no card for opens at load: the card that draws the address's
+        `item=`, else its `row=`, as that card's id; "" where neither is drawn."""
+        asked = [(k, x) for k, x in (("m", item), ("r", row)) if x]
+        got = self.draws(asked)
+        return next((got[a] for a in asked if a in got), "")
+
+    def now(self, card: Mapping[str, Any] | None, cid: str, keys: Iterable[str]) -> dict[str, str]:
+        """Where the view now draws each unit a card's page drew and the re-read no longer holds on it (*gone — now
+        on <card> ›*): `{key: card id}` for each `m:<item>` or `r:<row>` key another card than `cid` draws. A unit
+        `card`, the one found, holds is looked up nowhere. A key no card draws is left out."""
+        items, rows = (_item_ids(card), _row_refs(card)) if card else (set(), set())
+        asked: dict[tuple[str, str], str] = {}
+        for k in keys:
+            kind, _, x = k.partition(":")
+            if kind not in ("m", "r") or not x:
+                continue
+            if (x in items) if kind == "m" else (_spelled(x) in rows):
+                continue
+            asked[kind, x] = k
+        return {asked[a]: to for a, to in self.draws(asked).items() if to != cid}
+
+
+def _item_ids(card: Mapping[str, Any]) -> set[str]:
+    """The ids of the items a shaped card draws."""
+    w = card.get("wants") or {}
+    blocks = [w.get("decide"), w.get("do"), w.get("with_you"), w.get("answered"), *(w.get("read") or {}).values()]
+    return {str(m.get("id") or "") for b in blocks for m in b or () if isinstance(m, Mapping)} - {""}
+
+
+def _row_refs(card: Mapping[str, Any]) -> set[str]:
+    """The rows a shaped card holds, its top among them, each as `_refs` spells it."""
+    return {_spelled(str(r.get("qid") or "")) for r in [card.get("top") or {}, *(card.get("rows") or ())]} - {""}
 
 
 def _side_later(card: dict[str, Any]) -> None:

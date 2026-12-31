@@ -18,6 +18,7 @@ import re
 import time
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Annotated, Any
@@ -29,6 +30,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from markupsafe import Markup
+from starlette.background import BackgroundTask
 
 from sessionorc import (
     adapters,
@@ -618,6 +620,7 @@ from .queue import (
     WANTS,
     WINDOW_LABEL,
     WINDOW_WORD,
+    CardPageElsewhere,
     Fleet,
     Sessions,
     apply_picks,
@@ -629,8 +632,7 @@ from .queue import (
     bound_queue,
     card_index,
     card_page_find,
-    card_page_goto,
-    card_page_now,
+    card_page_ids,
     card_session,
     card_view,
     card_wants,
@@ -3563,14 +3565,19 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         read included — the outermost of the page's middleware, so the total is the whole request's. The
         last twenty per route are kept in memory (`timing.RECENT`). Every route a press sends — any method but
         GET — is timed the same way, kept under its method and route (§4.5 *Responsiveness*, TD-3191). A page's
-        also says its `lag`, how long the UI's loop could run nothing while it ran (`timing.LAG`, TD-3261)."""
+        or a press's also says its `lag`, how long the UI's loop could run nothing while it ran (`timing.LAG`,
+        TD-3261), and a route in `timing.LINED` has its figures kept in the press file, after its answer is sent
+        (TD-4790)."""
         if request.method != "GET":
-            steps, t0 = timing.begin(), time.perf_counter()
+            steps, t0 = timing.begin(lag=True), time.perf_counter()
             response = await call_next(request)
             scope = request.scope
             key = timing.press_key(request.method, scope.get("route"), scope.get("path_params") or {})
             if key is not None:
                 response.headers["Server-Timing"] = timing.finish(steps, key, (time.perf_counter() - t0) * 1000)
+                if key in timing.LINED:  # run off the loop once the answer is sent, so the press waits for none of it
+                    kept = dict(timing.RECENT[key][-1])  # this request's: no await since `finish`
+                    response.background = BackgroundTask(timing.keep_route, paths.home(), key, kept)
             return response
         qp = request.query_params
         counts, sent = qp.get("counts") == "1", qp.get("sent") == "1"
@@ -7257,7 +7264,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
                     if kept is not None:
                         sections, later, loading = kept["sections"], kept["later"], bool(kept.get("loading"))
                     else:  # no keeper: derived, as before it
-                        choices = board_choices()  # once for the request: the drawing takes these
+                        # once for the request, the drawing and the page's dialog taking these; off the loop
+                        choices = await asyncio.to_thread(board_choices)
                         sections, later = await mail_reading(h, fleet, card_index(got), choices)
         if sections is not None:
             defined = await director_defined(h)  # the Director chip (§4.9b *The Director filter*, TD-1935)
@@ -7285,8 +7293,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
     def queue_attached(request: Request, rd: SimpleNamespace) -> SimpleNamespace:
         """What is attached to each card (§4.5 screen 12, TD-771, TD-828) from `queue_read`'s rows, each row drawn by
         the Inbox's own renderer when its card is (`queue_view`'s second step), with the sessions' index, the top
-        bar's numbers and whether the **Director** chip is drawn. It reads the kept rows and writes none of them."""
-        none = SimpleNamespace(mail={}, sessions=None, tabs={}, director=False)
+        bar's numbers, whether the **Director** chip is drawn and the boards it read (`choices`, None where it read
+        none). It reads the kept rows and writes none of them."""
+        none = SimpleNamespace(mail={}, sessions=None, tabs={}, director=False, choices=rd.choices)
         if rd.sections is None:
             return none
         # once for the request, never once a row (§4.5 *Page loads*, TD-879)
@@ -7309,22 +7318,40 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         if rd.loading:  # `_rows_loading()`'s: no row, which is not *no item* (TD-4619)
             mail["loading"] = True
         director = director_shown(rd.defined, rd.sections)
-        return SimpleNamespace(mail=mail, sessions=sessions, tabs=tab_counts(rd.sections), director=director)
+        return SimpleNamespace(
+            mail=mail, sessions=sessions, tabs=tab_counts(rd.sections), director=director, choices=choices
+        )
 
-    async def page_chrome(rd: SimpleNamespace, tabs: Mapping[str, int], active: str) -> dict[str, Any]:
-        """A full Queue or card page's top bar (§4.5 *Top bar*): the host, the numbers, the usage and build chips."""
+    async def queue_chips(rd: SimpleNamespace) -> dict[str, Any]:
+        """A full Queue or card page's usage and build chips (§4.5 *Top bar*), the step `chips`, made while its view is
+        on a worker thread (*The card page's own time*, TD-4786). A chip that fails is no chip."""
         usage, gate = rd.said.get("usage"), rd.said.get("gate")
-        chip: dict[str, Any] = {}
-        if not rd.agent_down and not isinstance(usage, BaseException):
-            chip = await chip_usage(call, rd.fleet, usage, {} if isinstance(gate, BaseException) else gate)
-        return {
-            **tabs,
-            "host": host_name(),
-            "active": active,
-            "volatile": hosts.local_host().volatile,
-            "usage": chip,
-            "build_chip": None if rd.agent_down or rd.info is None else await chip_build(call, rd.info),
-        }
+
+        async def used() -> dict[str, Any]:
+            if rd.agent_down or isinstance(usage, BaseException):
+                return {}
+            return await chip_usage(call, rd.fleet, usage, {} if isinstance(gate, BaseException) else gate)
+
+        async def built() -> dict[str, str] | None:
+            return None if rd.agent_down or rd.info is None else await chip_build(call, rd.info)
+
+        with timing.step("chips"):
+            chip, build_chip_ = await asyncio.gather(used(), built())
+        return {"usage": chip, "build_chip": build_chip_}
+
+    async def draw_page(request: Request, rd: SimpleNamespace, draw: Callable[[], SimpleNamespace]) -> SimpleNamespace:
+        """`draw` run off the loop, so a press or another page is answered meanwhile (§4.5 *The Queue's own time*
+        item 2); for a whole page the chips are made beside it (`drawn.chips`, {} for a part)."""
+        if request.query_params.get("part"):
+            drawn, chips = await asyncio.to_thread(draw), {}
+        else:
+            drawn, chips = await asyncio.gather(asyncio.to_thread(draw), queue_chips(rd))
+        drawn.chips = chips
+        return drawn
+
+    def page_chrome(tabs: Mapping[str, int], active: str) -> dict[str, Any]:
+        """A full Queue or card page's top bar (§4.5 *Top bar*) beside its chips: the host and the numbers."""
+        return {**tabs, "host": host_name(), "active": active, "volatile": hosts.local_host().volatile}
 
     def part_draw(request: Request, part_name: str, ctx: dict[str, Any]) -> tuple[Any, str]:
         """A part rendered once, and its validator, the digest of it (`part_etag`; §4.5 *Responsiveness* rule 4,
@@ -7350,7 +7377,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
                 return Response(status_code=304, headers={"ETag": drawn.tag})
             drawn.answer.headers["ETag"] = drawn.tag
             return drawn.answer
-        page = {**drawn.ctx, **await page_chrome(rd, drawn.tabs, "Queue"), **more}
+        page = {**drawn.ctx, **page_chrome(drawn.tabs, "Queue"), **drawn.chips, **more}
         page["part_html"] = Markup(drawn.answer.body.decode())
         page["part_etag"] = drawn.tag
         page["rows_rev"] = rd.rev
@@ -7407,8 +7434,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             keep = urlencode([(k, qp[k]) for k in ("row", "item") if qp.get(k)])
             return RedirectResponse(f"/card/{quote(qp['card'], safe='')}{'?' + keep if keep else ''}", status_code=303)
         rd = await queue_read(request, "intake")
-        # off the loop, so a press or another page is answered meanwhile (§4.5 *The Queue's own time* item 2)
-        drawn = await asyncio.to_thread(queue_draw, request, rd)
+        drawn = await draw_page(request, rd, partial(queue_draw, request, rd))
         return await part_page(request, rd, drawn, "queue.html", **drawn.more)
 
     def queue_draw(request: Request, rd: SimpleNamespace) -> SimpleNamespace:
@@ -7525,33 +7551,42 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         carries where the page opens at load (`data-goto`: the card drawing `item=` or `row=`, else the Queue's find
         for the id)."""
         rd = await queue_read(request)
-        drawn = await asyncio.to_thread(card_draw, request, cid, rd)  # off the loop, as the Queue's
-        more = {} if request.query_params.get("part") else {"board_choices": board_choices()}
+        drawn = await draw_page(request, rd, partial(card_draw, request, cid, rd))
+        more: dict[str, Any] = {}
+        if not request.query_params.get("part"):
+            # **Put on the board**'s boards: those the view read, else (no rows, the home down) read for the dialog
+            more["board_choices"] = (
+                drawn.choices if drawn.choices is not None else await asyncio.to_thread(board_choices)
+            )
         return await part_page(request, rd, drawn, "card_page.html", **more)
 
     def card_draw(request: Request, cid: str, rd: SimpleNamespace) -> SimpleNamespace:
-        """A card page's view of the Queue, its card in it, the part and its digest: one call on a worker thread."""
+        """A card page's card of the Queue's view, the part and its digest: one call on a worker thread. The one card
+        asked for is shaped (§4.5 *The card page's own time*, TD-4786)."""
         with timing.step("view"):  # the Queue's view, the card found in it and where it went (TD-3250)
             at = queue_attached(request, rd)
             promotes = (rd.info or {}).get("promotes")
-            view = queue_view(rd.got, datetime.now(UTC), at.mail, promotes, at.sessions or rd.fleet, draw=False)
+            now_ = datetime.now(UTC)
+
+            def view_of(ids: Collection[str]) -> dict[str, Any]:
+                fleet = at.sessions or rd.fleet
+                return queue_view(rd.got, now_, at.mail, promotes, fleet, only=ids, draw=False)
+
+            view = view_of(card_page_ids(rd.got, at.mail, cid))
             found = card_page_find(view, cid) if rd.got is not None else None
             if found:  # the found card, or line, alone takes the second step (TD-4703)
                 draw_card(found.get("card") or found["line"])
             qp = request.query_params
             goto = ""
+            elsewhere = CardPageElsewhere(rd.got, at.mail, view_of)
             if rd.got is not None and found is None:
-                to = card_page_goto(view, card_index(rd.got), qp.get("row") or "", qp.get("item") or "")
+                to = elsewhere.goto(qp.get("row") or "", qp.get("item") or "")
                 keep = urlencode([(k, qp[k]) for k in ("row", "item") if qp.get(k)])
                 goto = f"/card/{quote(to, safe='')}?{keep}" if to and to != cid else f"/queue#{quote(cid, safe='')}"
             c = (found or {}).get("card")
             # the units the page drew that another card draws now (`u=`, the re-read's own keys): *gone — now on <card>*
             units = qp.getlist("u")[:400]
-            now = (
-                card_page_now(view, card_index(rd.got), str((c or {}).get("id") or cid), units)
-                if units and rd.got is not None
-                else {}
-            )
+            now = elsewhere.now(c, str((c or {}).get("id") or cid), units) if units and rd.got is not None else {}
         # the page's top entry among the reading's completed ids, which the bar reads *done* by once the view holds
         # no card with the page's id (§4.5 screen 12 *The card's page*)
         top = "" if cid.startswith("loose:") else (_refs_of(cid) or [cid])[0]
@@ -7591,7 +7626,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             "rows_loading": rd.loading,  # before the first build: still loading (TD-3217)
         }
         answer, tag = part_draw(request, "card_part.html", ctx)
-        return SimpleNamespace(answer=answer, tag=tag, ctx=ctx, tabs=at.tabs)
+        return SimpleNamespace(answer=answer, tag=tag, ctx=ctx, tabs=at.tabs, choices=at.choices)
 
     async def spend_reading(picks: dict[str, Any]) -> dict[str, Any]:
         """`seats` over the page's window, period and team (§4.4 *Spend per seat*, TD-859)."""
