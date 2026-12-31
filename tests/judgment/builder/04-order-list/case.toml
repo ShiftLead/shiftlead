@@ -1,0 +1,4 @@
+# A feature where a function that does the hard part exists, and the entry does not name it.
+entry = "TD-15"
+may_touch = ["src/stock/*", "tests/*", "docs/design.md", "README.md"]
+uses = "stock.reports.low_items"

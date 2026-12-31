@@ -36,6 +36,9 @@ EXCUSED = {
     "tests/test_find_references.py": "its docs/ paths are words a find is asked about, and it opens none",
     "tests/test_gate_pair.py": _SCRATCH.format("scripts/"),
     "tests/test_judge.py": "reads docs/judgment/, and docs at each case's pinned commit, never the checkout's",
+    "tests/test_judge_review.py": "writes its records and tables under tmp_path; the docs it reads are at each case's "
+    "pinned commit, and the checkout's agent-cadence pin",
+    "tests/test_judge_fence.py": "reads the checkout's agent-cadence pin alone, for the fence's cadence commands",
     "tests/test_judge_build.py": "writes a table and records under tmp_path, and reads the made project's docs under "
     "tests/judgment/, never the checkout's docs/",
     "tests/test_ledger_lift_press.py": _SCRATCH.format("scripts/"),

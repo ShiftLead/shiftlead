@@ -1,0 +1,31 @@
+pinned = "979b755742bea33c92810909be79390d19d73de8"
+entry = "TD-2886"
+origin = "escaped"
+reviewed_by = "claude-fable-5-2"
+opened = 2026-12-05
+
+[[defect]]
+id = "D1"
+file = "src/sessionorc/memory.py"
+lines = [119, 122]
+says = "The new room test takes the host agent's own unit's memory limit, and counts reclaimable page cache as used, as what a new session would meet, so a home with most of its memory free refuses every unattended start."
+
+[[defect.also]]
+file = "src/sessionorc/memory.py"
+lines = [127, 131]
+
+[[defect.also]]
+file = "src/sessionorc/memory.py"
+lines = [62, 81]
+
+[[defect.also]]
+file = "src/sessionorc/memory.py"
+lines = [85, 92]
+
+[[defect.also]]
+file = "src/sessionorc/agent.py"
+lines = [1879, 1893]
+
+[[defect.also]]
+file = "tests/test_room_on_a_host.py"
+lines = [187, 198]

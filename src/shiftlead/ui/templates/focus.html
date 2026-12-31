@@ -183,7 +183,7 @@
           <label id="tcopyselrow" class="menutoggle" title="copy on select: a selection is copied as soon as you release the mouse (or Shift+click), silently — Ctrl+C and Copy work either way. Yours everywhere: settings.yml person.terminal.copy_on_select"><input type="checkbox" id="tcopysel"{% if copy_on_select %} checked{% endif %}> Copy on select</label>
           {% if s.agent %}<button id="fmodemenu" data-act="mode" data-via="focus" data-id="{{ s.id }}" data-unattended="{{ 1 if s.unattended else 0 }}"{% if s.mode_place != 'menu' %} hidden{% endif %}
                   title="{{ s.mode_title }}">{{ s.mode_act }}</button>{% endif %}
-          <button data-copy="tmux attach -t {{ s.id }}">Copy tmux command</button>
+          <button data-copy="{{ attach_command(s) }}">Copy tmux command</button>
           {# Close for a team member (TD-156, Paul): its team's Wind down or Start closes it, so the
              act is here and not on the acts line; enabled only when Ready to close passes #}
           {#- …or, on the person's own session, past a shell's SHELL_WAIT with the shell its only failing row (TD-761) #}

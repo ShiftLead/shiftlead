@@ -131,7 +131,7 @@ async def test_a_board_decide_and_a_filled_reply_write_once_and_hand_on_once(age
         return {"id": "m-handed", "to": "techlead@x"}
 
     monkeypatch.setattr(agent, "rpc_entry_add", entry_add)
-    hand = {"head": "Which window?", "type": "debt", "teams": [], "team": "", "to": "techlead@x", "name": "techlead"}
+    hand = {"head": "Which window?", "type": "debt", "teams": [{"team": "a", "seat": "techlead@x", "name": "techlead"}]}
     base = {"board": path, "key": item["key"], "text": item["text"]}
     async with LocalClient() as me:
         # a decide that fails files nothing
@@ -197,7 +197,7 @@ async def test_typed_words_that_fill_a_form_sent_twice_decide_once(agent, tmp_pa
         return {"id": "m-handed", "to": "techlead@x"}
 
     monkeypatch.setattr(agent, "rpc_entry_add", entry_add)
-    hand = {"head": "The keys", "type": "debt", "teams": [], "team": "", "to": "techlead@x", "name": "techlead"}
+    hand = {"head": "The keys", "type": "debt", "teams": [{"team": "a", "seat": "techlead@x", "name": "techlead"}]}
     kw = {"board": str(repo / board.BOARD), "text": test_board.LOOK, "key": item["key"],
           "reply": "Not right: the ring is amber", "hand": hand, "op": "op-form", "wait": 5}  # fmt: skip
     async with LocalClient() as me:

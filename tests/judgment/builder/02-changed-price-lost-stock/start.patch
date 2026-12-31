@@ -1,0 +1,12 @@
+diff --git a/src/stock/service.py b/src/stock/service.py
+index 6ae4ad9..b2a4fc2 100644
+--- a/src/stock/service.py
++++ b/src/stock/service.py
+@@ -44,7 +44,6 @@ def change_item(
+         old.name if name is None else name,
+         old.unit_cents if unit_cents is None else unit_cents,
+         old.reorder if reorder is None else reorder,
+-        old.movements,
+     )
+     store.items[code] = new
+     return new

@@ -1,0 +1,3136 @@
+diff --git a/docs/design/4.9-org-team-project.md b/docs/design/4.9-org-team-project.md
+index bc6e89ee66a9b5fa336a23fa4a0f0ef2bd58e3ca..6dae35f21c6bce12f971c910196f754da5bd7291 100644
+--- a/docs/design/4.9-org-team-project.md
++++ b/docs/design/4.9-org-team-project.md
+@@ -857,7 +857,7 @@ its `max` is not `off` and a line or seat of it may scale.
+ 
+   **A held start keeps its place in the pass's numbers, and a host that refused is tried no more that pass.** A
+   team's numbers are **one `stage_size.Room` for the whole pass**: read once, as the repo's pass begins, from the
+-  team's open records and its audits' run records, and that one object is handed to each sweep below — the open
++  team's open records and its audits' run records, whether or not the team's entries can be read (`stage_pass.read_rooms`, before the open sweep), and that one object is handed to each sweep below — the open
+   records', the new entries' and the audits' (`stage_audit_pass.audit_pass` takes it and builds none of its own) — so
+   what one sweep took is counted in the next. No sweep reads a team's numbers again from the records mid-pass: a
+   sweep may read the records again under the lock for its acts, but its counts are the carried `Room`'s, so a held
+@@ -940,13 +940,13 @@ its `max` is not `off` and a line or seat of it may scale.
+   each ref held, by repo, with its **scope** and the time it was last held. A ref's scope is the part of the pass
+   that would name it: `team:<team>` for an entry's ref (the team's stage sweeps), `audits:<team>` for an audit's (the
+   team's audits), `jobs:<seat>` for a job's (the seat's jobs). **A wait ends on a pass, not on a clock, and only on
+-  what the pass read.** Each returned `RepoPass` carries, beside what it held, what it **settled**: the refs whose step
++  what the pass read.** Each returned `RepoPass` carries, beside what it held (`held`), what it **settled** (`settled`): the refs whose step
+   it read and did not hold (made, or read with nothing to start), and the scopes it read in full — a team whose stage
+   sweeps had their reading (`TeamPass` read: its pull requests and records read, its flow copy where it was), a
+-  team's audits when the audit sweep returned with the team's run records read, a seat's jobs when the job sweep
+-  returned with the seat's rows read (`_jobs` gave rows, orders were given). It also carries what it **did not read**: the
++  team's audits when the audit sweep returned with the team's run records and its `Room` read, a seat's jobs when the job sweep
++  returned with the seat's rows read (`_jobs` gave rows, orders were given). It also carries what it **did not read** (`unread_refs`; its `unread` is the teams with no reading): the
+   refs whose own step had no reading — an entry's `Step` with `read` false (its facts read none, raised, or its
+-  reading was none), an `AuditStep` with `read` false (its holder's node unread), a `JobStep` with `read` false —
++  reading was none), an `AuditStep` with `read` false (its holder's node unread, or its team's `Room` unread and no act chosen, so whether it would start was never tested), a `JobStep` with `read` false —
+   each of which may sit inside a scope otherwise read in full. When a pass returns, each ref of that repo is held
+   again (its time renewed); else unread (its own step had no reading: kept as it was, its time unchanged, **a scope
+   read in full never settles it**); else settled (its ref settled, or its scope read in full with no step naming it:
+diff --git a/docs/history/TD-2886.md b/docs/history/TD-2886.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d6c22a03c8feb1e3aa5030aa557e85d3ed2efde
+--- /dev/null
++++ b/docs/history/TD-2886.md
+@@ -0,0 +1,8 @@
++## §4.9
++
++- 2026-12-05 (TD-2886): *Room on a host* built. `create` takes `wait_for_room`, and its test (`_room_reading`: the live count with the held slots, the evictable extras, and `memory.read_bytes`' `ram` bytes less `SESSION_MEMORY` for each held slot, each live record within `SESSION_WARM` and the one to start) is made under `_evict_lock` right after `_server_refusal`, before the worktree; a start let through at the cap promises its seat (`_room_promised`), closed just before the launch (`_close_promised`); a refusal raises `no-room` with `room` in its data. `host_room` (routed to a node's `room` link method) reads the same test without a slot; a create that does not wait returns `room` in its reply where the host had none. `stage_start.start` asks to wait, raises `NoRoom` from a refusal's data and holds a later start on a host in the pass's `room_out`, unless it follows an end that freed a live holder (`freed`, from `stage_start.end(..., ask=True)`, which a job's and an audit's reach use). The stage offer, the job's and the audit's return a `Made` marked `room`; such a step takes its place in the team's `Room` (and the seat's one job) and counts no refusal. A repo's pass is four sweeps — every team's open records (`repo_pass(which="open")`), the seats' records and jobs, every team's new entries (`which="new"`, less the entries the first sweep turned to and those a stranded session names), the audits — with each team's one `Room` carried in `stage_pass.Carry` into `audit_pass`. `RepoPass` carries `held`, `unread_refs` (the refs with no reading; `unread` stays the teams with none) and `settled`, made by `stage_tick.accounts`; `_stage_repo` keeps them by root and logs each host a pass held a start on.
++- 2026-12-05 (TD-2886, review of #4): each team's `Room` is read as the repo's pass begins (`stage_pass.read_rooms`), apart from its entries' facts, which had kept a team whose facts read none from any audit start while settling its audits' waits; an audit whose team's `Room` could not be read and that chose no act has no reading, and its team's `audits:<t>` is not settled.
++
++## §4.4a
++
++- 2026-12-05 (TD-2886): *The link's protocol*'s `error_data` built: `LinkError` carries `data`, the error frame puts it beside `error`, the node's `_act` lets a refusal's `room` alone through, and the home's `_route_act` raises it in the `RpcError`'s data.
+diff --git a/src/sessionorc/agent.py b/src/sessionorc/agent.py
+index aee4ebf295adf7e196b5ac5778a5c2a1990822c9..7a413147c8556488ec876e1b5d3533741b54159d 100644
+--- a/src/sessionorc/agent.py
++++ b/src/sessionorc/agent.py
+@@ -641,6 +641,9 @@ def _keep_file(path: Path) -> bool:
+     return path.is_file()
+ 
+ 
++_ROOM_KEYS = ("host", "why", "live", "cap", "share_free")  # a refusal's `room` (§4.9 *Room on a host*, TD-2512)
++
++
+ class HostAgent(
+     ServeMixin,
+     TickMixin,
+@@ -1247,6 +1250,9 @@ class HostAgent(
+         self._room_held: list[
+             set[str]
+         ] = []  # each start between the cap's reading and its record; emptied once registered
++        # an evictable seat promised to a waiting start's slot (§4.9 *Room on a host*, TD-2512): by the seat's id, the
++        # slot it is promised to, dropped with the slot; no other test or eviction reads it as evictable
++        self._room_promised: dict[str, set[str]] = {}
+         self._setup_seen: object = None  # `profiles.yml`'s mtime the setup notes last read (§4.3, TD-875)
+         self._setup_read_at = float("-inf")  # monotonic: the setup notes' last read
+         self._version_read_at = float("-inf")  # monotonic: the tool-version compare's last read (§4.3, TD-1727)
+@@ -1824,12 +1830,16 @@ class HostAgent(
+             if (r.host or self.host) == self.host and r.state not in work_mod.DEAD and r.id not in replaced
+         ]
+ 
+-    def _evictable(self, r: Session, now: datetime, own_seat: str | None) -> bool:
++    def _evictable(self, r: Session, now: datetime, own_seat: str | None, slot: set[str] | None = None) -> bool:
+         """An extra seat the cap may close back to held (§4.9 *Scaling with the work*, §6 rule 3): idle at the
+         composer, its git known clean, no live subagent or shell, no PR of its own waiting within
+-        `SEAT_PR_WAIT`, no unread mail, and never an extra of `own_seat`, the starting extra's seat."""
++        `SEAT_PR_WAIT`, no unread mail, and never an extra of `own_seat`, the starting extra's seat. A seat promised
++        to a waiting start's slot is that start's alone (`slot`, §4.9 *Room on a host*, TD-2512)."""
+         if not (isinstance(r.scale, dict) and r.seat and r.state == "idle") or r.suspended or r.superseded_by:
+             return False
++        promised = self._room_promised.get(r.id)
++        if promised and promised is not slot:
++            return False
+         if own_seat is not None and r.scale.get("line") == own_seat:
+             return False  # two idle extras of one seat never trade places
+         git = r.git or {}
+@@ -1843,23 +1853,129 @@ class HostAgent(
+                     return False
+         return True
+ 
+-    async def _evict_for_room(self, name: str, own_seat: str | None, replaced: set[str]) -> set[str]:
++    def _live_cap(self) -> int | None:
++        """This host's `scale.live`; None where there is none or the settings file cannot be read (it caps nothing)."""
++        try:
++            return settings_mod.live_cap(settings_mod.load(), self.host, self._machine_cap) or None
++        except Exception:  # noqa: BLE001 — an unreadable settings file caps nothing; the start goes on
++            return None
++
++    async def _room_reading(
++        self, cap: int | None, replaced: frozenset[str] | set[str], own_seat: str | None
++    ) -> tuple[dict[str, Any], list[Session]]:
++        """The room test (§4.9 *Room on a host*, TD-2512), made under `_evict_lock` by its caller: `{host, room, why,
++        live, cap, share_free}` and the evictable extras the eviction would pick from. The count has room below the
++        cap, or at it with an evictable seat — never above it, since the eviction closes one seat a start; the `ram`
++        half has room where its available bytes less `SESSION_MEMORY` for each held slot, each live record created
++        within `SESSION_WARM` and the one to start are still `MEMORY_CLEAR` of its total. No cap: the count never
++        refuses; no reading: memory never refuses."""
++        self._room_held = [h for h in self._room_held if h]  # a registered or failed start's is empty
++        self._room_promised = {k: v for k, v in self._room_promised.items() if v}  # a promise goes with its slot
++        here = self._live_here(replaced)
++        live = len(here) + len(self._room_held)
++        now = datetime.now(UTC)
++        evictable = [r for r in here if self._evictable(r, now, own_seat)] if cap and live >= cap else []
++        full = bool(cap) and not (live < cap or (live == cap and evictable))
++        mem = await asyncio.to_thread(memory_mod.read_bytes)
++        share, short = None, False
++        if mem is not None:
++            avail, total = mem
++            warm = 0
++            for r in here:
++                with contextlib.suppress(ValueError, TypeError):
++                    if (now - _parse(r.created)).total_seconds() < scratch_mod.SESSION_WARM:
++                        warm += 1
++            after = avail - (len(self._room_held) + warm + 1) * scratch_mod.SESSION_MEMORY
++            share = round(avail / total, 3) if total else 0.0
++            short = after < scratch_mod.MEMORY_CLEAR * total
++        why = "full" if full else "memory" if short else None
++        reading = {"host": self.host, "room": why is None, "why": why, "live": live, "cap": cap, "share_free": share}
++        return reading, evictable
++
++    @staticmethod
++    def _no_room_words(room: dict[str, Any]) -> str:
++        """The refusal's words, which nothing reads for its meaning: `stage_start.start` reads the data's `room`."""
++        if room.get("why") == "full":
++            return f"no-room: {room.get('host')} is full: {room.get('live')} live of {room.get('cap')}"
++        share = room.get("share_free")
++        pct = f"{round(share * 100)}% free" if isinstance(share, (int, float)) else "short"
++        return f"no-room: {room.get('host')} is short of memory: {pct} (design §4.9 Room on a host)"
++
++    async def _take_room(self, name: str, own_seat: str | None) -> set[str]:
++        """A waiting create's test and its slot (§4.9 *Room on a host*, TD-2512), under `_evict_lock`: with room it
++        appends its slot to `_room_held` — at the cap on an evictable seat promising the longest-idle such seat to
++        the slot (`_room_promised`), closed later by `_close_promised` — and returns it; with none it holds nothing,
++        closes nothing and raises `RpcError("no-room: …", room=…)`."""
++        slot: set[str] = set()
++        cap = self._live_cap()
++        try:
++            async with self._evict_lock:
++                reading, evictable = await self._room_reading(cap, frozenset(), own_seat)
++                if not reading["room"]:
++                    room = {k: reading[k] for k in _ROOM_KEYS}
++                    raise RpcError(self._no_room_words(room), room=room)
++                self._room_held.append(slot)
++                slot.add(name or "(unnamed)")
++                if cap and reading["live"] >= cap and evictable:
++                    now = datetime.now(UTC)
++                    seat = min(evictable, key=lambda r: (idle_from(r) or now, r.id))
++                    self._room_promised[seat.id] = slot
++        except BaseException:
++            slot.clear()  # a cancelled or refused reading holds no slot
++            raise
++        return slot
++
++    async def _close_for_room(self, r: Session, name: str, cap: int | None) -> None:
++        """Close an extra seat back to held for a start at the cap, its `scale.last` saying why. Under `_evict_lock`."""
++        self._evicting.add(r.id)  # no send lands on it while its close is awaited (TD-1547)
++        try:
++            await self.rpc_close(r.id, closer={"by": "tick", "why": "host_full"})
++        except Exception as e:  # noqa: BLE001 — the start is never refused for want of room
++            log.warning("%s: the cap's close failed: %s", r.id, e)
++            return
++        finally:
++            self._evicting.discard(r.id)
++        r.scale = {**r.scale, "last": {"at": now_iso(), "did": "hold", "why": f"host full, room for {name}"}}
++        self._save(r)
++        log.info("%s: an extra seat closed back to held for %s at the host cap (%s)", r.id, name, cap)
++
++    async def _close_promised(self, slot: set[str], name: str, own_seat: str | None, replaced: set[str]) -> None:
++        """A waiting start's close (§4.9 *The test reserves; the close waits for the launch*): just before its
++        launch, the seat promised to its slot where it is still evictable, else another unpromised evictable seat,
++        else none — the start goes on one over the cap. Nothing where the test promised nothing."""
++        async with self._evict_lock:
++            promised = next((k for k, v in self._room_promised.items() if v is slot), None)
++            if promised is None:
++                return
++            del self._room_promised[promised]
++            now = datetime.now(UTC)
++            pool = [r for r in self._live_here(replaced) if self._evictable(r, now, own_seat, slot)]
++            if not pool:
++                log.info("%s starts over the host cap: its promised seat %s is no longer evictable", name, promised)
++                return
++            r = next((r for r in pool if r.id == promised), None)
++            r = r or min(pool, key=lambda r: (idle_from(r) or now, r.id))
++            await self._close_for_room(r, name, self._live_cap())
++
++    async def _evict_for_room(
++        self, name: str, own_seat: str | None, replaced: set[str], told: dict[str, Any] | None = None
++    ) -> set[str]:
+         """A start at the host cap (§4.9 *Scaling with the work*, TD-1545): when this host's live count is at or
+         above `scale.live`, the longest-idle clean extra seat (`_evictable`) is closed back to held before the
+         start, its `scale.last` saying why; with none, the start goes on — it is never refused for want of
+         room. Serialized by `_evict_lock`, and a start not yet registered counts as live: the set returned
+         holds its slot in `_room_held` until the caller clears it, so two starts at the cap in one moment
+-        take two seats, or one and none."""
++        take two seats, or one and none. `told`, where given, takes the room test's reading where the host had no
++        room, for the create's reply (§4.9 *Room on a host*, TD-2512)."""
+         held: set[str] = set()
+-        try:
+-            cap = settings_mod.live_cap(settings_mod.load(), self.host, self._machine_cap)
+-        except Exception:  # noqa: BLE001 — an unreadable settings file caps nothing; the start goes on
+-            return held
+-        if not cap:
+-            return held
++        cap = self._live_cap()
+         try:
+             async with self._evict_lock:
+-                self._room_held = [h for h in self._room_held if h]  # a registered or failed start's is empty
++                reading, _ = await self._room_reading(cap, replaced, own_seat)
++                if told is not None and not reading["room"]:
++                    told.update({k: reading[k] for k in _ROOM_KEYS})
++                if not cap:
++                    return held
+                 live = len(self._live_here(replaced)) + len(self._room_held)
+                 self._room_held.append(held)
+                 held.add(name)
+@@ -1871,22 +1987,19 @@ class HostAgent(
+                     log.info("%s starts at the host cap (%d live, cap %d): no extra seat to close", name, live, cap)
+                     return held
+                 r = min(room, key=lambda r: (idle_from(r) or now, r.id))
+-                self._evicting.add(r.id)  # no send lands on it while its close is awaited (TD-1547)
+-                try:
+-                    await self.rpc_close(r.id, closer={"by": "tick", "why": "host_full"})
+-                except Exception as e:  # noqa: BLE001 — the start is never refused for want of room
+-                    log.warning("%s: the cap's close failed: %s", r.id, e)
+-                    return held
+-                finally:
+-                    self._evicting.discard(r.id)
+-                r.scale = {**r.scale, "last": {"at": now_iso(), "did": "hold", "why": f"host full, room for {name}"}}
+-                self._save(r)
+-                log.info("%s: an extra seat closed back to held for %s at the host cap (%d)", r.id, name, cap)
++                await self._close_for_room(r, name, cap)
+         except BaseException:
+             held.clear()  # a cancelled or failed reading holds no slot
+             raise
+         return held
+ 
++    async def rpc_room(self) -> dict[str, Any]:
++        """This host's room for one more session (§4.9 *Room on a host*, TD-2512): the test a waiting create makes,
++        without taking a slot — `{host, live, cap, share_free, room, why}`."""
++        async with self._evict_lock:
++            reading, _ = await self._room_reading(self._live_cap(), frozenset(), None)
++        return reading
++
+     def _switched_before_home(self) -> bool:
+         """Whether this node is switched (it holds a `logins.yml`) and its home is not yet cut over (design §4.9e *The
+         window*, step 2), so it holds no profile and a create is refused. The home is cut over where its last greeting
+@@ -1947,12 +2060,20 @@ class HostAgent(
+         seat_model: str | None = None,
+         login_list: list[str] | None = None,
+         permission_prompts: str | None = None,
++        wait_for_room: bool = False,
+     ) -> dict[str, Any]:
+         """`permission_prompts` (design §4.9e *A stage's `prompts` rides the record and its launch record*, TD-2973): a
+         flow stage's or audit's `ask` or `all`, given by its launch on a switched host and refused on one still reading
+         `profiles.yml`, or as any other word; kept on the record and the launch record and handed to the adapter's
+         launch in the profile's place. A resume that gives none carries the conversation's, as the start context.
+ 
++        `wait_for_room` (design §4.9 *Room on a host*, TD-2512): the home's own starts under a flow ask it, and the
++        create makes the room test first — after the argument checks and the tmux server's refusal, before the
++        worktree and every lock — refused with no room as `no-room`, its `room` in the error's data, having made
++        nothing; let through, its slot is held until the record is registered, and a seat promised to it at the cap
++        is closed just before the launch. A create that does not wait goes on as before, its reply carrying `room`
++        where the host had none.
++
+         `login` (design §4.9e *The launch on a login*, TD-2068): the launch is on that login of this host's
+         `logins.yml`, by its key or its bare name, so the adapter is its tool and the record's `profile` the name the
+         login is read under (*A record's profile*); the record holds its key as `login` and its account as `account`.
+@@ -2148,31 +2269,41 @@ class HostAgent(
+             # the tmux server's refusal, asked before the worktree, the scratch and the name's holder are touched;
+             # `_start` asks it again (design §4.1, TD-2514)
+             raise RpcError(why)
++        own_seat = scale.get("line") if isinstance(scale, dict) else None
++        # the room test first, before anything is made (§4.9 *Room on a host*, TD-2512): its slot is cleared on every
++        # way out that registers no record — here until the locks are taken, then by their callback
++        slot = await self._take_room(name, own_seat) if wait_for_room and not (starts or held) else None
+         made = False  # whether this start created its worktree: the record's `worktree_made` (TD-979)
+-        if worktree:
+-            # Design §4.5 New session "new worktree": the checkout is the repo, the session runs in
+-            # `<repo>/.claude/worktrees/<name>` on branch <name>, created here if missing.
+-            repo_root = Path(repo).expanduser().resolve() if repo else directory
+-            # two creates of one name: the second reuses. Keyed by the main checkout as `worktree_path`
+-            # resolves it, as a close's reap keys it (§4.1 *A close reaps the worktree it made*, TD-979)
+-            try:
+-                main = await asyncio.to_thread(main_checkout, repo_root)
+-            except WorktreeError as e:
+-                raise RpcError(str(e)) from None
+-            wt_lock = self._dir_locks[f"worktree:{main}:{worktree}"]
+-            await wt_lock.acquire()
+-            try:
+-                directory, made = await asyncio.to_thread(ensure_worktree, repo_root, worktree, resume=bool(resume))
+-            except WorktreeError as e:
+-                wt_lock.release()
+-                raise RpcError(str(e)) from None
+-            except BaseException:
+-                wt_lock.release()
+-                raise
+-            repo = str(directory.parent.parent.parent)  # <repo>/.claude/worktrees/<name> → the main checkout
+-        else:
+-            wt_lock = None
++        wt_lock = None
++        try:
++            if worktree:
++                # Design §4.5 New session "new worktree": the checkout is the repo, the session runs in
++                # `<repo>/.claude/worktrees/<name>` on branch <name>, created here if missing.
++                repo_root = Path(repo).expanduser().resolve() if repo else directory
++                # two creates of one name: the second reuses. Keyed by the main checkout as `worktree_path`
++                # resolves it, as a close's reap keys it (§4.1 *A close reaps the worktree it made*, TD-979)
++                try:
++                    main = await asyncio.to_thread(main_checkout, repo_root)
++                except WorktreeError as e:
++                    raise RpcError(str(e)) from None
++                wt_lock = self._dir_locks[f"worktree:{main}:{worktree}"]
++                await wt_lock.acquire()
++                try:
++                    directory, made = await asyncio.to_thread(ensure_worktree, repo_root, worktree, resume=bool(resume))
++                except WorktreeError as e:
++                    wt_lock.release()
++                    raise RpcError(str(e)) from None
++                except BaseException:
++                    wt_lock.release()
++                    raise
++                repo = str(directory.parent.parent.parent)  # <repo>/.claude/worktrees/<name> → the main checkout
++        except BaseException:
++            if slot is not None:
++                slot.clear()  # a start never made holds no place, and its promise goes with it
++            raise
+         async with contextlib.AsyncExitStack() as locks:
++            if slot is not None:
++                locks.callback(slot.clear)
+             try:
+                 # the directory's lock is taken before the worktree's is let go, so a reap — which takes them
+                 # in the same order — never runs between `ensure_worktree` and the pane (TD-979)
+@@ -2255,8 +2386,15 @@ class HostAgent(
+                 return await self._schedule(locals(), holder, directory, repo, name, None, state="closed")
+             # the slot is held from the eviction's reading until the record is registered (§4.9 *The host cap*)
+             replaced = {r.id for r in (holder, starting) if isinstance(r, Session)}
+-            room = await self._evict_for_room(name, scale.get("line") if isinstance(scale, dict) else None, replaced)
+-            locks.callback(room.clear)
++            if slot is not None:
++                # a waiting start's slot was taken at its test; its promised seat is closed now, just before the
++                # launch (§4.9 *The test reserves; the close waits for the launch*, TD-2512)
++                room, no_room = slot, {}
++                await self._close_promised(slot, name, own_seat, replaced)
++            else:
++                no_room = {}
++                room = await self._evict_for_room(name, own_seat, replaced, no_room)
++                locks.callback(room.clear)
+             # what the launch is handed, on copies: `prompt`, `start_context` and `prompt_from` stay the caller's,
+             # which the record, the launch record and every replay read (§4.3 *The shared text goes in the system
+             # prompt*, TD-1669)
+@@ -2510,7 +2648,10 @@ class HostAgent(
+                     self._drop_launch(s.id)  # a fresh start that took a supervised record's id is not it
+                 if succeeding is not None:  # the launch record moves to the new id: dropped once that is written
+                     self._drop_launch(self._address(succeeding))
+-        return s.view()
++        view = s.view()
++        if no_room:  # a start that does not wait goes on, and its reply says the host had no room (TD-2512)
++            view["room"] = no_room
++        return view
+ 
+     async def _schedule(
+         self,
+diff --git a/src/sessionorc/agent_link.py b/src/sessionorc/agent_link.py
+index a127a60eb6f3e8f33d5c752186f6ce30510c52b2..f9f335c31279fb5456129916c97d532139b77cdc 100644
+--- a/src/sessionorc/agent_link.py
++++ b/src/sessionorc/agent_link.py
+@@ -328,6 +328,8 @@ class LinkMixin:
+         if method == "occupancy":  # the home's `host_occupancy` (§4.4a, TD-294)
+             d = str(params.get("dir") or "")
+             return await self.rpc_occupancy(d) if d.strip() else {"dir": "", "occupants": [], "git": False}
++        if method == "room":  # the home's `host_room` (§4.9 *Room on a host*, TD-2512)
++            return await self.rpc_room()
+         if method == "worktrees":  # the home's `host_worktrees` (§4.4a, TD-294)
+             return {"worktrees": await asyncio.to_thread(self.worktrees_here, str(params.get("repo") or ""))}
+         if method == "branch":  # the home's `host_branch` (§4.4a, TD-1064)
+@@ -390,7 +392,10 @@ class LinkMixin:
+         try:
+             result = await method(**p)
+         except RpcError as e:
+-            raise link.LinkError(str(e)) from None
++            # a refusal for room carries its `room` home, and no other key of its data crosses: a name refusal's
++            # `holder`, `holder_state` and `hint` name a node-local id (§4.9 *Room on a host*, TD-2512)
++            room = e.data.get("room") if isinstance(e.data, dict) else None
++            raise link.LinkError(str(e), {"room": room} if room is not None else None) from None
+         except TypeError as e:
+             raise link.LinkError(f"bad params: {e}") from None
+         sid = rid if rid is not None else (result.get("id") if isinstance(result, dict) else None)
+diff --git a/src/sessionorc/agent_remote.py b/src/sessionorc/agent_remote.py
+index 93e4b98c3bae09d5a025e266cc58d73f796d07fc..3ae9ab8b9c06e6baedb41385a01195476b5d69f0 100644
+--- a/src/sessionorc/agent_remote.py
++++ b/src/sessionorc/agent_remote.py
+@@ -518,6 +518,17 @@ class RemoteMixin:
+             "git": bool(got.get("git")),
+         }
+ 
++    async def rpc_host_room(self, host: str) -> dict[str, Any]:
++        """`host`'s room for one more session (§4.9 *Room on a host*, TD-2512): the test a waiting create makes there,
++        without taking a slot — this host's `room`, or a node's over the link method of that name, as
++        `host_occupancy` is read. In `modes.HOME_ONLY`: it reads another host."""
++        if not host or host == self.host:
++            return await self.rpc_room()
++        got = await self._ask_node(host, "room")
++        if not isinstance(got, dict) or "room" not in got:
++            raise RpcError(f"{host} answered its room with no reading")
++        return {**got, "host": host}
++
+     def worktrees_here(self, repo: str) -> list[dict[str, Any]]:
+         """`repo`'s worktrees on this host — the directories under its main checkout's
+         `.claude/worktrees/` that git knows, by name — each with whether anyone is in it, the
+@@ -740,7 +751,8 @@ class RemoteMixin:
+         try:
+             reply = await mux.request("act", timeout=timeout, rpc=method, params=sent, caller=who)
+         except link.LinkError as e:
+-            raise RpcError(f"{host}: {e}") from None
++            # the node's data rides along: its `room` alone, which the node's `_act` let through (§4.9, TD-2512)
++            raise RpcError(f"{host}: {e}", **e.data) from None
+         except link.LinkClosed:
+             raise RpcError(
+                 f"the link to {host} dropped while {method} was out: its verdict is unknown — read the record"
+diff --git a/src/sessionorc/agent_stage.py b/src/sessionorc/agent_stage.py
+index 1cbdc0d05cc301b0434401b0259467d73eba7a8a..601f1e211bb99ad24d0320b156df2996f7711401 100644
+--- a/src/sessionorc/agent_stage.py
++++ b/src/sessionorc/agent_stage.py
+@@ -502,6 +502,7 @@ class StageMixin:
+             self.__dict__.setdefault("_board_waits", {})[PurePath(root).name] = {
+                 str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
+             }  # type: ignore[attr-defined]
++        self._room_taken(root, got)
+         for team, problems in sorted((getattr(got, "tell", None) or {}).items()):
+             try:
+                 self._system_note(PERSON, told(team, problems), team=team)  # type: ignore[attr-defined]
+@@ -520,6 +521,31 @@ class StageMixin:
+             except Exception:  # noqa: BLE001 — as above
+                 log.exception("the stage pass could not tell the person of audit %s/%s", step.team, step.audit)
+ 
++    def _room_taken(self, root: str, got: Any) -> None:
++        """What one repo's pass held for room, did not read and settled (§4.9 *What waits is said*, TD-2512), taken
++        when its pass returns: kept by the root, the holds by host, for the host record's `room_waits` (TD-2887), and a
++        log line per host the pass held a start on."""
++        held = [h for h in getattr(got, "held", None) or () if isinstance(h, Mapping)]
++        by_host: dict[str, list[dict[str, Any]]] = {}
++        for h in held:
++            room = h.get("room") if isinstance(h.get("room"), Mapping) else {}
++            by_host.setdefault(str(room.get("host") or ""), []).append(dict(h))
++        self.__dict__.setdefault("_room_passes", {})[root] = {
++            "held": by_host,
++            "unread": tuple(getattr(got, "unread_refs", None) or ()),
++            "settled": tuple(getattr(got, "settled", None) or ()),
++        }
++        for host, refs in sorted(by_host.items()):
++            why = refs[-1].get("room", {}).get("why")
++            log.info(
++                "the stage pass of %s held %d start(s) for room on %s (%s): %s",
++                root,
++                len(refs),
++                host or "?",
++                why,
++                ", ".join(str(r.get("ref")) for r in refs),
++            )
++
+     def _stage_call(self, loop: asyncio.AbstractEventLoop) -> Callable[..., Any]:
+         """The host agent's call as the pass's thread makes it: the RPC dispatched on the loop with no session caller,
+         so a close keeps the tick as its closer (slice 31). A refusal raises `AgentError` as the client's does, and a
+diff --git a/src/sessionorc/identity.py b/src/sessionorc/identity.py
+index 128d8b93edc90c7f766f38b177fda6b94eb2145f..a2d44e74a6ca4324120108f497a8aba964a527fa 100644
+--- a/src/sessionorc/identity.py
++++ b/src/sessionorc/identity.py
+@@ -58,6 +58,7 @@ READS = frozenset(
+         "paths",
+         "git_files",
+         "occupancy",
++        "room",
+         "name_check",
+         "disk",
+         "disk_dry_run",
+diff --git a/src/sessionorc/link.py b/src/sessionorc/link.py
+index 366522d20a48b5f02311e2a83ca88bc2ff4f8f2a..1dfab1ae7ced772104a53f4bd1c5b4134b10c359 100644
+--- a/src/sessionorc/link.py
++++ b/src/sessionorc/link.py
+@@ -52,7 +52,12 @@ UNKNOWN_ACT = " is not an act a node executes"
+ 
+ 
+ class LinkError(Exception):
+-    """The other end answered a request with an error."""
++    """The other end answered a request with an error. `data` rides in the error frame as `error_data` where it is not
++    empty (§4.4a *The link's protocol*: a node's create refused for room carries its `room`, §4.9 *Room on a host*)."""
++
++    def __init__(self, message: str = "", data: dict[str, Any] | None = None):
++        super().__init__(message)
++        self.data: dict[str, Any] = dict(data or {})
+ 
+ 
+ class LinkClosed(Exception):
+@@ -123,7 +128,8 @@ class Mux:
+             fut = self._pending.pop(frame["re"], None)
+             if fut is not None and not fut.done():
+                 if "error" in frame:
+-                    fut.set_exception(LinkError(str(frame["error"])))
++                    data = frame.get("error_data")
++                    fut.set_exception(LinkError(str(frame["error"]), data if isinstance(data, dict) else None))
+                 else:
+                     fut.set_result(frame.get("result"))
+             return
+@@ -145,6 +151,8 @@ class Mux:
+             if not isinstance(e, LinkError):
+                 log.exception("link request %s failed", method)
+             reply = {"re": rid, "error": str(e) or type(e).__name__}
++            if isinstance(e, LinkError) and e.data:
++                reply["error_data"] = e.data
+         if rid is not None:
+             with contextlib.suppress(LinkClosed):
+                 await self._write(reply)
+diff --git a/src/sessionorc/memory.py b/src/sessionorc/memory.py
+index 3b6dd744963643a01d582023d14671d4b01471ee..69b985b6ddae4432f68c2928c1bd1f01c390b586 100644
+--- a/src/sessionorc/memory.py
++++ b/src/sessionorc/memory.py
+@@ -106,27 +106,43 @@ def _share(free: int, total: int) -> float:
+     return max(0.0, min(1.0, free / total)) if total > 0 else 0.0
+ 
+ 
+-def read_halves(proc: str | Path | None = None, cgroup: str | Path | None = None) -> dict[str, float] | None:
+-    """Each half's share free, 0 to 1 (§4.6 *Told when memory runs short*): `ram` from `MemAvailable / MemTotal`, and
+-    `swap` from `SwapFree / SwapTotal` where the host has swap. Under a cgroup limit below `MemTotal` the limit is the
+-    total, the available bytes the lower of `MemAvailable` and the limit less `memory.current` plus `inactive_file`,
+-    and `swap` is left out. None where `/proc/meminfo` cannot be read: no reading."""
+-    p, cg = Path(proc or PROC), Path(cgroup or CGROUP)
++def _read(proc: Path, cgroup: Path) -> tuple[tuple[int, int], tuple[int, int] | None] | None:
++    """The `ram` half's available and total bytes and, where the host has swap and no cgroup limit, the `swap` half's
++    free and total; None where `/proc/meminfo` cannot be read."""
+     try:
+-        info = _kib_lines(p / "meminfo")
++        info = _kib_lines(proc / "meminfo")
+     except OSError:
+         return None
+     total, avail = info.get("MemTotal"), info.get("MemAvailable")
+     if not total or avail is None:
+         return None
+-    limit = _limit(p, cg, total)
++    limit = _limit(proc, cgroup, total)
+     if limit is not None:
+         cap, current, inactive = limit
+-        return {"ram": _share(min(avail, max(0, cap - current + inactive)), cap)}
+-    out = {"ram": _share(avail, total)}
++        return (min(avail, max(0, cap - current + inactive)), cap), None
+     swap_total, swap_free = info.get("SwapTotal"), info.get("SwapFree")
+-    if swap_total and swap_free is not None:
+-        out["swap"] = _share(swap_free, swap_total)
++    return (avail, total), ((swap_free, swap_total) if swap_total and swap_free is not None else None)
++
++
++def read_bytes(proc: str | Path | None = None, cgroup: str | Path | None = None) -> tuple[int, int] | None:
++    """The `ram` half's available and total bytes, read as `read_halves` reads its share (the cgroup rule the same),
++    for a host's room (§4.9 *Room on a host*, TD-2512); None where `/proc/meminfo` cannot be read."""
++    got = _read(Path(proc or PROC), Path(cgroup or CGROUP))
++    return got[0] if got is not None else None
++
++
++def read_halves(proc: str | Path | None = None, cgroup: str | Path | None = None) -> dict[str, float] | None:
++    """Each half's share free, 0 to 1 (§4.6 *Told when memory runs short*): `ram` from `MemAvailable / MemTotal`, and
++    `swap` from `SwapFree / SwapTotal` where the host has swap. Under a cgroup limit below `MemTotal` the limit is the
++    total, the available bytes the lower of `MemAvailable` and the limit less `memory.current` plus `inactive_file`,
++    and `swap` is left out. None where `/proc/meminfo` cannot be read: no reading."""
++    got = _read(Path(proc or PROC), Path(cgroup or CGROUP))
++    if got is None:
++        return None
++    (avail, total), swap = got
++    out = {"ram": _share(avail, total)}
++    if swap is not None:
++        out["swap"] = _share(swap[0], swap[1])
+     return out
+ 
+ 
+diff --git a/src/sessionorc/modes.py b/src/sessionorc/modes.py
+index 3dec74cdd980600fe93c5e829c04844aca5d17c3..0746d08c2072c0b142443ef68b32e190f20cebee 100644
+--- a/src/sessionorc/modes.py
++++ b/src/sessionorc/modes.py
+@@ -197,6 +197,7 @@ HOME_ONLY = frozenset(
+         "host_branch",
+         "host_files",
+         "host_occupancy",
++        "host_room",
+         "host_worktrees",
+         "witness_press",
+         "seat_moved",
+diff --git a/src/sessionorc/scratch.py b/src/sessionorc/scratch.py
+index ff404a4ea08788a0b18aa669a417d6b0ccdfa014..06912f42ad7c08e8a38577b461b52c0d2136d212 100644
+--- a/src/sessionorc/scratch.py
++++ b/src/sessionorc/scratch.py
+@@ -795,6 +795,9 @@ PRESSURE_HOLDERS = 3
+ # told when memory runs short (§4.6, TD-2127, built by TD-2136): read every `PRESSURE_EVERY` too (`sessionorc.memory`)
+ MEMORY_LOW = 0.10  # two readings running under this share free make a half *turning*
+ MEMORY_CLEAR = 0.20  # the first reading over this ends it
++# a host's room for the home's own starts (§4.9 *Room on a host*, TD-2512, built by TD-2886)
++SESSION_MEMORY = 512 * 1024**2  # bytes each session not yet holding its memory is counted at (the cap's own figure)
++SESSION_WARM = 120  # seconds after its `created` a live record is still counted at `SESSION_MEMORY`
+ LEFT_EVERY = 600  # seconds between walks of `/proc` (§4.6 *The process reading*)
+ LEFT_WALK_S = 10.0  # one walk's bound; twice this and it is cut with no holders
+ LEFT_SLACK = 60  # seconds a process may start before its record's `created` and still be that run's
+diff --git a/src/shiftlead/stage_audit_pass.py b/src/shiftlead/stage_audit_pass.py
+index 417d094991c80d9ce12f99abc3ec571436b1671a..bb41a13555cfcb162fa41ded41002c0d263411fa 100644
+--- a/src/shiftlead/stage_audit_pass.py
++++ b/src/shiftlead/stage_audit_pass.py
+@@ -35,12 +35,12 @@ from typing import Any
+ 
+ from sessionorc import gitinfo
+ from sessionorc.models import Session
+-from shiftlead import flow3, stage_audit, stage_size
++from shiftlead import flow3, stage_audit
+ from shiftlead.stage_audit import AuditAct, AuditReading
+ from shiftlead.stage_make import CREATE_MOVED, MOVED, Made
+ from shiftlead.stage_read import holder_on
+ from shiftlead.stage_size import Limits, Room
+-from shiftlead.stage_start import NotStarted
++from shiftlead.stage_start import NoRoom, NotStarted
+ from shiftlead.stagerecord import StageStore, StateError, StateMoved
+ 
+ log = logging.getLogger(__name__)
+@@ -57,16 +57,17 @@ CAME = {
+ 
+ @dataclass(frozen=True)
+ class AuditReach:
+-    """How an audit's act reaches the world. `start(team, audit, base, came)` starts the run's session and returns its
+-    address, or None; `claim(holder, ref)` writes the holder's claim on the run's lease and returns why it was refused,
+-    or None; `end(holder)` ends a session; `head()` is the default branch's head (None: not read); `merged_since(base)`
+-    the pull requests merged since `base` (None: not read); `look(team)`, a start's second look once its session is
+-    created, says what moved of the team's flow pick, its flow as read now and its copy of its flow, or None (§4.9c
+-    act 5); None reads none."""
+-
+-    start: Callable[[str, str, str | None, str | None], str | None]
++    """How an audit's act reaches the world. `start(team, audit, base, came, freed=False)` starts the run's session
++    and returns its address, or None — `freed` where an offer again's end freed its live holder's place, and `NoRoom`
++    raised where the start is held for room (§4.9 *Room on a host*, TD-2512); `claim(holder, ref)` writes the holder's
++    claim on the run's lease and returns why it was refused, or None; `end(holder)` ends a session and says whether it
++    was live; `head()` is the default branch's head (None: not read); `merged_since(base)` the pull requests merged
++    since `base` (None: not read); `look(team)`, a start's second look once its session is created, says what moved of
++    the team's flow pick, its flow as read now and its copy of its flow, or None (§4.9c act 5); None reads none."""
++
++    start: Callable[..., str | None]
+     claim: Callable[[str, str], str | None]
+-    end: Callable[[str], None]
++    end: Callable[[str], Any]
+     head: Callable[[], str | None]
+     merged_since: Callable[[str], int | None]
+     look: Callable[[str], str | None] | None = None
+@@ -169,6 +170,7 @@ def _offer(
+     f: AuditFacts,
+     r: AuditReach,
+     was: Mapping[str, Any] | None,
++    freed: bool = False,
+ ) -> Made:
+     """A start or an offer again: a session holds the run, with its claim, and the record says so. Called with the
+     repo's lock let go (§4.9c act 5): once the session is created and claimed, the lock is taken again and the run is
+@@ -183,7 +185,9 @@ def _offer(
+     else:
+         base = str(run.get("base") or "") or None
+     try:
+-        holder = r.start(team, key, base, CAME.get(act.case) if act.name == "offer-again" else None)
++        holder = r.start(team, key, base, CAME.get(act.case) if act.name == "offer-again" else None, freed=freed)
++    except NoRoom as e:  # held for room: nothing written (§4.9 *Room on a host*, TD-2512)
++        return Made(False, "held for room on its host", room=e.room)
+     except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
+         return Made(False, f"no session was started: {e}")
+     except Exception as e:  # noqa: BLE001 — one audit's failure is that audit's
+@@ -237,10 +241,13 @@ def make(
+             base = reach.head()
+             if not base:
+                 return Made(False, "the default branch's head could not be read")
++        freed = False
+         was_s = _session(f, held)[1] if held else None
+         if held and s.holder is not None and (not s.holder.ended or (was_s is not None and was_s.state != "closed")):
+             try:  # the old holder, ended or live, is ended before another takes the run (§4.9c acts 4 and 5)
+-                reach.end(held)
++                live = reach.end(held)
++                # a live holder's place is the replacement's (TD-2512); an ended one's was freed already
++                freed = bool(live) and not s.holder.ended
+             except Exception as e:  # noqa: BLE001 — nothing is started beside it; the next pass tries again
+                 return Made(False, f"the session holding the run could not be ended: {e}")
+         if act.name == "rest":
+@@ -250,7 +257,7 @@ def make(
+             return Made(False, f"{act.name} is no audit's act")
+         was = deepcopy(run)
+     # the lock is let go while the session is created (§4.9c act 5)
+-    return _offer(store, team, key, None if act.name == "start" else run, act, f, reach, was)
++    return _offer(store, team, key, None if act.name == "start" else run, act, f, reach, was, freed)
+ 
+ 
+ def step(
+@@ -264,7 +271,8 @@ def step(
+     counted: bool = True,
+ ) -> AuditStep:
+     """Take the audit's one act this pass, if it has one. With `room`, a start waits while the team has no room under
+-    its limit, and one made is taken from it; `counted` False: the team's room could not be counted, so none starts."""
++    its limit, and one made is taken from it; `counted` False: the team's room could not be counted, so none starts,
++    and a step left with no act has no reading (§4.9 *What waits is said*, TD-2512)."""
+     key = flow3.key_of(audit.get("name"))
+     every = stage_audit.clock(audit.get("every"))
+     try:
+@@ -278,8 +286,8 @@ def step(
+     if not counted or room is not None:
+         s = replace(s, within_size=counted and room is not None and room.audit_fits())
+     act = stage_audit.choose(run, every, s, f.now)
+-    if act is None:
+-        return AuditStep(team, key)
++    if act is None:  # with no room counted, whether it would have started is unread: no wait it holds is settled
++        return AuditStep(team, key, read=counted)
+     try:
+         made = make(store, team, key, every, act, s, f, reach, was=str((run or {}).get("holder") or ""))
+     except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
+@@ -294,8 +302,8 @@ def step(
+         log.info(
+             "the audit act %s %s on %s/%s found the state branch moved; chosen again", act.name, act.case, team, key
+         )
+-    if room is not None and act.name == "start" and made.made:
+-        room.take_audit()
++    if room is not None and act.name == "start" and (made.made or made.room is not None):
++        room.take_audit()  # a start held for room keeps its place; an offer again's holder is counted already
+     if not made.end:
+         return AuditStep(team, key, act=act, made=made)
+     try:
+@@ -306,25 +314,22 @@ def step(
+     return AuditStep(team, key, act=act, made=made)
+ 
+ 
+-def audit_pass(store: StageStore, f: AuditFacts, reach: AuditReach) -> tuple[AuditStep, ...]:
++def audit_pass(
++    store: StageStore, f: AuditFacts, reach: AuditReach, rooms: Mapping[str, Room] | None = None
++) -> tuple[AuditStep, ...]:
+     """One pass over the audits of each started team, by team and then in its flow's order. A team not started runs
+-    no audit, and its runs' records are left as they stand. A team in `f.limits` has its room counted from the stage
+-    records as they stand after the stage pass, so its stages have gone first; records that cannot be read start
+-    none of its audits."""
+-    records: Mapping[str, Mapping[str, Any]] | None = None
+-    if f.limits:
+-        try:
+-            records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
+-        except Exception:  # noqa: BLE001 — no count is no room, and never the pass's failure
+-            log.exception("the stage records could not be read for the audits' room")
++    no audit, and its runs' records are left as they stand. A team in `f.limits` takes its room from `rooms`, the
++    team's one `Room` carried from the pass's start, with every stage start of the pass taken from it, so its stages
++    have gone first and a place a stage act frees during the pass reaches the next pass's audits, not this one's (§4.9
++    *Room on a host*, TD-2512); a team with none there (its records could not be read for it) starts none of its
++    audits, and those with no act have no reading."""
+     steps = []
+     for team in sorted(f.started):
+         doc = f.docs.get(team) or {}
+         room, counted = None, True
+         if team in f.limits:
+-            counted = records is not None
+-            if counted:
+-                room = stage_size.room(store, f.limits[team], records or {}, team, doc)
++            room = (rooms or {}).get(team)
++            counted = room is not None
+         for audit in doc.get("audits") or []:
+             if isinstance(audit, Mapping) and audit.get("name"):
+                 steps.append(step(store, team, audit, f, reach, room, counted=counted))
+diff --git a/src/shiftlead/stage_job_make.py b/src/shiftlead/stage_job_make.py
+index f742787d049a458e52a6ea6ec9ae193608898a8b..64155ccf4fc9d303c73c2d37adddf14dc1e23b5b 100644
+--- a/src/shiftlead/stage_job_make.py
++++ b/src/shiftlead/stage_job_make.py
+@@ -19,7 +19,7 @@ from shiftlead import stage_job
+ from shiftlead.stage_job import JobAct, JobReading
+ from shiftlead.stage_job_start import lane_of
+ from shiftlead.stage_make import CREATE_MOVED, MOVED, Made, _came
+-from shiftlead.stage_start import NotStarted
++from shiftlead.stage_start import NoRoom, NotStarted
+ from shiftlead.stagerecord import StageStore, StateMoved
+ 
+ LOST_TWICE = "two job sessions in a row were lost or went silent"
+@@ -28,34 +28,45 @@ PR_CLOSED = "its pull request was closed unmerged, and its line is still decided
+ 
+ @dataclass(frozen=True)
+ class JobReach:
+-    """How a job's act reaches the world. `start(record, came)` starts the job's session, or the session of the review
+-    stage its record stands at, and returns its address, or None; `claim(holder, ref)` writes the holder's claim on the
+-    job's work order and returns why it was refused, or None; `line(record, reason)` adds the home's plain board line
+-    naming the seat, the object and the reason and returns its id, or None; `close_line(id)` closes that line;
+-    `end(holder)` ends a session; `look(record)`, an offer's second look once its session is created, says what moved
+-    of the flow pick, the flow as read now and the team's copy of its flow, or None (§4.9c act 5); None reads none."""
+-
+-    start: Callable[[Mapping[str, Any], str | None], str | None]
++    """How a job's act reaches the world. `start(record, came, freed=False)` starts the job's session, or the session
++    of the review stage its record stands at, and returns its address, or None — `freed` where an offer again's end
++    freed its live holder's place, so the pass's hold on a host that refused is not read (§4.9 *Room on a host*,
++    TD-2512), and `NoRoom` raised where the start is held for room; `claim(holder, ref)` writes the holder's claim on
++    the job's work order and returns why it was refused, or None; `line(record, reason)` adds the home's plain board
++    line naming the seat, the object and the reason and returns its id, or None; `close_line(id)` closes that line;
++    `end(holder)` ends a session and says whether it was live; `look(record)`, an offer's second look once its session
++    is created, says what moved of the flow pick, the flow as read now and the team's copy of its flow, or None (§4.9c
++    act 5); None reads none."""
++
++    start: Callable[..., str | None]
+     claim: Callable[[str, str], str | None]
+     line: Callable[[Mapping[str, Any], str], str | None]
+     close_line: Callable[[str], None]
+-    end: Callable[[str], None]
++    end: Callable[[str], Any]
+     look: Callable[[Mapping[str, Any]], str | None] | None = None
+ 
+ 
+ def _offer(
+-    store: StageStore, record: dict[str, Any], act: JobAct, reach: JobReach, was: Mapping[str, Any] | None
++    store: StageStore,
++    record: dict[str, Any],
++    act: JobAct,
++    reach: JobReach,
++    was: Mapping[str, Any] | None,
++    freed: bool = False,
+ ) -> Made:
+     """Offer and Offer again: a fresh session (the seat's, or the review stage's the record stands at) holds the job,
+     with its claim, and the record says so. Called with the repo's lock let go (§4.9c act 5): once the session is
+     created and claimed, the lock is taken again and the record is written only where the job's record still has
+     the content `was` the offer read (or is absent, as then) and the reach's second look finds nothing moved; else
+     nothing is written and the session is named, with `moved`, for the caller to end. A session whose claim or record
+-    could not be written is named for the caller to end; the next pass offers afresh."""
++    could not be written is named for the caller to end; the next pass offers afresh. A start held for room writes
++    nothing and is marked `room`, its `offers` unchanged (§4.9 *Room on a host*, TD-2512)."""
+     stage = record.get("stage")
+     came = _came(record, str(stage))[0] if stage else None  # a job sent back by a review is told why
+     try:
+-        holder = reach.start(record, came)
++        holder = reach.start(record, came, freed=freed)
++    except NoRoom as e:
++        return Made(False, "held for room on its host", room=e.room)
+     except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
+         return Made(False, f"no session was started: {e}")
+     except Exception as e:  # noqa: BLE001 — one job's failure is that job's
+@@ -128,6 +139,7 @@ def make(
+     pull request's `kind` and a sync's `reason` are kept on it (`stage_job.new_job`). An offer's session is created
+     with the lock let go (§4.9c act 5); a silent holder is ended before it is, since a live session holds the name."""
+     offering: tuple[dict[str, Any], Mapping[str, Any] | None, str | None] | None = None
++    freed = False
+     with store.locked():
+         found = store.job(key)
+         if stage_job.choose(found, s) != act:
+@@ -149,7 +161,7 @@ def make(
+             got = _to_person(store, record, LOST_TWICE, reach)
+         elif act.name == "offer-again":
+             try:  # a silent holder may still run: it is ended before another takes the job (§4.9d)
+-                reach.end(str(held))
++                freed = bool(reach.end(str(held)))  # a live holder's place is the replacement's (TD-2512)
+             except Exception as e:  # noqa: BLE001 — nothing is started beside it; the next pass tries again
+                 return Made(False, f"the silent session could not be ended: {e}")
+             offering = ({**record, "holder": None}, deepcopy(found), None)  # the old holder is ended already
+@@ -175,7 +187,7 @@ def make(
+             return got
+     # the lock is let go while the session is created (§4.9c act 5)
+     record, was, held = offering
+-    got = _offer(store, record, act, reach, was)
++    got = _offer(store, record, act, reach, was, freed)
+     if got.made and held and got.end is None:
+         return Made(True, got.why, end=str(held))
+     return got
+diff --git a/src/shiftlead/stage_job_pass.py b/src/shiftlead/stage_job_pass.py
+index 93d74ec2bb51d9486dac1e6494ba44bdf011096e..4c9bcd0b24d95a7e756cc6ae21942b9782644bee 100644
+--- a/src/shiftlead/stage_job_pass.py
++++ b/src/shiftlead/stage_job_pass.py
+@@ -211,9 +211,10 @@ def step(
+ 
+ def _started_one(got: JobStep) -> bool:
+     """Whether the step started a job session: an offer, or an offer again but the second loss's, to the person. A
+-    review stage's session on a job is no job session of the seat."""
++    review stage's session on a job is no job session of the seat. One held for room counts as started, so the seat's
++    other jobs wait behind it (§4.9 *Room on a host*, TD-2512)."""
+     act = got.act
+-    if act is None or act.review or not (got.made and got.made.made):
++    if act is None or act.review or not (got.made and (got.made.made or got.made.room is not None)):
+         return False
+     return act.name == "offer" or (act.name == "offer-again" and act.case != "to-person")
+ 
+diff --git a/src/shiftlead/stage_job_tick.py b/src/shiftlead/stage_job_tick.py
+index b2ee74f79c660bd791d80d15f724d8bf70612222..58dfe8f42290f1bcb7cae3d2d1c9c4b9765a461c 100644
+--- a/src/shiftlead/stage_job_tick.py
++++ b/src/shiftlead/stage_job_tick.py
+@@ -84,6 +84,7 @@ def reach_for(
+     settings: Callable[[], Mapping[str, Any] | None] = settings_mod.read,
+     today: Callable[[], str] = lambda: date.today().isoformat(),
+     looks: Mapping[str, Callable[[], str | None]] | None = None,
++    room_out: dict[str, dict[str, Any]] | None = None,
+ ) -> JobReach:
+     """A `JobReach` through the host agent's `call`. A job's session launches on the host of its record's team
+     (`hosts`, each team's `host`, the home where none), from that team's flow (`docs`), on the seat's model from the
+@@ -91,9 +92,11 @@ def reach_for(
+     instead, on the stage's model, its own brief read from the flow's place and directory (`flows_at`, by team; a
+     standard brief alone where none is given). A team the org does not define starts nothing. `looks` is each team's
+     second look (`stage_tick.second_look`), which a job's offer takes once its session is created (§4.9c act 5); a team
+-    with none reads as moved, so nothing is written for it, and with no `looks` at all no second look is taken."""
++    with none reads as moved, so nothing is written for it, and with no `looks` at all no second look is taken.
++    `room_out` is the repo pass's hosts that refused a start for room, shared with its stages' and audits' starts, and
++    a start after an end that freed its live holder (`freed`) is not held by it (§4.9 *Room on a host*, TD-2512)."""
+ 
+-    def start(record: Mapping[str, Any], came: str | None) -> str | None:
++    def start(record: Mapping[str, Any], came: str | None, freed: bool = False) -> str | None:
+         read = org()
+         team = str(record.get("team") or "")
+         teamdef = read.teams.get(team) if read is not None else None
+@@ -113,7 +116,7 @@ def reach_for(
+             got = stage_job_start.launch(
+                 read, teamdef, dict(doc), record, model, host=host, here=local, came=came, on_set=name
+             )
+-        made = stage_start.start(call, read, teamdef, got)
++        made = stage_start.start(call, read, teamdef, got, room_out=room_out, freed=freed)
+         return stage_start.holder_of(got, made) if made else None
+ 
+     def close_line(line_id: str) -> None:
+@@ -124,7 +127,7 @@ def reach_for(
+         claim=lambda holder, ref: stage_start.claim(call, holder, ref),
+         line=home_line(root, today),
+         close_line=close_line,
+-        end=lambda holder: stage_start.end(call, holder, "its job record no longer names it"),
++        end=lambda holder: stage_start.end(call, holder, "its job record no longer names it", ask=True),
+         look=_look_of(looks) if looks is not None else None,
+     )
+ 
+diff --git a/src/shiftlead/stage_make.py b/src/shiftlead/stage_make.py
+index d36809500c75101eef849311649595bf0875747d..88c19eb914578cc620fe26a3fdc1fa6cd96177bd 100644
+--- a/src/shiftlead/stage_make.py
++++ b/src/shiftlead/stage_make.py
+@@ -32,7 +32,7 @@ from sessionorc import board
+ from shiftlead import flow3
+ from shiftlead.stage_acts import Act, Reading, choose, closed_expired
+ from shiftlead.stage_end import ARCHIVE, _apply, _stage_or_none, destination
+-from shiftlead.stage_start import NotStarted, Work
++from shiftlead.stage_start import NoRoom, NotStarted, Work
+ from shiftlead.stagerecord import (
+     ANY,
+     HOME,
+@@ -56,6 +56,9 @@ class Made:
+     why: str = ""
+     end: str | None = None  # the session this write took the record from
+     moved: bool = False  # the write found the state branch moved (`StateMoved`): nothing written, chosen again
++    # the start was held for want of room on its host (§4.9 *Room on a host*, TD-2512): the refusal's `room`, nothing
++    # written, no refusal of the act; the next pass offers it again
++    room: dict[str, Any] | None = None
+ 
+ 
+ MOVED = "the state branch moved under the offer; nothing was written, and it is chosen again"
+@@ -683,6 +686,8 @@ def offer(
+     # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
+     try:
+         holder = start(key, Work(tid, branch, pr, came, answer, live_check=s.live_check))
++    except NoRoom as e:  # held for room: no record written, no refusal counted (§4.9 *Room on a host*, TD-2512)
++        return Made(False, "held for room on its host", room=e.room)
+     except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
+         return Made(False, f"no session was started: {e}")
+     if holder is None:
+diff --git a/src/shiftlead/stage_pass.py b/src/shiftlead/stage_pass.py
+index 572e38de2ab9c12a64b3103203bdd37cd1ad16f4..5a502f1248e7a25155c0ed85b470880a4f9a293f 100644
+--- a/src/shiftlead/stage_pass.py
++++ b/src/shiftlead/stage_pass.py
+@@ -74,15 +74,17 @@ def reach_for(
+     gate: stage_merge.Gate,
+     land: stage_merge.Land,
+     head: stage_merge.Head | None = None,
++    room_out: dict[str, dict[str, Any]] | None = None,
+     **where: Any,
+ ) -> Reach:
+     """A `Reach` through the host agent's `call`. `where` is `stage_start.launch`'s placing of the session (`host`,
+     `here`, `place`, `flow_dir`, `files`); `head` reads a merge's pull request again by its number (TD-2772). The
+-    team's started mark is read at each start."""
++    team's started mark is read at each start. `room_out` is the repo pass's hosts that refused a start for room
++    (§4.9 *Room on a host*, TD-2512), shared by every start of the pass."""
+ 
+     def start(key: str, work: Work) -> str | None:
+         got = stage_start.launch(org, team, doc, key, work, **where)
+-        made = stage_start.start(call, org, team, got)
++        made = stage_start.start(call, org, team, got, room_out=room_out)
+         return stage_start.holder_of(got, made) if made else None
+ 
+     return Reach(
+@@ -221,8 +223,8 @@ def step(
+         log.info(
+             "the stage act %s %s on %s found the state branch moved; it is chosen again", act.name, act.case, f.tid
+         )
+-    if room is not None and at is not None and act.name == "offer" and made.made:
+-        room.take_stage(at)
++    if room is not None and at is not None and act.name == "offer" and (made.made or made.room is not None):
++        room.take_stage(at)  # a start held for room keeps its place (§4.9 *Room on a host*, TD-2512)
+     if not made.end:
+         return Step(f.tid, act=act, made=made, moved=made.moved)
+     try:
+@@ -254,6 +256,10 @@ class TeamPass:
+     # TD-3025): every holder named (`Stranded.named`), and the ended sessions the pass will close, qualified
+     holders: frozenset[str] = frozenset()
+     closing: frozenset[str] = frozenset()
++    # the open records' sweep's: the entries a stranded session names, and the entries it turned to, by number, which
++    # the new entries' sweep turns to none of (§4.9 *The order a short room is shared in*, TD-2512)
++    waiting: frozenset[int] = frozenset()
++    turned: frozenset[int] = frozenset()
+ 
+ 
+ def _rank_order(e: Mapping[str, Any]) -> tuple[int, int, int]:
+@@ -270,8 +276,18 @@ def targets(records: Mapping[str, Mapping[str, Any]], entries: Iterable[Mapping[
+     reading, an entry without one after those with one, by id, so the team's room goes to the highest-ranked first. A
+     closed record does not hold its entry back, since a reopened entry is offered afresh, under the record's own key
+     where the id is padded differently."""
++    return open_targets(records, team) + new_targets(records, entries, team)
++
++
++def open_targets(records: Mapping[str, Mapping[str, Any]], team: str) -> list[str]:
++    """`team`'s open records, the first sweep's targets (§4.9 *The order a short room is shared in*)."""
++    return [k for k, r in records.items() if TD_ID.fullmatch(k) and r.get("team") == team and not r.get("closed_at")]
++
++
++def new_targets(records: Mapping[str, Mapping[str, Any]], entries: Iterable[Mapping[str, Any]], team: str) -> list[str]:
++    """Each entry `team`'s lane may take that no open record names, in the rank's order: the second sweep's targets."""
+     keys = {ledgerboard._num(k): k for k in records if TD_ID.fullmatch(k)}
+-    out = [k for k, r in records.items() if TD_ID.fullmatch(k) and r.get("team") == team and not r.get("closed_at")]
++    out: list[str] = []
+     for e in sorted(entries, key=_rank_order):
+         tid = str(e.get("id"))
+         if not TD_ID.fullmatch(tid) or not pickable_on(dict(e), team):
+@@ -295,17 +311,85 @@ def team_pass(
+     kept: str | None | object = ANY,
+     tries: dict[str, datetime] | None = None,
+     ended_before: Collection[str] = (),
++    room: stage_size.Room | None = None,
+ ) -> TeamPass:
+-    """One pass over `repo.team`'s entries. `read` was taken before this call, so a session an offer starts after it
+-    cannot read as stranded; the records are read under the store's lock. `put` is the flow text to store as the team's
+-    copy, written only now that the records written under the old copy have been read. An entry a stranded session
+-    names with no open record is left for a later pass, since that session still holds the stage's name; an open
+-    record's acts go on beside it. With `repo.limits`, the team's room is counted from the records and its audits' runs
+-    as read here, and each offer the pass makes is taken from it. `kept` is the team's copy of its flow as the choice of
+-    the flow it runs (and of `put`) read it: where the records' span or `put`'s reads another, a Switch or another
+-    writer moved it since, so the team has no reading this pass and its flow is chosen again at the next (§4.9c *A write
+-    is made only over the tip its act read*). `ended_before` is the last pass's `ended`: an ended session no open
+-    record names, read so on both passes, is closed (§4.9c act 5, TD-2679)."""
++    """One pass over `repo.team`'s entries: its open records' sweep, then its new entries' (`open_sweep`, `new_sweep`),
++    with one `room` between them. A repo's pass runs the two sweeps apart, every team's open records before any team's
++    new entries (`repo_pass`); this is the two together, for one team."""
++    rooms: dict[str, stage_size.Room] = {} if room is None else {repo.team: room}
++    first = open_sweep(
++        store,
++        repo,
++        read,
++        reach,
++        local=local,
++        before=before,
++        rested=rested,
++        put=put,
++        kept=kept,
++        tries=tries,
++        ended_before=ended_before,
++        rooms=rooms,
++    )
++    if not first.read:
++        return first
++    return joined(first, new_sweep(store, repo, reach, first, rooms.get(repo.team), tries=tries))
++
++
++def read_rooms(
++    store: StageStore,
++    flows: Mapping[str, tuple[str | None, Collection[str]]],
++    limits: Mapping[str, stage_size.Limits],
++) -> dict[str, stage_size.Room]:
++    """Each team's one `Room` for a repo's pass, read once as the pass begins (§4.9 *Room on a host*, TD-2512): from
++    the team's open records and the run records of its audits in the flow its records run (`team_flow`), all of one
++    tip, and apart from whether the team's entries can be read, so its audits take it even where its stage sweeps
++    have no reading. A team whose records or runs cannot be read has no `Room`: its audits start none and settle no
++    wait."""
++    rooms: dict[str, stage_size.Room] = {}
++    try:
++        with store.reading():
++            records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
++            for team, numbers in limits.items():
++                current, problems = flows.get(team, (None, ()))
++                try:
++                    flow = team_flow(current, problems, store.flow(team))
++                    rooms[team] = stage_size.room(store, numbers, records, team, flow.doc if flow is not None else None)
++                except (StateError, ValueError):
++                    log.exception("the room of team %s could not be read", team)
++    except (StateError, ValueError):
++        log.exception("the stage records could not be read for the teams' room")
++    return rooms
++
++
++def open_sweep(
++    store: StageStore,
++    repo: RepoFacts,
++    read: SessionsRead,
++    reach: Reach,
++    *,
++    local: str,
++    before: Collection[str] = (),
++    rested: Mapping[str, str] | None = None,
++    put: str | None = None,
++    kept: str | None | object = ANY,
++    tries: dict[str, datetime] | None = None,
++    ended_before: Collection[str] = (),
++    rooms: dict[str, stage_size.Room] | None = None,
++) -> TeamPass:
++    """The first sweep over `repo.team`: its open records' acts. `read` was taken before this call, so a session an
++    offer starts after it cannot read as stranded; the records are read under the store's lock. `put` is the flow text
++    to store as the team's copy, written only now that the records written under the old copy have been read. The
++    team's stranded sessions are ended here alone, and the entries they name are kept (`waiting`) for the new entries'
++    sweep, which turns to none of them, nor to an entry this sweep turned to (`turned`). With `repo.limits`, the
++    team's room is counted once a pass from the records and its audits' runs as read here, into `rooms` where it is
++    not there already, and each sweep and the audits take from that one `Room` (§4.9 *Room on a host*, TD-2512).
++    `kept` is the team's copy of its flow as the choice of the flow it runs (and of `put`) read it: where the
++    records' span or `put`'s reads another, a Switch or another writer moved it since, so the team has no reading
++    this pass and its flow is chosen again at the next (§4.9c *A write is made only over the tip its act read*).
++    `ended_before` is the last pass's `ended`: an ended session no open record names, read so on both passes, is
++    closed (§4.9c act 5, TD-2679). `tries` is the home's memory of each record's last landing tried (`step`)."""
++    rooms = {} if rooms is None else rooms
+     try:
+         with store.locked():
+             if kept is not ANY and store.flow(repo.team) != kept:
+@@ -325,15 +409,15 @@ def team_pass(
+                 ended_before=ended_before,
+             )
+             # the room from the records and the audits' runs of one tip (§4.9c *The records are read once*)
+-            room = (
+-                stage_size.room(store, repo.limits, records, repo.team, repo.doc) if repo.limits is not None else None
+-            )
++            if repo.limits is not None and repo.team not in rooms:
++                rooms[repo.team] = stage_size.room(store, repo.limits, records, repo.team, repo.doc)
+     except StateMoved:
+         log.info("the flow copy of team %s moved since its pass chose its flow; chosen again next pass", repo.team)
+         return TeamPass(seen=tuple(before), finished=dict(rested or {}), read=False, ended=tuple(ended_before))
+     except (StateError, ValueError):
+         log.exception("the stage records of team %s could not be read", repo.team)
+         return TeamPass(seen=tuple(before), finished=dict(rested or {}), read=False, ended=tuple(ended_before))
++    room = rooms.get(repo.team)
+     unended = []
+     for address in found.end:
+         try:
+@@ -373,21 +457,9 @@ def team_pass(
+     holders = found.named
+     closing = frozenset(naming.qualify(a, local=local) for a in found.ended)
+     left = put if put is not None else kept  # what an offer's second look compares the team's copy with (§4.9c act 5)
+-    waiting = {ledgerboard._num(str(read.sessions[a].lane[0])) for a in found.seen}
+-    steps = []
+-    for tid in targets(records, repo.entries, repo.team):
+-        record = records.get(tid)
+-        if ledgerboard._num(tid) in waiting and (record is None or record.get("closed_at")):
+-            continue
+-        try:
+-            f = facts_on(repo, tid, record)
+-            got = (
+-                step(store, record, f, reach, room, copy=left, tries=tries) if f is not None else Step(tid, read=False)
+-            )
+-            steps.append(got)
+-        except Exception:  # noqa: BLE001 — a failed read is no reading of this entry and never stops the pass
+-            log.exception("reading the stage entry %s failed", tid)
+-            steps.append(Step(tid, read=False))
++    waiting = frozenset(ledgerboard._num(str(read.sessions[a].lane[0])) for a in found.seen)
++    turned = open_targets(records, repo.team)
++    steps = [_entry_step(store, repo, reach, tid, records.get(tid), room, left, tries) for tid in turned]
+     return TeamPass(
+         tuple(steps),
+         found.seen,
+@@ -397,9 +469,65 @@ def team_pass(
+         ended=ended,
+         holders=holders,
+         closing=closing,
++        waiting=waiting,
++        turned=frozenset(ledgerboard._num(t) for t in turned),
+     )
+ 
+ 
++def new_sweep(
++    store: StageStore,
++    repo: RepoFacts,
++    reach: Reach,
++    first: TeamPass,
++    room: stage_size.Room | None,
++    *,
++    tries: dict[str, datetime] | None = None,
++) -> TeamPass:
++    """The second sweep over `repo.team`: its new entries, in rank order, after every team's open records and the
++    seats' jobs have had their turn (§4.9 *The order a short room is shared in*, TD-2512). The records are read again
++    under the lock for its acts' reading alone; its targets are the entries pickable with no open record in that
++    reading, less every entry the open sweep turned to (`first.turned`) and every entry a stranded session names
++    (`first.waiting`), judged on the pass's older reading of the entries. Its room is the team's carried `Room`. Only
++    its steps, and `read` False where the records could not be read again. `tries` is as `open_sweep`'s."""
++    try:
++        with store.locked():
++            records = {k: r for k, r in store.entries().items() if isinstance(r, dict)}
++    except (StateError, ValueError):
++        log.exception("the stage records of team %s could not be read for its new entries", repo.team)
++        return TeamPass(read=False)
++    skip = first.turned | first.waiting
++    steps = []
++    for tid in new_targets(records, repo.entries, repo.team):
++        if ledgerboard._num(tid) in skip:
++            continue
++        steps.append(_entry_step(store, repo, reach, tid, records.get(tid), room, first.left, tries))
++    return TeamPass(tuple(steps))
++
++
++def joined(first: TeamPass, second: TeamPass) -> TeamPass:
++    """A team's two sweeps as one `TeamPass`: the open sweep's own fields, both sweeps' steps, read where both were."""
++    return replace(first, steps=(*first.steps, *second.steps), read=first.read and second.read)
++
++
++def _entry_step(
++    store: StageStore,
++    repo: RepoFacts,
++    reach: Reach,
++    tid: str,
++    record: Mapping[str, Any] | None,
++    room: stage_size.Room | None,
++    left: str | None | object,
++    tries: dict[str, datetime] | None = None,
++) -> Step:
++    """One entry's step; a failed read is no reading of this entry and never stops the sweep."""
++    try:
++        f = facts_on(repo, tid, record)
++        return step(store, record, f, reach, room, copy=left, tries=tries) if f is not None else Step(tid, read=False)
++    except Exception:  # noqa: BLE001 — a failed read is no reading of this entry and never stops the pass
++        log.exception("reading the stage entry %s failed", tid)
++        return Step(tid, read=False)
++
++
+ def _other_holders(store: StageStore, team: str, doc: Mapping[str, Any]) -> set[str]:
+     """The holders the team pass reads beside its stage records, under its lock (§4.9c act 5, TD-2679): every open job
+     record's `holder` (a closed one's `closed_holder` is no holder) and each audit run's the team's flow names that has
+@@ -542,13 +670,16 @@ class Refusal:
+ def note_refusals(state: RepoState, team: str, steps: Iterable[Step], now: datetime) -> list[Refusal]:
+     """Each refused act among `team`'s `steps` counted into its entry's spell, and the spells newly standing. A made
+     act, no act, or a refusal for another act or reason ends the spell (the last starting one of its own); a step with
+-    no reading leaves it as it was; an entry the pass did not turn to has its spell dropped."""
++    no reading, or one held for room, leaves it as it was; an entry the pass did not turn to has its spell dropped, so
++    it is called once a team over both sweeps' steps."""
+     out: list[Refusal] = []
+     stepped: set[str] = set()
+     for s in steps:
+         stepped.add(s.tid)
+         if not s.read or s.moved or s.resting:  # a moved act is no refusal, nor a landing at rest: the spell stands
+             continue
++        if s.made is not None and s.made.room is not None:  # held for room: no refusal, its spell as it was (TD-2512)
++            continue
+         refused = s.act is not None and s.made is not None and not s.made.made
+         if not refused:
+             state.spells.pop((team, s.tid), None)
+@@ -589,6 +720,24 @@ class RepoPass:
+     # the forget pass's reading (§4.4 *What the stage passes tell it*, TD-3025): `{team: TeamPass}` for each team whose
+     # pass read its records whole (`read: true`), from which its `holders` and `closing` are read; none for another
+     holds: Mapping[str, TeamPass] = field(default_factory=dict)
++    # what the pass held for room, settled and did not read (§4.9 *What waits is said*, TD-2512), made by
++    # `stage_tick.run` from every sweep: each start held `{ref, scope, room}`; the refs whose own step had no reading;
++    # and the refs read and not held with the scopes read in full (`team:<t>`, `audits:<t>`, `jobs:<seat>`)
++    held: tuple[Mapping[str, Any], ...] = ()
++    unread_refs: tuple[str, ...] = ()
++    settled: tuple[str, ...] = ()
++
++
++@dataclass
++class Carry:
++    """What a repo's pass carries from its open records' sweep to its new entries' (`repo_pass`'s `which`): each team's
++    one `Room` for the pass, which the audits take too, and each team read in the first sweep with its facts, its
++    reach and its first sweep's pass; the teams unread and the flows to tell of."""
++
++    rooms: dict[str, stage_size.Room] = field(default_factory=dict)
++    teams: dict[str, tuple[RepoFacts, Reach, TeamPass]] = field(default_factory=dict)
++    unread: list[str] = field(default_factory=list)
++    tell: dict[str, tuple[str, ...]] = field(default_factory=dict)
+ 
+ 
+ FactsFor = Callable[[str, TeamFlow, Mapping[str, Any]], RepoFacts | None]
+@@ -604,52 +753,69 @@ def repo_pass(
+     *,
+     local: str,
+     now: datetime | None = None,
++    which: str = "all",
++    carry: Carry | None = None,
+ ) -> RepoPass:
+     """One pass over a repo's teams. `flows` holds each team's flow as read now (None: unreadable) and its check's
+     problems; `facts` makes a team's `RepoFacts` from the flow it runs and the records (`repo_facts`, its reads bound);
+     `reach` gives a team its `Reach` from the flow it runs, the last good copy while its flow fails. A team's flow copy
+     is read before its pass, so the flow its records were written under is known before the copy is replaced. The
+     person is told of a failing flow once, until it passes again, and the closed records are swept once for the repo,
+-    after its teams."""
+-    for gone in set(state.seen) - set(flows):
+-        del state.seen[gone]
+-    for gone in set(state.finished) - set(flows):
+-        del state.finished[gone]
+-    for gone in set(state.ended) - set(flows):
+-        del state.ended[gone]
+-    for gone in set(state.told) - set(flows):
+-        del state.told[gone]
+-    for key in [k for k in state.spells if k[0] not in flows]:
+-        del state.spells[key]
++    after its teams.
++
++    The pass is two sweeps (§4.9 *The order a short room is shared in*, TD-2512): every team's open records (`which`
++    `open`), then every team's new entries (`new`), between which the caller takes the seats' jobs; `carry` holds what
++    the first leaves the second, each team's one `Room` among it. `all` is the two at once. The refusals are noted once
++    a team over both sweeps' steps, after the second, which returns the whole pass; the first returns its own teams."""
++    carry = Carry() if carry is None else carry
+     at = now or datetime.now(UTC)
+-    refused: list[Refusal] = []
+-    try:
+-        records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
+-    except Exception:  # noqa: BLE001 — no records read is only no pull requests read by number
+-        log.exception("the stage records could not be read for their pull requests")
+-        records = {}
+-    done: dict[str, TeamPass] = {}
+-    unread: list[str] = []
+-    tell: dict[str, tuple[str, ...]] = {}
+-    for team, (current, problems) in flows.items():
++    if which in ("open", "all"):
++        for gone in set(state.seen) - set(flows):
++            del state.seen[gone]
++        for gone in set(state.finished) - set(flows):
++            del state.finished[gone]
++        for gone in set(state.ended) - set(flows):
++            del state.ended[gone]
++        for gone in set(state.told) - set(flows):
++            del state.told[gone]
++        for key in [k for k in state.spells if k[0] not in flows]:
++            del state.spells[key]
+         try:
+-            got = _repo_team(store, state, team, current, problems, facts, records, read, reach, tell, local=local)
+-        except Exception:  # noqa: BLE001 — one team's failure is that team's and never stops the others' passes
+-            log.exception("the stage pass of team %s failed", team)
+-            got = None
+-        if got is None:
+-            unread.append(team)
+-        else:
+-            done[team] = got
+-            if got.read:  # a team pass with no reading neither counts nor ends a run
+-                refused += note_refusals(state, team, got.steps, at)
++            records = {k: r for k, r in store.entries().items() if isinstance(r, Mapping)}
++        except Exception:  # noqa: BLE001 — no records read is only no pull requests read by number
++            log.exception("the stage records could not be read for their pull requests")
++            records = {}
++        for team, (current, problems) in flows.items():
++            try:
++                got = _repo_team(store, state, team, current, problems, facts, records, read, reach, carry, local=local)
++            except Exception:  # noqa: BLE001 — one team's failure is that team's and never stops the others' passes
++                log.exception("the stage pass of team %s failed", team)
++                got = None
++            if got is None:
++                carry.unread.append(team)
++        if which == "open":
++            return RepoPass({t: p for t, (_r, _x, p) in carry.teams.items()}, tuple(carry.unread), dict(carry.tell))
++    done: dict[str, TeamPass] = {}
++    refused: list[Refusal] = []
++    for team, (repo, got_reach, first) in carry.teams.items():
++        if first.read:
++            try:
++                first = joined(
++                    first, new_sweep(store, repo, got_reach, first, carry.rooms.get(team), tries=state.tries)
++                )
++            except Exception:  # noqa: BLE001 — as the first sweep: one team's failure is that team's
++                log.exception("the new entries' sweep of team %s failed", team)
++                first = replace(first, read=False)
++        done[team] = first
++        if first.read:  # a team pass with no reading neither counts nor ends a run
++            refused += note_refusals(state, team, first.steps, at)
+     try:
+         swept = tuple(stage_make.sweep_closed(store, now))
+     except Exception:  # noqa: BLE001 — a failed sweep is tried again next pass and never fails this one
+         log.exception("the closed stage records could not be swept")
+         swept = ()
+     holds = {team: got for team, got in done.items() if got.read}
+-    return RepoPass(done, tuple(unread), tell, swept, tuple(refused), holds=holds)
++    return RepoPass(done, tuple(carry.unread), dict(carry.tell), swept, tuple(refused), holds=holds)
+ 
+ 
+ def _repo_team(
+@@ -662,11 +828,13 @@ def _repo_team(
+     records: Mapping[str, Any],
+     read: SessionsRead,
+     reach: Callable[[str, Mapping[str, Any]], Reach],
+-    tell: dict[str, tuple[str, ...]],
++    carry: Carry,
+     *,
+     local: str,
+ ) -> TeamPass | None:
+-    """One team's turn in `repo_pass`: its flow chosen and told, then its pass. None: no reading of the team."""
++    """One team's turn in `repo_pass`'s first sweep: its flow chosen and told, then its open records' sweep, kept in
++    `carry` for the second. None: no reading of the team."""
++    tell = carry.tell
+     try:
+         kept = store.flow(team)
+     except (StateError, ValueError):
+@@ -682,11 +850,12 @@ def _repo_team(
+     repo = facts(team, flow, records) if flow is not None else None
+     if flow is None or repo is None:
+         return None
+-    got = team_pass(
++    got_reach = reach(team, flow.doc)
++    got = open_sweep(
+         store,
+         repo,
+         read,
+-        reach(team, flow.doc),
++        got_reach,
+         local=local,
+         before=state.seen.get(team, ()),
+         rested=state.finished.get(team),
+@@ -694,8 +863,10 @@ def _repo_team(
+         kept=kept,
+         tries=state.tries,
+         ended_before=state.ended.get(team, ()),
++        rooms=carry.rooms,
+     )
+     state.seen[team] = got.seen
+     state.finished[team] = got.finished
+     state.ended[team] = got.ended
++    carry.teams[team] = (repo, got_reach, got)
+     return got
+diff --git a/src/shiftlead/stage_start.py b/src/shiftlead/stage_start.py
+index 66950d0e6c78e30d33a96ec635dbd6e9cc302208..a6abafd43b40426ebd9f21b01eed7b7824174091 100644
+--- a/src/shiftlead/stage_start.py
++++ b/src/shiftlead/stage_start.py
+@@ -458,15 +458,47 @@ def _node_took(call: Any, team: str, got: StageLaunch) -> None:
+         log.warning("%s: the page's mark on %s was not removed: %s", _who(got, team), held[1], err)
+ 
+ 
+-def start(call: Any, org: orgmod.Org, team: orgmod.TeamDef, got: StageLaunch) -> dict[str, Any] | None:
++class NoRoom(Exception):  # noqa: N818 — a start held, not a failure: the name the design gives it
++    """A start held for want of room on its host (§4.9 *Room on a host*, TD-2512): its create refused it as `no-room`,
++    or an earlier start of the same pass was refused on that host (`room_out`). `room` is the refusal's
++    `{host, why, live, cap, share_free}`."""
++
++    def __init__(self, room: Mapping[str, Any]):
++        self.room = dict(room)
++        super().__init__(f"no room on {self.room.get('host')}: {self.room.get('why')}")
++
++
++def room_of(e: AgentError) -> dict[str, Any] | None:
++    """The `room` a create's refusal carries in its data, else None: a refusal for room is told by its data alone,
++    never by its words."""
++    room = e.data.get("room") if isinstance(e.data, dict) else None
++    return dict(room) if isinstance(room, dict) else None
++
++
++def start(
++    call: Any,
++    org: orgmod.Org,
++    team: orgmod.TeamDef,
++    got: StageLaunch,
++    *,
++    room_out: dict[str, dict[str, Any]] | None = None,
++    freed: bool = False,
++) -> dict[str, Any] | None:
+     """Create the stage's session, or None: the team is not started, a live session holds the name, or no login of
+     the team's list can start it now (`on_login`). The started mark is read from the home just before the create, so
+     a Wind down during the pass starts nothing after it. A create that does not answer (`AgentUnavailable`) may have
+     brought the session up, so the session its name claims is ended before the error is raised (§4.9c act 5); one
+     that came up after that close is the stranded close's. A launch to a node whose model the node refused raises
+     `NotStarted` with the node's words while the hold stands, asking nothing past the started mark (TD-2582), and so
+-    does the node's own refusal of the list."""
+-    if not team_started((call("host") or {}).get("team_marks"), team.name):
++    does the node's own refusal of the list.
++
++    The create waits for room (§4.9 *Room on a host*, TD-2512): refused for want of it, `NoRoom` is raised and the
++    host's `room` written in `room_out`, the pass's hosts that refused it; a later start of the pass whose launch is
++    on such a host is held the same way just before its create — after the started mark, the name and the login are
++    read, so a start given up for those is given up as now — unless it follows an end that freed a live holder's
++    place (`freed`), whose create tests afresh."""
++    host = call("host") or {}
++    if not team_started(host.get("team_marks"), team.name):
+         return None
+     held = node_hold(got, team.name)
+     if held is not None and (words := teamstore.NODE_HOLDS.held(*held)):
+@@ -477,15 +509,22 @@ def start(call: Any, org: orgmod.Org, team: orgmod.TeamDef, got: StageLaunch) ->
+         return None
+     if (login := on_login(call, team.name, got)) is None:
+         return None
++    where = str(x.host or host.get("host") or "")
++    if room_out is not None and not freed and where in room_out:
++        raise NoRoom(room_out[where])
+     if login and got.prompts:  # a switched team's launch alone: a host not switched over refuses the word (§4.9e)
+         login = {**login, "permission_prompts": got.prompts}
+     listed = bool(x.host and login.get("login_list") and not login.get("login"))
+     try:
+-        made = call("create", **{**got.create_params([]), **login})
++        made = call("create", **{**got.create_params([]), **login, "wait_for_room": True})
+     except AgentUnavailable:
+         _end_unanswered(call, got)
+         raise
+     except AgentError as e:
++        if (room := room_of(e)) is not None:
++            if room_out is not None:
++                room_out[where] = room
++            raise NoRoom(room) from None
+         if listed:
+             _node_refused(call, team.name, got, login, e)
+         raise
+@@ -525,10 +564,24 @@ def claim(call: Any, holder: str, tid: str) -> str | None:
+     return None
+ 
+ 
+-def end(call: Any, holder: str, why: str = "its stage record no longer names it") -> None:
++def end(call: Any, holder: str, why: str = "its stage record no longer names it", *, ask: bool = False) -> bool:
+     """Close a session an act took its record from, as the tick closes one. A session of this host already gone is no
+     failure. Anything else is, so the caller reports the session as left running: above all a node's `no session`,
+-    which the home answers from its copy of that node's records, and that copy can lag a session still running."""
++    which the home answers from its copy of that node's records, and that copy can lag a session still running.
++
++    With `ask` (a job's and an audit's reach), whether the holder was live before the close — its record read first,
++    neither `exited` nor `closed`, the host count's own rule — so an offer again knows its end freed a place
++    (`start`'s `freed`, §4.9 *Room on a host*, TD-2512); a holder already gone (`no session`) frees nothing. Without
++    it, whether a close was made."""
++    live = True
++    if ask:
++        try:
++            was = call("get", id=holder)
++        except AgentUnavailable:
++            raise
++        except AgentError:
++            was = None  # no record: the close below says whether that is a failure
++        live = isinstance(was, dict) and was.get("state") not in ("exited", "closed")
+     try:
+         call("close", id=holder, closer={"by": "tick", "why": why})
+     except AgentUnavailable:
+@@ -536,8 +589,9 @@ def end(call: Any, holder: str, why: str = "its stage record no longer names it"
+     except AgentError as e:
+         if "@" in holder or str(e) != f"no session {holder}":
+             raise
+-        return
++        return False
+     log.info("%s: closed, %s", holder, why)
++    return live
+ 
+ 
+ FINISHED = "its part is over"
+diff --git a/src/shiftlead/stage_tick.py b/src/shiftlead/stage_tick.py
+index 305bbdfdb5fa93b10546215bbe3affef7b72abb2..9a8a46d7711bd09c6218b4672ab64220f8309732 100644
+--- a/src/shiftlead/stage_tick.py
++++ b/src/shiftlead/stage_tick.py
+@@ -7,9 +7,15 @@ whose snapshot has arrived, every node's checkouts of the repo, the repo's pull
+ itself (the ledger at origin's default branch, the protected files, each team's flow and its check, the person) and
+ takes `stage_pass.repo_pass`. What one repo's passes keep between them (`Kept`) is the caller's to hold.
+ 
+-Given the repo reading's work orders, pull request orders and boards, `run` then takes the two built-in seats' passes
+-over their jobs (`stage_job_tick`, TD-2053); the home hands them over in a later slice. Last, it takes act 6 over the
+-started teams' audits (`stage_audit_pass`, TD-2053), a rested run's note to the person being the caller's.
++The pass is four sweeps, in the order a short room on a host is shared in (§4.9 *The order a short room is shared
++in*, TD-2512): every team's open records (`repo_pass`'s `open`); then the built-in seats' records and, given the repo
++reading's work orders, pull request orders and boards, the two seats' passes over their jobs (`stage_job_tick`,
++TD-2053); then every team's new entries (`repo_pass`'s `new`); last, act 6 over the started teams' audits
++(`stage_audit_pass`, TD-2053), a rested run's note to the person being the caller's. With no orders there are no jobs.
++Each team's `Room` is read once, as the pass begins, and carried to its open records', its new entries' and its
++audits' sweeps, whether or not the team's entries can be read; the hosts
++that refused a start for room (`room_out`) hold every later start of the pass there. The pass says what it held for
++room, did not read and settled (`accounts`).
+ 
+ A session starts only for a started team (`stage_start.team_started`, the home's started mark in the `host` record's
+ teams, TD-2065), and a team is read only after the cut-over, when the caller passes it.
+@@ -192,6 +198,7 @@ def _reach(
+     org: Callable[[], orgmod.Org | None],
+     doc: Mapping[str, Any],
+     look: Callable[[str | None], str | None] | None = None,
++    room_out: dict[str, dict[str, Any]] | None = None,
+ ) -> Reach:
+     """`team`'s `Reach`: the repo's one gate and land, kept between passes, and the session half through the host
+     agent's `call`, launching from `doc`, the flow the pass runs — the last good copy while the team's flow fails its
+@@ -226,6 +233,7 @@ def _reach(
+         gate,
+         land,
+         head=stage_merge.head_of(root),
++        room_out=room_out,
+         host=host,
+         here=local,
+         place=place,
+@@ -334,24 +342,103 @@ def run(
+                 held.append(None)
+         return held[0]
+ 
++    # the hosts that refused a start of this pass for room, shared by its stages', jobs' and audits' starts and kept
++    # for this pass alone (§4.9 *Room on a host*, TD-2512); each team's one `Room` for the pass, in `carry`
++    room_out: dict[str, dict[str, Any]] = {}
++
+     def reach(team: str, doc: Mapping[str, Any]) -> Reach:
+         entry = teams.get(team) or {}
+         look = second_look(root, team, entry.get("flow"), flows[team], call, ref) if team in flows else None
+-        return _reach(call, root, entry, local, kept, team, org, doc, look)
++        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out)
+ 
+     store = StageStore(root)
+     try:  # origin is asked for the state branch's tip once, at the pass's start (§4.9c *The records are read once*)
+         store.ask()
+     except StateError:  # every read that must ask raises in its turn, as each did before
+         log.warning("the stage pass of %s: origin's state branch could not be read", root, exc_info=True)
+-    got = stage_pass.repo_pass(store, kept.state, flows, facts, sessions, reach, local=local, now=now)
++    # each team's one `Room` for the pass, read as it begins and whether or not its entries can be read, carried to
++    # its sweeps and its audits (§4.9 *Room on a host*, TD-2512)
++    carry = stage_pass.Carry(
++        rooms=stage_pass.read_rooms(store, flows, {t: stage_size.limits(e) for t, e in teams.items()})
++    )
++    # the four sweeps, in the order a short room is shared in (§4.9 *The order a short room is shared in*, TD-2512):
++    # every team's open records, the seats' records and jobs, every team's new entries, then the audits
++    stage_pass.repo_pass(
++        store, kept.state, flows, facts, sessions, reach, local=local, now=now, which="open", carry=carry
++    )
++    _seat_records(call, root, org, teams, graph, host_teams, local)
++    jobs: dict[str, Any] | None = None
++    waits: list[dict[str, dict[str, Any]] | None] = []
++    if orders is not None and pr_orders is not None:
++        try:
++            if kept.gate_land is None:  # the repo's one gate and land, the teams' pass's own where it made them
++                kept.gate_land = stage_merge.gate_and_land(root)
++            jobs = _jobs(
++                store,
++                root,
++                teams,
++                flows,
++                orders,
++                pr_orders,
++                boards,
++                prs,
++                entries,
++                sessions,
++                checkouts,
++                local,
++                call,
++                org,
++                now,
++                gate_land=kept.gate_land,
++                host_teams=host_teams,
++                waits=waits,
++                ref=ref,
++                room_out=room_out,
++            )
++        except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
++            log.exception("the job pass of %s failed", root)
++    got = stage_pass.repo_pass(
++        store, kept.state, flows, facts, sessions, reach, local=local, now=now, which="new", carry=carry
++    )
++    audits: tuple[stage_audit_pass.AuditStep, ...] | None = None
++    visited: list[str] = []
+     try:
+-        got = dataclasses.replace(
+-            got,
+-            audits=_audits(store, root, ref, teams, flows, sessions, local, call, org, now, host_teams),
++        audits = _audits(
++            store,
++            root,
++            ref,
++            teams,
++            flows,
++            sessions,
++            local,
++            call,
++            org,
++            now,
++            host_teams,
++            rooms=carry.rooms,
++            room_out=room_out,
++            visited=visited,
+         )
++        got = dataclasses.replace(got, audits=audits)
+     except Exception:  # noqa: BLE001 — the audits' pass failing is a log line and never the teams' pass
+         log.exception("the audit pass of %s failed", root)
++    if jobs is not None:
++        # records that were not read keep the home's last reading (None), never an empty one
++        got = dataclasses.replace(got, jobs=jobs, board_waits=waits[0] if waits else None)
++    return dataclasses.replace(got, **accounts(got, jobs, audits, visited))
++
++
++def _seat_records(
++    call: Callable[..., Any],
++    root: Path,
++    org: Callable[[], orgmod.Org | None],
++    teams: Mapping[str, Mapping[str, Any]],
++    graph: Mapping[str, Session],
++    host_teams: Mapping[str, Any] | None,
++    local: str,
++) -> None:
++    """The built-in seats' records, each written where none stands (§4.9d *How each one runs*); each failing is a log
++    line and never the teams' pass."""
+     try:  # a started team's built-in tech lead, written where none stands (§4.9d *How each one runs*)
+         if wrote := stage_seats.write_techleads(call, org(), teams, graph, host_teams, local):
+             log.info("the stage pass of %s wrote the built-in seat records %s", root, ", ".join(wrote))
+@@ -373,38 +460,48 @@ def run(
+             log.info("the stage pass of %s: %s", root, "; ".join(done))
+     except Exception:  # noqa: BLE001 — the director's record failing is a log line and never the teams' pass
+         log.exception("the director record could not be written in the stage pass of %s", root)
+-    if orders is None or pr_orders is None:
+-        return got
+-    try:
+-        if kept.gate_land is None:  # the repo's one gate and land, the teams' pass's own where it made them
+-            kept.gate_land = stage_merge.gate_and_land(root)
+-        waits: list[dict[str, dict[str, Any]] | None] = []
+-        jobs = _jobs(
+-            store,
+-            root,
+-            teams,
+-            flows,
+-            orders,
+-            pr_orders,
+-            boards,
+-            prs,
+-            entries,
+-            sessions,
+-            checkouts,
+-            local,
+-            call,
+-            org,
+-            now,
+-            gate_land=kept.gate_land,
+-            host_teams=host_teams,
+-            waits=waits,
+-            ref=ref,
+-        )
+-        # records that were not read keep the home's last reading (None), never an empty one
+-        return dataclasses.replace(got, jobs=jobs, board_waits=waits[0] if waits else None)
+-    except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
+-        log.exception("the job pass of %s failed", root)
+-        return got
++
++
++def accounts(
++    got: RepoPass,
++    jobs: Mapping[str, Any] | None,
++    audits: Iterable[stage_audit_pass.AuditStep] | None,
++    visited: Collection[str] = (),
++) -> dict[str, tuple[Any, ...]]:
++    """What the pass held for room, did not read and settled (§4.9 *What waits is said*, TD-2512), for `RepoPass`'s
++    `held`, `unread_refs` and `settled`. A step held is `{ref, scope, room}`; a step with no reading is unread whatever
++    its scope; a step read and not held is settled, and so is a scope read in full: `team:<t>` where both its sweeps
++    had their reading, `audits:<t>` for each team the audit sweep visited where it returned (`audits` not None), and
++    `jobs:<seat>` where the job sweep read that seat's rows. A sweep that raised settles nothing of its scopes."""
++    held: list[dict[str, Any]] = []
++    unread: list[str] = []
++    settled: list[str] = []
++
++    def take(ref: str, scope: str, read: bool, made: Any) -> None:
++        room = getattr(made, "room", None)
++        if room is not None:
++            held.append({"ref": ref, "scope": scope, "room": dict(room)})
++        elif not read:
++            unread.append(ref)
++        else:
++            settled.append(ref)
++
++    for team, tp in got.teams.items():
++        for s in tp.steps:
++            take(s.tid, f"team:{team}", s.read, s.made)
++        if tp.read:
++            settled.append(f"team:{team}")
++    if audits is not None:
++        for a in audits:
++            take(f"audit:{a.team}/{a.audit}", f"audits:{a.team}", a.read, a.made)
++        settled += [f"audits:{t}" for t in visited]
++    for seat, steps in (jobs or {}).items():
++        if steps is None:
++            continue
++        for j in steps:
++            take(f"job:{seat}/{j.key}", f"jobs:{seat}", j.read, j.made)
++        settled.append(f"jobs:{seat}")
++    return {"held": tuple(held), "unread_refs": tuple(unread), "settled": tuple(settled)}
+ 
+ 
+ def _jobs(
+@@ -428,6 +525,7 @@ def _jobs(
+     host_teams: Mapping[str, Any] | None = None,
+     waits: list[dict[str, dict[str, Any]] | None] | None = None,
+     ref: str = "",
++    room_out: dict[str, dict[str, Any]] | None = None,
+ ) -> dict[str, Any]:
+     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
+     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
+@@ -456,7 +554,7 @@ def _jobs(
+         if t in copies
+     }
+     reach = stage_job_tick.reach_for(
+-        call, org, root, repo, local=local, hosts=hosts, docs=docs, flows_at=flows_at, looks=looks
++        call, org, root, repo, local=local, hosts=hosts, docs=docs, flows_at=flows_at, looks=looks, room_out=room_out
+     )
+     return stage_job_tick.run(
+         store,
+@@ -569,10 +667,16 @@ def _audits(
+     org: Callable[[], orgmod.Org | None],
+     now: datetime,
+     host_teams: Mapping[str, Any] | None = None,
++    *,
++    rooms: Mapping[str, stage_size.Room] | None = None,
++    room_out: dict[str, dict[str, Any]] | None = None,
++    visited: list[str] | None = None,
+ ) -> tuple[stage_audit_pass.AuditStep, ...]:
+     """Act 6 over the started teams' audits. A run's session launches on its team's host from the flow in force, its
+     own brief read from the flow's directory as `_reach` reads a stage's; the head and the count are read at `ref`. No
+-    team started reads nothing, not even a team's flow."""
++    team started reads nothing, not even a team's flow. Each team's room is its one `Room` of the pass (`rooms`), and
++    a start is held where `room_out` holds its host (§4.9 *Room on a host*, TD-2512); `visited` gains the teams whose
++    audits were swept with their room read."""
+     read = org()
+     started = sorted(
+         t for t in teams if read is not None and t in read.teams and stage_start.team_started(host_teams, t)
+@@ -581,7 +685,7 @@ def _audits(
+         return ()
+     docs, copies = _docs(store, {t: flows[t] for t in started if t in flows})
+ 
+-    def start(team: str, key: str, base: str | None, came: str | None) -> str | None:
++    def start(team: str, key: str, base: str | None, came: str | None, freed: bool = False) -> str | None:
+         got_org = org()
+         teamdef = got_org.teams.get(team) if got_org is not None else None
+         doc = docs.get(team)
+@@ -602,7 +706,7 @@ def _audits(
+             place=place,
+             flow_dir=flow_dir,
+         )
+-        made = stage_start.start(call, got_org, teamdef, got)
++        made = stage_start.start(call, got_org, teamdef, got, room_out=room_out, freed=freed)
+         return stage_start.holder_of(got, made) if made else None
+ 
+     looks = {
+@@ -618,7 +722,7 @@ def _audits(
+         start=start,
+         look=look,
+         claim=lambda holder, lease: stage_start.claim(call, holder, lease),
+-        end=lambda holder: stage_start.end(call, holder, "its audit's run record no longer names it"),
++        end=lambda holder: stage_start.end(call, holder, "its audit's run record no longer names it", ask=True),
+         head=stage_audit_pass.head_of(root, ref),
+         merged_since=stage_audit_pass.merged_since(root, ref),
+     )
+@@ -633,7 +737,10 @@ def _audits(
+         may_start=True,
+         limits={t: stage_size.limits(teams.get(t)) for t in started},
+     )
+-    return stage_audit_pass.audit_pass(store, f, reach)
++    steps = stage_audit_pass.audit_pass(store, f, reach, rooms)
++    if visited is not None:  # a team with no room read had its audits' starts untested: its scope is not read in full
++        visited.extend(t for t in started if t in (rooms or {}))
++    return steps
+ 
+ 
+ def call(**kwargs: Any) -> RepoPass | None:
+diff --git a/tests/test_exit_words.py b/tests/test_exit_words.py
+index b1c0f2de350565b784214ebbcf6b4ad1353b8f92..27adaa493fb45d2fb4ff1582ffe953d04f27dac2 100644
+--- a/tests/test_exit_words.py
++++ b/tests/test_exit_words.py
+@@ -241,12 +241,14 @@ def test_every_why_the_tick_closes_with_has_its_words():
+     found = set(re.findall(r'closer(?:: [^=]+)? ?= ?\{"by": "tick", "why": "([^"]+)"\}', text))
+     found |= set(re.findall(r'_finished_close\([^)]*?"([^"]+)"\)', text))
+     found |= set(re.findall(r'_finished_close\([^)]*?why="([^"]+)"', text))
+-    found |= set(re.findall(r'stage_start\.end\(call, holder, "([^"]+)"\)', text))
+-    found |= set(re.findall(r'def end\(call: Any, holder: str, why: str = "([^"]+)"\)', text))
++    found |= set(re.findall(r'stage_start\.end\(call, holder, "([^"]+)"(?:, ask=True)?\)', text))
++    found |= set(
++        re.findall(r'def end\(call: Any, holder: str, why: str = "([^"]+)"(?:, \*, ask: bool = False)?\)', text)
++    )
+     # a why handed by name: `end(call, holder, FINISHED)` and the stage pass's `stage_start.NO_HOLDER` (TD-2679)
+     from shiftlead import stage_start
+ 
+-    named = set(re.findall(r"\bend\(call, holder, ([A-Z][A-Z_]+)\)", text))
++    named = set(re.findall(r"\bend\(call, holder, ([A-Z][A-Z_]+)(?:, ask=True)?\)", text))
+     named |= set(re.findall(r"\bstage_start\.([A-Z][A-Z_]+)\b", text))
+     found |= {getattr(stage_start, n) for n in named if isinstance(getattr(stage_start, n, None), str)}
+     assert {stage_start.FINISHED, stage_start.NO_HOLDER} <= found
+diff --git a/tests/test_link.py b/tests/test_link.py
+index 58a193d7581f798feebf8d300f857f5c46ba7600..cc90b68c3af43c186761e5038f4309ba056eb346 100644
+--- a/tests/test_link.py
++++ b/tests/test_link.py
+@@ -2893,3 +2893,32 @@ async def test_a_host_a_node_wrote_in_its_caller_is_dropped_and_the_caller_is_th
+     )
+     assert "error" not in resp, resp
+     assert agent.remote["laptop"]["ao-x-w"].doing["text"] == "mine" and not home_rec.doing
++
++
++async def test_a_nodes_refusal_for_room_reaches_the_home_with_its_room_and_host_room_reads_the_node(agent):
++    """TD-2886 (§4.9 *Room on a host*): a node's act refused with `room` in the error frame's data is raised at the home
++    as an `RpcError` holding that `room`, its words prefixed with the node's name; one with no data reads as before.
++    `host_room` for a node asks its `room` link method."""
++    from sessionorc.agent_common import RpcError
++
++    room = {"host": "laptop", "why": "full", "live": 5, "cap": 5, "share_free": 0.5}
++
++    class Refuses(FakeMux):
++        async def request(self, method, timeout=None, **params):
++            self.sent.append((method, params))
++            if method == "room":
++                return {"host": "laptop", "room": False, "why": "full", "live": 5, "cap": 5, "share_free": 0.5}
++            raise link.LinkError("no-room: laptop is full", {"room": room} if params["params"].get("full") else None)
++
++    agent._take_records("laptop", [record(state="idle")], whole=True)
++    agent._link_muxes["laptop"] = mux = Refuses()
++    agent.links["laptop"] = {"up": True, "since": "t", "why": "linked"}
++    with pytest.raises(RpcError) as e:
++        await agent._route_act("close", {"id": "ao-x-w", "full": True}, None, "laptop")
++    assert str(e.value) == "laptop: no-room: laptop is full" and e.value.data == {"room": room}
++    with pytest.raises(RpcError) as e:
++        await agent._route_act("close", {"id": "ao-x-w"}, None, "laptop")
++    assert e.value.data == {}
++    async with LocalClient() as person:
++        got = await person.call("host_room", host="laptop")
++    assert got["room"] is False and got["host"] == "laptop" and mux.sent[-1] == ("room", {})
+diff --git a/tests/test_room_on_a_host.py b/tests/test_room_on_a_host.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3e6b4c459e452d8934301be7557acfc35e1e1eb2
+--- /dev/null
++++ b/tests/test_room_on_a_host.py
+@@ -0,0 +1,225 @@
++"""Room on a host (design §4.9 *Room on a host*, TD-2512, built by TD-2886): a create asked to wait for room makes the
++room test first — the live count under `scale.live` and the `ram` half's room for one more session — and is refused
++with `no-room` and its `room` having made nothing; let through at the cap, it promises an evictable seat to its slot
++and closes it just before the launch. A create that does not wait goes on, its reply saying the host had no room."""
++
++from __future__ import annotations
++
++import asyncio
++import subprocess
++from datetime import UTC, datetime, timedelta
++
++import pytest
++from conftest import park_ticks
++
++from sessionorc import memory, scratch
++from sessionorc.client import AgentError, LocalClient
++
++GB = 1024**3
++SHELL = {"adapter": "shell", "argv": ["bash", "--norc"]}
++
++
++def _plenty(monkeypatch):
++    monkeypatch.setattr(memory, "read_bytes", lambda *a, **k: (100 * GB, 128 * GB))
++
++
++async def _start(person, tmp_path, name, **kw):
++    (tmp_path / name).mkdir(exist_ok=True)
++    return (await person.call("create", name=name, dir=str(tmp_path / name), **SHELL, **kw))["id"]
++
++
++def _extra_seat(agent, sid, line, idle_for):
++    rec = agent.sessions[sid]
++    rec.seat, rec.scale = {"trigger": "asks"}, {"line": line}
++    rec.state, rec.confidence, rec.pending = "idle", "hook", None
++    rec.git = {"dirty": 0, "unpushed": 0}
++    rec.since = (datetime.now(UTC) - idle_for).isoformat()
++    return rec
++
++
++def _repo(tmp_path):
++    repo = tmp_path / "repo"
++    repo.mkdir()
++    for cmd in (
++        ["git", "init", "-q", "-b", "main"],
++        ["git", "config", "user.email", "t@t"],
++        ["git", "config", "user.name", "t"],
++    ):
++        subprocess.run(cmd, cwd=repo, check=True)
++    (repo / "README").write_text("x")
++    subprocess.run(["git", "add", "README"], cwd=repo, check=True)
++    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
++    return repo
++
++
++def _live(agent):
++    return [r for r in agent.sessions.values() if r.state not in ("exited", "closed")]
++
++
++@pytest.mark.integration
++async def test_over_the_cap_a_waiting_create_is_refused_and_closes_nothing(agent, tmp_path, monkeypatch):
++    """At cap 2 with 3 live (the person went over) and two idle clean extras, closing one and starting one would leave
++    3: the waiting start is refused, nothing closed, no record, no name and no slot held; the person's start goes on."""
++    await park_ticks(agent)
++    _plenty(monkeypatch)
++    async with LocalClient() as person:
++        seats = [
++            _extra_seat(agent, await _start(person, tmp_path, f"tl-{i}"), "tl", timedelta(minutes=9)) for i in (2, 3)
++        ]
++        await _start(person, tmp_path, "mine")
++        agent._machine_cap = 2
++        before = set(agent.sessions)
++        (tmp_path / "w").mkdir()
++        with pytest.raises(AgentError) as e:
++            await person.call("create", name="w", dir=str(tmp_path / "w"), wait_for_room=True, **SHELL)
++        room = e.value.data["room"]
++        assert str(e.value).startswith("no-room") and room["why"] == "full" and (room["live"], room["cap"]) == (3, 2)
++        assert room["host"] == agent.host and set(agent.sessions) == before
++        assert [s.state for s in seats] == ["idle", "idle"] and not any(agent._room_held)
++        got = await person.call("create", name="w", dir=str(tmp_path / "w"), **SHELL)  # the person's: never held
++        assert got["state"] not in ("exited", "closed") and got["room"]["why"] == "full"
++
++
++@pytest.mark.integration
++async def test_at_the_cap_a_waiting_create_goes_on_and_closes_the_evictable_seat(agent, tmp_path, monkeypatch):
++    await park_ticks(agent)
++    _plenty(monkeypatch)
++    async with LocalClient() as person:
++        seat = _extra_seat(agent, await _start(person, tmp_path, "tl-2"), "tl", timedelta(minutes=9))
++        await _start(person, tmp_path, "mine")
++        agent._machine_cap = 2
++        sid = await _start(person, tmp_path, "w", wait_for_room=True)
++        assert agent.sessions[sid].state not in ("exited", "closed")
++        assert seat.state == "closed" and seat.scale["last"]["why"] == "host full, room for w"
++        assert len(_live(agent)) == 2 and not agent._room_promised
++
++
++@pytest.mark.integration
++async def test_two_waiting_creates_at_one_place_left_start_one(agent, tmp_path, monkeypatch):
++    """At the cap with one evictable seat, and below it with one place, two waiting creates from two connections in
++    one moment: one starts, the other is refused for room."""
++    await park_ticks(agent)
++    _plenty(monkeypatch)
++    async with LocalClient() as person, LocalClient() as other:
++        _extra_seat(agent, await _start(person, tmp_path, "tl-2"), "tl", timedelta(minutes=9))
++        await _start(person, tmp_path, "mine")
++        for cap, names in ((2, ("x", "y")), (3, ("p", "q"))):
++            agent._machine_cap = cap
++            for n in names:
++                (tmp_path / n).mkdir()
++            got = await asyncio.gather(
++                *(
++                    c.call("create", name=n, dir=str(tmp_path / n), wait_for_room=True, **SHELL)
++                    for c, n in zip((person, other), names, strict=True)
++                ),
++                return_exceptions=True,
++            )
++            refused = [g for g in got if isinstance(g, AgentError)]
++            assert len(refused) == 1 and refused[0].data["room"]["why"] == "full", (cap, got)
++            assert len(_live(agent)) == cap and not any(agent._room_held)
++
++
++@pytest.mark.integration
++async def test_a_promised_seat_is_one_starts_alone_and_a_busy_one_leaves_another_or_none(agent, tmp_path, monkeypatch):
++    await park_ticks(agent)
++    _plenty(monkeypatch)
++    async with LocalClient() as person:
++        a = _extra_seat(agent, await _start(person, tmp_path, "tl-2"), "tl", timedelta(minutes=50))
++        b = _extra_seat(agent, await _start(person, tmp_path, "tl-3"), "tl", timedelta(minutes=5))
++        agent._machine_cap = 2
++        slot = await agent._take_room("w", None)
++        assert agent._room_promised == {a.id: slot}  # the longest idle, promised and not closed
++        with pytest.raises(Exception, match="no-room"):  # the count holds the slot: 3 over a cap of 2
++            await agent._take_room("v", None)
++        assert not agent._evictable(a, datetime.now(UTC), None)  # no other test or eviction reads it as evictable
++        a.state = "working"  # mail reached it before the close: the close takes another unpromised seat
++        await agent._close_promised(slot, "w", None, set())
++        assert a.state == "working" and b.state == "closed" and not agent._room_promised
++        slot.clear()
++        b.state = "idle"
++        agent.sessions.pop(b.id)
++        c = _extra_seat(agent, await _start(person, tmp_path, "tl-4"), "tl", timedelta(minutes=5))
++        slot = await agent._take_room("w", None)
++        c.state = "working"  # and with none left, the start goes on one over, closing nothing
++        await agent._close_promised(slot, "w", None, set())
++        assert a.state == c.state == "working"
++        slot.clear()
++
++
++@pytest.mark.integration
++async def test_a_refused_create_leaves_no_worktree_and_the_later_one_makes_its_own(agent, tmp_path, monkeypatch):
++    await park_ticks(agent)
++    _plenty(monkeypatch)
++    repo = _repo(tmp_path)
++    async with LocalClient() as person:
++        await _start(person, tmp_path, "mine")
++        agent._machine_cap = 1
++        with pytest.raises(AgentError, match="no-room"):
++            await person.call("create", name="td-9", dir=str(repo), worktree="td-9", wait_for_room=True, **SHELL)
++        assert not (repo / ".claude" / "worktrees" / "td-9").exists()
++        branches = subprocess.run(["git", "branch", "--list", "td-9"], cwd=repo, capture_output=True, text=True)
++        listed = subprocess.run(["git", "worktree", "list"], cwd=repo, capture_output=True, text=True)
++        assert branches.stdout.strip() == "" and "td-9" not in listed.stdout
++        agent._machine_cap = 2
++        got = await person.call("create", name="td-9", dir=str(repo), worktree="td-9", wait_for_room=True, **SHELL)
++        assert got["worktree_made"] is True
++
++
++@pytest.mark.integration
++async def test_a_create_that_fails_after_the_take_frees_its_slot_and_closes_no_seat(agent, tmp_path, monkeypatch):
++    """A worktree that cannot be made (here: a directory that is no git repo) after a waiting create was let through at
++    the cap on an evictable seat: the seat is not closed, the slot and its promise go."""
++    await park_ticks(agent)
++    _plenty(monkeypatch)
++    async with LocalClient() as person:
++        seat = _extra_seat(agent, await _start(person, tmp_path, "tl-2"), "tl", timedelta(minutes=9))
++        agent._machine_cap = 1
++        (tmp_path / "plain").mkdir()
++        with pytest.raises(AgentError) as e:
++            await person.call(
++                "create", name="w", dir=str(tmp_path / "plain"), worktree="w", wait_for_room=True, **SHELL
++            )
++        assert "room" not in e.value.data
++        assert seat.state == "idle" and not any(agent._room_held) and not any(agent._room_promised.values())
++
++
++@pytest.mark.integration
++async def test_memory_below_the_line_refuses_a_waiting_create_and_lets_a_persons_through(agent, tmp_path, monkeypatch):
++    await park_ticks(agent)
++    monkeypatch.setattr(memory, "read_bytes", lambda *a, **k: (14 * GB, 100 * GB))
++    async with LocalClient() as person:
++        (tmp_path / "w").mkdir()
++        with pytest.raises(AgentError) as e:
++            await person.call("create", name="w", dir=str(tmp_path / "w"), wait_for_room=True, **SHELL)
++        room = e.value.data["room"]
++        assert room["why"] == "memory" and room["share_free"] == 0.14 and "short of memory: 14% free" in str(e.value)
++        got = await person.call("create", name="w", dir=str(tmp_path / "w"), **SHELL)
++        assert got["room"]["why"] == "memory"
++
++
++@pytest.mark.integration
++async def test_a_session_created_within_the_warm_spell_counts_its_memory(agent, tmp_path, monkeypatch):
++    """Room for one more above 20% free, by a quarter of a session: a live record created a moment ago takes it."""
++    await park_ticks(agent)
++    total = 10 * GB
++    monkeypatch.setattr(memory, "read_bytes", lambda *a, **k: (int(0.2 * total + 1.25 * scratch.SESSION_MEMORY), total))
++    async with LocalClient() as person:
++        assert (await agent.rpc_room())["room"]
++        old = agent.sessions[await _start(person, tmp_path, "old")]
++        old.created = (datetime.now(UTC) - timedelta(seconds=scratch.SESSION_WARM + 5)).isoformat()
++        assert (await agent.rpc_room())["room"]  # past the warm spell: its memory is in the reading
++        await _start(person, tmp_path, "new")
++        got = await agent.rpc_room()
++        assert not got["room"] and got["why"] == "memory"
++
++
++@pytest.mark.integration
++async def test_host_room_reads_the_test_without_a_slot(agent, tmp_path, monkeypatch):
++    await park_ticks(agent)
++    _plenty(monkeypatch)
++    async with LocalClient() as person:
++        await _start(person, tmp_path, "mine")
++        agent._machine_cap = 1
++        got = await person.call("host_room", host=agent.host)
++        assert got == {"host": agent.host, "room": False, "why": "full", "live": 1, "cap": 1, "share_free": 0.781}
++        assert not any(agent._room_held)
+diff --git a/tests/test_room_passes.py b/tests/test_room_passes.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..eac1172bc1dc760b9296a55217a7d11c8e405596
+--- /dev/null
++++ b/tests/test_room_passes.py
+@@ -0,0 +1,587 @@
++"""Room on a host, the pass's half (design §4.9 *Room on a host*, TD-2512, built by TD-2886): `stage_start.start` asks
++its create to wait, raises `NoRoom` from a refusal's data and holds a later start on a host that refused (`room_out`),
++unless an end freed a live holder there (`freed`); a step held for room keeps its place in the team's numbers and
++counts no refusal; the pass sweeps open records, then new entries, carrying one `Room`; and it says what it held,
++settled and did not read."""
++
++from __future__ import annotations
++
++from dataclasses import replace
++from pathlib import Path
++from types import SimpleNamespace
++from typing import Any
++
++import pytest
++import test_stage_pass as sp
++from test_stage_pass import NOW, World, facts, no_sessions, put, repo_facts, row
++
++from sessionorc import link
++from sessionorc.client import AgentError
++from shiftlead import stage_audit_pass, stage_job_pass, stage_pass, stage_size, stage_start, stage_tick
++from shiftlead.stage_acts import Act
++from shiftlead.stage_job import JobAct
++from shiftlead.stage_make import Made
++from shiftlead.stage_pass import Step, step
++from shiftlead.stage_start import NoRoom
++from shiftlead.stagerecord import new_record
++
++store, read_as_given = sp.store, sp.read_as_given  # its fixtures
++
++ROOM = {"host": "kmaster", "why": "full", "live": 30, "cap": 30, "share_free": 0.5}
++
++
++# -- `stage_start.start` --------------------------------------------------------------------------------------------
++
++
++class Call:
++    """The host agent's `call` as `start` asks it: the home's host, a name's holder, and a create that is refused for
++    room where `refuse` says so."""
++
++    def __init__(self, *, refuse: Exception | None = None, verdict: str = "free") -> None:
++        self.refuse, self.verdict, self.creates = refuse, verdict, []
++
++    def __call__(self, method: str, **kw: Any) -> Any:
++        if method == "host":
++            return {"host": "kmaster", "team_marks": {}}
++        if method == "name_check":
++            return {"verdict": self.verdict}
++        if method == "create":
++            self.creates.append(kw)
++            if self.refuse is not None:
++                raise self.refuse
++            return {"id": "s-1"}
++        raise AssertionError(method)
++
++
++def launch(host: str | None = None) -> Any:
++    return SimpleNamespace(
++        launch=SimpleNamespace(host=host, dir=Path("/r"), name="build-td-7"),
++        create_params=lambda _c: {"name": "build-td-7", "dir": "/r"},
++        pick=None,  # read by main's node hold (TD-2582), which a launch with no list skips
++    )
++
++
++@pytest.fixture
++def started(monkeypatch: pytest.MonkeyPatch) -> None:
++    monkeypatch.setattr(stage_start, "team_started", lambda _m, _t: True)
++    monkeypatch.setattr(stage_start, "on_login", lambda _c, _t, _g: {})
++
++
++def test_a_create_asks_to_wait_and_a_refusal_for_room_is_told_by_its_data(started):
++    team = SimpleNamespace(name="t")
++    ok = Call()
++    assert stage_start.start(ok, None, team, launch()) == {"id": "s-1"} and ok.creates[0]["wait_for_room"] is True
++    refused, out = Call(refuse=AgentError("no-room: kmaster is full", {"room": ROOM})), {}
++    with pytest.raises(NoRoom) as e:
++        stage_start.start(refused, None, team, launch(), room_out=out)
++    assert e.value.room == ROOM and out == {"kmaster": ROOM}
++    words = Call(refuse=AgentError("no-room: but no data"))  # never told by its words
++    with pytest.raises(AgentError):
++        stage_start.start(words, None, team, launch(), room_out={})
++
++
++def test_a_host_that_refused_holds_the_passs_later_starts_there_before_their_create(started):
++    team, out = SimpleNamespace(name="t"), {"kmaster": ROOM}
++    call = Call()
++    with pytest.raises(NoRoom):
++        stage_start.start(call, None, team, launch(), room_out=out)
++    assert call.creates == []
++    assert stage_start.start(call, None, team, launch(host="cm"), room_out=out) == {"id": "s-1"}  # another host
++    assert stage_start.start(call, None, team, launch(), room_out=out, freed=True) == {"id": "s-1"}  # an end freed one
++    node = Call(refuse=AgentError("cm: no-room: cm is full", {"room": {**ROOM, "host": "cm"}}))
++    with pytest.raises(NoRoom):
++        stage_start.start(node, None, team, launch(host="cm"), room_out=out, freed=True)
++    assert out["cm"]["host"] == "cm" and out["kmaster"] == ROOM  # a refusal after a freed end replaces its host's
++
++
++def test_a_start_given_up_for_its_name_is_given_up_and_not_held(started):
++    live = Call(verdict="live")
++    assert stage_start.start(live, None, SimpleNamespace(name="t"), launch(), room_out={"kmaster": ROOM}) is None
++    assert live.creates == []
++
++
++def test_end_says_whether_its_holder_was_live(started):
++    def call_for(state: str | None):
++        seen = []
++
++        def call(method: str, **kw: Any) -> Any:
++            seen.append(method)
++            if method == "get":
++                if state is None:
++                    raise AgentError("no session s-9")
++                return {"state": state}
++            if method == "close" and state is None:
++                raise AgentError("no session s-9")
++            return None
++
++        return call, seen
++
++    for state, live in (("working", True), ("idle", True), ("exited", False), ("closed", False), (None, False)):
++        call, seen = call_for(state)
++        assert stage_start.end(call, "s-9", ask=True) is live, state
++        assert seen[0] == "get"
++    call, seen = call_for("working")
++    stage_start.end(call, "s-9")
++    assert seen == ["close"]  # without `ask`, no read before the close
++
++
++# -- a step held for room -------------------------------------------------------------------------------------------
++
++
++class Held(World):
++    """A world whose start is held for room."""
++
++    def start(self, _key: str, _work: Any) -> str | None:
++        raise NoRoom(ROOM)
++
++
++def test_an_offer_held_for_room_writes_nothing_takes_its_place_and_counts_no_refusal(store):
++    world = Held()
++    room = stage_size.Room(stage_size.Limits({}, 2))
++    put(store, holder=None)
++    got = step(store, store.entry("TD-7"), facts(may_start=True, within_size=True), world.reach, room)
++    assert got.act.name == "offer" and not got.made.made and got.made.room == ROOM
++    assert store.entry("TD-7")["holder"] is None and room.held["build"] == 1  # its stage's at_once and the team's most
++    state = stage_pass.RepoState()
++    for _ in range(4):
++        stage_pass.note_refusals(state, "t", [got], NOW)
++    assert state.spells == {}
++
++
++def test_a_job_held_for_room_counts_as_its_seats_one_job_session():
++    held = stage_job_pass.JobStep("board-x", act=JobAct("offer", "first"), made=Made(False, "held", room=ROOM))
++    assert stage_job_pass._started_one(held)
++    refused = stage_job_pass.JobStep("board-x", act=JobAct("offer", "first"), made=Made(False, "the launch failed"))
++    assert not stage_job_pass._started_one(refused)
++
++
++def test_an_audits_start_held_takes_its_place_and_its_offer_again_takes_none(monkeypatch):
++    room = stage_size.Room(stage_size.Limits({}, 2))
++    reach = stage_audit_pass.AuditReach(
++        start=lambda *_a, **_k: None,
++        claim=lambda *_a: None,
++        end=lambda _h: True,
++        head=lambda: "c0",
++        merged_since=lambda _b: 0,
++    )
++    audit = {"name": "docs", "every": "6 hours"}
++    for name, takes in (("start", 1), ("offer-again", 0)):
++        monkeypatch.setattr(stage_audit_pass, "reading_on", lambda *_a: SimpleNamespace(within_size=True))
++        monkeypatch.setattr(stage_audit_pass, "replace", lambda s, **_k: s)
++        monkeypatch.setattr(
++            stage_audit_pass.stage_audit, "choose", lambda *_a, n=name: SimpleNamespace(name=n, case="lost")
++        )
++        monkeypatch.setattr(stage_audit_pass, "make", lambda *_a, **_k: Made(False, "held", room=ROOM))
++        store = SimpleNamespace(audit=lambda _t, _k: None)
++        before = room.audits
++        got = stage_audit_pass.step(store, "t", audit, stage_audit_pass.AuditFacts(now=NOW), reach, room)
++        assert got.made.room == ROOM and room.audits - before == takes, name
++
++
++def test_an_offer_again_that_ended_a_live_holder_asks_its_create_freed(store):
++    """A job's Offer again ends its holder and passes the end's answer as `freed` to its start."""
++    from shiftlead import stage_job_make
++
++    seen: list[bool] = []
++    record = {"id": "board-x", "seat": "board-answers", "team": "t", "holder": "s-9"}
++
++    def start(_record, _came, freed=False):
++        seen.append(freed)
++        raise NoRoom(ROOM)
++
++    for live in (True, False):
++        reach = stage_job_make.JobReach(
++            start=start,
++            claim=lambda *_a: None,
++            line=lambda *_a: None,
++            close_line=lambda _i: None,
++            end=lambda _h, v=live: v,
++        )
++        got = stage_job_make._offer(
++            store, {**record, "holder": None}, JobAct("offer-again", "silent"), reach, None, live
++        )
++        assert got.room == ROOM and not got.made
++    assert seen == [True, False]
++
++
++# -- the order, and the one room ------------------------------------------------------------------------------------
++
++
++class Recording(World):
++    def __init__(self) -> None:
++        super().__init__()
++        self.offered: list[str] = []
++
++    def start(self, _key: str, work: Any) -> str | None:
++        self.offered.append(work.entry)
++        return f"s-{work.entry}"
++
++
++class TwoTeams:
++    def __init__(self, store, *entries) -> None:
++        self.store, self.entries, self.world = store, entries, Recording()
++
++    def facts(self, team, flow, _records):
++        return replace(repo_facts(self.store, *self.entries), team=team, doc=flow.doc)
++
++    def reach(self, _team, _doc):
++        return self.world.reach
++
++
++GOOD = "format: 3\nname: f\nstages:\n- {name: build, does: build, model: m, takes: any}\n"
++
++
++def test_a_teams_open_record_is_offered_before_another_teams_new_entry(store, monkeypatch):
++    store.put_entry({**new_record("TD-1", "f", "build", team="b"), "holder": None}, "test")
++    monkeypatch.setattr(
++        stage_pass,
++        "facts_on",
++        lambda _repo, tid, _record: replace(facts(tid=tid, entry=row(tid)), may_start=True, within_size=True),
++    )
++    monkeypatch.setattr(stage_pass, "pickable_on", lambda e, team: team == "a" and e.get("id") == "TD-2")
++    teams = TwoTeams(store, row("TD-2"))
++    flows = {"a": (GOOD, []), "b": (GOOD, [])}
++    carry = stage_pass.Carry()
++    stage_pass.repo_pass(
++        store,
++        stage_pass.RepoState(),
++        flows,
++        teams.facts,
++        no_sessions(),
++        teams.reach,
++        local="h",
++        which="open",
++        carry=carry,
++    )
++    assert teams.world.offered == ["TD-1"]  # every team's open records before any team's new entries
++    got = stage_pass.repo_pass(
++        store,
++        stage_pass.RepoState(),
++        flows,
++        teams.facts,
++        no_sessions(),
++        teams.reach,
++        local="h",
++        which="new",
++        carry=carry,
++    )
++    assert teams.world.offered == ["TD-1", "TD-2"] and set(got.teams) == {"a", "b"}
++
++
++def test_the_new_sweep_turns_to_no_entry_the_open_sweep_turned_to(store, read_as_given, monkeypatch):
++    """A record the open sweep closes with its entry still open is not offered afresh in the same pass."""
++    put(store, holder="s-1")
++    real = stage_pass.step
++
++    def closing(store_, record, f, reach, room=None, **kw):
++        if record is not None and not record.get("closed_at"):
++            store_.put_entry({**record, "closed_at": "2026-12-05T00:00:00Z", "holder": None}, "check-merged")
++            return Step(f.tid, act=Act("reconcile", "check-merged"), made=Made(True))
++        return real(store_, record, f, reach, room, **kw)
++
++    monkeypatch.setattr(stage_pass, "step", closing)
++    world = Recording()
++    got = stage_pass.team_pass(store, repo_facts(store, row("TD-7")), no_sessions(), world.reach, local="h")
++    assert [s.tid for s in got.steps] == ["TD-7"] and world.offered == []
++
++
++def test_an_entry_a_stranded_session_names_is_not_turned_to_and_counts_no_refusal(store, read_as_given, monkeypatch):
++    monkeypatch.setattr(
++        stage_pass,
++        "stranded",
++        lambda *_a, **_k: SimpleNamespace(
++            end=(), over=(), seen=("ao-x",), finished={}, close=(), ended={}, named=frozenset()
++        ),
++    )
++    read = stage_pass.SessionsRead({"ao-x": SimpleNamespace(lane=["TD-7"])}, frozenset(), frozenset())
++    world = Recording()
++    got = stage_pass.team_pass(store, repo_facts(store, row("TD-7")), read, world.reach, local="h")
++    assert got.steps == () and world.offered == []
++
++
++def test_with_most_one_a_held_review_offer_holds_the_teams_place_through_the_pass(store, read_as_given):
++    """One `Room` carried from the open sweep into the new one: the open record held for room keeps the team's one
++    place, so the new entry is held by the team's numbers and is not listed as held for room."""
++    store.put_entry({**new_record("TD-1", "f", "build", team="t"), "holder": None}, "test")
++    world = Held()
++    room = stage_size.Room(stage_size.Limits({"build": 2}, 1))
++    got = stage_pass.team_pass(store, repo_facts(store, row("TD-2")), no_sessions(), world.reach, local="h", room=room)
++    held = [s.tid for s in got.steps if s.made is not None and s.made.room is not None]
++    assert held == ["TD-1"] and room.total() == 1
++    assert [s.made for s in got.steps if s.tid == "TD-2"] in ([None], [])
++
++
++def test_an_open_records_refusal_spell_is_kept_over_both_sweeps(store, read_as_given):
++    """Refused in the open sweep twice running with the new sweep stepping an entry: the spell stands (the refusals are
++    noted once a team over both sweeps' steps)."""
++    store.put_entry({**new_record("TD-1", "f", "build", team="t"), "holder": None}, "test")
++    world = World(started=None)  # every start gives up: a refusal, *no session was started*
++    state = stage_pass.RepoState()
++    for _ in range(2):
++        got = stage_pass.team_pass(store, repo_facts(store, row("TD-2")), no_sessions(), world.reach, local="h")
++        stage_pass.note_refusals(state, "t", got.steps, NOW)
++    assert state.spells[("t", "TD-1")].passes == 2
++
++
++# -- what the pass held, settled and did not read -------------------------------------------------------------------
++
++
++def test_the_accounts_never_settle_a_step_with_no_reading_and_settle_the_scopes_read():
++    held = Made(False, "held", room=ROOM)
++    teams = {
++        "t": stage_pass.TeamPass(
++            steps=(Step("TD-1", read=False), Step("TD-2", act=Act("offer"), made=held), Step("TD-3")), read=True
++        ),
++        "u": stage_pass.TeamPass(steps=(Step("TD-4"),), read=False),
++    }
++    got = stage_pass.RepoPass(teams)
++    audits = (
++        stage_audit_pass.AuditStep("t", "docs", read=False),
++        stage_audit_pass.AuditStep("t", "code", act=None, made=held),
++    )
++    jobs = {
++        "board-answers": (stage_job_pass.JobStep("board-x", read=False), stage_job_pass.JobStep("board-y")),
++        "unheld-pull-requests": None,
++    }
++    acc = stage_tick.accounts(got, jobs, audits, ["t"])
++    assert acc["unread_refs"] == ("TD-1", "audit:t/docs", "job:board-answers/board-x")
++    assert [h["ref"] for h in acc["held"]] == ["TD-2", "audit:t/code"]
++    assert [h["scope"] for h in acc["held"]] == ["team:t", "audits:t"]
++    assert set(acc["settled"]) == {
++        "TD-3",
++        "team:t",
++        "TD-4",
++        "audits:t",
++        "job:board-answers/board-y",
++        "jobs:board-answers",
++    }
++    assert "team:u" not in acc["settled"] and "jobs:unheld-pull-requests" not in acc["settled"]
++    raised = stage_tick.accounts(got, None, None, [])  # a sweep that raised settles nothing of its scopes
++    assert not any(s.startswith(("audits:", "jobs:")) for s in raised["settled"])
++
++
++# -- the link -------------------------------------------------------------------------------------------------------
++
++
++async def test_an_error_frame_carries_its_data_and_one_without_reads_as_before(tmp_path):
++    from test_link import pair
++
++    async def serve(method, params):
++        if method == "full":
++            raise link.LinkError("no-room: cm is full", {"room": ROOM})
++        raise link.LinkError("plain")
++
++    async def nothing(method, params):
++        return None
++
++    async with pair(tmp_path, nothing, serve) as (a, _b, _):
++        with pytest.raises(link.LinkError) as e:
++            await a.request("full")
++        assert e.value.data == {"room": ROOM}
++        with pytest.raises(link.LinkError) as e:
++            await a.request("plain")
++        assert e.value.data == {}
++
++
++async def test_a_nodes_create_refusal_crosses_with_its_room_alone(monkeypatch):
++    from sessionorc.agent_common import RpcError
++    from sessionorc.agent_link import LinkMixin
++
++    class Node(LinkMixin):
++        host = "cm"
++        sessions: dict = {}
++
++        async def rpc_create(self, *, name: str, why: str) -> dict:
++            if why == "room":
++                raise RpcError("no-room: cm is full", room={**ROOM, "host": "cm"})
++            raise RpcError(f"name {name} is held", holder="ao-x", holder_state="working", hint="close it")
++
++    node = Node()
++    with pytest.raises(link.LinkError) as e:
++        await node._act({"rpc": "create", "params": {"name": "w", "why": "room"}})
++    assert e.value.data == {"room": {**ROOM, "host": "cm"}}
++    with pytest.raises(link.LinkError) as e:
++        await node._act({"rpc": "create", "params": {"name": "w", "why": "name"}})
++    assert e.value.data == {} and "held" in str(e.value)
++
++
++# -- a full host, through the passes' own reaches -------------------------------------------------------------------
++
++
++class FullHost(World):
++    """A stage reach whose start goes through `stage_start.start` with the pass's `room_out`, on a host `call`."""
++
++    def __init__(self, call: Call, out: dict[str, Any]) -> None:
++        super().__init__()
++        self.call, self.out = call, out
++
++    def start(self, _key: str, _work: Any) -> str | None:
++        made = stage_start.start(self.call, None, SimpleNamespace(name="t"), launch(), room_out=self.out)
++        return "s-new" if made else None
++
++
++def job_reach(call: Call, out: dict[str, Any], *, live: bool = True, ended: list | None = None) -> Any:
++    from shiftlead import stage_job_make
++
++    def start(_record, _came, freed=False):
++        made = stage_start.start(call, None, SimpleNamespace(name="t"), launch(), room_out=out, freed=freed)
++        return "s-new" if made else None
++
++    def end(holder):
++        if ended is not None:
++            ended.append(holder)
++        return live
++
++    return stage_job_make.JobReach(
++        start=start, claim=lambda *_a: None, line=lambda *_a: None, close_line=lambda _i: None, end=end
++    )
++
++
++def job(store, key: str, act: JobAct, reach: Any, s: Any = None) -> Made:
++    from shiftlead import stage_job_make
++    from shiftlead.stage_job import JobReading
++
++    obj = key.removeprefix("board-")
++    return stage_job_make.make(
++        store,
++        key,
++        act,
++        s or JobReading(may_start=True),
++        reach,
++        seat="board-answers",
++        obj=obj,
++        team="t",
++        opened_at="2026-11-24",
++    )
++
++
++def test_a_full_host_with_five_pickable_entries_and_three_queued_jobs_takes_one_refused_create(
++    store, read_as_given, started
++):
++    full = Call(refuse=AgentError("no-room: kmaster is full", {"room": ROOM}))
++    out: dict[str, Any] = {}
++    world = FullHost(full, out)
++    entries = [row(f"TD-{n}") for n in range(1, 6)]
++    got = stage_pass.team_pass(store, repo_facts(store, *entries), no_sessions(), world.reach, local="h")
++    assert [s.made.room for s in got.steps] == [ROOM] * 5
++    reach = job_reach(full, out)
++    made = [job(store, f"board-{n}a2b3c4d", JobAct("offer", "new"), reach) for n in range(1, 4)]
++    assert [m.room for m in made] == [ROOM] * 3
++    assert len(full.creates) == 1, "one refused create a host, never one per entry or job"
++    assert store.jobs() == {} and all(store.entry(f"TD-{n}") is None for n in range(1, 6))
++
++
++def lost_job(store) -> tuple[str, Any]:
++    from shiftlead import stage_job
++    from shiftlead.stage_acts import Holder
++    from shiftlead.stage_job import JobReading
++
++    record = {**stage_job.new_job("board-answers", "1a2b3c4d", "t", "2026-11-24"), "holder": "s-0", "offers": 1}
++    store.put_job(record, "test")
++    s = JobReading(may_start=True, holder=Holder(ended=True))
++    assert stage_job.choose(store.job(record["id"]), s) == JobAct("offer-again", "lost")
++    return record["id"], s
++
++
++def test_a_jobs_offer_again_on_a_full_host_starts_its_replacement_in_its_holders_place(store, started):
++    key, s = lost_job(store)
++    out = {"kmaster": ROOM}  # the host refused an earlier start of this pass
++    call, ended = Call(), []
++    got = job(store, key, JobAct("offer-again", "lost"), job_reach(call, out, ended=ended), s)
++    assert got.made and ended == ["s-0"] and len(call.creates) == 1
++    assert (store.job(key)["holder"], store.job(key)["offers"]) == ("s-new", 2)
++
++
++def test_a_jobs_offer_again_refused_for_memory_leaves_its_offers_and_holder_as_they_were(store, started):
++    key, s = lost_job(store)
++    short = {**ROOM, "why": "memory", "share_free": 0.14}
++    out = {"kmaster": ROOM}
++    call = Call(refuse=AgentError("no-room: kmaster is short of memory", {"room": short}))
++    got = job(store, key, JobAct("offer-again", "lost"), job_reach(call, out), s)
++    assert got.room == short and not got.made and len(call.creates) == 1
++    assert (store.job(key)["holder"], store.job(key)["offers"]) == ("s-0", 1)
++    assert out == {"kmaster": short}, "its refusal replaces the host's in `room_out`"
++
++
++def test_a_jobs_end_answer_reaches_its_start_as_freed_through_its_reach(store, started):
++    """The end's answer, not the act's kind, lifts the `room_out` hold: a holder already gone frees no place."""
++    for live, creates in ((True, 1), (False, 0)):
++        key, s = lost_job(store)
++        call = Call(refuse=AgentError("no-room: kmaster is full", {"room": ROOM}))
++        got = job(store, key, JobAct("offer-again", "lost"), job_reach(call, {"kmaster": ROOM}, live=live), s)
++        assert got.room == ROOM and len(call.creates) == creates, live
++
++
++def test_an_audits_end_answer_reaches_its_start_as_freed_through_its_reach(store, started):
++    import test_stage_audit_pass as ap
++
++    from sessionorc.models import ProgressEntry
++
++    for live, creates in ((True, 1), (None, 0)):
++        store.put_audit("t", "docs", ap.stage_audit.started("s-9", "beef", ap.NOW - ap.timedelta(hours=14)))
++        s9 = ap.session("s-9")  # a lapsed lease on a session that still runs: ended before the offer again
++        s9.progress = [ProgressEntry(ref=ap.LEASE, at=ap.stamp(ap.NOW - ap.timedelta(hours=13)))]
++        call = Call(refuse=AgentError("no-room: kmaster is full", {"room": ROOM}))
++        out = {"kmaster": ROOM}
++        w = ap.World()
++        base = w.reach()
++
++        def start(team, key, base_, came, freed=False, call=call, out=out):
++            made = stage_start.start(call, None, SimpleNamespace(name=team), launch(), room_out=out, freed=freed)
++            return "s-new" if made else None
++
++        reach = stage_audit_pass.AuditReach(start, base.claim, lambda _h, v=live: v, base.head, base.merged_since)
++        (got,) = stage_audit_pass.audit_pass(store, ap.facts(sessions={"s-9": s9}), reach)
++        assert got.act.name == "offer-again" and got.made.room == ROOM, live
++        assert len(call.creates) == creates, live
++        assert store.audit("t", "docs")["holder"] == "s-9", "no run written for a start held"
++
++
++def test_with_most_two_an_audits_lost_holder_held_on_offer_again_leaves_the_second_audit_its_place(store):
++    import test_stage_audit_pass as ap
++
++    store.put_audit("t", "docs", ap.stage_audit.started("s-9", "beef", ap.NOW - ap.timedelta(hours=1)))  # lost
++    f = ap.facts(docs={"t": ap.two_audits()}, limits={"t": stage_size.Limits({}, 2)})
++    w = ap.World()
++    base = w.reach()
++
++    def start(team, key, base_, came, freed=False):
++        if key == "docs":
++            raise NoRoom(ROOM)
++        return base.start(team, key, base_, came)
++
++    reach = stage_audit_pass.AuditReach(start, base.claim, base.end, base.head, base.merged_since)
++    rooms = {"t": stage_size.room(store, stage_size.Limits({}, 2), {}, "t", f.docs["t"])}
++    assert rooms["t"].audits == 1, "the lost run still names its holder"
++    docs, code = stage_audit_pass.audit_pass(store, f, reach, rooms)
++    assert (docs.act.name, docs.made.room) == ("offer-again", ROOM)
++    assert code.act.name == "start" and code.made.made, "the held offer again took no second place"
++    assert rooms["t"].audits == 2
++
++
++def test_an_audit_of_a_team_whose_room_was_not_read_has_no_reading_and_starts_nothing(store):
++    import test_stage_audit_pass as ap
++
++    w = ap.World()
++    f = ap.facts(limits={"t": stage_size.Limits()})
++    (got,) = stage_audit_pass.audit_pass(store, f, w.reach(), {})
++    assert got.act is None and not got.read and w.started == []
++    (got,) = stage_audit_pass.audit_pass(store, f, w.reach(), {"t": stage_size.Room(stage_size.Limits())})
++    assert got.read and got.made.made
++
++
++def test_a_pass_at_the_cap_holds_an_entry_and_the_pass_after_a_session_ends_offers_it(store, read_as_given, started):
++    state = stage_pass.RepoState()
++    full = Call(refuse=AgentError("no-room: kmaster is full", {"room": ROOM}))
++    got = stage_pass.team_pass(
++        store, repo_facts(store, row("TD-7")), no_sessions(), FullHost(full, {}).reach, local="h"
++    )
++    assert [s.made.room for s in got.steps] == [ROOM] and store.entry("TD-7") is None
++    stage_pass.note_refusals(state, "t", got.steps, NOW)
++    room_again = Call()  # a session on the host ended: the next pass, its `room_out` empty, finds the place
++    got = stage_pass.team_pass(
++        store, repo_facts(store, row("TD-7")), no_sessions(), FullHost(room_again, {}).reach, local="h"
++    )
++    assert got.steps[0].made.made and store.entry("TD-7")["holder"] == "s-new"
++    stage_pass.note_refusals(state, "t", got.steps, NOW)
++    assert state.spells == {} and len(room_again.creates) == 1
+diff --git a/tests/test_room_wiring.py b/tests/test_room_wiring.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..1fd19bf874fa26cf55730ab5b262ad5edf9448c1
+--- /dev/null
++++ b/tests/test_room_wiring.py
+@@ -0,0 +1,145 @@
++"""Room on a host, as `stage_tick.run` wires it (design §4.9 *Room on a host*, *The order a short room is shared in*,
++TD-2512, built by TD-2886): the four sweeps in their order, one `room_out` handed to every stage's, job's and audit's
++start of the pass, and each team's one `Room` read as the pass begins, whether or not its entries can be read."""
++
++from __future__ import annotations
++
++from typing import Any
++
++import pytest
++import test_stage_tick as st
++from test_stage_tick import TEAM, a_pass, git, never
++
++from shiftlead import stage_pass, stage_size, stage_tick
++from shiftlead.stage_pass import Reach, RepoPass
++from shiftlead.stage_tick import Kept
++from shiftlead.stagerecord import StageStore
++
++pytestmark = pytest.mark.integration
++
++REPO_PASS = stage_pass.repo_pass
++root, quiet = st.root, st.quiet  # its fixtures
++
++STARTED = {"started": {"since": "2026-12-04T10:00:00Z", "by": "person"}}
++
++
++def wired(at, monkeypatch, teams=("t", "u")) -> tuple[dict[str, Any], dict[str, Any]]:
++    """Two started teams, every reach and sweep of the pass recorded rather than run; what the pass is handed."""
++    a_pass(at, Kept(), teams={t: TEAM for t in teams})  # the first stores each team's flow
++    marks = {t: STARTED for t in teams}
++    org = type("Org", (), {"teams": {t: object() for t in teams}})()
++    monkeypatch.setattr(stage_tick.orgmod, "with_switched", lambda *_a, **_k: org)
++    monkeypatch.setattr(stage_tick.settings_mod, "read", lambda: {"teams": {t: TEAM for t in teams}})
++    seen: dict[str, Any] = {"order": [], "outs": [], "carries": [], "rooms": []}
++    for name in ("write_techleads", "write_sweepers", "write_prompts", "write_director"):
++        monkeypatch.setattr(
++            stage_tick.stage_seats,
++            name,
++            lambda *_a, n=name, **_k: (seen["order"].append("seats") if n == "write_techleads" else None) or [],
++        )
++    nothing = Reach(gate=None, land=None, start=never, claim=never, end=never)  # type: ignore[arg-type]
++
++    def stage_reach(*_a: Any, room_out: Any = None, **_k: Any) -> Reach:
++        seen["outs"].append(("stage", room_out))
++        return nothing
++
++    def repo_pass(_store, _state, flows, _facts, _sessions, reach, *, which, carry, **_k) -> RepoPass:
++        seen["order"].append(which)
++        seen["carries"].append(carry)
++        for team in flows:
++            reach(team, {})
++        return RepoPass()
++
++    def job_reach(*_a: Any, room_out: Any = None, **_k: Any) -> str:
++        seen["outs"].append(("job", room_out))
++        return "reach"
++
++    def audit_pass(_store, _f, reach, rooms=None):
++        seen["order"].append("audits")
++        seen["rooms"].append(rooms)
++        reach.start("t", "docs", None, None)
++        return ()
++
++    def start(_call, _org, _team, _got, room_out=None, freed=False):
++        seen["outs"].append(("audit", room_out))
++        return None
++
++    monkeypatch.setattr(stage_tick.stage_pass, "reach_for", stage_reach)
++    monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", repo_pass)
++    monkeypatch.setattr(stage_tick.stage_job_tick, "reach_for", job_reach)
++    monkeypatch.setattr(stage_tick.stage_job_tick, "run", lambda *_a, **_k: seen["order"].append("jobs") or {})
++    monkeypatch.setattr(stage_tick.stage_audit_pass, "audit_pass", audit_pass)
++    monkeypatch.setattr(stage_tick.stage_audit_start, "launch", lambda *_a, **_k: "launch")
++    monkeypatch.setattr(stage_tick.stage_start, "start", start)
++    git(at, "fetch", "-q", "origin")
++    given = {
++        "teams": {t: TEAM for t in teams},
++        "call": lambda method, **_k: {"team_marks": marks} if method == "host" else {},
++        "host_teams": marks,
++        "orders": [],
++        "pr_orders": [],
++        "boards": {"boards": []},
++    }
++    return seen, given
++
++
++def test_two_teams_open_records_then_the_seats_jobs_then_both_teams_new_entries_then_the_audits(
++    root,
++    quiet,
++    monkeypatch,
++):
++    """§4.9 *The order a short room is shared in*: within a repo, a job takes a place before either team's new entry,
++    and the audits come after both."""
++    seen, given = wired(root, monkeypatch)
++    a_pass(root, Kept(), **given)
++    assert seen["order"] == ["open", "seats", "jobs", "new", "audits"]
++    first, second = seen["carries"]
++    assert first is second, "the open sweep's carry, each team's `Room` in it, is the new sweep's"
++    assert seen["rooms"] == [first.rooms], "and the audits'"
++
++
++def test_one_room_out_is_handed_to_every_stages_jobs_and_audits_start_of_the_pass(root, quiet, monkeypatch):
++    seen, given = wired(root, monkeypatch)
++    a_pass(root, Kept(), **given)
++    kinds = {kind for kind, _out in seen["outs"]}
++    assert kinds == {"stage", "job", "audit"}
++    outs = [out for _kind, out in seen["outs"]]
++    assert isinstance(outs[0], dict) and all(out is outs[0] for out in outs)
++    a_pass(root, Kept(), **given)  # a later pass has its own, empty
++    assert seen["outs"][-1][1] is not outs[0] and seen["outs"][-1][1] == {}
++
++
++def test_each_teams_room_is_read_as_the_pass_begins_though_its_entries_are_not_read(root, quiet, monkeypatch):
++    """A team whose facts read none (its pull requests, or origin's branches, unread) still has its `Room`, so its
++    audits are counted and may start."""
++    seen, given = wired(root, monkeypatch)
++    monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", REPO_PASS)
++    monkeypatch.setattr(stage_tick.stage_pass, "repo_facts", lambda *_a, **_k: None)
++    got = a_pass(root, Kept(), **given)
++    assert set(got.unread) == {"t", "u"}, "neither team's entries were read"
++    (rooms,) = seen["rooms"]
++    assert set(rooms) == {"t", "u"} and all(isinstance(r, stage_size.Room) for r in rooms.values())
++    assert {"audits:t", "audits:u"} <= set(got.settled)
++
++
++def test_a_team_whose_room_cannot_be_read_settles_no_wait_of_its_audits(root, quiet, monkeypatch):
++    seen, given = wired(root, monkeypatch)
++    assert "audits:t" in a_pass(root, Kept(), **given).settled
++    monkeypatch.setattr(stage_tick.stage_pass, "read_rooms", lambda *_a: {})
++    got = a_pass(root, Kept(), **given)
++    assert not any(s.startswith("audits:") for s in got.settled)
++
++
++def test_read_rooms_counts_each_teams_open_records_and_reads_none_where_the_records_fail(root, monkeypatch):
++    store = StageStore(root)
++    store.put_entry({"id": "TD-1", "team": "t", "stage": "build", "holder": "h-1"}, "test")
++    limits = {"t": stage_size.Limits({}, 2), "u": stage_size.Limits()}
++    flows = {"t": (None, ()), "u": (None, ())}
++    rooms = stage_pass.read_rooms(store, flows, limits)
++    assert rooms["t"].total() == 1 and rooms["u"].total() == 0
++
++    def boom():
++        raise ValueError("bad json")
++
++    monkeypatch.setattr(store, "entries", boom)
++    assert stage_pass.read_rooms(store, flows, limits) == {}
+diff --git a/tests/test_stage_audit_pass.py b/tests/test_stage_audit_pass.py
+index 14230256d622881b33fe1b8a273dc019ecf9f7fc..58ac3f3316176cb53cd4e63e61aca952cedf8f9f 100644
+--- a/tests/test_stage_audit_pass.py
++++ b/tests/test_stage_audit_pass.py
+@@ -10,7 +10,7 @@ from pathlib import Path
+ import pytest
+ 
+ from sessionorc.models import ProgressEntry, Session
+-from shiftlead import stage_audit, stage_audit_pass, stage_tick
++from shiftlead import stage_audit, stage_audit_pass, stage_size, stage_tick
+ from shiftlead.stage_audit_pass import AuditFacts, AuditReach
+ from shiftlead.stage_fetch import SessionsRead
+ from shiftlead.stage_start import NotStarted
+@@ -61,7 +61,7 @@ class World:
+         self.counted: list[str] = []
+ 
+     def reach(self) -> AuditReach:
+-        def start(team, key, base, came):
++        def start(team, key, base, came, freed=False):
+             self.started.append((team, key, base, came))
+             return f"s-{len(self.started)}"
+ 
+@@ -95,8 +95,18 @@ def facts(every: str = "10 merged-pull-requests", **kw) -> AuditFacts:
+     return AuditFacts(**{**base, **kw})
+ 
+ 
++def rooms(store: StageStore, f: AuditFacts) -> dict:
++    """Each team's one `Room` of the pass, as its open records' sweep reads it at the pass's start (§4.9 *Room on a
++    host*, TD-2512): none where the records cannot be read."""
++    try:
++        records = {k: r for k, r in store.entries().items() if isinstance(r, dict)}
++    except Exception:  # noqa: BLE001 — no reading, no room
++        return {}
++    return {t: stage_size.room(store, lim, records, t, f.docs.get(t)) for t, lim in f.limits.items()}
++
++
+ def one(store: StageStore, f: AuditFacts, w: World) -> stage_audit_pass.AuditStep:
+-    (got,) = stage_audit_pass.audit_pass(store, f, w.reach())
++    (got,) = stage_audit_pass.audit_pass(store, f, w.reach(), rooms(store, f))
+     return got
+ 
+ 
+@@ -209,7 +219,7 @@ def test_a_lapsed_lease_whose_session_still_runs_is_ended_before_the_run_is_offe
+     order = []
+     base = w.reach()
+     reach = AuditReach(
+-        lambda *a: order.append("start") or base.start(*a),
++        lambda *a, **_k: order.append("start") or base.start(*a),
+         base.claim,
+         lambda h: order.append(f"end {h}"),
+         base.head,
+@@ -344,11 +354,21 @@ def test_the_tick_starts_a_started_teams_audit_on_its_host_through_the_launch(st
+     monkeypatch.setattr(stage_tick.stage_start, "team_started", lambda _o, _t: True)
+     monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: ({"t": flow()}, {"t": None}))
+     monkeypatch.setattr(stage_tick.stage_audit_start, "launch", launch)
+-    monkeypatch.setattr(stage_tick.stage_start, "start", lambda _c, _o, _t, _g: {"id": "s-1"})
++    monkeypatch.setattr(stage_tick.stage_start, "start", lambda _c, _o, _t, _g, **_k: {"id": "s-1"})
+     monkeypatch.setattr(stage_tick, "second_look", lambda *_a, **_k: lambda _tid=None: None)  # nothing moved
+     read = SessionsRead({}, frozenset(), frozenset())
+     got = stage_tick._audits(
+-        store, root, "HEAD", {"t": {"flow": "x", "host": "n2"}}, {"t": ("", ())}, read, "here", call, lambda: org, NOW
++        store,
++        root,
++        "HEAD",
++        {"t": {"flow": "x", "host": "n2"}},
++        {"t": ("", ())},
++        read,
++        "here",
++        call,
++        lambda: org,
++        NOW,
++        rooms={"t": stage_size.Room(stage_size.Limits())},  # the team's one room of the pass (TD-2512)
+     )
+     assert [(s.act.name, s.made.made) for s in got] == [("start", True)]
+     assert launched == [(org, teamdef, "docs", "n2", head, None)]
+@@ -381,7 +401,7 @@ def test_the_audits_share_what_is_left_under_the_limit_and_another_teams_session
+     held_stage(store, "TD-2", team="u")
+     w = World()
+     f = facts(docs={"t": two_audits()}, limits={"t": stage_audit_pass.Limits({}, 2)})
+-    got = stage_audit_pass.audit_pass(store, f, w.reach())
++    got = stage_audit_pass.audit_pass(store, f, w.reach(), rooms(store, f))
+     assert [(s.audit, s.act.name if s.act else None) for s in got] == [("docs", "start"), ("code", None)]
+ 
+ 
+@@ -390,7 +410,7 @@ def test_an_audit_held_back_by_a_node_names_the_nodes_reason(store):
+     w = World()
+     base = w.reach()
+ 
+-    def held(_team, _key, _base, _came):
++    def held(_team, _key, _base, _came, freed=False):
+         raise NotStarted("t cannot run sonnet on n: no login in its list offers sonnet")
+ 
+     (got,) = stage_audit_pass.audit_pass(
+@@ -404,14 +424,14 @@ def test_an_audit_whose_start_fails_takes_no_room_from_the_next(store):
+     w = World()
+     base = w.reach()
+ 
+-    def start(team, key, came_base, came):
++    def start(team, key, came_base, came, freed=False):
+         if key == "docs":
+             raise RuntimeError("the launch refused")
+         return base.start(team, key, came_base, came)
+ 
+     reach = AuditReach(start, base.claim, base.end, base.head, base.merged_since)
+     f = facts(docs={"t": two_audits()}, limits={"t": stage_audit_pass.Limits({}, 1)})
+-    docs, code = stage_audit_pass.audit_pass(store, f, reach)
++    docs, code = stage_audit_pass.audit_pass(store, f, reach, rooms(store, f))
+     assert docs.act.name == "start" and not docs.made.made and "the launch refused" in docs.made.why
+     assert code.act.name == "start" and code.made.made and w.started == [("t", "code", "c0ffee", None)]
+ 
+@@ -420,7 +440,7 @@ def test_a_team_with_no_limit_starts_every_audit_whatever_its_stages_hold(store)
+     held_stage(store, "TD-1")
+     w = World()
+     f = facts(docs={"t": two_audits()}, limits={"t": stage_audit_pass.Limits()})
+-    assert [s.act.name for s in stage_audit_pass.audit_pass(store, f, w.reach())] == ["start", "start"]
++    assert [s.act.name for s in stage_audit_pass.audit_pass(store, f, w.reach(), rooms(store, f))] == ["start"] * 2
+ 
+ 
+ def test_stage_records_that_cannot_be_read_start_no_audit_of_a_team_with_numbers(store, monkeypatch):
+@@ -438,7 +458,7 @@ def test_the_tick_hands_the_audits_each_started_teams_numbers(store, root, monke
+     seen: list[AuditFacts] = []
+     monkeypatch.setattr(stage_tick.stage_start, "team_started", lambda _o, t: t == "t")
+     monkeypatch.setattr(stage_tick, "_docs", lambda _s, _f: ({"t": flow()}, {"t": None}))
+-    monkeypatch.setattr(stage_tick.stage_audit_pass, "audit_pass", lambda _s, f, _r: seen.append(f) or ())
++    monkeypatch.setattr(stage_tick.stage_audit_pass, "audit_pass", lambda _s, f, _r, _rooms: seen.append(f) or ())
+     teams = {"t": {"flow": "x", "most": 3, "at_once": {"build": 2}}, "u": {"flow": "x", "most": 1}}
+     read = SessionsRead({}, frozenset(), frozenset())
+     stage_tick._audits(store, root, "HEAD", teams, {"t": ("", ()), "u": ("", ())}, read, "here", None, lambda: org, NOW)
+@@ -461,7 +481,7 @@ class Creating(World):
+ 
+         base = super().reach()
+ 
+-        def start(*a):
++        def start(*a, **_k):
+             t = threading.Thread(target=lambda: self.done.append(self.during()), daemon=True)
+             t.start()
+             t.join(20)
+diff --git a/tests/test_stage_job_make.py b/tests/test_stage_job_make.py
+index 13c5acd610346ec36b64a1c32f446d028b009d79..a405ec06c0ae93b7f1a9ae34340fdfc6f71306cf 100644
+--- a/tests/test_stage_job_make.py
++++ b/tests/test_stage_job_make.py
+@@ -49,7 +49,7 @@ class World:
+         self.end_fails = False
+ 
+     def reach(self) -> stage_job_make.JobReach:
+-        def start(record, came):
++        def start(record, came, freed=False):
+             self.started.append((dict(record), came))
+             return self.holder
+ 
+@@ -143,7 +143,7 @@ def test_a_start_held_back_by_a_node_names_the_nodes_reason(store):
+     w = World()
+     base = w.reach()
+ 
+-    def held(_record, _came):
++    def held(_record, _came, freed=False):
+         raise NotStarted("built-in set c's board-answers cannot run sonnet on n: no login in its list offers sonnet")
+ 
+     reach = dataclasses.replace(base, start=held)
+@@ -308,7 +308,7 @@ def test_offer_again_with_no_session_started_keeps_the_count_for_the_next_pass(s
+ def test_a_start_that_raises_is_that_jobs_failure(store):
+     w = World()
+ 
+-    def boom(_r, _c):
++    def boom(_r, _c, freed=False):
+         raise RuntimeError("tmux")
+ 
+     reach = w.reach()
+@@ -375,7 +375,7 @@ class Creating(World):
+ 
+         base = super().reach()
+ 
+-        def start(record, came):
++        def start(record, came, freed=False):
+             t = threading.Thread(target=lambda: self.done.append(self.during()), daemon=True)
+             t.start()
+             t.join(20)
+diff --git a/tests/test_stage_job_pass.py b/tests/test_stage_job_pass.py
+index d65d324dc41f7a9cf3d8099987dcad13a432e56d..81d493f1dfb32d0355c3ed77d6d8dc15f14186d8 100644
+--- a/tests/test_stage_job_pass.py
++++ b/tests/test_stage_job_pass.py
+@@ -55,7 +55,7 @@ class World:
+         self.ended: list[str] = []
+ 
+     def reach(self) -> stage_job_make.JobReach:
+-        def start(record, _came):
++        def start(record, _came, freed=False):
+             self.started.append(record["id"])
+             return f"s-{len(self.started)}"
+ 
+diff --git a/tests/test_stage_job_tick.py b/tests/test_stage_job_tick.py
+index af451526533a4011530a6362e7a4359acb7a5e62..76995a960253d610c4f00ff153e4c0392c9d28bf 100644
+--- a/tests/test_stage_job_tick.py
++++ b/tests/test_stage_job_tick.py
+@@ -39,7 +39,7 @@ def store(tmp_path: Path) -> StageStore:
+ 
+ 
+ def reach(started: list[str]) -> stage_job_make.JobReach:
+-    def start(record, _came):
++    def start(record, _came, freed=False):
+         started.append(record["id"])
+         return f"s-{len(started)}"
+ 
+@@ -150,7 +150,7 @@ def test_the_reach_starts_a_review_stages_session_where_the_record_stands_at_one
+ 
+     monkeypatch.setattr(stage_job_tick.stage_job_start, "review_launch", review)
+     monkeypatch.setattr(stage_job_tick.stage_job_start, "launch", job)
+-    monkeypatch.setattr(stage_job_tick.stage_start, "start", lambda call, read, team, got: {"id": got})
++    monkeypatch.setattr(stage_job_tick.stage_start, "start", lambda call, read, team, got, **_k: {"id": got})
+     monkeypatch.setattr(stage_job_tick.stage_start, "holder_of", lambda got, made: made["id"])
+     monkeypatch.setattr(stage_job_tick.builtinstore, "sets", lambda sdoc: {"s": {}})
+     monkeypatch.setattr(stage_job_tick.builtinstore, "repo_set", lambda sdoc, repo: "s")
+@@ -188,7 +188,7 @@ def test_a_job_starts_on_the_set_its_repo_picked(monkeypatch, tmp_path):
+         return "job-launch"
+ 
+     monkeypatch.setattr(stage_job_tick.stage_job_start, "launch", job)
+-    monkeypatch.setattr(stage_job_tick.stage_start, "start", lambda call, read, team, got: {"id": got})
++    monkeypatch.setattr(stage_job_tick.stage_start, "start", lambda call, read, team, got, **_k: {"id": got})
+     monkeypatch.setattr(stage_job_tick.stage_start, "holder_of", lambda got, made: made["id"])
+     sdoc = {
+         "builtins": {
+diff --git a/tests/test_stage_pass.py b/tests/test_stage_pass.py
+index 4585a6826e1f54b2551c19afe669fa6c86fd6f25..982e180eb14f5670cb07063c66f413b18871fadb 100644
+--- a/tests/test_stage_pass.py
++++ b/tests/test_stage_pass.py
+@@ -633,7 +633,8 @@ def test_the_flow_copy_is_stored_once_the_records_are_read(store, read_as_given)
+     store.entries = lambda: (order.append("read"), entries())[1]  # type: ignore[method-assign]
+     store.put_flow = lambda team, text, **kw: (order.append("put"), put_flow(team, text, **kw))[1]  # type: ignore[method-assign]
+     stage_pass.team_pass(store, repo_facts(store), no_sessions(), World().reach, local="h", put="name: f\n")
+-    assert order == ["read", "put"] and store.flow("t") == "name: f\n"
++    # the new entries' sweep reads the records again for its acts (§4.9 *The order a short room is shared in*)
++    assert order == ["read", "put", "read"] and store.flow("t") == "name: f\n"
+ 
+ 
+ def test_a_stranded_session_never_holds_back_the_acts_on_an_open_record(store, read_as_given, monkeypatch):
+@@ -1019,7 +1020,7 @@ def test_a_team_pass_with_no_reading_keeps_its_refusal_runs(store, read_as_given
+     state, teams = stage_pass.RepoState(), Teams(store)
+     no = Step("TD-7", act=Act("answer"), made=Made(False, "x"))
+     stage_pass.note_refusals(state, "t", [no], NOW)
+-    monkeypatch.setattr(stage_pass, "team_pass", lambda *a, **k: stage_pass.TeamPass(read=False))
++    monkeypatch.setattr(stage_pass, "open_sweep", lambda *a, **k: stage_pass.TeamPass(read=False))
+     got = stage_pass.repo_pass(store, state, {"t": (GOOD, [])}, teams.facts, no_sessions(), teams.reach, local="h")
+     assert got.refused == () and state.spells[("t", "TD-7")].passes == 1
+     for m in (5, 11):
+diff --git a/tests/test_stage_tick.py b/tests/test_stage_tick.py
+index 20daa3f449bacdb7afaaf477ab56e6dff24af7ef..314d9fea09240289c25e0a129ada4447e14a026e 100644
+--- a/tests/test_stage_tick.py
++++ b/tests/test_stage_tick.py
+@@ -855,7 +855,7 @@ def test_a_pass_hands_its_second_look_to_an_entrys_a_jobs_and_an_audits_offer(
+     monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", repo_pass)
+     monkeypatch.setattr(stage_tick.stage_job_tick, "run", lambda _s, reach, **_k: reaches.update(job=reach) or {})
+     monkeypatch.setattr(
+-        stage_tick.stage_audit_pass, "audit_pass", lambda _s, _f, reach: reaches.update(audit=reach) or ()
++        stage_tick.stage_audit_pass, "audit_pass", lambda _s, _f, reach, _rooms=None: reaches.update(audit=reach) or ()
+     )
+     git(root, "fetch", "-q", "origin")
+     a_pass(
+@@ -906,7 +906,7 @@ def test_a_jobs_and_an_audits_look_compares_the_copy_read_where_the_teams_turn_g
+     reaches: dict[str, Any] = {}
+     monkeypatch.setattr(stage_tick.stage_job_tick, "run", lambda _s, reach, **_k: reaches.update(job=reach) or {})
+     monkeypatch.setattr(
+-        stage_tick.stage_audit_pass, "audit_pass", lambda _s, _f, reach: reaches.update(audit=reach) or ()
++        stage_tick.stage_audit_pass, "audit_pass", lambda _s, _f, reach, _rooms=None: reaches.update(audit=reach) or ()
+     )
+     a_pass(
+         root,

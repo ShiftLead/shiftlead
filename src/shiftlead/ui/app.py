@@ -46,6 +46,7 @@ from sessionorc import (
     roomwait,
     teamstore,
     terminal,
+    termwire,
     workorders,
 )
 from sessionorc import board as board_mod
@@ -59,7 +60,7 @@ from sessionorc import settle as settle_mod
 from sessionorc import spend as spend_mod
 from sessionorc.agent_common import PATHS_RUN_CHARS, PATHS_RUNS_MAX
 from sessionorc.client import AgentError, AgentUnavailable, LocalClient
-from sessionorc.containers import attach_argv_in, container_nodes
+from sessionorc.containers import container_nodes, no_road_words, terminal_road, unreached_words
 from sessionorc.instants import instant
 from sessionorc.models import (
     GRANTS,
@@ -76,6 +77,7 @@ from sessionorc.models import (
 from sessionorc.queue import ITEM_REF, card_entries, lift_ask_target, qid, repo_roots
 from sessionorc.queue import refs as _refs_of
 from sessionorc.store import kept as doing_kept
+from sessionorc.termclient import TermClient
 from shiftlead import cardtext, feedback, flow3, layers, repoconfig, saved_prompts, teamrun, teams
 from shiftlead import org as orgmod
 from shiftlead import prefs as prefs_mod
@@ -230,6 +232,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     aged,  # noqa: F401
     answer_said,  # noqa: F401
     asked_once_words,  # noqa: F401
+    attach_command,
     bare_id,  # noqa: F401
     build_chip,  # noqa: F401
     cap_first,  # noqa: F401
@@ -615,7 +618,10 @@ from .queue import (
     WANTS,
     WINDOW_LABEL,
     WINDOW_WORD,
+    Fleet,
+    Sessions,
     apply_picks,
+    as_sessions,
     asked_once,
     attach,
     beside_td,
@@ -631,6 +637,9 @@ from .queue import (
     claim_on,
     covered,
     design_link,
+    draw_card,
+    draw_view,
+    draw_wants,
     filter_chips,
     is_beside,
     item_start,
@@ -670,7 +679,6 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     doing_chips,
     doing_sent,
     entry_branch_exists,
-    entry_hand,
     entry_line,
     entry_role,
     entry_servicing,  # noqa: F401
@@ -860,20 +868,8 @@ def doer_target(
         servicing = [named, *(t for t in servicing if t is not named)]
     elif not servicing or not servicing[0]["seat"]:
         return None
-    # after the cut-over the host agent resolves by `team` alone, so a repo with two tech leads is sent the first
-    return {
-        "root": root,
-        "repo": roots[root],
-        "team": team or (servicing[0]["team"] if off else ""),
-        "teams": servicing,
-    }
-
-
-def hand_team(plan: Mapping[str, Any], off: bool) -> str:
-    """The team the Add entry form sends: its pick, and after the cut-over, where the host agent resolves by `team`
-    alone, the first it shows, so a repo with two built-in tech leads is not refused for a blank pick (§4.9e)."""
-    shown = plan.get("teams") or []
-    return str(plan.get("picked") or (shown[0]["team"] if off and shown else ""))
+    # a repo doer names no team: the home chooses among its tech leads (§4.9b *A handed entry*)
+    return {"root": root, "repo": roots[root], "team": team, "teams": servicing}
 
 
 def doer_hands(
@@ -1689,6 +1685,7 @@ HAND_UNCHECKED = "could not check whether this was handed: {words}"
 _NO_LINE_HEAD, _, _NO_LINE_TAIL = workorders.NO_LINE.partition("{ref}")
 CLOSED_LINE = f"^{re.escape(_NO_LINE_HEAD)}.*{re.escape(_NO_LINE_TAIL)}| was closed .*{re.escape(board_mod.MOVED)}"
 templates.env.globals["closed_line"] = CLOSED_LINE
+templates.env.globals["attach_command"] = attach_command
 # …and the grouped steps' **All done** on a moved repo's lines too, whose refusals say the entry no longer asks
 # (§4.5 screen 12 *The grouped steps*, TD-4092): `agent_inbox._moved_decide`'s two
 CLOSED_STEP = f"{CLOSED_LINE}|no longer waits on you in .* ledger| no longer asks in .* ledger"
@@ -5563,21 +5560,19 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return {**out, "why": str(e), "default": default, "name_why": str(e)}, node_cfg
         return {**out, "why": "", "default": default, "name_why": name_why}, node_cfg
 
-    async def entry_plan(repo: str, type_: str, name: str = "", pick: str = "") -> dict[str, Any]:
-        return (await entry_plan_cfg(repo, type_, name, pick))[0]
+    async def entry_plan(repo: str, type_: str, name: str = "") -> dict[str, Any]:
+        return (await entry_plan_cfg(repo, type_, name))[0]
 
     async def entry_plan_cfg(
-        repo: str, type_: str, name: str = "", pick: str = ""
+        repo: str, type_: str, name: str = ""
     ) -> tuple[dict[str, Any], repoconfig.RepoConfig | None]:
         """What **Open a session** would start for `repo` (a registered checkout's name) and `type_`:
         the team whose `repo:` is the checkout, the role its `entries:` names (§4.9), the first
         `entry-<n>` free in the repo (`default`), the name the press takes — `name` as typed in the
         **Name** box, else the default — and `name_why`, why that name is not free (TD-677), the
-        team's live manager, and the line under the button. `pick` is the form's **Team** pick
-        (TD-740): a servicing team's name puts it first among the teams the hand-off
-        hands to; blank, or no team of the repo, leaves the first with a techlead seat, in the order
-        of the ledger's `Team` vocabulary as the home's repo reading carries it, else definition order
-        (§4.10 *An entry handed to a seat*, TD-764)."""
+        team's live manager, and the line under the button. `teams` are the servicing teams, those with a
+        techlead seat first, in the order of the ledger's `Team` vocabulary as the home's repo reading carries it,
+        else definition order (§4.10 *An entry handed to a seat*, TD-764)."""
         if type_ not in orgmod.ENTRY_TYPES:
             raise HTTPException(400, f"type is {' or '.join(orgmod.ENTRY_TYPES)}, not {type_!r}")
         root = next((p for p in hosts.local_host().repos() if Path(p).expanduser().name == repo), None)
@@ -5611,8 +5606,6 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         )
         said = led.get("declared_teams") or ()
         servicing = await asyncio.to_thread(teams.entry_servicing, org, root, host_name(), said, list(records.values()))
-        picked = next((t for t in servicing if t["team"] == pick), None)
-        servicing = [picked, *(t for t in servicing if t is not picked)] if picked else servicing
         return {
             "repo": repo,
             "root": root,
@@ -5628,19 +5621,17 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "name_why": name_why,  # stands in place of the line, and disables **Open a session**
             "manager": manager,
             "line": entry_line(role, place["host"]),
-            "teams": servicing,  # what `entry_add` is handed (TD-218), the picked team first (TD-740)
-            "picked": picked["team"] if picked else "",
-            "hand": entry_hand(servicing, records),  # the hand-off (TD-219 slice 4)
+            "teams": servicing,  # what `entry_add` is handed (TD-218)
         }, node_cfg
 
     h.entry_plan = entry_plan  # the Inbox's routes hand a live look's entry on by it (TD-3496)
 
     @app.get("/api/entry/plan")
-    async def api_entry_plan(repo: str = "", type: str = "debt", name: str = "", team: str = ""):
+    async def api_entry_plan(repo: str = "", type: str = "debt", name: str = ""):
         """The Add entry form's line under **Open a session** (§4.5a), read as the Type changes, the
         **Name** box's verdict as the person types (`name=`, TD-677), and the teams that service the repo
         (`teams`, for the **Team** pick, TD-740)."""
-        return await entry_plan(repo, type, name, team)
+        return await entry_plan(repo, type, name)
 
     @app.post("/api/entry/attach")
     async def api_entry_attach(
@@ -5949,9 +5940,10 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     return {"ok": True, **pending[1]}
                 del _STARTING[qid(repo, ref)]
             records = await call("list")
+            sessions = as_sessions(records)
             held_by: dict[str, Any] = {}  # the holder beside which the session starts (`card_session`'s `other`)
             if card_id:
-                met = card_session(card or {}, records, on=qid(repo, ref))
+                met = card_session(card or {}, sessions, on=qid(repo, ref))
                 if met["own"]:  # the person's own session by claim, name or lane: never a second one
                     return {"ok": True, "focus": met["own"]}
                 held_by = dict(met["other"])
@@ -5969,10 +5961,11 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     # second (TD-4619), and the rows a press took away are held out of them whatever their counts
                     _ROWS_AT.set(None)
                     # with the card, so an *answered — waiting on <asker>* item counts as the page drew it (TD-1843)
-                    read = (await card_mail(h, records, index, None, [card], raw=True))[1]
+                    read = (await card_mail(h, records, index, None, [card], raw=True, sessions=sessions))[1]
                     if not read.get("loading"):  # no rows built yet is unread too: never a card with no item
                         mail = read
                         wants = card_wants((mail.get("cards") or {}).get(str(card.get("id"))), "", False)
+                        draw_wants(wants)  # each item's Start session read: `items_n` counts its `starts`
                         mine = waits_on_me(mine, wants)
                         # counted afresh at the press, whatever the page drew: with two or more the walk sentence, and
                         # *waits on me* leaves out an entry *answered — waiting on <asker>*, which waits on its asker
@@ -6108,7 +6101,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             with contextlib.suppress(Exception):
                 cut = None
                 if card_ref and mail is not None:
-                    cut = card_view(queued, mail, card_ref, datetime.now(UTC), records, words=False)
+                    cut = card_view(queued, mail, card_ref, datetime.now(UTC), sessions, words=False)
                 if isinstance(cut, dict) and isinstance(cut.get("card"), dict):
                     block = cardtext.card_block(json.loads(json.dumps(cut, default=str)), card_ref)
                     sent = repoconfig.work_text(ref, repo, ledger, why_key, card=block, **work)
@@ -6877,22 +6870,24 @@ async def card_mail(
     cards: Any = (),
     raw: bool = False,
     starts: bool = True,
+    sessions: Sessions | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """What is attached to each Queue card (§4.5 screen 12 *What is attached to a card*, TD-771, TD-828): the
     Inbox's own sections over the same reads, and `attach`'s cards, each `home: queue` row in its card's section —
     with *Later*'s ledger rows and the board's lines not yet due, folded or not, whose entry a card holds. `drawn(e,
     section, choices)` draws a row (the Queue page, by the Inbox's own renderer), each Decide or Do item with its
     own Start session on its card of `cards` (`item_start`, TD-1246); the start road draws none and reads each
-    item's id. `h` is the app's namespace or a `Readings`; `raw` is `attach`'s (`ao card`'s read, TD-1411)."""
+    item's id. `h` is the app's namespace or a `Readings`; `raw` is `attach`'s (`ao card`'s read, TD-1411). No row
+    is drawn here: each item carries what draws it (`attach`, `queue_view`'s second step). `sessions` is the request's
+    index of `fleet` where it has made one."""
     choices = board_choices()  # once for the request, never once a row (§4.5 *Page loads*, TD-879)
     mine = await h.mine() if hasattr(h, "mine") else None
     if mine is not None:  # the person's view kept by the rows' build: read, never derived (TD-3217)
         sections, later = mine["sections"], mine["later"]
     else:
         sections, later = await mail_reading(h, fleet, index, choices)
-    with timing.step("render"):  # each attached row drawn by the Inbox's own renderer
-        row = (lambda e, sec: drawn(e, sec, choices)) if drawn else (lambda e, sec: "")
-        mail = attach_cards(sections, later, fleet, cards, row, raw=raw, starts=starts)
+    row = (lambda e, sec: drawn(e, sec, choices)) if drawn else (lambda e, sec: "")
+    mail = attach_cards(sections, later, sessions or fleet, cards, row, raw=raw, starts=starts)
     if mine is not None and mine.get("loading"):  # `_rows_loading()`'s: no row, which is not *no item* (TD-4619)
         mail["loading"] = True
     return sections, mail
@@ -6901,7 +6896,7 @@ async def card_mail(
 def attach_cards(
     sections: Mapping[str, Any],
     later: Any,
-    fleet: list[dict[str, Any]],
+    fleet: Fleet,
     cards: Any,
     drawn: Callable[[Any, str], Any],
     raw: bool,
@@ -6909,6 +6904,7 @@ def attach_cards(
 ) -> dict[str, Any]:
     """`attach` over sections already derived, the cards of `cards` naming each item's *with you* and Start session."""
     by_id = {str(c.get("id")): c for c in cards if isinstance(c, dict)}
+    fleet = as_sessions(fleet)
     return attach(
         sections,
         drawn,
@@ -7159,6 +7155,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         wait_for_queue(got)  # the cards' mail is read at or past the cards (TD-3217)
         loading = bool(got is not None and ((await h.kept()) or {}).get("loading"))
         fleet: list[dict[str, Any]] = []
+        sessions: Sessions | None = None
         mail: dict[str, Any] = {}
         tabs: dict[str, int] = {}  # the top bar's numbers at first paint
         director = False  # the Director chip (§4.9b *The Director filter*, TD-1935)
@@ -7187,6 +7184,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     ),
                     # a kept card's items start sessions too (TD-1618): its id must be in `by_id`
                     [*(got.get("cards") or ()), *(got.get("completed") or ())],
+                    sessions=(sessions := as_sessions(fleet)),
                 )
                 tabs = tab_counts(sections)
                 director = director_shown(await director_defined(h), sections)
@@ -7206,6 +7204,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             got=got,
             why=why,
             fleet=fleet,
+            sessions=sessions,
             mail=mail,
             tabs=tabs,
             teams=teams,
@@ -7304,21 +7303,30 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         picks = queue_picks(request.query_params)
         promotes = (rd.info or {}).get("promotes")
         # Recently completed sends the picked window's lines alone (§4.5 *Page loads*, TD-882)
-        view = send_window(
-            apply_picks(  # a moved repo's steps in their box first (TD-4092)
-                gather_steps(queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.fleet)), picks, rd.teams
-            ),
-            queue_window(request.query_params),
-        )
-        # Up next's first thirty, Waiting's first ten and the window's newest thirty completed lines, a stub for each of
-        # the rest, every count whole (§4.5 screen 12 *Up next*, *Waiting* and *Recently completed*: *Only what is
-        # shown*, TD-3246, TD-3330, TD-3331): the page cut or whole as one — whole on `open=up_next`, on a load with a
-        # find, and on a load of 35 Up next cards or fewer beside 15 Waiting or fewer and 35 day lines or fewer
         part = bool(request.query_params.get("part"))
         opened = str(request.query_params.get("open") or "").split(",")
-        view = bound_queue(
-            view, picks, rd.teams, whole="up_next" in opened or (not part and bool(picks["find"])), load=not part
-        )
+        # the view in two steps, both the step `view` (§4.5 screen 12 *The Queue's own time* item 1, TD-4703): every
+        # card as far as the counts, the picks and a stub read, then, after the cut, the sent cards and lines drawn
+        with timing.step("view"):
+            view = send_window(
+                apply_picks(  # a moved repo's steps in their box first (TD-4092)
+                    gather_steps(
+                        queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.sessions or rd.fleet, draw=False)
+                    ),
+                    picks,
+                    rd.teams,
+                ),
+                queue_window(request.query_params),
+            )
+            # Up next's first thirty, Waiting's first ten and the window's newest thirty completed lines, a stub for
+            # each of the rest, every count whole (§4.5 screen 12 *Up next*, *Waiting* and *Recently completed*: *Only
+            # what is shown*, TD-3246, TD-3330, TD-3331): the page cut or whole as one — whole on `open=up_next`, on a
+            # load with a find, and on a load of 35 Up next cards or fewer beside 15 Waiting or fewer and 35 day
+            # lines or fewer
+            view = bound_queue(
+                view, picks, rd.teams, whole="up_next" in opened or (not part and bool(picks["find"])), load=not part
+            )
+            draw_view(view)
         ctx = {
             "q": view,
             "picks": picks,
@@ -7410,8 +7418,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         for the id)."""
         rd = await queue_read(request)
         with timing.step("views"):  # the Queue's view, the card found in it and where it went (TD-3250)
-            view = queue_view(rd.got, datetime.now(UTC), rd.mail, (rd.info or {}).get("promotes"), rd.fleet)
+            promotes = (rd.info or {}).get("promotes")
+            view = queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.sessions or rd.fleet, draw=False)
             found = card_page_find(view, cid) if rd.got is not None else None
+            if found:  # the found card, or line, alone takes the second step (TD-4703)
+                draw_card(found.get("card") or found["line"])
             qp = request.query_params
             goto = ""
             if rd.got is not None and found is None:
@@ -9237,24 +9248,21 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     async def hand_of(body: Mapping[str, Any]) -> dict[str, Any]:
         """A live look's **Not right** hands its entry on in the same press (§4.5 screen 12 *After an answer*, *What
-        follows an answer*; TD-3496): the page sends `hand: {repo, head}`, and this adds the repo's teams, as the Add
-        entry form's hand-off does; where they cannot be read, the reason in its place."""
+        follows an answer*; TD-3496): the page sends `hand: {repo, head}`, and this adds the repo's teams; it names no
+        team, so the home chooses (§4.9b *A handed entry*). Where the teams cannot be read, the reason in their
+        place."""
         sent = body.get("hand")
         if not isinstance(sent, dict):
             return {}
         try:
             plan = await h.entry_plan(str(sent.get("repo") or ""), "debt")
-            team = hand_team(plan, await asyncio.to_thread(teamstore.first_shape_off))
         except HTTPException as e:
             return {"hand": {"error": str(e.detail)}}
         return {
             "hand": {
                 "head": str(sent.get("head") or ""),
                 "type": plan["type"],
-                "teams": [{"team": t["team"], "seat": t["seat"]} for t in plan["teams"]],
-                "team": team,
-                "to": plan["hand"]["to"],
-                "name": plan["hand"]["name"],
+                "teams": [{"team": t["team"], "seat": t["seat"], "name": t["name"]} for t in plan["teams"]],
             }
         }
 
@@ -10004,6 +10012,110 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     # -- terminal --------------------------------------------------------------------------------
 
+    async def _term_line(ws: WebSocket, words: str, code: int) -> None:
+        await ws.send_bytes(f"\r\n[shiftlead] {words}\r\n".encode())
+        await ws.close(code=code)
+
+    async def _term_waits(ws: WebSocket, words: str) -> None:
+        # trying again helps (design §4.6 *A refusal says whether waiting helps*): the page writes the reason's line
+        await ws.close(code=4503, reason=termwire.close_reason(words))
+
+    def _term_message(msg: dict[str, Any]) -> Any:
+        """A websocket message as the bridge takes it: keys (bytes or str), or a control message's dict."""
+        if msg.get("bytes") is not None:
+            return msg["bytes"]
+        text = msg.get("text") or ""
+        if text.startswith("{"):
+            with contextlib.suppress(ValueError):
+                return json.loads(text)
+        return text
+
+    async def _term_over_link(ws: WebSocket, sid: str, grid: tuple[int, int]) -> None:
+        """A machine node's terminal (design §4.6 *The terminal to a machine node travels over the node's link*): the
+        home's agent asks the node for it, and this relays between it and the page's websocket."""
+        opening = asyncio.ensure_future(TermClient.open(sid, "page", *grid))
+        early: list[Any] = []  # what the page sent while the node was asked
+        receiving: asyncio.Future[Any] | None = None
+        term: TermClient | None = None
+        try:
+            while not opening.done():
+                receiving = receiving or asyncio.ensure_future(ws.receive())
+                done, _ = await asyncio.wait({opening, receiving}, return_when=asyncio.FIRST_COMPLETED)
+                if receiving in done:
+                    msg, receiving = receiving.result(), None
+                    if msg.get("type") == "websocket.disconnect":
+                        return  # the browser went: the `finally` closes the agent's connection
+                    early.append(_term_message(msg))
+            try:
+                term = opening.result()
+            except AgentUnavailable:
+                await _term_waits(ws, "the host agent is not answering")
+                return
+            except AgentError as e:
+                if e.data.get("waits"):
+                    await _term_waits(ws, str(e))
+                else:
+                    await _term_line(ws, str(e), 4404)
+                return
+        finally:
+            if receiving is not None:
+                receiving.cancel()
+            if term is None:  # the browser went, or the open was refused: nothing of it is left at the home
+                opening.cancel()
+                with contextlib.suppress(BaseException):
+                    await (await opening).close()
+
+        async def to_page() -> Any:
+            while True:
+                event = await term.receive()
+                if event.kind == "b":
+                    await ws.send_bytes(event.data)
+                    await term.ack(len(event.data))
+                elif event.kind == "t":
+                    await ws.send_text(event.data)
+                else:
+                    return event
+
+        async def from_page() -> None:
+            while True:
+                if early:
+                    got = early.pop(0)
+                else:
+                    msg = await ws.receive()
+                    if msg.get("type") == "websocket.disconnect":
+                        return
+                    got = _term_message(msg)
+                if isinstance(got, dict):
+                    if "seen" in got:
+                        await term.seen()
+                    else:
+                        await term.text(json.dumps(got))
+                else:
+                    await term.keys(got.encode() if isinstance(got, str) else got)
+
+        tasks = [asyncio.ensure_future(to_page()), asyncio.ensure_future(from_page())]
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            first = tasks[0] if tasks[0] in done else tasks[1]
+            failed = first.exception()
+            if isinstance(failed, AgentUnavailable):
+                await _term_waits(ws, "the host agent is not answering")
+                return
+            if failed is not None or first is tasks[1]:
+                return  # the browser went
+            ended = first.result()
+            if ended.data == "left":
+                await ws.close()
+            elif ended.data == "lost":
+                await _term_waits(ws, ended.why)
+            else:
+                await _term_line(ws, f"this session's pane is gone ({ended.why}).", 4404)
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            await term.close()
+
     @app.websocket("/term/{sid}")
     async def term(ws: WebSocket, sid: str):
         # No size comes from the query: the pty opens at the window's grid, read below (design §4.6, TD-1919),
@@ -10012,47 +10124,52 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
         try:
             s = await call("get", id=sid)
         except HTTPException as e:
-            await ws.send_bytes(f"\r\n[shiftlead] {e.detail}\r\n".encode())
-            await ws.close(code=4404)  # final: the client must not retry
+            if e.status_code == 503:  # the host agent does not answer: trying again helps, for every session
+                await _term_waits(ws, "the host agent is not answering")
+            else:
+                await _term_line(ws, str(e.detail), 4404)  # final: the client must not retry
             return
         sid = sid.removesuffix(f"@{host_name()}")  # a self-addressed id is this host's tmux session
         sock = os.environ.get("SHIFTLEAD_TMUX_SOCKET")
         inside: list[str] = []  # the `docker exec` prefix every tmux command takes for a container node's session
-        if s.get("host") and s["host"] != host_name():
-            # Another host's session (design §4.4a "Reach"): a container node on this machine is
-            # reached by `docker exec` into it, from what the home derived when it dialed in; a
-            # machine node's pane has nothing here that reaches it yet.
-            reach = (s.get("host_link") or {}).get("reach") or {}
-            if not reach.get("container"):
-                await ws.send_bytes(
-                    f"\r\n[shiftlead] runs on {s['host']}: no terminal reaches it from here "
-                    "(a container node's reach comes with its link; a machine node's waits for the terminal "
-                    "over the link, which nothing tracks yet).\r\n".encode()
-                )
-                await ws.close(code=4404)
+        inside_run: list[str] | None = None
+        env = None
+        host = s.get("host") or ""
+        away = bool(host) and host != host_name()
+        gone = s.get("state") == "closed" or not s.get("pane", True)  # no pane to attach (TD-023)
+        if away and not gone:
+            # Another host's session (design §4.6 *Which node is a machine node*, read from the home's `hosts.yml`):
+            # a container node on this machine is reached by the command its reach gives, and any other over its link.
+            if host not in await asyncio.to_thread(container_nodes):
+                grid = settings_mod.terminal_grid(await asyncio.to_thread(settings_mod.load))
+                await _term_over_link(ws, str(s["id"]), grid)
+                return
+            link_state = s.get("host_link") or {}
+            reach = link_state.get("reach") or {}
+            if not link_state.get("up") or not reach:
+                await _term_waits(ws, await asyncio.to_thread(unreached_words, host, link_state))
+                return
+            road = terminal_road(reach)
+            if road is None:
+                await _term_line(ws, f"{no_road_words(host)}.", 4404)
                 return
             sid, sock = naming.split_address(sid)[0], None  # the bare id, on the user's default server inside
-            argv = attach_argv_in(reach["container"], reach.get("user") or "root", sid)
-            inside = argv[: argv.index("tmux")]
-        if s.get("state") == "closed" or not s.get("pane", True):  # no pane to attach (TD-023)
-            await ws.send_bytes(b"\r\n[shiftlead] this session's pane is gone (see the banner).\r\n")
-            await ws.close(code=4404)
+            inside, inside_run, env = road.attach, road.run, road.env
+        if gone:
+            await _term_line(ws, "this session's pane is gone (see the banner).", 4404)
             return
         # design §4.6 *A read-only attach* (TD-096): the mode is read once, here, and a read-only attach
         # tells the page so in its first frame. A mode change re-attaches.
         read_only = bool(s.get("unattended"))
 
         async def recv() -> Any:
-            msg = await ws.receive()  # a disconnect arrives as a message, never as an exception here
-            if msg.get("type") == "websocket.disconnect":
-                return None
-            if msg.get("bytes") is not None:
-                return msg["bytes"]
-            text = msg.get("text") or ""
-            if text.startswith("{"):
-                with contextlib.suppress(ValueError):
-                    return json.loads(text)
-            return text
+            while True:
+                msg = await ws.receive()  # a disconnect arrives as a message, never as an exception here
+                if msg.get("type") == "websocket.disconnect":
+                    return None
+                got = _term_message(msg)
+                if not (isinstance(got, dict) and "seen" in got):  # a machine node's alone: never a pane's
+                    return got
 
         # the pty opens at the window's grid; this is what it opens at when the window cannot be read
         grid = settings_mod.terminal_grid(await asyncio.to_thread(settings_mod.load))
@@ -10065,6 +10182,8 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             grid=grid,
             socket_name=sock,
             inside=inside,
+            inside_run=inside_run,
+            env=env,
             read_only=read_only,
         )
         with contextlib.suppress(Exception):
@@ -10073,8 +10192,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # and an attach that never painted a screen attached to nothing. Either way the record is
                 # behind — retrying twice a second would print tmux's "can't find session" forever, which is
                 # what Paul saw on 2026-09-10.
-                await ws.send_bytes(b"\r\n[shiftlead] this session's pane is gone (the attach ended immediately).\r\n")
-                await ws.close(code=4404)
+                await _term_line(ws, "this session's pane is gone (the attach ended immediately).", 4404)
             else:
                 await ws.close()
 

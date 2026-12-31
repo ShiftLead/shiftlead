@@ -671,8 +671,7 @@ def test_a_stub_names_every_archived_row_and_mail_item_its_card_draws():
     assert sorted(up_next_stub(c)["done"]) == ["s#TD-11", "s#TD-13"]  # in place under an open part, and folded
 
     def item(mid: str, page: bool = True) -> dict:
-        tag = f'<div class="mailrow" tabindex="0"{' data-page="/inbox/' + mid + '"' if page else ""} data-msg="{mid}">'
-        return {"id": mid, "html": tag + "…</div>"}
+        return {"id": mid, "key": mid, "page": page}
 
     shaped = {
         "id": "s#TD-10",
@@ -682,7 +681,7 @@ def test_a_stub_names_every_archived_row_and_mail_item_its_card_draws():
         "status": "needs you",
         "wants": {
             "decide": [item("m-1")],
-            "do": [item("board:ab&amp;c", page=False)],
+            "do": [item("board:ab&c", page=False)],
             "with_you": [],
             "answered": [],
             "read": {"fyi": [item("m-3")], "answered": [item("m-2")]},

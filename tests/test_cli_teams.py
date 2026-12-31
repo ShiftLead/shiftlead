@@ -1407,7 +1407,7 @@ def test_on_a_node_the_org_lives_on_the_home_and_status_says_what_the_listing_is
 # ── ao focus on a container node's session (design §4.4a "Reach", TD-057 3c.5) ───────────────
 
 
-def test_focus_on_a_container_nodes_session_runs_docker_exec_and_a_machine_nodes_is_refused(world, capsys, monkeypatch):
+def test_focus_on_a_container_nodes_session_runs_docker_exec_and_a_machine_nodes_the_link(world, capsys, monkeypatch):
     tmp_path, state = world
     records = {
         "ao-repo-w@cm": {
@@ -1419,6 +1419,7 @@ def test_focus_on_a_container_nodes_session_runs_docker_exec_and_a_machine_nodes
         "ao-repo-l@laptop": {"id": "ao-repo-l@laptop", "state": "working", "host": "laptop", "host_link": {"up": True}},
     }
     monkeypatch.setattr(cli, "call_sync", lambda method, **p: records[p["id"]] if method == "get" else None)
+    monkeypatch.setattr("sessionorc.containers.container_nodes", lambda: {"cm": None})
     assert cli.main(["--json", "focus", "ao-repo-w@cm"]) == 0
     argv = json.loads(capsys.readouterr().out)["attach"]
     assert argv[:6] == ["docker", "exec", "-u", "developer", "-it", "abc123def456"] and argv[6:9] == [
@@ -1427,10 +1428,8 @@ def test_focus_on_a_container_nodes_session_runs_docker_exec_and_a_machine_nodes
         "-t",
     ]
     assert argv[9] == "=ao-repo-w:"
-    assert cli.main(["focus", "ao-repo-l@laptop"]) == 1
-    err = capsys.readouterr().err
-    assert "runs on laptop: no terminal reaches it from here" in err
-    assert "over the link, which nothing tracks yet)" in err and "TD-057" not in err
+    assert cli.main(["--json", "focus", "ao-repo-l@laptop"]) == 0  # a machine node's: over its link
+    assert json.loads(capsys.readouterr().out)["attach"] == ["ao", "focus", "ao-repo-l@laptop"]
 
 
 # ── `ao team --skill`: the recipe for standing a team up (TD-067) ────────────────────────────────

@@ -935,6 +935,9 @@ class RemoteMixin:
                 raise link.LinkError("say hello first")
             if method == "ping":
                 return "pong"
+            if method in ("term", "term_end"):  # a terminal's bytes and its end (§4.6): queued before any await
+                self.terminals.from_node(mux, method, params)
+                return None
             if method in ("snapshot", "report"):
                 taken = self._take_records(host, params.get("records") or [], whole=method == "snapshot")
                 if method == "snapshot":
@@ -986,6 +989,7 @@ class RemoteMixin:
         try:
             why = await mux.run()
         finally:  # however it ended: a link the home still calls up after it has gone is the worst answer
+            self.terminals.link_gone(mux, f"{host} is not linked: {why}")
             if self._link_muxes.get(host) is mux:
                 del self._link_muxes[host]
                 self._node_tools_timer(host)  # the wait is the link's; the report held stands

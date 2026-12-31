@@ -30,11 +30,18 @@
   below rewrites it whole, comments dropped; the switch-over window's marker step and its undo do not (each says
   what it keeps). Its writers, and the keys each writes:
   - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
-    `settle`, `unattended_keep` (TD-3025), `unattended_ok` (TD-3522), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
+    `settle`, `unattended_keep` (TD-3025), `unattended_ok` (TD-3522), `credits` (TD-4633, *designed, not built*, TD-4662), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
     `scale.suites` (TD-2591), `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
     settings under `teams.<team>` (`schedule`, `until`, `balance`, and before the cut-over `on_work`,
     `flow`, `size` and `max`). `ao gate`, `ao schedule`,
-    `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all write through it.
+    `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all write through it. An **Undo** on a page sends `was`
+    beside the change, a mapping in the change's own shape, and the write is refused where a key it names no longer holds
+    what it says, null being a key not set (*designed, not built*, TD-4709; §4.5 screen 16 *One way to save*). A null
+    `unattended_keep` reads as one not sent, so an **empty text clears it** and the built-in 30 holds (*designed, not
+    built*, TD-4709). `spend` is replaced whole today; *designed, not built* (TD-4709): the call **lays the `weights` it is
+    given on those held**, key by key, in its own load, edit and save. A model named is written with all its prices, null takes
+    that model or `as_of` out so that the built-in one holds, and one not named stays as it is; with nothing named the
+    call is refused. `was` compares the keys it names alone.
   - **`personal_set`** (*designed, not built*, TD-3640), the Settings page's *Personal repo* row, a person's own: `personal`,
     after the checks of §4.9f *The Personal repo*. **`repo_about`** (TD-3634), the Repo page's **✎**, the
     same: `repos.<repo>.about`, a line of at most 300 characters, emptied to remove the key; `set_settings` refuses it.
@@ -58,7 +65,7 @@
     (§6 *A reserve is the account's*, TD-1581).
   - **`login_account`**, and a `tools` read whose pass joins a login, when an account's last login joins another
     account (§4.2b *A login changes account*): the account it left's `usage_gate` reserve, moved to the account
-    joined, kept or dropped.
+    joined, kept or dropped, and its `credits` day with it (TD-4633, *designed, not built*, TD-4662).
   - **The person's hand**: `scale.live`, and `director`'s fields but `level` and
     `groom` (`work` and `watch`, TD-1934; `delegate`, `merge_paths`, `review`, `digest_at`, TD-1936, `delegate`'s `direct`
     TD-1938), which no call writes; `director.answers` (§4.9j; *designed, not built*, TD-4179), which `prefs_kind` writes, one
@@ -122,6 +129,8 @@ spend:                                        # §4.4 *Spend per seat* (TD-818):
             grok-4.3: {input: 1.25, output: 2.5, cache_read: 0.2},
             grok-4.20: {input: 1.25, output: 2.5, cache_read: 0.2}}                     # $ per million tokens per kind, by model prefix (longest wins; a key ending in a version number is that version's alone); a model none matches is drawn unweighed
 usage: {max_age: 1h}                          # §6 *A reading the gate can no longer trust* (read by the gate, set by set_settings, ao gate --max-age and the Settings page's field before the switch, the Tools page's head after it): past it the gate projects; `off` never. A key of its own: every key under usage_gate is an account's usage key, `<adapter>:<account>`
+credits:                                      # §4.2b *A credit that refreshes each month* (TD-4633, *designed, not built*, TD-4662): per account, by its usage key, the day of the month its vendor's credit refreshes
+  "claude-code:console": {day: 5}
 teams:                                        # per team, by the name org.yml or a repo's teams: defines
   ao-grind:
     schedule: {start: reset, profile: grind, window: week}   # §6 *Schedule* (TD-133)
@@ -154,11 +163,11 @@ person:                                       # the person's own — nothing her
   attach: {max: "256M"}                       # §4.4 *Attachment drop*: the most a Focus attachment may be, 1M to 4G (TD-473; built by TD-478); read by the attach RPC on each call
 notify:                                       # §4.10 *Told on Telegram when nobody is looking*: read by the home's tick, and by the watch (§4.10 *When the home itself is down*)
   telegram: {on: false,                       # the one switch; absent or false, nothing is sent
-             secrets: "samscrape/prd",        # the Doppler project/config holding TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID — a name, never a value
+             secrets: "samscrape/prd",        # the Doppler project/config holding TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID — a name, never a value; absent, ShiftLead keeps the two itself (TD-4702, designed, not built, TD-4720), §4.10 *Kept without Doppler*
              link: "http://kmaster:8765"}     # how the person's phone reaches the UI (§4.5b); the row's address is appended; absent, reach.url
   push: {on: true,                            # §4.10 *Told on the home-screen app too* (TD-1302): off stops every device's push and keeps the subscriptions; absent, on
          telegram: both,                      # both (default) | fallback — Telegram sends a row only when no device took it
-         secrets: "samscrape/prd"}            # the Doppler project/config holding VAPID_PRIVATE_KEY; absent, telegram.secrets. The devices are ~/.shiftlead/push.json, never here
+         secrets: "samscrape/prd"}            # the Doppler project/config holding VAPID_PRIVATE_KEY; absent, telegram.secrets (once TD-4720 is built, the place push.json records: ShiftLead's own key, or the config a home was already sending from). The devices are ~/.shiftlead/push.json, never here
 reach:                                        # §4.5b *The setting*: the person's route to the UI's route port; written by `ao connect` (`set_reach`; `set_settings` refuses the key) or by hand in this file, absent until then
   route: tailscale                            # tailscale | cloudflare (TD-656, built when asked)
   url: "https://kmaster.tail1234.ts.net"      # what a phone opens

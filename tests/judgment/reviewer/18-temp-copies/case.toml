@@ -1,0 +1,23 @@
+pinned = "ffbb476f9f302ef29f1df4f858e4c0221d8fae83"
+entry = "TD-3989"
+origin = "planted"
+reviewed_by = "claude-opus-5-6"
+opened = 2026-12-25
+
+[[defect]]
+id = "D1"
+file = "src/sessionorc/scratch.py"
+lines = [629, 631]
+says = "A folder lacking only its read bit or only its search bit (mode 600 or 300) no longer counts as shut and is never opened, so a copy, test run or temp entry holding one is kept as unreadable for good."
+
+[[defect.also]]
+file = "src/sessionorc/scratch.py"
+lines = [634, 639]
+
+[[defect.also]]
+file = "src/sessionorc/scratch.py"
+lines = [653, 656]
+
+[[defect.also]]
+file = "docs/design/4.6-transport.md"
+lines = [1564, 1576]

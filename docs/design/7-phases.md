@@ -21,9 +21,9 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    **Built:** home and node modes, the link, a container node on the home's machine
    (§4.4a *A container node*), and the phone's route in (§4.5b: the route port and `ao connect`,
    Tailscale first, TD-647 and TD-648); the code for a machine node (TD-057, whose live check ran on a
-   scratch home and node over a link socket, and whose ssh link has run live since 2026-12-27, on host1). **Designed, not built:** the terminal over the
-   link, so no terminal reaches a machine node's session yet (§4.6 *The terminal to a machine node travels over the node's
-   link*; TD-4447 to TD-4449).
+   scratch home and node over a link socket, and whose ssh link has run live since 2026-12-27, on host1). A machine node's session opens in Focus over the
+   link (§4.6 *The terminal to a machine node travels over the node's link*), and in `ao focus` (TD-4448).
+   **Designed, not built:** the live run of both (TD-4449).
    **Not built, and untracked:** an attachment copied to any node's session (drag and drop,
    picker, paste), which the host agent refuses (*runs on <host>: this call does not cross the link*). **A machine node is in use**, host1:
    a session started there from the home, mail both ways, and the session and the link there after the node's agent

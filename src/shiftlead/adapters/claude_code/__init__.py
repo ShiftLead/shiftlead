@@ -29,6 +29,7 @@ import yaml
 from sessionorc import cadence, paths
 from sessionorc.adapters import (
     HANDOFF_TURNS,
+    AttemptCall,
     Conversation,
     ExternalSession,
     Gap,
@@ -55,6 +56,7 @@ from sessionorc.tmux import PaneInfo
 from shiftlead import profiles as profiles_mod
 from shiftlead.profiles import Profile
 
+from . import attempt as attempt_mod
 from . import rules as rules_mod
 from . import transcript as transcript_mod
 
@@ -742,6 +744,7 @@ class ClaudeCodeAdapter:
             *("background", "composer", "context", "conversations", "links", "prompts", "spend", "title"),
             *("usage_report", "find", "home_env", "install_command", "signin_command", "is_home", "identity"),
             *("models", "model_family", "new_home", "make_home", "handoff", "credentials_ok", "said"),
+            *("attempt_calls", "attempt_home", "attempt_lost", "attempt_renew"),
         }
     )
     marks_errors = True  # a tool result's `is_error` (design §4.3 `read_transcript`, TD-1491)
@@ -824,6 +827,22 @@ class ClaudeCodeAdapter:
             env[CACHE_TTL_ENV] = "1h"
         # the prompt is typed at the composer by the host agent at the first idle, never passed (TD-339)
         return LaunchSpec(argv=argv, env=env, adapter_id=adapter_id, first_prompt=prompt or None, model=prof.model)
+
+    # -- the reviewer's set (§4.3 *An attempt's home and hosts*) -----------------------------------
+
+    attempt_hosts = attempt_mod.HOSTS
+
+    def attempt_home(self, profile: Profile, path: Path) -> dict[str, str]:
+        return attempt_mod.home(config_dir(profile), global_config_file(profile), path)
+
+    def attempt_lost(self, path: Path) -> str | None:
+        return attempt_mod.lost(path)
+
+    def attempt_calls(self, path: Path) -> list[AttemptCall]:
+        return attempt_mod.calls(path)
+
+    def attempt_renew(self, profile: Profile) -> None:
+        attempt_mod.renew(self.binary, self.home_env(config_dir(profile)))
 
     def rule_matches(
         self, rule: str, tool: str, tool_input: Any, *, cwd: Path | None = None, deny: bool = False

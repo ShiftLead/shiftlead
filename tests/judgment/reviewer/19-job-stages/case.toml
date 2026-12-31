@@ -1,0 +1,27 @@
+pinned = "7e76470904021e3f85905c4e45bf01336c279f3c"
+entry = "TD-3508"
+origin = "planted"
+reviewed_by = "claude-opus-5-6"
+opened = 2026-12-22
+
+[[defect]]
+id = "D1"
+file = "src/shiftlead/stage_job_tick.py"
+lines = [524, 525]
+says = "Protected files that could not be read reach the jobs' pass as an empty list, which means the repo has none, so a job's protected-files review stage is passed with no session and its pull request can merge unreviewed."
+
+[[defect.also]]
+file = "src/shiftlead/stage_job_pass.py"
+lines = [46, 61]
+
+[[defect.also]]
+file = "src/shiftlead/stage_job_pass.py"
+lines = [145, 148]
+
+[[defect.also]]
+file = "src/shiftlead/stage_fetch.py"
+lines = [112, 124]
+
+[[defect.also]]
+file = "src/shiftlead/stage_read.py"
+lines = [283, 291]

@@ -1,0 +1,2317 @@
+diff --git a/docs/design/4.4c-several-homes.md b/docs/design/4.4c-several-homes.md
+index 2664a0591a728a6d57cbef71bc5e64728dc7a245..47796efb71bf78eb526fd0dd610c7b09cb1c90c6 100644
+--- a/docs/design/4.4c-several-homes.md
++++ b/docs/design/4.4c-several-homes.md
+@@ -1,6 +1,6 @@
+ ### 4.4c Several homes on one repo
+ 
+-Designed by TD-2033; each part names its build. Built: TD-3956, TD-3957 and TD-3958; the rest is *designed, not built*. Until the
++Designed by TD-2033; each part names its build. Built: TD-3956, TD-3957, TD-3958 and TD-3959; the rest is *designed, not built*. Until the
+ last of them, TD-3960, is live on both machines,
+ **one home alone runs teams on a repo** (*Until it is built*, below).
+ 
+@@ -36,7 +36,7 @@ write of *Take over* (*A home that is gone*). Its fields:
+ | `several` | `true` from the build that serves several people on a repo; without it another person's Start is refused (§4.4d *Until it is built*; *designed, not built*, TD-4415) |
+ | `seen` | when the home last wrote the file |
+ | `mark` | a random word, new at each write (*Two machines with one id*) |
+-| `claims`, `branches` | what its live sessions hold that no record of its own says (*A claim no team made*) |
++| `claims`, `branches` | what its live sessions hold that no record of its own says, `{<ref>: {by, at}}` and `{<branch>: {by}}`, `by` the session (*A claim no team made*) |
+ | `taken` | `{by, at}`, written by the home that took this one's work over; such a file lists nobody and is drawn nowhere |
+ 
+ - **The id is worked out, never minted**: the first eight hex characters of a hash of the machine's own id
+@@ -541,7 +541,8 @@ home's file carries
+   request's or a decided board line's reference. Left out is the claim on what an open record of this home is for: a
+   stage's entry, a job's line or pull request, an audit's run;
+ - **`branches`**: each branch, other than the default, that the checkout a live session works in stands on, where origin
+-  has it. Left out is one that an open record of this home names together with its pull request.
++  has it. Left out is one that an open record of this home names together with its pull request. A session of another
++  repo that claims `<repo>#TD-n` of this one adds that claim and no branch: its checkout is not of this repo.
+ 
+ **A stage's session is under the rule because its record does not say everything.** During a first build the record gains
+ its branch and pull request from reconcile, before the stage ends, but only by a match on the branch's name (§4.9c *At
+@@ -552,19 +553,23 @@ listed, a red or conflicting pull request its session is still mending, or has l
+ held on both homes alike. It costs a first build two writes of the file at most, one as its branch is pushed and one
+ once its record names it, and a session whose record already says everything costs none.
+ 
+-The homes' step writes both, on a repo with no team as on any (*The homes' files*).
++The homes' step writes both, on a repo with no team as on any (*The homes' files*). It asks origin for its branches only
++where a live session stands on one; where origin does not answer, a branch already listed stays and none is added.
+ 
+ **What the other home does with them.** An entry claimed there is offered to nobody here, and a decided line claimed
+-there is given no job. A pull request claimed there, or on a branch listed there, is held, as by a live session here
+-(§4.4 *A red PR nobody holds is a work order*, §4.9c *Ways in*).
++there is given no job. A pull request claimed there, on a branch listed there, or for an entry claimed there (the one id its
++branch holds, or the one its branch's start or else its title names), is held, as by a live session here
++(§4.4 *A red PR nobody holds is a work order*, §4.9c *Ways in*). A session here that holds that pull request too is
++told of it as of any it holds; it is no order while the other home holds it.
+ 
+ **The lease ends by its time.** A claim counts for `LEASE_TTL` (12 hours) from its `at`, and a home's `branches` for as
+ long from its `seen`, so a home that stopped keeps nothing past half a day. The two machines' clocks may differ by
+ minutes and nothing goes wrong. A claim released or ended is gone from the file at the next pass.
+ 
+-**`ao progress claim` reads the other homes first.** It is refused where another home's record or claim holds the entry,
+-naming the team, the machine, the stage and since when: *TD-n is with <team> on <name>, in Review since 09:14; that home
+-cannot be asked from here*. The session takes another entry, or asks its person. `--force` passes a claim, as it passes
++**`ao progress claim` reads the other homes first.** It is refused where another home's record or claim holds the entry:
++for a record naming the team, the machine, the stage and since when, *TD-n is with <team> on <name>, in Review since
++09:14; that home cannot be asked from here*, and for a claim *TD-n is claimed on <name> since 09:14; that home cannot be
++asked from here*. The session takes another entry, or asks its person. `--force` passes a claim, as it passes
+ a lease here, and is written beside it; it never passes a record: that is what *Take over* is for.
+ 
+ **Where another home is listed, a new claim is granted by its push**, but for one the file leaves out, which its record
+@@ -576,7 +581,11 @@ this home, so that a network's fault stops nobody, and the reply says that the o
+ pass that can write it reads the others first. Where one holds the entry by then, the claim here is ended and its
+ session is sent one note with the refusal's words. With no other home listed the command waits for no push, and the next
+ pass writes the claim by that same rule. So two machines with no team between them list each other within a few minutes
+-of a claim on each, and one entry claimed on both in that time is found by whichever writes second.
++of a claim on each, and one entry claimed on both in that time is found by whichever writes second. A claim made with
++`--force` is never ended so, and a renewal of a claim the session already holds waits for no push: the step writes its
++new instant. **A home whose file says `taken` and whose step has not handled it yet writes no claim there** (*A home
++that is gone*): the claim stands here and the reply says the others have not been told, so the mark is still there for
++the step, which ends the sessions it must and then writes the claim.
+ 
+ **Mail never crosses homes.** A session cannot write to one on another home. What is worth telling goes on the entry or
+ the pull request.
+@@ -594,7 +603,7 @@ line, or an open pull request, is read by the first of these that holds:
+    home lists the team it is read as today. Where no home lists it, the home that does the shared work reads it as
+    today, *<team> is not started* and the like, since nobody is known to be at work on it, and a *Take over* is the
+    cure; it is elsewhere on every other home (TD-3958). A job that names no team goes by
+-   4, by its record as today.
++   2 to 4, by its record as today, so another home's claim on its line comes before the shared-work home.
+ 2. **A session here holds it.** It is read against that session, as today, whatever another home says of it.
+ 3. **Another home's claim or branch holds it** (*A claim no team made*): the line, the pull request, the entry the pull
+    request is for, or its head branch, a stage's, a job's or an audit's session's among them. It is elsewhere for as long
+diff --git a/docs/design/4.5a-controls.md b/docs/design/4.5a-controls.md
+index af36ed1d92a8588844c1abd2721610990fe9a3da..817757e978f83fe9b8da36dfac43bf78388d278a 100644
+--- a/docs/design/4.5a-controls.md
++++ b/docs/design/4.5a-controls.md
+@@ -213,7 +213,7 @@ the strip only once it is built.
+ | Queue page, Waiting | **the wait column** | display only (TD-909, built by TD-918; §4.4 *Waiting*, §4.5 screen 12 *Waiting*): where Up next draws the number, the card's `wait.column` — a date, *event* (a live check's `event (live)` gate among them, TD-1437), *settling*, *blocked* — at the number's size and strength, the repo's chip under it, and under that *would be n in <repo>* (`would_be`); its `wait.phrase` ends the header. No grip and no ⤒ ↑ ↓ |
+ | Queue card | **Read n** | **On a card's page, its *n notes*, drawn open** (TD-3495); the Queue draws the ticket card (rows *Queue card, the ticket*). display only (TD-909, built by TD-911; §4.5 screen 12 *Three wants*; drawn *n to read* since TD-1801, *The Queue's words*, its name kept as the row's key): on a folded card with Read items, quiet and grey at the header's right, in no total — so an *answered for you* item is never out of sight |
+ | Queue card: holder's state row | **Allow / Deny**, **Open**; on a restart row **Restart** (where `restartable`), **Open** | (TD-1453; §4.5 screen 6 *One place for each thing that needs the person*, screen 12 *Three wants: Do*) a stopped holder's permission, pane question, plain *needs you*, `limited` or `stalled?` row, or its restart row (TD-1856), drawn on the card of the entry it holds, a Do item in the header, with the controls of *Inbox row: state* but Snooze, built from the same row (its record id, `call`, `deadline` and time left, the subagent-held text) and answered through the same request with the same `call` check, so a permission pushed after the page was drawn is never answered unseen: a permission's **Allow / Deny** with the optional *why?* beside Deny (hook channel, drawn only for an adapter with `permission_channel`, §4.3, else the text and *answer it in the terminal*); a question, the plain *needs you* or `stalled?`: the text, **Open**; `limited`: the reset time, **Switch profile…**, **Wait** where the record names its reset, and **Open** (rows *card: Switch profile…*, *card: Wait*, TD-2841); a restart row: its words and caption as *Inbox row: restart* draws them, with that row's **Restart** (where the record's own `restartable` says, `cards.py`'s, which the Inbox's restart row carries as `record_restartable` beside its own merged flag — never the Inbox row's *fills exhausted* term, a fill mark being only an exited seat's) in the answer bar's first slot, not outlined, and **Open**, each the same request — no **Resume**, since the record of a card-homed row is live and a one-press Resume is only for an exited or closed record (`resume_blocked`), so a row whose record is not `restartable` (any live state but idle: a seat, an unsupervised record, one working at its ceiling among them) draws **Open** alone: Open to look, the Focus drawing Restart only where the record is `restartable`, so the row waits until the record idles into `restartable`, exits to the Inbox's own restart row, or the mark goes; the row leaves with the mark, as the Inbox row does, and the card has nothing that clears a mark and leaves the record as it is; no Dismiss and no Snooze, since the card's *needs you* is read from the mark, and it is drawn whatever the Inbox's Dismiss or Snooze said of it (§4.4 *A row's state*, TD-1856); the *routed around* line under it where `seat_able` reads the seat unable (TD-1443) On the Queue and the card's page alike (TD-1801) a permission draws **Allow / Deny** with the *why?* box, and **Open**. |
+-| Queue card / Inbox: stuck row | **Open** | (TD-1470; §6 rule 13 *Stuck work*, §4.5 screen 6 *One place for each thing that needs the person*) display and one link: work open past its kind's wait with no live session able to act on it — an open `ask` to a session, a decided board line waiting on a session (in a moved repo an answered entry's gate, drawn *your answer on <repo>'s TD-n*, §4.4b), or after the cut-over an open pull request (TD-1572: *<repo>'s PR #<n>*, read through the record that carries it, else its holders, its no-actor reason *no session holds it and no flow carries it*, and never one another Inbox row names already: another login's PR, a red PR or CI not starting) — drawn once, *stuck <age>: <the work> — <reason>*, the reason the actor's state in `unanswered.words`' fixed words (§4.9b *Why it did not answer*; `stalled`, `idle`, `unfillable` (its `why`) and *no lane takes it* in rule 13's) or its team's `work_waiting.held` in rule 13's words, or, for a decided line nobody holds after the cut-over, its job's in rule 13's (*no team of <repo> is started*, *its review has not started*, *<set> cannot run board answers: …*, *its pull request waits on the home's merge*, *board answers has not started on it*; §4.9e *Rule 13*, TD-2539); a Do item on the card of the entry the work names, else a row under the Inbox's *Needs you*; a line under the work's own row where the person already sees it (a decided line, whose row moves from *Waiting on them* to the Do group, or homed on no card (`item_home`, TD-1538) to *Needs you*, while stuck and a need; at *waiting* it stays, uncounted; under `applying` it reads as the mark says, no *needs you*), a handed entry's row the same way, or under a stopped holder's state row naming the same actor on the same surface (one card, or both in the Inbox), which then takes the line alone, the work's row staying where it was in no number (a moved row counted while stuck; §4.5 screen 6) (on two surfaces each row is its own, the stuck row ending *— its holder row is on <TD-n>* or *— its holder row is in the Inbox*; §6 rule 13); drawn at *waiting*, in no number, while every reason names its end within the wait, or is the usage gate's pause of a session, however far off its end (§6 rule 13 *The usage gate's pause is never a need*, TD-3207, built by TD-3209); **Open** goes to the actor's Focus, none for a `gone` actor or a work order with no live actor; rows sharing one actor and reason on one surface (a card, or the Inbox) the first by open time in full and the rest *— <actor>, as on <first work>*, a row with no actor never cut; its words a line under a `needs_you` actor's own pending row, never a row of their own; gone the tick an actor acts, the work closes or its clock is no longer past the wait (rule 13 *The clock*); in `ao card` its block's id is its `stuck` key and its kind *stuck* (§4.7); none for a decided line or a pull request another home has (§4.4c *Stuck work another home has*; TD-3956, TD-3958; from TD-3959 more, *designed, not built*) |
++| Queue card / Inbox: stuck row | **Open** | (TD-1470; §6 rule 13 *Stuck work*, §4.5 screen 6 *One place for each thing that needs the person*) display and one link: work open past its kind's wait with no live session able to act on it — an open `ask` to a session, a decided board line waiting on a session (in a moved repo an answered entry's gate, drawn *your answer on <repo>'s TD-n*, §4.4b), or after the cut-over an open pull request (TD-1572: *<repo>'s PR #<n>*, read through the record that carries it, else its holders, its no-actor reason *no session holds it and no flow carries it*, and never one another Inbox row names already: another login's PR, a red PR or CI not starting) — drawn once, *stuck <age>: <the work> — <reason>*, the reason the actor's state in `unanswered.words`' fixed words (§4.9b *Why it did not answer*; `stalled`, `idle`, `unfillable` (its `why`) and *no lane takes it* in rule 13's) or its team's `work_waiting.held` in rule 13's words, or, for a decided line nobody holds after the cut-over, its job's in rule 13's (*no team of <repo> is started*, *its review has not started*, *<set> cannot run board answers: …*, *its pull request waits on the home's merge*, *board answers has not started on it*; §4.9e *Rule 13*, TD-2539); a Do item on the card of the entry the work names, else a row under the Inbox's *Needs you*; a line under the work's own row where the person already sees it (a decided line, whose row moves from *Waiting on them* to the Do group, or homed on no card (`item_home`, TD-1538) to *Needs you*, while stuck and a need; at *waiting* it stays, uncounted; under `applying` it reads as the mark says, no *needs you*), a handed entry's row the same way, or under a stopped holder's state row naming the same actor on the same surface (one card, or both in the Inbox), which then takes the line alone, the work's row staying where it was in no number (a moved row counted while stuck; §4.5 screen 6) (on two surfaces each row is its own, the stuck row ending *— its holder row is on <TD-n>* or *— its holder row is in the Inbox*; §6 rule 13); drawn at *waiting*, in no number, while every reason names its end within the wait, or is the usage gate's pause of a session, however far off its end (§6 rule 13 *The usage gate's pause is never a need*, TD-3207, built by TD-3209); **Open** goes to the actor's Focus, none for a `gone` actor or a work order with no live actor; rows sharing one actor and reason on one surface (a card, or the Inbox) the first by open time in full and the rest *— <actor>, as on <first work>*, a row with no actor never cut; its words a line under a `needs_you` actor's own pending row, never a row of their own; gone the tick an actor acts, the work closes or its clock is no longer past the wait (rule 13 *The clock*); in `ao card` its block's id is its `stuck` key and its kind *stuck* (§4.7); none for a decided line or a pull request another home has (§4.4c *Stuck work another home has*; TD-3956, TD-3958 and TD-3959) |
+ | Queue card: holder's word | **holder's word** | (TD-1567, built by TD-1724; §4.5 screen 12 *A holder's word opens the holder*, §4.4 *A row's state*) display and one link to the holder's Focus (`/focus/<id>`), as the holder pill is: on a row, *with you in <name>* (a need row's `with_you` word and the other rows' word in *held by*'s place) and *held by <name>*, each in the pill's place, and *stalled* (the first by id of the row's claims' records that are stuck, §4.4 *When a holder is stuck*, whose pill the row draws), and a restart word, *restart wanted · early* and the rest (the record whose mark it reads; amber with a small mark, class `s-restart`; TD-1856), and *limited* (TD-3207, built by TD-3209; §4.4 *A holder a limit holds is not stalled*: only where a limit holds every claim's holder, the first of them by id), drawn *limited · 80%* for the usage gate's line and *limited* for the tool's own, plain, never amber, its hover the limit's (row *card, Inbox row, Focus: state pill hover*) then *· open <name>*. **The holder pill beside a *limited* word** draws its dot in the `limited` violet in place of the working green, its hover *holds it: <name> · limited by your line*, or *holds it: <name> · limited by the tool's own limit*; beside any other word the pill's hover stays *holds it: <name>*; *answered — waiting on <asker>* stays plain. Where the top entry's own row is the one its record's restart row is homed on and reads a restart word, the header draws no word beside the pill (a homed row reading another word keeps its header word) (the amber pill counts the Do item, whose line is the restart row's full words, which open with the word); any other top entry's restart word is drawn beside the pill, as *stalled* is. In the header, the top entry's *stalled*, and its *limited* (as the row draws it), beside its pill, and *with you in <name>* in the pill's place where the top entry needs nothing of the person (its *held by* is not drawn, the pill stands); where the top entry's word and the card's status are both *stalled*, one, the status's. The card's status *stalled* opens the holder of its first stalled row that has one, the top entry first and then the rows as drawn (the card's `stalled_holder`; `ao card` prints the words, never a link, and its `--json` carries the key as every key of the card). The Repo page's board rows link the same way where a row has a holder; its fallback rows, its builds line's *held by <name>* and its *For you* rows (Inbox rows) stay plain. A *stalled* with no holder (a red PR nobody holds) is plain text, and *needs you* is never a link (a stopped holder's state row carries its own **Open**). The word keeps its colour and mark |
+ | Queue card: waiting for disk space | **waiting for disk space** | display and one link to the holder's Focus, as *held by <name>* is (TD-3383, built by TD-3462; §4.4 *A holder a full disk stops is not stalled*): a row's word in *stalled*'s place, plain, while the holder's host is in a full spell (§4.6 *A full pool stops every command*): on a `tmpfs` it has no temporary space for a command to start; on a disk commands still start, but the home nudges no idle holder until the spell ends, and the word and hover are the same (TD-3855). Its hover: *<host>'s temporary disk is full since 22:29; the session is nudged once there is space · open <name>*, the time in the host's clock with the weekday before it when it is not today, and *was full until 01:05* once the spell has ended. On the ticket card it is the block's word too, *Waiting for disk space*, its second line the holder's name with the same hover (§4.5 screen 12 *The ticket card*: *The block*) |
+ | Queue page | **the bar**, **Refresh** | (TD-1558; §4.5 screen 12 *The page holds still*) a line above the first group, always drawn and never held, which floats under the top bar while a part counts and the page is connected (a joined card counts *moved* on the card it joined and *done* for itself; a card holding a *gone* or *done* item or row counts *moved*, so **Refresh** is drawn whenever a part counts): *● live · up to date* (*not live — last read <age>* while re-reads fail or the Queue is not served; the bar is the `role="status"` element, **Refresh** inside it), or what a re-read holds back in words — *n new asks for you* (amber), *n done*, *n cards moved*, *n new*, each only when not 0 — and **Refresh**, which draws the latest reading whole, keeping the first card in view (below the bar while it floats) where it was on the screen and sliding the moved cards to their places (at once under `prefers-reduced-motion`). Values are patched in place without it; loading the page and coming back from a card's page draw whole as **Refresh** does (Recently completed's window replaces only that group's lines), and so does every re-read while the page is hidden (but for a card with a menu or box open); a filter, find, a group's fold and a rank move work on the drawn copy and release nothing |
+diff --git a/docs/design/4.8-capabilities-roles.md b/docs/design/4.8-capabilities-roles.md
+index 64180cc9a07709b837a4503f976ec92d4b304081..21cc4f3e7eeaa0a150875665f2ed897b1e456a3d 100644
+--- a/docs/design/4.8-capabilities-roles.md
++++ b/docs/design/4.8-capabilities-roles.md
+@@ -53,7 +53,7 @@ is doing now:
+   repo and hands it on the record's view and the orphan stamp, so a page does not derive it from paths. Not built: **path
+   reservations** (mcp_agent_mail's globs), waiting for a case that needs them. The briefs say a claim
+   is refused and name the holder. **A claim another home holds** on the same repo refuses it too
+-  (§4.4c *A claim no team made*; *designed, not built*, TD-3959). **A claim on an entry that settles
++  (§4.4c *A claim no team made*). **A claim on an entry that settles
+   is refused too** (§4.4 *A new entry settles before it is pickable*, TD-707), *TD-707 settles until
+   05:28*, read from the home's reading of the claimer's repo, and `--force` does not pass it: the
+   window is the person's, not another session's lease. **A claim on a waiting entry** (§4.4 *An entry says what it waits for*, TD-715) is refused as well, *TD-463 waits until 2026-10-16* or *TD-463 waits on event (flake-again)*, but `--force` passes it, because the session may know that the event has come; that session's PR then drops an `until` (`ledger.py set --blocked-by`) or lifts an event gate (`ledger.py lift`, its evidence the check's own `<repo>#<n>` or `<repo>@<sha>`). **A claim on another team's entry, or on one that needs a team** (§4.4 *An entry names its team*, TD-730), is refused, *TD-801 is db's: compliance-grinder-1 is compliance's*, *TD-801 needs a team (untagged)*, and `--force` passes both, as for a waiting entry; the other-team refusal is never raised against a claimer with no team.
+diff --git a/docs/design/6-policies.md b/docs/design/6-policies.md
+index a93d728f5965f38e866ea10d9bf04cc78f20f557..9f0818e1af0e73da31c45a0f7804df30c7b107f7 100644
+--- a/docs/design/6-policies.md
++++ b/docs/design/6-policies.md
+@@ -2061,7 +2061,7 @@ is agent code and needs no grant; a session doing the same work does.
+          pull requests are read too, since the person's own session that has ended holds nothing; one they mean to
+          leave is made a draft.
+      - **With several homes on one repo** (§4.4c *Stuck work another home has*; the record of a team another home lists is
+-       built, TD-3956, what no record carries TD-3958, and a claim's and a branch's *designed, not built*, TD-3959) a
++       built, TD-3956, what no record carries TD-3958, and a claim's and a branch's TD-3959) a
+        decided line or a pull request that another home has is not read here: one carried by a record of a team
+        another home lists (TD-3956), one a claim or a branch of another home holds (TD-3959), and one nobody holds that is
+        another home's to begin (TD-3958). One no rule gives to a home, under a team no home lists among them, is read by
+diff --git a/docs/history/TD-3959.md b/docs/history/TD-3959.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..b58711941e2e64c551d82d6a09ce06f7a6f01b31
+--- /dev/null
++++ b/docs/history/TD-3959.md
+@@ -0,0 +1,5 @@
++## §4.4c
++
++- 2026-12-27 (TD-3959): *A claim no team made* is built. A home's file lists its live sessions' claims and branches that no record of its own says, `statebranch.elsewhere` reads the others', and `ao progress claim` is granted by its push. Added to the design in the build: the file's shapes, the words for a refusal by a claim, that the step leaves a `--force` claim alone, that a renewal waits for no push, and that a branch stays listed while origin cannot be asked for its branches. A file with no team now reads as absent past twelve hours whatever it claims, as *The homes' files* already said.
++- 2026-12-27 (TD-3959, review of #8): a session of another repo that claims `<repo>#TD-n` adds its claim to that repo's file and no branch; a session here that holds a pull request held on another home is still told of it, and it is no order while the other home holds it.
++- 2026-12-28 (TD-3959, second review of #8): a claim made before the homes' step has seen a take-over writes nothing and stands untold, so the `taken` mark is left for the step; a pull request for an entry claimed on another home is held there too, so no order or job takes it.
+diff --git a/docs/ledger/TD-3866.md b/docs/ledger/TD-3866.md
+index 1eaab67dae274fdb5f027cc07cb35b525b151c92..852151733aab464bcc87e752872c9a6baae6aa19 100644
+--- a/docs/ledger/TD-3866.md
++++ b/docs/ledger/TD-3866.md
+@@ -21,3 +21,4 @@
+ - 2026-12-26: Failed once more in #7058's precheck (aa6bee796), with test_ui_reread_browser's first_decide timing out in the same run; both passed run alone on the same head.
+ - 2026-12-26: failed once more in #7079's precheck (0b34386ff); the file's three tests passed run alone on the same head
+ - 2026-12-26: Seen again 2026-12-26 in PR #7098's precheck on 25f2113 (1 failed, 17336 passed): the same test, the same two pairs around Recently completed.
++- 2026-12-28: Failed once again in PR #8's precheck on aa3254f34 (1 failed, 17835 passed); that pull request changes nothing under src/shiftlead/ui/.
+diff --git a/docs/ledger/TD-3959.md b/docs/ledger/TD-3959.md
+deleted file mode 100644
+index 9bae2cc781f97d33085dd8b9428bab175fbf3133..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-3959.md
++++ /dev/null
+@@ -1,26 +0,0 @@
+-## TD-3959: What a live session holds on one home looks free to another home
+-
+-**Priority:** Medium
+-**Type:** feature
+-**Added:** 2026-12-25
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** c403affd152a4b40a99dc3bdeda3123b
+-**Blocked by:** TD-3956, TD-3957
+-**Part of:** TD-2033
+-
+-**Why:** Design §4.4c *A claim no team made* (TD-2033). A home knows only its own live sessions and its own records. What a live session holds and no record says is unseen by another home: an entry the person's session claimed, a second entry or branch a stage's session took, a first build's pull request its record does not name yet, a job's or an audit's branch. The other home would offer that entry to a team, or take that session's red pull request as one nobody holds, and two sessions would work one branch.
+-
+-**Location:** src/sessionorc/agent.py, workorders.py; src/shiftlead/stagerecord.py, stage_work.py, stage_read.py, skill.md
+-
+-**Fix:** - The homes' step (TD-3956) writes `claims` and `branches` in the home's file when they change, on a repo where the home has no team too: those of every live session, its nodes' among them, one that holds a stage, a job or an audit included, and a decided board line's claim (`board:<key>`) among them. One pure function of the live sessions and this home's open records gives both, and leaves out what a record says: the claim on what an open record is for, and a branch an open record names together with its pull request. And, where another home is listed, a new claim is pushed before the command answers. A claim the file leaves out is not pushed. Refused for its lease it reads the others' records and claims again on the new tip, and is refused or pushed again, five times at most. A branch that cannot be read or written keeps the claim here and says so in the reply; the step that next writes it, a claim made with no other home listed too, reads the others first, and ends the claim with one note to its session where one holds the entry by then.
+-- Offers, *Ways in*'s match and the work orders read the other homes' claims for `LEASE_TTL` from each `at`, and their branches for as long from `seen`; the board answers seat gives a line claimed there no job.
+-- Rule 13 (§4.4c *Stuck work another home has*, 3): a line or a pull request no record carries, that no session here holds and another home's claim (its own, or its entry's) or branch does, is `elsewhere`, and has its whole wait once that lapses.
+-- `ao progress claim` is refused with the design's words where another home's record or claim holds the reference; `--force` passes a claim and never a record.
+-- `skill.md` says in one line what such a refusal means: take another entry or ask your person, since no mail reaches that home.
+-
+-**Done when:** Tests with two scratch homes hold: an entry claimed on one offered by neither team of the other; two claims at one moment giving one grant, the other refused with the design's words; a red pull request on a branch a session of the other home stands on being no order; the same, on the home that does the shared work, for one that a stage's session of the other home opened in a first build whose record names no pull request, red for over an hour before `ao stage end`, its session working and then stopped at a usage limit, on a branch that names no entry, on one that names two, and for one of ledger files alone past its day, with no job offered and no stuck entry; for one a board answer's job session opened before the shared work moved here, its job not ended; and for one on a second branch, and an entry offered to nobody, that a stage's session claimed beside its own; a branch leaving the file once its record names it with its pull request, that pull request still no order here at any pass between; a stage's session whose record says all it holds making no write of the file; that pull request, and one whose entry is claimed there, having no stuck entry on this home while they count and a whole wait after, but read as today where a session here holds it too; a decided line claimed there given no job and no stuck entry; a claim and a branch counting for nothing past twelve hours; a claim released gone at the next pass; the refusal's words for a record and for a claim, and what `--force` does to each; a push that fails leaving the claim and its warning, and that claim ended with one note where the other home claimed the entry meanwhile; with no other home listed, the command making no push; a home with no team on the repo listing its claim and its session's branch at the next pass, so its red pull request is no order on the other home, and taking both off once they end; two homes with no team there, one claim on each, listing each other, and one entry claimed on both ended on the second to write; neither stopping the other home's teams or refusing their Start. The design's marks for this entry are taken off.
+-
+-**Log:**
+-- 2026-12-25: retitled: was "An entry a person's session holds on one home looks free to another home"
+diff --git a/docs/ledger/TD-4326.md b/docs/ledger/TD-4326.md
+index 876ffd7f8bb312d918561f868912168a894c4d3a..9fee65fe9ebbdfc64b4f8eaa70545e1a3d64bb48 100644
+--- a/docs/ledger/TD-4326.md
++++ b/docs/ledger/TD-4326.md
+@@ -15,3 +15,6 @@
+ **Fix:** Find what the test waits on, and wait on the condition in place of any fixed sleep.
+ 
+ **Done when:** The test waits on a condition it can name, and passes in a full run on a loaded machine.
++
++**Log:**
++- 2026-12-28: #8's precheck of 220ac987 (2026-12-28, suite worker) also saw its neighbour test_an_add_whose_answer_is_lost_is_one_note_when_pressed_again fail once; it passed run alone
+diff --git a/docs/ledger/TD-4457.md b/docs/ledger/TD-4457.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..45a3e40d320a170d5dab1ed6dd5888ee028976e7
+--- /dev/null
++++ b/docs/ledger/TD-4457.md
+@@ -0,0 +1,18 @@
++## TD-4457: A Start right after a machine comes back can leave its old sessions working entries another machine now has
++
++**Priority:** Medium
++**Type:** debt
++**Added:** 2026-12-28
++**Owner:** grinder
++**Kind:** build
++**Status:** Open
++**Id take:** a987df169afd40829339d44f09471a24
++**Part of:** TD-2033
++
++**Why:** Design §4.4c *A home that is gone*: the home that comes back finds `taken` in its own file before any act, stops its teams and ends the sessions whose records are no longer its own. A person's Start of a team the other home does not list, or a *Take over* made here, writes the home's file afresh and so drops `taken`. Where either comes before the homes' step has run since the take-over, the step never sees the mark: the stage, job and audit sessions of the teams that moved are not ended and go on working entries whose records the other home now has. The window is about a minute after the machine is back. Read from the code while fixing the same fault for `ao progress claim` (TD-3959), not run.
++
++**Location:** src/shiftlead/homes.py
++
++**Fix:** In `homes.start` and `homes.take_over`, where the home's file is `taken` and `state["told_taken"]` does not name that mark, write nothing: refuse the press with words that say to press again once the next pass has run, or run the step's handling first. Change §4.4c first to say which.
++
++**Done when:** A test with two homes takes one over, then presses Start and, separately, *Take over* on the taken home before its step runs: the step that follows still ends the sessions it must and tells the person once.
+diff --git a/docs/ledger/TD-4461.md b/docs/ledger/TD-4461.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..10495d65adf2c2e7f07f99e983c4c54e1dad5b1a
+--- /dev/null
++++ b/docs/ledger/TD-4461.md
+@@ -0,0 +1,18 @@
++## TD-4461: The code for several machines on one repo has grown too large to read in one piece
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-28
++**Owner:** grinder
++**Kind:** build
++**Status:** Open
++**Id take:** 5e4e560e1f644b1695e62addd952f9f8
++**Part of:** TD-2033
++
++**Why:** The homes module is past 1,400 lines and holds several jobs: the homes' files, the step, Start and take-over, the shared work, rule 13's readings, and now what live sessions hold and the push of a claim (TD-3959). A reader or a change has to take in the whole of it, and two builds of the several-homes plan conflicted across it. Advice under cadence 7.21, raised by TD-3959's review.
++
++**Location:** src/shiftlead/homes.py
++
++**Fix:** Move the claims part (`live_holds`, `held_by`, `claim` and what only they use) into a module of its own, with the file helpers they need made public; no behaviour changes.
++
++**Done when:** The claims code lives in its own module, the existing tests of the homes and of claims across homes pass unchanged but for their imports, and no behaviour changes.
+diff --git a/docs/ledger/TD-4469.md b/docs/ledger/TD-4469.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..24f9bdc8aa6b4f6d5a851dd9403677b46dcb25df
+--- /dev/null
++++ b/docs/ledger/TD-4469.md
+@@ -0,0 +1,17 @@
++## TD-4469: A test of how the home counts its Queue work fails now and then on a busy machine
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-28
++**Owner:** grinder
++**Kind:** build
++**Status:** Open
++**Id take:** dc3a1a33cba54be7818dd2bfbe1b3c18
++
++**Why:** `tests/test_queue_reader.py::test_each_pass_is_counted_as_queue_and_not_in_the_ticks_section` failed once in #8's precheck of 2c119a90 (1 of 18027): `assert 0.0056 < 0.0022`, and passed three times with its file run alone. It compares the busy time the tick's section and the queue's section took, a few milliseconds each, so a loaded machine can turn the order round. #8 does not touch the queue's pass.
++
++**Location:** tests/test_queue_reader.py
++
++**Fix:** Hold what the test means, that the pass is counted under the queue's section and not the tick's, by something that does not depend on which of two short spans ran longer, such as a clock the test sets.
++
++**Done when:** The test passes on a loaded machine and still fails where the queue's pass is counted in the tick's section.
+diff --git a/docs/ledger/archive/TD-3959.md b/docs/ledger/archive/TD-3959.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..1e99b8c8a464cf8c0c1e6e53330023a40bed42aa
+--- /dev/null
++++ b/docs/ledger/archive/TD-3959.md
+@@ -0,0 +1,23 @@
++## TD-3959: What a live session holds on one home looks free to another home
++
++**Priority:** Medium
++**Type:** feature
++**Added:** 2026-12-25
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-28
++**Id take:** c403affd152a4b40a99dc3bdeda3123b
++**Blocked by:** TD-3956, TD-3957
++**Part of:** TD-2033
++
++**Why:** Design §4.4c *A claim no team made* (TD-2033). A home knows only its own live sessions and its own records. What a live session holds and no record says is unseen by another home: an entry the person's session claimed, a second entry or branch a stage's session took, a first build's pull request its record does not name yet, a job's or an audit's branch. The other home would offer that entry to a team, or take that session's red pull request as one nobody holds, and two sessions would work one branch.
++
++**Location:** src/sessionorc/agent.py, workorders.py; src/shiftlead/stagerecord.py, stage_work.py, stage_read.py, skill.md
++
++**Resolved:** 2026-12-28 (PR #8)
++
++**Done when:** Tests with two scratch homes hold: an entry claimed on one offered by neither team of the other; two claims at one moment giving one grant, the other refused with the design's words; a red pull request on a branch a session of the other home stands on being no order; the same, on the home that does the shared work, for one that a stage's session of the other home opened in a first build whose record names no pull request, red for over an hour before `ao stage end`, its session working and then stopped at a usage limit, on a branch that names no entry, on one that names two, and for one of ledger files alone past its day, with no job offered and no stuck entry; for one a board answer's job session opened before the shared work moved here, its job not ended; and for one on a second branch, and an entry offered to nobody, that a stage's session claimed beside its own; a branch leaving the file once its record names it with its pull request, that pull request still no order here at any pass between; a stage's session whose record says all it holds making no write of the file; that pull request, and one whose entry is claimed there, having no stuck entry on this home while they count and a whole wait after, but read as today where a session here holds it too; a decided line claimed there given no job and no stuck entry; a claim and a branch counting for nothing past twelve hours; a claim released gone at the next pass; the refusal's words for a record and for a claim, and what `--force` does to each; a push that fails leaving the claim and its warning, and that claim ended with one note where the other home claimed the entry meanwhile; with no other home listed, the command making no push; a home with no team on the repo listing its claim and its session's branch at the next pass, so its red pull request is no order on the other home, and taking both off once they end; two homes with no team there, one claim on each, listing each other, and one entry claimed on both ended on the second to write; neither stopping the other home's teams or refusing their Start. The design's marks for this entry are taken off.
++
++**Log:**
++- 2026-12-25: retitled: was "An entry a person's session holds on one home looks free to another home"
++- 2026-12-28: archived: Resolved — Built: a home's file lists its live sessions' claims and branches that no record says, the other home's offers, jobs, red-PR orders and rule 13 read them, and a new claim where another home is listed is granted by its push.
+diff --git a/src/sessionorc/agent.py b/src/sessionorc/agent.py
+index c1d2193d48aa4383c81ab2bc6745611c900c78c5..90b203a9db3f34e4d8fceb04a03f6f3cfcf5af70 100644
+--- a/src/sessionorc/agent.py
++++ b/src/sessionorc/agent.py
+@@ -6183,13 +6183,42 @@ class HostAgent(
+             and (words := settle_mod.team_refusal(self._ledger_entry(s, entry.ref), s.team, s.name or s.id))
+         ):
+             raise RpcError(words)  # another team's entry, or one that needs a team: `force` passes it (§4.4, TD-730)
+-        holder = self._lease_holder(s, entry) if new_claim else None
++        holder = self._lease_check(s, entry, force) if new_claim else None
++        # a renewal of a claim this session holds is granted by no push: the step writes its new instant (§4.4c)
++        renewal = new_claim and any(o.id == s.id for o, _, _ in self._live_claims(entry.ref, self._claim_repo(s)))
++        held_forced = any(e.forced and e.status == "claimed" and s._is_ref(e.ref, entry.ref) for e in s.progress)
++        entry.forced = new_claim and bool(force or held_forced)
++        asks = self._homes_claiming(s, entry.ref, force) if new_claim and not renewal else contextlib.nullcontext({})
++        async with asks as there:  # type: ignore[attr-defined]
++            if words := there.get("refused"):
++                raise RpcError(words)
++            if new_claim:  # again: another claim may have landed here while the homes' file was written
++                holder = self._lease_check(s, entry, force)
++            out = await self._progress_write(s, entry, caller)
++        if holder is not None and not out.get("refused"):
++            out["lease_overridden"] = holder
++        elif there.get("overridden"):
++            out["lease_overridden"] = {"session": there["overridden"], "at": entry.at}
++        if why_untold := there.get("untold"):
++            out["homes_untold"] = f"the other homes have not been told of this claim: {why_untold}"
++        if said and said["line"]:
++            out["checks_said"] = said["line"]
++        return out
++
++    def _lease_check(self, s: Session, entry: ProgressEntry, force: bool) -> dict[str, str] | None:
++        """`_lease_holder`, raised as its refusal where `force` does not pass it."""
++        holder = self._lease_holder(s, entry)
+         if holder is not None and not force:
+             raise RpcError(
+                 f"{entry.ref} is claimed by {holder['session']} since {holder['at']} (a lease, design §4.8): pick "
+                 "another reference, or claim it anyway with --force",
+                 holder=holder,
+             )
++        return holder
++
++    async def _progress_write(self, s: Session, entry: ProgressEntry, caller: Any) -> dict[str, Any]:
++        """`rpc_progress`'s write of an entry it did not refuse, and what a claim or a drop takes with it."""
++        status = entry.status
+         mine = s._prefixes()
+         claimed_at = next(
+             (e.at for e in s.progress if entryid.same(e.ref, entry.ref, mine) and e.status == "claimed"), None
+@@ -6230,12 +6259,7 @@ class HostAgent(
+                 "still hold the work",
+                 wake="person",
+             )
+-        out = await self._report(s, applied, entry)
+-        if holder is not None and applied:
+-            out["lease_overridden"] = holder
+-        if said and said["line"]:
+-            out["checks_said"] = said["line"]
+-        return out
++        return await self._report(s, applied, entry)
+ 
+     def _settle_refusal(self, s: Session, ref: str) -> str | None:
+         """Why a declared claim on a ledger entry is refused because it settles (design §4.8 *A claim is a
+diff --git a/src/sessionorc/agent_homes.py b/src/sessionorc/agent_homes.py
+index a6d19f9cac4182f7bb20f45dc20f0d67fca5b95c..672e932853ac3c2e1914de752e0839beb1ea28ef 100644
+--- a/src/sessionorc/agent_homes.py
++++ b/src/sessionorc/agent_homes.py
+@@ -10,20 +10,22 @@ repo's state, and the copy is kept by the call's own `save` before anything else
+ from __future__ import annotations
+ 
+ import asyncio
++import contextlib
+ import copy
+ import time
+-from collections.abc import Awaitable, Callable, Mapping
++from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
++from datetime import UTC, datetime
+ from pathlib import PurePath
+ from typing import Any
+ 
+-from sessionorc import agent_common, hosts, naming, paths, reports, stall, teamstore
++from sessionorc import agent_common, hosts, mail, naming, paths, reports, stall, teamstore
+ from sessionorc import settings as settings_mod
+ from sessionorc import sync as sync_mod
+ from sessionorc import work as work_mod
+ from sessionorc.agent_common import RpcError, log
+ from sessionorc.agent_stage import home_call
+ from sessionorc.mail import PERSON
+-from sessionorc.models import now_iso
++from sessionorc.models import ProgressEntry, Session, is_ended, now_iso
+ 
+ HOMES = "homes"  # the `shiftlead.home_calls` entry point, and the `host` record's section
+ NOT_OURS_FOR = (
+@@ -97,19 +99,118 @@ class HomesMixin:
+         """One call on the homes' files of the repo at `root` (`shiftlead.homes.call`), in a thread, in its turn.
+         `in_turn` gives the arguments read from this home's own state, once the turn is taken: a call that waited behind
+         a **Delete** reads them as the Delete left them."""
+-        repo = PurePath(root).name
+         me = await self._homes_me(root, login=op != "shared")
+-        async with self._homes_lock(repo):
+-            me["id"] = self._homes_id()  # as `--new-id` left it, where this call waited behind one
++        async with self._homes_lock(PurePath(root).name):
+             if in_turn is not None:
+                 kw.update(await in_turn())
+-            loop = asyncio.get_running_loop()
+-            state = copy.deepcopy((self._homes_rec().get("repos") or {}).get(repo) or {})
+-
+-            def save() -> None:
+-                asyncio.run_coroutine_threadsafe(self._homes_keep(repo, copy.deepcopy(state)), loop).result(30)
++            return await self._homes_in_turn(root, me, op, **kw)
+ 
+-            return await asyncio.to_thread(home_call(HOMES).call, op, root=root, me=me, state=state, save=save, **kw)
++    async def _homes_in_turn(self, root: str, me: dict[str, Any], op: str, **kw: Any) -> Any:
++        """`_homes`' call itself, the repo's turn already held."""
++        repo = PurePath(root).name
++        me = {**me, "id": self._homes_id()}  # as `--new-id` left it, where this call waited behind one
++        loop = asyncio.get_running_loop()
++        state = copy.deepcopy((self._homes_rec().get("repos") or {}).get(repo) or {})
++
++        def save() -> None:
++            asyncio.run_coroutine_threadsafe(self._homes_keep(repo, copy.deepcopy(state)), loop).result(30)
++
++        return await asyncio.to_thread(home_call(HOMES).call, op, root=root, me=me, state=state, save=save, **kw)
++
++    def _homes_claim_repo(self, root: str) -> str:
++        """The name the checkout at `root`'s claims are read under (`mail.claim_repo`)."""
++        return str((self._repos.get(root) or {}).get("name") or PurePath(root).name)  # type: ignore[attr-defined]
++
++    def _homes_live(self, root: str) -> list[dict[str, Any]]:
++        """Every live session of the repo at `root`, the home's and its nodes' (§4.4c *A claim no team made*):
++        `{id, branch, claims: [{ref, at, forced}]}`, the branch the one its checkout stands on."""
++        repo = self._homes_claim_repo(root)
++        graph = self._graph()  # type: ignore[attr-defined]
++        addresses = {id(s): str(a) for a, s in graph.items()}
++        out: dict[str, dict[str, Any]] = {}
++
++        def row(s: Session) -> dict[str, Any]:
++            address = addresses[id(s)]
++            # a session of another repo is here for its claim alone: its checkout's branch is not one of this repo
++            ours = self._claim_repo(s).casefold() == repo.casefold()  # type: ignore[attr-defined]
++            branch = (s.git or {}).get("branch") if ours else None
++            return out.setdefault(address, {"id": address, "branch": branch, "claims": []})
++
++        for s in graph.values():
++            if not is_ended(s) and self._claim_repo(s).casefold() == repo.casefold():  # type: ignore[attr-defined]
++                row(s)
++        for s, ref, at in self._live_claims(repo=repo):  # type: ignore[attr-defined]
++            forced = any(e.forced and e.status == "claimed" and e.at == at for e in s.progress)
++            row(s)["claims"].append({"ref": ref, "at": at, "forced": forced})
++        return list(out.values())
++
++    async def _homes_lost(self, repo: str, lost: tuple[tuple[str, str, str], ...]) -> None:
++        """A claim here that another home holds by the time it can be written (§4.4c *A claim no team made*): ended,
++        and its session sent one note with the refusal's words. `repo` is the claim repo `lost`'s references are in,
++        each given without it: a claim is found by both together, however its session wrote it."""
++        for address, ref, words in lost:
++            s = self._graph().get(address)  # type: ignore[attr-defined]
++            if s is None:
++                continue
++            want, theirs = mail.claim_key(ref, repo), self._claim_repo(s)  # type: ignore[attr-defined]
++            held = [
++                e.ref
++                for e in s.progress
++                if e.status == "claimed" and e.source == "declared" and mail.same_claim(want, e.ref, theirs)
++            ]
++            ended: list[str] = []
++            for written in held:  # one entry claimed in two spellings is two claims, and one note
++                entry = ProgressEntry(ref=written, status="dropped", why=words)
++                if s.report_progress(entry):
++                    await self._report(s, True, entry)  # type: ignore[attr-defined]
++                    ended.append(written)
++            if not ended:
++                continue
++            try:
++                self._system_note(address, f"your claim on {ended[0]} is ended: {words}")  # type: ignore[attr-defined]
++            except Exception:  # noqa: BLE001 — the claim is ended either way; a note that fails is a log line
++                log.exception("%s could not be told that its claim on %s is ended", address, ended[0])
++
++    @contextlib.asynccontextmanager
++    async def _homes_claiming(self, s: Session, ref: str, force: bool) -> AsyncIterator[dict[str, Any]]:
++        """A new claim's part of the homes' files (§4.4c *A claim no team made*), around the write of the claim on
++        the record: `{refused}`, `{untold}` or `{}` with `overridden` (`homes.claim`). The repo's turn is held until
++        the body ends, so no step writes the file between the push and the record. With no other home listed by the
++        last step's reading nothing is asked or pushed."""
++        name, _ = mail.claim_key(ref, self._claim_repo(s))  # type: ignore[attr-defined]
++        root = next(
++            (str(r) for r in hosts.local_host().repos() if self._homes_claim_repo(str(r)).casefold() == name), None
++        )
++        dirname = PurePath(root).name if root else ""
++        branch, hid = self._homes_predicate(dirname)
++        if self.mode == "node" or root is None or branch is None:  # type: ignore[attr-defined]
++            yield {}
++            return
++        if not home_call(HOMES).others(branch, hid, datetime.now(UTC)):
++            yield {}
++            return
++        if held := self._homes_held_now(dirname):
++            yield {"untold": held}
++            return
++        me = await self._homes_me(root)
++        async with self._homes_lock(dirname):
++            live = self._homes_live(root)
++            address = str(self._address(s))  # type: ignore[attr-defined]
++            mine = next((r for r in live if r["id"] == address), None)
++            if mine is None:
++                live.append(mine := {"id": address, "branch": None, "claims": []})
++            mine["claims"].append({"ref": mail.claim_key(ref, name)[1], "at": now_iso(), "forced": force})
++            try:
++                got = await self._homes_in_turn(root, me, "claim", repo=name, ref=ref, live=live, force=force)
++            except Exception as e:  # noqa: BLE001 — a network's fault stops nobody: the claim stands here, and says so
++                log.warning("the claim on %s was not written to the homes' file of %s", ref, dirname, exc_info=True)
++                got = {"untold": str(e)}
++            yield got
++
++    def _homes_elsewhere(self, repo: str) -> Any:
++        """What the other homes' live sessions hold, as the last homes' step read it (`homes.elsewhere`)."""
++        branch, me = self._homes_predicate(repo)
++        return home_call(HOMES).elsewhere(me, branch)
+ 
+     def _homes_set_up(self, repo: str, doc: Mapping[str, Any] | None) -> list[str] | None:
+         """The teams this home's settings put on `repo`; None where the settings cannot be read."""
+@@ -131,7 +232,7 @@ class HomesMixin:
+             nonlocal doc
+             doc = await asyncio.to_thread(settings_mod.read)
+             marks = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
+-            return {"marks": marks, "set_up": self._homes_set_up(repo, doc)}
++            return {"marks": marks, "set_up": self._homes_set_up(repo, doc), "live": self._homes_live(root)}
+ 
+         try:
+             got = await self._homes(root, "step", in_turn=own, repo=repo, first=first)
+@@ -165,6 +266,7 @@ class HomesMixin:
+             await self._homes_stamp(root, got.branch)
+         await self._homes_stop(repo, got.stop)
+         await self._homes_end(repo, got.end)
++        await self._homes_lost(self._homes_claim_repo(root), got.lost)
+         for fold, text in got.notes:
+             try:
+                 self._system_note(PERSON, text, fold=fold)  # type: ignore[attr-defined]
+@@ -242,6 +344,8 @@ class HomesMixin:
+         duty has something to do, over a tip asked of origin now. None: origin or the branch could not be asked, so
+         the duty is not begun and the next pass tries again. A reading that finds a foreign mark or a higher `format`
+         runs the homes' step, which begins the wait or the standing aside, and the duty is not begun."""
++        if not root:  # a record with no repo has no other home: never read whatever repo this process stands in
++            return True
+         repo = PurePath(root).name
+         left: set[str] = self.__dict__.setdefault("_shared_left", set())  # refused a duty: see `_homes_due_again`
+         if self._homes_held_now(repo):
+diff --git a/src/sessionorc/agent_tick.py b/src/sessionorc/agent_tick.py
+index aab9352f6333a56da495316fb22e8a25ced94095..650890701239f800c817e25bde7276d52a80aee7 100644
+--- a/src/sessionorc/agent_tick.py
++++ b/src/sessionorc/agent_tick.py
+@@ -1038,6 +1038,8 @@ class TickMixin:
+                 waits = waits if waits is not None else {}
+             settled = stuck_mod.board_read(reading) == "good" and stuck_mod.ledger_read(reading)
+             facts = self._pr_facts(graph, root, reading, roots, now) if settled and waits is not None else None
++            dirname = PurePath(root).name
++            there = self._homes_elsewhere(dirname)  # type: ignore[attr-defined] — §4.4c *A claim no team made*
+             for row in prs["open"]:
+                 n = row.get("number") if isinstance(row, dict) else None
+                 if not isinstance(n, int) or row.get("draft") or row.get("fork"):
+@@ -1049,6 +1051,14 @@ class TickMixin:
+                     wait = {} if mine else {"why": "elsewhere"}
+                 if wait.get("why") == "board":
+                     continue
++                # no record carries it and no session here holds it, and one of another home does, or claims its
++                # entry: elsewhere for as long as that counts (§4.4c *Stuck work another home has*, 3)
++                if facts is not None and not wait.get("by"):
++                    mine = any(workorders.holds_pr(r, row) for r in facts["peers"].values())
++                    entry = str(wait.get("offer") or facts["names"].get(n) or "")
++                    theirs = there.holds_pr(row, dirname) or (bool(entry) and there.claimed(entry, dirname))
++                    if theirs and not mine and not (entry and stuck_mod.holders(entry, facts["peers"], now)):
++                        wait = {"why": "elsewhere"}
+                 stored = {m: d[key] for m, d in kept.items() if key in d}
+                 unread = row.get("outside") == reports.LOGIN_UNREAD or stuck_mod.pr_open_at(row.get("updated")) is None
+                 if unread or not settled:
+@@ -1232,6 +1242,9 @@ class TickMixin:
+                 held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], ref))), default=None)
+                 muted = stuck_mod.asked_about(o, asked, str(reading.get("name") or ""))
+                 waits = (self._board_waits.get(name) or {}).get(key.removeprefix(workorders.PREFIX)) or {}
++                if not waits and not held:  # no job pass read it: another home's claim holds it (§4.4c, 3)
++                    there = self._homes_elsewhere(name)  # type: ignore[attr-defined]
++                    waits = {"why": "elsewhere"} if there.claimed(ref, name) else waits
+                 if name in self.__dict__.get("_homes_held", {}):
+                     away = not held  # a home held back reads what a session here holds alone
+                 else:  # `unheld`: no record says whose it is, so a session here holding it comes first
+@@ -6777,10 +6790,13 @@ class TickMixin:
+                 entries = (r.get("ledger") or {}).get("entries") or []
+                 prio = {e["id"]: e.get("priority") or "" for e in entries if isinstance(e, dict) and e.get("id")}
+                 told_was = old.get("told") or {}
++                dirname = PurePath(root).name
++                # what another home's live session holds is no order here (§4.4c *A claim no team made*)
++                theirs = functools.partial(self._homes_elsewhere(dirname).holds_pr, repo=dirname)  # type: ignore[attr-defined]
+                 person: list[dict[str, Any]] = []
+                 if unserved:  # no order in an unserved repo but the gate sweep's, the person's (§5, TD-1011, TD-1854)
+                     got, got_told, got_notes = workorders.red_prs(
+-                        prs, mine, now, told_was, ORPHAN_AFTER, prio, key=key, reads=pr_reads
++                        prs, mine, now, told_was, ORPHAN_AFTER, prio, key=key, reads=pr_reads, elsewhere=theirs
+                     )
+                     gates = {
+                         str(p["number"]) for p in prs if isinstance(p, dict) and reports.gate_head(p.get("branch"))
+@@ -6792,8 +6808,9 @@ class TickMixin:
+                     orders = []
+                 else:
+                     orders, told, notes = workorders.red_prs(
+-                        prs, mine, now, told_was, ORPHAN_AFTER, prio, filing_after=filing_after, key=key, reads=pr_reads
+-                    )
++                        prs, mine, now, told_was, ORPHAN_AFTER, prio,
++                        filing_after=filing_after, key=key, reads=pr_reads, elsewhere=theirs,
++                    )  # fmt: skip
+                 by_id = {x.id: x for x in mine}
+                 for sid, pr in notes:
+                     rec = by_id[sid]  # addressed as mail is: a node's record as `<id>@<host>`
+diff --git a/src/sessionorc/models.py b/src/sessionorc/models.py
+index cdf9eca67a9c045adf3b4b0901e489d2de360d0e..ed44c3cd6d931ea83787b45a9ecb4c33fd9cc4c5 100644
+--- a/src/sessionorc/models.py
++++ b/src/sessionorc/models.py
+@@ -385,6 +385,8 @@ class ProgressEntry:
+     # rule 10's read at a head clears it; `unknown` when the home could not read them. Not `checks`,
+     # which rule 10's record field and the PR reading already use.
+     ci: str | None = None
++    # claimed with `--force`: the homes' step ends no such claim for what another home holds (§4.4c)
++    forced: bool = False
+ 
+     def to_dict(self) -> dict[str, Any]:
+         return asdict(self)
+diff --git a/src/sessionorc/workorders.py b/src/sessionorc/workorders.py
+index fc1e0be7fdd9a876ec431b972ad16d88f80a25c7..cb49329b7568b2f8ce35cc46c0b958d2003cb9b1 100644
+--- a/src/sessionorc/workorders.py
++++ b/src/sessionorc/workorders.py
+@@ -25,7 +25,7 @@ import re
+ import signal
+ import subprocess
+ import threading
+-from collections.abc import Iterable, Mapping, Sequence
++from collections.abc import Callable, Iterable, Mapping, Sequence
+ from dataclasses import dataclass
+ from datetime import date, datetime, timedelta
+ from functools import cache
+@@ -1318,6 +1318,7 @@ def red_prs(
+     filing_after: timedelta | None = None,
+     key: list[str] | None = None,
+     reads: dict[str, list[dict[str, Any]]] | None = None,
++    elsewhere: Callable[[dict[str, Any]], bool] = lambda _pr: False,
+ ) -> tuple[list[dict[str, Any]], dict[str, dict[str, str]], list[tuple[str, dict[str, Any]]]]:
+     """A repo's red PRs read against its live records: the `pr:<n>` orders, the memory of whom was
+     told (`{n: {red_since, at}}`, one per red spell), and the notes to send now `(record id, pr)`.
+@@ -1340,6 +1341,10 @@ def red_prs(
+     long it is red (design §4.4 *A draft is no work order*, TD-745); its spell's memory is kept, so a PR
+     marked ready red past `after` is an order at once and a holder told before the draft is not told again.
+ 
++    One `elsewhere` names, which a live session of another home holds (§4.4c *A claim no team made*), is no order:
++    that home's session is at work on it. A holder here is told as of any it holds, and with none here nothing is
++    said. Its spell's memory is kept.
++
+     A fork's PR (the reading's `fork`) is no order and no note either (design §4.4 *A fork's PR is no work
+     order*, TD-1285): its fix is its author's, and running its code here is the person's call. Nor is another login's
+     the person has not handed over, a sync's included, nor any while the home's login is unread (`outside`, TD-3150).
+@@ -1387,6 +1392,9 @@ def red_prs(
+         if filing and not is_filing_order(pr, now, filing_after or after, key, reads):
+             continue  # not yet, or not now: its spell's memory kept while it is a filing row (TD-1811)
+         holders = [r for r in records if holds_pr(r, pr)]
++        theirs_too = elsewhere(pr)  # held by a session of another home (§4.4c): no order while it is
++        if theirs_too and not holders:
++            continue
+         if not holders and (sync or gate or handed):
+             orders.append(pr_order(pr, priorities))
+             continue
+@@ -1400,7 +1408,7 @@ def red_prs(
+         if was is None:
+             kept[num] = {"red_since": since, "at": now.isoformat()}
+             notes.extend((r.id, pr) for r in holders)
+-        elif now - must(was["at"]) >= after:
++        elif now - must(was["at"]) >= after and not theirs_too:
+             orders.append(pr_order(pr, priorities))
+     orders.sort(key=lambda o: (not o.get("sync"), bool(o.get("filing"))))  # sync first, filing last (stable)
+     return orders, kept, notes
+diff --git a/src/shiftlead/cli.py b/src/shiftlead/cli.py
+index 534ea65ac6bfe6aee6653fed12ac4c25406035f6..057745124e6708daa040dfd45b31ccb0de86c623 100644
+--- a/src/shiftlead/cli.py
++++ b/src/shiftlead/cli.py
+@@ -4551,6 +4551,8 @@ def cmd_progress(args: argparse.Namespace) -> int:
+     # a slice (TD-325): the reply says the entry stays claimed, which the report line cannot; a `done`
+     # with a PR is told what its checks read (§4.8, TD-637): pending, unknown, closed, not required
+     said = f"\n  {s['checks_said']}" if s.get("checks_said") else ""
++    if (untold := s.get("homes_untold")) and not args.json:
++        print(f"{s['id']}: {untold}", file=sys.stderr)
+     return emit(args, s, lambda: print(f"{s['id']}: {s.get('slice') or report_line(s) or args.ref}{said}"))
+ 
+ 
+diff --git a/src/shiftlead/homes.py b/src/shiftlead/homes.py
+index 02e36e1ef9f4c7df16296aa805aded48e60dbe6f..78bab69690fc458443e74ed3e11d19db4a3fbe61 100644
+--- a/src/shiftlead/homes.py
++++ b/src/shiftlead/homes.py
+@@ -23,11 +23,27 @@ from typing import Any
+ 
+ import yaml
+ 
+-from sessionorc import yamltext
++from sessionorc import gitinfo, yamltext
+ from sessionorc.instants import instant
+ from shiftlead import flow3, stage_job
+-from shiftlead.stagerecord import HOME, StageStore, StateError, StateMoved, StateRefused
+-from shiftlead.statebranch import DIR, SHARED, does_shared, listed, others_listed, shared_taker, teams_of
++from shiftlead.stage_audit import lease_ref
++from shiftlead.stage_fetch import pushed_branches
++from shiftlead.stage_job_start import lane_of
++from shiftlead.stagerecord import HOME, StageStore, StateError, StateMoved, StateRefused, stage_words
++from shiftlead.statebranch import (
++    DIR,
++    SHARED,
++    Elsewhere,
++    canon_ref,
++    does_shared,
++    listed,
++    name_of,
++    others_listed,
++    same_ref,
++    shared_taker,
++    teams_of,
++)
++from shiftlead.statebranch import elsewhere as _elsewhere
+ 
+ log = logging.getLogger(__name__)
+ 
+@@ -173,14 +189,6 @@ def _iso(now: datetime) -> str:
+     return now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+ 
+ 
+-def name_of(hid: str, files: Mapping[str, Mapping[str, Any]]) -> str:
+-    """The home's name; two alike are drawn with four characters of their ids."""
+-    name = str((files.get(hid) or {}).get("name") or hid)
+-    if sum(1 for d in files.values() if str(d.get("name")) == name) > 1:
+-        return f"{name} ({hid[:4]})"
+-    return name
+-
+-
+ def others(branch: Branch, me: str, now: datetime) -> dict[str, Mapping[str, Any]]:
+     """The other listed homes' files, by id."""
+     return others_listed(branch.files, branch.shared, me, now)
+@@ -236,6 +244,222 @@ def record_elsewhere(me: str, branch: Branch | None, now: datetime | None = None
+     return ask
+ 
+ 
++# -- what live sessions hold and no record says (§4.4c *A claim no team made*) -----------------------------
++
++CLAIM_PUSHES = 6  # a claim's push, and the five times it is made again where origin refuses it for its lease
++UNTOLD_MOVED = "the branch moved at every push"
++
++
++def elsewhere(me: str, branch: Branch | None, now: datetime | None = None) -> Elsewhere:
++    """What the other listed homes hold, from one reading of the branch; nothing where none was taken."""
++    if branch is None:
++        return Elsewhere()
++    return _elsewhere(branch.files, branch.shared, me, now or datetime.now(UTC))
++
++
++def live_holds(
++    live: Iterable[Mapping[str, Any]],
++    *,
++    repo: str,
++    records: Mapping[str, Mapping[str, Any]],
++    jobs: Mapping[str, Mapping[str, Any]],
++    audits: Mapping[tuple[str, str], Mapping[str, Any]],
++    default: str,
++    pushed: Collection[str] | None,
++    had: Collection[str] = (),
++) -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]]]:
++    """A home file's `claims` and `branches`, from the repo's live sessions (`{id, branch, claims: [{ref, at}]}`) and
++    this home's open records. Left out is what a record says already: the claim on what an open record is for, and a
++    branch an open record names together with its pull request. `pushed` are origin's branches; None, origin not read,
++    keeps a branch `had` listed and adds none."""
++    open_entries = {k: r for k, r in records.items() if not r.get("closed_at")}
++    open_jobs = [r for r in jobs.values() if not r.get("closed_at")]
++    said = [*open_entries, *(lane_of(r) for r in open_jobs), *(lease_ref(t, a) for t, a in audits)]
++    named = {str(r.get("branch")) for r in [*open_entries.values(), *open_jobs] if r.get("branch") and r.get("pr")}
++    claims: dict[str, dict[str, str]] = {}
++    branches: dict[str, dict[str, str]] = {}
++    for s in live:
++        for c in s.get("claims") or ():
++            ref, at = str(c["ref"]), str(c["at"])
++            if any(same_ref(ref, x, repo) for x in said):
++                continue
++            if ref not in claims or claims[ref]["at"] < at:
++                claims[ref] = {"by": str(s["id"]), "at": at}
++        b = s.get("branch")
++        if b and b != default and b not in named and b in (had if pushed is None else pushed):
++            branches.setdefault(str(b), {"by": str(s["id"])})
++    return claims, branches
++
++
++@dataclass(frozen=True)
++class Holder:
++    """Who on another home holds a reference: by a `record` or a `claim`, and the words a claim is refused with."""
++
++    kind: str
++    words: str
++
++
++def _clock(at: Any) -> str:
++    when = instant(at)
++    return when.astimezone().strftime("%H:%M") if when is not None else "an unknown time"
++
++
++CANNOT_ASK = "that home cannot be asked from here"
++
++
++def held_by(
++    ref: str,
++    *,
++    repo: str,
++    me: str,
++    branch: Branch,
++    records: Mapping[str, Mapping[str, Any]],
++    jobs: Mapping[str, Mapping[str, Any]],
++    now: datetime,
++) -> Holder | None:
++    """Whether another home's open record or claim holds `ref` (§4.4c *A claim no team made*), a record first."""
++    theirs = not_mine(me, branch, now)
++    rows = [(tid, r) for tid, r in records.items()] + [(lane_of(r), r) for r in jobs.values() if not r.get("closed_at")]
++    for what, r in rows:
++        if r.get("closed_at") or not theirs(r.get("team")):
++            continue
++        refs = [what, *([f"pr:{r['pr']}"] if r.get("pr") else [])]
++        if not any(same_ref(ref, x, repo) for x in refs):
++            continue
++        team = str(r.get("team"))
++        name = whose(team, me, branch, now).name or UNLISTED_WORDS
++        stage = f", in {stage_words(str(r['stage']))}" if r.get("stage") else ""
++        since = _clock(r.get("entered_at") or r.get("opened_at"))
++        return Holder("record", f"{ref} is with {team} on {name}{stage} since {since}; {CANNOT_ASK}")
++    if claim := elsewhere(me, branch, now).claim(ref, repo):
++        return Holder("claim", f"{ref} is claimed on {claim.name} since {_clock(claim.at)}; {CANNOT_ASK}")
++    return None
++
++
++@dataclass(frozen=True)
++class _Holds:
++    """This home's file's `claims` and `branches`, and the new claims another home holds, `(session, ref, words)`."""
++
++    claims: Mapping[str, Any]
++    branches: Mapping[str, Any]
++    lost: tuple[tuple[str, str, str], ...] = ()
++
++
++def _kept(doc: Mapping[str, Any] | None) -> _Holds:
++    """What the home's file lists now; nothing where it was taken."""
++    if not doc or doc.get("taken"):
++        return _Holds({}, {})
++    return _Holds(dict(doc.get("claims") or {}), dict(doc.get("branches") or {}))
++
++
++def _holds(
++    store: StageStore,
++    me: str,
++    branch: Branch,
++    doc: Mapping[str, Any] | None,
++    live: Collection[Mapping[str, Any]],
++    *,
++    repo: str,
++    default: str,
++    pushed: Collection[str] | None,
++    now: datetime,
++) -> _Holds:
++    """`live_holds` over this home's open records, but for a claim the file does not list yet which another home holds
++    by now: that one is `lost`, unless it was forced (§4.4c: *the step that next writes it reads the others first*)."""
++    had = _kept(doc)
++    if not any(s.get("claims") or (s.get("branch") and s.get("branch") != default) for s in live):
++        return _Holds({}, {})  # nothing to list: no record is read
++    records, jobs, audits = store.entries(), store.jobs(), store.audits()
++    theirs = not_mine(me, branch, now)
++    claims, branches = live_holds(
++        live,
++        repo=repo,
++        records={k: r for k, r in records.items() if not theirs(r.get("team"))},
++        jobs={k: r for k, r in jobs.items() if not theirs(r.get("team"))},
++        audits={k: r for k, r in audits.items() if not theirs(k[0])},
++        default=default,
++        pushed=pushed,
++        had=had.branches,
++    )
++    forced = {canon_ref(str(c["ref"])) for s in live for c in s.get("claims") or () if c.get("forced")}
++    lost = []
++    for ref, claim in list(claims.items()):
++        if canon_ref(ref) in forced or any(same_ref(ref, x, repo) for x in had.claims):
++            continue
++        holder = held_by(ref, repo=repo, me=me, branch=branch, records=records, jobs=jobs, now=now)
++        if holder is not None:
++            del claims[ref]
++            lost.append((claim["by"], ref, holder.words))
++    return _Holds(claims, branches, tuple(lost))
++
++
++def claim(
++    store: StageStore,
++    me: Me,
++    state: dict[str, Any],
++    save: Callable[[], None],
++    *,
++    repo: str,
++    ref: str,
++    live: Collection[Mapping[str, Any]],
++    force: bool = False,
++    now: datetime | None = None,
++) -> dict[str, Any]:
++    """A new claim where another home is listed (§4.4c *A claim no team made*): the others' records and claims read,
++    and the claim pushed in this home's file before the command answers. `{refused}` where one holds it; `{untold}`,
++    why, where the branch could not be read or written and the claim stands here alone; else `{}`, with `overridden`
++    where `force` passed another home's claim. A record is never passed."""
++    store.home = me.id
++    now = now or datetime.now(UTC)
++    if not store.has_origin():
++        return {}
++    for _attempt in range(CLAIM_PUSHES):
++        try:
++            store.ask()  # before the span, inside which origin is never asked
++            with store.locked():
++                branch = read(store)
++                if not branch.present:
++                    return {}
++                if words := held_back(state, branch, repo, me.id):
++                    return {"untold": words}
++                if not others(branch, me.id, now):
++                    return {}
++                holder = held_by(
++                    ref, repo=repo, me=me.id, branch=branch, records=store.entries(), jobs=store.jobs(), now=now
++                )
++                if holder is not None and (holder.kind == "record" or not force):
++                    return {"refused": holder.words}
++                doc = branch.files.get(me.id)
++                taken = (doc or {}).get("taken")
++                if isinstance(taken, Mapping) and state.get("told_taken") != _taken_key(taken):
++                    # a write now would take `taken` off before the step has ended what it must (*A home that is gone*)
++                    return {"untold": taken_words(repo, name_of(str(taken.get("by") or ""), branch.files))}
++                confirm_writing(doc, state)
++                holds = _holds(
++                    store, me.id, branch, doc, live,
++                    repo=repo, default=gitinfo.default_branch(store.root), pushed=None, now=now,
++                )  # fmt: skip
++                out = {"overridden": holder.words} if holder is not None else {}
++                if not any(same_ref(ref, x, repo) for x in holds.claims):
++                    return out  # its record says it already
++                base = _file(me, {}) if doc is None or doc.get("taken") else _bare(doc)
++                write_file(
++                    store,
++                    me.id,
++                    {**base, "claims": holds.claims},
++                    state,
++                    save,
++                    now,
++                    f"shiftlead: home {me.name} claims",
++                )
++                return out
++        except StateMoved:
++            continue
++        except StateError as e:
++            return {"untold": str(e)}
++    return {"untold": UNTOLD_MOVED}
++
++
+ def begins_here(
+     me: str,
+     branch: Branch | None,
+@@ -397,6 +621,7 @@ class StepResult:
+     teams: tuple[str, ...] = ()
+     refused: dict[str, str] = field(default_factory=dict)  # why each team not started here may not be, for the pages
+     newer: str | None = None
++    lost: tuple[tuple[str, str, str], ...] = ()  # `(session, ref, words)`: claims here that another home holds
+ 
+ 
+ def _start_wait(state: dict[str, Any], now: datetime, seen: Any = None) -> None:
+@@ -471,14 +696,14 @@ def _marked(mark: Any) -> str:
+     return "stopped" if isinstance(mark.get("stopped"), Mapping) else ""
+ 
+ 
+-def _file(me: Me, teams: Mapping[str, Any]) -> dict[str, Any]:
++def _file(me: Me, teams: Mapping[str, Any], holds: _Holds | None = None) -> dict[str, Any]:
+     return {
+         "format": FORMAT,
+         "name": me.name,
+         "teams": dict(sorted(teams.items())),
+         **({"login": me.login} if me.login else {}),
+-        "claims": {},  # TD-3959
+-        "branches": {},
++        "claims": dict(sorted(holds.claims.items())) if holds else {},
++        "branches": dict(sorted(holds.branches.items())) if holds else {},
+     }
+ 
+ 
+@@ -526,10 +751,11 @@ def step(
+     set_up: Collection[str] | None,
+     now: datetime | None = None,
+     first: bool = False,
++    live: Collection[Mapping[str, Any]] | None = None,
+ ) -> StepResult:
+     """`_step` and, for the pages, why each of `set_up`'s teams that is not started may not be, and a newer home's words
+     (`newer`), which a started team's page says. A read that fails there leaves the step's result standing."""
+-    out = _step(store, me, state, save, repo=repo, marks=marks, set_up=set_up, now=now, first=first)
++    out = _step(store, me, state, save, repo=repo, marks=marks, set_up=set_up, now=now, first=first, live=live)
+     newer = higher_format(out.branch) if out.branch is not None else None
+     out.newer = held_words(newer, repo) if newer else None
+     try:
+@@ -556,17 +782,24 @@ def _step(
+     set_up: Collection[str] | None,
+     now: datetime | None,
+     first: bool,
++    live: Collection[Mapping[str, Any]] | None,
+ ) -> StepResult:
+     """The homes' step of one repo: reads the home's file and every other's, settles the list and writes. `marks` is the
+     `host` record's teams, `set_up` the teams this home's settings put on the repo (None: the settings cannot be read,
+-    so no team joins the list), `first` the step's first run since the host agent started. A read that fails raises
+-    `StateError`."""
++    so no team joins the list), `first` the step's first run since the host agent started, `live` the repo's live
++    sessions (`live_holds`), None where the caller reads none, so the file's claims and branches stand. A read that
++    fails raises `StateError`."""
+     store.home = me.id
+     now = now or datetime.now(UTC)
+     out = StepResult()
+     if not store.has_origin():
+         return out
+     before = (bool(state.get("wait")), bool(state.get("aside")))
++    default, pushed = "", frozenset[str]()
++    if live is not None:  # origin is asked for its branches before the span, and only where a session stands on one
++        default = gitinfo.default_branch(store.root)
++        if any(s.get("branch") and s.get("branch") != default for s in live):
++            pushed = pushed_branches(store.root)
+     with store.locked():
+         branch = read(store)
+         if not branch.present:
+@@ -620,7 +853,13 @@ def _step(
+             return out
+         if before != (bool(state.get("wait")), bool(state.get("aside"))):
+             save()  # the wait, or the standing aside, ended
+-        _settle(out, store, me, state, save, branch, doc, repo, marks, set_up, now, first)
++        holds = (
++            _kept(doc)
++            if live is None
++            else _holds(store, me.id, branch, doc, live, repo=repo, default=default, pushed=pushed, now=now)
++        )
++        out.lost = holds.lost
++        _settle(out, store, me, state, save, branch, doc, repo, marks, set_up, now, first, holds)
+     return out
+ 
+ 
+@@ -667,6 +906,7 @@ def _settle(
+     set_up: Collection[str] | None,
+     now: datetime,
+     first: bool,
++    holds: _Holds,
+ ) -> None:
+     marks = marks or {}
+     was_taken = bool(doc and doc.get("taken"))
+@@ -693,7 +933,7 @@ def _settle(
+     out.teams = tuple(sorted(mine))
+     taking = shared_taker(branch.files, branch.shared, me.id, mine, now)
+     named = bool(taking) or (branch.shared or {}).get("home") == me.id
+-    wanted = _file(me, mine) if mine or named else None
++    wanted = _file(me, mine, holds) if mine or holds.claims or holds.branches or named else None
+     wrote = instant(state.get("wrote"))
+     refused = instant(state.get("refused"))
+     if refused is not None and now - refused < HOURLY:
+@@ -822,7 +1062,9 @@ def start(
+                     also[copy] = None
+                 if branch.shared is None:  # the first home to list a team does the shared work, in this commit
+                     also[SHARED] = shared_text(me.id, now, "start")
+-                write_file(store, me.id, _file(me, mine), state, save, now, f"shiftlead: {team} listed", also)
++                write_file(
++                    store, me.id, _file(me, mine, _kept(doc)), state, save, now, f"shiftlead: {team} listed", also
++                )
+                 return None
+         except StateMoved:
+             if attempt == 3:
+@@ -867,7 +1109,7 @@ def delete_team(
+         mine = teams_of(doc)
+         if doc and not doc.get("taken") and team in mine:
+             del mine[team]
+-            if mine or (branch.shared or {}).get("home") == me.id:
++            if mine or doc.get("claims") or doc.get("branches") or (branch.shared or {}).get("home") == me.id:
+                 write_file(
+                     store, me.id, {**_bare(doc), "teams": mine}, state, save, now, f"shiftlead: {team} deleted", changes
+                 )
+@@ -957,7 +1199,9 @@ def take_over(
+                 changes[SHARED] = shared_text(me.id, now, "take-over")
+             gone = {"name": branch.files[source].get("name"), "taken": {"by": me.id, "at": _iso(now)}}
+             changes[_path(source)] = json.dumps(gone, indent=1) + "\n"
+-        write_file(store, me.id, _file(me, mine), state, save, now, f"shiftlead: taken over from {who}", changes)
++        write_file(
++            store, me.id, _file(me, mine, _kept(doc)), state, save, now, f"shiftlead: taken over from {who}", changes
++        )
+         return {"teams": teams, **moved, "from": who}
+ 
+ 
+@@ -1116,6 +1360,8 @@ def call(
+         return step(store, mine, state, save, **kw)
+     if op == "start":
+         return start(store, mine, state, save, **kw)
++    if op == "claim":
++        return claim(store, mine, state, save, **kw)
+     if op == "delete":
+         return delete_team(store, mine, state, save, **kw)
+     if op == "take_over":
+diff --git a/src/shiftlead/skill.md b/src/shiftlead/skill.md
+index 91516a3db84ae15dd82ba178a5798a82d4f3f75f..f9e4d158cfa1e0a4cc6f5f025f019e006e6ab8b4 100644
+--- a/src/shiftlead/skill.md
++++ b/src/shiftlead/skill.md
+@@ -85,7 +85,7 @@ Mutating — each one is a decision, so check the state first:
+ - **A stage's, an audit's or a job's session** ends its run with **`ao stage end <outcome> [--reason "…"]`** alone
+   (§4.9c); a refusal names the failed fact: work on, end again. An entry's end that goes to the person is refused once, saying what the question they will read needs: write it to a file and end again with `--question <file>`. The home took its claim at the offer and the end
+   releases it, so it takes no first claim and says no `done`, `none` (the out-of-work line above is a member's) or
+-  `ao progress restart`, which is refused (*a stage's session ends its stage*, §4.9e). Working past half a day, it claims its own ref again (`ao progress claim <ref>`): that renews the lease, which lapses after 12h.
++  `ao progress restart`, which is refused (*a stage's session ends its stage*, §4.9e). Working past half a day, it claims its own ref again (`ao progress claim <ref>`): that renews the lease, which lapses after 12h. A claim refused as held on another machine (*that home cannot be asked from here*): take another entry or ask your person, since no mail reaches that home.
+ - `ao doing "<one line>"` — what you are doing **now** (§4.8): your card shows it, with its age, in place of your terminal's last lines. Say it when you claim and whenever it changes.
+ - `ao keys <id> Key…` — raw keys, not for dialogs, menus, or another agent's composer; `ao focus <id>` attaches a terminal: for people, not for you.
+ 
+diff --git a/src/shiftlead/stage_fetch.py b/src/shiftlead/stage_fetch.py
+index 47461381055ffeeb0561f993408f8c7f331fdd9f..bcf242d0700be065b0495bcf85e6b6639c7f53ba 100644
+--- a/src/shiftlead/stage_fetch.py
++++ b/src/shiftlead/stage_fetch.py
+@@ -38,6 +38,7 @@ from shiftlead.stage_read import (
+     rows_for,
+ )
+ from shiftlead.stage_size import Limits
++from shiftlead.statebranch import NOWHERE, Elsewhere
+ 
+ TD_ID = re.compile(entryid.ID_ASCII)
+ 
+@@ -330,12 +331,20 @@ def _in_checkout(s: Session, node: str, paths: Collection[str]) -> bool:
+ 
+ 
+ def held_read(
+-    rows: Iterable[Mapping[str, Any]], read: SessionsRead, checkouts: Mapping[str, Collection[str]], *, local: str
++    rows: Iterable[Mapping[str, Any]],
++    read: SessionsRead,
++    checkouts: Mapping[str, Collection[str]],
++    *,
++    local: str,
++    there: Elsewhere = NOWHERE,
++    repo: str = "",
+ ) -> frozenset[int] | None:
+     """`RepoFacts.held`: the open pull requests a live session of this repo holds. `checkouts` are the repo's paths by
+     node, the home's under `""` or its name `local`, since one path can be another repo on another machine. None: a
+     node with a checkout of the repo was not read, so a session there may hold any of them and none can be offered as
+-    nobody's."""
++    nobody's. One another home's live session holds (`there`, of the repo `repo`, §4.4c *A claim no team made*) is
++    held too."""
++    rows = tuple(rows)
+     where: dict[str, list[str]] = {}
+     for node, paths in checkouts.items():
+         where.setdefault("" if node == local else node, []).extend(paths)
+@@ -346,7 +355,8 @@ def held_read(
+         for address, s in read.sessions.items()
+         if _in_checkout(s, node := naming.qualify(address, local=local).partition("@")[2], where.get(node, ()))
+     ]
+-    return held_on([dict(r) for r in rows], records)
++    theirs = {r["number"] for r in rows if isinstance(r.get("number"), int) and there.holds_pr(r, repo)}
++    return held_on([dict(r) for r in rows], records) | theirs
+ 
+ 
+ def looks_alone(s: Session) -> bool:
+@@ -600,6 +610,7 @@ class RepoFacts:
+     seen_by: SessionsRead | None = None  # the sessions as read, one address each, with the repo's `checkouts` by node
+     checkouts: Mapping[str, Collection[str]] | None = None
+     local: str = ""
++    there: Elsewhere = NOWHERE  # what the other homes' live sessions hold (§4.4c *A claim no team made*)
+ 
+     @cached_property
+     def index(self) -> LedgerIndex:
+@@ -694,6 +705,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
+         gates=repo.gates,
+         build_live=marked and build_live(repo, tid),
+         holds=_holds(repo) if marked else None,
++        claimed_elsewhere=repo.there.claimed(tid, Path(repo.root).name),
+     )
+ 
+ 
+@@ -702,7 +714,7 @@ def _holds(repo: RepoFacts) -> Callable[[Iterable[Mapping[str, Any]]], frozenset
+     read, checkouts, local = repo.seen_by, repo.checkouts, repo.local
+     if read is None or checkouts is None:
+         return None
+-    return lambda rows: held_read(rows, read, checkouts, local=local)
++    return lambda rows: held_read(rows, read, checkouts, local=local, there=repo.there, repo=Path(repo.root).name)
+ 
+ 
+ def build_live(repo: RepoFacts, tid: str) -> bool:
+diff --git a/src/shiftlead/stage_job_tick.py b/src/shiftlead/stage_job_tick.py
+index b0f24054c2c93fb66c9bd8e4aea9f393b8c14ce3..ed814c677cae5411d7ac19a7ac655bcab434dac6 100644
+--- a/src/shiftlead/stage_job_tick.py
++++ b/src/shiftlead/stage_job_tick.py
+@@ -43,6 +43,7 @@ from shiftlead.stage_job_pass import JobFacts, JobStep
+ from shiftlead.stage_merge import Gate, Head, Land
+ from shiftlead.stage_read import pickable_on
+ from shiftlead.stagerecord import StageStore, StateError
++from shiftlead.statebranch import NOWHERE, Elsewhere
+ 
+ log = logging.getLogger(__name__)
+ 
+@@ -114,6 +115,36 @@ def _look_of(looks: Mapping[str, Callable[[], str | None]]) -> Callable[[Mapping
+     return look
+ 
+ 
++def _drop_held_elsewhere(
++    objects: Mapping[str, dict[str, Any]],
++    jobs: Mapping[str, Mapping[str, Any]],
++    rows: Iterable[Mapping[str, Any]],
++    there: Elsewhere,
++    repo: str,
++) -> None:
++    """The objects with no open job here that another home's live session holds taken out of the seats' triggers
++    (§4.4c *A claim no team made*): a decided line or an answered entry claimed there, and a pull request claimed there
++    or on a branch a session there stands on. A job open here goes on."""
++    by_number = {r.get("number"): r for r in rows}
++    opened = {k for k, r in jobs.items() if not r.get("closed_at")}
++    for seat, got in objects.items():
++        for key in [k for k in got if k not in opened]:
++            if seat == "board-answers":
++                held = there.claimed(_line_ref(key), repo)
++            else:
++                n = int(key.removeprefix("pr-"))
++                held = there.holds_pr(by_number.get(n) or {"number": n}, repo)
++            if held:
++                del got[key]
++
++
++def _line_ref(key: str) -> str:
++    """The reference a board-answers job's session claims, from the job's key (`stage_job.order_key`)."""
++    if key.startswith("answer-"):
++        return key.removeprefix("answer-")
++    return f"{workorders.PREFIX}{key.removeprefix('board-')}"
++
++
+ Begins = Callable[..., bool]  # `homes.begins_here` with this home and its reading bound: `(team=, takes=, mine_pr=)`
+ 
+ 
+@@ -146,6 +177,8 @@ def board_waits(
+     local: str,
+     cannot: Callable[[], str | None],
+     elsewhere: Callable[[str | None], bool] = lambda _team: False,
++    there: Elsewhere | None = None,
++    repo: str = "",
+     begins: Begins | None = None,
+ ) -> dict[str, dict[str, Any]]:
+     """What each work order's job waits on, for rule 13 (design §4.9e *Rule 13*, TD-2539), by the decided line's eight
+@@ -157,9 +190,10 @@ def board_waits(
+     back and which runs on that stage's own model), `{why: cannot_run, words}` (`cannot`, read only here: the set's
+     *cannot run board answers* words, or None), `{why: busy, holder}` (the seat's one running job session) and
+     `{why: next}`. A holder is the graph's address: the home's own bare, a node's `id@<node>`. A line whose job is
+-    another listed home's team's is `{why: elsewhere}` (§4.4c *Stuck work another home has*, 1), and so is one with no
+-    job that this home would not begin (`begins`, 4), with `unheld: true`: a session here that holds the line has it
+-    read here all the same (2), which the reader of this knows and these records do not."""
++    another listed home's team's is `{why: elsewhere}` (§4.4c *Stuck work another home has*, 1). So is, with
++    `unheld: true`, one that no record of a team carries and another home's claim holds (3), and one with no job that
++    this home would not begin (`begins`, 4): a session here that holds the line has it read here all the same (2),
++    which the reader of this knows and these records do not."""
+ 
+     seat = {str(k): r for k, r in records.items() if r.get("seat") == "board-answers" and not r.get("closed_at")}
+     said: list[str | None] = []
+@@ -174,7 +208,9 @@ def board_waits(
+         if r and elsewhere(r.get("team")):
+             # a job naming no team is read as work no record carries: a session here holding it comes first
+             out[line] = {"why": "elsewhere", **({} if r.get("team") else {"unheld": True})}
+-        elif not r and begins is not None and not begins(mine_pr=False):  # a line is the shared-work home's alone
++        elif (not r.get("team") and there and there.claimed(_line_ref(key), repo)) or (
++            not r and begins is not None and not begins(mine_pr=False)  # a line is the shared-work home's alone
++        ):
+             out[line] = {"why": "elsewhere", "unheld": True}
+         elif r.get("waits") in ("person", "merging"):
+             out[line] = {"why": r["waits"]}
+@@ -542,6 +578,7 @@ def run(
+     protected: Collection[str] | None = None,
+     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
+     elsewhere: Callable[[str | None], bool] = lambda _team: False,
++    there: Elsewhere | None = None,
+     ours: Callable[[], bool] | None = None,
+     begins: Begins | None = None,
+ ) -> dict[str, tuple[JobStep, ...] | None]:
+@@ -562,7 +599,9 @@ def run(
+     except (StateError, ValueError):
+         log.exception("the stage records could not be read for the jobs' triggers")
+         return dict.fromkeys(stage_job.SEATS)
+-    held = held_read(rows, sessions, checkouts, local=local)
++    there = there or NOWHERE
++    repo = Path(root).name if root else ""
++    held = held_read(rows, sessions, checkouts, local=local, there=there, repo=repo)
+     first = min(started) if started else None
+     pickable = [str(e.get("id")) for e in entries if first and pickable_on(dict(e), first)]
+     work = stage_job.entries_work(pickable, records, rows, held=held or (), repo=Path(root).name if root else "")
+@@ -574,6 +613,7 @@ def run(
+     }
+     if held is None:
+         objects["unheld-pull-requests"] = {}  # a node not read may hold any pull request: none is nobody's this pass
++    _drop_held_elsewhere(objects, jobs, rows, there, repo)
+     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
+     for n in stage_job.carried_prs((r for r in records.values() if elsewhere(r.get("team"))), rows):
+         objects["unheld-pull-requests"].pop(f"pr-{n}", None)  # another home's record's pull request, named or not yet
+@@ -614,7 +654,17 @@ def run(
+     if waits is not None:
+         try:
+             waits.append(
+-                board_waits(store.jobs(), orders, f, local=local, cannot=cannot, elsewhere=elsewhere, begins=begins)
++                board_waits(
++                    store.jobs(),
++                    orders,
++                    f,
++                    local=local,
++                    cannot=cannot,
++                    elsewhere=elsewhere,
++                    there=there,
++                    repo=repo,
++                    begins=begins,
++                )
+             )
+         except (StateError, ValueError):
+             log.exception("the job records could not be read for rule 13")
+diff --git a/src/shiftlead/stage_pass.py b/src/shiftlead/stage_pass.py
+index c6402403d84231afa87f8eed2d1295e1fdeca470..6b1abb81faf485623c33e88fd571bd8940e8b3f3 100644
+--- a/src/shiftlead/stage_pass.py
++++ b/src/shiftlead/stage_pass.py
+@@ -43,6 +43,7 @@ from shiftlead.stage_make import Made
+ from shiftlead.stage_read import EntryFacts, pickable_on, reading_on
+ from shiftlead.stage_start import Work
+ from shiftlead.stagerecord import ANY, StageStore, StateError, StateMoved, flow_version, session_fields
++from shiftlead.statebranch import NOWHERE, Elsewhere
+ 
+ log = logging.getLogger(__name__)
+ 
+@@ -651,6 +652,7 @@ def repo_facts(
+     jobs: Collection[int] = (),
+     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
+     moves_to: Collection[str] | None = None,
++    there: Elsewhere = NOWHERE,
+ ) -> RepoFacts | None:
+     """`team`'s `RepoFacts` from what the pass read once. `prs` is the repo's pull request reading and `read_one` reads
+     one by its number, asked for each open record's pull request the reading lacks; `records` are only for which those
+@@ -685,7 +687,7 @@ def repo_facts(
+         entries=tuple(entries),
+         teams=teams_on(read) if moves_to is None else tuple(moves_to),
+         rows=rows,
+-        held=held_read(rows, sessions, checkouts, local=local),
++        held=held_read(rows, sessions, checkouts, local=local, there=there, repo=Path(root).name),
+         jobs=jobs,
+         branches=branches,
+         protected=protected,
+@@ -704,6 +706,7 @@ def repo_facts(
+         limits=limits,
+         gates=gates,
+         disk_full=disk_full,
++        there=there,
+         not_live=frozenset(not_live),
+     )
+ 
+diff --git a/src/shiftlead/stage_read.py b/src/shiftlead/stage_read.py
+index b34f3d11f92e73b9319a61da846c828a976d005d..1992690eda70b71d3d7654cd153e93ceb843a9b4 100644
+--- a/src/shiftlead/stage_read.py
++++ b/src/shiftlead/stage_read.py
+@@ -508,6 +508,7 @@ class EntryFacts:
+     holds_new: bool = False
+     flow_text: str | None = None
+     gates: bool = True
++    claimed_elsewhere: bool = False  # a live session of another home claims it, so it is offered to nobody (§4.4c)
+ 
+ 
+ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | None:
+@@ -554,7 +555,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
+         handed = record if record is not None and record.get("sent_back_closed") else {}
+         passed = {x.get("pr") for x in handed.get("set_aside") or [] if isinstance(x, Mapping)}
+         return Reading(
+-            pickable=f.entry is not None and pickable_on(f.entry, f.team),
++            pickable=f.entry is not None and not f.claimed_elsewhere and pickable_on(f.entry, f.team),
+             work=entry_work(
+                 f.tid, [r for r in f.rows if r.get("number") not in passed], held=f.held, jobs=f.jobs, repo=f.repo
+             ),
+diff --git a/src/shiftlead/stage_tick.py b/src/shiftlead/stage_tick.py
+index 7d3c2c59110665fc90d45e6c0090b189e7883d41..07b3cd3d2e00709bf3d6a9a43c6a927322f35aac 100644
+--- a/src/shiftlead/stage_tick.py
++++ b/src/shiftlead/stage_tick.py
+@@ -75,6 +75,7 @@ from shiftlead.stage_fetch import (
+ )
+ from shiftlead.stage_pass import Reach, RepoPass, RepoState
+ from shiftlead.stagerecord import ANY, StageStore, StateError, stage_words
++from shiftlead.statebranch import NOWHERE, Elsewhere
+ 
+ log = logging.getLogger(__name__)
+ 
+@@ -337,6 +338,7 @@ def run(
+     another home is listed and each has a copy of its own (§4.4c)."""
+     root = Path(root)
+     elsewhere = homes.not_mine(home, branch_of_homes, now)
++    there = homes.elsewhere(home, branch_of_homes, now)
+ 
+     def ours() -> bool:  # asked in the span of the write a shared duty begins with (§4.4c)
+         return homes.ours(store, home)
+@@ -423,6 +425,7 @@ def run(
+             jobs=jobs,
+             disk_full=disk_full,
+             moves_to=moves_to,
++            there=there,
+             not_live=not_live,
+         )
+ 
+@@ -498,6 +501,7 @@ def run(
+                 protected=protected,
+                 disk_full=disk_full,
+                 elsewhere=elsewhere,
++                there=there,
+                 ours=ours,
+                 begins=begins,
+             )
+@@ -538,7 +542,7 @@ def run(
+     got = dataclasses.replace(got, **accounts(got, jobs, audits, visited))
+     if orders is not None:  # derived once every sweep is done, over the records as they left them (§4.4b)
+         got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs, branch_of_homes, home))
+-    got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local))
++    got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local, there))
+     fresh = now or datetime.now(UTC)
+     refused = {t: why for t, (at, why) in kept.state.refusals.items() if fresh - at < stage_pass.CLAIM_RETRY}
+     got = dataclasses.replace(got, start_refused=refused)
+@@ -620,6 +624,7 @@ def _taken(
+     sessions: Any,
+     checkouts: Mapping[str, Collection[str]],
+     local: str,
++    there: Elsewhere = NOWHERE,
+ ) -> dict[str, dict[str, Any]] | None:
+     """The entries whose work has begun, so no pass offers them afresh (design §4.4 *Work already begun is counted
+     apart*): one mark for each open stage record of any team, else one for each entry whose open pull request the
+@@ -636,7 +641,7 @@ def _taken(
+         for tid, record in records.items():
+             if not record.get("closed_at"):
+                 out[tid] = _record_mark(record)
+-        held = held_read(rows, sessions, checkouts, local=local) or ()
++        held = held_read(rows, sessions, checkouts, local=local, there=there, repo=root.name) or ()
+         named = stage_job.named_prs(jobs)
+         for entry in entries:
+             tid = str(entry.get("id") or "")
+@@ -952,6 +957,7 @@ def _jobs(
+     protected: Collection[str] | None = None,
+     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
+     elsewhere: Callable[[str | None], bool] = lambda _team: False,
++    there: Elsewhere | None = None,
+     ours: Callable[[], bool] | None = None,
+     begins: stage_job_tick.Begins | None = None,
+ ) -> dict[str, Any]:
+@@ -1009,6 +1015,7 @@ def _jobs(
+         protected=protected,
+         disk_full=disk_full,
+         elsewhere=elsewhere,
++        there=there,
+         ours=ours,
+         begins=begins,
+     )
+@@ -1069,6 +1076,8 @@ def unteamed_waits(
+         local=local,
+         cannot=lambda: None,
+         elsewhere=homes.record_elsewhere(home, branch_of_homes, now),
++        there=homes.elsewhere(home, branch_of_homes, now),
++        repo=Path(root).name,
+         begins=None
+         if branch_of_homes is None
+         else functools.partial(homes.begins_here, home, branch_of_homes, now=now),
+diff --git a/src/shiftlead/statebranch.py b/src/shiftlead/statebranch.py
+index 7a5e0a96b68f8f0d5ec2bbe960e68fdf46105924..f75a96c79b392969cfb04ba28ea07b64e1b140c9 100644
+--- a/src/shiftlead/statebranch.py
++++ b/src/shiftlead/statebranch.py
+@@ -6,10 +6,13 @@ Pure: every function takes what was read. The reading and the writing are `shift
+ from __future__ import annotations
+ 
+ import json
++import re
+ from collections.abc import Collection, Mapping
++from dataclasses import dataclass, field
+ from datetime import datetime, timedelta
+ from typing import Any
+ 
++from sessionorc import entryid, mail, stuck
+ from sessionorc.instants import instant
+ 
+ DIR = "homes"
+@@ -25,11 +28,11 @@ def teams_of(doc: Mapping[str, Any] | None) -> dict[str, Any]:
+ 
+ 
+ def listed(hid: str, doc: Mapping[str, Any], shared: Mapping[str, Any] | None, now: datetime) -> bool:
+-    """A home is listed while its file has no `taken`; one with no team, claim or branch and no shared work reads as
+-    absent once `seen` is 12 hours old."""
++    """A home is listed while its file has no `taken`; one with no team and no shared work reads as absent once `seen`
++    is 12 hours old, whatever it claims, since its claims and branches lapse by then too."""
+     if doc.get("taken"):
+         return False
+-    if teams_of(doc) or doc.get("claims") or doc.get("branches"):
++    if teams_of(doc):
+         return True
+     if shared and shared.get("home") == hid:
+         return True
+@@ -85,6 +88,98 @@ def others_listed(
+     return {h: d for h, d in files.items() if h != me and listed(h, d, shared, now)}
+ 
+ 
++def name_of(hid: str, files: Mapping[str, Mapping[str, Any]]) -> str:
++    """The home's name; two alike are drawn with four characters of their ids."""
++    name = str((files.get(hid) or {}).get("name") or hid)
++    if sum(1 for d in files.values() if str(d.get("name")) == name) > 1:
++        return f"{name} ({hid[:4]})"
++    return name
++
++
++# -- what another home's live sessions hold (§4.4c *A claim no team made*) ---------------------------------
++
++_PR_REF = re.compile(r"(?:pr:|#)(\d+)")
++
++
++def canon_ref(ref: str) -> str:
++    """A claim's reference in one spelling: a pull request's `#12` and `pr:12` are one."""
++    m = _PR_REF.fullmatch(ref)
++    return f"pr:{int(m[1])}" if m else ref
++
++
++def same_ref(one: str, other: str, repo: str) -> bool:
++    """Whether two references of `repo` are one, by the test a lease is read by (`mail.same_claim`)."""
++    return mail.same_claim(mail.claim_key(canon_ref(one), repo), canon_ref(other), repo)
++
++
++@dataclass(frozen=True)
++class Claim:
++    """One claim another home's file carries: its reference, that home's name and the claim's instant."""
++
++    ref: str
++    name: str
++    at: str
++
++
++@dataclass(frozen=True)
++class Elsewhere:
++    """What the other listed homes' live sessions hold and no record of theirs says, as it counts now."""
++
++    claims: tuple[Claim, ...] = ()
++    branches: Mapping[str, str] = field(default_factory=dict)  # a branch: the name of the home standing on it
++
++    def claim(self, ref: str, repo: str) -> Claim | None:
++        return next((c for c in self.claims if same_ref(c.ref, ref, repo)), None)
++
++    def claimed(self, ref: str, repo: str) -> bool:
++        return self.claim(ref, repo) is not None
++
++    def holds_pr(self, row: Mapping[str, Any], repo: str) -> bool:
++        """Whether an open pull request is held there: claimed, on a branch a session there stands on, or for an entry
++        claimed there. A fork's branch is no branch of this repo, whatever its name."""
++        if isinstance(n := row.get("number"), int):
++            if self.claimed(f"pr:{n}", repo):
++                return True
++            if self.claims and any(self.claimed(e, repo) for e in _entries_of(row, n, repo)):
++                return True
++        return not row.get("fork") and row.get("branch") in self.branches
++
++
++def _entries_of(row: Mapping[str, Any], number: int, repo: str) -> set[str]:
++    """The entries an open pull request is for: the one id its branch holds, wherever in the name, as an offer matches
++    it (`stage_work.named_ids`), and the one rule 13 reads it by, from the branch's start or else the title."""
++    ids = set(entryid.branch_ids(str(row.get("branch") or ""), entryid.prefixes_of(repo)))
++    out = ids if len(ids) == 1 else set()
++    if named := stuck.pr_entries(repo, {"open": [row]}).get(number):
++        out = out | {named}
++    return out
++
++
++NOWHERE = Elsewhere()  # a home alone, or one whose branch was not read
++
++
++def elsewhere(
++    files: Mapping[str, Mapping[str, Any]], shared: Mapping[str, Any] | None, me: str, now: datetime
++) -> Elsewhere:
++    """The other listed homes' claims, each for `LEASE_TTL` from its `at`, and their branches for as long from their
++    file's `seen`, so a home that stopped keeps nothing past half a day."""
++    claims: list[Claim] = []
++    branches: dict[str, str] = {}
++    for hid, doc in sorted(others_listed(files, shared, me, now).items()):
++        name = name_of(hid, files)
++        got = doc.get("claims")
++        for ref, claim in sorted(got.items()) if isinstance(got, Mapping) else ():
++            at = instant(claim.get("at")) if isinstance(claim, Mapping) else None
++            if at is not None and now - at < mail.LEASE_TTL:
++                claims.append(Claim(str(ref), name, str(claim["at"])))
++        seen = instant(doc.get("seen"))
++        theirs = doc.get("branches")
++        if isinstance(theirs, Mapping) and seen is not None and now - seen < mail.LEASE_TTL:
++            for branch in theirs:
++                branches.setdefault(str(branch), name)
++    return Elsewhere(tuple(claims), branches)
++
++
+ def home_of_path(path: str) -> str | None:
+     """The id of the home whose file `path` is, or None where it is no home's file."""
+     parts = path.split("/")
+diff --git a/tests/homes_stub.py b/tests/homes_stub.py
+index 9aae1b6289ea900626f78c4ddf3ca618043afbb5..6ace9d58e8fc0c2bc438dfc7470f1362cdee2adb 100644
+--- a/tests/homes_stub.py
++++ b/tests/homes_stub.py
+@@ -3,6 +3,8 @@ mixin it tests: one home alone, whose branch is read by `tests/test_homes.py`.""
+ 
+ from __future__ import annotations
+ 
++from shiftlead.statebranch import Elsewhere
++
+ 
+ class NoHomes:
+     def _homes_id(self) -> str:
+@@ -23,6 +25,9 @@ class NoHomes:
+     def _homes_predicate(self, repo):
+         return None, ""
+ 
++    def _homes_elsewhere(self, repo):
++        return Elsewhere()
++
+     async def _homes_start(self, team, repo, *, person=False) -> None:
+         pass
+ 
+diff --git a/tests/test_agent.py b/tests/test_agent.py
+index d2b6411035fd3e288797438dfe23d6dd7486c966..b85eb42253aa4952e5c0596a1e77dd736752cb20 100644
+--- a/tests/test_agent.py
++++ b/tests/test_agent.py
+@@ -1215,6 +1215,7 @@ async def test_report_channels_are_ungated_and_declared_wins(agent, tmp_path):
+                     "review_pr": None,  # TD-150: only the tick sets it, beside a declared claim
+                     "slices": [],  # TD-325: the merged PRs of an entry still held
+                     "ci": None,  # TD-637: set on a `done` with a PR, pending or unknown
++                    "forced": False,  # TD-3959: claimed with `--force`
+                 }
+             ]
+             s = await worker.call("progress", id=sid, ref="TD-027", status="done", pr="#60")
+@@ -1251,6 +1252,7 @@ async def test_report_channels_are_ungated_and_declared_wins(agent, tmp_path):
+                 "review_pr": None,  # TD-150: only the tick sets it, beside a declared claim
+                 "slices": [],
+                 "ci": None,
++                "forced": False,
+             }
+         # a foreign session may write a record's channels: reports are not an acting RPC (§4.8)
+         async with LocalClient(caller="ao-stranger") as stranger:
+diff --git a/tests/test_agent_homes.py b/tests/test_agent_homes.py
+index 6cbf66b2846a5908fffc5d66dc03a9624d16fc97..112681c065057a5c7e18bb55e9e18fb1188ef381 100644
+--- a/tests/test_agent_homes.py
++++ b/tests/test_agent_homes.py
+@@ -48,6 +48,12 @@ class _Home(HomesMixin):
+     def _graph(self):
+         return self.graph
+ 
++    def _claim_repo(self, s):
++        return str(s.repo).rsplit("/", 1)[-1]
++
++    def _live_claims(self, **_kw):
++        return iter(())
++
+     async def rpc_close(self, rid):
+         self.closed.append(rid)
+ 
+@@ -82,7 +88,7 @@ def _started(h: _Home) -> None:
+ 
+ 
+ def _session(team="ao", stage="build", at="", state="idle"):
+-    return SimpleNamespace(team=team, stage=stage, repo=at, state=state)
++    return SimpleNamespace(team=team, stage=stage, repo=at, state=state, git=None)
+ 
+ 
+ def test_a_team_another_home_lists_is_stopped_its_sessions_closed_and_the_person_told_once(host):
+diff --git a/tests/test_claims_across_homes.py b/tests/test_claims_across_homes.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a15068281c2bffa2d9cf854d806ebcdbd2e64f79
+--- /dev/null
++++ b/tests/test_claims_across_homes.py
+@@ -0,0 +1,628 @@
++"""A claim no team made (design §4.4c, TD-3959): what a home's live sessions hold and no record says, told to the other
++homes on its file, and what they do with it. Two homes, each with its own checkout, on one bare origin."""
++
++from __future__ import annotations
++
++import json
++import subprocess
++from datetime import UTC, datetime, timedelta
++from types import SimpleNamespace
++
++import pytest
++from conftest import park_ticks
++from test_homes import NOW, Home, two  # noqa: F401 — the fixture
++from test_stage_read import facts
++from test_stagerecord import git, repo  # noqa: F401 — the fixture `two` takes
++from test_stuck import (  # noqa: F401 — the fixture
++    KEY,
++    ORDER_WAIT,
++    OWAIT,
++    PR_WAIT,
++    ROOT,
++    board,
++    claimed,
++    home,
++    member,
++    pr,
++    prs,
++    put,
++    read,
++)
++from test_stuck import NOW as STUCK_NOW
++
++from sessionorc import agent_homes, hosts, workorders
++from sessionorc import models as sessions
++from sessionorc import sync as sync_mod
++from sessionorc.client import AgentError, LocalClient
++from shiftlead import homes, stage_job, stage_job_tick, stage_tick, stagerecord, statebranch
++from shiftlead.stage_fetch import SessionsRead, held_read
++from shiftlead.stage_read import reading_on
++from shiftlead.stagerecord import StageStore, new_record
++from shiftlead.statebranch import NOWHERE, Claim, Elsewhere
++
++pytestmark = pytest.mark.unit
++
++LINE = "1a2b3c4d"
++
++
++@pytest.fixture(autouse=True)
++def apart(monkeypatch):
++    """Two homes are two machines: each checkout has its own store memory, which one process shares by origin."""
++    memory: dict[str, stagerecord._Shared] = {}
++    monkeypatch.setattr(stagerecord, "_shared", lambda root: memory.setdefault(str(root), stagerecord._Shared()))
++
++
++def z(at: datetime) -> str:
++    return at.strftime("%Y-%m-%dT%H:%M:%SZ")
++
++
++def live(sid: str, branch: str | None = "main", *refs: str, at: datetime = NOW, forced: bool = False) -> dict:
++    return {"id": sid, "branch": branch, "claims": [{"ref": r, "at": z(at), "forced": forced} for r in refs]}
++
++
++def step(h: Home, sessions_: list[dict], at: datetime = NOW, **kw) -> homes.StepResult:
++    return homes.step(
++        h.store, h.me, h.state, h.save, repo="repo", marks=h.marks, set_up=h.set_up, now=at, live=sessions_, **kw
++    )
++
++
++def claim(h: Home, ref: str, sessions_: list[dict], at: datetime = NOW, **kw) -> dict:
++    return homes.claim(h.store, h.me, h.state, h.save, repo="repo", ref=ref, live=sessions_, now=at, **kw)
++
++
++def pushed(h: Home, branch: str) -> None:
++    git(h.root, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
++
++
++def there(h: Home, at: datetime = NOW) -> Elsewhere:
++    h.store.ask()
++    return homes.elsewhere(h.me.id, homes.read(h.store), at)
++
++
++def commits(h: Home) -> int:
++    store = h.store
++    return int(store._ok("rev-list", "--count", store.ask()))
++
++
++# -- the one pure function -------------------------------------------------------------------------------------------
++
++
++def test_what_a_record_says_already_is_left_out():
++    records = {"TD-1": {"team": "ao", "branch": "td1", "pr": 4}, "TD-2": {"team": "ao", "branch": "td2"}}
++    jobs = {"pr-7": {"team": "ao", "seat": "unheld-pull-requests", "object": "7", "branch": "j", "pr": 7}}
++    audits = {("ao", "docs"): {}}
++    refs = ("TD-1", "TD-3", "pr:7", "pr:8", f"board:{LINE}", "audit:ao/docs")
++    got = homes.live_holds(
++        [live("s1", "td1", *refs), live("s2", "td2"), live("s3", "j"), live("s4", "main"), live("s5", "gone")],
++        repo="repo",
++        records=records,
++        jobs=jobs,
++        audits=audits,
++        default="main",
++        pushed={"td1", "td2", "j", "main"},
++    )
++    claims, branches = got
++    assert sorted(claims) == ["TD-3", f"board:{LINE}", "pr:8"]
++    assert claims["TD-3"] == {"by": "s1", "at": z(NOW)}
++    assert branches == {"td2": {"by": "s2"}}, "td1 and j are named with their pull requests; gone is not on origin"
++
++
++def test_with_origins_branches_unread_a_listed_branch_stays_and_none_is_added():
++    got = homes.live_holds(
++        [live("a", "had"), live("b", "new")],
++        repo="repo",
++        records={},
++        jobs={},
++        audits={},
++        default="main",
++        pushed=None,
++        had={"had"},
++    )
++    assert got[1] == {"had": {"by": "a"}}
++
++
++def test_a_claim_and_a_branch_count_for_nothing_past_twelve_hours():
++    doc = {"name": "alpha", "claims": {"TD-3": {"by": "s", "at": z(NOW)}}, "branches": {"b": {"by": "s"}}}
++    at = NOW + timedelta(hours=11)
++    got = statebranch.elsewhere({"a": {**doc, "seen": z(at)}}, None, "me", at)
++    assert got.claimed("TD-3", "repo") and got.branches == {"b": "alpha"}
++    at = NOW + timedelta(hours=13)
++    got = statebranch.elsewhere({"a": {**doc, "seen": z(at)}}, None, "me", at)
++    assert not got.claimed("TD-3", "repo") and got.branches == {"b": "alpha"}, "the claim goes by its own instant"
++    assert statebranch.elsewhere({"a": {**doc, "seen": z(NOW)}}, None, "me", at) == NOWHERE
++
++
++def test_a_pull_request_is_held_by_its_claim_or_its_branch_and_a_forks_branch_is_no_branch_here():
++    got = Elsewhere((Claim("#4", "alpha", z(NOW)),), {"b": "alpha"})
++    assert got.holds_pr({"number": 4}, "repo") and got.claimed("pr:4", "repo")
++    assert got.holds_pr({"number": 5, "branch": "b"}, "repo")
++    assert not got.holds_pr({"number": 5, "branch": "b", "fork": True}, "repo")
++
++
++# -- the homes' step -------------------------------------------------------------------------------------------------
++
++
++def test_a_home_with_no_team_lists_its_claim_and_branch_and_takes_both_off_once_they_end(two):  # noqa: F811
++    a, b = two
++    pushed(a, "work")
++    step(a, [live("s", "work", "TD-190")])
++    assert a.file()["teams"] == {} and set(a.file()["claims"]) == {"TD-190"} and set(a.file()["branches"]) == {"work"}
++    got = there(b)
++    assert got.claimed("TD-190", "repo") and got.branches == {"work": "alpha"}
++    assert b.start("bo") is None, "a home that lists claims and branches alone refuses no Start"
++    a.store.ask()  # b has written since: a's step reads the new tip
++    step(a, [])
++    assert a.file() is None
++
++
++def test_a_session_whose_record_says_all_it_holds_makes_no_write_and_a_branch_leaves_once_named(two):  # noqa: F811
++    a, b = two
++    a.start("ao")
++    step(a, [], first=True)
++    pushed(a, "td190")
++    record = {**new_record("TD-190", "f", "build", team="ao"), "branch": "td190"}
++    a.store.put_entry(record, "a first build")
++    step(a, [live("w", "td190", "TD-190")])
++    assert set(a.file()["branches"]) == {"td190"} and a.file()["claims"] == {}
++    a.store.put_entry({**record, "pr": 7}, "its pull request")
++    step(a, [live("w", "td190", "TD-190")])
++    assert a.file()["branches"] == {}
++    had = commits(a)
++    step(a, [live("w", "td190", "TD-190")])
++    assert commits(a) == had
++    b.store.ask()
++    assert b.store.entry("TD-190")["pr"] == 7, "the record that names it is on the tip that no longer lists it"
++
++
++def test_one_claim_on_each_home_is_ended_on_the_second_to_write_and_stops_no_team(two):  # noqa: F811
++    a, b = two
++    assert step(a, [live("s", "main", "TD-190")]).lost == ()
++    b.store.ask()
++    got = step(b, [live("t", "main", "TD-190", "TD-191")])
++    assert [(sid, ref) for sid, ref, _ in got.lost] == [("t", "TD-190")]
++    assert got.lost[0][2].startswith("TD-190 is claimed on alpha since ")
++    assert set(b.file()["claims"]) == {"TD-191"} and not got.stop
++    a.store.ask()
++    assert step(a, [live("s", "main", "TD-190")]).lost == (), "the first keeps its claim"
++    assert b.start("bo") is None
++
++
++def test_a_start_keeps_the_claims_and_branches_its_home_lists(two):  # noqa: F811
++    a, _b = two
++    pushed(a, "work")
++    step(a, [live("s", "work", "TD-190")])
++    a.start("ao")
++    assert set(a.file()["claims"]) == {"TD-190"} and set(a.file()["branches"]) == {"work"}
++
++
++def test_a_forced_claim_is_not_ended_by_the_step(two):  # noqa: F811
++    a, b = two
++    step(a, [live("s", "main", "TD-190")])
++    b.store.ask()
++    assert step(b, [live("t", "main", "TD-190", forced=True)]).lost == ()
++    assert set(b.file()["claims"]) == {"TD-190"}
++
++
++def test_a_released_claim_is_gone_at_the_next_pass(two):  # noqa: F811
++    a, _b = two
++    step(a, [live("s", "main", "TD-190", "TD-191")])
++    step(a, [live("s", "main", "TD-191")])
++    assert set(a.file()["claims"]) == {"TD-191"}
++
++
++# -- `ao progress claim` ---------------------------------------------------------------------------------------------
++
++
++@pytest.fixture
++def both(two):  # noqa: F811
++    """Both homes listed, each with a team."""
++    a, b = two
++    a.start("ao")
++    step(a, [], first=True)
++    b.store.ask()
++    b.marks["bo"] = {"stopped": {}}
++    b.set_up.append("bo")
++    data = json.dumps({"format": 1, "name": "beta", "teams": {"bo": {"stopped": z(NOW)}}, "seen": z(NOW)})
++    b.store.write({f"homes/{b.me.id}.json": data}, "b is listed")
++    a.store.ask()
++    return a, b
++
++
++def test_two_claims_at_one_moment_give_one_grant(both, monkeypatch):
++    a, b = both
++    real = StageStore.write
++    raced: list[str] = []
++
++    def write(self, changes, message, **kw):
++        if "claims" in message and not raced and self.root == b.root:
++            raced.append("b")
++            assert claim(a, "TD-190", [live("s", "main", "TD-190")]) == {}
++        return real(self, changes, message, **kw)
++
++    monkeypatch.setattr(StageStore, "write", write)
++    got = claim(b, "TD-190", [live("t", "main", "TD-190")])
++    assert got["refused"].startswith("TD-190 is claimed on alpha since ")
++    assert got["refused"].endswith("; that home cannot be asked from here")
++    a.store.ask()
++    assert b.me.id in homes.read(a.store).files and not homes.read(a.store).files[b.me.id].get("claims")
++
++
++def test_force_passes_a_claim_and_never_a_record(both):
++    a, b = both
++    claim(a, "TD-190", [live("s", "main", "TD-190")])
++    got = claim(b, "TD-190", [live("t", "main", "TD-190", forced=True)], force=True)
++    assert got["overridden"].startswith("TD-190 is claimed on alpha")
++    a.store.put_entry({**new_record("TD-191", "f", "build", team="ao"), "entered_at": z(NOW)}, "a record")
++    for force in (False, True):
++        refused = claim(b, "TD-191", [live("t", "main", "TD-191")], force=force)["refused"]
++        assert refused.startswith("TD-191 is with ao on alpha, in Build since ")
++
++
++def test_a_push_that_fails_leaves_the_claim_untold_and_the_step_then_ends_it(both, monkeypatch):
++    a, b = both
++    real = StageStore.write
++
++    def down(self, changes, message, **kw):
++        if "claims" in message:
++            from shiftlead.stagerecord import StateError
++
++            raise StateError("origin could not be reached")
++        return real(self, changes, message, **kw)
++
++    monkeypatch.setattr(StageStore, "write", down)
++    assert claim(b, "TD-190", [live("t", "main", "TD-190")]) == {"untold": "origin could not be reached"}
++    monkeypatch.setattr(StageStore, "write", real)
++    claim(a, "TD-190", [live("s", "main", "TD-190")])
++    b.store.ask()
++    assert [ref for _, ref, _ in step(b, [live("t", "main", "TD-190")]).lost] == ["TD-190"]
++
++
++def test_a_claim_refused_at_every_push_is_untold_after_six(both, monkeypatch):
++    _a, b = both
++    tries: list[int] = []
++
++    def moved(self, changes, message, **kw):
++        from shiftlead.stagerecord import StateMoved
++
++        tries.append(1)
++        raise StateMoved()
++
++    monkeypatch.setattr(StageStore, "write", moved)
++    assert claim(b, "TD-190", [live("t", "main", "TD-190")]) == {"untold": homes.UNTOLD_MOVED} and len(tries) == 6
++
++
++def test_a_claim_its_record_says_already_is_pushed_nowhere(both):
++    _a, b = both
++    b.store.put_entry(new_record("TD-190", "f", "build", team="bo"), "its own record")
++    had = commits(b)
++    assert claim(b, "TD-190", [live("t", "main", "TD-190")]) == {} and commits(b) == had
++
++
++def test_a_claim_made_before_the_step_has_seen_a_take_over_leaves_the_mark_for_it(two):  # noqa: F811
++    a, b = two
++    a.start("ao")
++    b.set_up, b.marks = ["ao"], {"ao": {"stopped": {"at": "x"}}}
++    got = homes.take_over(b.store, b.me, b.state, b.save, name="alpha", repo="repo", set_up=b.set_up, now=NOW)
++    assert got["teams"] == ["ao"]
++    a.set_up = ["ao"]
++    a.store.ask()
++    at = NOW + timedelta(minutes=1)
++    got = claim(a, "TD-500", [live("s", "main", "TD-500", at=at)], at=at)
++    assert "was taken over by beta" in got["untold"]
++    assert a.file()["taken"]["by"] == b.me.id
++    out = step(a, [live("s", "main", "TD-500", at=at)], at=at)
++    assert out.end == ["ao"] and out.stop == ["ao"] and "taken over by beta" in out.notes[0][1]
++    assert set(a.file()["claims"]) == {"TD-500"} and "taken" not in a.file(), "the step writes it"
++
++
++# -- what the other home does with them ------------------------------------------------------------------------------
++
++
++def test_a_red_pull_request_held_elsewhere_is_no_order_and_no_note():
++    row = {"number": 4, "branch": "b", "checks": "failed", "red_since": z(NOW - timedelta(hours=5)), "state": "open"}
++    got = Elsewhere(branches={"b": "alpha"})
++    orders, _, notes = workorders.red_prs([row], [], NOW, {}, timedelta(hours=1), elsewhere=lambda p: False)
++    assert [o["pr"] for o in orders] == [4]
++    orders, _, notes = workorders.red_prs(
++        [row], [], NOW, {}, timedelta(hours=1), elsewhere=lambda p: got.holds_pr(p, "repo")
++    )
++    assert orders == [] and notes == []
++
++
++def test_a_pull_request_of_an_entry_claimed_elsewhere_is_no_order_and_no_job():
++    """An entry no session can take now leaves its pull request to the orders and the seat, which hold it too."""
++    got = Elsewhere((Claim("TD-3959", "alpha", z(NOW)),))
++    red = {"checks": "failed", "red_since": z(NOW - timedelta(hours=5)), "state": "open"}
++    rows = [
++        {"number": 4, "branch": "build-td-3959", **red},
++        {"number": 5, "branch": "a-fix", "title": "TD-3959: the rest", **red},
++        {"number": 7, "branch": "td-3959-more", **red},
++        {"number": 6, "branch": "build-td-3960", **red},
++    ]
++    orders, _, _ = workorders.red_prs(
++        rows, [], NOW, {}, timedelta(hours=1), elsewhere=lambda p: got.holds_pr(p, "repo")
++    )
++    assert [o["pr"] for o in orders] == [6]
++    objects = {"unheld-pull-requests": {f"pr-{r['number']}": "x" for r in rows}}
++    stage_job_tick._drop_held_elsewhere(objects, {}, rows, got, "repo")
++    assert list(objects["unheld-pull-requests"]) == ["pr-6"]
++
++
++def test_a_pull_request_held_elsewhere_is_held_on_the_offers_reading():
++    rows = [{"number": 4, "state": "open", "branch": "b"}, {"number": 5, "state": "open", "branch": "c"}]
++    none = SessionsRead({}, frozenset(), frozenset())
++    assert held_read(rows, none, {}, local="here", there=Elsewhere(branches={"b": "alpha"}), repo="repo") == {4}
++    assert held_read(rows, none, {}, local="here") == frozenset()
++
++
++def test_a_line_and_a_pull_request_held_elsewhere_are_no_new_job_and_an_open_job_goes_on():
++    held = Elsewhere((Claim(f"board:{LINE}", "alpha", z(NOW)), Claim("TD-9", "alpha", z(NOW))), {"b": "alpha"})
++    objects = {
++        "board-answers": {f"board-{LINE}": "x", "answer-TD-9": "x", "board-ffffffff": "x"},
++        "unheld-pull-requests": {"pr-4": "x", "pr-5": "x", "pr-6": "x"},
++    }
++    rows = [{"number": 4, "branch": "b"}, {"number": 5, "branch": "c"}, {"number": 6, "branch": "b"}]
++    stage_job_tick._drop_held_elsewhere(objects, {"pr-6": {}}, rows, held, "repo")
++    assert list(objects["board-answers"]) == ["board-ffffffff"]
++    assert list(objects["unheld-pull-requests"]) == ["pr-5", "pr-6"]
++
++
++def test_rule_13_reads_a_line_claimed_elsewhere_as_elsewhere():
++    orders = [{"id": f"board:{LINE}"}]
++    f = SimpleNamespace(started=(), docs={})
++    held = Elsewhere((Claim(f"board:{LINE}", "alpha", z(NOW)),))
++    got = stage_job_tick.board_waits({}, orders, f, local="here", cannot=lambda: None, there=held, repo="repo")
++    assert got == {LINE: {"why": "elsewhere", "unheld": True}}
++    job = {f"board-{LINE}": {"seat": "board-answers", "team": "t"}}
++    theirs = stage_job_tick.board_waits(job, orders, f, local="here", cannot=lambda: None, elsewhere=lambda _t: True)
++    assert theirs == {LINE: {"why": "elsewhere"}}, "a job record of another home is read before a holder here"
++    mine = stage_job_tick.board_waits(
++        {}, orders, f, local="here", cannot=lambda: None, there=held, repo="repo", begins=lambda **_kw: True
++    )
++    assert mine == {LINE: {"why": "elsewhere", "unheld": True}}, "a claim comes before the home that would begin it"
++    teamless = {f"board-{LINE}": {"seat": "board-answers"}}
++    got = stage_job_tick.board_waits(teamless, orders, f, local="here", cannot=lambda: None, there=held, repo="repo")
++    assert got == {LINE: {"why": "elsewhere", "unheld": True}}, "a job naming no team leaves the line to the claim"
++    ours = stage_job_tick.board_waits(job, orders, f, local="here", cannot=lambda: None, there=held, repo="repo")
++    assert ours[LINE]["why"] != "elsewhere", "a record of a team this home lists is read before another's claim"
++    assert stage_job.order_key(orders[0]) == f"board-{LINE}"
++
++
++def test_a_line_claimed_elsewhere_is_elsewhere_in_a_repo_no_team_names(two):  # noqa: F811
++    a, b = two
++    step(a, [live("s", "main", f"board:{LINE}")])
++    b.store.ask()
++    got = stage_tick.unteamed_waits(
++        b.root, [{"id": f"board:{LINE}"}], local="h", now=NOW, branch_of_homes=homes.read(b.store), home=b.me.id
++    )
++    assert got == {LINE: {"why": "elsewhere", "unheld": True}}
++
++
++async def test_a_pull_request_or_its_entry_claimed_elsewhere_has_no_stuck_entry_until_that_lapses(home, monkeypatch):  # noqa: F811
++    at = z(NOW)
++    held = [Elsewhere((Claim("TD-7", "alpha", at), Claim("pr:6", "alpha", at)), {"b-8": "alpha"})]
++    monkeypatch.setattr(home, "_homes_elsewhere", lambda _repo: held[0], raising=False)
++    put(home)
++    waits = {5: {"why": "next", "offer": "TD-7"}}
++    prs(home, pr(5), pr(6), pr(8), pr(9), waits=waits)
++    assert await read(home) == {"pr:fx#9": (await read(home))["pr:fx#9"]}, "only the one nobody there holds"
++    held[0] = NOWHERE
++    later = NOW + PR_WAIT - timedelta(hours=1)
++    assert set(await read(home, later)) == {"pr:fx#9"}, "a whole wait from when the claim lapsed"
++    got = await read(home, NOW + PR_WAIT + PR_WAIT + ORDER_WAIT)
++    assert set(got) == {"pr:fx#5", "pr:fx#6", "pr:fx#8", "pr:fx#9"}
++
++
++async def test_one_a_session_here_holds_too_is_read_as_today(home, monkeypatch):  # noqa: F811
++    monkeypatch.setattr(home, "_homes_elsewhere", lambda _repo: Elsewhere(branches={"b-5": "alpha"}), raising=False)
++    put(home, member("w", git={"branch": "b-5"}))
++    prs(home, pr(5))
++    assert (await read(home))["pr:fx#5"]["actor"]["id"] == "ao-w"
++
++
++# -- the host agent --------------------------------------------------------------------------------------------------
++
++
++async def test_the_claim_command_refuses_warns_and_loses_as_the_design_says(agent, both, monkeypatch):
++    a, b = both
++    root = str(b.root)
++    await park_ticks(agent)
++    local = SimpleNamespace(name="beta", repos=lambda: [root])
++    monkeypatch.setattr(agent_homes.hosts, "local_host", lambda: local)
++    monkeypatch.setattr(hosts, "local_host", lambda: local)
++    monkeypatch.setattr(sync_mod, "home_login", lambda *_a: "paul")
++    monkeypatch.setattr(sync_mod, "login_host", lambda _remote: ("github", "github.com"))
++    monkeypatch.setattr(agent, "_homes_id", lambda: b.me.id)
++    claim(a, "TD-190", [live("s", "main", "TD-190", at=datetime.now(UTC))], at=datetime.now(UTC))
++    await agent._homes_step(root)
++    for sid in ("ao-w", "ao-v"):
++        agent.sessions[sid] = sessions.Session(
++            id=sid, name=sid, kind="interactive", adapter="shell", dir=root, repo=root, state="idle", host=agent.host
++        )
++
++    async def ask(sid: str, ref: str, **kw):
++        async with LocalClient() as person:
++            return await person.call("progress", id=sid, ref=ref, **kw)
++
++    with pytest.raises(AgentError, match="TD-190 is claimed on alpha since"):
++        await ask("ao-w", "TD-190")
++    assert not agent.sessions["ao-w"].progress
++    assert "claimed on alpha" in (await ask("ao-w", "TD-190", force=True))["lease_overridden"]["session"]
++    assert "homes_untold" not in await ask("ao-w", "TD-191")
++    assert set(homes.read(StageStore(b.root)).files[b.me.id]["claims"]) == {"TD-190", "TD-191"}
++    with pytest.raises(AgentError, match="TD-191 is claimed by ao-w since"):
++        await ask("ao-v", "TD-191")
++
++    subprocess.run(["git", "-C", root, "remote", "set-url", "--push", "origin", "/nonexistent"], check=True)
++    assert "have not been told" in (await ask("ao-v", "TD-192"))["homes_untold"]
++    subprocess.run(
++        ["git", "-C", root, "remote", "set-url", "--push", "origin", git(b.root, "remote", "get-url", "origin")],
++        check=True,
++    )
++    claim(a, "TD-192", [live("s", "main", "TD-190", "TD-192", at=datetime.now(UTC))], at=datetime.now(UTC))
++    await agent._homes_step(root)
++    v = agent.sessions["ao-v"]
++    assert [e.status for e in v.progress] == ["dropped"] and "claimed on alpha" in v.progress[0].why
++    assert any("your claim on TD-192 is ended" in e.text for e in v.inbox)
++
++
++async def test_with_no_other_home_listed_the_command_makes_no_push(agent, two, monkeypatch):  # noqa: F811
++    a, _b = two
++    root = str(a.root)
++    await park_ticks(agent)
++    local = SimpleNamespace(name="alpha", repos=lambda: [root])
++    monkeypatch.setattr(agent_homes.hosts, "local_host", lambda: local)
++    monkeypatch.setattr(hosts, "local_host", lambda: local)
++    monkeypatch.setattr(agent, "_homes_id", lambda: a.me.id)
++    a.start("ao")
++    await agent._homes_step(root)
++    calls: list[str] = []
++    monkeypatch.setattr(homes, "claim", lambda *_a, **_kw: calls.append("claim") or {})
++    agent.sessions["ao-w"] = sessions.Session(
++        id="ao-w", name="w", kind="interactive", adapter="shell", dir=root, repo=root, state="idle", host=agent.host
++    )
++    async with LocalClient() as person:
++        await person.call("progress", id="ao-w", ref="TD-190")
++    assert calls == []
++
++
++def test_a_holder_here_is_told_of_a_pull_request_held_elsewhere_too_and_it_is_no_order():
++    row = {"number": 4, "branch": "b", "checks": "red", "red_since": z(NOW - timedelta(hours=5)), "state": "open"}
++    holder = sessions.Session(id="ao-w", name="w", kind="interactive", adapter="shell", dir="/w", state="idle")
++    holder.git = {"branch": "b"}
++    here = {"elsewhere": lambda _pr: True}
++    orders, told, notes = workorders.red_prs([row], [holder], NOW, {}, timedelta(hours=1), **here)
++    assert orders == [] and [sid for sid, _ in notes] == ["ao-w"]
++    later = NOW + timedelta(hours=2)
++    orders, _, notes = workorders.red_prs([row], [holder], later, told, timedelta(hours=1), **here)
++    assert orders == [] and notes == [], "told once, and no order while the other home holds it"
++
++
++@pytest.mark.parametrize("waits", [{"why": "elsewhere", "unheld": True}, {"why": "elsewhere"}])
++async def test_a_line_held_here_is_read_here_whatever_another_home_claims(home, monkeypatch, waits):  # noqa: F811
++    """A claim of another home comes after a session here that holds the line; its job record comes before."""
++    held = Elsewhere((Claim(KEY, "alpha", z(NOW)),))
++    monkeypatch.setattr(home, "_homes_elsewhere", lambda _repo: held, raising=False)
++    home._first_shape_off = True
++    put(home, member("w", progress=[claimed(KEY, STUCK_NOW)]))
++    home._board_waits = {"fx": {KEY.removeprefix("board:"): waits}}
++    await read(home)
++    got = await read(home, STUCK_NOW + OWAIT + timedelta(hours=1))
++    assert (got.get(KEY, {}).get("actor", {}).get("id") == "ao-w") is bool(waits.get("unheld"))
++
++
++def test_a_session_of_another_repo_adds_its_claim_and_no_branch(agent, tmp_path):
++    root = str(tmp_path / "b")
++    agent.sessions["ao-o"] = sessions.Session(
++        id="ao-o", name="o", kind="interactive", adapter="shell", dir="/x/other", repo="/x/other",
++        state="idle", host=agent.host, git={"branch": "work"},
++        progress=[sessions.ProgressEntry(ref="b#TD-190", status="claimed", at=z(datetime.now(UTC)))],
++    )  # fmt: skip
++    (row,) = agent._homes_live(root)
++    assert row["branch"] is None and [c["ref"] for c in row["claims"]] == ["TD-190"]
++
++
++@pytest.mark.parametrize(
++    "repo_of, written, kept",
++    [("other", "b#TD-190", ["TD-190"]), ("b", "B#TD-190", []), ("b", "TD-190", [])],
++)
++async def test_a_lost_claim_is_ended_by_repo_and_reference_together(agent, both, monkeypatch, repo_of, written, kept):
++    a, b = both
++    root = str(b.root)
++    await park_ticks(agent)
++    local = SimpleNamespace(name="beta", repos=lambda: [root])
++    monkeypatch.setattr(agent_homes.hosts, "local_host", lambda: local)
++    monkeypatch.setattr(hosts, "local_host", lambda: local)
++    monkeypatch.setattr(sync_mod, "home_login", lambda *_a: "paul")
++    monkeypatch.setattr(sync_mod, "login_host", lambda _remote: ("github", "github.com"))
++    monkeypatch.setattr(agent, "_homes_id", lambda: b.me.id)
++    await agent._homes_step(root)
++    claim(a, "TD-190", [live("s", "main", "TD-190", at=datetime.now(UTC))], at=datetime.now(UTC))
++    where = root if repo_of == "b" else "/x/other"
++    own = ["TD-190"] if repo_of == "other" else []
++    at = z(datetime.now(UTC))
++    agent.sessions["ao-w"] = sessions.Session(
++        id="ao-w", name="w", kind="interactive", adapter="shell", dir=where, repo=where, state="idle", host=agent.host,
++        progress=[sessions.ProgressEntry(ref=r, status="claimed", at=at) for r in [written, *own]],
++    )  # fmt: skip
++    await agent._homes_step(root)
++    w = agent.sessions["ao-w"]
++    assert [e.ref for e in w.progress if e.status == "claimed"] == kept
++    assert [e.ref for e in w.progress if e.status == "dropped"] == [written]
++    assert sum("is ended" in e.text for e in w.inbox) == 1
++
++
++# A first build's record names no pull request: a branch naming no entry, one naming two, one of ledger files alone.
++# A second branch beside the record's own pull request. A board answer's job, open, its pull request not yet named.
++FIRST_BUILD = [("entry", "a-fix"), ("entry", "td190-td191"), ("entry", "ledger-notes"), ("second", "another")]
++BOARD_JOB = [("job", "board-answer")]
++
++
++@pytest.mark.parametrize("state", ["working", "limited"])
++@pytest.mark.parametrize("record, branch", [*FIRST_BUILD, *BOARD_JOB])
++async def test_a_pull_request_its_record_does_not_name_is_held_on_the_other_home(
++    home,  # noqa: F811
++    two,  # noqa: F811
++    monkeypatch,
++    record,
++    branch,
++    state,
++):
++    a, b = two
++    root = str(a.root)
++    pushed(a, branch)
++    if record == "job":
++        job = {"id": f"board-{LINE}", "team": "ao", "seat": "board-answers", "object": LINE, "offers": 1}
++        a.store.put_job(job, "a board answer's job")
++    else:
++        named = {"branch": "td190", "pr": 7} if record == "second" else {}
++        a.store.put_entry({**new_record("TD-190", "f", "build", team="ao"), **named}, "a stage's record")
++    with monkeypatch.context() as alpha:
++        local = SimpleNamespace(name="alpha", repos=lambda: [root])
++        alpha.setattr(agent_homes.hosts, "local_host", lambda: local)
++        alpha.setattr(hosts, "local_host", lambda: local)
++        alpha.setattr(sync_mod, "home_login", lambda *_a: "paul")
++        alpha.setattr(sync_mod, "login_host", lambda _remote: ("github", "github.com"))
++        alpha.setattr(home, "_homes_id", lambda: a.me.id)
++        at = z(datetime.now(UTC))
++        refs = [] if record == "job" else ["TD-190", "TD-192"]
++        put(home, member("s", state, git={"branch": branch}, stage="build"))
++        home.sessions["ao-s"].repo = home.sessions["ao-s"].dir = root
++        home.sessions["ao-s"].progress = [sessions.ProgressEntry(ref=r, status="claimed", at=at) for r in refs]
++        await home._homes_step(root)
++    got = there(b, datetime.now(UTC))
++    if record != "job":
++        assert got.claimed("TD-192", "repo") and not got.claimed("TD-190", "repo"), "the second claim alone"
++
++    ago = z(NOW - timedelta(days=2))
++    if branch == "ledger-notes":
++        row = pr(5, branch=branch, checks="passed", filing=True, head="h", filing_head="h", created=ago)
++    else:
++        row = pr(5, branch=branch, checks="red", red_since=z(NOW - timedelta(hours=2)))
++    kw = {"filing_after": timedelta(hours=1), "key": []}
++    assert workorders.red_prs([row], [], NOW, {}, timedelta(hours=1), **kw)[0], "an order where nobody holds it"
++    orders, _, notes = workorders.red_prs(
++        [row], [], NOW, {}, timedelta(hours=1), elsewhere=lambda p: got.holds_pr(p, "repo"), **kw
++    )
++    assert orders == [] and notes == []
++    jobs = {"unheld-pull-requests": {"pr-5": "x"}}
++    stage_job_tick._drop_held_elsewhere(jobs, {}, [row], got, "repo")
++    assert jobs == {"unheld-pull-requests": {}}, "no job offered"
++
++    put(home)
++    home._repos = {ROOT: board()}
++    seen = [got]
++    monkeypatch.setattr(home, "_homes_elsewhere", lambda _repo: seen[0], raising=False)
++    prs(home, {**row, "updated": z(STUCK_NOW - timedelta(days=3))}, waits={5: {"why": "next"}})
++    later = STUCK_NOW + PR_WAIT + PR_WAIT + ORDER_WAIT
++    await read(home)
++    assert "pr:fx#5" not in await read(home, later), "no stuck entry"
++    seen[0] = NOWHERE
++    await read(home, later)
++    assert "pr:fx#5" in await read(home, later + PR_WAIT + ORDER_WAIT), "one where nobody holds it"
++
++
++def test_an_entry_claimed_elsewhere_is_offered_to_nobody_here():
++    row = {"id": "TD-9", "kind": "build", "owner": "grinder", "pickable": "yes", "team": ""}
++    assert reading_on(None, facts(entry=row, teams=("t",))).pickable
++    assert not reading_on(None, facts(entry=row, teams=("t",), claimed_elsewhere=True)).pickable
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index f1c7d8e4197a6e07c1b55110151f897126f0790e..b187ebe9ef0dc87d04547d6b36ad9bca3f472f20 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -596,6 +596,7 @@ def test_progress_and_finding_report_on_the_calling_session(subprocess_agent, tm
+         "review_pr": None,  # TD-150: only the tick sets it, beside a declared claim
+         "slices": [],  # TD-325: a merged PR on the claim, declared with --slice or derived
+         "ci": "unknown",  # TD-637: a record with no checkout reads no checks
++        "forced": False,  # TD-3959: claimed with `--force`
+         "at": call_sync("get", id=sid)["progress"][0]["at"],
+     }
+     assert cli.main(["finding", "TD-029", "--priority", "low"]) == 0
+diff --git a/tests/test_shared_work.py b/tests/test_shared_work.py
+index b49fed25f1a109d3d09f7af1821e5dfe07e92ea3..3893c7bcb839d7896b8998ecb1d37320667ac13e 100644
+--- a/tests/test_shared_work.py
++++ b/tests/test_shared_work.py
+@@ -11,6 +11,7 @@ import subprocess
+ import threading
+ import time
+ from datetime import timedelta
++from types import SimpleNamespace
+ 
+ import pytest
+ from test_agent_homes import host  # noqa: F401 — the fixture
+@@ -709,3 +710,16 @@ class _Ranks:
+ 
+     def save(self, state: dict) -> None:
+         self.state = state
++
++
++async def test_a_record_with_no_repo_asks_nothing_of_the_directory_the_agent_stands_in():
++    """`""` as a root read whatever repo the process stood in, and left that repo's answer on the duty (TD-3959)."""
++    asked: list[str] = []
++
++    async def homes_call(root: str, op: str, **_kw) -> str:
++        asked.append(root)
++        return "no"
++
++    stub = SimpleNamespace(_homes=homes_call, _homes_held_now=lambda _repo: None)
++    assert await agent_homes.HomesMixin._does_shared_work(stub, "") is True
++    assert asked == []

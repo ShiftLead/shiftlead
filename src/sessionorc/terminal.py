@@ -2,9 +2,10 @@
 goes before it, `docker exec` for a container node's session), pumped both ways through `serve`, the one entry.
 
 It is `sessionorc`'s so that it runs wherever the pty does (design §4.6 *One bridge, two places*): the web pages
-call it in their own process, and a machine node's agent is to run it on the node. `ptyprocess` owns the child
-pty (controlling tty, SIGWINCH, teardown); this module adds the asyncio read loop, the tmux commands run against
-the session and the framing's messages. Resize is `setwinsize` on the local pty.
+call it in their own process, and a machine node's agent runs it on the node, as a process of its own for each open
+terminal (`python -m sessionorc.terminal`, the **helper**: one JSON line a message on stdin and stdout).
+`ptyprocess` owns the child pty (controlling tty, SIGWINCH, teardown); this module adds the asyncio read loop, the
+tmux commands run against the session and the framing's messages. Resize is `setwinsize` on the local pty.
 """
 
 from __future__ import annotations
@@ -15,11 +16,13 @@ import functools
 import json
 import logging
 import os
+import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Literal, NamedTuple
 
 import ptyprocess
 
+from . import termwire
 from .models import RECENT_PROMPTS
 from .settings import TERMINAL_GRID
 from .tmux import attach_argv
@@ -31,6 +34,7 @@ from .tmux import attach_argv
 QUEUE_HIGH = 1 << 20
 QUEUE_LOW = 1 << 18
 JOIN_MAX = 1 << 18
+REAP_WITHIN = 1.0  # seconds a child whose pty has closed is given to exit before it is ended
 
 log = logging.getLogger(__name__)
 
@@ -127,6 +131,14 @@ class PtySession:
         except Exception:  # noqa: BLE001 — already gone, or never started: nothing to report
             return None
         return None
+
+    async def reap(self) -> None:
+        """After the pty's end: wait for the child to exit, so `close` finds its own exit code rather than ending a
+        process that was about to give one (its pty closes before it has exited)."""
+        for _ in range(int(REAP_WITHIN / 0.01)):
+            if self.exit_status() is not None or not self.proc.isalive():
+                return
+            await asyncio.sleep(0.01)
 
     def close(self) -> None:
         self._closed = True
@@ -464,6 +476,7 @@ async def pump(
         try:
             while (chunk := await pty.read()) is not None:
                 await send(chunk)  # type: ignore[misc]
+            await pty.reap()
         except Exception:  # noqa: BLE001 — the socket went away mid-send: that ends the pump, quietly
             return
 
@@ -606,6 +619,7 @@ async def serve(
     grid: tuple[int, int],
     socket_name: str | None = None,
     inside: Sequence[str] = (),
+    inside_run: Sequence[str] | None = None,
     env: Mapping[str, str] | None = None,
     read_only: bool = False,
     queue_high: int | None = None,
@@ -616,11 +630,12 @@ async def serve(
 
     `send_bytes` takes pane output, `send_text` the bridge's own messages (`read_only`, `grid`, `jumped`), and
     `recv` yields what `pump` takes, None when the client is gone. `socket_name` is the tmux server's; `inside`
-    is the command that goes before `tmux` (`docker exec …`), with `env` the environment it and the attach run
-    in, the caller's own when None. `grid` is what the pty opens at when the window cannot be read.
+    is the command that goes before `tmux` (`docker exec -it …`), with `env` the environment it and the attach run
+    in, the caller's own when None; `inside_run` is the one for the commands beside the attach, `inside` without
+    its `-it` when None. `grid` is what the pty opens at when the window cannot be read.
 
     The session's refusals (no record, another machine, a pane already gone) are the caller's, before this."""
-    commands = _Commands(inside, env)
+    commands = _Commands(inside if inside_run is None else inside_run, env)
 
     async def read_window() -> str | None:
         # the window's size, the pty's grid and the page's (design §4.6, TD-1919)
@@ -704,3 +719,137 @@ async def serve(
     # `pump` has closed the pty, so the child is reaped and its status is final: a `tmux attach` that exited
     # on its own carries its code, and one a signal ended (the teardown's among them) carries None
     return how_it_ended(pty.exit_status(), drew)
+
+
+async def serve_tty(
+    session_id: str,
+    send_bytes: Callable[[bytes], Awaitable[object]],
+    recv: Callable[[], Awaitable[object]],
+    *,
+    cols: int,
+    rows: int,
+    socket_name: str | None = None,
+    queue_high: int | None = None,
+    queue_low: int | None = None,
+) -> Ending:
+    """A `tty` terminal (design §4.6, `ao focus`): the plain attach at the person's terminal's own size. `recv` yields
+    keys as bytes, `{"size": [cols, rows]}` for a window change, and None when the client is gone. It runs no tmux
+    command and sends no text message of the bridge's, and it is never read-only."""
+    argv = attach_argv(session_id, socket_name=socket_name)
+    try:
+        pty = PtySession(argv, cols=cols, rows=rows, queue_high=queue_high, queue_low=queue_low)
+    except Exception as e:  # noqa: BLE001 — no silent failure path (design §4.5)
+        why = f"could not attach a terminal: {type(e).__name__}: {e}"
+        await send_bytes(f"\r\n[shiftlead] {why}\r\n".encode())
+        return Ending("lost", why)
+    drew = False
+
+    async def down() -> None:
+        nonlocal drew
+        try:
+            while (chunk := await pty.read()) is not None:
+                drew = True
+                await send_bytes(chunk)
+            await pty.reap()
+        except Exception:  # noqa: BLE001 — the client went away mid-send: that ends the terminal, quietly
+            return
+
+    async def up() -> None:
+        while (msg := await recv()) is not None:
+            if isinstance(msg, dict):
+                if (grid := termwire.size(msg.get("size"))) is not None:
+                    pty.resize(*grid)
+            elif isinstance(msg, bytes):
+                pty.write(msg)
+
+    tasks = [asyncio.create_task(down()), asyncio.create_task(up())]
+    try:
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for t in tasks:
+            t.cancel()
+        pty.close()
+    return how_it_ended(pty.exit_status(), drew)
+
+
+# -- the helper a machine node's agent starts (design §4.6 *One bridge, two places*) --------------------------------
+
+HELPER_QUEUE_HIGH = 1 << 16  # the helper's own queue: 64 KiB, not the UI's 1 MiB, since the link holds 16 KiB of it
+HELPER_QUEUE_LOW = 1 << 14
+HELPER_LINE_LIMIT = 1 << 20
+HELPER_LAST_WITHIN = 1.0  # seconds the helper's last word may wait on a reader that has stopped
+
+
+async def _helper_pipes() -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    loop = asyncio.get_running_loop()
+    reader = asyncio.StreamReader(limit=HELPER_LINE_LIMIT)
+    await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
+    transport, protocol = await loop.connect_write_pipe(asyncio.streams.FlowControlMixin, sys.stdout)
+    transport.set_write_buffer_limits(high=termwire.WINDOW)
+    return reader, asyncio.StreamWriter(transport, protocol, None, loop)
+
+
+async def helper() -> None:
+    """One terminal on stdin and stdout. The first line is `{"open": {session, socket, kind, read_only, cols, rows}}`;
+    then `b`, `t` and `size` messages come in, and `b`, `t` and a last `end` go out. A closed stdin ends it, which is
+    how the agent ends it and how it ends when the agent has gone; with no `open` line, no attach is made."""
+    reader, writer = await _helper_pipes()
+
+    async def line() -> dict | None:
+        try:
+            raw = await reader.readline()
+            got = json.loads(raw) if raw else None
+        except (ValueError, ConnectionError):
+            return None
+        return got if isinstance(got, dict) else None
+
+    async def say(message: dict) -> None:
+        writer.write((json.dumps(message) + "\n").encode())
+        await writer.drain()
+
+    async def send_bytes(data: bytes) -> None:
+        for b in termwire.pieces(data):
+            await say({"b": b})
+
+    async def send_text(text: str) -> None:
+        await say({"t": text})
+
+    async def recv() -> object:
+        while (got := await line()) is not None:
+            if (data := termwire.piece(got.get("b"))) is not None:
+                return data
+            if isinstance(t := got.get("t"), str):
+                with contextlib.suppress(ValueError):
+                    if isinstance(message := json.loads(t), dict):
+                        return message
+            if "size" in got:
+                return {"size": got["size"]}
+        return None
+
+    first = await line()
+    opening = (first or {}).get("open")
+    if not isinstance(opening, dict):
+        return
+    session, cols, rows = str(opening["session"]), int(opening["cols"]), int(opening["rows"])
+    bounds = {"queue_high": HELPER_QUEUE_HIGH, "queue_low": HELPER_QUEUE_LOW}
+    socket_name = opening.get("socket") or None
+    if opening.get("kind") == "tty":
+        ending = await serve_tty(session, send_bytes, recv, cols=cols, rows=rows, socket_name=socket_name, **bounds)
+    else:
+        ending = await serve(
+            session,
+            send_bytes,
+            send_text,
+            recv,
+            grid=(cols, rows),
+            socket_name=socket_name,
+            read_only=bool(opening.get("read_only")),
+            **bounds,
+        )
+    with contextlib.suppress(Exception):  # nobody reading: the agent has ended this terminal, or has gone
+        await asyncio.wait_for(say({"end": {"ending": ending.word, "why": ending.why}}), HELPER_LAST_WITHIN)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.WARNING)  # stderr, the agent's journal; no line holds a byte or a key
+    asyncio.run(helper())
