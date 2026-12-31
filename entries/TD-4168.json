@@ -2,17 +2,18 @@
  "id": "TD-4168",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4168",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4168",
  "pr": 7525,
- "entered_at": "2026-12-31T19:31:58Z",
+ "entered_at": "2026-12-31T19:37:01Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "cc5050517dc1d65308ed623ddc8a6de1d2e277f2",
+   "head": "eee96da9045405710d30a9b8e3b7c6f9ff6c917c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T19:31:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at eee96da90454. Nothing blocks; one minor. The second review's four findings are fixed: a board line now draws only the entry `workorders.design_of` gives it, the rule the explainer counts by; a form the asker recommends is named beside the explainer's answer; How it got here opens its fold at every press; Show them says why it draws nothing while a box is open. Each has a test. 1. minor (read, not run): when a drawn Queue card gets a new top entry, the rename in app.js (about line 8733) rewrites a `data-cardhref` link only where it equals the old address or goes on with `?`. The How it got here link goes on with `#how-`, so it keeps the old card's address until its row is redrawn. Accept `#` there too. Checked: the digest match and its carry after a restart, the parts' order, the waiting words on the Queue and the card's page, `ao card`, the design, controls and help text, and the four screenshots against the UI check. The new tests, the browser one among them, and test_stage_pass_agent.py pass in a clone at this head (53), and the precheck is green on it.",
+   "by": "ao-shiftlead-review-td-4168",
+   "to": "protected-read",
+   "head": "eee96da9045405710d30a9b8e3b7c6f9ff6c917c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4168",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T19:32:56Z",
+    "ended": "2026-12-31T19:37:01Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 957656,
+      "cache_write": 141276,
+      "input": 20,
+      "output": 6143,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4447
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 72,
+      "output": 27987,
+      "cache_read": 4486123,
+      "cache_write": 317161,
+      "turns": 34,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.9945
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T19:37:01Z"
   }
  ],
  "intent": null,
