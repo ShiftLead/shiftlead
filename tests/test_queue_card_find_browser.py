@@ -13,13 +13,16 @@ import time
 
 import pytest
 import uvicorn
+from _steady_load import STEADY
 from test_ui_page_bytes import WAITING, _app
 
 # two widths, some twenty pages: past 110 s on a loaded machine, where the dump of a test held to 120 s kills it
 # (TD-3890, tests/_hang_dump.py). Above its script's own bound of 240 s, so that bound is the one that reports
 pytestmark = [pytest.mark.integration, pytest.mark.timeout(360)]
 
-SCRIPT = r"""
+SCRIPT = (
+    STEADY
+    + r"""
 import json, sys
 from playwright.sync_api import sync_playwright
 
@@ -30,6 +33,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport={"width": width, "height": height}, color_scheme=scheme)
         ctx.route_web_socket("**/events*", lambda ws: None)
         pg = ctx.new_page()
+        steady(pg)
         asks, errors, out_still = [], [], set()
         # the find box's focus sends an ask with no words (TD-4157), which is not counted here
         pg.on("request", lambda r: asks.append(r.url)
@@ -150,6 +154,7 @@ with sync_playwright() as p:
     b.close()
 print(json.dumps(out))
 """
+)
 
 
 @pytest.fixture

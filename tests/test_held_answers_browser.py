@@ -12,6 +12,7 @@ import time
 
 import pytest
 import uvicorn
+from _steady_load import STEADY
 from test_ticket_card_browser import served  # noqa: F401
 from test_ui_page_bytes import WAITING, _app
 
@@ -20,7 +21,9 @@ from shiftlead.ui.app import _log_sends
 # the longest script loads some thirty pages: 118 s at a load of 40, and its own bound is 240 s
 pytestmark = [pytest.mark.integration, pytest.mark.timeout(300)]
 
-SCRIPT = r"""
+SCRIPT = (
+    STEADY
+    + r"""
 import json, sys, time
 from playwright.sync_api import sync_playwright
 
@@ -49,6 +52,7 @@ with sync_playwright() as p:
 
     ctx.route("**/api/**", api)
     pg = ctx.new_page()
+    steady(pg)
     pg.clock.install()
     # stopped, so a hold runs down only by run_for, never while a loaded machine is slow (TD-3849)
     pg.clock.pause_at(time.time() + 60)
@@ -246,6 +250,7 @@ with sync_playwright() as p:
     b.close()
 print(json.dumps(out))
 """
+)
 
 
 @pytest.fixture
@@ -281,7 +286,9 @@ def test_a_held_answer_is_taken_back_sent_once_and_kept_where_it_fails(got):
 # the second pass (TD-3496's review): the failures with no way out, the card that holds still, and the rest of the
 # *Done when*. A control the seeded home draws none of (Go now, Done, Not right…) is put on a drawn row, as the
 # server draws it: what is under test is what the page does with the press.
-MORE = r"""
+MORE = (
+    STEADY
+    + r"""
 import json, sys, time
 from playwright.sync_api import sync_playwright
 
@@ -323,6 +330,7 @@ with sync_playwright() as p:
     ctx.route("**/queue**", api)
     ctx.route("**/card/**", api)
     pg = ctx.new_page()
+    steady(pg)
     pg.clock.install()
     # stopped, so a hold runs down only by run_for, never while a loaded machine is slow (TD-3849)
     pg.clock.pause_at(time.time() + 60)
@@ -521,6 +529,7 @@ with sync_playwright() as p:
     b.close()
 print(json.dumps(out))
 """
+)
 
 
 @pytest.fixture
@@ -550,7 +559,9 @@ def test_a_failed_answer_has_a_way_out_and_a_held_one_holds_its_card(more):
 
 
 # a page truly left: nothing is intercepted, so what arrives is what the browser sent after the page had gone
-LEFT = r"""
+LEFT = (
+    STEADY
+    + r"""
 import json, sys, time
 from playwright.sync_api import sync_playwright
 
@@ -560,6 +571,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 1200, "height": 900})
     ctx.route_web_socket("**/events*", lambda ws: None)
     pg = ctx.new_page()
+    steady(pg)
     item = ".qcard.tkt .mailrow[data-msg]:has([data-act='answer'])"
 
     def load():
@@ -594,6 +606,7 @@ with sync_playwright() as p:
     b.close()
 print(json.dumps(out))
 """
+)
 
 
 @pytest.fixture

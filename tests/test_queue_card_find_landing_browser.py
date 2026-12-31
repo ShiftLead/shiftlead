@@ -14,13 +14,16 @@ import time
 
 import pytest
 import uvicorn
+from _steady_load import STEADY
 from test_ui_page_bytes import WAITING, _app
 
 # each script loads many pages and waits for what they draw, however late on a loaded machine (TD-3890): above its
 # own bound of 300 s, so that bound is the one that reports
 pytestmark = [pytest.mark.integration, pytest.mark.timeout(360)]
 
-SCRIPT = r"""
+SCRIPT = (
+    STEADY
+    + r"""
 import json, sys
 from urllib.parse import quote
 from playwright.sync_api import sync_playwright
@@ -41,6 +44,7 @@ def fresh(b, hold=None, fail=False):
     ctx = b.new_context(viewport={"width": 1200, "height": 900})
     ctx.route_web_socket("**/events*", lambda ws: None)
     pg = ctx.new_page()
+    steady(pg)
     pg.asks, pg.held, pg.errors = [], [], []
     pg.on("request", lambda r: pg.asks.append(r.url) if "/api/queue/find" in r.url and not empty(r.url) else None)
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
@@ -259,6 +263,7 @@ with sync_playwright() as p:
     b.close()
 print(json.dumps(out))
 """
+)
 
 
 @pytest.fixture
