@@ -1067,8 +1067,17 @@ def entries(  # noqa: C901 — TD-3722
             e["until"] = until_of(read["blocked_raw"])
             if moved and item_kind(e):
                 _need_fields(e)
+            if digest := _question_digest(t[m.start() : nxt.start() if nxt else len(t)]):
+                e["question_digest"] = digest  # which words an explanation is of (§4.9i *Its record*, TD-4168)
         out.append(e)
     return out
+
+
+def _question_digest(section: str) -> str | None:
+    """The digest of the question the entry's `section` asks (`board.entry_digest`), None where it offers none."""
+    from sessionorc import board  # `board` imports this module
+
+    return board.entry_digest(section)
 
 
 def _need_fields(e: dict[str, Any]) -> None:

@@ -236,6 +236,29 @@ def items_of(boards: Mapping[str, Any] | None) -> dict[str, list[str]]:
     return out
 
 
+# -- what the home draws --------------------------------------------------------------------------------------
+
+
+def published(records: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """What the home draws of the explainer's open records (§4.9i *The card*), by entry: `{question, words, pr}`,
+    `question` the digest the words or the session are of, `words` None while a session has it. A record with neither
+    words nor a holder, or one given up on, draws nothing and is left out."""
+    out: dict[str, dict[str, Any]] = {}
+    for r in records.values():
+        if not isinstance(r, Mapping) or r.get("seat") != SEAT or r.get("closed_at"):
+            continue
+        words = r.get("words")
+        if not words and (not r.get("holder") or r.get("given_up") == r.get("question")):
+            continue
+        asked = r.get("asked") or {}
+        out[str(r.get("object"))] = {
+            "question": r.get("question"),
+            "words": dict(words) if words else None,
+            "pr": asked.get("pr") or asked.get("design_pr"),
+        }
+    return out
+
+
 # -- what the session is told ---------------------------------------------------------------------------------
 
 _ANSWER_LOG = ('answer "', "answered:", "not clear")

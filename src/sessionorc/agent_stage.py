@@ -587,9 +587,12 @@ class StageMixin:
             del self._taken[name]  # type: ignore[attr-defined]
         for name in [n for n in self._claims_refused if n not in named]:  # type: ignore[attr-defined]
             del self._claims_refused[name]  # type: ignore[attr-defined]
+        for name in [n for n in self._explained if n not in named]:  # type: ignore[attr-defined]
+            del self._explained[name]  # type: ignore[attr-defined]
         for root, reading in list(self._repos.items()):  # type: ignore[attr-defined]
             entries = (reading.get("ledger") or {}).get("entries") or []
-            if PurePath(root).name not in named and any(isinstance(e, dict) and e.get("taken") for e in entries):
+            marked = any(isinstance(e, dict) and (e.get("taken") or e.get("explained")) for e in entries)
+            if PurePath(root).name not in named and marked:
                 await self._retake(root)  # type: ignore[attr-defined]
 
     def _stage_running(self) -> dict[str, asyncio.Task[None]]:
@@ -808,6 +811,9 @@ class StageMixin:
         taken = getattr(got, "taken", None)
         if isinstance(taken, Mapping):
             self._taken[repo] = {str(k): dict(v) for k, v in taken.items() if isinstance(v, Mapping)}  # type: ignore[attr-defined]
+        explained = getattr(got, "explained", None)
+        if isinstance(explained, Mapping):
+            self._explained[repo] = {str(k): dict(v) for k, v in explained.items() if isinstance(v, Mapping)}  # type: ignore[attr-defined]
         refused = getattr(got, "start_refused", None)
         if isinstance(refused, Mapping):
             self._claims_refused[repo] = {str(k): str(v) for k, v in refused.items()}  # type: ignore[attr-defined]

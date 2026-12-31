@@ -766,6 +766,40 @@ def _green_fixture(HostAgent) -> None:  # noqa: N803 — the class, patched in t
     HostAgent.rpc_promote = press
 
 
+EXPLAINED_ENV = "AO_LOOK_EXPLAINED"
+# the words of `--explained` (design §4.9i *The card*), of the moved repo's first question
+EXPLAINED_WORDS = {
+    "about": "The export still writes two columns that nothing in this repo reads. Dropping them makes the file "
+    "smaller, and you asked for smaller files.",
+    "matters": "A script of yours outside the repo may read them, and would break without a word the first night "
+    "after the change.",
+    "weigh": ["A column dropped by mistake costs little to add back."],
+    "recommend": "Go",
+    "because": "Keeping them costs nothing, and nothing here can tell who reads them.",
+    "wait": "Nothing else waits on this.",
+}
+
+
+def _explained_fixture(HostAgent) -> None:  # noqa: N803 — the class, patched in the child alone
+    """`--explained` (TD-4168): the stage pass's answer on the moved repo — words on TD-001's question, and on the
+    design's (TD-005) a session still writing them, whose words arrive once `<home>/explained-arrive` exists."""
+    mark = HostAgent._mark_explained
+
+    def patched(self, root: str, reading: dict) -> None:
+        if Path(root).name == LONG_REPO:
+            digests = {
+                e.get("id"): e.get("question_digest") for e in (reading.get("ledger") or {}).get("entries") or ()
+            }
+            arrived = (Path(os.environ["SHIFTLEAD_HOME"]) / "explained-arrive").exists()
+            self._explained[LONG_REPO] = {
+                "TD-001": {"question": digests.get("TD-001"), "words": EXPLAINED_WORDS, "pr": 7023},
+                "TD-005": {"question": digests.get("TD-005"), "words": EXPLAINED_WORDS if arrived else None, "pr": None},
+            }
+        mark(self, root, reading)
+
+    HostAgent._mark_explained = patched
+
+
 async def _agent(sock: str) -> None:
     from sessionorc import adapters
     from sessionorc.agent import HostAgent, serve_until_signal
@@ -774,6 +808,8 @@ async def _agent(sock: str) -> None:
     adapters.load_all()
     if os.environ.get(GREEN_ENV):
         _green_fixture(HostAgent)
+    if os.environ.get(EXPLAINED_ENV):
+        _explained_fixture(HostAgent)
     await serve_until_signal(HostAgent(tmux=Tmux(socket_name=sock)))
 
 
@@ -891,6 +927,11 @@ def main(argv: list[str] | None = None) -> int:
         "--moved",
         action="store_true",
         help="the long-named repo's ledger declares `Ledgerboard: 4`, with questions and steps of yours (TD-3595)",
+    )
+    ap.add_argument(
+        "--explained",
+        action="store_true",
+        help="with --moved: its first question carries an explanation and its design's is being written (TD-4168)",
     )
     ap.add_argument(
         "--room-wait",
@@ -1030,6 +1071,8 @@ def main(argv: list[str] | None = None) -> int:
             write_wide_spend(home)
         if args.director:
             write_director(home)
+        if args.explained:
+            env[EXPLAINED_ENV] = "1"
         if args.green_promote:
             env[GREEN_ENV] = Path(repo).name
         agent = subprocess.Popen([sys.executable, __file__, "--agent", sock], env=env, cwd=ROOT)

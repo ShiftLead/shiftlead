@@ -48,6 +48,7 @@ from shiftlead import (
     stage_audit_pass,
     stage_audit_start,
     stage_end,
+    stage_explain,
     stage_job,
     stage_job_pass,
     stage_job_tick,
@@ -564,6 +565,7 @@ def run(  # noqa: C901 — TD-3724
     if orders is not None:  # derived once every sweep is done, over the records as they left them (§4.4b)
         got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs, branch_of_homes, home))
     got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local, there))
+    got = dataclasses.replace(got, explained=_explained(store, root))
     fresh = now or datetime.now(UTC)
     refused = {t: why for t, (at, why) in kept.state.refusals.items() if fresh - at < stage_pass.CLAIM_RETRY}
     got = dataclasses.replace(got, start_refused=refused)
@@ -900,6 +902,15 @@ def _records(store: StageStore) -> tuple[dict[str, Any], dict[str, Any], dict[An
         read = (store.seen(), store.seen_jobs(), store.audits())
     records, jobs, audits = ({k: r for k, r in got.items() if isinstance(r, Mapping)} for got in read)
     return records, jobs, audits
+
+
+def _explained(store: StageStore, root: Path) -> dict[str, Any] | None:
+    """What the explainer's records draw (§4.9i *The card*), None where they cannot be read."""
+    try:
+        return stage_explain.published(store.seen_jobs())
+    except (StateError, ValueError):
+        log.exception("the explainer's records of %s could not be read for the Queue", root)
+        return None
 
 
 def team_cannot_run(call: Callable[..., Any], team: str) -> str | None:

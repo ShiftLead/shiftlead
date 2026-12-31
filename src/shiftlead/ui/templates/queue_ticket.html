@@ -31,19 +31,25 @@
 {% macro about(drawn, syn, v) %}
   {%- for sec, m, ti in drawn if sec != 'with_you' or ti.context or m.id in syn %}{% set words = syn.get(m.id) %}
   {%- if words or ti.context or ti.full %}
+  {#- an explained question's context and full text are *How it got here*, closed, the synopsis where it is
+      (§4.9i *The card*) -#}
+  {%- set how = ti.explained and (ti.context or ti.full) %}
   {%- set ns = namespace(n=0) %}{% for _, other, _ in drawn if other.on_row == m.on_row %}{% set ns.n = ns.n + 1 %}{% endfor %}
   {%- set e = (v.entries | selectattr('q', 'equalto', m.on_row) | first) if drawn | length > 1 else none %}
   {%- set say = ti.sentence if ns.n > 1 else '' %}
   <section class="qpsec qaboutp" data-about="{{ m.id }}">
-    <div class="qph"><h3>About the question</h3>{% if words or e or say %}<span class="meta">{% if words %}the design in plain words{% elif e %}{{ e.s }}, {{ md(e.t, inline=True) }}{% endif %}{% if say %}{% if words or e %} · {% endif %}{{ say }}{% endif %}</span>{% endif %}</div>
+    {#- beside *How it got here* the heading says only whose it is, where the card has more than one -#}
+    {%- if not how or words or e or say %}<div class="qph">{% if not how or words %}<h3>About the question</h3>{% endif %}{% if words or e or say %}<span class="meta">{% if words %}the design in plain words{% elif e %}{{ e.s }}, {{ md(e.t, inline=True) }}{% endif %}{% if say %}{% if words or e %} · {% endif %}{{ say }}{% endif %}</span>{% endif %}</div>{% endif %}
     <div class="qpbox">
       {%- if words %}
       <div class="qsyn">{% for h, body in words.sections %}<div class="qsynsec{% if not loop.first %} qsynrest{% endif %}"><h4>{{ h }}</h4><div class="md">{{ body }}</div></div>{% endfor %}</div>
       {%- if words.sections | length > 1 %}<button type="button" class="btn sm ghost qsynmore" aria-expanded="false">Show the rest</button>{% endif %}
       {%- if words.pr_url %}<a class="qsynpr" href="{{ words.pr_url }}" target="_blank" rel="noopener">Design PR #{{ words.pr }}</a>{% elif words.pr %}<span class="qsynpr">Design PR #{{ words.pr }}</span>{% endif %}
       {%- endif %}
+      {%- if how %}<details class="fold qhow" data-fold="how:{{ m.id }}" id="how-{{ ti.msg }}"><summary>How it got here</summary>{% endif %}
       {%- if ti.context %}<div class="qpctx"{% if ti.paths %} {{ ti.paths }}{% endif %}>{{ ti.context }}</div>{% endif %}
       {{- ti.full }}
+      {%- if how %}</details>{% endif %}
     </div>
   </section>
   {%- endif %}{% endfor %}
@@ -70,7 +76,7 @@
 {%- set w = c.wants or {} %}{% set n = w.n or {} %}{% set lead = v.lead %}{% set href = card_path(c.id) %}
 {%- set secs = [('decide', w.decide or []), ('do', w.do or []), ('with_you', (w.with_you or []) + (w.answered or []) + v.acted)] %}
 {%- set asked = (secs[0][1] | length) + (secs[1][1] | length) + (secs[2][1] | length) %}
-{%- set drawn = [] %}{% for sec, ms in secs %}{% for m in ms %}{% set _ = drawn.append((sec, m, ticket_item(m.html, 'do' if sec == 'do' else 'decide', '' if page else href, page))) %}{% endfor %}{% endfor %}
+{%- set drawn = [] %}{% for sec, ms in secs %}{% for m in ms %}{% set _ = drawn.append((sec, m, ticket_item(m.html, 'do' if sec == 'do' else 'decide', '' if page else href, page, explain=m.explain))) %}{% endfor %}{% endfor %}
 <div class="qcard tkt{% if page %} tktpage{% endif %} b-{{ v.block.css }} edge-{{ c.edge or 'ended' }} g-{{ c.group or 'new' }} st-{{ (c.status or '') | replace(' ', '-') }}{% if n.decide or n.do %} wants{% endif %}{% if c.off %} qoff{% endif %}" data-card="{{ c.id }}" data-ids="{{ c.ids | join(' ') }}"{% if up %} data-up="1"{% endif %} data-status="{{ c.status or '' }}" data-repos="{{ (c.repos or []) | join(' ') }}"{% if c.lneed %} data-lneed{% endif %}{% if w.director %} data-director{% endif %} data-lead="{{ lead.qid }}" data-after='{{ v.after | tojson }}'{% if not page %} data-entries='{{ v.entries | sent('entry') }}'{% endif %}{% if v.note_ids %} data-notes="{{ v.note_ids | join(' ') }}"{% endif %}>
   {{ block(v, up and not page) }}
   <div class="qhead"{% if t.anchor %} id="{{ t.anchor }}"{% endif %} data-qid="{{ t.qid }}"{% if t.archived %} data-done{% endif %} tabindex="-1">

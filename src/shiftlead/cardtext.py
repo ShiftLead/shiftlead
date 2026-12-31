@@ -103,6 +103,7 @@ def _item_body(row: Mapping[str, Any], which: str, st: Mapping[str, Any] | None,
         body = [] if cut else _mail_body(row)
     if row.get("handed_row") and st is not None:  # the home's words, kept where mail's are cut (TD-1497 slice 4)
         body.append(str(st.get("text") or ""))
+    body += _explained_lines(row)
     # a holder's or a pending row's stuck lines: work it is the actor of, under its own row (§6 rule 13, TD-1497)
     body += [str(ln.get("text") or "") for ln in row.get("stuck_lines") or () if isinstance(ln, Mapping)]
     return body
@@ -132,6 +133,22 @@ def _mail_body(row: Mapping[str, Any]) -> list[str]:
     return [str(row.get("subject") or ""), str(row.get("text") or "")] + _answer_lines(
         row.get("answers"), row.get("default")
     )
+
+
+def _explained_lines(row: Mapping[str, Any]) -> list[str]:
+    """A question's explanation under it (§4.9i *The card*, TD-4168), in the card's order."""
+    said = row.get("explained") if isinstance(row.get("explained"), Mapping) else None
+    if said is None:
+        return []
+    w = said.get("words")
+    if not isinstance(w, Mapping):
+        return ["A session is putting this in plainer words."]
+    out = [str(w.get("about") or ""), str(w.get("matters") or "")]
+    out += [f"- {line}" for line in w.get("weigh") or ()]
+    head = f"Recommended: {w['recommend']}." if w.get("recommend") else "No answer is recommended."
+    out.append(f"{head} {w.get('because') or ''}".rstrip())
+    out.append(f"If you wait: {w.get('wait') or ''}".rstrip())
+    return out
 
 
 def _card_time(at: Any) -> str:
