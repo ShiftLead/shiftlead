@@ -580,7 +580,9 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     DOING_SHOWN,  # noqa: F401
     FACETS,  # noqa: F401
     GREY_YOU,  # noqa: F401
+    HEADS_DELTA_EVERY,  # noqa: F401
     HEADS_EVERY,  # noqa: F401
+    HEADS_IDLE_EVERY,  # noqa: F401
     HOLDERS_WIDTH,  # noqa: F401
     LEDGER_VIEWS,  # noqa: F401
     LIGHT_KEYS,
