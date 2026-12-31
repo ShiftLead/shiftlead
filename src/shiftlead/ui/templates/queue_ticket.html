@@ -38,7 +38,8 @@
   {%- set e = (v.entries | selectattr('q', 'equalto', m.on_row) | first) if drawn | length > 1 else none %}
   {%- set say = ti.sentence if ns.n > 1 else '' %}
   <section class="qpsec qaboutp" data-about="{{ m.id }}">
-    {%- if not how or words %}<div class="qph"><h3>About the question</h3>{% if words or e or say %}<span class="meta">{% if words %}the design in plain words{% elif e %}{{ e.s }}, {{ md(e.t, inline=True) }}{% endif %}{% if say %}{% if words or e %} · {% endif %}{{ say }}{% endif %}</span>{% endif %}</div>{% endif %}
+    {#- beside *How it got here* the heading says only whose it is, where the card has more than one -#}
+    {%- if not how or words or e or say %}<div class="qph">{% if not how or words %}<h3>About the question</h3>{% endif %}{% if words or e or say %}<span class="meta">{% if words %}the design in plain words{% elif e %}{{ e.s }}, {{ md(e.t, inline=True) }}{% endif %}{% if say %}{% if words or e %} · {% endif %}{{ say }}{% endif %}</span>{% endif %}</div>{% endif %}
     <div class="qpbox">
       {%- if words %}
       <div class="qsyn">{% for h, body in words.sections %}<div class="qsynsec{% if not loop.first %} qsynrest{% endif %}"><h4>{{ h }}</h4><div class="md">{{ body }}</div></div>{% endfor %}</div>

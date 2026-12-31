@@ -9,13 +9,16 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from test_moved_needs import _ask, _moved, _q, _view
+from test_moved_needs import _ask, _cards, _moved, _q, _view
+from test_queue import NOW
 
 from sessionorc import board, ledger
 from sessionorc.agent_tick import TickMixin
 from shiftlead import cardtext, stage_explain
 from shiftlead.ui import app as _app  # noqa: F401 — the templates' globals, as the UI loads them
+from shiftlead.ui.app import ledger_for_you
 from shiftlead.ui.common import templates
+from shiftlead.ui.queue import attach, card_index, split_later
 
 pytestmark = pytest.mark.unit
 
@@ -164,3 +167,28 @@ def test_a_ledger_reading_carries_the_digest_a_record_is_of(tmp_path):
     text = "## TD-001: asked\n\n**Owner:** grinder\n**Blocked by:** decision (paul)\n\n" + _ask()
     assert digest == board.entry_digest(text) and digest
     assert ledger.classify(r["ledger"]["entries"][0])["why"] == "waits on your decision"
+
+
+def test_a_question_that_draws_no_explanation_hands_ao_card_none(tmp_path):
+    root, r = _moved(tmp_path, _q(1, "asked", body=ANSWERS, **{"Asks_again": "2027-01-20"}))
+    (entry,) = r["ledger"]["entries"]
+    entry["explained"] = {"words": WORDS, "pr": None}
+    lf = ledger_for_you({root: r}, [], {}, now=NOW)
+    later = split_later(lf, [], card_index(_cards({root: r}, [])), entries=lf.get("entries"))[2]
+    mail = attach({}, lambda e, sec: "", later, raw=True)
+    rows = [x["row"] for c in mail["cards"].values() for items in c.values() for x in items if "row" in x]
+    assert rows and not any("explained" in row for row in rows)
+
+
+def test_two_questions_on_one_cards_page_each_say_whose_how_it_got_here_is(tmp_path):
+    root, r = _moved(tmp_path, _q(1, "nothing reads the notes", body=ANSWERS), _q(2, "a part", Part_of="TD-001",
+                     body=ANSWERS))  # fmt: skip
+    for e in r["ledger"]["entries"]:
+        e["explained"] = {"words": WORDS, "pr": None}
+    v = _view({root: r}, whole=True)
+    (c,) = [c for g in ("waiting", "up_next", "in_progress") for c in v[g]]
+    panels = re.findall(r'<section class="qpsec qaboutp".*?</section>', str(TICKET(c, page=True)), re.S)
+    assert len(panels) == 2
+    for panel in panels:
+        head = re.search(r'<div class="qph">(.*?)</div>', panel, re.S)
+        assert head and "About the question" not in head[1] and re.search(r"TD-00[12]", head[1])

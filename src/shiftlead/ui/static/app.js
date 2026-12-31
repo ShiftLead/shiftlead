@@ -8252,10 +8252,13 @@
   };
   // a unit's key: an item's `data-msg`, a row's `data-qid`
   // words that arrive under a drawn card change nothing but its quiet line (§4.9i *The card*, TD-4168): a unit whose
-  // reading holds an explanation the drawn one has not, of the same question, keeps what is drawn, its line *Plainer
-  // words are ready* with **Show them**, which draws the reading's unit kept here. False for any other difference,
-  // which patches as before; a load and **Refresh** draw whole
-  const asks = (u) => ((u.querySelector(".sentence") || {}).textContent || "").trim();
+  // reading holds an explanation the drawn one has not, of the same question (its sentence and its answers), keeps
+  // what is drawn, its line *Plainer words are ready* with **Show them**, which draws the reading's unit kept here
+  // (`qxNext`) and, on a card's page, its panel (`qxPanel`). False for any other difference, which patches as before;
+  // a load and **Refresh** draw whole
+  const asks = (u) => JSON.stringify([((u.querySelector(".sentence") || {}).textContent || "").trim(),
+    [...u.querySelectorAll(".qans > .answer")].map((b) => [b.dataset.answer || (b.querySelector(".alabel") || b).textContent.trim(),
+      b.getAttribute("title") || ""].join("\n")).sort()]);
   AO.qWordsWait = (u, ru) => !!(u && ru && !u.querySelector(".qxp") && ru.querySelector(".qxp") && asks(u) === asks(ru));
   AO.qWordsReady = function (u, ru) {
     u.qxNext = ru.cloneNode(true);
@@ -8272,6 +8275,11 @@
     b.dataset.tip = "card-show-words";
     line.appendChild(b);
   };
+  // on a card's page the question's panel waited with its row
+  const swapPanel = (card, u) => {
+    const p = u.qxPanel && [...card.querySelectorAll(".qaboutp")].find((x) => x.dataset.about === u.dataset.msg);
+    if (p) p.replaceWith(u.qxPanel);
+  };
   // the press: the unit is swapped for the reading's, a box open in it keeping the drawn one
   if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("click", (e) => {
     const b = e.target && e.target.closest ? e.target.closest("[data-xshow]") : null;
@@ -8279,7 +8287,10 @@
     if (!u || !u.qxNext || u.querySelector(AO.qBoxed)) return;
     const n = u.qxNext, card = u.closest(".qcard");
     u.replaceWith(n);
-    if (card) { AO.remarkPresses(card); AO.reopenFolds(card); AO.qTktMenus(card); }
+    if (!card) return;
+    swapPanel(card, u);
+    AO.remarkPresses(card); AO.reopenFolds(card); AO.qTktMenus(card);
+    card.dispatchEvent(new CustomEvent("qxshown", { bubbles: true }));  // the card's page opens and links what it drew
   });
   // *How it got here* on a card's page (§4.9i): the fold the address names is opened and shown
   AO.qOpenHow = function (root) {
@@ -9283,6 +9294,7 @@
     }
     let howOpened = false;
     window.addEventListener("hashchange", () => AO.qOpenHow(lists));
+    lists.addEventListener("qxshown", () => { openFolds(lists); cardLinks(); });
     lists.addEventListener("click", (e) => {
       const b = e.target.closest ? e.target.closest(".qsynmore") : null;
       const panel = b && b.closest(".qaboutp");
@@ -9366,8 +9378,12 @@
         // the panels *About the question*, each by its item, held as a row is. One whose item the reading no longer
         // holds stays where it is until **Refresh**, as the item does: nothing here moves. Its words are a value; its
         // heading is chosen when the card is drawn whole
+        // one whose question's words wait is kept too, and drawn with them by **Show them** (§4.9i *The card*)
         $$(".qaboutp", c).forEach((p) => {
-          const a = $(".qpbox", p), b = $(`.qaboutp[data-about="${CSS.escape(p.dataset.about)}"] .qpbox`, rc);
+          const rp = $(`.qaboutp[data-about="${CSS.escape(p.dataset.about)}"]`, rc);
+          const u = unitsOf(c).find((x) => x.dataset.msg === p.dataset.about);
+          if (u && AO.qWordsWait(u, unitIn(rc, AO.qBlockOf(u), AO.qUnitKey(u)))) { if (rp) u.qxPanel = rp.cloneNode(true); return; }
+          const a = $(".qpbox", p), b = rp && $(".qpbox", rp);
           if (a && b && !(held(p) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
         });
         // the card element itself is not swapped: its look, and over what was, the presses still kept (TD-3364)

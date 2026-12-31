@@ -26,10 +26,10 @@ with sync_playwright() as p:
     ctx.route_web_socket("**/events*", lambda ws: socks.append(ws))
     errs = []
 
-    def load():
+    def load(path="/queue"):
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.goto(url + "/queue", wait_until="load")
+        pg.goto(url + path, wait_until="load")
         pg.wait_for_selector(".qcard .qxwait")
         return pg
 
@@ -72,6 +72,31 @@ with sync_playwright() as p:
     pg.request.get(url + "/test/arrive")
     moved(pg)
     out["boxed"] = {"text": pg.input_value(".qcard .qsay textarea"), "words": pg.locator(".qcard .qxp").count()}
+    pg.close()
+
+    # the card's page: its panel waits with the row, and Show them draws both
+    def panel(pg):
+        return {"open": pg.locator(".qaboutp .qpctx:visible").all_inner_texts(),
+                "how": pg.locator(".qaboutp details.qhow").count()}
+
+    ctx.request.get(url + "/test/leave")
+    pg = load("/card/m%23TD-001")
+    out["page_before"] = {**seen(pg), **panel(pg)}
+    pg.request.get(url + "/test/arrive")
+    moved(pg)
+    out["page_arrived"] = {**seen(pg), **panel(pg)}
+    pg.click("[data-xshow]")
+    out["page_shown"] = {**seen(pg), **panel(pg)}
+    pg.close()
+
+    # other answers under the same Ask are another question: nothing of the old one waits to be shown
+    for path in ("/queue", "/card/m%23TD-001"):
+        ctx.request.get(url + "/test/leave")
+        pg = load(path)
+        pg.request.get(url + "/test/reword")
+        moved(pg)
+        out["reworded" + ("" if path == "/queue" else "_page")] = seen(pg)
+        pg.close()
     out["errors"] = errs
     b.close()
 print(json.dumps(out))
@@ -84,14 +109,19 @@ def served(tmp_path, monkeypatch):
     (entry,) = reading["ledger"]["entries"]
     entry["explained"] = {"words": None, "pr": None}
     app = _app(tmp_path, monkeypatch, home=lambda root: ({root: reading}, [], {}))
+    asked = dict(entry)
+    other = _moved(tmp_path / "r", _q(1, "nothing reads the notes", body=ANSWERS.replace("Hold —", "Park —")))[1]
+    (reworded,) = other["ledger"]["entries"]
 
-    def put(words):
-        entry["explained"] = {"words": words, "pr": None}
+    def put(words, now=asked):
+        entry.clear()
+        entry.update(now, explained={"words": words, "pr": None})
         return {}
 
     app.add_api_route("/test/arrive", lambda: put(WORDS))
     app.add_api_route("/test/leave", lambda: put(None))
-    app.router.routes[:0] = [app.router.routes.pop(), app.router.routes.pop()]  # ahead of any catch-all
+    app.add_api_route("/test/reword", lambda: put(WORDS, reworded))
+    app.router.routes[:0] = [app.router.routes.pop() for _ in range(3)]  # ahead of any catch-all
     yield from _serve(app)
 
 
@@ -107,4 +137,11 @@ def test_words_that_arrive_wait_for_show_them_and_an_open_box_is_kept(served, br
     assert shown["words"] == 1 and shown["line"] == []
     assert got["next_load"]["words"] == 1 and got["next_load"]["line"] == []
     assert got["boxed"] == {"text": "half a thought", "words": 0}
+    page = got["page_before"]
+    assert page["words"] == 0 and page["how"] == 0 and page["open"] == ["Context: The quokka rounds."]
+    assert got["page_arrived"] == {**page, "line": got["page_arrived"]["line"]}
+    assert got["page_arrived"]["line"][0].startswith("Plainer words are ready")
+    assert got["page_shown"]["words"] == 1 and got["page_shown"]["how"] == 1 and got["page_shown"]["open"] == []
+    for drawn in (got["reworded"], got["reworded_page"]):
+        assert any("Park" in b for b in drawn["buttons"]) and drawn["line"] == []
     assert got["errors"] == []

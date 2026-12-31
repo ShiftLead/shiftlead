@@ -1386,8 +1386,9 @@ def attach(  # noqa: C901 — TD-3714
             return  # a held build is no item: its design's question is (TD-2026)
         want, kind, mine = rewrite(e, sec, kind)
         said = explanation(e) if want == "decide" else None
+        e = {k: v for k, v in e.items() if k != "explained"}  # `ao card` prints none where the card draws none
         if said:
-            e = {**e, "explained": {"words": said.get("words"), "pr": said.get("pr")}}  # `ao card` prints it
+            e["explained"] = {"words": said.get("words"), "pr": said.get("pr")}
         card, ref = str(e.get("on_card") or ""), item_ref(e)
         if mine and e.get("go_builds") and set(_refs(f"{e.get('name') or ''}#{e.get('id') or ''}")) & asked:
             # a design with a question: its *with you* item gives way to the open undecided line that asks it, the
