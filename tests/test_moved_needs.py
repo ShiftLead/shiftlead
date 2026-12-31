@@ -132,6 +132,19 @@ def test_each_state_of_the_record_counts_and_draws_as_the_table_says(tmp_path):
 
 
 @pytest.mark.unit
+def test_a_press_on_an_answer_that_came_back_keeps_what_was_answered(tmp_path):
+    """The mark ends the row's need, not the line that says what was answered: a fresh reading says what a held one
+    keeps (`queue.lay_held`)."""
+    root, r = _moved(tmp_path, _q(1, "returned", body=_ask(log=_answered(3))))
+    before = _cards({root: r}, [])
+    _by_id(r)["TD-001"]["applying"] = {"label": "Go"}
+    row = _cards({root: r}, [])["cards"][0]["top"]
+    assert row["needs"] is None and row["applying"] == {"label": "Go"}
+    said = "you answered “Hold: not this week” 3 days ago, and nobody has acted on it"
+    assert row["answer_line"] == before["cards"][0]["top"]["answer_line"] == said
+
+
+@pytest.mark.unit
 def test_an_answer_turns_returned_on_its_third_day_and_outranks_a_blocker_in_flight(tmp_path):
     for back, state in ((2, "answered"), (3, "returned")):
         q = _q(1, "q", "TD-002, decision (paul)", _ask(log=_answered(back)))
