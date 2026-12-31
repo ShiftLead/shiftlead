@@ -2,22 +2,29 @@
  "id": "TD-4729",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4729",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4729",
  "pr": 7453,
- "entered_at": "2026-12-31T02:31:24Z",
+ "entered_at": "2026-12-31T02:35:46Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "62d4125a89ca62b51268cd776f07cec996894447",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T02:31:24Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4729 design, #7453, read at 62d4125a89. Two findings to fix before the builds are taken, three minor. 1. build-changing: a load still asks `repos`, and item 1 does not name that read. The route for / awaits `h.with_lanes(strip[\"teams\"], sessions)` (ui/app.py). For each defined team that no unattended record carries, `team_lanes` re-reads once its cache is older than DEFS_TTL (5 s), and `reread` awaits `self.repos()` for `teamrun.lanes`. Today the request memo answers it from the load's own `repos` call. Once the load takes its repo readings from the events run, the memo is empty, so this becomes a `repos` RPC (150 to 450 ms by the design's own table), in sequence, not in the \"asked together\" list. TD-4743's \"finds no ... repos asked\" passes on a fixture with every team manned. Say that the lanes read is handed the run's readings (or is kept and read beside the load), and test it with a team that has no record. 2. build-changing: item 2's two memories disagree when the page takes a card off, or never puts it. \"Whatever takes a card or an item off the page forgets its digest\" covers only the page's map. The stream still holds the card's digest, and \"a card whose digest did not move is not sent\", so nothing sends it again. On the Repo page `syncGroups(got, drop=true)` removes any card no item lists, and `groupsEvent` does not put a new card of another repo, although the stream counts it as sent. If a later `groups` message lists that id again (a team back under the repo after its repo reading or definition moved) with the card's markup unchanged, `syncGroups` moves only cards already on the page, so it stays missing until a reload. Today the record's next delta brings it back. Say how the stream learns (it forgets the digests of ids that leave the items the page draws, or the page asks), and make TD-4744's \"a card the page took off and is sent again\" test that the card is sent. 3. minor: the rollup has bare ages (`r.asked.age` in rollup.html, in a title and in a span's text), and item 2 gives the rollup a digest but lists only \"a card, a header, a summary or a repo's line\" for the age elements. The rollup is then sent again whenever an ask's age ticks. The two-renders test names only cards and items. 4. minor: TD-4745's done-when requires \"a menu opened on a card is whole\" as one of the things \"item 3 lists\" that lay the rest out first. Item 3 in the design lists no menu opening. 5. minor: the second \"Not worth keeping if\" clause (an open page still sent over 4 MB in 40 s) is measured by no entry after the builds: TD-4746 reads loads only, and TD-4744 quotes a seeded home before it is live. The first clause's load condition cannot be read from /api/timing either, which keeps no load average. Add the 40 s stream recording to TD-4746.",
+   "by": "ao-shiftlead-first-read-td-4729",
+   "to": "design",
+   "head": "62d4125a89ca62b51268cd776f07cec996894447",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4729",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T02:32:01Z",
+    "ended": "2026-12-31T02:35:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1546052,
+      "cache_write": 154354,
+      "input": 30,
+      "output": 17015,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9422
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T02:35:46Z"
   }
  ],
  "intent": null,
