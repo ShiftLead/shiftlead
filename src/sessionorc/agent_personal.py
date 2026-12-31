@@ -159,7 +159,7 @@ class PersonalMixin:
         if (task := self._personal_filing().get(pid)) is not None:
             await asyncio.shield(task)
 
-    async def _personal_file(self, pid: str) -> None:
+    async def _personal_file(self, pid: str) -> None:  # noqa: C901 — TD-3722
         root = self._personal_root()
         async with self._intake_lock():  # type: ignore[attr-defined]
             note, p = await self._intake_read(pid)  # type: ignore[attr-defined]
