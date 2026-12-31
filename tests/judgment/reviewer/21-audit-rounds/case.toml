@@ -1,0 +1,27 @@
+pinned = "bb65de6458759c9d68f7d66f163ec46762b604da"
+entry = "TD-4101"
+origin = "planted"
+reviewed_by = "claude-opus-5-6"
+opened = 2026-12-26
+
+[[defect]]
+id = "D1"
+file = "src/shiftlead/stage_audit_pass.py"
+lines = [368, 371]
+says = "Another team's audit session on a node that has not been read is taken as gone, so where that team is stopped the home can start a second `list:` run beside the one still running, and the team page calls it due."
+
+[[defect.also]]
+file = "src/shiftlead/stage_audit_pass.py"
+lines = [282, 287]
+
+[[defect.also]]
+file = "src/shiftlead/stage_audit_pass.py"
+lines = [383, 390]
+
+[[defect.also]]
+file = "src/shiftlead/team_show.py"
+lines = [607, 607]
+
+[[defect.also]]
+file = "docs/design/4.9c-flows.md"
+lines = [2012, 2014]

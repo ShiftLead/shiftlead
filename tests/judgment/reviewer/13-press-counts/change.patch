@@ -1,0 +1,721 @@
+diff --git a/docs/design/4.4-host-agent.md b/docs/design/4.4-host-agent.md
+index 2979634de602d7f86e572169f3d3b54520d502a3..1a313186de45e252486e2a02de1c8444d019cb9f 100644
+--- a/docs/design/4.4-host-agent.md
++++ b/docs/design/4.4-host-agent.md
+@@ -2766,9 +2766,13 @@ Python, one process per host, started by the same systemd user unit. Responsibil
+     them, and the UI answers it once its rows, and the `queue` reading under them, are from readings at or past
+     them, or after two seconds with the rows it has. An `op` event is passed to the pages at once (*A press is an
+     operation*): the page that hears *done* re-reads with the operation's counts, and that re-read is the one
+-    wait. **Not yet** (TD-3255): an operation's end carries no counts; until it does, the UI's keeper takes an `op`
+-    event's end as a press it did not answer (`RowsKeeper.pressed`): a build at once, and every read waits, two
+-    seconds at most, for a build begun after it. The two seconds are the bound, not the rule: past them a page may for a moment draw
++    wait. An operation's end carries **`counts`**, the readings' counts its write moved: the `n` of each repo reading
++    that moved between its opening and its end, and the inbox `rev` and the rank's serial where they moved, taken after
++    the write's re-read and the Queue's pass (a page's press that moved the person inbox derives the Queue before it
++    ends where the Queue was derived from an older `rev`, as a call's answer does), so the rows they name are the
++    Queue's too. The `op` event and the `ops` RPC carry them, and the page that hears the end writes them as its
++    `rows_at` counts (the cookie a press's answer sets, which is why the cookie is not `HttpOnly`), so its re-read,
++    and a page load after it, wait for them as they wait for a quick press's; no other page's read waits on it. The two seconds are the bound, not the rule: past them a page may for a moment draw
+     the reading before the press, and its next re-read puts it right. A page re-reads its `part=1` when the `rows` `rev` it holds is behind, told
+     by its stream (a **`rows`** message with the `rev`, sent as `counts` is, when it moves), never on an event alone; with no stream it polls as now, and asks for the operations it waits
+     on with each poll. `ao card`'s road through the UI (§4.7) reads it; its in-process road, the one that carries mail, derives it by
+@@ -2847,7 +2851,8 @@ Python, one process per host, started by the same systemd user unit. Responsibil
+     line at origin: that is judged where it is true, under the tree's lock on origin's head, as now, and a line
+     that moved ends the operation *failed* with the words a refusal has today. **How it ends**: after the re-read
+     that follows the write (`_reread_board`) and one pass of the Queue, so both readings hold the result, *done*,
+-    carrying the repo reading's count `n` as it then stands (a re-read that failed ends it *done* too: the rows then do not show the result
++    carrying the repo reading's count `n` as it then stands and the counts its write moved (`counts`, *It is never
++    behind a press*) (a re-read that failed ends it *done* too: the rows then do not show the result
+     until the home next reads the repo, the one case a page draws a press done over the reading before it); else
+     *failed*, with the home's words, `sent`, whether anything may have been written, and `was`: the signature of the pressed row. The rows build makes it, in the part that is the same for
+     everyone (for a mail row, the person's view), from the row's data (its question, its state, its answers; for a ledger entry the board line that
+@@ -2885,7 +2890,8 @@ Python, one process per host, started by the same systemd user unit. Responsibil
+     operation opens at the press's first mark (`_applying_mark`), whose tokens are now the running operations' marks
+     and name their `id` and `actor`, and an orphaned question's answer and Put on the board open one on their mail entry with no
+     mark (a `msg` or a Go with it that is no orphaned question's answer opens none, and is answered at its end). An
+-    operation's end carries its repo reading's `n` as it then stands, null for one on no repo the home reads. The `ops` RPC answers by `ids` or `failed`, with `started`; the UI passes `op` events to every page, serves
++    operation's end carries its repo reading's `n` as it then stands, null for one on no repo the home reads, and
++    `counts`, which the page's `AO.opEnded` writes as its `rows_at` counts (TD-3255). The `ops` RPC answers by `ids` or `failed`, with `started`; the UI passes `op` events to every page, serves
+     `GET /api/ops`, and its rows build (`shiftlead.ui.ops`) makes each board and ledger row's `sig` and lays a failed
+     operation's line over it, which the row draws as its error line, *by you, on another page* where the operation
+     is not the tab's own, and lays a failed operation on a mail entry over that mail row (`lay_mail`) the same way,
+@@ -2897,8 +2903,7 @@ Python, one process per host, started by the same systemd user unit. Responsibil
+     home when its operation ends *done*. The page sends `op`, `wait` and `was` with a board's and a ledger's press (not **Have a session do it** on a line naming its `Doer:`, TD-1660), with Put on the board and with an
+     orphaned question's answer, keeps its ids
+     in session storage, and times a press answered *running* to its operation's end (§4.5 *How it is known*).
+-    **Not yet**: the counts of every reading an operation's write moved, handed to the re-read after its end
+-    (TD-3255); and a press under no `PRESS_RPCS` (a send, a start: TD-3195).
++    **Not yet**: a press under no `PRESS_RPCS` (a send, a start: TD-3195).
+     **What a cut-short write leaves** (TD-3205): a home stopped between its push and its merge leaves a branch
+     and an open pull request behind. At its start and each hour, in a task of its own (`cutshort`), the home closes the open pull requests whose head is a
+     branch a write-back names (`board/` or `queue/`, the repo, a time and a commit) and whose body is a
+diff --git a/docs/history/TD-3255.md b/docs/history/TD-3255.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..fb8b54dbf7f290e8aa5ab83d39ec05350d4ea337
+--- /dev/null
++++ b/docs/history/TD-3255.md
+@@ -0,0 +1,3 @@
++## §4.4
++
++- 2026-12-16 (TD-3255): an operation's end carries `counts`, the readings' counts its write moved (each repo reading's `n` that moved between its opening and its end, and the inbox `rev` and the rank's serial where they moved), taken after the write's re-read and the Queue's pass; a page's press that moved the person inbox derives the Queue before it ends where the Queue was behind. The `op` event and the `ops` RPC carry them, the page that hears the end writes them as its `rows_at` counts (the cookie is no longer `HttpOnly`), and the UI's keeper no longer makes every read wait on any operation's end (`RowsKeeper.pressed` is gone): *It is never behind a press*'s **Not yet** line goes.
+diff --git a/docs/ledger/TD-3255.md b/docs/ledger/TD-3255.md
+deleted file mode 100644
+index d24e3c9e0da6d60986275b56de82e4ef1deca05c..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-3255.md
++++ /dev/null
+@@ -1,18 +0,0 @@
+-## TD-3255: An operation's end names the counts its write made, so the re-read after it waits on them
+-
+-**Priority:** Medium
+-**Type:** debt
+-**Added:** 2026-12-14
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** a7f35bc9389e487e9a0ae0b818bf0996
+-**Part of:** TD-3190
+-
+-**Why:** §4.4 *It is never behind a press* says an operation's end carries the readings' counts its write produced, and the page that hears *done* re-reads with them. TD-3193 (#6059) built operations without counts on the `op` record, and TD-3217 (#6061) took away the UI's own press wait, so a re-read after an operation's end named only the counts its press was answered with, at the operation's start. #6061 bridges it in the UI: an `op` event's end makes every read wait, two seconds at most, for a build begun after it (`RowsKeeper.pressed`). That holds every page's read, not only the presser's, and only in a process that hears the event.
+-
+-**Location:** src/sessionorc/agent_ops.py, src/shiftlead/ui/static/app.js, src/shiftlead/ui/rows.py
+-
+-**Fix:** The home puts the counts in the operation's record when it ends (`readcount`'s `n` of the repos its write moved, the inbox `rev`, the rank's serial), the `op` event and the `ops` RPC carry them, the page's `opEnded` hands them to its re-read as the `rows_at` counts, and `RowsKeeper.pressed` goes. Design first: §4.4 *It is never behind a press*'s **Not yet** line goes.
+-
+-**Done when:** An operation's end carries counts; a test presses through an operation held at a gate, ends it, and the page's re-read on *done* waits for rows at or past the end's counts with no `pressed` wait in the keeper; §4.4's **Not yet** (TD-3255) line is gone.
+diff --git a/docs/ledger/TD-3350.md b/docs/ledger/TD-3350.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..19e4b82197d1694142a12347ec58b0a81163effe
+--- /dev/null
++++ b/docs/ledger/TD-3350.md
+@@ -0,0 +1,17 @@
++## TD-3350: A Put on the board test reads its repo's count before the home has read the repo, under load
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-16
++**Owner:** grinder
++**Kind:** build
++**Status:** Open
++**Id take:** 919c65925d5f4ff5956b0a264a72e35c
++
++**Why:** `tests/test_press_ops_named.py::test_a_failed_put_on_the_board_leaves_its_line_on_the_fyi_row` failed once in PR #13's second precheck, on `7bf64a0c3` under the full suite at `-n 8`: `end["n"]` was None where `agent._repos.n` named the repo a moment later. An operation's end takes its repo's `n` as it then stands (TD-3242), and the test registers the repo (`_registry`) without waiting for the home's first reading of it, so under load the operation can end before the repo has a reading. Alone it passed 12 times out of 12, and #13 does not change how `n` is taken.
++
++**Location:** tests/test_press_ops_named.py
++
++**Fix:** In the test, wait for the repo's first reading (`str(repo) in agent._repos`) before the press, as `_registered` does for a board press. Or compare `end["n"]` only once the repo is known to be read.
++
++**Done when:** The test waits for the repo's reading before it presses and passes across repeated full-suite runs at `-n 8`.
+diff --git a/docs/ledger/TD-3352.md b/docs/ledger/TD-3352.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..fb6a10ca38d7945aba5a9e554faf0fa56db8c78b
+--- /dev/null
++++ b/docs/ledger/TD-3352.md
+@@ -0,0 +1,17 @@
++## TD-3352: A rows test's time ceiling is passed by a loaded machine
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-16
++**Owner:** grinder
++**Kind:** build
++**Status:** Open
++**Id take:** 7c93a28cc1b64b3395808e2b2c6bf4d2
++
++**Why:** `tests/test_ui_rows.py::test_one_request_waits_for_the_kept_rows_wait_in_all_never_once_a_read` failed in PR #13's third precheck, on `6d885351b` under the full suite at `-n 8`, with the machine's load at about 17 on 16 cores: `/api/person/inbox` took 1.08 s against the test's ceiling of 0.9 s, with `WAIT` at 0.5 s. The ceiling leaves 0.4 s for a request's own work, which a loaded machine can pass. Alone it passed 5 times out of 5.
++
++**Location:** tests/test_ui_rows.py
++
++**Fix:** Keep the test's point, about `WAIT` once and never twice, but measure it in a way load cannot push past. For example, raise `WAIT` so that twice it is far past any request's own time, and assert `took < 2 * WAIT`. Or count the waits the request made instead of timing them.
++
++**Done when:** The test tells one wait from two without a ceiling that a loaded machine passes, and it passes across repeated full-suite runs at `-n 8`.
+diff --git a/docs/ledger/archive/TD-3255.md b/docs/ledger/archive/TD-3255.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..20b5c921a18cd9316eca0bf92454929b2b6e1174
+--- /dev/null
++++ b/docs/ledger/archive/TD-3255.md
+@@ -0,0 +1,21 @@
++## TD-3255: An operation's end names the counts its write made, so the re-read after it waits on them
++
++**Priority:** Medium
++**Type:** debt
++**Added:** 2026-12-14
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-16
++**Id take:** a7f35bc9389e487e9a0ae0b818bf0996
++**Part of:** TD-3190
++
++**Why:** §4.4 *It is never behind a press* says an operation's end carries the readings' counts its write produced, and the page that hears *done* re-reads with them. TD-3193 (#6059) built operations without counts on the `op` record, and TD-3217 (#6061) took away the UI's own press wait, so a re-read after an operation's end named only the counts its press was answered with, at the operation's start. #6061 bridges it in the UI: an `op` event's end makes every read wait, two seconds at most, for a build begun after it (`RowsKeeper.pressed`). That holds every page's read, not only the presser's, and only in a process that hears the event.
++
++**Location:** src/sessionorc/agent_ops.py, src/shiftlead/ui/static/app.js, src/shiftlead/ui/rows.py
++
++**Resolved:** 2026-12-16 (PR #13) — docs/design/4.4-host-agent.md It is never behind a press; tests/test_op_counts.py
++
++**Done when:** An operation's end carries counts; a test presses through an operation held at a gate, ends it, and the page's re-read on *done* waits for rows at or past the end's counts with no `pressed` wait in the keeper; §4.4's **Not yet** (TD-3255) line is gone.
++
++**Log:**
++- 2026-12-16: archived: Resolved — an operation's end carries the counts its write moved; the page re-reads with them as its rows_at, and RowsKeeper.pressed is gone
+diff --git a/src/sessionorc/agent_ops.py b/src/sessionorc/agent_ops.py
+index 23df24713f7471e05a260c36e0ebc6aec95666d6..779b5d50dc25960b9fb953e82246f1acaf90bf01 100644
+--- a/src/sessionorc/agent_ops.py
++++ b/src/sessionorc/agent_ops.py
+@@ -1,7 +1,7 @@
+ """A press is an operation (design §4.4 *A press is an operation*, §4.5 *Responsiveness* rule 2; TD-3193).
+ 
+ The host agent's one record of a press under way, **`ops`**, in memory: `{id, actor, kind, target, root, state,
+-words, answer, error, sent, was, n, rev, at, ended}`. An RPC a press calls (`PRESS_RPCS`) runs its body as the
++words, answer, error, sent, was, n, rev, counts, at, ended}`. An RPC a press calls (`PRESS_RPCS`) runs its body as the
+ operation's task (`OpsMixin._press_call`); the operation itself is opened where the body's checks that read nothing
+ but the home's memory have passed — where it takes its first mark (`_applying_mark`) — so a press those checks
+ refuse is answered at once and is no operation.
+@@ -10,9 +10,15 @@ refuse is answered at once and is no operation.
+ time answers as it always has, and otherwise the call answers `{op, state: "running", started}` and the task goes on
+ whatever becomes of the connection. `ao` and a session name none and are answered at the end, as before.
+ 
+-**How it ends.** After the write's re-read and the Queue's pass, which the mark's clearing runs: *done*, with the
+-call's result; or *failed*, with the home's words and `sent` (whether anything may have been written: a refusal in
+-the home's words wrote nothing, any other failure may have). Each move is an **`op`** event. A done operation is
++**What it moved** (§4.4 *It is never behind a press*, TD-3255). The readings' counts are taken when the operation
++opens (`_c0`, kept unread) and again at its end, and the end carries `counts`, `{n, rev, rank}`: the `n` of each repo
++reading that moved between the two, and the inbox `rev` and the rank's serial where they moved (None where not), so a
++page that hears the end re-reads with them (its `rows_at` counts) and waits on nothing its write did not move.
++
++**How it ends.** After the write's re-read and the Queue's pass, which the mark's clearing runs (and, for a page's
++press that moved the person inbox, `_op_settle`'s): *done*, with the call's result; or *failed*, with the home's
++words and `sent` (whether anything may have been written: a refusal in the home's words wrote nothing, any other
++failure may have). Each move is an **`op`** event. A done operation is
+ kept `DONE_KEPT` seconds, for a page that asks after it; a failed one of a page's press (`page`) is the row's error
+ line, kept `FAILED_KEPT` seconds or until its target's next operation; one of a call that named no wait keeps none.
+ Nothing is written down: a restart of the home ends every operation, and a page that asks after one the home does
+@@ -135,7 +141,7 @@ class OpsMixin:
+         operation, as a refusal from memory does — else `{op, state: running, started}`, the task going on."""
+         token = PRESS.set(press)
+         try:
+-            task = asyncio.ensure_future(method(**params))
++            task = asyncio.ensure_future(self._press_run(press, method, params))
+         finally:
+             PRESS.reset(token)
+         task.add_done_callback(lambda t: self._press_ended(press, t))
+@@ -163,6 +169,29 @@ class OpsMixin:
+             opened.cancel()
+         return task.result()
+ 
++    async def _press_run(self, press: Press, method: Any, params: dict[str, Any]) -> Any:
++        """The press's body, then, for a page's press whose operation is open, `_op_settle`: done, refused or
++        failed, so the counts its end carries are the Queue's too."""
++        try:
++            return await method(**params)
++        finally:
++            if press.page and press.op is not None:
++                await self._op_settle(press.op)
++
++    async def _op_settle(self, op: dict[str, Any]) -> None:
++        """Before a page's operation ends: where its write moved the person inbox and the Queue was derived from an
++        older `rev`, one pass of the Queue, as a call of the person's that moved it runs before it answers
++        (`_counts_answer`) — so a re-read that waits on the end's `rev` waits on no tick. A surprise is a log line:
++        the operation ends as its write did, and the re-read's two seconds bound the wait."""
++        rev = getattr(getattr(self, "person_store", None), "rev", None)
++        said = getattr(self, "_queue_counts", None)
++        if rev is None or rev == (op.get("_c0") or {}).get("rev") or said is None or said.get("rev") == rev:
++            return
++        try:
++            await self._queue_pass(datetime.now(UTC))
++        except Exception:  # noqa: BLE001
++            log.exception("the Queue's pass before operation %s ended failed", op.get("id"))
++
+     def _press_ended(self, press: Press, task: asyncio.Future[Any]) -> None:
+         """The press's task ended: its operation, if it opened one, ends with it."""
+         # the exception retrieved here, so a task answered *running* never logs it unread
+@@ -213,10 +242,12 @@ class OpsMixin:
+             "was": press.was,
+             "n": None,  # the repo reading's count, as it stands when the operation ends (TD-3242)
+             "rev": None,
++            "counts": None,  # the readings' counts its write moved, at its end (TD-3255)
+             "at": now,
+             "ended": None,
+             "page": press.page,
+             "_t": time.monotonic(),
++            "_c0": self._op_counts_now(),  # the readings' counts as it opens, before its first mark
+         }
+         self._ops_of()[press.id] = op
+         press.op = op
+@@ -232,6 +263,7 @@ class OpsMixin:
+         op["_t"] = time.monotonic()
+         op["rev"] = getattr(getattr(self, "person_store", None), "rev", None)
+         op["n"] = self._op_count(op)
++        op["counts"] = self._op_moved(op)
+         if err is None:
+             op["state"] = "done"
+             op["result"] = result if isinstance(result, dict) else {}
+@@ -262,6 +294,30 @@ class OpsMixin:
+         got = counts.get(root)
+         return got if isinstance(got, int) else None
+ 
++    def _op_counts_now(self) -> dict[str, Any] | None:
++        """The readings' counts now (the agent's `_counts`), None on a home that keeps none."""
++        now = getattr(self, "_counts", None)
++        if now is None:
++            return None
++        try:
++            return now()
++        except Exception:  # noqa: BLE001 — a mixin's test home without the readings
++            return None
++
++    def _op_moved(self, op: dict[str, Any]) -> dict[str, Any] | None:
++        """The counts the operation's write moved (module docstring *What it moved*): each repo reading's `n` that
++        moved since it opened, and the inbox `rev` and the rank's serial where they moved. None on a home that keeps
++        no counts."""
++        was, now = op.get("_c0"), self._op_counts_now()
++        if was is None or now is None:
++            return None
++        wn = was.get("n") or {}
++        return {
++            "n": {r: v for r, v in (now.get("n") or {}).items() if wn.get(r) != v},
++            "rev": now.get("rev") if now.get("rev") != was.get("rev") else None,
++            "rank": now.get("rank") if now.get("rank") != was.get("rank") else None,
++        }
++
+     def _op_witness(self, press: Press) -> None:
+         """The press witnessed once its operation ended done (§4.4: recorded after the act succeeds; a refused or
+         failed act sends nothing): the person's alone, at the home, in a task of its own; a refusal is swallowed,
+diff --git a/src/sessionorc/agent_serve.py b/src/sessionorc/agent_serve.py
+index a020937a65a7a52a3ed41823319d1583017edb7b..ec9ef311c6834b7f2ebd0f8893efc50652129bd7 100644
+--- a/src/sessionorc/agent_serve.py
++++ b/src/sessionorc/agent_serve.py
+@@ -639,7 +639,14 @@ class ServeMixin:
+         now = self._counts()
+         if now == said:
+             return
+-        if mail.is_person(req.get("caller")) and now.get("rev") != said.get("rev") and self._queue_counts is not None:
++        queue = self._queue_counts
++        # a page's press that ended in its wait may have derived it already (`_op_settle`, TD-3255)
++        if (
++            mail.is_person(req.get("caller"))
++            and now.get("rev") != said.get("rev")
++            and queue is not None
++            and queue.get("rev") != now.get("rev")
++        ):
+             await self._queue_pass(datetime.now(UTC))
+             now = self._counts()
+         resp["counts"] = now
+diff --git a/src/shiftlead/ui/app.py b/src/shiftlead/ui/app.py
+index e26669a5de73ddd064b6a9a69f7bc9cff33d60a3..04bfbdc759a0e240d310535fd2aed49d52826a84 100644
+--- a/src/shiftlead/ui/app.py
++++ b/src/shiftlead/ui/app.py
+@@ -2624,7 +2624,7 @@ def create_app() -> FastAPI:
+                         _pack(counts),
+                         max_age=rows_mod.COOKIE_AGE,
+                         path="/",
+-                        httponly=True,
++                        httponly=False,  # the page writes it too, from an operation's end (`AO.rowsAt`, TD-3255)
+                         samesite="strict",
+                     )
+ 
+diff --git a/src/shiftlead/ui/rows.py b/src/shiftlead/ui/rows.py
+index 320f0a6acbeaf29789e04b366972c8c1ace043d2..a373fd257660201799bcd30a6dc44d8a47cae932 100644
+--- a/src/shiftlead/ui/rows.py
++++ b/src/shiftlead/ui/rows.py
+@@ -29,9 +29,10 @@ reads the kept rows more than once passes each read what its first wait left (`g
+ request that names counts — a press's, which the home answered and this process handed the page (`COOKIE`), or a
+ `queue` reading's the page read — waits, `WAIT` at most, for rows made from readings at or past them, so a re-read
+ after a press, made here, by another process or by `ao`, never draws its row back (§4.5 *Responsiveness* rule 1).
+-An operation's end (an `op` event, TD-3193), which no counts a page holds name, makes every read wait, `WAIT` at
+-most, for a build begun after it (`pressed`, until TD-3255). While the last build to end failed, no read waits: the
+-host agent cannot be read, and the rows last built, or none, are the answer.
++A press answered *running* is no different: its operation's end (an `op` event, TD-3193) carries the counts its
++write moved, which the page writes as its `rows_at` (`AO.opEnded`, TD-3255), so only its own re-read waits on them;
++the keeper takes the end as an input moved and builds at once. While the last build to end failed, no read waits:
++the host agent cannot be read, and the rows last built, or none, are the answer.
+ 
+ **`rev`** moves when a whole build's rows differ from the last kept, or when a `queue` event came since the last
+ build; a build that is not whole keeps its rows but leaves the move to the next whole one, so a page that re-reads on
+@@ -158,8 +159,6 @@ class RowsKeeper:
+         self._failed = False  # whether the last build to end failed
+         self.error: str | None = None  # why the last build to end failed, None once one has kept a reading
+         self._ends = 0  # builds ended, kept or failed
+-        self._ended_ops = 0  # operations heard ended (`pressed`)
+-        self._kept_ops = 0  # …as many as had been when the kept reading's build began
+         self._wake = asyncio.Event()
+         self._built = asyncio.Event()  # set, and replaced, at each build's end
+         self._task: asyncio.Task[None] | None = None
+@@ -192,7 +191,7 @@ class RowsKeeper:
+ 
+     def ready(self, at: Mapping[str, Any] | None = None) -> bool:
+         """Whether a reading is kept, made from readings at or past `at`."""
+-        return self._blob is not None and self._kept_ops >= self._ended_ops and readcount.at_or_past(self.counts, at)
++        return self._blob is not None and readcount.at_or_past(self.counts, at)
+ 
+     async def get(self, at: Mapping[str, Any] | None = None, wait: float | None = None) -> dict[str, Any] | None:
+         """The kept reading, a copy of its own; None before a first build that has not come within `wait`. A read
+@@ -218,13 +217,6 @@ class RowsKeeper:
+                 await asyncio.wait_for(built.wait(), left)
+         return pickle.loads(self._blob) if self._blob is not None else None
+ 
+-    def pressed(self) -> None:
+-        """A press's operation ended (TD-3193), whose end the counts its press was answered with do not name: a build
+-        at once, and every read waits — `WAIT` at most — for one begun after it, so the page's re-read on the end
+-        draws what it wrote or the failure's line."""
+-        self._ended_ops += 1
+-        self._ask(urgent=True)
+-
+     def stir(self) -> None:
+         """An input moved that the keeper may not hear pushed — a press this process answered, the person's
+         settings written through it: a build at once."""
+@@ -240,7 +232,7 @@ class RowsKeeper:
+ 
+     async def build_once(self) -> bool:
+         """One build now; whether it kept a reading. A build that fails keeps the rows last built."""
+-        queue_moved, ops = self._queue_moved, self._ended_ops
++        queue_moved = self._queue_moved
+         self._queue_moved = False
+         t0 = time.perf_counter()
+         # in a context of its own: what the build sets for its reads (`_DERIVING`, its memo) never reaches this
+@@ -267,7 +259,7 @@ class RowsKeeper:
+             with contextlib.suppress(Exception):
+                 await asyncio.to_thread(self._keep, {"at": _now(), "control": "rows", "build_ms": round(took, 1)})
+         moved = got != self._kept or queue_moved or self._unsaid
+-        self._kept, self._blob, self.counts, self._kept_ops = got, pickle.dumps(got), counts, ops
++        self._kept, self._blob, self.counts = got, pickle.dumps(got), counts
+         if self.error is not None:
+             log.info("rows: a build kept a reading again, after %s", self.error)
+             self.error = None
+@@ -354,10 +346,10 @@ class RowsKeeper:
+                         known[str(s.get("id"))] = shape
+                         self._ask(urgent=False)
+                 elif kind == "op":
+-                    # a press's operation ended (TD-3193): the page that waits on it re-reads, and that re-read
+-                    # waits for a build begun after it, as one after a press this process answered does
++                    # a press's operation ended (TD-3193): a failed one's line is laid over its row, and the page
++                    # that waits on it re-reads naming the counts its end carries (TD-3255), which this build meets
+                     if (ev.get("op") or {}).get("state") != "running":
+-                        self.pressed()
++                        self._ask(urgent=True)
+                 elif kind in ("inbox", "repos", "queue", "gone"):
+                     if kind == "gone":
+                         known.pop(str(ev.get("id")), None)
+diff --git a/src/shiftlead/ui/static/app.js b/src/shiftlead/ui/static/app.js
+index a77a3f328e2ef84c5a071d5f793a4401e15aaa03..4e4bf2167c450aa0c4acbbb19cde911d34acf622 100644
+--- a/src/shiftlead/ui/static/app.js
++++ b/src/shiftlead/ui/static/app.js
+@@ -273,9 +273,21 @@
+       if (!AO.opMine(el.dataset.opby) && el.dataset.opother) el.textContent = el.dataset.opother;
+     });
+   };
++  // the counts an operation's end carries (§4.4 *It is never behind a press*, TD-3255), written as the page's
++  // `rows_at` — the cookie a press's answer sets (`rows.COOKIE`, its ten seconds `rows.COOKIE_AGE`), packed as `_pack`
++  // packs it — so the re-read on the end, and a load after it, wait for rows at or past what the write moved
++  AO.rowsAt = function (counts) {
++    if (!counts || typeof counts !== "object" || typeof document === "undefined") return;
++    try {
++      const raw = new TextEncoder().encode(JSON.stringify(counts));
++      const b64 = btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
++      document.cookie = `rows_at=${b64}; max-age=10; path=/; samesite=strict`;
++    } catch (e) { /* no cookie: the re-read draws what it finds, and the `rows` push puts it right */ }
++  };
+   // the operation's end as its call's return would have been: done, its result; failed, a refusal in its words, sent
+   // or not as the home says; unknown to the home, ended (its re-read says what landed), unless the home restarted
+-  const opEnded = (op) => {
++  const opEnded = AO.opEnded = (op) => {
++    AO.rowsAt(op.counts);
+     if (op.state === "done") return { ok: true, value: op.result || {} };
+     const err = new Error(op.error || "it failed"); err.status = op.sent ? 503 : 409; err.op = op.id;
+     return { ok: false, value: err };
+diff --git a/tests/test_op_counts.py b/tests/test_op_counts.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd1fd3211129d6511a5caf1365d74ccc6a6a311f
+--- /dev/null
++++ b/tests/test_op_counts.py
+@@ -0,0 +1,118 @@
++"""An operation's end names the counts its write made, so the re-read after it waits on them (design §4.4 *It is never
++behind a press*, TD-3255).
++
++On a test's host agent, the write held at a gate the test opens — never a sleep: a page's press answered *running*
++ends carrying `counts`, the readings' counts its write moved; the UI's kept rows, following the home, are held from a
++re-read naming them until a build reaches them, while a read naming none is answered at once; a page's orphaned answer,
++which moves the person inbox, ends only once the Queue is derived from the `rev` it names."""
++
++from __future__ import annotations
++
++import asyncio
++import threading
++from datetime import UTC, datetime
++from typing import Any
++
++import pytest
++from test_board import _orphan, _registered, _registry, repo  # noqa: F401 — `repo` is the fixture
++from test_press_ops import Gate, _decide_item, _gated, _ops_heard, _press
++from test_press_ops_named import _ended
++
++from sessionorc import agent_inbox, readcount
++from sessionorc.client import LocalClient
++
++
++@pytest.mark.keeps_rows
++async def test_a_reread_on_done_waits_for_rows_at_or_past_the_ends_counts(agent, repo, tmp_path, monkeypatch):  # noqa: F811
++    """The press runs at a gate; its end carries the repo's count as the mark's clearing left it. The keeper, its
++    builds held at a gate of their own once the operation has ended, holds the re-read naming the end's counts until a
++    build reaches them, draws the row decided, and answers another page's read at once: it has no `pressed` wait."""
++    from shiftlead.ui import app as ui
++    from shiftlead.ui import rows as rows_mod
++
++    _gated(repo)
++    await _registered(agent, repo, tmp_path, monkeypatch)
++    await agent._queue_pass(datetime.now(UTC))
++    key = (await _decide_item(agent, repo))["key"]
++    root = str(repo)
++    heard = await _ops_heard(agent)
++    rd = ui.Readings()
++    builds = asyncio.Event()
++    builds.set()
++
++    async def build() -> dict[str, Any]:
++        await builds.wait()
++        return await rd.rows_build()
++
++    keeper = rows_mod.RowsKeeper(build, client=lambda: _Never())
++    assert not hasattr(keeper, "pressed")
++    try:
++        kept = await keeper.get(wait=10)
++        assert kept is not None
++        gate = Gate(monkeypatch)
++        async with LocalClient() as me:
++            got = await me.call("board_edit", **_press(repo, key, op="op-td3255", wait=0.15, was="sig"))
++            assert got["state"] == "running"
++            await gate.reached()
++            builds.clear()  # no build of the keeper's ends until the test says so
++            gate.open()
++            end = await _ended(heard, "op-td3255")
++        assert end["state"] == "done"
++        counts = end["counts"]
++        assert counts["n"] == {root: agent._repos.n[root]} and counts["rev"] is None and counts["rank"] is None
++        assert not readcount.at_or_past(keeper.counts, counts), "the kept rows are from before the write"
++        keeper.stir()  # the `op` event's end, which the keeper hears from the home's stream
++        reread = asyncio.ensure_future(keeper.get(at=counts, wait=10))
++        await asyncio.sleep(0.2)
++        assert not reread.done(), "the re-read waits for rows at or past the end's counts"
++        other = await asyncio.wait_for(keeper.get(wait=10), 1)  # another page's read: no wait on the end
++        assert any(r.get("key") == key for r in other["board"][0]), "what is kept, the row before the write"
++        builds.set()
++        after = await asyncio.wait_for(reread, 10)
++        assert readcount.at_or_past(keeper.counts, counts)
++        assert all(r.get("key") != key or r.get("applying") is None for r in after["board"][0])
++    finally:
++        await keeper.stop()
++
++
++class _Never:
++    """A host agent the keeper never hears from: the test asks its builds itself."""
++
++    async def __aenter__(self):
++        raise ConnectionError("no stream in this test")
++
++    async def __aexit__(self, *a):
++        return False
++
++
++async def test_a_pages_orphaned_answer_ends_once_the_queue_holds_its_rev(agent, repo, tmp_path, monkeypatch):  # noqa: F811
++    """An orphaned question's answer moves the person inbox; a page's press of it is answered *running*, and its end
++    names the inbox `rev` it moved — with the Queue derived from that `rev` before it ends, so a re-read naming it
++    waits on no tick of the home's."""
++    _registry(tmp_path, repo)
++    heard = await _ops_heard(agent)
++    started, release = threading.Event(), threading.Event()
++    real = agent_inbox.board_mod.add
++
++    def held(*a: Any, **kw: Any) -> Any:
++        started.set()
++        assert release.wait(30), "the test never opened the gate"
++        return real(*a, **kw)
++
++    async with LocalClient() as me:
++        q = await _orphan(me, repo, tmp_path, "Which fetcher first?", "TD-149", kind="ask", answers=["this", "that"])
++        await agent._queue_pass(datetime.now(UTC))
++        rev0 = agent.person_store.rev
++        assert agent._queue_counts["rev"] == rev0
++        monkeypatch.setattr(agent_inbox.board_mod, "add", held)
++        got = await me.call("msg", text="this", kind="reply", reply_to=q, answer=0, op="op-orph-3255", wait=0.15)
++        assert got["state"] == "running"
++        for _ in range(3000):
++            if started.is_set():
++                break
++            await asyncio.sleep(0.01)
++        release.set()
++        end = await _ended(heard, "op-orph-3255")
++    assert end["state"] == "done", end
++    assert end["counts"]["rev"] == agent.person_store.rev and end["counts"]["rev"] != rev0
++    assert agent._queue_counts["rev"] == end["counts"]["rev"], "the Queue was derived before the end"
+diff --git a/tests/test_press_ops.py b/tests/test_press_ops.py
+index 5e95b65bb2d5be69b1cc7131d15e0231e302ee5d..99729588de4f79183ed9ea1745c323fa28b48e55 100644
+--- a/tests/test_press_ops.py
++++ b/tests/test_press_ops.py
+@@ -114,6 +114,13 @@ async def test_a_pages_press_answers_running_and_ends_by_its_event(agent, repo,
+             await asyncio.sleep(0.01)
+         end = [o for o in heard if o["id"] == "op-page-1"][-1]
+         assert end["state"] == "done" and end["result"]["action"] == "decide" and end["result"]["answer"] == "Go"
++        # its end carries the counts its write moved (TD-3255): the repo's, past the running answer's, and the
++        # Queue's pass, which the mark's clearing ran, is at them; the inbox and the rank it did not move
++        assert end["counts"]["n"] == {str(repo): agent._repos.n[str(repo)]}
++        assert end["counts"]["n"][str(repo)] > box["counts"]["n"][str(repo)]
++        assert end["counts"]["rev"] is None and end["counts"]["rank"] is None
++        assert agent._queue_counts["n"][str(repo)] == end["counts"]["n"][str(repo)]
++        assert "_c0" not in end, "what the home keeps unread is never told"
+         assert agent._applying == {}, "the mark ended with the write, before the operation"
+         assert (await me.call("ops", ids=["op-page-1"]))["ops"][0]["state"] == "done", "kept, for a page that asks"
+     assert [o["state"] for o in heard if o["id"] == "op-page-1"][0] == "running"
+diff --git a/tests/test_press_ops_js.py b/tests/test_press_ops_js.py
+index 955a01f244c613a438ba789f83993c44e321d9bc..6a07c628be062d18f10cfcd761d9b65d9078fbb8 100644
+--- a/tests/test_press_ops_js.py
++++ b/tests/test_press_ops_js.py
+@@ -13,6 +13,9 @@ from pathlib import Path
+ 
+ import pytest
+ 
++from shiftlead.ui import rows
++from shiftlead.ui.app import _unpack
++
+ APP = Path(__file__).resolve().parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js"
+ 
+ PROBE = r"""
+@@ -37,6 +40,7 @@ global.setTimeout = (f) => { timers.push(f); return timers.length; };
+ global.clearTimeout = noop; global.setInterval = noop;
+ const rows = {};
+ const document = {
++  cookie: "",
+   documentElement: el(), body: el(), addEventListener: noop, createElement: () => el(),
+   querySelector: (sel) => { const m = /data-msg="([^"]*)"/.exec(sel); return m ? rows[m[1]] || null : null; },
+   querySelectorAll: () => [],
+@@ -93,8 +97,10 @@ async function run() {
+   // done by its event: the call's result
+   const p2 = settle(AO.act("person", "ledger", { id: "TD-1" }, { was: "", msg: "m2" }));
+   await tick(); await tick();
+-  AO.opHeard({ id: posted[posted.length - 1].body.op, state: "done", result: { decided: "x" } });
++  const counts2 = { n: { "/r/é": 7 }, rev: 3, rank: null };
++  AO.opHeard({ id: posted[posted.length - 1].body.op, state: "done", result: { decided: "x" }, counts: counts2 });
+   out.done = await p2;
++  out.cookie = document.cookie;  // the end's counts, written as the re-read's `rows_at` (TD-3255)
+   // the poll beneath the stream: the home restarted, the operation unknown — the restart's words
+   const p3 = settle(AO.act("person", "board", {}, { was: "", msg: "m3" }));
+   await tick(); await tick();
+@@ -160,6 +166,11 @@ def test_the_page_waits_on_its_operation_and_draws_the_homes_line(tmp_path):
+     assert got["failed"]["status"] == 409 and got["failed"]["op"] == got["failed"]["id"]
+     assert got["failed"]["id"] not in got["kept_after"]
+     assert got["done"] == {"ok": True, "v": {"decided": "x"}}
++    # the done end's counts are the page's `rows_at` cookie, packed as the UI packs a press's (TD-3255)
++    value, *attrs = got["cookie"].split("; ")
++    name, packed = value.split("=", 1)
++    assert name == rows.COOKIE and f"max-age={rows.COOKIE_AGE}" in attrs and "path=/" in attrs
++    assert rows.said(_unpack(packed)) == {"n": {"/r/é": 7}, "rev": 3, "rank": None}
+     # the poll finds the home restarted with the operation gone: the restart's words, a verdict unknown
+     restart = "the home restarted while this was under way — look before you press again"
+     assert got["restarted"] == {"ok": False, "msg": restart, "status": 503}
+diff --git a/tests/test_ui_rows.py b/tests/test_ui_rows.py
+index 118ecf5d8eff088cc8ca2867936d5373d08022dc..98ac7aa778283ba8657d26128eb52cd248777c02 100644
+--- a/tests/test_ui_rows.py
++++ b/tests/test_ui_rows.py
+@@ -511,31 +511,35 @@ def test_a_build_that_keeps_failing_is_logged_and_the_page_derives(tmp_path, mon
+         assert "TD-399" in json.dumps(got) and not [d for d in derived if not d.startswith("build:")], derived
+ 
+ 
+-def test_an_operations_end_makes_a_read_wait_for_a_build_begun_after_it():
+-    """An `op` event's end names no counts (TD-3255): the keeper takes it as a press it did not answer, so a read waits
+-    for a build begun after it — here held at a gate — and draws what the operation wrote (TD-3193, TD-3217)."""
++def test_an_operations_end_holds_only_the_reread_that_names_its_counts():
++    """An operation's end carries the counts its write moved (TD-3255): the keeper hears the end as an input moved
++    and builds, the re-read that names the end's counts waits for rows at or past them — the build held at a gate —
++    and a read that names none (another page's) takes what is kept at once; no read waits on the end itself."""
+ 
+     async def run():
+-        state = {"v": 1}
++        home = {"row": "before", "n": 1}
+         gate = asyncio.Event()
+         gate.set()
+ 
+         async def build():
+-            v = state["v"]
++            row, n = home["row"], home["n"]
+             await gate.wait()
+-            return {"board": ([], str(v))}
++            return {"board": ([{"id": row}], ""), "counts": _counts(n), "whole": True}
+ 
+         keeper = rows.RowsKeeper(build, client=_never)
+         try:
+-            assert (await keeper.get(wait=2))["board"][1] == "1"
++            assert (await keeper.get(wait=2))["board"][0][0]["id"] == "before"
+             gate.clear()
+-            state["v"] = 2  # the operation's write, which the next build reads
+-            keeper.pressed()
+-            reader = asyncio.ensure_future(keeper.get(wait=2))
++            home["row"], home["n"] = "after", 2  # the operation's write, its end saying n 2
++            assert not hasattr(keeper, "pressed")
++            end = {"n": {"r": 2}, "rev": None, "rank": None}
++            reread = asyncio.ensure_future(keeper.get(at=end, wait=2))
+             await asyncio.sleep(0.1)
+-            assert not reader.done()  # it waits for the build begun after the end
++            assert not reread.done()  # held: no build at or past the end's counts has ended
++            other = await asyncio.wait_for(keeper.get(wait=2), 0.5)  # another page's read: at once
++            assert other["board"][0][0]["id"] == "before"
+             gate.set()
+-            assert (await reader)["board"][1] == "2"
++            assert (await asyncio.wait_for(reread, 1))["board"][0][0]["id"] == "after"
+         finally:
+             await keeper.stop()
+ 
+@@ -582,8 +586,7 @@ class _Feed:
+ 
+ 
+ async def _following(feed: _Feed, build=None):
+-    """A started keeper on `feed`, subscribed, its asks recorded from here on (`True` urgent, `False` gathered,
+-    `"pressed"` a press's)."""
++    """A started keeper on `feed`, subscribed, its asks recorded from here on (`True` urgent, `False` gathered)."""
+ 
+     async def constant():
+         return {"board": ([], ""), "ledger": {"n": 0, "groups": []}}
+@@ -592,17 +595,13 @@ async def _following(feed: _Feed, build=None):
+     keeper.start()
+     await asyncio.wait_for(feed.subscribed.wait(), 1)
+     asks: list = []
+-    ask, pressed = keeper._ask, keeper.pressed
++    ask = keeper._ask
+ 
+     def record(urgent):
+         asks.append(urgent)
+         ask(urgent)
+ 
+-    def press():
+-        asks.append("pressed")
+-        pressed()
+-
+-    keeper._ask, keeper.pressed = record, press
++    keeper._ask = record
+     return keeper, asks
+ 
+ 
+@@ -626,7 +625,7 @@ _S1 = {"id": "s1", "state": "idle", "name": "grinder-1"}
+         ({"event": "queue"}, [True]),
+         ({"event": "gone", "id": "s1"}, [True]),
+         ({"event": "op", "op": {"state": "running"}}, []),
+-        ({"event": "op", "op": {"state": "done"}}, ["pressed", True]),
++        ({"event": "op", "op": {"state": "done"}}, [True]),  # its counts are the page's to name (TD-3255)
+         ({"event": "counts"}, []),
+     ],
+ )
+@@ -841,7 +840,7 @@ def test_a_read_whose_wait_runs_out_answers_with_what_is_held():
+         async def build():
+             if held["on"]:
+                 await gate.wait()
+-            return {"board": ([{"id": "x"}], ""), "ledger": {"n": 0, "groups": []}}
++            return {"board": ([{"id": "x"}], ""), "ledger": {"n": 0, "groups": []}, "counts": _counts(1)}
+ 
+         keeper = rows.RowsKeeper(build, client=_never)
+         assert await asyncio.wait_for(keeper.get(wait=0.1), 1) is None  # the first build is held
+@@ -849,8 +848,8 @@ def test_a_read_whose_wait_runs_out_answers_with_what_is_held():
+         kept = await keeper.get()
+         assert kept is not None
+         held["on"], gate = True, asyncio.Event()
+-        keeper.pressed()
+-        assert await asyncio.wait_for(keeper.get(wait=0.1), 1) == kept  # the press's build is held: what is kept
++        # a press's re-read naming counts the held build has not reached: what is kept
++        assert await asyncio.wait_for(keeper.get(at=_counts(2), wait=0.1), 1) == kept
+         gate.set()
+         await keeper.stop()
+ 

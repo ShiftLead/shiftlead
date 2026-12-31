@@ -1,0 +1,855 @@
+diff --git a/docs/design/4.9c-flows.md b/docs/design/4.9c-flows.md
+index 06c9713c819e5a6226ee4c04c28b216ce693d151..3fc04e983436beeb6d077097c8145210153490aa 100644
+--- a/docs/design/4.9c-flows.md
++++ b/docs/design/4.9c-flows.md
+@@ -303,7 +303,7 @@ with where the entry is now (*What a run records, for comparing flows*).
+ 
+ | Outcome | Of | Checked first |
+ |---|---|---|
+-| `work-pushed` | design, build | the entry's branch is pushed and its pull request is open; its precheck is green, unless the next is another build stage, which is expected to finish the work (a tests-first stage ends red on purpose); on a build stage whose next is `merge` or a review stage, the pull request archives the entry, or in a repo that has moved leaves it behind a last step (*A build may leave the person's last step*, below), and the archived entry says what was done in plain words (§4.5g *Who writes it, and what checks it*; *designed, not built*, TD-4037); an entry with a `Group:` has an end on each finding (*A build ends each finding, and may leave the rest*, below; *designed, not built*, TD-4406) |
++| `work-pushed` | design, build | the entry's branch is pushed and its pull request is open; its precheck is green, unless the next is another build stage, which is expected to finish the work (a tests-first stage ends red on purpose); on a build stage whose next is `merge` or a review stage, the pull request archives the entry, or in a repo that has moved leaves it behind a last step (*A build may leave the person's last step*, below), and the archived entry says what was done in plain words (§4.5g *Who writes it, and what checks it*; *designed, not built*, TD-4037); an entry with a `Group:` has an end on each finding (*A build ends each finding, and may leave the rest*, below) |
+ | `ship` | review | the pull request's head is the commit the session read: the head now equals the head its worktree last fetched, else the command refuses and the session reads again; `--blocking`, where given, is 0 (*A review counts its findings*) |
+ | `changes-wanted` | review | a reason is given, which is the review; `--findings` and `--blocking` are given, `--blocking` at least 1 (*A review counts its findings*) |
+ | `no-design-needed` | design | a reason is given |
+@@ -1764,7 +1764,7 @@ naming this rule; its run can end only `other`, and the next run, reading the sa
+ the ledger and files none of them again (the audit's brief: a finding an open entry already carries is not filed
+ twice).
+ 
+-**A build ends each finding, and may leave the rest** (TD-4357; *designed, not built*, TD-4406). A build of an entry with
++**A build ends each finding, and may leave the rest** (TD-4357). A build of an entry with
+ a `Group:` works down its list, and need not finish it: a group made too big costs one more session, not a failed one.
+ 
+ - **Each finding gets its end on its own line**, after the closing bracket, before the entry is archived:
+@@ -1794,10 +1794,13 @@ a `Group:` works down its list, and need not finish it: a group made too big cos
+   a list of 15 is expected to fit under it.
+ - **What `work-pushed` checks**, where it needs the entry archived or left behind a last step: every line of the list as it
+   stands on the default branch then, fetched for the check, and every line at the pull request's head, is at that head
+-  with one of the ends above, its words after it where the table has them; an entry an end names is in the ledger there;
+-  and all `left to` ends name one entry that this pull request adds, with the same kind and those lines. So a line an audit added while
+-  the build ran is not lost: the refusal says to bring the default branch in and end it or leave it. An entry with no
+-  `Group:` is checked as today.
++  with one of the ends above, its words after it where the table has them; an entry an end names is another one, and is in the ledger there;
++  and all `left to` ends name one entry that this pull request adds, with the same kind (its `Group:`'s) and those
++  lines. So a line an audit added while the build ran is not lost: the refusal says to bring the default branch in and
++  end it or leave it. An entry with no `Group:` is checked as today. A finding's own words may hold an arrow, so a line
++  is read as the default branch's copy of it where there is one (itself read without an end only where what follows an
++  arrow is an end in its form), and its end is what stands after that; a line with no copy there ends at the first
++  ` → ` after a closing bracket that is followed by an end in its form.
+ - **What its reviewer is told**: *This entry is a list. Read each line's end against the change. A line `left to` another
+   entry is not a fault. A line ended `removed`, `excused` or `gone` is a claim: check it as it was made.* The *Done when*
+   is judged on the lines that are not left or filed apart.
+@@ -1897,8 +1900,7 @@ coverage cannot see, on those lines: whether a test that runs a line would notic
+ that first under `mutation:`, below). Coverage runs only in
+ an audit's run, never in a precheck. An audit with no `coverage:` reads as before.
+ 
+-**A line no test runs ends in one of three ways** (TD-4357; *designed, not built*, TD-4406 for the build and its review,
+-TD-4407 for the audits). A check that protects nothing needs no test: it needs to go. So an audit's entry for such lines
++**A line no test runs ends in one of three ways** (TD-4357; *designed, not built* for the audits, TD-4407). A check that protects nothing needs no test: it needs to go. So an audit's entry for such lines
+ says *end each line in one of the three ways*, never *add tests*, and the build session and its reviewer are told the three where the
+ entry's `Group:` is of the kind `tests`:
+ 
+diff --git a/docs/history/TD-4406.md b/docs/history/TD-4406.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..360fbaee823df954657490abdf72981bd6e6a004
+--- /dev/null
++++ b/docs/history/TD-4406.md
+@@ -0,0 +1,3 @@
++## §4.9c
++
++- 2026-12-27 (TD-4406): built: a build of an entry with a `Group:` ends each finding and `work-pushed` checks the ends, and the build and its review are told how, with the three ways for the kind `tests`. The reading of a line whose own words hold an arrow, and that "the same kind" for `left to` is the `Group:`'s, were written here by the build.
+diff --git a/docs/ledger/TD-4406.md b/docs/ledger/TD-4406.md
+deleted file mode 100644
+index c4705460ed96737ddb097b1bf6f09e0f2fb6136a..0000000000000000000000000000000000000000
+--- a/docs/ledger/TD-4406.md
++++ /dev/null
+@@ -1,32 +0,0 @@
+-## TD-4406: A build cannot say what became of each finding on its list, or stop partway through a long one
+-
+-**Priority:** Medium
+-**Type:** debt
+-**Added:** 2026-12-27
+-**Owner:** grinder
+-**Kind:** build
+-**Status:** Open
+-**Id take:** 908b17504a2f428e8ba9ba8e674bbad3
+-**Part of:** TD-4357
+-
+-**Why:** An audit's entry holds a list of findings, and nothing says what became of each when a build archives it. A session given more than it can do well has no way to stop: it hurries, or its stage fails. Before audits put up to 15 findings in one entry (TD-4407), a build needs both. And an entry for a line no test runs gets *add tests*, so a check that protects nothing gets a test it does not need. Design §4.9c *A build ends each finding, and may leave the rest* and *A line no test runs ends in one of three ways* (TD-4357).
+-
+-**Location:** src/shiftlead/stage_end.py, stage_start.py, stage_audit_filing.py; design §4.9c
+-
+-**Fix:** Build those two passages of design §4.9c as written.
+-
+-- One reader of a findings line and its end (the end stands after the line's closing bracket, matched against the default branch's copy of the line where there is one, since a finding's own words may hold an arrow), used by the check here and by TD-4407 and TD-4408. `stage_audit_filing.FINDING` and `section` are what exists; the cause inside an entry with a `Group:` is each line's own.
+-- `stage_end`: on `work-pushed` at a build stage whose next is `merge` or a review, an entry with a `Group:`, archived or left behind a last step, is checked as *What `work-pushed` checks* says. The entry is read at the pull request's head, in `archive/` or not, and on the default branch, fetched for the check; where the default branch has no copy (an entry filed in the same pull request) the head's lines alone are held. Each refusal names the line and what is missing. A ledger kept as one file is read by the same functions as the rest of the end's checks.
+-- `stage_start.told`: at a build stage whose entry has a `Group:`, the words of *When to stop*, the table of ends with its forms, how the new entry is filed (`ao td reserve`, `ledger.py new`, `ledger.py edit --section Group` and `Findings`), that the ends are written with `ledger.py edit` before the archive, which closes the entry to edits, and that an entry waiting for this one is pointed at the new one where it needs what is left; at a review stage, the reviewer's words. Where the kind is `tests`, both are told the three ways too, with the rule on what comes from outside. The words are constants, each in one place. `Work` carries the `Group:` as the offer reads it from the ledger. A job, a design stage and an entry with no `Group:` are told none of it.
+-- Take off the design's *designed, not built* marks naming this entry.
+-
+-It lands before TD-4407: nothing writes a `Group:` until then, so tests write their own.
+-
+-**Done when:** Tests hold each:
+-
+-- An archived entry whose every line has an end is taken, for each of the seven ends.
+-- Refused, naming the line: a line with no end; a word that is none of the seven; `tested`, `removed`, `excused` or `gone` with nothing after it; `filed as` or `left to` an id the ledger at the head does not hold; a line on the default branch that the head's copy lacks or has reworded, one added there after the branch was made among them.
+-- `left to`: refused where every line has it, where two ids are named, where the entry named is not added by this pull request, is of another kind or lacks one of the lines; taken otherwise, and the new entry is offered as any new entry is.
+-- A finding whose own words hold ` → ` is read right.
+-- An entry left behind the person's last step is held to the same; one with no `Group:`, a live check and a build whose next is another build stage are checked as before.
+-- The build and review stages of an entry with a `Group:` are told their words, with the three ways only for the kind `tests`; no other session is told them.
+diff --git a/docs/ledger/TD-4437.md b/docs/ledger/TD-4437.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..bcdd8f45f5ca8d01d568f7c94973147093d61321
+--- /dev/null
++++ b/docs/ledger/TD-4437.md
+@@ -0,0 +1,17 @@
++## TD-4437: A repo that keeps its ledger in one file cannot finish a build stage
++
++**Priority:** Low
++**Type:** debt
++**Added:** 2026-12-28
++**Owner:** grinder
++**Kind:** build
++**Status:** Open
++**Id take:** 691e1a97b7124322b64c683e8e020a68
++
++**Why:** A repo may keep its ledger as one file, with archived entries moved to a second file. A build stage's end looks for the archived entry only as a file of its own under an archive directory, so in such a repo every finished build is refused as not archived. The live check's end and the look for a decision already standing read the entry the same way. The reader that handles both layouts, `findings.entry_text`, is used by the findings check alone.
++
++**Location:** src/shiftlead/stage_end.py
++
++**Fix:** Read the entry at a commit through `findings.entry_text` in `stage_end`, and ask whether the pull request archived it of the archive file where the ledger is one file.
++
++**Done when:** A test with a one-file ledger shows that a build that archives its entry ends `work-pushed`, and that one that does not is refused.
+diff --git a/docs/ledger/archive/TD-4406.md b/docs/ledger/archive/TD-4406.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..114ed2215dcdfeed8e4ba9e067a535301cc7e3f9
+--- /dev/null
++++ b/docs/ledger/archive/TD-4406.md
+@@ -0,0 +1,28 @@
++## TD-4406: A build cannot say what became of each finding on its list, or stop partway through a long one
++
++**Priority:** Medium
++**Type:** debt
++**Added:** 2026-12-27
++**Owner:** grinder
++**Kind:** build
++**Status:** Resolved 2026-12-28
++**Id take:** 908b17504a2f428e8ba9ba8e674bbad3
++**Part of:** TD-4357
++
++**Why:** An audit's entry holds a list of findings, and nothing says what became of each when a build archives it. A session given more than it can do well has no way to stop: it hurries, or its stage fails. Before audits put up to 15 findings in one entry (TD-4407), a build needs both. And an entry for a line no test runs gets *add tests*, so a check that protects nothing gets a test it does not need. Design §4.9c *A build ends each finding, and may leave the rest* and *A line no test runs ends in one of three ways* (TD-4357).
++
++**Location:** src/shiftlead/stage_end.py, stage_start.py, stage_audit_filing.py; design §4.9c
++
++**Resolved:** 2026-12-28 (PR #15) — src/shiftlead/findings.py, tests/test_findings.py
++
++**Done when:** Tests hold each:
++
++- An archived entry whose every line has an end is taken, for each of the seven ends.
++- Refused, naming the line: a line with no end; a word that is none of the seven; `tested`, `removed`, `excused` or `gone` with nothing after it; `filed as` or `left to` an id the ledger at the head does not hold; a line on the default branch that the head's copy lacks or has reworded, one added there after the branch was made among them.
++- `left to`: refused where every line has it, where two ids are named, where the entry named is not added by this pull request, is of another kind or lacks one of the lines; taken otherwise, and the new entry is offered as any new entry is.
++- A finding whose own words hold ` → ` is read right.
++- An entry left behind the person's last step is held to the same; one with no `Group:`, a live check and a build whose next is another build stage are checked as before.
++- The build and review stages of an entry with a `Group:` are told their words, with the three ways only for the kind `tests`; no other session is told them.
++
++**Log:**
++- 2026-12-28: archived: Resolved — A build of a grouped entry now ends each finding on its line and may leave the rest to one new entry, and its end is refused where a line is not ended; the build and its review are told how.
+diff --git a/src/shiftlead/findings.py b/src/shiftlead/findings.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..1def266940580b3c1f3d542357bb6e37423e5e8a
+--- /dev/null
++++ b/src/shiftlead/findings.py
+@@ -0,0 +1,180 @@
++"""The findings of an entry with a `Group:`, and what became of each (design §4.9c *A build ends each finding, and may
++leave the rest*, TD-4357).
++
++A findings line is `- <where> — <what> (Cause: <cause>)`, and a build writes its end after the closing bracket,
++` → <end>`. `split` is the one reader of the two; `refusal` is what `work-pushed` holds an entry to, on readers the
++caller gives (`stage_end`), so it runs on facts a test writes. A finding's own words may hold an arrow, so a line is
++matched against the default branch's copy of it where there is one.
++"""
++
++from __future__ import annotations
++
++import re
++from collections import Counter
++from collections.abc import Callable, Sequence
++from typing import NamedTuple
++
++from sessionorc import entryid
++from sessionorc import ledger as ledger_mod
++from sessionorc import ledgerboard as lb
++from shiftlead.stage_audit_filing import section
++
++ARROW = " → "
++NEEDS_WHY = ("tested", "removed", "excused", "gone")  # each takes `— <words>` after it
++NAMES_AN_ENTRY = ("filed as", "left to")  # each takes one entry's id
++ENDS = (*NEEDS_WHY[:3], "fixed", NEEDS_WHY[3], *NAMES_AN_ENTRY)  # the seven, in the design's order
++RULE = "§4.9c *A build ends each finding, and may leave the rest*"
++_BRACKET = re.compile(r"\) →(?: |$)")
++
++
++class Line(NamedTuple):
++    finding: str  # the line without its end
++    end: str | None  # what stands after the arrow, None where the line has no end
++
++
++def _word(end: str) -> str | None:
++    return next((w for w in ENDS if end == w or end.startswith(f"{w} ")), None)
++
++
++def _formed(end: str) -> bool:
++    """Whether `end` is one of the seven in its form."""
++    return not isinstance(_end_problem(end), str)
++
++
++def _finding(line: str) -> str:
++    """A line of the default branch's copy without its end. Only an end in one of the seven's forms is cut off: its own
++    words may hold `) → ` too, and the head's line is matched against what is left here."""
++    got = split(line)
++    return line.strip() if got.end and not _formed(got.end) else got.finding
++
++
++def split(line: str, known: Sequence[str] = ()) -> Line:
++    """The finding and its end. `known` are the findings as the default branch holds them: a line that is one of them,
++    with or without an end after it, is read as that one, whatever arrows its own words hold. Any other line's end is
++    what follows the first ` → ` after a closing bracket that reads as one of the seven in its form, else the first that
++    one of the seven's words follows, else the last."""
++    line = line.strip()
++    for k in sorted(known, key=len, reverse=True):
++        if line == k:
++            return Line(k, None)
++        if line.startswith(k + ARROW):
++            return Line(k, line[len(k) + len(ARROW) :].strip())
++    at = max(line.find("(Cause: "), 0)
++    found = list(_BRACKET.finditer(line, at))
++    if not found:
++        return Line(line, None)
++    ends = [(m, line[m.end() :].strip()) for m in found]
++    m = next((m for m, end in ends if _formed(end)), None)
++    m = m or next((m for m, end in ends if _word(end)), found[-1])
++    return Line(line[: m.start() + 1], line[m.end() :].strip())
++
++
++def group_kind(text: str | None) -> str | None:
++    """The kind of an entry's `**Group:**` line, `<kind> — <what the findings share>`: its first word; None where the
++    entry has none."""
++    said = section(text or "", "Group")
++    words = said[0].split() if said else []
++    return words[0].lower() if words else None
++
++
++def lines_of(text: str | None) -> list[str]:
++    return [x.strip() for x in section(text or "", "Findings") or [] if x.strip()]
++
++
++def entry_text(read: Callable[[str], str | None], ledger: str, tid: str, *, archived: bool = True) -> str | None:
++    """The text of entry `tid` alone, from its own file or, where the ledger is one file, its section of it; the
++    archive's copy too unless `archived` is False. `read(path)` reads a file at one commit (None: absent)."""
++    if not ledger.endswith(".md"):
++        text = read(f"{ledger}/{tid}.md")
++        if text is None and archived:
++            text = read(f"{ledger}/archive/{tid}.md")
++        return text
++    for path in (ledger, ledger_mod.archive_path(ledger))[: 2 if archived else 1]:
++        text = lb.COMMENT_RE.sub("", read(path) or "")
++        for m in lb.HEADING_RE.finditer(text):
++            end = lb.SECTION_RE.search(text, m.end())
++            body = text[m.start() : end.start() if end else len(text)]
++            if [e["id"] for e in lb.entries(body)] == [tid]:
++                return body
++    return None
++
++
++def _end_problem(end: str) -> str | tuple[str, str | None]:
++    """Why `end` is none of the seven in its form, or `(its word, the entry it names or None)`."""
++    word = _word(end)
++    if word is None:
++        return f"ends `{end}`, which is none of the ends: {', '.join(f'`{w}`' for w in ENDS)}"
++    rest = end[len(word) :].strip()
++    if word in NAMES_AN_ENTRY:
++        said = rest.split(" — ")[0].strip()
++        if len(re.findall(entryid.ID, said)) > 1:
++            return f"ends `{word}` naming two ids: it names one entry"
++        if not entryid.ID_RE.fullmatch(said):
++            return f"ends `{word}` with no entry's id after it: `{word} TD-n`"
++        return word, said
++    if word in NEEDS_WHY and not (rest.startswith("—") and rest[1:].strip()):
++        return f"ends `{word}` with nothing after it: `{word} — <words>`"
++    if word == "fixed" and rest and not rest.startswith("—"):
++        return f"ends `{end}`: `fixed` stands alone, or before `— <words>`"
++    return word, None
++
++
++def refusal(
++    tid: str,
++    head: str | None,
++    base: str | None,
++    held: Callable[[str], str | None],
++    added: Callable[[str], str | None],
++) -> str | None:
++    """Why `work-pushed` is refused for the list of `tid`, or None. `head` is the entry's text at the pull request's
++    head and `base` on the default branch (None: the pull request files it); `held(id)` is an entry's text in the
++    ledger at the head, open or archived, and `added(id)` its open text where the pull request adds it, else None."""
++    if not (kind := group_kind(base) or group_kind(head)):
++        return None
++    if head is None:
++        return f"{tid}: its file could not be read at the pull request's head"
++    known = [_finding(x) for x in lines_of(base)]
++    lines = [(x, split(x, known)) for x in lines_of(head)]
++    if missing := Counter(known) - Counter(got.finding for _, got in lines):
++        return (
++            f"{tid}: the default branch's line `{next(iter(missing))}` is not at your head as it is written there: "
++            f"bring the default branch in, then end that line or leave it ({RULE})"
++        )
++    if not lines:
++        return f"{tid} has a `Group:` and no `**Findings:**` to end ({RULE})"
++    left: list[tuple[str, str]] = []  # (the finding, the entry it is left to)
++    for text, got in lines:
++        if not got.end:
++            return f"{tid}: `{text}` has no end: write ` → <end>` after its closing bracket ({RULE})"
++        read = _end_problem(got.end)
++        if isinstance(read, str):
++            return f"{tid}: `{text}` {read} ({RULE})"
++        word, other = read
++        if other is not None and entryid.same(other, tid):
++            return f"{tid}: `{text}` names {tid} itself: `{word}` names another entry ({RULE})"
++        if other is not None and held(other) is None:
++            return f"{tid}: `{text}` names {other}, which the ledger at your head does not hold ({RULE})"
++        if word == "left to" and other is not None:
++            left.append((got.finding, other))
++    return _left_problem(tid, kind, len(lines), left, added) if left else None
++
++
++def _left_problem(
++    tid: str, kind: str, total: int, left: Sequence[tuple[str, str]], added: Callable[[str], str | None]
++) -> str | None:
++    """Why the lines left to another entry are refused, or None."""
++    if len(left) == total:
++        return f"{tid}: every line is `left to`: end at least one otherwise ({RULE})"
++    named = sorted({other for _, other in left})
++    if len(named) > 1:
++        return f"{tid}: its lines are left to {' and '.join(named)}: what is left goes on one new entry ({RULE})"
++    other = named[0]
++    text = added(other)
++    if text is None:
++        return f"{tid}: {other}, which lines are `left to`, is not an open entry this pull request adds ({RULE})"
++    if (got := group_kind(text)) != kind:
++        said = f"the kind `{got}`" if got else "no `Group:`"
++        return f"{tid}: {other} has {said}, and what is left keeps the kind `{kind}` ({RULE})"
++    if missing := Counter(finding for finding, _ in left) - Counter(lines_of(text)):
++        return f"{tid}: {other} lacks the line `{next(iter(missing))}`, copied word for word ({RULE})"
++    return None
+diff --git a/src/shiftlead/stage_acts.py b/src/shiftlead/stage_acts.py
+index 2e9437e5801f31cd34d22548f7c721ddf314406d..a3dc494a90d0e2ff4ebe1b404fd434ac05fda060 100644
+--- a/src/shiftlead/stage_acts.py
++++ b/src/shiftlead/stage_acts.py
+@@ -149,6 +149,7 @@ class Reading:
+     renumbered_to: str | None = None
+     design: bool = False
+     live_check: bool = False  # the entry's `Kind:` is `live-check` (§4.9c *A live check under a flow*)
++    group: str | None = None  # the kind of the entry's `Group:` (§4.9c *A build ends each finding, …*)
+     open_parts: int = 0
+     had_parts: bool = False
+     archive_open: bool = False  # the home's own pull request archiving this entry is open
+diff --git a/src/shiftlead/stage_end.py b/src/shiftlead/stage_end.py
+index 93fe4e832eb9f9de731e3892ee639c605bd6831f..22bb1974958d36fb1eabb501c1134cee97fe8dcf 100644
+--- a/src/shiftlead/stage_end.py
++++ b/src/shiftlead/stage_end.py
+@@ -27,7 +27,7 @@ import yaml
+ 
+ from sessionorc import board, entryid, held, ledger, ledgerboard, reports, workorders
+ from sessionorc.held import REST_FILES_CAP
+-from shiftlead import flow3, homes, repoconfig, stage_question, stage_work
++from shiftlead import findings, flow3, homes, repoconfig, stage_question, stage_work
+ from shiftlead.flow3 import sets_aside
+ from shiftlead.stage_start import CHECK_WAITS
+ from shiftlead.stagerecord import (
+@@ -509,9 +509,9 @@ def _check_pushed(
+         raise Refused(f"pull request #{pr.number}'s precheck is not green at its head")
+     if stage["does"] == "build" and (where["to"] == "merge" or (after is not None and after["does"] == "review")):
+         archived = f"docs/ledger/archive/{tid}.md"
+-        if not any(f == archived or f.endswith(f"/archive/{tid}.md") for f in pr.files):
+-            if _left_to_a_last_step(facts, records, tid, pr):
+-                return pr, True
++        gone = any(f == archived or f.endswith(f"/archive/{tid}.md") for f in pr.files)
++        left = not gone and _left_to_a_last_step(facts, records, tid, pr)
++        if not gone and not left:
+             instead = ""
+             if _moved_readme(facts, records, pr.base) is not None:
+                 instead = (
+@@ -519,9 +519,34 @@ def _check_pushed(
+                     "**Last step:** and nothing else in its `Blocked by`"
+                 )
+             raise Refused(f"pull request #{pr.number} does not archive {tid}: archive the entry on the branch{instead}")
++        _check_findings(facts, records, tid, pr)
++        return pr, left
+     return pr, False
+ 
+ 
++def _check_findings(facts: Facts, records: Records, tid: str, pr: PullRequest) -> None:
++    """An entry with a `Group:` has an end on each finding (§4.9c *A build ends each finding, and may leave the
++    rest*): read at the pull request's head and on the default branch, asked of the forge for this check. A live check
++    is checked as before."""
++
++    def at(ref: str, other: str, *, archived: bool = True) -> str | None:
++        def read(path: str) -> str | None:
++            return facts.text_at(path, ref)
++
++        return findings.entry_text(read, records.ledger, other, archived=archived)
++
++    head, base = at(pr.head, tid), at(pr.base, tid)
++    found = ledgerboard.entries(head or base or "")
++    if found and ledgerboard.first_word(found[0]["fields"].get("kind")) == "live-check":
++        return
++
++    def added(other: str) -> str | None:
++        return None if at(pr.base, other) is not None else at(pr.head, other, archived=False)
++
++    if why := findings.refusal(tid, head, base, functools.partial(at, pr.head), added):
++        raise Refused(why)
++
++
+ def _pushed_pr(record: dict[str, Any], facts: Facts, repo: str = "") -> PullRequest:
+     """The entry's pull request, open on this repo at the worktree's head, from the branch the record or worktree
+     names: a branch first written here holds the entry's id and no other."""
+diff --git a/src/shiftlead/stage_make.py b/src/shiftlead/stage_make.py
+index 1e37988873c51f5959d9f5fc7643210e28472a0e..9c25da45409cef85f79581397574bd7ca625c29d 100644
+--- a/src/shiftlead/stage_make.py
++++ b/src/shiftlead/stage_make.py
+@@ -1121,7 +1121,7 @@ def offer(
+     # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
+     try:
+         work = Work(tid, branch, pr, came, answer, live_check=s.live_check, set_aside=listed, rebuilt=rebuilt,
+-                    design_read=design_read)  # fmt: skip
++                    design_read=design_read, group=s.group)  # fmt: skip
+         holder = start(key, work)
+     except NoRoom as e:  # held for room: nothing more written, no refusal counted (§4.9 *Room on a host*, TD-2512)
+         return Made(False, "held for room on its host", room=e.room)
+diff --git a/src/shiftlead/stage_read.py b/src/shiftlead/stage_read.py
+index 46893e6686d7319931eaccb396bac276d31a0df0..b34f3d11f92e73b9319a61da846c828a976d005d 100644
+--- a/src/shiftlead/stage_read.py
++++ b/src/shiftlead/stage_read.py
+@@ -54,6 +54,7 @@ from sessionorc.instants import instant
+ from sessionorc.killed import machine_ended
+ from sessionorc.mail import LEASE_TTL
+ from sessionorc.models import Session, is_ended, winding
++from shiftlead import findings
+ from shiftlead.flow3 import key_of, sets_aside, way_in
+ from shiftlead.stage_acts import Holder, Reading
+ from shiftlead.stage_work import EntryWork, entry_work
+@@ -532,6 +533,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
+     common = {
+         "design": f.ledger.design,
+         "live_check": f.ledger.live_check,
++        "group": findings.group_kind(f.text),
+         "open_parts": f.ledger.open_parts,
+         "had_parts": f.ledger.had_parts,
+         "archive_open": forge.archive_open,
+diff --git a/src/shiftlead/stage_start.py b/src/shiftlead/stage_start.py
+index d4deddefe3846540cf49a4b73a9f5b55ba5afb14..e8f4ef2562f66d16288af0c27bd53e4a222c3b11 100644
+--- a/src/shiftlead/stage_start.py
++++ b/src/shiftlead/stage_start.py
+@@ -141,6 +141,56 @@ REVIEW_LINE = (
+ )
+ 
+ 
++# An entry with a `Group:` is a list its build ends line by line (§4.9c *A build ends each finding, and may leave the
++# rest*); its review reads each end
++WHEN_TO_STOP = (
++    "\n**This entry is a list of findings that are worked together.** Work down it, with a commit for each finding or "
++    "for a few alike, and write each one's end on its line. You need not finish it. Stop after a finding, never inside "
++    "one, once the pull request changes about 500 lines, once your conversation has been summarised or you are told it "
++    "is long, or once one finding took most of your run. Then file the rest as one new entry, end those lines `left "
++    "to` it, and end `work-pushed` as usual."
++)
++FINDING_ENDS = (
++    "\n**Each finding gets its end on its own line**, after the closing bracket:\n\n"
++    "| The line ends | When |\n"
++    "|---|---|\n"
++    "| ` → tested — <the test>` | a test now holds it; one test may be named by several lines |\n"
++    "| ` → removed — <why that is safe>` | the check or the code is taken out |\n"
++    "| ` → excused — <why no test can reach it>` | only the live system runs it |\n"
++    "| ` → fixed` | the wording, the code or a weak test is put right |\n"
++    "| ` → gone — <why>` | it no longer holds on the default branch |\n"
++    "| ` → filed as TD-n` | it is another kind of work: it changes behaviour, needs a design, has to wait, or is far "
++    "larger than its line said |\n"
++    "| ` → left to TD-n` | you stopped before it |\n\n"
++    "Write the ends with `agent-cadence run ledger.py edit {id} --section Findings --from <file>` before you archive "
++    "{id}: the archive closes the entry to edits. `work-pushed` is refused for a line with no end, and for a line the "
++    "default branch has that yours lacks or has reworded."
++)
++LEFT_FILED = (
++    "\n**What is left goes on one new entry**, filed in this pull request: the same `Group:`, Priority and header "
++    "fields, the lines left copied word for word without an end, and in its Why the entry it came from. Take its id "
++    "with `ao td reserve`, file it with `agent-cadence run ledger.py new --id TD-n`, and write its `Group:` and "
++    "`Findings:` with `agent-cadence run ledger.py edit TD-n --section Group --from <file>` and `--section Findings`. "
++    "At least one line is ended otherwise than `left to`. An entry that waits for {id} and needs what is left is made "
++    "to wait for the new one."
++)
++READ_THE_ENDS = (
++    "\n**This entry is a list.** Read each line's end against the change. A line `left to` another entry is not a "
++    "fault. A line ended `removed`, `excused` or `gone` is a claim: check it as it was made. The *Done when* is "
++    "judged on the lines that are not left or filed apart."
++)
++THREE_WAYS = (
++    "\n**A line no test runs ends in one of three ways**: **tested**, where the line protects something (one test may "
++    "cover a group of like refusals); **removed**, where nothing can reach it, or another check already covers it, and "
++    "the line says why that is safe: every caller searched and what keeps the case from arising, or the other check by "
++    "its path and line (the reviewer makes the same search and refuses a claim it cannot repeat, since a check can "
++    "look pointless until it is needed); **excused**, only where no test can reach the line and the live system does, "
++    "its reason on the line. **A check on what comes from outside is never removed as unreachable**: what a person "
++    "typed, a file, the network, another process or tool, a record an older version wrote. Our own callers say nothing "
++    "about those."
++)
++
++
+ # what the sessions around a build set aside are told (design §4.9c *A design begun after a build starts clean*)
+ BEFORE_CHANGING = (
+     "\n**Before `design-needs-changing`**, push what is worth keeping to an open pull request, its branch named with "
+@@ -228,6 +278,7 @@ class Work:
+     came: str | None = None
+     answer: str | None = None
+     live_check: bool = False  # the entry's `Kind:` is `live-check`, as the offer read it from the ledger
++    group: str | None = None  # the kind of the entry's `Group:`, as the offer read it (§4.9c *A build ends each …*)
+     # the record's `set_aside` list, and whether an earlier build stage of the entry is in its history (§4.9c *A design
+     # begun after a build starts clean*)
+     set_aside: tuple[Mapping[str, Any], ...] = ()
+@@ -332,6 +383,15 @@ def _worth_keeping() -> str:
+     return WORTH_KEEPING.read_text(encoding="utf-8").strip()
+ 
+ 
++def _group_lines(kind: str, work: Work) -> list[str]:
++    """What the build and the review of an entry with a `Group:` are told; no other session is told it."""
++    if not work.group or work.job or kind not in ("build", "review"):
++        return []
++    out = [WHEN_TO_STOP, FINDING_ENDS, LEFT_FILED] if kind == "build" else [READ_THE_ENDS]
++    out = [x.format(id=work.entry) if x in (FINDING_ENDS, LEFT_FILED) else x for x in out]
++    return [*out, THREE_WAYS] if work.group == "tests" else out
++
++
+ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, aside: bool = False) -> str:
+     """How this stage is taken and ended: the `{flow}` of its session's prompt."""
+     kind = stage["does"]
+@@ -369,6 +429,8 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
+         lines.append(ANSWER_WORTH.format(words=_worth_keeping()))
+     elif kind == "review" and work.design_read and not work.live_check:
+         lines.append(CHECK_WORTH.format(words=_worth_keeping()))
++    if not work.live_check:
++        lines += _group_lines(kind, work)
+     lines += _set_aside_lines(kind, work, aside, check)
+     if entryid.is_id(work.entry) and not work.job:  # a job's end to the person is a notice, and takes no question
+         lines.append(TO_PERSON)
+diff --git a/tests/test_findings.py b/tests/test_findings.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..69361fb129a66f512cae3757453fb088c01b326e
+--- /dev/null
++++ b/tests/test_findings.py
+@@ -0,0 +1,280 @@
++"""A build ends each finding of an entry with a `Group:`, and may leave the rest (design §4.9c, TD-4406): what
++`work-pushed` checks, and what the build and the review are told."""
++
++from __future__ import annotations
++
++from dataclasses import replace
++
++import pytest
++from test_stage_end import BASE_SHA, HEAD, Checked, _end, _pr, _store
++from test_stage_make import TID, offer_it, store  # noqa: F401 — `store` is a fixture
++from test_stage_read import facts as entry_facts
++from test_stage_start import builtin, made, world  # noqa: F401 — `world` is a fixture
++
++from shiftlead import findings, stage_start
++from shiftlead.stage_acts import Reading
++from shiftlead.stage_end import Refused
++from shiftlead.stage_read import EntryLedger, reading_on
++
++A = "- src/a.py:4 — no test runs the refusal (Cause: #12)"
++B = "- src/b.py — no test runs the wait (Cause: src/b.py def wait)"
++C = "- docs/c.md:9 — says a → b, which is wrong (Cause: docs/c.md a → b)"
++ARCHIVE = "docs/ledger/archive/TD-7.md"
++
++
++def entry(tid="TD-7", lines=(A, B), *, group="tests — refusals no test runs", kind="build", extra=""):
++    head = f"## {tid}: A list\n\n**Priority:** Low\n**Kind:** {kind}\n\n**Why:** It.\n\n"
++    if group:
++        head += f"**Group:** {group}\n\n"
++    body = "\n".join(lines)
++    return f"{head}**Findings:** {body}\n\n{extra}"  # as `ledger.py edit` writes a list
++
++
++def ended(*pairs):
++    return tuple(f"{line} → {end}" for line, end in pairs)
++
++
++BASE = entry()
++
++
++def forge(head, base=BASE, *, more=None, files=(ARCHIVE,), head_path=ARCHIVE):
++    """The pull request's head holds `head` at `head_path`, the default branch `base`; `more` other files."""
++    at = {(head_path, HEAD): head}
++    if base is not None:
++        at[("docs/ledger/TD-7.md", BASE_SHA)] = base
++    at.update(more or {})
++    return Checked(_pr(files=files, base=BASE_SHA), files=at)
++
++
++def taken(got):
++    store_ = _store()
++    assert _end(store_, "work-pushed", facts=got)["went"] == "review"
++
++
++def refused(got, words):
++    store_ = _store()
++    with pytest.raises(Refused, match=words):
++        _end(store_, "work-pushed", facts=got)
++    assert store_.writes == 0
++
++
++OTHER = {("docs/ledger/TD-8.md", HEAD): "## TD-8: Another\n\n**Priority:** Low\n\n**Why:** It.\n"}
++# the entry a build files for what it left: added, so the default branch holds no file of it
++TWO = entry("TD-9", (B,))
++REST = {("docs/ledger/TD-9.md", HEAD): entry("TD-9", (B,))}
++
++
++@pytest.mark.parametrize(
++    "end",
++    [
++        "tested — tests/test_a.py::test_refusal",
++        "removed — `b.py:3` is the one caller and refuses it first",
++        "excused — only the live systemd answers it",
++        "fixed",
++        "gone — the function went with #13",
++        "filed as TD-8",
++        "left to TD-9",
++    ],
++)
++def test_an_archived_entry_whose_every_line_has_an_end_is_taken(end):
++    lines = ended((A, end), (B, "left to TD-9" if end.startswith("left") else "fixed"))
++    if end.startswith("left"):
++        lines = ended((A, "fixed"), (B, end))
++    taken(forge(entry(lines=lines), more={**OTHER, **REST}))
++
++
++@pytest.mark.parametrize(
++    ("end", "words"),
++    [
++        (None, "`- src/a.py:4 .*` has no end"),
++        ("deleted — why", "none of the ends"),
++        ("tested", "`tested` with nothing after it"),
++        ("removed —", "`removed` with nothing after it"),
++        ("excused because", "`excused` with nothing after it"),
++        ("gone", "`gone` with nothing after it"),
++        ("fixed later", "`fixed` stands alone"),
++        ("filed as", "no entry's id"),
++        ("filed as TD-55", "TD-55, which the ledger at your head does not hold"),
++        ("left to TD-55", "TD-55, which the ledger at your head does not hold"),
++        ("left to TD-8, TD-9", "naming two ids"),
++    ],
++)
++def test_a_line_with_no_end_or_a_wrong_one_is_refused_naming_it(end, words):
++    first = A if end is None else f"{A} → {end}"
++    refused(forge(entry(lines=(first, f"{B} → fixed")), more={**OTHER, **REST}), words)
++
++
++@pytest.mark.parametrize(
++    "head",
++    [
++        entry(lines=ended((A, "fixed"))),  # lacks B, as where an audit added it after the branch was made
++        entry(lines=ended((A, "fixed"), (B.replace("wait", "pause"), "fixed"))),  # reworded
++    ],
++)
++def test_a_line_of_the_default_branchs_copy_that_the_head_lacks_or_rewords_is_refused(head):
++    refused(forge(head), "src/b.py — no test runs the wait.* is not at your head")
++
++
++def test_a_head_with_the_group_taken_off_is_still_held_to_the_default_branchs_lines():
++    refused(forge(entry(lines=(A, B), group="")), "has no end")
++
++
++def test_an_entry_filed_in_the_same_pull_request_is_held_by_its_own_lines_alone():
++    taken(forge(entry(lines=ended((A, "fixed"), (B, "fixed"))), base=None))
++    refused(forge(entry(lines=(A, f"{B} → fixed")), base=None), "has no end")
++
++
++@pytest.mark.parametrize("base", [entry(lines=(C,)), None])
++def test_a_finding_whose_own_words_hold_an_arrow_is_read_right(base):
++    taken(forge(entry(lines=ended((C, "fixed"))), base=base))
++    refused(forge(entry(lines=(C,)), base=base), "has no end")
++    assert findings.split(f"{C} → tested — a → b") == (C, "tested — a → b")
++    assert findings.split(f"{C} → tested — a → b", [C]) == (C, "tested — a → b")
++
++
++# a cause is words verbatim from a file, which may hold `) → ` itself, a word of an end after it too
++@pytest.mark.parametrize(
++    "line",
++    [
++        "- d.md:1 — names the wrong next stage (Cause: d.md (takes `any`) → merge)",
++        "- d.md:2 — stops short (Cause: d.md (a walk) → fixed point)",
++    ],
++)
++def test_a_finding_whose_own_words_hold_a_bracket_then_an_arrow_is_read_whole(line):
++    base = entry(lines=(line, B))
++    for end in ("fixed", "tested — a → b"):
++        taken(forge(entry(lines=ended((line, end), (B, "fixed"))), base=base))
++        taken(forge(entry(lines=ended((line, end), (B, "fixed"))), base=None))
++    lines = ended((line, "left to TD-9"), (B, "fixed"))
++    rest = {("docs/ledger/TD-9.md", HEAD): entry("TD-9", (line,))}
++    taken(forge(entry(lines=lines), base=base, more=rest))
++    refused(forge(entry(lines=(line, f"{B} → fixed")), base=base), "has no end|none of the ends|stands alone")
++
++
++@pytest.mark.parametrize("end", ["filed as TD-7", "filed as TD-007", "left to TD-7"])
++def test_an_end_that_names_the_entry_itself_is_refused(end):
++    refused(forge(entry(lines=ended((A, "fixed"), (B, end)))), "itself")
++
++
++def left(head_lines, *, rest=TWO, more=None):
++    at = {("docs/ledger/TD-9.md", HEAD): rest} if rest else {}
++    return forge(entry(lines=head_lines), more={**at, **(more or {})})
++
++
++def test_left_to_takes_one_new_entry_of_the_same_kind_holding_the_lines():
++    taken(left(ended((A, "fixed"), (B, "left to TD-9"))))
++
++
++def test_left_to_is_refused_where_every_line_has_it():
++    refused(left(ended((A, "left to TD-9"), (B, "left to TD-9")), rest=entry("TD-9", (A, B))), "every line is")
++
++
++def test_left_to_is_refused_where_two_entries_are_named():
++    other = {("docs/ledger/TD-10.md", HEAD): entry("TD-10", (C,))}
++    lines = ended((A, "fixed"), (B, "left to TD-9"), (C, "left to TD-10"))
++    refused(left(lines, more=other), "left to TD-10 and TD-9")
++
++
++@pytest.mark.parametrize(
++    ("rest", "more", "words"),
++    [
++        (entry("TD-9", (B,)), {("docs/ledger/TD-9.md", BASE_SHA): entry("TD-9", (B,))}, "this pull request adds"),
++        (entry("TD-9", (B,), group="documents — wording"), None, "the kind `documents`"),
++        (entry("TD-9", (B,), group=""), None, "no `Group:`"),
++        (entry("TD-9", (A,)), None, "lacks the line `- src/b.py"),
++        (entry("TD-9", (B.replace("wait", "pause"),)), None, "lacks the line"),
++    ],
++)
++def test_left_to_is_refused_where_the_entry_named_is_not_the_new_one_for_those_lines(rest, more, words):
++    refused(left(ended((A, "fixed"), (B, "left to TD-9")), rest=rest, more=more), words)
++
++
++def test_an_entry_left_behind_the_persons_last_step_is_held_to_the_same():
++    readme = {("docs/ledger/README.md", BASE_SHA): "# Ledger\n\nLedgerboard: 4\nPeople: paul\n"}
++    step = "**Last step:** Deploy it.\n"
++
++    def behind(lines):
++        head = entry(lines=lines, extra=step).replace("**Why:**", "**Blocked by:** step (paul)\n\n**Why:**")
++        head = head.replace("\n\n**Blocked by:**", "\n**Blocked by:**")
++        return forge(head, more=readme, files=("docs/ledger/TD-7.md",), head_path="docs/ledger/TD-7.md")
++
++    refused(behind((A, B)), "has no end")
++    taken(behind(ended((A, "fixed"), (B, "fixed"))))
++
++
++def test_an_entry_with_no_group_and_a_live_check_are_checked_as_before():
++    plain = entry(group="")
++    taken(forge(plain, base=plain))
++    check = entry(kind="live-check #40")
++    taken(forge(check, base=check))
++
++
++def test_a_build_whose_next_is_a_build_is_checked_as_before():
++    doc = {"name": "t", "stages": [{"name": "Build", "does": "build", "work-pushed": "more"},
++                                   {"name": "More", "does": "build"}]}  # fmt: skip
++    assert _end(_store(), "work-pushed", facts=forge(entry()), doc=doc)["went"] == "more"
++
++
++def test_a_ledger_kept_as_one_file_is_read_entry_by_entry():
++    live = entry("TD-6", (C,)) + entry("TD-7", (A, B))
++    archive = entry("TD-7", ended((A, "fixed"), (B, "fixed"))) + entry("TD-5", (C,))
++    files = {"docs/technical_debt.md": live, "docs/technical_debt_archive.md": archive}
++    got = findings.entry_text(files.get, "docs/technical_debt.md", "TD-7")
++    assert findings.lines_of(got) == [A, B]  # the open copy, and no other entry's lines
++    del files["docs/technical_debt.md"]
++    got = findings.entry_text(files.get, "docs/technical_debt.md", "TD-7")
++    assert findings.lines_of(got) == list(ended((A, "fixed"), (B, "fixed")))
++    assert findings.entry_text(files.get, "docs/technical_debt.md", "TD-7", archived=False) is None
++
++
++# -- what the sessions are told --------------------------------------------------------------------------------
++
++STOP = "This entry is a list of findings that are worked together."
++REVIEWER = "Read each line's end against the change."
++THREE = "A line no test runs ends in one of three ways"
++
++
++def text(world_, key, **work):
++    return made(world_, builtin("build-review"), key, stage_start.Work("TD-7", **work)).launch.prompt
++
++
++def test_the_build_of_a_group_is_told_when_to_stop_the_ends_and_how_the_rest_is_filed(world):  # noqa: F811
++    got = text(world, "build", group="documents")
++    assert STOP in got and "about 500 lines" in got and REVIEWER not in got and THREE not in got
++    for end in findings.ENDS:
++        assert f"` → {end}" in got
++    assert "ledger.py edit TD-7 --section Findings" in got and "closes the entry to edits" in got
++    assert "`ao td reserve`" in got and "ledger.py new --id TD-n" in got and "--section Group" in got
++    assert "made to wait for the new one" in got
++    assert got.index(STOP) < got.index("## Your brief")
++
++
++def test_the_review_of_a_group_is_told_the_reviewers_words(world):  # noqa: F811
++    got = text(world, "review", group="documents")
++    assert REVIEWER in got and STOP not in got and THREE not in got
++
++
++@pytest.mark.parametrize("key", ["build", "review"])
++def test_a_group_of_the_kind_tests_is_told_the_three_ways(world, key):  # noqa: F811
++    got = text(world, key, group="tests")
++    assert THREE in got and "A check on what comes from outside is never removed as unreachable" in got
++
++
++@pytest.mark.parametrize("work", [{}, {"group": "tests", "job": True}, {"group": "tests", "live_check": True}])
++@pytest.mark.parametrize("key", ["build", "review"])
++def test_no_other_session_is_told_any_of_it(world, key, work):  # noqa: F811
++    got = text(world, key, **work)
++    assert STOP not in got and REVIEWER not in got and THREE not in got
++
++
++def test_a_design_stage_is_told_none_of_it(world):  # noqa: F811
++    got = made(world, builtin("design-wise"), "design", stage_start.Work("TD-7", group="tests")).launch.prompt
++    assert STOP not in got and THREE not in got
++
++
++def test_the_group_is_read_from_the_entry_and_reaches_the_stages_session(store):  # noqa: F811
++    reading = reading_on(None, entry_facts(text=entry(), ledger=EntryLedger("open")))
++    assert reading is not None and reading.group == "tests"
++    ready = replace(Reading(pickable=True, may_start=True, within_size=True), group=reading.group)
++    got, started, _ = offer_it(store, ready)
++    assert got.made and started[0][1].group == "tests" and started[0][1].entry == TID
+diff --git a/tests/test_stage_question.py b/tests/test_stage_question.py
+index 09648a4bd66f3445706058c06ed6f1a13f43461a..6d9f297615de0aef68b0b847c0c8d05430c4d18b 100644
+--- a/tests/test_stage_question.py
++++ b/tests/test_stage_question.py
+@@ -225,7 +225,9 @@ class Facts(Fake):
+     blocked = ""
+ 
+     def text_at(self, path, ref):
+-        assert (path, ref) == ("docs/ledger/TD-7.md", "trunk")
++        if ref != "trunk":
++            return None  # `work-pushed` reads the entry's list at the pull request's own refs, which has no `Group:`
++        assert path == "docs/ledger/TD-7.md"
+         by = f"**Blocked by:** {self.blocked}\n" if self.blocked else ""
+         return f"## TD-7: x\n\n**Status:** Open\n{by}\n**Why:** x\n"
+ 
+diff --git a/tests/test_stage_unpadded_id.py b/tests/test_stage_unpadded_id.py
+index b87243d198e7c77fb17e374b2e2603d15cf59e1b..1b7afb2f0e75478810d4ee46624b524918f4b162 100644
+--- a/tests/test_stage_unpadded_id.py
++++ b/tests/test_stage_unpadded_id.py
+@@ -70,6 +70,9 @@ class Facts:
+             files=("docs/x.md", "docs/ledger/archive/TD-8.md"),
+         )
+ 
++    def text_at(self, _path, _ref):
++        return None
++
+     def post_review(self, _number, _body):
+         pass
+ 
