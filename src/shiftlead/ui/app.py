@@ -206,6 +206,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     _DATED_STATE,  # noqa: F401
     _DICT_NAMES,  # noqa: F401
     _MONTHS,  # noqa: F401
+    _PROCESS_WORD,  # noqa: F401
     CLOCK_WORDS,  # noqa: F401
     GO_SHOWN,  # noqa: F401
     GRANT_NOTES,  # noqa: F401
@@ -258,6 +259,8 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     age_now,  # noqa: F401
     aged,  # noqa: F401
     answer_said,  # noqa: F401
+    asked_at,
+    asked_now,
     asked_once_words,  # noqa: F401
     attach_command,
     bare_id,  # noqa: F401
@@ -707,6 +710,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     completed_rows,
     debt_cards,  # noqa: F401
     design_builds,  # noqa: F401
+    doing_aged,
     doing_chips,
     doing_sent,
     entry_branch_exists,
@@ -2457,7 +2461,7 @@ _NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox|/api/qu
 
 # the pages whose route asks `whoami` beside its own reads; every other page has it asked in front (§4.5 *The Sessions
 # page's own time*, TD-4743, and *The Inbox's own time*)
-_ASKS_WHOAMI = frozenset({"/"})
+_ASKS_WHOAMI = re.compile(r"/|/repo/[^/]+")
 
 
 # what a mail entry is drawn with, then what the Settings page reads of a session: the usage chip's hover, the
@@ -2502,6 +2506,22 @@ class CardRefused(Exception):
 
 # what a load's `inbox` answer, or the refusal it met, writes into the waits' reading: None for nothing
 WaitsSettle = Callable[[dict[str, Any] | HTTPException], Awaitable[dict[str, Any] | None]]
+
+
+def repo_named_root(repos: Mapping[str, Any], name: str) -> str | None:
+    """The root of the registered repo `name` in a `repos` reading, None where it holds none."""
+    return next((str(k) for k, v in repos.items() if isinstance(v, dict) and v.get("name") == name), None)
+
+
+def horizon_view(
+    rows: list[dict[str, Any]], note: str, choices: list[dict[str, str]] | None = None
+) -> tuple[dict[str, Any], str]:
+    """`Readings.board_view`'s horizon over rows already had, which it does not write into (TD-4774)."""
+    h = board_horizon(rows, uiconf.board_show())
+    boards = not rows and not note and (board_choices() if choices is None else choices)
+    # a moved repo may carry none, and is in the choices for **Make it an entry** alone (§4.4b)
+    h["line"] = board_line(h) if rows or any(Path(c["board"]).exists() for c in boards or ()) else None
+    return h, note
 
 
 class Readings:
@@ -3032,18 +3052,15 @@ class Readings:
         # a line hidden by its `Hide until:` is the Snoozed fold's alone, never counted (TD-1349)
         return [r for r in rows if r.get("due_now", True) and not r.get("hidden")], note
 
-    async def board_view(self, choices: list[dict[str, str]] | None = None) -> tuple[dict[str, Any], str]:
+    async def board_view(
+        self, choices: list[dict[str, str]] | None = None, rows: tuple[list[dict[str, Any]], str] | None = None
+    ) -> tuple[dict[str, Any], str]:
         """The board's horizon (§4.5 screen 6, TD-220) over every open row, sorted by the person's
         `inbox.board_show`, and the note: `due` is `board_items`' rows, `ahead` *Board, coming up*,
         `hidden` the *not shown* fold, and `line` the words that say the mode — None when no board
         was read (a reading that failed says so in its note instead). `choices` the request's own
         `board_choices()`, read once by a route that passes it (§4.5 *Page loads*, TD-879)."""
-        rows, note = await self.board_all()
-        h = board_horizon(rows, uiconf.board_show())
-        boards = not rows and not note and (board_choices() if choices is None else choices)
-        # a moved repo may carry none, and is in the choices for **Make it an entry** alone (§4.4b)
-        h["line"] = board_line(h) if rows or any(Path(c["board"]).exists() for c in boards or ()) else None
-        return h, note
+        return horizon_view(*(rows if rows is not None else await self.board_all()), choices)
 
     @timing.timed("inbox")
     async def person_states(self, fleet: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -3589,8 +3606,9 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         now = time.monotonic()
         # the Settings page reads `settings` itself, so none is made before it (§4.5 *The Settings page's own time*)
         unread = not (request.url.path == "/settings" or request.url.path.startswith("/static"))
-        if unread and now - settings_at["at"] > DEFS_TTL and request.url.path == "/":
-            # the Sessions page asks it beside its other reads and waits for it (§4.5 *The Sessions page's own time*)
+        if unread and now - settings_at["at"] > DEFS_TTL and _ASKS_WHOAMI.fullmatch(request.url.path):
+            # the Sessions and Repo pages ask it beside their other reads and wait for it (§4.5 *The Sessions page's
+            # own time*, *The Repo page's own time*)
             settings_at["at"] = now
             request.state.settings_due = True
         elif unread and now - settings_at["at"] > DEFS_TTL:
@@ -3659,7 +3677,11 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         after a quick host agent restart has the new answer. A read that failed keeps the last note. A route in
         `_ASKS_WHOAMI` asks it beside its other reads."""
         path = request.url.path
-        if request.method == "GET" and path not in _ASKS_WHOAMI and not path.startswith(("/static", "/api/", "/sw.js")):
+        if (
+            request.method == "GET"
+            and not _ASKS_WHOAMI.fullmatch(path)
+            and not path.startswith(("/static", "/api/", "/sw.js"))
+        ):
             await read_who(request)
         return await call_next(request)
 
@@ -3707,6 +3729,7 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
                     kept = dict(timing.RECENT[key][-1])  # this request's: no await since `finish`
                     response.background = BackgroundTask(timing.keep_route, paths.home(), key, kept)
             return response
+        request.state.asked = asked_now()  # before anything is read, on every page (TD-4774)
         qp = request.query_params
         counts, sent = qp.get("counts") == "1", qp.get("sent") == "1"
         key = timing.route_key(request.url.path, bool(qp.get("part")), counts, sent)
@@ -4378,52 +4401,21 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         `open`, the lists unfolded and an anchor's id (§4.5 *Page loads*: *only what is shown*, TD-882)."""
         repos_omit(REPOS_OMIT_PAGE)
         now = datetime.now(UTC)
-        repos, doing = await repo_facts()
-        await h.repo_roots()  # the forge table its board and ledger rows' references are read against (TD-2428)
-        r = next((v for v in repos.values() if isinstance(v, dict) and v.get("name") == name), None)
-        if r is None:
-            raise HTTPException(404, f"no registered repo is named {name!r} — ao repo --all lists them")
+        # the repo readings and the Doing log as the live events run holds them, both or neither, and only a run that
+        # holds this repo (§4.5 *The Repo page's own time*, TD-4774)
+        taken_repos, taken_doing = from_run(_ROWS_AT.get())
+        if taken_repos is None or taken_doing is None or repo_named_root(taken_repos, name) is None:
+            taken_repos = taken_doing = None
+        # the kept pair (TD-4704), shared and never to be written: the lists' kept part, For you's rows, the board's
+        # rows and the `queue` reading; where it does not stand, the cards are read from `queue` and drawn with the rows
+        with timing.step("rows"):
+            pair = await h.pair()
+        ask_queue = pair is None or not pair.stands or pair.queue is None
 
         def org_files() -> orgmod.Org:
             with timing.step("files"):  # the org file and every registered repo's `teams:` (TD-893)
                 return org_here()[0]
 
-        # the kept rows (§4.4 *The rows a page draws*, TD-3244): the repo's lists' kept part, which the page's pass
-        # finishes, and the person's For you, their ledger rows as the Inbox draws them; before a first build, or for
-        # a repo the build has not read, the page derives them, as a process with no keeper does
-        kept = await h.kept()
-        kept = None if kept is None or kept.get("loading") else kept
-        root_key = next((k for k, v in repos.items() if v is r), "")
-        lists_base = ((kept or {}).get("lists") or {}).get(str(root_key))
-        fy_kept = (((kept or {}).get("people") or {}).get(PERSON) or {}).get("ledger") if lists_base else None
-        # the person inbox, read only where For you has a row and is derived here: a held entry whose question the
-        # person answered reads *answered — waiting on <asker>* (§4.5 screen 11 *For you*, TD-1316)
-        led = (r.get("ledger") or {}).get("entries") or ()
-        asks = fy_kept is None and any(isinstance(e, dict) and e.get("for_page") == "for-you" for e in led)
-        # Every read that waits on no other, at once (§4.5 *Page loads*, TD-893): the RPCs, the board, and
-        # the definitions on a worker thread, read fresh once for the page and its flows (the board's and the
-        # pills' are the cached `defs`)
-        first = await asyncio.gather(
-            call("list"),
-            call("host"),
-            h.person_waits(),  # *waiting* (§4.2, TD-428)
-            asyncio.to_thread(org_files),
-            board_view(),
-            call("queue", omit=["completed"]),
-            *(() if part else (call("usage"), call("gate"))),  # the top bar's chip, handed to it below
-            *((call("inbox", id=PERSON),) if asks else ()),  # last: a person's read, which marks nothing
-            return_exceptions=True,
-        )
-        for x in (first[0], first[2], first[3], first[4]):
-            if isinstance(x, BaseException):
-                raise x  # the fleet and what never refuses fail the page, as each did read in turn
-        sessions, waits, org, (board, _) = first[0], first[2], first[3], first[4]
-        # an older agent or a node's link down: the headers lose their notes, and the kind lists stand
-        info: dict[str, Any] = {} if isinstance(first[1], Exception) else dict(first[1])
-        queue: dict[str, Any] | None = None if isinstance(first[5], Exception) else first[5]
-
-        # each part of the route's own work is a step of its own, so the steps cover it (§4.5 *Responsiveness*, *The
-        # Repo page's own time* item 1, TD-3361)
         async def size_read() -> dict[str, Any] | None:
             # an origin slow to answer costs the line, never the page (§4.5 *Page loads*)
             try:
@@ -4432,247 +4424,352 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 log.warning("the code's size of %s could not be read: %s", name, e)
                 return None
 
-        with timing.step("people"):  # the cards' second gather, its RPCs within it
-            icons, seats, flows, spend, defs, failed, sized = await asyncio.gather(
+        # every read that waits on no other, asked at once; every answer is waited for before any is acted on, a
+        # refusal among them (the banner of a refused read's page is this load's `whoami`'s)
+        asks: dict[str, Awaitable[Any]] = {
+            "who": h.read_who(request),
+            "list": call("list"),
+            "host": call("host"),
+            "waits": h.person_waits(),  # *waiting* (§4.2, TD-428)
+            "org": asyncio.to_thread(org_files),
+            "defs": h.defs(),
+            "spend": h.team_spend(),
+            "failed": h.failed_ops(),
+            "sized": size_read(),
+        }
+        if getattr(request.state, "settings_due", False):
+            asks["settings"] = h.read_settings()
+        if not part:  # the top bar's chip, handed to it below
+            asks["usage"], asks["gate"] = call("usage"), call("gate")
+        if ask_queue:
+            asks["queue"] = call("queue", omit=["completed"])
+        if taken_repos is None:
+            asks["repos"] = h.repos()
+            asks["doing"] = call("doing_log")
+        with timing.step("people"):  # the cards' gathers, their RPCs within them
+            got = dict(zip(asks, await asyncio.gather(*asks.values(), return_exceptions=True), strict=True))
+            for k in ("list", "waits", "org", "defs", "spend", "failed"):
+                if isinstance(got[k], BaseException):
+                    raise got[k]  # the fleet and what never refuses fail the page
+            sessions, waits, org = got["list"], got["waits"], got["org"]
+            # an older agent or a node's link down: the headers lose their notes, and the kind lists stand
+            info: dict[str, Any] = {} if isinstance(got["host"], BaseException) else dict(got["host"])
+            if taken_repos is None:  # a read of the two that failed reads as none
+                repos = {} if isinstance(got["repos"], BaseException) else got["repos"]
+                doing = {} if isinstance(got["doing"], BaseException) else got["doing"]
+            else:
+                repos, doing = taken_repos, taken_doing
+            entryid.learn(repos)
+            if (memo := _REPOS_MEMO.get()) is not None:  # the load's one reading of the repos, whoever reads next
+                memo.update(got=repos, at=time.monotonic())
+            root_key = repo_named_root(repos, name)
+            r = repos.get(root_key) if root_key is not None else None
+            if r is None:
+                raise HTTPException(404, f"no registered repo is named {name!r} — ao repo --all lists them")
+            # before a first build, or for a repo the build has not read, the page derives its rows (today's road)
+            lists_base = ((pair.got.get("lists") or {}).get(str(root_key))) if pair is not None else None
+            fy_kept = (
+                (((pair.got.get("people") or {}).get(PERSON) or {}).get("ledger")) if lists_base is not None else None
+            )
+            # the person inbox, read only where For you has a row and is derived here: a held entry whose question the
+            # person answered reads *answered — waiting on <asker>* (§4.5 screen 11 *For you*, TD-1316)
+            led = (r.get("ledger") or {}).get("entries") or ()
+            asks_inbox = fy_kept is None and any(isinstance(e, dict) and e.get("for_page") == "for-you" for e in led)
+            with timing.step("strip"):
+                strip = teams_view(sessions, info.get("waiting") or {})
+
+            async def lanes_read_step() -> Any:  # what a team with no record holds (TD-781)
+                with timing.step("strip"):
+                    return await h.with_lanes(strip["teams"], sessions, repos)
+
+            async def board_read() -> tuple[dict[str, Any], str] | None:
+                if lists_base is not None:
+                    return None  # the pair's rows, made into the horizon with the rest, off the loop
+                return await board_view()
+
+            async def last_queue() -> Any:  # a pair that stood, but whose build had not read this repo
+                if ask_queue or lists_base is not None:
+                    return got.get("queue")
+                return await call("queue", omit=["completed"])
+
+            async def inbox_read() -> Any:  # a person's read, which marks nothing
+                return await call("inbox", id=PERSON) if asks_inbox else None
+
+            # what reads the fleet, and the rows of today's road
+            icons, seats, flows, lanes_read, board_got, queue_got, inbox = await asyncio.gather(
                 role_icons(sessions),
                 seats_of(sessions),
                 flow_views(sessions, org),
-                h.team_spend(),
-                h.defs(),
-                h.failed_ops(),
-                size_read(),
+                lanes_read_step(),
+                board_read(),
+                last_queue(),
+                inbox_read(),
+                return_exceptions=True,
             )
-        with timing.step("views"):
-            vs = [view(s, sessions, icons=icons, seats=seats, repos=repos, waits=waits) for s in sessions]
-        with timing.step("strip"):
-            strip = teams_view(sessions, info.get("waiting") or {})
-            await h.with_lanes(strip["teams"], sessions)  # what a team with no record holds (TD-781)
-        with timing.step("groups"):
-            # the Org's own groups and layout (§4.9 *The Sessions page*), cut to this repo's items (TD-740)
-            groups = team_groups(
-                vs,
-                strip["teams"],
-                repos,
-                doing,
-                info.get("work") or {},
-                flows,
-                info.get("balance"),
-                h.asked_rows(),
-                spend,
-                repo_page=True,
-                team_marks=info.get("team_marks"),
-            )
-            # no team anywhere (the Org's flat page): the repo's sessions still stand under its line, as a strip
-            groups = groups if groups is not None else [{"team": NO_TEAM, "members": vs}]
-            items = repo_items(org_layout(groups, repos, defs.projects.values(), vs, now), name)
-        serving = [g for g in items if g["kind"] == "team"]
-        here_root = str(Path(str(r.get("root") or "")).resolve())
-        named = repo_teams(org, host_name(), uiconf.switched_teams()).get(here_root, "")
-        teams = list(dict.fromkeys([*(g["team"] for g in serving), *([named] if named else [])]))
-        members = [m for g in serving for m in g["members"]]
-        motion = [x for g in serving for x in (g.get("summary") or {}).get("motion") or []]
-        facet = next((g.get("facet") for g in items if g["kind"] == "repo"), None)
-        # the PR standing from the reading's `pr_orders.reads` (§4.9c *What this replaces*, the first shape's "What is
-        # shown", TD-704), a seat named by
-        # its record's name, else its id — no seat's mail is read here
-        names = {str(s.get("id")): str(s.get("name") or s.get("id")) for s in sessions if s.get("id")}
-        with timing.step("prs"):
-            standing = pr_standing((r.get("pr_orders") or {}).get("reads"), names, now)
-            prs = pr_rows(
-                r,
-                members,
-                standing,
-                now,
-                sessions,
-                [g["members"] for g in serving],
-                str(info.get("home") or hosts.home_name()),
-            )
-        rel = (r.get("ledger") or {}).get("path") or ""
-        ledger_file = str(Path(str(r.get("root") or "")) / rel) if rel else ""
-        with timing.step("waiting"):
-            # (3) Waiting on you: the Inbox's horizon cut to the repo — due rows, coming up, the fold, the line (TD-220)
-            hz = with_standings(horizon_of(board, str(r.get("root") or "")), sessions, now)
-            boards = hz["due"]
-        with timing.step("stages"):
-            # the board's columns are the servicing teams' flows' stages, read off the loop (§4.5 screen 11, TD-903)
-            flows_here = await asyncio.to_thread(repo_board.team_stages, org, teams, str(r.get("root") or ""))
-        # the answered questions as the Inbox stamps them (`_owing`: what the person answered); unread, the
-        # rows read as before — never the page's failure
-        asked: list[dict[str, Any]] = []
-        handed: list[dict[str, Any]] = []  # the person's handed asks: the handed cover (TD-1660)
-        if asks and isinstance(first[-1], dict):
-            asked = [e for e in first[-1].get("entries") or () if isinstance(e, dict)]
-            handed = [e for e in first[-1].get("handed") or () if isinstance(e, dict)]
-            for e in asked:
-                _owing(e, None, now)
-        with timing.step("lists"):  # the kept lists' pass alone (TD-893, TD-3361)
-            # the teams' lanes over the ledger and the board's work orders (§4.4 *In a team's lanes*, TD-384)
-            lanes = teamrun.repo_lanes(teamrun.lane_entries(r), str(r.get("root") or ""), sessions)
-            names = {str(s["id"]): str(s.get("name") or s["id"]) for s in sessions if s.get("id")}
-            # read and passed where kept (TD-3244): who holds a row, which lanes take an order, the settle clock
-            lists = (
-                ledger_pass(lists_base, motion, lanes, now, names)
-                if lists_base is not None
-                else ledger_lists(r, motion, lanes, now, names)
-            )
-        # only what is shown (§4.5 *Page loads*, TD-882): the lists unfolded, and an anchor's id not yet sent
-        # an entry's id is opened as the ledger spells it, whatever prefix of the repo was typed
-        opened = [entryid.as_held(k, name) if entryid.is_id(k) else k
-                  for k in str(request.query_params.get("open") or "").split(",") if k]  # fmt: skip
-        with timing.step("columns"):  # the board's columns and Doing
-            cards = debt_cards(queue, name, lists) if (r.get("ledger") or {}).get("entries") is not None else None
-            drows = repo_doing(serving)
-            newest: dict[str, str] = {}
-            for d in drows[0]:  # newest first: each doer's first is its newest kept line
-                newest.setdefault(str(d.get("name") or ""), str(d.get("text") or ""))
-            # only what is shown (§4.5 *Page loads*, TD-3197): the newest rows and their doers' chips, counts whole
-            doing = doing_sent(
-                drows[0],
-                doing_chips(drows[0], [g["team"] for g in serving]),
-                opened,
-                {str(m.get("id") or "") for m in members},
-            )
-            bd = repo_board.board(
-                cards,
-                lists,
-                flows_here,
-                members,
-                name,
-                opened,
-                newest,
-                [e for e in lists[0]["rows"] if e.get("work_order")] if lists else [],
-            )
-        with timing.step("foryou"):
-            # For you's rows are the Inbox's ledger rows, and a due board line naming one is drawn in its place
-            # and not again under Waiting on you (§4.5 screen 11 *For you*)
-            if fy_kept is not None:  # the kept rows' own, this repo's group (TD-3244)
-                fy_groups = [g for g in fy_kept.get("groups") or () if g.get("repo") == name]
-                fy = {**fy_kept, "groups": fy_groups, "n": sum(int(g.get("n") or 0) for g in fy_groups)}
-            else:
-                fy = ledger_for_you(
-                    {str(r.get("root") or ""): r},
-                    sessions,
-                    {here_root: named} if named else None,
-                    now,
-                    asked,
+            for x in (icons, seats, flows, lanes_read, board_got):
+                if isinstance(x, BaseException):
+                    raise x
+            spend, failed, sized, defs = got["spend"], got["failed"], got["sized"], got["defs"]
+            queue: Mapping[str, Any] | None
+            if not isinstance(queue_got, BaseException) and queue_got is not None:
+                queue = queue_got
+            elif ask_queue or lists_base is None:
+                queue = None
+            else:  # the completed cards are not drawn here, so their ids stay out of the index
+                queue = {k: v for k, v in pair.queue.items() if k != "completed"}  # type: ignore[union-attr]
+            asked_rows = h.asked_rows()
+
+        def made() -> Response:  # noqa: C901 — TD-3732
+            # everything from the views to the template, off the loop and as one reading (§4.5 *The Repo page's own
+            # time*, TD-4774); nothing here writes into the pair
+            # the pair stands for this repo where today's road read no board
+            board = board_got[0] if board_got is not None else horizon_view(*pair.got["board"])[0]  # type: ignore[union-attr]
+            with timing.step("views"):
+                vs = [view(s, sessions, icons=icons, seats=seats, repos=repos, waits=waits) for s in sessions]
+            with timing.step("groups"):
+                # the Org's own groups and layout (§4.9 *The Sessions page*), cut to this repo's items (TD-740)
+                groups = team_groups(
+                    vs,
+                    strip["teams"],
                     repos,
-                    handed=handed,
+                    doing,
+                    info.get("work") or {},
+                    flows,
+                    info.get("balance"),
+                    asked_rows,
+                    spend,
+                    repo_page=True,
+                    team_marks=info.get("team_marks"),
+                    only=name,
                 )
-            # each row's signature and a failed press's line, as the Inbox's ledger rows have them (TD-3193)
-            opsmod.lay(ledger_rows(fy), failed)
-            # an entry's own held row links its design and the design's synopsis, as on its card (TD-1531, TD-1536)
-            fy_index = card_index(queue) if queue else None
-            # a For you row an open undecided Decide or Do line of the horizon covers draws as its plain row: the
-            # line is its question, drawn once (§4.5 screen 11 *For you*, TD-1380); every repo's entries, so a
-            # cross-repo id is tested as on the Queue
-            fy_entries = fy.get("entries")
-            fy_asks = [
-                b
-                for b in [*boards, *(hz.get("ahead") or [])]
-                if not b.get("decided") and want_of(b, "needs") in ("decide", "do")
-            ]
-            fy_covered = {q.removeprefix(f"{name}#") for b in fy_asks for q in covered(b, fy_entries)}
-            repo_board.uncover(bd["foryou"], fy_covered)
-            fy_rows = {
-                str(x.get("id") or ""): {**x, **design_link(x, fy_index)}
-                for x in ledger_rows(fy)
-                if not x.get("unnumbered") and str(x.get("id") or "") not in fy_covered
-            }
-            # entries with no number yet have no id and no card, so the board takes their rows as they are
-            repo_board.add_loose(bd["foryou"], [x for x in ledger_rows(fy) if x.get("unnumbered")])
-            fy_ids = {str(x["id"]) for g in bd["foryou"]["groups"] for x in g["rows"]} | {
-                str(x["id"]) for x in bd["foryou"]["claimed"]
-            }
-        with timing.step("waiting"):
-            # a line not yet due that the horizon draws is placed too, with its due words (TD-1362): drawn under
-            # *Not due yet* as well, it put the entry's own **Lift the hold** / **Answer…** beside its question
-            # …at the first For you row it covers, in `covered`'s order, with its *holds* line (TD-1380); a line
-            # placed nowhere draws the same line where it is drawn
-            fy_boards: dict[str, list[dict[str, Any]]] = {}
+                # no team anywhere (the Org's flat page): the repo's sessions still stand under its line, as a strip
+                groups = groups if groups is not None else [{"team": NO_TEAM, "members": vs}]
+                items = repo_items(org_layout(groups, repos, defs.projects.values(), vs, now, only=name), name)
+            serving = [g for g in items if g["kind"] == "team"]
+            here_root = str(Path(str(r.get("root") or "")).resolve())
+            named = repo_teams(org, host_name(), uiconf.switched_teams()).get(here_root, "")
+            teams = list(dict.fromkeys([*(g["team"] for g in serving), *([named] if named else [])]))
+            members = [m for g in serving for m in g["members"]]
+            motion = [x for g in serving for x in (g.get("summary") or {}).get("motion") or []]
+            facet = next((g.get("facet") for g in items if g["kind"] == "repo"), None)
+            # the PR standing from the reading's `pr_orders.reads` (§4.9c *What this replaces*, the first shape's
+            # "What is shown", TD-704), a seat named by its record's name, else its id: no seat's mail is read here
+            names = {str(s.get("id")): str(s.get("name") or s.get("id")) for s in sessions if s.get("id")}
+            with timing.step("prs"):
+                standing = pr_standing((r.get("pr_orders") or {}).get("reads"), names, now)
+                prs = pr_rows(
+                    r,
+                    members,
+                    standing,
+                    now,
+                    sessions,
+                    [g["members"] for g in serving],
+                    str(info.get("home") or hosts.home_name()),
+                )
+            rel = (r.get("ledger") or {}).get("path") or ""
+            ledger_file = str(Path(str(r.get("root") or "")) / rel) if rel else ""
+            with timing.step("waiting"):
+                # (3) Waiting on you: the Inbox's horizon cut to the repo: due rows, coming up, the fold, the line
+                # (TD-220)
+                hz = with_standings(horizon_of(board, str(r.get("root") or "")), sessions, now)
+                boards = hz["due"]
+            with timing.step("stages"):
+                # the board's columns are the servicing teams' flows' stages, read off the loop (§4.5 screen 11, TD-903)
+                flows_here = repo_board.team_stages(org, teams, str(r.get("root") or ""))
+            # the answered questions as the Inbox stamps them (`_owing`: what the person answered); unread, the
+            # rows read as before — never the page's failure
+            asked: list[dict[str, Any]] = []
+            handed: list[dict[str, Any]] = []  # the person's handed asks: the handed cover (TD-1660)
+            if isinstance(inbox, dict):
+                asked = [e for e in inbox.get("entries") or () if isinstance(e, dict)]
+                handed = [e for e in inbox.get("handed") or () if isinstance(e, dict)]
+                for e in asked:
+                    _owing(e, None, now)
+            with timing.step("lists"):  # the kept lists' pass alone (TD-893, TD-3361)
+                # the teams' lanes over the ledger and the board's work orders (§4.4 *In a team's lanes*, TD-384)
+                lanes = teamrun.repo_lanes(teamrun.lane_entries(r), str(r.get("root") or ""), sessions)
+                names = {str(s["id"]): str(s.get("name") or s["id"]) for s in sessions if s.get("id")}
+                # read and passed where kept (TD-3244): who holds a row, which lanes take an order, the settle clock
+                lists = (
+                    ledger_pass(lists_base, motion, lanes, now, names)
+                    if lists_base is not None
+                    else ledger_lists(r, motion, lanes, now, names)
+                )
+            # only what is shown (§4.5 *Page loads*, TD-882): the lists unfolded, and an anchor's id not yet sent
+            # an entry's id is opened as the ledger spells it, whatever prefix of the repo was typed
+            opened = [entryid.as_held(k, name) if entryid.is_id(k) else k
+                      for k in str(request.query_params.get("open") or "").split(",") if k]  # fmt: skip
+            with timing.step("columns"):  # the board's columns and Doing
+                cards = debt_cards(queue, name, lists) if (r.get("ledger") or {}).get("entries") is not None else None
+                # the log's own entries: only the rows sent are shaped (§4.5 *The Repo page's own time*)
+                drows = repo_doing(serving)
+                newest: dict[str, str] = {}
+                for d in drows[0]:  # newest first: each doer's first is its newest kept line
+                    newest.setdefault(str(d.get("name") or ""), str(d.get("text") or ""))
+                # only what is shown (§4.5 *Page loads*, TD-3197): the newest rows and their doers' chips, counts whole
+                sent_rows, sent_chips, more = doing_sent(
+                    drows[0],
+                    doing_chips(drows[0], [g["team"] for g in serving]),
+                    opened,
+                    {str(m.get("id") or "") for m in members},
+                )
+                sent_doing = (doing_aged(sent_rows, now), sent_chips, more)
+                bd = repo_board.board(
+                    cards,
+                    lists,
+                    flows_here,
+                    members,
+                    name,
+                    opened,
+                    newest,
+                    [e for e in lists[0]["rows"] if e.get("work_order")] if lists else [],
+                )
+            with timing.step("foryou"):
+                # For you's rows are the Inbox's ledger rows, and a due board line naming one is drawn in its place
+                # and not again under Waiting on you (§4.5 screen 11 *For you*)
+                if fy_kept is not None:  # the kept rows' own, this repo's group (TD-3244)
+                    # copies: a failed press's line is laid on the rows, and the pair is never written
+                    fy_groups = [
+                        {**g, "rows": [dict(x) for x in g.get("rows") or ()]}
+                        for g in fy_kept.get("groups") or ()
+                        if g.get("repo") == name
+                    ]
+                    fy = {**fy_kept, "groups": fy_groups, "n": sum(int(g.get("n") or 0) for g in fy_groups)}
+                else:
+                    fy = ledger_for_you(
+                        {str(r.get("root") or ""): r},
+                        sessions,
+                        {here_root: named} if named else None,
+                        now,
+                        asked,
+                        repos,
+                        handed=handed,
+                    )
+                # each row's signature and a failed press's line, as the Inbox's ledger rows have them (TD-3193)
+                opsmod.lay(ledger_rows(fy), failed)
+                # an entry's own held row links its design and the design's synopsis, as on its card (TD-1531, TD-1536)
+                fy_index = card_index(queue) if queue else None
+                # a For you row an open undecided Decide or Do line of the horizon covers draws as its plain row: the
+                # line is its question, drawn once (§4.5 screen 11 *For you*, TD-1380); every repo's entries, so a
+                # cross-repo id is tested as on the Queue
+                fy_entries = fy.get("entries")
+                fy_asks = [
+                    b
+                    for b in [*boards, *(hz.get("ahead") or [])]
+                    if not b.get("decided") and want_of(b, "needs") in ("decide", "do")
+                ]
+                fy_covered = {q.removeprefix(f"{name}#") for b in fy_asks for q in covered(b, fy_entries)}
+                repo_board.uncover(bd["foryou"], fy_covered)
+                fy_rows = {
+                    str(x.get("id") or ""): {**x, **design_link(x, fy_index)}
+                    for x in ledger_rows(fy)
+                    if not x.get("unnumbered") and str(x.get("id") or "") not in fy_covered
+                }
+                # entries with no number yet have no id and no card, so the board takes their rows as they are
+                repo_board.add_loose(bd["foryou"], [x for x in ledger_rows(fy) if x.get("unnumbered")])
+                fy_ids = {str(x["id"]) for g in bd["foryou"]["groups"] for x in g["rows"]} | {
+                    str(x["id"]) for x in bd["foryou"]["claimed"]
+                }
+            with timing.step("waiting"):
+                # a line not yet due that the horizon draws is placed too, with its due words (TD-1362): drawn under
+                # *Not due yet* as well, it put the entry's own **Lift the hold** / **Answer…** beside its question
+                # …at the first For you row it covers, in `covered`'s order, with its *holds* line (TD-1380); a line
+                # placed nowhere draws the same line where it is drawn
+                fy_boards: dict[str, list[dict[str, Any]]] = {}
 
-            def fy_holds(b: dict[str, Any], home: str = "") -> dict[str, Any]:
-                cov = covered(b, fy_entries)
-                # a line covering only members asked early is drawn early in their place, as the Queue and the Inbox
-                # draw it (§4.4 *A question whose entry only waits is asked early*, TD-2172, TD-2185)
-                early = line_early(b, fy_entries)
-                marks = {"early": True, "early_line": early} if early else {}
-                return {**b, "covers": cov, **line_holds(b, cov, home, fy_entries, None), **marks}
+                def fy_holds(b: dict[str, Any], home: str = "") -> dict[str, Any]:
+                    cov = covered(b, fy_entries)
+                    # a line covering only members asked early is drawn early in their place, as the Queue and the Inbox
+                    # draw it (§4.4 *A question whose entry only waits is asked early*, TD-2172, TD-2185)
+                    early = line_early(b, fy_entries)
+                    marks = {"early": True, "early_line": early} if early else {}
+                    return {**b, "covers": cov, **line_holds(b, cov, home, fy_entries, None), **marks}
 
-            for sec, lines in (("needs", boards), ("coming", hz.get("ahead") or [])):
-                for b in lines:
-                    # a ref to another repo stays qualified and matches no For you row
-                    hits = (q.removeprefix(f"{name}#") for q in covered(b, fy_entries))
-                    if hit := next((i for i in hits if i in fy_ids), None):
-                        fy_boards.setdefault(hit, []).append({**fy_holds(b, f"{name}#{hit}"), "fy_section": sec})
-            placed = {str(b.get("id")) for bs in fy_boards.values() for b in bs}
-            boards = [fy_holds(b) for b in boards if str(b.get("id")) not in placed]
-            if hz.get("ahead"):
-                hz = {**hz, "ahead": [fy_holds(b) for b in hz["ahead"] if str(b.get("id")) not in placed]}
-            # only what is shown (§4.5 screen 11 *Waiting on you*, TD-3362): placed whole above, then Waiting's own
-            # rows cut to its first ten and the fold's left out, each count whole; `open=waiting` sends it whole
-            boards, hz = waiting_sent(boards, hz, opened)
-        with timing.step("completed"):
-            # (3) Recently completed: the window's closed entries and the PRs that closed them (TD-604)
-            completed = completed_rows(r, sessions, now, info.get("promotes"))
-        with timing.step("notes"):
-            # under the lanes line, *needs a team* and each stale-team note (§4.4 *An entry names its team*, TD-764):
-            # after the cut-over a definition is a team settings.yml holds for the repo, by name (§4.4 *A stale
-            # team*, TD-2604), started or not
-            notes = team_notes(
-                r,
-                with_listed(
-                    stale_defs(org, r, host_name(), await asyncio.to_thread(teamstore.first_shape_off)),
-                    ((info.get("homes") or {}).get(str(r.get("name") or "")) or {}).get("teams") or (),
-                ),
-                sessions,
-            )
-        ctx = {
-            "r": r,
-            "name": name,
-            "groups": items,  # the Org's items, drawn by its partials (TD-740)
-            "facet": facet,
-            "teams": teams,
-            "prs": prs,
-            "lists": lists,
-            # the board: For you, the flows' worker stages, Review, Merged (§4.5 screen 11, TD-903)
-            "bd": bd,
-            "fy_rows": fy_rows,
-            "fy_boards": fy_boards,
-            "board_teams": len(teams),
-            "completed": completed,
-            # the count line's lanes line, once per team servicing the repo (§4.4 *In a team's lanes*, TD-361)
-            "lanes": [
-                ln
-                for team, got in lanes.items()
-                if (ln := lanes_line(team, got, (r.get("ledger") or {}).get("by_kind") or {}, entries_by_id(r)))
-            ],
-            "team_notes": notes,
-            "boards": boards,
-            "horizon": hz,
-            **dict(zip(("doing", "chips", "doing_more"), doing, strict=True)),
-            "doer_w": drows[1],
-            # a file link (§4.6, TD-689): the file form with `:1`, the repo's checkout opened first; a v2
-            # directory's is the folder form with no line, one launch (§4.5a *Open ledger*, TD-1146)
-            "ledger_editor": ledger_link(ledger_file) if ledger_file else None,
-            # the seams the repo leaves unset, and a ledger that is not there (§4.5a, TD-591)
-            "seams": missing_seams(r),
-            "size_line": size_line(sized),
-            "homes_band": homes_band(r, now),
-            "host": host_name(),
-            "active": "Repos",
-            "part": bool(part),  # the re-read carries the title line and the seams, swapped in place
-        }
-        # only what is shown (§4.5 *Page loads*, TD-882): the counts read the lists whole first
-        ctx["win"] = send_folds(lists, completed, repo_window(request.query_params), opened)
-        if not part:  # the page's top bar, from the reads above; the part is the page's body alone
-            usage, gate = first[6:8]  # read once: a refused `usage` is no chip, a refused `gate` no lines
-            ctx["usage"] = (
-                {}
-                if isinstance(usage, Exception)
-                else await chip_usage(call, sessions, usage=usage, gate={} if isinstance(gate, Exception) else gate)
-            )
-            ctx["build_chip"] = await chip_build(call, info or None)
-        return templates.TemplateResponse(request, "repo_part.html" if part else "repo.html", ctx)
+                for sec, lines in (("needs", boards), ("coming", hz.get("ahead") or [])):
+                    for b in lines:
+                        # a ref to another repo stays qualified and matches no For you row
+                        hits = (q.removeprefix(f"{name}#") for q in covered(b, fy_entries))
+                        if hit := next((i for i in hits if i in fy_ids), None):
+                            fy_boards.setdefault(hit, []).append({**fy_holds(b, f"{name}#{hit}"), "fy_section": sec})
+                placed = {str(b.get("id")) for bs in fy_boards.values() for b in bs}
+                boards = [fy_holds(b) for b in boards if str(b.get("id")) not in placed]
+                if hz.get("ahead"):
+                    hz = {**hz, "ahead": [fy_holds(b) for b in hz["ahead"] if str(b.get("id")) not in placed]}
+                # only what is shown (§4.5 screen 11 *Waiting on you*, TD-3362): placed whole above, then Waiting's own
+                # rows cut to its first ten and the fold's left out, each count whole; `open=waiting` sends it whole
+                boards, hz = waiting_sent(boards, hz, opened)
+            with timing.step("completed"):
+                # (3) Recently completed: the window's closed entries and the PRs that closed them (TD-604)
+                completed = completed_rows(r, sessions, now, info.get("promotes"))
+            with timing.step("notes"):
+                # under the lanes line, *needs a team* and each stale-team note (§4.4 *An entry names its team*,
+                # TD-764): after the cut-over a definition is a team settings.yml holds for the repo, by name (§4.4 *A
+                # stale team*, TD-2604), started or not
+                notes = team_notes(
+                    r,
+                    with_listed(
+                        stale_defs(org, r, host_name(), teamstore.first_shape_off()),
+                        ((info.get("homes") or {}).get(str(r.get("name") or "")) or {}).get("teams") or (),
+                    ),
+                    sessions,
+                )
+            ctx = {
+                "r": r,
+                "name": name,
+                "groups": items,  # the Org's items, drawn by its partials (TD-740)
+                "facet": facet,
+                "teams": teams,
+                "prs": prs,
+                "lists": lists,
+                # the board: For you, the flows' worker stages, Review, Merged (§4.5 screen 11, TD-903)
+                "bd": bd,
+                "fy_rows": fy_rows,
+                "fy_boards": fy_boards,
+                "board_teams": len(teams),
+                "completed": completed,
+                # the count line's lanes line, once per team servicing the repo (§4.4 *In a team's lanes*, TD-361)
+                "lanes": [
+                    ln
+                    for team, got in lanes.items()
+                    if (ln := lanes_line(team, got, (r.get("ledger") or {}).get("by_kind") or {}, entries_by_id(r)))
+                ],
+                "team_notes": notes,
+                "boards": boards,
+                "horizon": hz,
+                **dict(zip(("doing", "chips", "doing_more"), sent_doing, strict=True)),
+                "doer_w": drows[1],
+                # a file link (§4.6, TD-689): the file form with `:1`, the repo's checkout opened first; a v2
+                # directory's is the folder form with no line, one launch (§4.5a *Open ledger*, TD-1146)
+                "ledger_editor": ledger_link(ledger_file) if ledger_file else None,
+                # the seams the repo leaves unset, and a ledger that is not there (§4.5a, TD-591)
+                "seams": missing_seams(r),
+                "size_line": size_line(sized),
+                "homes_band": homes_band(r, now),
+                "host": host_name(),
+                "active": "Repos",
+                "part": bool(part),  # the re-read carries the title line and the seams, swapped in place
+            }
+            # only what is shown (§4.5 *Page loads*, TD-882): the counts read the lists whole first
+            ctx["win"] = send_folds(lists, completed, repo_window(request.query_params), opened)
+            if not part:  # the page's top bar, from the reads above; the part is the page's body alone
+                # read once: a refused `usage` is no chip, a refused `gate` no lines
+                usage, gate = got["usage"], got["gate"]
+                ctx["usage"] = (
+                    {}
+                    if isinstance(usage, BaseException)
+                    else usage_chip_of(sessions, usage, {} if isinstance(gate, BaseException) else gate)
+                )
+                ctx["build_chip"] = build_read
+            return templates.TemplateResponse(request, "repo_part.html" if part else "repo.html", ctx)
+
+        # the top bar's chip reads the home only where `host` did not answer
+        build_read = None if part else await chip_build(call, info or None)
+
+        def made_as_one() -> Response:
+            with reading_mod.one_reading():
+                return made()
+
+        return await asyncio.to_thread(made_as_one)
 
     @app.get("/focus/{sid}", response_class=HTMLResponse)
     async def focus(request: Request, sid: str, window: str = ""):
@@ -4969,6 +5066,16 @@ async def chip_build(call: Any, info: Any = None) -> dict[str, str] | None:
         return await asyncio.to_thread(build_chip, info if info is not None else await call("host"))
     except Exception:  # noqa: BLE001
         return None
+
+
+def usage_chip_of(sessions: Any, usage: Any, gate: Any) -> dict[str, Any]:
+    """`chip_usage` over readings already had, for a page made off the loop (TD-4774): any failure is no chip."""
+    try:
+        with contextlib.suppress(Exception):
+            usage = with_lines(usage, gate)
+        return usage_accounts(usage, sessions)
+    except Exception:  # noqa: BLE001 — the chip is display only
+        return {}
 
 
 async def chip_usage(call: Any, sessions: Any = None, usage: Any = None, gate: Any = None) -> dict[str, Any]:
@@ -10342,6 +10449,8 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             had["usage"] = True
         # the profiles whose usage moved, read once a burst settles (TD-2509), and the teams whose settings a
         # stamp moved past: each read beside the steps (TD-2500)
+        # what moved and when, by this process's monotonic clock, streams or none: what a stream that joins a live
+        # run is sent (§4.5 *The Repo page's own time*, TD-4774)
         return SimpleNamespace(
             known=known,
             repos=repos,
@@ -10350,6 +10459,13 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             acct_of=acct_of,
             usage_profiles=set(),
             settings_due=set(),
+            marks_due=False,
+            seeded=time.monotonic(),
+            drawn={},  # id → when the record was last drawn, or would have been with a page open
+            reshaped={},  # id → when it last changed its place
+            went={},  # id → when it went, dropped if it comes back
+            roots_at={},  # root → when its reading differed from the one held, or went
+            profiles_at={},  # profile → when a `usage` event last told of it
         )
 
     async def fan_regroup(st: SimpleNamespace) -> dict[str, Any]:
@@ -10395,14 +10511,92 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             ):
                 run.to_all(run.light(focus=f), await card_delta(mine, st))
 
+    def catch_up(run: Any, s: Stream) -> None:
+        """A stream that joined a seeded run (TD-4774): one event per thing it is due, behind what already waits, so
+        no page waits on another's joining. Due is what was noted at or after its page was asked for; where that is
+        unknown or before the seeding, every record kept and everything noted since. What a kept run's minute left
+        unasked is asked now."""
+        st = run.state
+        if s.ended:
+            return
+        since = s.asked if s.asked is not None and s.asked >= st.seeded else None
+
+        def due(at: float) -> bool:
+            return since is None or at >= since
+
+        def put(**of: Any) -> None:
+            run.waiting.put({"event": "catchup", "stream": s, "since": since, **of})
+
+        for root in [r for r, at in st.roots_at.items() if due(at)]:
+            put(root=root)
+        records = [i for i in st.known if since is None or due(st.drawn.get(i, 0.0))]
+        if s.light and s.focus in st.known and s.focus not in records:
+            records.append(s.focus)  # a Focus page's own, whose members may have moved
+        for sid in records:
+            put(record=sid)
+        for sid in [i for i, at in st.went.items() if due(at)]:
+            put(gone=sid)
+        st.usage_profiles.update(p for p, at in st.profiles_at.items() if due(at))
+        ask_unasked(run)
+
+    def ask_unasked(run: Any) -> None:
+        """What the events of a run with no stream left to be asked (TD-4774)."""
+        st = run.state
+        if st.usage_profiles:
+            run.soon("usage", lambda: usage_redraw(run), USAGE_SETTLE)
+        if st.settings_due:
+            run.soon("settings", lambda: settings_redraw(run), 0)
+        if st.marks_due:
+            st.marks_due = False
+            run.beside_task(h.home_waiting(fresh=True))
+
+    def repos_event(root: str, reading: Any) -> dict[str, Any]:
+        """A repo's `repos` event as every stream is sent it: the root and its PR marks alone (TD-4810)."""
+        return {"event": "repos", "root": root, "pr_marks": None if reading is None else repo_pr_marks(root, reading)}
+
+    async def catch_up_one(run: Any, ev: dict[str, Any]) -> None:
+        """One thing a joined stream is due, as the event it would have been, as it now stands."""
+        st, s = run.state, ev["stream"]
+        if s.ended:
+            return
+        if (root := ev.get("root")) is not None:
+            s.put(json.dumps(repos_event(root, st.repos.get(root))))
+        elif (sid := ev.get("gone")) is not None:
+            if sid in st.known:
+                return
+            msg = {"event": "gone", "id": sid}
+            if s.light:
+                s.put(json.dumps(msg))
+            else:
+                await run.to_one(s, msg, always=True)
+        elif (rec := st.known.get(sid := ev["record"])) is not None:
+            if s.light and sid != s.focus:
+                s.put(json.dumps({"event": "session", "id": sid, "state": rec["state"]}))
+                return
+            delta = await card_delta(rec, st)
+            if s.light:
+                s.put(json.dumps(delta))
+                return
+            since = ev["since"]
+            await run.to_one(s, card_event(delta), always=since is not None and st.reshaped.get(sid, 0.0) >= since)
+
     async def fan_step(run: Any, ev: dict[str, Any]) -> None:  # noqa: C901 — TD-3732
         st = run.state
         known, repos, doing = st.known, st.repos, st.doing
-        if ev.get("event") == "session":
+        if ev.get("event") == "join":
+            catch_up(run, ev["stream"])
+        elif ev.get("event") == "catchup":
+            await catch_up_one(run, ev)
+        elif ev.get("event") == "session":
             s = ev["session"]
             was = known.get(s["id"]) or {}
             known[s["id"]] = s
             reshaped = not was or any(s.get(k) != was.get(k) for k in SHAPE_KEYS)
+            st.went.pop(s["id"], None)
+            if s != was:
+                st.drawn[s["id"]] = time.monotonic()
+                if reshaped:
+                    st.reshaped[s["id"]] = st.drawn[s["id"]]
             stirred = reshaped or any(s.get(k) != was.get(k) for k in LIGHT_KEYS)
             moved = s.get("run_until") != was.get("run_until")
             if s.get("team") and moved and s.get("run_until") != uiconf.team_until(str(s["team"])):
@@ -10411,7 +10605,8 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                 # the old time and says it differs (TD-337) — beside the steps, the team's cards and
                 # the headers redrawn once it is read (TD-2500)
                 st.settings_due.add(str(s["team"]))
-                run.soon("settings", lambda: settings_redraw(run), 0)
+                if run.live:  # with no stream, the next to join asks
+                    run.soon("settings", lambda: settings_redraw(run), 0)
             # a light stream (the Focus and Inbox pages) hears that another record moved, not what it
             # now looks like: they re-read what they draw (TD-572)
             if stirred:
@@ -10440,18 +10635,18 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             # redraw (TD-176 slice 3).
             if ev["event"] == "repos":
                 root = str(ev.get("root"))
-                marks: dict[str, str] | None = None
+                if ev.get("repo") != repos.get(root):
+                    st.roots_at[root] = time.monotonic()
                 if ev.get("repo") is None:
                     repos.pop(root, None)
                 else:
                     repos[root] = ev["repo"]
-                    # the repo's PR marks, once for every page (§4.4 *Per-session views*, TD-617): a
-                    # card looks its PRs up here, no session view carries them
-                    marks = repo_pr_marks(root, ev["repo"])
                 # no page draws from a repo's facts on the stream, which run to most of a megabyte a push: every
                 # stream gets the root and the marks alone (`pr_marks: null` for a dropped repo; TD-4810) —
                 # still on every push, which the Inbox re-reads its boards on (TD-670)
-                run.to_all(run.live, {"event": "repos", "root": root, "pr_marks": marks})
+                # the PR marks are the repo's, sent once for every page (§4.4 *Per-session views*, TD-617): a card
+                # looks its PRs up here, no session view carries them
+                run.to_all(run.live, repos_event(root, ev.get("repo")))
             else:
                 if isinstance(entry := ev.get("entry"), dict):
                     # the host agent's keep rule (§4.8 *the doing log*, TD-702), by this process's clock. A line said
@@ -10466,7 +10661,11 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
         elif ev.get("event") == "op":
             # a press's operation moved (§4.4 *A press is an operation*, TD-3193): passed to every page as it comes,
             # the page that waits on it ending its press by it, and the rows build reading a failed one
-            await _marks_after_ops(h.home_waiting, [ev.get("op") or {}])
+            op = ev.get("op") or {}
+            if run.live:
+                await _marks_after_ops(h.home_waiting, [op])
+            elif op.get("kind") == "team_mark" and op.get("state") in ("done", "failed"):  # read as a stream joins
+                st.marks_due = True
             run.to_all(run.live, {**ev, "op": opsmod.told(ev.get("op") or {})})
         elif ev.get("event") == "queue":
             # the Queue's reading moved (§4.4 *Each reading has one owner*, TD-769): a page drawing cards
@@ -10480,6 +10679,12 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             # would one day evict a live session by coincidence
             went = str(ev.get("id") or "")
             gone_rec = known.pop(went, None)
+            now = st.went[went] = time.monotonic()
+            st.drawn.pop(went, None)
+            st.reshaped.pop(went, None)
+            for other in known.values():  # …and every card naming it as a controller is drawn again
+                if went in (other.get("controllers") or []):
+                    st.drawn[other["id"]] = now
             run.to_all(run.light(), ev)
             try:
                 if not run.full:
@@ -10501,7 +10706,9 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             # so a burst of events is read once, beside the steps, and a slow agent holds no delta behind them
             # (`usage_redraw`, TD-2509, TD-2500)
             st.usage_profiles.add(str(ev.get("profile")))
-            run.soon("usage", lambda: usage_redraw(run), USAGE_SETTLE)
+            st.profiles_at[str(ev.get("profile"))] = time.monotonic()
+            if run.live:
+                run.soon("usage", lambda: usage_redraw(run), USAGE_SETTLE)
         elif ev.get("event") == "redraw":
             # a reading the cards draw from moved beside the steps (`Run.reading_moved`, TD-2500): every record
             # (`ids: null`) is put back one step each, so the lock is never held for all of them; a record is drawn
@@ -10513,6 +10720,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             for sid in ev["ids"]:
                 if (s := known.get(sid)) is None:
                     continue
+                st.drawn[sid] = time.monotonic()
                 focused = run.light(focus=sid)
                 if focused or run.full:
                     delta = await card_delta(s, st)
@@ -10526,6 +10734,8 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
         TD-2500); their members' cards are redrawn and the headers marked (every card, too, when the read moves
         the settings: `uiconf.listen`)."""
         st = run.state
+        if not run.live:
+            return
         teams, st.settings_due = st.settings_due, set()
         with contextlib.suppress(Exception):
             uiconf.set_read(await call("settings"))
@@ -10539,6 +10749,8 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
         chip off. The profiles are taken before the reads: one pushed during them is read again after
         (`Run.soon`), never lost."""
         st = run.state
+        if not run.live:
+            return
         profs, st.usage_profiles = st.usage_profiles, set()
         readings: dict[str, Any] = {}
         with contextlib.suppress(Exception):
@@ -10559,6 +10771,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
     # the run keeps the reading the Org, the Repo page and a card draw, so it is sent what they read (TD-754)
     # its headers' redraw gives way to the rows' build (TD-3463)
     fan = Fanout(lambda: LocalClient(), fan_seed, fan_step, fan_regroup, omit=REPOS_OMIT_PAGE, clear=h.rows.clear)
+    app.state.fan = fan  # the listener ends its kept run at shutdown
     h.fan = fan  # its fleet names a lead in the mode switch's answer (TD-2444)
     # §4.5 *A reconnect reloads once, never in a loop* (TD-694): a page opening `/events` in a loop is
     # one warning line, and the handler's own failure is logged, at most once a minute
@@ -10580,7 +10793,12 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
         # one Focus tab was otherwise as costly to the UI as a Sessions page (TD-572). Every stream is fed
         # by the one subscriber (`fan`), which computes each delta once (TD-617).
         st = Stream(
-            ws, light=ws.query_params.get("light") == "1", focus=ws.query_params.get("focus") or "", page=page, at=at
+            ws,
+            light=ws.query_params.get("light") == "1",
+            focus=ws.query_params.get("focus") or "",
+            page=page,
+            at=at,
+            asked=asked_at(ws.query_params.get("asked", "")),
         )
 
         async def gone() -> None:

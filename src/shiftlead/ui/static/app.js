@@ -4967,6 +4967,9 @@
     document.addEventListener("visibilitychange", say);
     const params = new URLSearchParams(query || "");
     params.set("page", pageHash); params.set("at", location.pathname);
+    // when this page was asked for, so a run already live sends what moved while it loaded (TD-4774)
+    const asked = document.body && document.body.dataset && document.body.dataset.asked;
+    if (asked) params.set("asked", asked);
     function open() {
       const ws = sock = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/events?${params}`);
       // The handshake succeeds even when the agent is down (the server accepts, then closes), so

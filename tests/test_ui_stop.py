@@ -11,8 +11,11 @@ from conftest import wait_for
 pytestmark = pytest.mark.integration
 
 
-async def test_events_handler_ends_when_the_browser_goes(agent):
+async def test_events_handler_ends_when_the_browser_goes(agent, monkeypatch):
+    from shiftlead.ui import fanout
     from shiftlead.ui.app import create_app
+
+    monkeypatch.setattr(fanout, "KEEP_RUN", 0.0)  # the run's minute is its own tests' (TD-4774)
 
     app = create_app()
     inbox: asyncio.Queue[dict] = asyncio.Queue()

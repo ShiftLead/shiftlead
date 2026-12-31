@@ -9,6 +9,10 @@ the card and, when it can move them, the groups; a light one `{id, state}` or it
 `step` runs under the run's lock, as does the groups' coalescing `flush`, so a flush's reading is never
 put after a newer delta's. When the groups are made again is `Run.mark`'s (§4.5 *What an open page is sent*).
 
+A run is kept for `KEEP_RUN` seconds after its last stream leaves (§4.5 *The Repo page's own time*, TD-4774): it
+keeps the fleet, the readings and the log by the events it is sent, draws nothing and asks the home nothing, and a
+stream that joins it is sent what moved since its page was asked for.
+
 A run whose subscription ends — the host agent gone, or a failure — ends every stream it holds, each
 page reconnects, and the next stream starts a run of its own, seeded afresh.
 
@@ -38,13 +42,17 @@ log = logging.getLogger(__name__)
 
 QUEUE_MAX = 2000  # a page this far behind is ended rather than buffered; it reconnects and reloads
 FAILED = "events stream failed; reconnecting"
+KEEP_RUN = 60.0  # seconds a run outlives its last stream (§4.5 *The Repo page's own time*, TD-4774)
 
 
 class Stream:
     """One page's `/events` socket: what the run puts for it, sent in order by `pump`."""
 
-    def __init__(self, ws: Any, light: bool = False, focus: str = "", page: str = "", at: str = "") -> None:
+    def __init__(
+        self, ws: Any, light: bool = False, focus: str = "", page: str = "", at: str = "", asked: float | None = None
+    ) -> None:
         self.ws, self.light, self.focus = ws, light, focus
+        self.asked = asked  # when its page was asked for, by this process's monotonic clock (TD-4774); None unknown
         self.page, self.at = page, at  # the `app.js` hash the page loaded and its path, as it says them (TD-694)
         self.heads_key: str | None = None  # the groups this page last got, as their JSON
         self._queue: asyncio.Queue[tuple[str, str | None]] = asyncio.Queue()
@@ -283,6 +291,12 @@ class Run:
         self._beside: set[asyncio.Task[Any]] = set()  # what runs beside the steps, held to the run's end
         self._soon: dict[str, str] = {}  # `soon`'s keys: "waiting", "running" or "again"
         self.task: asyncio.Task[None] | None = None
+        self.expiry: asyncio.TimerHandle | None = None  # ends the run, set while it has no stream (TD-4774)
+
+    def keeps(self) -> bool:
+        """Whether the run is kept once its last stream leaves: live, and every read of its seed answered."""
+        had = getattr(self.state, "had", None)
+        return bool(had) and all(had.values()) and self.task is not None and not self.task.done()
 
     @property
     def live(self) -> list[Stream]:
@@ -378,6 +392,22 @@ class Run:
                 s.put(carried)
             else:
                 s.put(plain)
+
+    async def to_one(self, s: Stream, msg: dict[str, Any], *, always: bool) -> None:
+        """`msg` to one full stream, one that joined a live run (TD-4774): the groups on it when `always`, or where
+        the stream has had none. A mark the groups already carried stays for the flush, which owes the other
+        streams."""
+        if s.ended:
+            return
+        if not always and s.heads_key is not None:
+            s.put(json.dumps(msg))
+            return
+        marked, within = self.dirty.is_set(), self._within
+        got = await self.heads()
+        if marked:  # at least as soon as it was owed
+            self.mark(soon=within == HEADS_EVERY)
+        s.heads_key = json.dumps(got, sort_keys=True)
+        s.put(json.dumps({**msg, **got}))
 
     def soon(self, key: str, fn: Callable[[], Awaitable[None]], delay: float) -> None:
         """Run `fn` once, `delay` after the first call for `key`, however many calls come meanwhile —
@@ -534,7 +564,12 @@ class Fanout:
             run.streams.append(s)
             run.task = asyncio.ensure_future(self._main(run))
         else:
+            if run.expiry is not None:  # taken over within its minute
+                run.expiry.cancel()
+                run.expiry = None
             run.streams.append(s)
+            if run.state is not None:  # seeded: no new subscription's first records put right what moved (TD-4774)
+                run.waiting.put({"event": "join", "stream": s})
         if not s.light:  # a full stream's joining: its groups within `HEADS_EVERY` (TD-4810)
             run.mark(soon=True)
 
@@ -542,6 +577,9 @@ class Fanout:
         try:
             await run.main()
         finally:
+            if run.expiry is not None:  # the subscription ended within the minute
+                run.expiry.cancel()
+                run.expiry = None
             if self.run is run:
                 self.run = None
 
@@ -550,7 +588,26 @@ class Fanout:
         if run is None or s not in run.streams:
             return
         run.streams.remove(s)
-        if not run.streams:
+        if run.streams:
+            return
+        if run.keeps():
+            run.expiry = asyncio.get_running_loop().call_later(KEEP_RUN, self._end, run)
+        else:
+            self._end(run)
+
+    def _end(self, run: Run) -> None:
+        if self.run is run:
             self.run = None
-            if run.task is not None:
-                run.task.cancel()
+        if run.expiry is not None:
+            run.expiry.cancel()
+            run.expiry = None
+        if run.task is not None:
+            run.task.cancel()
+
+    async def close(self) -> None:
+        """The UI's shutdown: a kept run ends at once."""
+        if (run := self.run) is None:
+            return
+        self._end(run)
+        if run.task is not None:
+            await asyncio.gather(run.task, return_exceptions=True)

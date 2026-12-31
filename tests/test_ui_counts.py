@@ -163,10 +163,12 @@ async def test_the_stream_carries_counts_and_looking_with_no_inbox_request(agent
     app is driven only through its socket — and a hidden one stops it (the techlead's conditions on
     the steer of 2026-10-12, m-d5e63070e1e2)."""
     from sessionorc.client import LocalClient
+    from shiftlead.ui import fanout
     from shiftlead.ui.app import create_app
 
     monkeypatch.setattr(counts_mod, "COUNTS_EVERY", 0.05)
     monkeypatch.setattr(counts_mod, "COUNTS_TICK", 0.3)
+    monkeypatch.setattr(fanout, "KEEP_RUN", 0.0)  # the run's minute is its own tests' (TD-4774)
     inbound, counts, handler = await _events(create_app())
     try:
         assert await wait_for(lambda: counts, timeout=10.0, step=0.05), "the stream never carried counts"
