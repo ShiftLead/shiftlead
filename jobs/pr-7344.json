@@ -5,23 +5,24 @@
  "object": "7344",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7344",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td4641-friction-messages",
  "pr": 7344,
- "entered_at": "2026-12-31T03:34:45Z",
+ "entered_at": "2026-12-31T03:36:06Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "verdicts": {
   "review": {
-   "head": "2c326e6d3cd1770ef95142c7a1ee71d6c0925689",
+   "head": "69fa08a37fbfb4bb853ddb79ecc47923696dd29c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -51,6 +52,15 @@
    "to": "review",
    "head": "69fa08a37fbfb4bb853ddb79ecc47923696dd29c",
    "at": "2026-12-31T03:34:45Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-job-pr-7344",
+   "to": "protected-read",
+   "head": "69fa08a37fbfb4bb853ddb79ecc47923696dd29c",
+   "at": "2026-12-31T03:36:06Z"
   }
  ],
  "closed_at": null
