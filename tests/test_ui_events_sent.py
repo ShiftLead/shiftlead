@@ -24,6 +24,44 @@ class Clock:
         self.now = 1000.0
 
 
+def app_parts(monkeypatch, replies: dict[str, Any], events: asyncio.Queue) -> list[Any]:
+    """The app's own events run's client, seed, step and regroup, on a home answering `replies`, pushing `events`."""
+
+    class Fake:
+        def __init__(self, *a: Any, **k: Any) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a: Any) -> bool:
+            return False
+
+        async def call(self, method: str, **kw: Any) -> Any:
+            if method == "inbox":
+                return {"entries": []}
+            return replies.get(method, {})
+
+        async def subscribe(self, omit: Any = None):
+            while True:
+                yield await events.get()
+
+    from shiftlead.ui import app as ui
+
+    monkeypatch.setattr(ui, "LocalClient", Fake)
+    parts: list[Any] = []
+    real_init = Fanout.__init__
+
+    def init(fan, *a: Any, **k: Any) -> None:
+        parts[:] = a
+        real_init(fan, *a, **k)
+
+    monkeypatch.setattr(Fanout, "__init__", init)
+    ui.create_app()
+    monkeypatch.setattr(Fanout, "__init__", real_init)
+    return parts
+
+
 class Home:
     """The app's events run on a fake home: `g1` holds a claim, `g2` works, and `kin` answers to `g2`."""
 
@@ -41,42 +79,8 @@ class Home:
             "usage": {},
             "host": {},
         }
-        events: asyncio.Queue = asyncio.Queue()
-        self.events = events
-
-        class Fake:
-            def __init__(self, *a: Any, **k: Any) -> None:
-                pass
-
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *a: Any) -> bool:
-                return False
-
-            async def call(self, method: str, **kw: Any) -> Any:
-                if method == "inbox":
-                    return {"entries": []}
-                return replies.get(method, {})
-
-            async def subscribe(self, omit: Any = None):
-                while True:
-                    yield await events.get()
-
-        from shiftlead.ui import app as ui
-
-        monkeypatch.setattr(ui, "LocalClient", Fake)
-        parts: list[Any] = []
-        real_init = Fanout.__init__
-
-        def init(fan, *a: Any, **k: Any) -> None:
-            parts[:] = a
-            real_init(fan, *a, **k)
-
-        monkeypatch.setattr(Fanout, "__init__", init)
-        ui.create_app()
-        monkeypatch.setattr(Fanout, "__init__", real_init)
-        open_client, seed, step, regroup = parts
+        self.events: asyncio.Queue = asyncio.Queue()
+        open_client, seed, step, regroup = app_parts(monkeypatch, replies, self.events)
         self.makings = 0
 
         async def counted(state: Any) -> dict[str, Any]:

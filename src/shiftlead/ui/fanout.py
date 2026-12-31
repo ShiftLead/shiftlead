@@ -463,7 +463,7 @@ class Run:
         try:
             async with self._open() as c:
                 self.state = await self._seed()
-                self._at = self._clock()  # the page's load drew the groups: the first joining's making is counted from here
+                self._at = self._clock()  # the load drew the groups: the first joining's making counts from here
                 flusher = asyncio.ensure_future(self._flush())
                 reader = asyncio.ensure_future(self._read(c, self.waiting))
                 _RUNS.add(self)
