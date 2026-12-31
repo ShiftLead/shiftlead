@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4732",
+ "holder": null,
  "branch": "design-td-4732",
  "pr": 7487,
  "entered_at": "2026-12-31T10:06:37Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "739490f6e306a051576935f102a3185e1ea6272a",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "739490f6e306a051576935f102a3185e1ea6272a",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -150,6 +155,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T10:06:37Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 739490f6 against the code. Ready: 7 minor findings, none blocking. The four parts and the figures hold against the code, and the Worth keeping answers check out. (1) TD-4780 Done when asks that a record state alone moving moves no revision of the rows, but state is in rows SHAPE_KEYS and can move a row: name a field no row reads (created, profile) or say the kept records are outside what a build compares. (2) The design table lists what the page draws of repos without the balance inputs (each open PR created, the reading balance marks); the omit keeps them, so say so, or a builder cutting prs.open fields breaks balance. (3) Of the added fields only state, team, seat and unattended ask a build; superseded_by, seat_count, profile, builtin and created wait for the minute build. (4) Design \u00a75 (5-configuration.md, person settings) still says the read is made before every request served, and TD-4780 step 5 does not name it. (5) Kept records stay while builds fail, so Sweep lines, grants and chip hover have no age bound then. (6) \u00a74.9f Setting it says the page does not wait on gh, but the first read after the home starts does. (7) Where settings is refused or the home is down, cut-over is unknown and the text does not say whether list is asked; taking the kept records there would draw balance live from stale records, where today the fleet is empty.",
+   "by": "ao-shiftlead-fact-check-td-4732",
+   "to": "merge",
+   "head": "739490f6e306a051576935f102a3185e1ea6272a",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4732",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T10:07:24Z",
+    "ended": "2026-12-31T10:09:01Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 394165,
+      "cache_write": 94966,
+      "input": 12,
+      "output": 2507,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4444
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T10:09:01Z"
   }
  ],
  "intent": null,
@@ -165,5 +211,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "739490f6e306a051576935f102a3185e1ea6272a",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
