@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4730",
+ "holder": null,
  "branch": "design-td-4730",
  "pr": 7479,
  "entered_at": "2026-12-31T09:15:37Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "b7d621687ecf095c28dda35c02cff2b775d60409",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "b7d621687ecf095c28dda35c02cff2b775d60409",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T09:15:37Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "TD-4730 fact-check of #7479 at b7d621687e: ready. 1 new finding, not blocking; the earlier reads' findings were not counted again. 1. minor. docs/synopses/TD-4730.md says the server prepares the page beside its other work, so opening the Inbox 'holds up no other page'. The design only moves the rail's counts and the template to a worker thread, which still shares the UI's interpreter (the same section says of the rows' worker-thread build that it 'takes the interpreter from' the loop). It should say other pages are held up less. Checked against the code and found true: the load's full re-read and the 20 s tick's, the section swaps, the page's writes into the kept copy, the uncopied pair, the rows line sent to a stream on joining, the Inbox revision the message page carries, the counts pushed to a joining stream, the client's one-second tick over clock words (so a box left in place keeps its ages current), path links drawn from cache only at a load, and 579 = 352 + 227 KB.",
+   "by": "ao-shiftlead-fact-check-td-4730",
+   "to": "merge",
+   "head": "b7d621687ecf095c28dda35c02cff2b775d60409",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4730",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T09:16:12Z",
+    "ended": "2026-12-31T09:19:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1434788,
+      "cache_write": 156413,
+      "input": 26,
+      "output": 11678,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.886
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T09:19:46Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b7d621687ecf095c28dda35c02cff2b775d60409",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
