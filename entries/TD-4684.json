@@ -2,22 +2,29 @@
  "id": "TD-4684",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4684",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4684",
  "pr": 7440,
- "entered_at": "2026-12-31T01:12:40Z",
+ "entered_at": "2026-12-31T01:17:05Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "c6dbe67789d62bc1e97a08d845d5381282671098",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T01:12:40Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "minor: TD-4684's 'Not worth keeping if' says to compare the list's Log with started_at in audits/<team>/waste-audit.json, but each run overwrites started_at, and the audit that looks this up is such a run (and a list held past the clock is followed by a new run at once). Compare with the list's own ends[].at, or the state branch's history at its filing. TD-4728 can carry the fix.",
+   "by": "ao-shiftlead-first-read-td-4684",
+   "to": "second-read",
+   "head": "c6dbe67789d62bc1e97a08d845d5381282671098",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4684",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T01:12:53Z",
+    "ended": "2026-12-31T01:17:05Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2255170,
+      "cache_write": 107122,
+      "input": 46,
+      "output": 19707,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8512
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T01:17:05Z"
   }
  ],
  "intent": null,
