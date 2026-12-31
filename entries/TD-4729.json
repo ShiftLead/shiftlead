@@ -2,17 +2,18 @@
  "id": "TD-4729",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4729",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4729",
  "pr": 7453,
- "entered_at": "2026-12-31T17:41:01Z",
+ "entered_at": "2026-12-31T17:44:25Z",
  "counts": {
   "design:work-pushed": 8,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c8040ea92c2018765b7f1217604cf81a20d77890",
+   "head": "958116eab10b68c5bbc5c74446106b913e9d10a1",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -777,6 +778,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T17:41:01Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "TD-4729 (#7453) read at 958116eab1: two minor findings, checked against the code by reading; nothing was run. The seventh read's three findings are answered. 1. minor: TD-4743 step 4 says to shape, in org.doing_rows, only the rows doing_shown sends and count the rest. The Repo page's Doing reads that same list whole (repo.repo_doing: its chips' counts, +n more, open=doing, each holder's newest line), and the cards' doer column width comes from every name in it. The build should cut only where rows are sent, open=doing shaping them all, and read the width and counts from the log's own entries, as TD-4774 step 7 already says. An existing test of the Repo page's whole Doing list would catch the literal reading. 2. minor: TD-4745 lays the page out whole on a load with a scroll to go back to, but the Sessions page records no scroll of its own (only the Queue does, history.state.qy); the browser restores it natively. The build has to say how the head's script tells such a load (a reload or a back navigation) and test that.",
+   "by": "ao-shiftlead-first-read-td-4729",
+   "to": "second-read",
+   "head": "958116eab10b68c5bbc5c74446106b913e9d10a1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4729",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T17:41:10Z",
+    "ended": "2026-12-31T17:44:25Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1863483,
+      "cache_write": 160698,
+      "input": 30,
+      "output": 19458,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0238
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 294,
+      "output": 154180,
+      "cache_read": 18792165,
+      "cache_write": 1158170,
+      "turns": 147,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.0543
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T17:44:25Z"
   }
  ],
  "intent": null,
