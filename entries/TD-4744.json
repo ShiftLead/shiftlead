@@ -2,18 +2,19 @@
  "id": "TD-4744",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4744",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4744",
  "pr": 7533,
- "entered_at": "2026-12-31T18:50:42Z",
+ "entered_at": "2026-12-31T18:54:54Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "6ac35965c925e9554e30ca84a8906c9aa99ac9ce",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "6ac35965c925e9554e30ca84a8906c9aa99ac9ce",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:50:42Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 6ac35965c9, the head the first read saw. Ready: six minor findings, none changes what TD-4810 or TD-4811 builds. The design's claims hold against the code: only the Sessions and Repo pages take a full stream and neither reads a record's view or a repo's readings (app.js groupsEvent, the Repo page's handler); a making draws the rollup's three numbers as 0 (rollup.html rendered with ro alone); SHAPE_KEYS, HEADS_EVERY, heads_key, to_full, _flush, reading_moved, tell_runs, part_etag and CLOCK_WORDS are as the builds name them; 27 x 0.15 s and 81 x 0.42 s are the 4 s and 34 s. Worth keeping's three answers are there and can be looked up. No model is given work, no control is added, and the five rows of 4.5a say designed, not built. 1 to 4, minor: the first read's four stand unfixed at this head, and I checked each. On its first: the summary's Allow and Deny carry the call's id (team_summary.html, data-call), so a button the 5 s fallback re-enables answers the old call and never a prompt the person has not read, which is why it stays minor; the design's sentence on what may lag names a header, a line and the rollup and leaves out the summary, where that box and the Doing rows are. 5, minor: the table's third row is 'the rest', 18.6 MB by subtraction, but 49 messages at 350 KB are 17.2; 1.4 MB sits in the 19 other messages or the groups are nearer 380 KB, and the text should say which. 6, minor: the synopsis's What it assumes leaves out that TD-4743's making takes 0.15 s, a trial's figure; at today's 0.42 s the 27 makings cost 11 s in 100, not 4.",
+   "by": "ao-shiftlead-second-read-td-4744",
+   "to": "fact-check",
+   "head": "6ac35965c925e9554e30ca84a8906c9aa99ac9ce",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4744",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:52:01Z",
+    "ended": "2026-12-31T18:54:54Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1368731,
+      "cache_write": 111516,
+      "input": 30,
+      "output": 12816,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5709
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T18:54:54Z"
   }
  ],
  "intent": null,
