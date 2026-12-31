@@ -2,17 +2,17 @@
  "id": "TD-4736",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4736",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4736",
  "pr": 7452,
- "entered_at": "2026-12-31T14:49:28Z",
+ "entered_at": "2026-12-31T14:53:35Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3c0ae549577e8605dc749f09705867b236245f15",
+   "head": "a6bfe49e07f3f519c933b2ea1c4ce653d1c4e4aa",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T14:49:28Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at a6bfe49e07. Two things to fix before it merges; three minor. 1. build-changing: the card's own page is given two headings. \u00a74.5 screen 12 \"The ticket card's page\" (4.5-ui.md:4006-4013) still says the page draws the card with \"the top entry heading it always\", with a question about another entry headed \"About TD-n, <title>\". \u00a74.9i \"What a card is for\" says the written title heads the card on its page, a heading is picked by rules 2-5, and a question stands in a box headed \"TD-n, <title>\" with a bearing line. The added sentence only puts the summary \"under its title there\". Today's code follows \u00a74.5 (ui/ticket.py view(): lead = top if page else head_entry(c)), and TD-4737's Fix and Done when never mention the page, so a builder can leave the page headed by one entry, which is the fault this entry is about. Related, same section: the synopsis-link rules at 4.5-ui.md:3697 and 3784 (\"where the card is headed by its top entry\") do not say what \u00a74.9i says for a heading from rules 3-4. Say in \u00a74.5 what heads the page and how its question is headed, and add a page test to TD-4737. 2. build-changing: a written title stays on a card that has shrunk to one entry. \"A card that no longer needs a name keeps the one it has\", rule 1 puts the written title first, and the half-gone rewrite applies only \"while it still needs one\". So nothing ever replaces it: when the TD-2215 card is down to one leftover (TD-2042, a tests-first flow, say) it still reads \"Take out the old team design's code, then divide the largest files\". The entry's Fix 1 says a card of one entry has its entry's title, and \u00a74.9i itself says a card that needs no name is served by its top entry's title. Say when a kept title is dropped (at one open entry at least; or when fewer than half of its entries are still open and no name is needed) and change TD-4739's Done when to match. 3. minor: TD-4740 files the live check blocked only by itself, to read \"the first forty card records\". At about four names a day there are far fewer when it is first taken, and nothing says to wait (an until date) or what to do with too few. 4. minor: the five Start session rules (\u00a74.9i, and \u00a74.5a's row) leave out that a held build is passed over (TD-2026: \u00a74.4 \"_start passes over a held_by member\", queue.py _start). Rule 2 lists what is not due and a held build is not in it. 5. minor: \u00a74.9i says that above one in five sent back \"the job goes\"; TD-4740 and the synopsis have Paul asked, with dropping it only recommended. Say which. Checked and found to hold: the three Worth keeping lines (nothing named is stored already; the measure can be counted from the card and name-again records once built), the four answers on work given to a model, the classify reading behind Next, the early-question marks in \u00a74.4, \u00a74.4b, \u00a74.5 and \u00a74.5a, the pictures against their claims, the synopsis's shape, and the cost figures against the history file.",
+   "by": "ao-shiftlead-first-read-td-4736",
+   "to": "design",
+   "head": "a6bfe49e07f3f519c933b2ea1c4ce653d1c4e4aa",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4736",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T14:50:05Z",
+    "ended": "2026-12-31T14:53:35Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2028026,
+      "cache_write": 173722,
+      "input": 30,
+      "output": 15097,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0487
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 26,
+      "output": 15371,
+      "cache_read": 1387636,
+      "cache_write": 151385,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8981
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T14:53:35Z"
   }
  ],
  "intent": null,
