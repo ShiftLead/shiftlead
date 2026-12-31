@@ -3734,16 +3734,24 @@ is agent code and needs no grant; a session doing the same work does.
     head, or of the newest commit a run passed (*The newest green commit*, TD-2400, TD-2405).
     It runs on the home's machine beside the sessions' own `precheck.py --pr` runs, which it does not
     count: its load is one suite at a time per repo.
-  **The pages' JavaScript is linted for errors** (built, TD-3448). It is a rule of shiftlead's own code, held by `pdm run lint`,
+  **The pages' JavaScript is linted for errors** (built, TD-3448; the style that can hide a fault, TD-3450). It is a rule of shiftlead's own code, held by `pdm run lint`,
   which every precheck runs.
   - **The tool is oxlint**, one binary in a Python wheel, at one exact version in the `dev` group. `pdm sync` fetches it as
     it fetches ruff, its hash held by `pdm.lock`, so a clean worktree needs no node package, and the network only where
     pdm's cache lacks the wheel (about 7 MB). The wheel is packaged by a third party (dhruvkb/oxc-py); 1.100.0's x86-64
     Linux binary is byte for byte the one oxc releases, and whoever bumps the version compares them again.
   - **The errors it looks for**: a name not defined, a name never used, a key written twice in an object, unreachable code
-    and an assignment in a condition. No rule of style, and no formatting (TD-3450's). Every category is off, so a new
+    and an assignment in a condition. No formatting (TD-4764's). Every category is off, so a new
     version turns on no rule by itself. Two uses of a name are let by: the error of a `catch` that does not read it, and a
     key named beside `...rest` to leave it out.
+  - **The style that can hide a fault is held too** (TD-3450): `==` or `!=` (`== null`, *null or undefined*, is allowed),
+    a name that hides an outer one, a `let` never changed, a name added to a script's globals (`sw.js` is one function
+    for it) and a control character in a pattern.
+  - **Left off, each for its reason**: a ternary inside another (most are chains read as a table); a parameter given a
+    new value (nearly all fill in a default); a name used above where it is set (helpers stand below their callers in one
+    closure, and are called later); a function that returns a value on some paths only (oxlint has the rule only with its
+    type checker, a node package; the places were read on 2026-12-30 and each bare `return` means *nothing to give*);
+    the depth of blocks and the length of a function (TD-3441's guidance, while `app.js` is one file).
   - **What it reads**: every `.js` file of `ui/static` but `vendor/`, and `helps.js`, which `ui/help.py` writes, from a
     temporary copy. The scripts written inside `ui/templates/*.html` are not read: it reads no HTML, and they hold Jinja.
   - **What the files share** is named in `.oxlintrc.json`: `AO`, which `app.js` makes, for the files loaded after it; the

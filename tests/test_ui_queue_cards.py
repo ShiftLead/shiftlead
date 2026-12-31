@@ -233,7 +233,7 @@ def test_the_page_puts_a_refused_card_back_and_says_why():
     # a link to an entry opens the card that holds it before it scrolls there
     show = js[js.index("function reveal(") :]
     show = show[: show.index("\n    }\n")]
-    assert show.index("toggleFold(card)") < show.index("el.scrollIntoView(")
+    assert show.index("toggleFold(owner)") < show.index("el.scrollIntoView(")
     show = js[js.index("function showHash()") :]
     assert "reveal(el, true)" in show[: show.index("\n    }\n")]  # ringed (TD-1762)
 

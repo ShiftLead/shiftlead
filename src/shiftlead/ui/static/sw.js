@@ -2,6 +2,8 @@
 // Registered by the Settings page's **Push** card as `/sw.js?k=<public key>`, the home's VAPID public key in
 // base64url. It draws every push it is handed, opens the row's page on a tap, and subscribes again when the
 // browser replaces a subscription. No fetch handler and no cache: the app is never served from here.
+// All of it in one function, so that no name is added to the worker's globals but `__ao`.
+(() => {
 "use strict";
 
 const KEY = new URL(self.location.href).searchParams.get("k") || "";
@@ -85,3 +87,4 @@ self.addEventListener("pushsubscriptionchange", (event) => {
 
 // for tests and the page: what the worker would draw and whose id an endpoint is
 self.__ao = { payloadOf, deviceId, labelOf, b64url, fromB64url };
+})();
