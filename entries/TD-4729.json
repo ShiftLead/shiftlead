@@ -2,18 +2,19 @@
  "id": "TD-4729",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4729",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4729",
  "pr": 7453,
- "entered_at": "2026-12-31T17:44:25Z",
+ "entered_at": "2026-12-31T17:49:38Z",
  "counts": {
   "design:work-pushed": 8,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "958116eab10b68c5bbc5c74446106b913e9d10a1",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "958116eab10b68c5bbc5c74446106b913e9d10a1",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -831,6 +837,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T17:44:25Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "TD-4729 (#7453) read at 958116eab1: three minor findings, none blocking; each checked against the code by reading, nothing was run. What the design says of the code holds: the rows keeper's moved callback fires on a build that moved something, a hold begun or ended and the first build (rows.py build_once, hold); the events run reads its seed before it subscribes and a failed seed read stands as empty (fanout.py Run.main, app.py fan_seed, repo_facts); the home registers a subscriber before it answers and sends it every repo's reading and record, no Doing line (agent_serve.py); person_waits takes every failure for an empty inbox and a read that moves it redraws its records; whoami and the settings are asked in front by two middlewares; the asked you lines are made from an ask's id, sender, time and text (org.ask_blocks); a page leaving keeps its stream until the next is answered (app.js closes none on pagehide). Worth keeping's three lines are answered and can be looked up in TD-4746's Log; the synopsis keeps its shape and says nothing the design does not; no work is given to a model. 1. minor (the first read's, still open at this head, confirmed): TD-4743 step 4 shapes in org.doing_rows only the rows doing_shown sends, but org.py's team summary takes the doer column's width from every row and the Repo page reads the list whole; cut only where rows are sent, as TD-4774 step 7 says. 2. minor (the first read's, still open, confirmed): TD-4745 lays the page out whole on a load with a scroll to go back to, but only the Queue records one (history.state.qy, read by base.html's head script); the Sessions page has none, so the build must say how the head's script tells a reload or a back navigation, and test it. 3. minor (new): section 4.5a's row Sessions: rollup says the rollup is re-rendered with the groups on every delta and on the repos and doing events. TD-4743 adds two occasions (the asks the lines are made from moving in the kept rows, and a full stream's joining) and neither the design nor TD-4743's steps touch that row or team card: Answer needed / Doing; the build should add them there.",
+   "by": "ao-shiftlead-second-read-td-4729",
+   "to": "fact-check",
+   "head": "958116eab10b68c5bbc5c74446106b913e9d10a1",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4729",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T17:45:10Z",
+    "ended": "2026-12-31T17:49:38Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2895182,
+      "cache_write": 145470,
+      "input": 48,
+      "output": 16598,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5709
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T17:49:38Z"
   }
  ],
  "intent": null,
