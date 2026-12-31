@@ -103,7 +103,7 @@ def busy(r: Session, now: datetime, *, away: bool = False) -> bool:
     return r.state in BUSY or (r.state == "idle" and on_its_own(r, now))
 
 
-def choose(  # noqa: C901 — TD-3712
+def choose(
     own: Session,
     extras: list[Session],
     *,
@@ -149,29 +149,54 @@ def choose(  # noqa: C901 — TD-3712
     ask = kind == "ask"
     passed = own.id if ask and unable else ""  # an unable own record holds no ask of the seat's
 
-    def live(r: Session) -> bool:
-        return r.id not in evicting and r.id != passed and (r.state not in DEAD or r.id in filling)
-
     if kind == "note" or (kind == "reply" and not closes_seat_question):
         return Choice(own.id)
+    live = [r for r in seat if r.id not in evicting and r.id != passed and (r.state not in DEAD or r.id in filling)]
+    if keeps := _keeper(own, live, ask=ask, root=root, pr=pr, skip=skip):
+        return keeps
+    takers = [r for r in seat if r.id not in evicting and r.id != passed]
+    if first := _first_free(own, takers, now, ask=ask, away=away, filling=filling):
+        return first
+    if not passed and (own.state in DEAD or not ask or not busy(own, now, away=away(own))):
+        return Choice(own.id)
+    pool = [r for r in held or [] if r.id not in filling and r.id not in evicting]
+    return _fill_held(own, pool, guard)
+
+
+def _keeper(own: Session, live: list[Session], *, ask: bool, root: str, pr: int | None, skip: str) -> Choice | None:
+    """The live record of the seat that keeps the mail (`choose`, 2 and 3): the one whose thread it is on, else, for
+    an `ask` carrying `pr`, the one already holding an ask about it; None where none does."""
     if root:
-        for r in seat:
-            if live(r) and any(e.root == root for e in r.outbox):
+        for r in live:
+            if any(e.root == root for e in r.outbox):
                 return Choice(r.id, words={"lands": True} if ask and r is not own else None)
     if ask and pr is not None:
-        for r in seat:
-            if live(r) and any(e.kind == "ask" and e.pr == pr and e.id != skip for e in r.inbox):
+        for r in live:
+            if any(e.kind == "ask" and e.pr == pr and e.id != skip for e in r.inbox):
                 return Choice(r.id, words={"lands": True} if r is not own else None)
-    for r in seat:
-        if r.id in evicting or r.id == passed:
-            continue
+    return None
+
+
+def _first_free(
+    own: Session,
+    takers: list[Session],
+    now: datetime,
+    *,
+    ask: bool,
+    away: Callable[[Session], bool],
+    filling: set[str],
+) -> Choice | None:
+    """The first of `takers`, in place order, that is free or is being filled (`choose`, 4); None where none is."""
+    for r in takers:
         if r.id in filling:  # a held extra this home's send is filling now: it takes the burst, no second fill
             return Choice(r.id, words={"fill": r.name} if ask else None)
         if free(r, now, away=away(r)):
             return Choice(r.id, words={"lands": True} if ask and r is not own else None)
-    if not passed and (own.state in DEAD or not ask or not busy(own, now, away=away(own))):
-        return Choice(own.id)
-    pool = [r for r in held or [] if r.id not in filling and r.id not in evicting]
+    return None
+
+
+def _fill_held(own: Session, pool: list[Session], guard: Callable[[Session], str | None]) -> Choice:
+    """The lowest-placed held extra of `pool`, filled (`choose`, 6), else the own record with why it waits."""
     if not pool:
         return Choice(own.id, words={"waits": "every extra busy"})
     why = guard(pool[0])
