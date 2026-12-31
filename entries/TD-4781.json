@@ -6,44 +6,15 @@
  "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-31T12:11:31Z",
+ "entered_at": "2026-12-31T15:51:39Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Read it later": "build",
-  "Skip the check": {
-   "archive": true
-  },
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "e6f6e147cd5a-dabb271db9e0e37c",
-  "ask": "Should the Settings page speed check wait until the speed fix is running on your live copy?",
-  "context": "TD-4781 cannot be read yet: origin's promote/live (a55d744a06) does not hold TD-4780 (#7491). It should wait until 2027-01-01 UTC; #7493 records that gate and files TD-4789.",
-  "answers": {
-   "Read it later \u2014 A session keeps the wait until at least 1 January, then times the page once your live copy has the fix.": "build",
-   "Skip the check \u2014 The check is dropped, and nobody measures whether the fix made the live Settings page fast enough.": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A recent change should make the Settings page load much faster. This check times the page on your live copy to confirm it.",
-   "rounds": [],
-   "open": "Your live copy did not yet have the change on 31 December, so nothing was measured. Pull request 7493 records the wait.",
-   "links": [],
-   "full": "TD-4781 cannot be read yet: origin's promote/live (a55d744a06) does not hold TD-4780 (#7491). It should wait until 2027-01-01 UTC; #7493 records that gate and files TD-4789.",
-   "recommend": "Read it later",
-   "because": "Only the live copy can show the real speed, and the fix has not reached it yet.",
-   "by": "ao-shiftlead-build-td-4781"
-  },
-  "at": "2026-12-31T12:25:21Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Read it later \u2014 A session keeps the wait until at least 1 January, then times the page once your live copy has the fix.",
  "verdicts": {},
  "history": [
   {
@@ -82,6 +53,15 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T12:25:21Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Read it later \u2014 A session keeps the wait until at least 1 January, then times the page once your live copy has the fix.",
+   "by": "paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-31T15:51:39Z"
   }
  ],
  "intent": null,
@@ -93,5 +73,7 @@
   "ao-shiftlead-build-td-4781": {}
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
