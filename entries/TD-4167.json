@@ -2,17 +2,18 @@
  "id": "TD-4167",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4167",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4167",
  "pr": 7476,
- "entered_at": "2026-12-31T14:58:19Z",
+ "entered_at": "2026-12-31T15:06:49Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "0dc17d2540f36ea438ded992150de32a02b1044c",
+   "head": "79233f2f22cd637729bcca8a012629455710656f",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T14:58:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 79233f2f22. The last review's two findings are cured, and each new test fails when its cure is taken out. The related tests (443) and lint pass here, and the precheck is green at this head. The reader was also run over this repo's real ledger and stage records: 13 questions, 6 of them due, and the digest the end checks agrees with the pass's on every one. Two minor findings, neither blocking. 1. minor: where an entry's Recommended words are written but no answer is marked, the brief contradicts itself. src/shiftlead/stage_job_start.py _explain_words prints 'recommends: none.' and then the words. Run on TD-3805 it reads 'The session that asked recommends: none. Not yet, until a release is planned.' Cure: leave out 'none' where there are Recommended words. 2. minor: docs/design/4.5a-controls.md, row 'Built-in seats page: the seats', still says 'A sixth row, the sorter' while pointing to 'A seventh, the sorter'; the page now draws the explainer sixth and the sorter seventh.",
+   "by": "ao-shiftlead-review-td-4167",
+   "to": "protected-read",
+   "head": "79233f2f22cd637729bcca8a012629455710656f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4167",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T14:59:19Z",
+    "ended": "2026-12-31T15:06:49Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1123972,
+      "cache_write": 180610,
+      "input": 20,
+      "output": 11790,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9055
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 78,
+      "output": 39824,
+      "cache_read": 4876027,
+      "cache_write": 501044,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.7804
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T15:06:49Z"
   }
  ],
  "intent": null,
