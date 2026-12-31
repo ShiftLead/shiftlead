@@ -5,18 +5,25 @@
  "object": "7344",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7344",
+ "stage": "build",
+ "holder": null,
  "branch": "td4641-friction-messages",
  "pr": 7344,
- "entered_at": "2026-12-31T03:21:16Z",
+ "entered_at": "2026-12-31T03:23:44Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "2c326e6d3cd1770ef95142c7a1ee71d6c0925689",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "2c326e6d3cd1770ef95142c7a1ee71d6c0925689",
    "at": "2026-12-31T03:21:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2c326e6d3cd1. Seven of the eight entries hold against the source; TD-4646's Fix would have a builder ship a false message. 1. build-changing, TD-4646: the Fix has the refusal say \"that a job's order comes to it by mail (`ao inbox`)\". It does not. A job's session is given its order in its start prompt: `src/shiftlead/stage_job_start.py`, `told` (\"You hold the job pr:<n> ...\") and `brief_of`, composed in `launch`; a review of a job's pull request is started the same way, with the stage's brief. No mail carries it, so the new words would send a session to an inbox that holds no order. The Why also says only that such a job \"has no entry's record to show\", and leaves out that the job has a stage record of its own, `jobs/pr-<n>.json` on `shiftlead/state` (`stagerecord.py` `_job_path`, `job`), which `stage show` does not read (`agent_stage.py` `_stage_entry`: \"`ao stage show` an entry's alone\"). Cure: say that the order is in the prompt the session started with, and state in the Why that the job's record exists and is not shown. Keeping `stage show` to entries is fine if the entry says so. 2. minor, TD-4644: the finding cites `src/shiftlead/cli.py:4543`, which at this head is the timeout branch's `want_head` line. The green line is printed at `cli.py:4566` (`prose` in `_pr_wait`). The last commit brought up the references of TD-4646 and TD-4648 and missed this one. 3. minor, TD-4641: the Fix asks for three wordings (no result recorded, failed, queued or running), but the Done when tests only \"never run and failed\", so a build could leave out the queued or running one and still pass. Add it to the Done when.",
+   "by": "ao-shiftlead-review-job-pr-7344",
+   "to": "build",
+   "head": "2c326e6d3cd1770ef95142c7a1ee71d6c0925689",
+   "at": "2026-12-31T03:23:44Z"
   }
  ],
  "closed_at": null
