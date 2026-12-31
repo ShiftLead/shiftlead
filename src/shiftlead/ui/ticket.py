@@ -495,17 +495,95 @@ def _not_on_line(name: str, cls: list[str], attrs: Mapping[str, str], parent: li
     return "qanswers" in parent and not (done or "notyetpair" in cls)
 
 
-def item(markup: str, want: str = "decide", href: str = "", page: bool = False, line: bool = False) -> dict[str, Any]:  # noqa: C901 — TD-3714
+# ---- a question with an explanation (§4.9i *The card*, TD-4168) ----
+
+_SPAN = re.compile(r"<(/?)span\b[^>]*>")
+_ALABEL = re.compile(r'<span class="alabel">(.*?)</span>', re.S)
+_OWN_WORDS = '<span class="st alead">In your own words.</span>'
+
+
+def _answer_spans(markup: str) -> list[tuple[int, int]]:
+    """Where each answer's `.qans` span lies in `markup`, its button and what it leads to inside it."""
+    out: list[tuple[int, int]] = []
+    at = 0
+    while (start := markup.find('<span class="qans">', at)) >= 0:
+        depth = 0
+        for m in _SPAN.finditer(markup, start):
+            depth += -1 if m.group(1) else 1
+            if not depth:
+                out.append((start, m.end()))
+                break
+        else:
+            break
+        at = out[-1][1]
+    return out
+
+
+def _label(span: str) -> str:
+    m = _ALABEL.search(span)
+    return _text(m.group(1)) if m else ""
+
+
+def recommended_first(markup: str, pick: str | None) -> tuple[str, str]:
+    """An item's row with the explainer's answer `pick` filled and first, none filled where it is None, and *In your
+    own words.* beside **Something else…**: `(row, the label the asking session recommends, "" for none)`."""
+    spans = _answer_spans(markup)
+    if not spans:
+        return markup, ""
+    asker = ""
+    drawn: list[str] = []
+    first: list[str] = []
+    for a, b in spans:
+        span = markup[a:b]
+        label = _label(span)
+        if re.search(r'class="btn sm answer[^"]* rec\b', span):
+            asker = label
+            span = re.sub(r'(class="btn sm answer[^"]*?) rec\b', r"\1", span)
+        if label.startswith("Something else") and 'class="st alead"' not in span:
+            span = span[: -len("</span>")] + _OWN_WORDS + "</span>"
+        if pick is not None and label.casefold() == pick.casefold() and not first:
+            first.append(span.replace('class="btn sm answer', 'class="btn sm answer rec', 1))
+        else:
+            drawn.append(span)
+    ordered = iter(first + drawn)
+    out, at = [], 0
+    for a, b in spans:
+        out += [markup[at:a], next(ordered)]
+        at = b
+    out.append(markup[at:])
+    return "".join(out), asker
+
+
+def _explain_parts(macro: str, *args: Any) -> str:
+    return str(getattr(templates.env.get_template("queue_explain.html").module, macro)(*args))
+
+
+def item(  # noqa: C901 — TD-3714
+    markup: str,
+    want: str = "decide",
+    href: str = "",
+    page: bool = False,
+    line: bool = False,
+    explain: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """One drawn item (`inbox_row.html` in card mode) as the ticket card draws it: `html` with its bar in the
     design's order — the item's answers, **Something else…**, **Start session**, **Details** — and every other
     control hidden in place (it keeps its row, its data and its road), and `more`, `{label}` for each, the names the
     ⋯'s mark reads (the browser builds its items from the row's controls, `AO.qTktNames`). A question is an item with
     an answer row; any other keeps its buttons as they are. At most one is filled: the recommended answer, or **Start
     session** on a Do item. The quiet line of what an answer leads to is drawn above the bar. Off the card's page
-    (`page`) the row is sent without what the sheet would hide; `line` is a grouped step's, which keeps less."""
+    (`page`) the row is sent without what the sheet would hide; `line` is a grouped step's, which keeps less.
+    `explain` is a question's `{words, pr, pr_url, synopsis}` (§4.9i *The card*): with `words`, they stand above the
+    answers, the explainer's answer filled and first, each consequence beside its button and no **Details**; with
+    none, one quiet line says a session has the question."""
     markup = str(markup)  # a Markup would escape every plain string joined to it
     msg = m.group(1) if (m := _MSG.search(markup)) else ""
     context = full = paths = sentence = ""
+    words = (explain or {}).get("words") if _bar_span(markup) else None
+    asker, behind = "", False
+    if words:
+        markup, asker = recommended_first(markup, words.get("recommend"))
+        behind = _take_context(markup)[0] != markup  # a *context* fold, lazy on the Queue
     if page:
         # the question's own sentence names its panel where two are about one entry
         sentence = _text(s.group(1)) if (s := _SENTENCE.search(markup)) else ""
@@ -514,7 +592,7 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False, 
         markup, context, full = _take_context(markup)
     span = _bar_span(markup)
     more: list[dict[str, str]] = []
-    drop = None if page else _not_on_line if line else _not_on_ticket
+    drop = None if page else _not_on_line if line else _not_on_explained if words else _not_on_ticket
     out = {
         "more": more,
         "msg": msg,
@@ -522,6 +600,7 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False, 
         "full": Markup(full),
         "paths": Markup(paths),
         "sentence": sentence,
+        "explained": bool(words),
     }
     if span is None:
         return {"html": Markup(_cut(markup, drop) if drop else markup), **out}
@@ -594,17 +673,39 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False, 
     new = _CONTROL.sub(control, bar)
     if page:
         new = _CONTROL.sub(said, new)
-    if href:
+    if href and not words:
         link = f'<a class="btn sm ghost qdetails" href="{html.escape(href)}" data-cardhref>Details</a>'
         at = new.find('<span class="row gap qabarright">')
         new = new[:at] + link + new[at:] if at >= 0 else new + link
     lines = "".join(
         f'<p class="qlead">{html.escape(label.strip(chr(8220) + chr(8221)))}: {html.escape(c.rstrip("."))}.</p>'
         for label, c in leads
-        if c and not page and not line  # the page says each consequence beside its button
+        if c and not page and not line and not words  # the page, and an explained card, say each beside its button
     )
-    row = markup[:a] + lines + new + markup[b:]
+    after = ""
+    if explain and words:
+        how = f"#how-{msg}" if page else f"{href}#how-{msg}"
+        lines = _explain_parts("words", words, asker)
+        after = _explain_parts(
+            "links",
+            how if behind else "",
+            page,
+            explain.get("synopsis"),
+            explain.get("pr"),
+            explain.get("pr_url"),
+        )
+        new = new.replace(_BAR, _BAR.replace("qabar", "qabar qx"), 1)
+    elif explain:
+        lines = _explain_parts("waiting") + lines
+    end = markup.index("</div>", b) + len("</div>")  # the bar's own end
+    row = markup[:a] + lines + new + markup[b:end] + after + markup[end:]
     return {"html": Markup(_cut(row, drop) if drop else row), **out}
+
+
+def _not_on_explained(name: str, cls: list[str], attrs: Mapping[str, str], parent: list[str]) -> bool:
+    """What an explained question's row does not show: the ticket's, but what each answer leads to (§4.9i *The
+    card*)."""
+    return "alead" not in cls and _not_on_ticket(name, cls, attrs, parent)
 
 
 def step_of(c: Mapping[str, Any]) -> Mapping[str, Any] | None:

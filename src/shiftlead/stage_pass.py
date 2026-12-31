@@ -826,6 +826,9 @@ class RepoPass:
     taken: Mapping[str, Mapping[str, Any]] | None = None
     # the entries whose offer the home refused a claim within `CLAIM_RETRY`, `{<id>: why}` (§4.9c act 5, TD-4130)
     start_refused: Mapping[str, str] | None = None
+    # what the explainer's records draw on a card, by entry (`stage_explain.published`, §4.9i, TD-4168); None where
+    # they could not be read, so the home keeps its last
+    explained: Mapping[str, Any] | None = None
     # what the job and audit records that wait on the person draw (`stage_notices.notices`, §4.4b, TD-3599); None
     # where they were not read
     notices: list[dict[str, Any]] | None = None

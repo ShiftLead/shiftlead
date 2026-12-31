@@ -291,6 +291,7 @@ class _Agent(NoHomes, StageMixin):
         self.host_store = _Store()
         self._taken: dict[str, dict] = {}
         self._claims_refused: dict[str, dict] = {}
+        self._explained: dict[str, dict] = {}
 
     async def _retake(self, root: str) -> None:
         pass

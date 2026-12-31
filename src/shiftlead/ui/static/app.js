@@ -8251,6 +8251,46 @@
     return rest.filter((e) => words.some((w) => has([e], w) && !has(shown, w)));
   };
   // a unit's key: an item's `data-msg`, a row's `data-qid`
+  // words that arrive under a drawn card change nothing but its quiet line (§4.9i *The card*, TD-4168): a unit whose
+  // reading holds an explanation the drawn one has not, of the same question, keeps what is drawn, its line *Plainer
+  // words are ready* with **Show them**, which draws the reading's unit kept here. False for any other difference,
+  // which patches as before; a load and **Refresh** draw whole
+  const asks = (u) => ((u.querySelector(".sentence") || {}).textContent || "").trim();
+  AO.qWordsWait = (u, ru) => !!(u && ru && !u.querySelector(".qxp") && ru.querySelector(".qxp") && asks(u) === asks(ru));
+  AO.qWordsReady = function (u, ru) {
+    u.qxNext = ru.cloneNode(true);
+    let line = u.querySelector(".qxwait");
+    if (line && line.querySelector("[data-xshow]")) return;
+    if (!line) {
+      line = document.createElement("div"); line.className = "qxwait";
+      const bar = u.querySelector(".qabar");
+      if (bar) bar.before(line); else u.appendChild(line);
+    }
+    line.textContent = "Plainer words are ready ";
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn sm ghost"; b.dataset.xshow = "1"; b.textContent = "Show them";
+    b.dataset.tip = "card-show-words";
+    line.appendChild(b);
+  };
+  // the press: the unit is swapped for the reading's, a box open in it keeping the drawn one
+  if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("click", (e) => {
+    const b = e.target && e.target.closest ? e.target.closest("[data-xshow]") : null;
+    const u = b && b.closest(".mailrow[data-msg]");
+    if (!u || !u.qxNext || u.querySelector(AO.qBoxed)) return;
+    const n = u.qxNext, card = u.closest(".qcard");
+    u.replaceWith(n);
+    if (card) { AO.remarkPresses(card); AO.reopenFolds(card); AO.qTktMenus(card); }
+  });
+  // *How it got here* on a card's page (§4.9i): the fold the address names is opened and shown
+  AO.qOpenHow = function (root) {
+    const id = location.hash.slice(1);
+    if (!id.startsWith("how-")) return false;
+    const d = [...root.querySelectorAll("details.qhow")].find((x) => x.id === id);
+    if (!d) return false;
+    d.open = true;
+    d.closest(".qpsec").scrollIntoView({ block: "start" });
+    return true;
+  };
   AO.qUnitKey = (u) => (u.dataset.msg ? "m:" + u.dataset.msg : "r:" + u.dataset.qid);
   const Q_UNITS = ".mailrow[data-msg], .qrow[data-qid]";
   // a copy read as cards: each card by its id — its group, whether the picks hide it, its units by block in order —
@@ -9238,7 +9278,11 @@
       $$("details.qread", root).forEach((d) => { if (!AO.shutFold(d.dataset.fold)) d.open = true; });
       $$(".qdline .qdbody", root).forEach((b) => { b.hidden = false; });
       $$(".qaboutp", root).forEach((p) => { if (synOpen.has(p.dataset.about)) synShow(p, true); });
+      // the address's *How it got here*, once: the person's closing holds after it (§4.9i, TD-4168)
+      if (!howOpened) howOpened = AO.qOpenHow(root);
     }
+    let howOpened = false;
+    window.addEventListener("hashchange", () => AO.qOpenHow(lists));
     lists.addEventListener("click", (e) => {
       const b = e.target.closest ? e.target.closest(".qsynmore") : null;
       const panel = b && b.closest(".qaboutp");
@@ -9312,6 +9356,7 @@
         const gone = new Set(diff.gone), done = new Set(diff.doneUnits);
         unitsOf(c).filter((u) => !u.querySelector(Q_UNITS)).forEach((u) => {
           const k = AO.qUnitKey(u), b = AO.qBlockOf(u), ru = unitIn(rc, b, k);
+          if (AO.qWordsWait(u, ru)) { AO.qWordsReady(u, ru); return; }
           if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && !AO.sameDrawn(u, ru)) { swap(u, ru); swapped = true; }
         });
         CARD_PARTS.forEach((sel) => {
@@ -11386,7 +11431,8 @@
       let n = el;
       // a words box or a held answer on the card (a refused press on another question ends its hold): drawn unit by
       // unit, round it
-      if (same && !el.querySelector(AO.qBoxed)) {
+      const waiting = unitsOf(el).some((u) => AO.qWordsWait(u, unitIn(r, AO.qBlockOf(u), AO.qUnitKey(u))));
+      if (same && !waiting && !el.querySelector(AO.qBoxed)) {
         const id = el.dataset.card;
         n = swapIn(el, r, "card:" + id);
         if (n !== el) {
@@ -11402,6 +11448,7 @@
           const k = AO.qUnitKey(u), b = AO.qBlockOf(u), ru = unitIn(r, b, k);
           if (!ru || ru.querySelector(Q_UNITS)) return;
           const key = `unit:${el.dataset.card}:${b}:${k}`;
+          if (AO.qWordsWait(u, ru)) { AO.qWordsReady(u, ru); return; }
           if (quiet(u)) swapIn(u, ru, key); else if (records().get(key) !== AO.compared(ru)) passed = true;
         });
         const moved = el.dataset.lead !== r.dataset.lead, places = placesOf(el).map((x) => x.textContent);
@@ -11415,7 +11462,7 @@
         keepPlaces(places, el);
         AO.qLook(el, r);
       }
-      if (n !== el || !same || el.querySelector(AO.qBoxed)) { AO.restoreRowErrs(n, errs); AO.remarkPresses(n); AO.reopenFolds(n); }
+      if (n !== el || !same || waiting || el.querySelector(AO.qBoxed)) { AO.restoreRowErrs(n, errs); AO.remarkPresses(n); AO.reopenFolds(n); }
       return n;
     }
     // the difference the bar counts, between the drawn copy and the held reading, by the folds and the picks as they

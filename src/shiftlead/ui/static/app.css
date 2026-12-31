@@ -2616,6 +2616,22 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tkt .qanswers .btn.answer.rec { --btn-wash: var(--primary-hover); background: var(--primary); border-color: transparent; color: var(--primary-fg); }
 .tkt .qask:not(:has(.mailrow)) { display: none; }
 .tkt .qabar .qabarright { margin-left: 0; }
+/* A question with an explanation (§4.9i *The card*, TD-4168): the explainer's words under the question, the answers one
+   a line with what each leads to beside it, the quiet links under them */
+.qxp p, .qxp ul { margin: 6px 0; overflow-wrap: anywhere; }
+.qxp ul { padding-left: 1.2em; }
+.qxp .qxif, .qxwait { color: var(--muted); }
+.qxwait { font-size: var(--t-small); margin: 4px 0; }
+.qxlinks { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; margin-top: 6px; font-size: var(--t-small); }
+.tkt .qabar.qx { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 8px 16px; }
+.tkt .qabar.qx .btn, .tkt .qabar.qx .notyetpair { grid-column: 1; justify-self: stretch; }
+.tkt .qabar.qx .alead { grid-column: 2; font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .tkt .qabar.qx { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .tkt .qabar.qx .alead { grid-column: 1; margin-bottom: 8px; }
+  .tkt .qabar.qx .btn { justify-content: center; }
+}
+@media (pointer: coarse) { .qxlinks a { display: inline-block; min-height: 40px; } }
 .qsay { display: grid; gap: 6px; margin-top: 4px; }
 .qsay label { font-size: var(--t-small); font-weight: 600; }
 .qsay textarea { width: 100%; min-height: 4.5em; font: inherit; }

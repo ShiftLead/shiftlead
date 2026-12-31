@@ -1359,10 +1359,35 @@ def attach(  # noqa: C901 — TD-3714
         if e.get("home") == "queue" and blocked_unreplied(e)
     }
 
+    # each explained entry, `(its words, its checkout)` by `<repo>#TD-n`, which its ledger row and, in a repo that
+    # has not moved, the board line asking its question draw (§4.9i *The card*, TD-4168)
+    explained = {
+        f"{e.get('name')}#{e.get('id')}": (e["explained"], str(e.get("root") or ""))
+        for e in every
+        if e.get("row") == "ledger" and e.get("explained")
+    }
+
+    def explanation(e: Mapping[str, Any]) -> dict[str, Any] | None:
+        if e.get("row") == "ledger":
+            got = (e["explained"], str(e.get("root") or "")) if e.get("explained") else None
+        elif e.get("row") == "board" and not e.get("decided"):
+            got = next((explained[q] for q in sorted(line_names(e)) if q in explained), None)
+        else:
+            got = None
+        if not got:
+            return None
+        said, root = got
+        pr = said.get("pr")
+        url = review_mod.pr_url(root, int(pr)) if str(pr or "").isdigit() else ""
+        return {**said, "pr_url": url, "synopsis": e.get("synopsis")}
+
     def put(e: Mapping[str, Any], sec: str, drawn_as: str, mid: Any, kind: str) -> None:
         if e.get("row") == "ledger" and e.get("held_by"):
             return  # a held build is no item: its design's question is (TD-2026)
         want, kind, mine = rewrite(e, sec, kind)
+        said = explanation(e) if want == "decide" else None
+        if said:
+            e = {**e, "explained": {"words": said.get("words"), "pr": said.get("pr")}}  # `ao card` prints it
         card, ref = str(e.get("on_card") or ""), item_ref(e)
         if mine and e.get("go_builds") and set(_refs(f"{e.get('name') or ''}#{e.get('id') or ''}")) & asked:
             # a design with a question: its *with you* item gives way to the open undecided line that asks it, the
@@ -1410,6 +1435,7 @@ def attach(  # noqa: C901 — TD-3714
                 "later": later,
                 "kind": kind,
                 "want": want,
+                **({"explain": said} if said else {}),
                 # which grey kind an *answered* item is: the ticket card's block reads it (TD-3494)
                 **(
                     {"case": answered_case(e)}
