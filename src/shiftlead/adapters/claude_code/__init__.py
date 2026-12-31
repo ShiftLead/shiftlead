@@ -743,7 +743,7 @@ class ClaudeCodeAdapter:
         {
             *("background", "composer", "context", "conversations", "links", "prompts", "spend", "title"),
             *("usage_report", "find", "home_env", "install_command", "signin_command", "is_home", "identity"),
-            *("models", "model_family", "new_home", "make_home", "handoff", "credentials_ok", "said"),
+            *("models", "new_home", "make_home", "handoff", "credentials_ok", "said"),
             *("attempt_calls", "attempt_home", "attempt_lost", "attempt_renew"),
         }
     )
@@ -1341,11 +1341,6 @@ class ClaudeCodeAdapter:
             "plan": account.get("planDisplayName") if isinstance(account.get("planDisplayName"), str) else None,
             "billing": billing if isinstance(billing, str) else None,
         }
-
-    def model_family(self, model: str) -> str | None:
-        """The family a model id maps to through this adapter's table (§4.2b): what the switch-over pins a login to
-        where every profile on its folder names one model. None where the table has no such model."""
-        return model_family(model)
 
     def models(self, home: Path, plan: str | None) -> dict:
         """The model families the account offers (§4.2b), from `PLAN_FAMILIES`; `default` the family of the `model`

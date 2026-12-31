@@ -495,7 +495,7 @@ class LoginsMixin:
         try:
             data = await asyncio.to_thread(logins.load)
             if data is None:
-                raise logins.LoginError("this host has no logins until the switch-over (design §4.2b)")
+                raise logins.LoginError("this host has no logins.yml (design §4.2b)")
             lk, e = logins.resolve(data, str(login or ""))
         except logins.LoginError as err:
             raise RpcError(str(err)) from None

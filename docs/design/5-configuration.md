@@ -27,8 +27,8 @@
 - **The settings a person moves** (the ADR [settings
   audit](../decisions/2026-09-25-settings-audit.md)): **`settings.yml`**, beside `hosts.yml` in the shiftlead home **of the home** — home-
   owned, one file for the org — read by the home's agent on every tick (`sessionorc.settings`). Every call
-  below rewrites it whole, comments dropped; the switch-over window's marker step and its undo do not (each says
-  what it keeps). Its writers, and the keys each writes:
+  below rewrites it whole, comments dropped; a new home's first start adds the marker's line and keeps the rest where
+  the file takes one (§4.9e *A new home, and one of the old shape*). Its writers, and the keys each writes:
   - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
     `settle`, `unattended_keep` (TD-3025), `unattended_ok` (TD-3522), `credits` (TD-4633, *designed, not built*, TD-4662), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
     `scale.suites` (TD-2591), `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
@@ -54,12 +54,8 @@
     `teams.<team>` after the cut-over, `builtins` and `repos.<repo>.builtins`.
   - **The Flows page's Save** (`flow_save`, §4.9c *A switch or a rename re-keys the records*): a renamed stage's
     key in `teams.<team>.at_once`, for each switched team on that flow.
-  - **The switch-over window's move** (§4.9e): the switched `teams`, `builtins.default` and `cut_over`, once,
-    and it drops `sweep.profile`. Its `cut_over` marker step keeps the file's other lines as written, comments
-    with them.
-  - **`ao switch-over undo`** (§4.9e *Going back*): every key, by copying the backup's `settings.yml` back over the
-    home's as the person had it, comments and all (removing the home's where the backup held none), then
-    stripping the `cut_over` line.
+  - **A new home's first start** (§4.9e *A new home, and one of the old shape*): `cut_over`, and
+    `builtins.default` where it writes the file whole.
   - **The host agent's two migrations**: its one-time td-max write of `max: off` under `teams` and of
     `scale.migrated` (§4.9 *On by default*), and its move of a per-profile `usage_gate:` key to its account
     (§6 *A reserve is the account's*, TD-1581).
@@ -186,7 +182,7 @@ reach:                                        # §4.5b *The setting*: the person
   draws every line of `migrate`, each in the line's own words, so a leftover `reserve` is never told as a `ui.yml`, and
   a file with both is told of both. Nothing else takes the key out, but for the
   cut-over's move, which writes a team without it, and `set_settings` refuses one sent to it as a key it does not know.
-  **A team after the cut-over** (§4.9d, TD-1153): written by the switch-over window's move and the team page's own
+  **A team after the cut-over** (§4.9d, TD-1153): written by the team page's own
   calls (below), and read by the stage pass, the team page and `ao team`, `teams.<team>` is the whole of a switched
   team, and gains `repo` (a registered checkout's name),
   `host`, `logins` (logins as `<tool>:<name>` in the order they are tried, §4.2b), `at_once` (the most sessions per stage,

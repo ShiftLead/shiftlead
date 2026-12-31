@@ -1,7 +1,7 @@
 """Which open pull request is an entry's work (design §4.9e *Work in flight*, §4.9c *Ways in*, TD-2051).
 
-The one function the Offer act, the seat for pull requests nobody holds (TD-2053) and the switch-over's check (TD-2071)
-all call, so the three can never disagree. It reads the rows `sessionorc.reports` keeps of a repo's pull requests and
+The one function the Offer act and the seat for pull requests nobody holds (TD-2053) both call, so the two can never
+disagree. It reads the rows `sessionorc.reports` keeps of a repo's pull requests and
 changes nothing.
 
 A caller that asks of many entries makes a `RowIndex` of its rows once and passes that in their place (§4.4 *A stage
@@ -75,8 +75,7 @@ def _newest(row: Mapping[str, Any]) -> tuple[str, int]:
 
 def may_be_work(row: Mapping[str, Any]) -> bool:
     """Whether an open pull request's row may be some entry's work at all: not a fork's, a sync's, the gate sweep's,
-    or a filing pull request's as read at its head. Another login's may be: its entry waits for it (§4.9e). The
-    switch-over's check reads the same test for the branches it names nobody's work."""
+    or a filing pull request's as read at its head. Another login's may be: its entry waits for it (§4.9e)."""
     return (
         isinstance(row.get("number"), int)
         and row.get("state") == "open"
@@ -184,9 +183,8 @@ def entry_work(
 ) -> EntryWork:
     """What `tid`'s open pull requests mean for its offer. `prs` are the repo's rows, or their `RowIndex`, `passed` the
     numbers of those that are no match here (set aside, or left as another's) and `held` the numbers of those a live
-    session holds, which the caller reads with its own view of who is live (the switch-over's check passes the
-    view with every session it will have ended taken as gone). `jobs` are the numbers an open job record names
-    (`stage_job.named_prs`). `repo`, the entry's, says whose prefixes a branch is read by."""
+    session holds, which the caller reads with its own view of who is live. `jobs` are the numbers an open job record
+    names (`stage_job.named_prs`). `repo`, the entry's, says whose prefixes a branch is read by."""
     rows = prs.candidates(tid) if isinstance(prs, RowIndex) else (row for row in prs if may_be_work(row))
     matches = [
         row for row in rows if row.get("number") not in passed and named_ids(row.get("branch"), tid, repo) == {tid}

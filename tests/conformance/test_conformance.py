@@ -593,26 +593,22 @@ def test_models_offers_the_plans_families_or_every_family_unconfirmed(name, tmp_
 
 @pytest.mark.parametrize("name", AGENTS)
 def test_each_family_is_read_from_the_models_names_it_covers(name):
-    """The adapter's table maps a model's name to its family (§4.2b `models`, the switch-over's pin): every family is
-    some name's, and a name the table does not cover is none. The adapter's own `model_family`, which the switch-over
-    reads, answers as its module's table does (TD-2177)."""
-    ad = _declares(name, "model_family")
-    assert "models" in adapters.implements(ad), "model_family reads the table that models offers"
+    """The adapter's table maps a model's name to its family (§4.2b `models`): every family is some name's, and a
+    name the table does not cover is none."""
+    ad = _declares(name, "models")
     mod = sys.modules[type(ad).__module__]
     assert mod.model_family("no-such-model") is None and mod.model_family(None) is None
-    assert ad.model_family("no-such-model") is None
     for family, model in NAMED_MODELS[name]:
         assert mod.model_family(model) == family, model
-        assert ad.model_family(model) == family, model
     assert {f for f, _ in NAMED_MODELS[name]} == set(mod.FAMILIES)
 
 
 @pytest.mark.parametrize("name", AGENTS)
 def test_model_arg_is_the_inverse_of_model_family(name, tmp_path):
-    """§4.3 `model_arg` (TD-2068): the tool's word for each family it offers maps back to that family through
-    `model_family`, with no home, with a home whose cache is missing, and with one whose cache lists other ids."""
+    """§4.3 `model_arg` (TD-2068): the tool's word for each family it offers maps back to that family through the
+    module's `model_family`, with no home, a home whose cache is missing, and one whose cache lists other ids."""
     ad = _declares(name, "model_arg")
-    assert "model_family" in adapters.implements(ad), "model_arg reads model_family's table the other way"
+    assert "models" in adapters.implements(ad), "model_arg reads the table models offers"
     mod = sys.modules[type(ad).__module__]
     (tmp_path / "cached").mkdir()
     listed = {model: {"info": {}} for _, model in NAMED_MODELS[name]}
@@ -620,7 +616,7 @@ def test_model_arg_is_the_inverse_of_model_family(name, tmp_path):
     for home in (None, tmp_path / "missing", tmp_path / "cached"):
         for family in mod.FAMILIES:
             word = ad.model_arg(family, home)
-            assert ad.model_family(word) == family, (family, home, word)
+            assert mod.model_family(word) == family, (family, home, word)
 
 
 # names each tool has run on kmaster (TD-1971), one or more per family

@@ -298,7 +298,7 @@ def precheck_command(root: Path | str, rev: str) -> tuple[str | None, str | None
     return (got.strip(), None) if isinstance(got, str) and got.strip() else (None, None)
 
 
-NO_PRECHECK = "{repo} sets no precheck, so its pull requests cannot finish"  # §4.9d, §4.9e *Blockers* (TD-2421)
+NO_PRECHECK = "{repo} sets no precheck, so its pull requests cannot finish"  # §4.9d (TD-2421)
 NO_PRECHECK_CURE = "set precheck in {repo}'s docs/cadence.toml"
 
 
