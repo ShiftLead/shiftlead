@@ -3872,7 +3872,7 @@ is agent code and needs no grant; a session doing the same work does.
   comes from npm too).
 
   **No function in this repo's code is over a complexity of ten, but one marked with why** (TD-3449: the limit on the
-  Python is built, TD-3710; the pages' JavaScript is *designed, not built*, TD-3735). It is a rule of shiftlead's own code, held by `pdm run lint`, which every
+  Python is built, TD-3710, and on the pages' JavaScript, TD-3735). It is a rule of shiftlead's own code, held by `pdm run lint`, which every
   precheck runs. Complexity is ruff's `C901`: one, and one more for each `if` and `elif`, loop, `except`, a `try`'s `else`,
   `case` (not a last `case _`) and nested function, with all that one holds. It does not count a comprehension or the ifs in it, a ternary, or an `and` or `or`.
   - **The limit is ten from the day it is turned on**, for `src` and `tests`, with no file left out but the vendored ones. It
@@ -3920,8 +3920,11 @@ is agent code and needs no grant; a session doing the same work does.
   - **`ui/app.py` and `agent_tick.py` are marked with the rest and cut after they are divided** (TD-3731 to TD-3734, after TD-3688 and TD-3697). TD-3731 and TD-3733
     hold only functions over 15, so they do not wait for TD-3720. A mark is on
     the `def` line, so it moves with its function (§4.4 *How a slice lands*).
-  - **The pages' JavaScript the same way**, in its linter (*above*): ten from the first day, the same two forms in that linter's own comment, read by the
-    same test (TD-3735), then its slices (TD-3736 to TD-3741). Its linter counts a nested function only by itself, so the figures of the two are not compared.
+  - **The pages' JavaScript the same way**, in its linter (*above*): oxlint's `complexity` at ten over every file it reads, and the same two forms in its own
+    comment, on the line before the function: `// oxlint-disable-next-line complexity -- TD-<n>`, or `-- whole: <reason>`. `tests/test_complexity.py` reads them
+    too, and also fails on any other comment that would turn the rule off: one that names no rule, one over a block or a file, or one under ESLint's name.
+    A mark whose function has come down to ten fails as an unused directive. 196 functions were over ten when it went on, marked for its slices (TD-3736 to TD-3741).
+    Its linter counts a nested function only by itself, so the figures of the two are not compared.
 
   Rejected: **steps of 40, 25, 15 and ten** (above; each file would also be opened up to four times); **leaving the two largest files out until they are
   divided** (they are two of the four files of `src` that change most, and would go on growing); **a list of today's figures in a file of its own** (every slice and every move would

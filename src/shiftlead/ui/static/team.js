@@ -152,6 +152,7 @@ AO.onDraw(function teamPage() {
     };
     let asked = pick.value;  // the flow whose preview is drawn, or the flow run: one pick is read once
     const keep = () => { pick.value = asked = pick.dataset.flow; pane.hidden = true; pane.replaceChildren(); };
+    // oxlint-disable-next-line complexity -- TD-3741
     const draw = (flow, r) => {
       const from = pick.dataset.flow;
       const head = el("div", "note");
@@ -240,6 +241,7 @@ AO.onDraw(function teamPage() {
     if (key) send({ logins: [...order, key] }, [typed, picker].filter(Boolean));
   });
   AO.cures(box, { say: (words) => shout(said, words), add: (key) => send({ logins: [...order, key] }) });
+  // oxlint-disable-next-line complexity -- TD-3741
   box.addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
     if (!b || b.disabled) return;
