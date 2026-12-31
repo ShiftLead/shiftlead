@@ -6178,11 +6178,11 @@
     save(false);
     f.value = rail.find;
     // A pick or a find needs every row (TD-4769): on a cut page the control reads as pressed and the rows stand until
-    // the rest is read; a read that fails leaves the cut lists and unmakes the pick
+    // the rest is read; a read that fails leaves the cut lists and unmakes the pick, the find box's word with it
     const needRows = async () => {
       if (!any(rail) || !inboxCut()) return true;
       const ok = await readInboxRest(LONG);
-      if (!ok) { rail = AO.railPicks(""); save(false); }
+      if (!ok) { rail = AO.railPicks(""); f.value = ""; save(false); }
       inboxFilter();
       return ok;
     };
