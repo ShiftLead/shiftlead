@@ -2,22 +2,29 @@
  "id": "TD-4703",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4703",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4703",
  "pr": 7426,
- "entered_at": "2026-12-30T23:57:17Z",
+ "entered_at": "2026-12-31T00:16:18Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e6b45534a61227fb216284f459b4f52394ace84b",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-30T23:57:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at e6b45534. minor: tests/test_queue_two_steps.py:176, the 'beside' fleet holds with-td-5 (id a) and with-td-005-2 (id b) together, and own is the first by id, so the -2 shape the entry's Done when names is never what the comparison turns on: with Sessions.beside made blind to '-2' that case still passes. Give each name a fleet of its own. tests/test_queue_start.py:121 does cover the shape through card_session, so nothing is unguarded. Checked: old and new source drew the same bytes at 66 of 67 addresses over a seeded home (cut, whole, picks, finds, card pages, ao card's read), the 67th being the find's 503 with its own clock time; the index equalled a plain search in 60,000 random cases; Queue, card and Inbox tests 1434 passed with one browser timeout (test_a_remembered_pick_costs_one_bounded_read) that passed on a rerun of its file, 16 of 16.",
+   "by": "ao-shiftlead-review-td-4703",
+   "to": "protected-read",
+   "head": "e6b45534a61227fb216284f459b4f52394ace84b",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4703",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-30T23:59:00Z",
+    "ended": "2026-12-31T00:16:18Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2350339,
+      "cache_write": 177057,
+      "input": 36,
+      "output": 14821,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1831
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:16:18Z"
   }
  ],
  "intent": null,
