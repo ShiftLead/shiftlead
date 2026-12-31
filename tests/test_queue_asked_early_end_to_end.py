@@ -58,7 +58,7 @@ def _view(repos: dict, records=()) -> dict:
         {},
         lambda e, sec: Markup(ONE.render(e=e, section=sec, board_choices={}, own="r")),
         later,
-        lambda c, item, on_row: {"repo": "r", "ref": item},
+        lambda c, item, on_row, *_: {"repo": "r", "ref": item},
     )
     return queue_view(q, NOW, mail)
 
