@@ -2,22 +2,29 @@
  "id": "TD-4731",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4731",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4731",
  "pr": 7482,
- "entered_at": "2026-12-31T08:43:14Z",
+ "entered_at": "2026-12-31T08:47:18Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "e23457c4a0524300c8d085dbeb9077eda398d45c",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T08:43:14Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7482 at e23457c4a0 against main's code and the two open designs it names (#7453, #7479). No code run. 4 build-changing, 3 minor. 1. build-changing: the new re-read triggers miss the Review and Merged columns. \u00a74.5 item 2 / TD-4775 step 1 re-read on `lists`, a `gone`, a `doing` and a move of the rows. Open PRs come from the repo reading (`pr_rows(r, ...)` in app.py repo_page), and `rows` `rev` compares board, ledger lists, people without the Inbox part, and roots (rows_parts): a PR opened, gone red or closed with no ledger or board change moves no `rev`. The size line and homes band are the same. Today any card delta re-reads within seconds; after the build it waits for the 30 s poll, so \"A re-read is asked for when the lists can have moved\" is false. Say whether a `repos` event of this repo re-reads (and after what, since `r` then comes from the run), or that these boxes may be 30 s old, and test it. 2. build-changing: whose `lists` deltas re-read is not said. The full stream carries every repo's records. \"The page re-reads on that, on a card of its own that went\" and TD-4775 step 1 \"`mine` re-reads on it\" scope `gone` and `doing` to the page but not `lists`. Today `mine` asks `#card-<id>`. Read literally, any session's state or claim change in any repo re-reads; scoped to the page's cards, a record with no card here that the lists read (repo_lanes and completed_rows take the whole fleet) waits for the poll. A new session's card is also not on the page when `mine` runs. Say which. 3. build-changing: TD-4774's second Done-when cannot hold as written. It wants no `inbox` asked with a standing pair and a live events run, but the route's first gather calls `h.person_waits()`, which asks `call(\"inbox\", id=PERSON)` once its cache is older than DEFS_TTL, and the design keeps \"the waits ... where due\" among the reads. One builder takes waits from the kept rows (as TD-4729 does, with its who_note rules, none written here), another primes the cache in the test. Say which. 4. build-changing: the design and TD-4774 lean on TD-4729's design, which is not on main (#7453 open; TD-4729 is Blocked by decision (paul), after four first reads). \u00a74.5 cites \"its design's item 1\" and \"the same rule as on the Sessions page\"; TD-4774 step 2 says to bring the events run's readings and its minute after the last stream \"as its entry says\", and TD-4743 does not exist on main (Fanout.leave cancels the run at once today). TD-4774 has no Blocked by, so it can be claimed with nothing to read. TD-4776 step 0 waits for TD-4729's three builds, which may never be filed as described. Write what TD-4774 needs here, or block it on TD-4729, and say what TD-4776 does if those builds change. 5. minor: Doing's ages would move its box's digest. They are `data-doing-at` spans, which neither `clockless` nor `part_etag`'s CLOCK_WORDS empties, and they are not the \"bare\" ages TD-4775 step 2 says to wrap (TD-4729 names `data-doing-at` for this; TD-4731 does not). The twice-rendered test would catch it. 6. minor: Worth keeping says \"no step to a change or a session\", but every `session` delta gains a LIST_KEYS comparison, and TD-4774 may add the run's minute after its last stream (a subscription kept open with no page). Name them. 7. minor: the synopsis's What it assumes leaves out that the expected times count on TD-4729's builds, which wait on an open design and your answer to it.",
+   "by": "ao-shiftlead-first-read-td-4731",
+   "to": "design",
+   "head": "e23457c4a0524300c8d085dbeb9077eda398d45c",
+   "findings": {
+    "all": 7,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4731",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T08:44:25Z",
+    "ended": "2026-12-31T08:47:18Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1585818,
+      "cache_write": 191374,
+      "input": 26,
+      "output": 12813,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0523
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T08:47:18Z"
   }
  ],
  "intent": null,
