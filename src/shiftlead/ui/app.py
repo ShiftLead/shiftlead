@@ -2498,16 +2498,35 @@ class Readings:
         the reason logged) it is None too: the request derives, and draws what that meets, never *still loading*."""
         if self.rows is None or _DERIVING.get():
             return None
-        wait = None  # a read of its own: `rows.WAIT`
-        if (box := _ROWS_DEADLINE.get()) is not None:  # the request's one bound, set by its first wait
-            wait = max(0.0, box.setdefault("at", time.monotonic() + rows_mod.WAIT) - time.monotonic())
         press = _ROWS_PRESS.get()
-        got = await self.rows.get(at=_ROWS_AT.get(), wait=wait, press=press)
-        if press and (box := _ROWS_DEADLINE.get()) is not None:  # `X-Rows-After`: built after that press or not
-            box["after"] = self.rows.after(press)
+        got = await self.rows.get(at=_ROWS_AT.get(), wait=self._wait_left(), press=press)
+        self._say_after(press)
         if got is None:
             loading = rows_mod.KEEP and not self.rows.failing and not _ROWS_DERIVE.get()
             return _rows_loading() if loading else None
+        return got
+
+    def _wait_left(self) -> float | None:
+        """What is left of the request's one bound on waiting for the kept rows, set by its first wait; None for a
+        read of its own (`rows.WAIT`)."""
+        if (box := _ROWS_DEADLINE.get()) is None:
+            return None
+        return max(0.0, box.setdefault("at", time.monotonic() + rows_mod.WAIT) - time.monotonic())
+
+    def _say_after(self, press: int) -> None:
+        """`X-Rows-After`: whether the rows read were built after the press the request sends."""
+        if press and self.rows is not None and (box := _ROWS_DEADLINE.get()) is not None:
+            box["after"] = self.rows.after(press)
+
+    async def pair(self) -> rows_mod.Pair | None:
+        """The kept pair a Queue or card page draws (§4.5 screen 12 *The Queue's own time* item 2, TD-4704): the
+        keeper's `queue` reading with the rows kept beside it, waiting only for counts or a press serial this request
+        names. None where this process keeps no rows."""
+        if self.rows is None:
+            return None
+        press = _ROWS_PRESS.get()
+        got = await self.rows.pair(at=_ROWS_AT.get(), wait=self._wait_left(), press=press)
+        self._say_after(press)
         return got
 
     async def found(self) -> tuple[cardfind.Index | None, bool]:
@@ -3253,7 +3272,7 @@ class Readings:
         token = _ROWS_DERIVE.set(True)  # before a first build, derived: `ao card` has no loading note (TD-3217)
         try:
             fleet = await self.call("list")
-            _, mail = await card_mail(self, fleet, card_index(queue), None, queue.get("cards") or (), raw=True)
+            _, mail = await card_mail(self, fleet, card_index(queue), queue.get("cards") or (), raw=True)
         except HTTPException as e:
             raise CardRefused("down" if e.status_code == 503 else "refused", str(e.detail)) from e
         finally:
@@ -3755,6 +3774,7 @@ def create_app() -> FastAPI:
         inbox_rev=lambda: rd.rows.inbox_rev if rd.rows is not None else None,  # its revision now (TD-3262)
         looking=rd.looking,  # the person inbox's `watching` read, its answer set aside (TD-3262)
         mine=rd.mine,  # …and the person's view of them: the cards' mail (TD-3217)
+        pair=rd.pair,  # …and the kept pair a Queue or card page draws (TD-4704)
         found=rd.found,  # the find's index of the kept rows, made at an ask where they have none (TD-3942, TD-4157)
         rows_down=lambda: rd.rows.down if rd.rows is not None else None,
         team_spend=rd.team_spend,  # each team card's *spend* figure (TD-832)
@@ -5961,7 +5981,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     # second (TD-4619), and the rows a press took away are held out of them whatever their counts
                     _ROWS_AT.set(None)
                     # with the card, so an *answered — waiting on <asker>* item counts as the page drew it (TD-1843)
-                    read = (await card_mail(h, records, index, None, [card], raw=True, sessions=sessions))[1]
+                    read = (await card_mail(h, records, index, [card], raw=True, sessions=sessions))[1]
                     if not read.get("loading"):  # no rows built yet is unread too: never a card with no item
                         mail = read
                         wants = card_wants((mail.get("cards") or {}).get(str(card.get("id"))), "", False)
@@ -6866,7 +6886,6 @@ async def card_mail(
     h: Any,
     fleet: list[dict[str, Any]],
     index: Any,
-    drawn: Any = None,
     cards: Any = (),
     raw: bool = False,
     starts: bool = True,
@@ -6874,20 +6893,16 @@ async def card_mail(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """What is attached to each Queue card (§4.5 screen 12 *What is attached to a card*, TD-771, TD-828): the
     Inbox's own sections over the same reads, and `attach`'s cards, each `home: queue` row in its card's section —
-    with *Later*'s ledger rows and the board's lines not yet due, folded or not, whose entry a card holds. `drawn(e,
-    section, choices)` draws a row (the Queue page, by the Inbox's own renderer), each Decide or Do item with its
-    own Start session on its card of `cards` (`item_start`, TD-1246); the start road draws none and reads each
-    item's id. `h` is the app's namespace or a `Readings`; `raw` is `attach`'s (`ao card`'s read, TD-1411). No row
-    is drawn here: each item carries what draws it (`attach`, `queue_view`'s second step). `sessions` is the request's
-    index of `fleet` where it has made one."""
-    choices = board_choices()  # once for the request, never once a row (§4.5 *Page loads*, TD-879)
+    with *Later*'s ledger rows and the board's lines not yet due, folded or not, whose entry a card holds. It draws no
+    row (the Queue's pages attach and draw from their own read, `queue_read`): the start road and `ao card` read each
+    item's id and fields. `h` is the app's namespace or a `Readings`; `raw` is `attach`'s (`ao card`'s read,
+    TD-1411). `sessions` is the request's index of `fleet` where it has made one."""
     mine = await h.mine() if hasattr(h, "mine") else None
     if mine is not None:  # the person's view kept by the rows' build: read, never derived (TD-3217)
         sections, later = mine["sections"], mine["later"]
     else:
-        sections, later = await mail_reading(h, fleet, index, choices)
-    row = (lambda e, sec: drawn(e, sec, choices)) if drawn else (lambda e, sec: "")
-    mail = attach_cards(sections, later, sessions or fleet, cards, row, raw=raw, starts=starts)
+        sections, later = await mail_reading(h, fleet, index)
+    mail = attach_cards(sections, later, sessions or fleet, cards, lambda e, sec: "", raw=raw, starts=starts)
     if mine is not None and mine.get("loading"):  # `_rows_loading()`'s: no row, which is not *no item* (TD-4619)
         mail["loading"] = True
     return sections, mail
@@ -7138,113 +7153,158 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return JSONResponse({"error": f"no open card holds {id}"}, status_code=404)
         return JSONResponse(json.loads(json.dumps(got, default=str)))  # rows carry dates
 
-    async def queue_read(request: Request) -> SimpleNamespace:
-        """The Queue's reading as its pages draw it (§4.5 screen 12; TD-771, TD-1762): the `queue` RPC, what is
-        attached to each card (the Inbox's own sections over the same reads, each `home: queue` row drawn in its
-        card's section by the Inbox's own renderer), the teams, and the promote reading — the Queue page's and a
-        card's page's one road; both draw each item whole, every control on it (§4.5 screen 12 *An item is answered
-        where it is read*, TD-1808)."""
+    async def queue_read(request: Request, *also: str) -> SimpleNamespace:
+        """The reads a Queue or card page draws from (§4.5 screen 12; TD-771, TD-1762), the two pages' one road.
+
+        The cards and what is attached to them are the **kept pair** (§4.5 *The Queue's own time* item 2, TD-4704):
+        the rows' keeper's `queue` reading with the person's sections and *Later*, with no `queue` RPC, no wait for a
+        build and no copy. Where the pair does not stand the cards come from the `queue` RPC and are drawn with the
+        rows kept, taken before the RPC is asked, with no second wait. Where no rows are kept, or the pair has no
+        `queue` reading, the whole road is the RPC and then the rows at or past it. `rev` is that of the rows drawn,
+        None where none are kept. The other reads are asked at once: `list` and `host`, and for a whole page `usage`,
+        `gate` and `also`; each comes back as its answer or the failure it met."""
+        repos_omit(REPOS_OMIT_INBOX)
+        with timing.step("rows"):
+            pair = await h.pair()
+        mine = None if pair is None or pair.queue is None else (pair.got.get("people") or {}).get(PERSON)
+        rev = None if h.rows.peek() is None else h.rows.rev
         agent_down, got, why = False, None, ""
-        try:
-            got = await call("queue")
-        except HTTPException as e:
-            if e.status_code == 503:
-                agent_down = True
+        if mine is not None and pair.stands:
+            got = pair.queue
+        else:
+            try:
+                got = await call("queue")
+            except HTTPException as e:
+                if e.status_code == 503:
+                    agent_down = True
+                else:
+                    why = f"the home did not serve the Queue: {e.detail}"  # an older home: no `queue` RPC
+            if mine is None:
+                wait_for_queue(got)  # the cards' mail is read at or past the cards (TD-3217)
+        asks = ["list", "host", *([] if request.query_params.get("part") else ["usage", "gate", *also])]
+        answers = await asyncio.gather(*(call(m) for m in asks), return_exceptions=True)
+        said = dict(zip(asks, answers, strict=True))
+        fleet, listed = said["list"], True
+        if isinstance(fleet, BaseException):
+            if not isinstance(fleet, HTTPException):
+                raise fleet
+            if fleet.status_code == 503 and got is not None:  # gone since the cards were kept
+                agent_down, got = True, None
+            fleet, listed = [], False
+        # the promote reading, read once: the completed lines' live mark (TD-904) and the top bar's build chip
+        info: dict[str, Any] | None = None
+        with contextlib.suppress(Exception):  # display only, as the chip is: no mark, never a failed page
+            if not agent_down and not isinstance(said["host"], BaseException):
+                info = dict(said["host"])
+        sections, later, loading, defined, choices = None, None, False, False, None
+        if got is not None and listed:
+            if mine is not None:
+                held = pair.held  # the rows a press holds out, dropped into new lists: the kept ones are shared
+                sections = sections_held(mine["sections"], held, datetime.now(UTC)) if held else mine["sections"]
+                later = mine["later"]
             else:
-                why = f"the home did not serve the Queue: {e.detail}"  # an older home: no `queue` RPC
-        wait_for_queue(got)  # the cards' mail is read at or past the cards (TD-3217)
-        loading = bool(got is not None and ((await h.kept()) or {}).get("loading"))
-        fleet: list[dict[str, Any]] = []
-        sessions: Sessions | None = None
-        mail: dict[str, Any] = {}
-        tabs: dict[str, int] = {}  # the top bar's numbers at first paint
-        director = False  # the Director chip (§4.9b *The Director filter*, TD-1935)
-        if got is not None:
-            # what is attached to a card (§4.5 screen 12, TD-771, TD-828)
-            repos_omit(REPOS_OMIT_INBOX)
-            with contextlib.suppress(HTTPException), timing.step("mail"):  # a page's step (TD-3250)
-                fleet = await call("list")
-                one = templates.get_template("queue_mail.html")
-                origin = page_origin(request)
-                whole = request.url.path.startswith("/card/")  # a card's own page reads each *context* whole
-                sections, mail = await card_mail(
-                    h,
-                    fleet,
-                    card_index(got),
-                    # the card's own repo, which *The Queue's words* bare ids by (§4.5 screen 12, TD-1809)
-                    lambda e, sec, choices: Markup(
-                        one.render(
-                            e=e,
-                            section=sec,
-                            origin=origin,
-                            board_choices=choices,
-                            own=own_repo(e.get("on_card")),
-                            whole_folds=whole,
-                        )
-                    ),
-                    # a kept card's items start sessions too (TD-1618): its id must be in `by_id`
-                    [*(got.get("cards") or ()), *(got.get("completed") or ())],
-                    sessions=(sessions := as_sessions(fleet)),
-                )
-                tabs = tab_counts(sections)
-                director = director_shown(await director_defined(h), sections)
+                with contextlib.suppress(HTTPException), timing.step("rows"):
+                    kept = await h.mine()
+                    if kept is not None:
+                        sections, later, loading = kept["sections"], kept["later"], bool(kept.get("loading"))
+                    else:  # no keeper: derived, as before it
+                        choices = board_choices()  # once for the request: the drawing takes these
+                        sections, later = await mail_reading(h, fleet, card_index(got), choices)
+        if sections is not None:
+            defined = await director_defined(h)  # the Director chip (§4.9b *The Director filter*, TD-1935)
         teams: dict[str, str] = {}
         with contextlib.suppress(Exception):
             teams = {n: t.repo for n, t in (await h.defs()).teams.items() if t.repo}
         # every switched team, a file defining it or not, on its setting's repo: its chip (§4.9d, TD-2584)
         teams.update(uiconf.switched_teams())
-        # the promote reading, read once: the completed lines' live mark (TD-904) and the top bar's build chip
-        info: dict[str, Any] | None = None
-        if not agent_down:
-            with contextlib.suppress(Exception):  # display only, as the chip is: no mark, never a failed page
-                info = dict(await call("host"))
         return SimpleNamespace(
             agent_down=agent_down,
             loading=loading,
             got=got,
             why=why,
             fleet=fleet,
-            sessions=sessions,
-            mail=mail,
-            tabs=tabs,
+            said=said,
+            sections=sections,
+            later=later,
+            rev=rev,
             teams=teams,
             info=info,
-            director=director,
+            defined=defined,
+            choices=choices,
         )
 
-    async def page_chrome(request: Request, rd: SimpleNamespace, active: str) -> dict[str, Any]:
+    def queue_attached(request: Request, rd: SimpleNamespace) -> SimpleNamespace:
+        """What is attached to each card (§4.5 screen 12, TD-771, TD-828) from `queue_read`'s rows, each row drawn by
+        the Inbox's own renderer when its card is (`queue_view`'s second step), with the sessions' index, the top
+        bar's numbers and whether the **Director** chip is drawn. It reads the kept rows and writes none of them."""
+        none = SimpleNamespace(mail={}, sessions=None, tabs={}, director=False)
+        if rd.sections is None:
+            return none
+        # once for the request, never once a row (§4.5 *Page loads*, TD-879)
+        choices = rd.choices if rd.choices is not None else board_choices()
+        one = templates.get_template("queue_mail.html")
+        origin = page_origin(request)
+        whole = request.url.path.startswith("/card/")  # a card's own page reads each *context* whole
+        sessions = as_sessions(rd.fleet)
+
+        def row(e: Mapping[str, Any], sec: str) -> Markup:
+            # the card's own repo, which *The Queue's words* bare ids by (§4.5 screen 12, TD-1809)
+            own = own_repo(e.get("on_card"))
+            return Markup(
+                one.render(e=e, section=sec, origin=origin, board_choices=choices, own=own, whole_folds=whole)
+            )
+
+        # a kept card's items start sessions too (TD-1618): its id must be in `attach_cards`' cards
+        cards = [*(rd.got.get("cards") or ()), *(rd.got.get("completed") or ())]
+        mail = attach_cards(rd.sections, rd.later, sessions, cards, row, raw=False, starts=True)
+        if rd.loading:  # `_rows_loading()`'s: no row, which is not *no item* (TD-4619)
+            mail["loading"] = True
+        director = director_shown(rd.defined, rd.sections)
+        return SimpleNamespace(mail=mail, sessions=sessions, tabs=tab_counts(rd.sections), director=director)
+
+    async def page_chrome(rd: SimpleNamespace, tabs: Mapping[str, int], active: str) -> dict[str, Any]:
         """A full Queue or card page's top bar (§4.5 *Top bar*): the host, the numbers, the usage and build chips."""
-        fleet = rd.fleet
-        with contextlib.suppress(HTTPException):
-            fleet = fleet or ([] if rd.agent_down else await call("list"))
+        usage, gate = rd.said.get("usage"), rd.said.get("gate")
+        chip: dict[str, Any] = {}
+        if not rd.agent_down and not isinstance(usage, BaseException):
+            chip = await chip_usage(call, rd.fleet, usage, {} if isinstance(gate, BaseException) else gate)
         return {
-            **rd.tabs,
+            **tabs,
             "host": host_name(),
             "active": active,
             "volatile": hosts.local_host().volatile,
-            "usage": {} if rd.agent_down else await chip_usage(call, fleet),
+            "usage": chip,
             "build_chip": None if rd.agent_down or rd.info is None else await chip_build(call, rd.info),
         }
 
-    async def part_page(
-        request: Request, rd: SimpleNamespace, part_name: str, page_name: str, ctx: dict[str, Any], **more: Any
-    ) -> Response:
-        """A Queue or card page's answer (§4.5 *Responsiveness* rule 4, TD-3481): the part rendered once, its
-        validator the digest of it (`part_etag`). `part=1` is the part alone, `304` with no body where the request's
-        `If-None-Match` is that digest; the full page draws the same render inside it and carries the digest as
-        `data-etag`. No `Cache-Control`: a `no-store` answer to a script's request keeps a page out of the browser's
-        back-forward cache."""
+    def part_draw(request: Request, part_name: str, ctx: dict[str, Any]) -> tuple[Any, str]:
+        """A part rendered once, and its validator, the digest of it (`part_etag`; §4.5 *Responsiveness* rule 4,
+        TD-3481)."""
         answer = templates.TemplateResponse(request, part_name, ctx)
         with timing.step("render"):  # the digest's pass over the whole part is no wait in no named step (TD-3481)
-            tag = part_etag(answer.body)
+            return answer, part_etag(answer.body)
+
+    async def part_page(
+        request: Request,
+        rd: SimpleNamespace,
+        drawn: SimpleNamespace,
+        page_name: str,
+        **more: Any,
+    ) -> Response:
+        """A Queue or card page's answer from its drawn part. `part=1` is the part alone, `304` with no body where
+        the request's `If-None-Match` is its digest; the full page draws the same render inside it, carries the digest
+        as `data-etag` and the drawn rows' `rev` as `data-rev`, never in the part (§4.5 *The Queue's own time*). No
+        `Cache-Control`: a `no-store` answer to a script's request keeps a page out of the browser's back-forward
+        cache."""
         if request.query_params.get("part"):
-            if request.headers.get("if-none-match") == tag:
-                return Response(status_code=304, headers={"ETag": tag})
-            answer.headers["ETag"] = tag
-            return answer
-        page = {**ctx, **await page_chrome(request, rd, "Queue"), **{k: f() for k, f in more.items()}}
-        page["part_html"] = Markup(answer.body.decode())
-        page["part_etag"] = tag
+            if request.headers.get("if-none-match") == drawn.tag:
+                return Response(status_code=304, headers={"ETag": drawn.tag})
+            drawn.answer.headers["ETag"] = drawn.tag
+            return drawn.answer
+        page = {**drawn.ctx, **await page_chrome(rd, drawn.tabs, "Queue"), **more}
+        page["part_html"] = Markup(drawn.answer.body.decode())
+        page["part_etag"] = drawn.tag
+        page["rows_rev"] = rd.rev
         return templates.TemplateResponse(request, page_name, page)
 
     @app.get("/api/queue/find")
@@ -7297,7 +7357,14 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if qp.get("card") and not qp.get("part"):
             keep = urlencode([(k, qp[k]) for k in ("row", "item") if qp.get(k)])
             return RedirectResponse(f"/card/{quote(qp['card'], safe='')}{'?' + keep if keep else ''}", status_code=303)
-        rd = await queue_read(request)
+        rd = await queue_read(request, "intake")
+        # off the loop, so a press or another page is answered meanwhile (§4.5 *The Queue's own time* item 2)
+        drawn = await asyncio.to_thread(queue_draw, request, rd)
+        return await part_page(request, rd, drawn, "queue.html", **drawn.more)
+
+    def queue_draw(request: Request, rd: SimpleNamespace) -> SimpleNamespace:
+        """The Queue's view, its attached rows, the part and its digest, and *Entries to review* with them for a
+        whole page: one call on a worker thread."""
         # the filter row (§4.5 screen 12 *Filters*, §4.5a *Queue page: filters, find*): carried in the URL,
         # what it hides marked, never dropped — a move's neighbours are the whole Up next order
         picks = queue_picks(request.query_params)
@@ -7308,10 +7375,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # the view in two steps, both the step `view` (§4.5 screen 12 *The Queue's own time* item 1, TD-4703): every
         # card as far as the counts, the picks and a stub read, then, after the cut, the sent cards and lines drawn
         with timing.step("view"):
+            at = queue_attached(request, rd)
             view = send_window(
                 apply_picks(  # a moved repo's steps in their box first (TD-4092)
                     gather_steps(
-                        queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.sessions or rd.fleet, draw=False)
+                        queue_view(rd.got, datetime.now(UTC), at.mail, promotes, at.sessions or rd.fleet, draw=False)
                     ),
                     picks,
                     rd.teams,
@@ -7331,7 +7399,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "q": view,
             "picks": picks,
             "pq": picks_query,
-            "chips": filter_chips(rd.teams, view["repos"], picks["team"], rd.director),
+            "chips": filter_chips(rd.teams, view["repos"], picks["team"], at.director),
             "team_repos": rd.teams,  # a team chip's repo, which the browser's apply reads as the server's does (TD-829)
             "labels": WINDOW_LABEL,
             "words": WINDOW_WORD,
@@ -7339,50 +7407,41 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "agent_down": rd.agent_down,
             "rows_loading": rd.loading,  # before the first build: still loading (TD-3217)
         }
-        if part:
-            return await part_page(request, rd, "queue_part.html", "queue.html", ctx)
-        review = await review_part(request, rd.got)
-        return await part_page(
-            request,
-            rd,
-            "queue_part.html",
-            "queue.html",
-            ctx,
-            review_html=lambda: Markup(review.body.decode()),
-            review_etag=lambda: review.headers["ETag"],
-        )
+        answer, tag = part_draw(request, "queue_part.html", ctx)
+        more: dict[str, Any] = {}
+        if not part:
+            got, why = rd.said["intake"], ""
+            if isinstance(got, BaseException):
+                if not isinstance(got, HTTPException):
+                    raise got
+                got, why = None, "" if got.status_code == 503 else str(got.detail)
+            review, review_tag = review_draw(request, got, why, rd.got)
+            more = {"review_html": Markup(review.body.decode()), "review_etag": review_tag}
+        return SimpleNamespace(answer=answer, tag=tag, ctx=ctx, tabs=at.tabs, more=more)
 
-    async def review_part(request: Request, queue: Any, *, alone: bool = False) -> Response:
-        """*Entries to review* drawn from the home's `intake` reading (§4.9f, TD-3639), its digest as `ETag`;
-        `304` where the request's `If-None-Match` is that digest. In the whole page, a home that cannot be read says so
-        in the section's place, and the host agent down says nothing more than the lists do; `alone`, the re-read, it
-        is the home's status, so the page changes nothing it has drawn."""
-        got, why = None, ""
-        try:
-            got = await call("intake")
-        except HTTPException as e:
-            if alone:
-                raise
-            why = "" if e.status_code == 503 else str(e.detail)
+    def review_draw(request: Request, got: Any, why: str, queue: Any) -> tuple[Any, str]:
+        """*Entries to review* drawn from the home's `intake` reading (§4.9f, TD-3639), and its digest; `why` is why
+        it could not be read, said in the section's place."""
         ctx = {
             "r": entries_review.view(got, datetime.now(UTC), entries_review.titles(queue)) if got else None,
             "why": why,
             "earlier": bool(request.query_params.get("earlier")),
         }
-        answer = templates.TemplateResponse(request, "queue_review.html", ctx)
-        tag = part_etag(answer.body)
+        return part_draw(request, "queue_review.html", ctx)
+
+    @app.get("/queue/review")  # a part of the Queue and no page: its refusal is JSON
+    async def queue_review(request: Request):
+        """*Entries to review* alone (§4.9f, TD-3639), which the Queue re-reads on the `intake` event and its poll,
+        its digest as `ETag`; `304` where the request's `If-None-Match` is that digest. A home that cannot be read is
+        the home's status, so the page changes nothing it has drawn."""
+        queue = None
+        with contextlib.suppress(HTTPException):  # its titles alone, for *Is this TD-214?*: the section draws without
+            queue = await call("queue", omit=["completed.entries"])
+        answer, tag = review_draw(request, await call("intake"), "", queue)
         if request.headers.get("if-none-match") == tag:
             return Response(status_code=304, headers={"ETag": tag})
         answer.headers["ETag"] = tag
         return answer
-
-    @app.get("/queue/review")  # a part of the Queue and no page: its refusal is JSON
-    async def queue_review(request: Request):
-        """*Entries to review* alone (§4.9f, TD-3639), which the Queue re-reads on the `intake` event and its poll."""
-        queue = None
-        with contextlib.suppress(HTTPException):  # its titles alone, for *Is this TD-214?*: the section draws without
-            queue = await call("queue", omit=["completed.entries"])
-        return await review_part(request, queue, alone=True)
 
     @app.post("/api/intake/act")
     async def api_intake_act(request: Request):
@@ -7417,9 +7476,16 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         carries where the page opens at load (`data-goto`: the card drawing `item=` or `row=`, else the Queue's find
         for the id)."""
         rd = await queue_read(request)
-        with timing.step("views"):  # the Queue's view, the card found in it and where it went (TD-3250)
+        drawn = await asyncio.to_thread(card_draw, request, cid, rd)  # off the loop, as the Queue's
+        more = {} if request.query_params.get("part") else {"board_choices": board_choices()}
+        return await part_page(request, rd, drawn, "card_page.html", **more)
+
+    def card_draw(request: Request, cid: str, rd: SimpleNamespace) -> SimpleNamespace:
+        """A card page's view of the Queue, its card in it, the part and its digest: one call on a worker thread."""
+        with timing.step("view"):  # the Queue's view, the card found in it and where it went (TD-3250)
+            at = queue_attached(request, rd)
             promotes = (rd.info or {}).get("promotes")
-            view = queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.sessions or rd.fleet, draw=False)
+            view = queue_view(rd.got, datetime.now(UTC), at.mail, promotes, at.sessions or rd.fleet, draw=False)
             found = card_page_find(view, cid) if rd.got is not None else None
             if found:  # the found card, or line, alone takes the second step (TD-4703)
                 draw_card(found.get("card") or found["line"])
@@ -7459,7 +7525,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "cid": cid,
             "found": found,
             "c": c,
-            "synopses": await asyncio.to_thread(cardpage.synopses, c),
+            "synopses": cardpage.synopses(c),
             "line": (found or {}).get("line"),
             "group": (found or {}).get("group") or "",
             "group_word": GROUP_WORD.get((found or {}).get("group") or "", ""),
@@ -7475,7 +7541,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "agent_down": rd.agent_down,
             "rows_loading": rd.loading,  # before the first build: still loading (TD-3217)
         }
-        return await part_page(request, rd, "card_part.html", "card_page.html", ctx, board_choices=board_choices)
+        answer, tag = part_draw(request, "card_part.html", ctx)
+        return SimpleNamespace(answer=answer, tag=tag, ctx=ctx, tabs=at.tabs)
 
     async def spend_reading(picks: dict[str, Any]) -> dict[str, Any]:
         """`seats` over the page's window, period and team (§4.4 *Spend per seat*, TD-859)."""

@@ -112,7 +112,7 @@ def test_one_renderer_draws_both_pages():
     for name in ("queue_card.html", "queue_row.html", "queue_part.html", "queue_mail.html"):
         assert "preview" not in (UI / "templates" / name).read_text(), name
     app = (UI / "app.py").read_text()
-    assert "async def queue_read(request: Request) -> SimpleNamespace:" in app and "preview=" not in app
+    assert "async def queue_read(request: Request, *also: str) -> SimpleNamespace:" in app and "preview=" not in app
     assert '"addr"' not in (UI / "queue.py").read_text()
     css = (UI / "static" / "app.css").read_text()
     assert not re.search(r"\.qp(line|sent|ans|card|review)\b", css) and ".qownpage" in css
