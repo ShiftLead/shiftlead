@@ -1,0 +1,64 @@
+{
+ "id": "answer-TD-4742",
+ "seat": "board-answers",
+ "object": "TD-4742",
+ "team": "ao-grind",
+ "flow": null,
+ "stage": null,
+ "holder": "ao-shiftlead-job-answer-td-4742",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-31",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null,
+ "asked": {
+  "id": "TD-4742",
+  "person": "paul",
+  "kind": "decision",
+  "state": "answered",
+  "sentence": "Should a large card on the Queue be divided into smaller ones?",
+  "last": false,
+  "answers": [
+   {
+    "label": "Leave it as it is",
+    "consequence": "a session closes this and nothing changes",
+    "lifts": false,
+    "recommended": true
+   },
+   {
+    "label": "Leave out what only waits",
+    "consequence": "a session writes that rule into the design and files its build",
+    "lifts": true,
+    "recommended": false
+   },
+   {
+    "label": "Divide by part alone",
+    "consequence": "a session designs that, with how a card shows that it waits on another",
+    "lifts": true,
+    "recommended": false
+   }
+  ],
+  "recommended": "Leave it as it is. A title and a line for what is next cure what you saw on that card. Leaving out what only waits hardly changes the large cards, and dividing by part alone hides what waits on what.",
+  "caveats": null,
+  "context": "A card joins every entry that waits on another or is part of it, with no exception, which you agreed to in October. So one card can hold several pieces of work, and moving it up the Queue moves all of them. On 30 December the Queue had 642 cards. 22 held more than five open entries, and the largest held 121.\n\n- **As it is, with a good title.** Large cards get a title of their own and a line saying what is next, whatever you answer here (TD-4736). Work that something else waits on moves up with it.\n- **Leave out what only waits.** An entry that waits on a card, that nothing there waits on, and that is part of nothing there becomes a card of its own. That gives 683 cards. The largest still holds 119, and the TD-2215 card goes from 70 open entries to 67.\n- **Only what is part of the same thing.** The Queue would have 741 cards and the largest would hold 33. The TD-2215 card would be nine. You could order the pieces apart, but one you move up may wait on a card far below it, and you would have to move that one too.",
+  "asks_again": null,
+  "answered": {
+   "date": "2026-12-31",
+   "words": "Leave it as it is",
+   "by": "paul",
+   "delegate": null,
+   "scope": null
+  },
+  "due": null,
+  "overdue": false,
+  "doer": null,
+  "scope": null,
+  "covers": [],
+  "title": "Work that shares only a blocker is on one card, and moves as one"
+ }
+}
