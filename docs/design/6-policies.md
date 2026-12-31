@@ -2655,7 +2655,7 @@ is agent code and needs no grant; a session doing the same work does.
   hand. The pair, the going back by hand beside it (*A rollback* → *What it does not reach*), and any repo's
   `run` started by hand are **the person's, typed by the person**, in a terminal outside ShiftLead or in
   a shell pane of theirs (**Open shell here** makes a new one only while a host agent answers).
-  They are for four cases, the ones **no press can reach**:
+  They are for three cases, the ones **no press can reach**:
   - **a first install**, before any host agent runs to answer a press;
   - **a press that cannot run**: the host agent does not start or answer, or it answers and neither the row nor
     `ao promote` runs — for a going back `ao` alone, since a rollback is never the page's. An `ao` gone, or a
@@ -2665,13 +2665,14 @@ is agent code and needs no grant; a session doing the same work does.
     it, and is pressed again once that is cured;
   - **a repo whose checkout is on a node only**, which has no promote (above), so no press whatever answers: the
     person starts its `run` in that checkout, on that node, each time, and the home reads, tags and holds
-    nothing for it;
-  - **a repo with a typed block** (*A deploy only the person can run*; *designed, not built*, TD-4725), whose command is
-    the person's each time.
+    nothing for it.
 
   Everywhere else the press is the road, since only a run writes `last.json` and tags what is live (*A copy
   installed by hand*). An agent asked to promote answers with the press (the row, or the `ao promote` line for
-  the person to type) and, in those four cases, with the pair, the going back or the `run` for the person to type.
+  the person to type) and, in those three cases, with the pair, the going back or the `run` for the person to type.
+  **A repo with a typed block** (*A deploy only the person can run*; *designed, not built*, TD-4725) has no press, no pair
+  and no `run`: its deploy is the command its block gives, the person's to type each time, and an agent asked to promote
+  it answers with that command, each part's where it has several, and where to type it.
   A line the person types into a ShiftLead-run session's prompt (Claude Code's `!`) runs as that session
   (§4.8a): `ao promote` from it is refused, while the pair runs there, the `ao service install` of main's head
   finding the user's manager itself (§4.1, TD-2420). **A going back sets the manager's directory itself**: the commit it
