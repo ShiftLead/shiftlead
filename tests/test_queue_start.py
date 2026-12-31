@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from attached import drawn as drawn_attach
 from conftest import scratch_dir
 from test_queue import NOW, _by_id, _cards, _entry, _repo
 from test_ui_inbox_ledger import MANAGER, _start_world
@@ -20,7 +21,7 @@ from test_ui_queue import card, client, fake, queue, row
 
 from sessionorc.queue import card_entries
 from shiftlead import repoconfig
-from shiftlead.ui.queue import attach, card_session, item_ref, item_start, queue_view, waits_on_me
+from shiftlead.ui.queue import card_session, item_ref, item_start, queue_view, waits_on_me
 
 
 def _read(tmp: Path, entries: list[str], **marks: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -436,11 +437,11 @@ def test_attach_hands_each_decide_and_do_item_its_start_but_a_red_pr():
         asked.append((cid, item, on_row))
         return {"item": item}
 
-    attach({"needs": es[:2], "fyi": es[2:]}, lambda e, sec: seen.append(e) or "", (), start)
+    drawn_attach({"needs": es[:2], "fyi": es[2:]}, lambda e, sec: seen.append(e) or "", (), start)
     assert asked == [("s#TD-020", "m-1", "s#TD-020")], "a red PR and a Read item ask nothing; the item's row rides"
     assert [e["start"] for e in seen] == [{"item": "m-1"}, {}, {}]
     seen.clear()
-    attach({"needs": es[:1]}, lambda e, sec: seen.append(e) or "")
+    drawn_attach({"needs": es[:1]}, lambda e, sec: seen.append(e) or "")
     assert seen[0]["start"] == {}, "with no `start` reader no item draws one"
 
 

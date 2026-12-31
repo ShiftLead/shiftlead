@@ -12,11 +12,12 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from attached import drawn as drawn_attach
 from markupsafe import Markup
 from test_queue import NOW
 from test_queue_item_shape import card, inbox
 
-from shiftlead.ui.queue import CONTEXT, LOOSE, asked_entries, attach, covered, holds_of, item_home, split_later
+from shiftlead.ui.queue import CONTEXT, LOOSE, asked_entries, covered, holds_of, item_home, split_later
 
 TODAY = NOW.date().isoformat()
 DESIGN = "**One more round?** Context: TD-050 decision (paul). Parts: TD-052, TD-051. Due: 2026-11-20."
@@ -104,13 +105,13 @@ def test_a_covered_entry_on_another_card_is_a_mention_and_draws_no_block():
     assert home["mentions"] == ["r#TD-053"] and "r#TD-053" in [h["id"] for h in home["holds"]]
     placed = {**line(), **home}
     later = [ledger_row(n, "r#TD-050") for n in (50, 51, 52)] + [ledger_row(53, "r#TD-099"), ledger_row(99, "r#TD-099")]
-    got = attach({"needs": [placed]}, drawn, later)
+    got = drawn_attach({"needs": [placed]}, drawn, later)
     assert [m["html"] for m in got["cards"]["r#TD-050"]["needs"]] == ["board:k1"], "one item, no covered block"
     assert [m["html"] for m in got["cards"]["r#TD-099"]["needs"]] == ["ledger:r:TD-099"], "stripped on the other card"
     words = "**One more round?** Context: TD-050 decision (paul). Parts:"
     assert list(got["mentioned"]["r#TD-053"].values()) == [words]
     # a line not yet due names its covered rows on other cards as a due one does
-    coming = attach({}, drawn, [*later, {**placed, "later_section": "coming"}])
+    coming = drawn_attach({}, drawn, [*later, {**placed, "later_section": "coming"}])
     assert "r#TD-053" in coming["mentioned"]
     assert [m["html"] for m in coming["cards"]["r#TD-099"]["needs"]] == ["ledger:r:TD-099"]
     assert [m["html"] for m in coming["cards"]["r#TD-050"]["needs"]] == ["board:k1"]
@@ -122,7 +123,7 @@ def test_with_you_and_answered_items_stand_and_an_entrys_own_line_is_a_second_it
     placed = {**line(), **item_home(line(), idx, entries=ENTRIES)}
     later = [ledger_row(51, "r#TD-050"), ledger_row(52, "r#TD-050", answered={"asker": "g"})]
     with_you = lambda c, item: {"name": "ao-paul"} if "051" in item else None  # noqa: E731
-    mine = attach({"needs": [placed]}, drawn, later, None, with_you)
+    mine = drawn_attach({"needs": [placed]}, drawn, later, None, with_you)
     got = mine["cards"]["r#TD-050"]["needs"]
     assert [(m["html"], m["want"]) for m in got] == [
         ("ledger:r:TD-051", "with_you"),
@@ -132,7 +133,7 @@ def test_with_you_and_answered_items_stand_and_an_entrys_own_line_is_a_second_it
     # an entry another open undecided line names in its own right keeps that line as its own item, and is still held
     own = line("**Go or not yet?** Context: TD-051 decision (paul).", parts=(), id="board:/r:4", key="board:k2")
     own_home = item_home(own, idx, entries=ENTRIES)
-    two = attach({"needs": [placed, {**own, **own_home}]}, drawn, [ledger_row(51, "r#TD-050")])
+    two = drawn_attach({"needs": [placed, {**own, **own_home}]}, drawn, [ledger_row(51, "r#TD-050")])
     assert [m["html"] for m in two["cards"]["r#TD-050"]["needs"]] == ["board:k1", "board:k2"]
     assert "r#TD-051" in [h["id"] for h in placed["holds"]]
 

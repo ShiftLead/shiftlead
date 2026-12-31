@@ -617,7 +617,10 @@ from .queue import (
     WANTS,
     WINDOW_LABEL,
     WINDOW_WORD,
+    Fleet,
+    Sessions,
     apply_picks,
+    as_sessions,
     asked_once,
     attach,
     beside_td,
@@ -633,6 +636,9 @@ from .queue import (
     claim_on,
     covered,
     design_link,
+    draw_card,
+    draw_view,
+    draw_wants,
     filter_chips,
     is_beside,
     item_start,
@@ -5933,9 +5939,10 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     return {"ok": True, **pending[1]}
                 del _STARTING[qid(repo, ref)]
             records = await call("list")
+            sessions = as_sessions(records)
             held_by: dict[str, Any] = {}  # the holder beside which the session starts (`card_session`'s `other`)
             if card_id:
-                met = card_session(card or {}, records, on=qid(repo, ref))
+                met = card_session(card or {}, sessions, on=qid(repo, ref))
                 if met["own"]:  # the person's own session by claim, name or lane: never a second one
                     return {"ok": True, "focus": met["own"]}
                 held_by = dict(met["other"])
@@ -5953,10 +5960,11 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     # second (TD-4619), and the rows a press took away are held out of them whatever their counts
                     _ROWS_AT.set(None)
                     # with the card, so an *answered — waiting on <asker>* item counts as the page drew it (TD-1843)
-                    read = (await card_mail(h, records, index, None, [card], raw=True))[1]
+                    read = (await card_mail(h, records, index, None, [card], raw=True, sessions=sessions))[1]
                     if not read.get("loading"):  # no rows built yet is unread too: never a card with no item
                         mail = read
                         wants = card_wants((mail.get("cards") or {}).get(str(card.get("id"))), "", False)
+                        draw_wants(wants)  # each item's Start session read: `items_n` counts its `starts`
                         mine = waits_on_me(mine, wants)
                         # counted afresh at the press, whatever the page drew: with two or more the walk sentence, and
                         # *waits on me* leaves out an entry *answered — waiting on <asker>*, which waits on its asker
@@ -6092,7 +6100,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             with contextlib.suppress(Exception):
                 cut = None
                 if card_ref and mail is not None:
-                    cut = card_view(queued, mail, card_ref, datetime.now(UTC), records, words=False)
+                    cut = card_view(queued, mail, card_ref, datetime.now(UTC), sessions, words=False)
                 if isinstance(cut, dict) and isinstance(cut.get("card"), dict):
                     block = cardtext.card_block(json.loads(json.dumps(cut, default=str)), card_ref)
                     sent = repoconfig.work_text(ref, repo, ledger, why_key, card=block, **work)
@@ -6861,22 +6869,24 @@ async def card_mail(
     cards: Any = (),
     raw: bool = False,
     starts: bool = True,
+    sessions: Sessions | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """What is attached to each Queue card (§4.5 screen 12 *What is attached to a card*, TD-771, TD-828): the
     Inbox's own sections over the same reads, and `attach`'s cards, each `home: queue` row in its card's section —
     with *Later*'s ledger rows and the board's lines not yet due, folded or not, whose entry a card holds. `drawn(e,
     section, choices)` draws a row (the Queue page, by the Inbox's own renderer), each Decide or Do item with its
     own Start session on its card of `cards` (`item_start`, TD-1246); the start road draws none and reads each
-    item's id. `h` is the app's namespace or a `Readings`; `raw` is `attach`'s (`ao card`'s read, TD-1411)."""
+    item's id. `h` is the app's namespace or a `Readings`; `raw` is `attach`'s (`ao card`'s read, TD-1411). No row
+    is drawn here: each item carries what draws it (`attach`, `queue_view`'s second step). `sessions` is the request's
+    index of `fleet` where it has made one."""
     choices = board_choices()  # once for the request, never once a row (§4.5 *Page loads*, TD-879)
     mine = await h.mine() if hasattr(h, "mine") else None
     if mine is not None:  # the person's view kept by the rows' build: read, never derived (TD-3217)
         sections, later = mine["sections"], mine["later"]
     else:
         sections, later = await mail_reading(h, fleet, index, choices)
-    with timing.step("render"):  # each attached row drawn by the Inbox's own renderer
-        row = (lambda e, sec: drawn(e, sec, choices)) if drawn else (lambda e, sec: "")
-        mail = attach_cards(sections, later, fleet, cards, row, raw=raw, starts=starts)
+    row = (lambda e, sec: drawn(e, sec, choices)) if drawn else (lambda e, sec: "")
+    mail = attach_cards(sections, later, sessions or fleet, cards, row, raw=raw, starts=starts)
     if mine is not None and mine.get("loading"):  # `_rows_loading()`'s: no row, which is not *no item* (TD-4619)
         mail["loading"] = True
     return sections, mail
@@ -6885,7 +6895,7 @@ async def card_mail(
 def attach_cards(
     sections: Mapping[str, Any],
     later: Any,
-    fleet: list[dict[str, Any]],
+    fleet: Fleet,
     cards: Any,
     drawn: Callable[[Any, str], Any],
     raw: bool,
@@ -6893,6 +6903,7 @@ def attach_cards(
 ) -> dict[str, Any]:
     """`attach` over sections already derived, the cards of `cards` naming each item's *with you* and Start session."""
     by_id = {str(c.get("id")): c for c in cards if isinstance(c, dict)}
+    fleet = as_sessions(fleet)
     return attach(
         sections,
         drawn,
@@ -7143,6 +7154,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         wait_for_queue(got)  # the cards' mail is read at or past the cards (TD-3217)
         loading = bool(got is not None and ((await h.kept()) or {}).get("loading"))
         fleet: list[dict[str, Any]] = []
+        sessions: Sessions | None = None
         mail: dict[str, Any] = {}
         tabs: dict[str, int] = {}  # the top bar's numbers at first paint
         director = False  # the Director chip (§4.9b *The Director filter*, TD-1935)
@@ -7171,6 +7183,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     ),
                     # a kept card's items start sessions too (TD-1618): its id must be in `by_id`
                     [*(got.get("cards") or ()), *(got.get("completed") or ())],
+                    sessions=(sessions := as_sessions(fleet)),
                 )
                 tabs = tab_counts(sections)
                 director = director_shown(await director_defined(h), sections)
@@ -7190,6 +7203,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             got=got,
             why=why,
             fleet=fleet,
+            sessions=sessions,
             mail=mail,
             tabs=tabs,
             teams=teams,
@@ -7288,21 +7302,30 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         picks = queue_picks(request.query_params)
         promotes = (rd.info or {}).get("promotes")
         # Recently completed sends the picked window's lines alone (§4.5 *Page loads*, TD-882)
-        view = send_window(
-            apply_picks(  # a moved repo's steps in their box first (TD-4092)
-                gather_steps(queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.fleet)), picks, rd.teams
-            ),
-            queue_window(request.query_params),
-        )
-        # Up next's first thirty, Waiting's first ten and the window's newest thirty completed lines, a stub for each of
-        # the rest, every count whole (§4.5 screen 12 *Up next*, *Waiting* and *Recently completed*: *Only what is
-        # shown*, TD-3246, TD-3330, TD-3331): the page cut or whole as one — whole on `open=up_next`, on a load with a
-        # find, and on a load of 35 Up next cards or fewer beside 15 Waiting or fewer and 35 day lines or fewer
         part = bool(request.query_params.get("part"))
         opened = str(request.query_params.get("open") or "").split(",")
-        view = bound_queue(
-            view, picks, rd.teams, whole="up_next" in opened or (not part and bool(picks["find"])), load=not part
-        )
+        # the view in two steps, both the step `view` (§4.5 screen 12 *The Queue's own time* item 1, TD-4703): every
+        # card as far as the counts, the picks and a stub read, then, after the cut, the sent cards and lines drawn
+        with timing.step("view"):
+            view = send_window(
+                apply_picks(  # a moved repo's steps in their box first (TD-4092)
+                    gather_steps(
+                        queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.sessions or rd.fleet, draw=False)
+                    ),
+                    picks,
+                    rd.teams,
+                ),
+                queue_window(request.query_params),
+            )
+            # Up next's first thirty, Waiting's first ten and the window's newest thirty completed lines, a stub for
+            # each of the rest, every count whole (§4.5 screen 12 *Up next*, *Waiting* and *Recently completed*: *Only
+            # what is shown*, TD-3246, TD-3330, TD-3331): the page cut or whole as one — whole on `open=up_next`, on a
+            # load with a find, and on a load of 35 Up next cards or fewer beside 15 Waiting or fewer and 35 day
+            # lines or fewer
+            view = bound_queue(
+                view, picks, rd.teams, whole="up_next" in opened or (not part and bool(picks["find"])), load=not part
+            )
+            draw_view(view)
         ctx = {
             "q": view,
             "picks": picks,
@@ -7394,8 +7417,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         for the id)."""
         rd = await queue_read(request)
         with timing.step("views"):  # the Queue's view, the card found in it and where it went (TD-3250)
-            view = queue_view(rd.got, datetime.now(UTC), rd.mail, (rd.info or {}).get("promotes"), rd.fleet)
+            promotes = (rd.info or {}).get("promotes")
+            view = queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.sessions or rd.fleet, draw=False)
             found = card_page_find(view, cid) if rd.got is not None else None
+            if found:  # the found card, or line, alone takes the second step (TD-4703)
+                draw_card(found.get("card") or found["line"])
             qp = request.query_params
             goto = ""
             if rd.got is not None and found is None:

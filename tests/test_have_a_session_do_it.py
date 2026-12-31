@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from _v3board import item, ref_of, write_board
+from attached import drawn as drawn_attach
 from markupsafe import Markup
 from test_board import BOARD_TEXT, GATED_ENTRY, git, on_origin, origin_item, repo  # noqa: F401 — `repo` a fixture
 from test_queue_card_verbs import dots
@@ -19,7 +20,7 @@ from test_queue_item_shape import card, inbox
 from sessionorc import board, workorders
 from sessionorc.agent_inbox import InboxMixin
 from shiftlead.ui import app as ui
-from shiftlead.ui.queue import asked_entries, attach, session_asks, split_later
+from shiftlead.ui.queue import asked_entries, session_asks, split_later
 
 FIXED = "have a session do it"
 ACT = "act 2026-11-05 (session `grinder-ao-2` on kmaster) — **Rotate the token.** Context: TD-190. Due: 2026-11-06."
@@ -350,11 +351,11 @@ def test_the_waiting_line_covers_its_entry_on_its_card():
     def drawn(e, sec):
         return Markup(e.get("key") or e.get("row_id"))
 
-    got = attach({"waiting": [pressed]}, drawn, [_ledger_row(50)])
+    got = drawn_attach({"waiting": [pressed]}, drawn, [_ledger_row(50)])
     assert [m["html"] for m in got["cards"]["r#TD-050"].get("needs") or ()] == [], "no block of its own"
     assert [m["html"] for m in got["cards"]["r#TD-050"]["waiting"]] == ["board:k1"]
     other = {**pressed, "decided": {"text": "Go", "date": "Nov 7"}, "kind": "decide"}
-    got = attach({"waiting": [other]}, drawn, [_ledger_row(50)])
+    got = drawn_attach({"waiting": [other]}, drawn, [_ledger_row(50)])
     assert [m["html"] for m in got["cards"]["r#TD-050"]["needs"]] == ["ledger:r:TD-050"]
 
 
