@@ -41,6 +41,7 @@
     const files = isObj(b) && b.findings === undefined && b.max !== undefined ? 3 : isObj(b) ? b.files : undefined;
     return n !== undefined && files !== undefined ? esc(`up to ${count(n, "finding")} in ${count(files, "file")} an entry`) : "batches";
   };
+  // oxlint-disable-next-line complexity -- TD-3741
   const keyParts = (a) => {
     const parts = [];
     if (a.batch !== undefined) parts.push(batchWords(a.batch));
@@ -133,6 +134,7 @@
   }
 
   // ---- a destination, as the file writes it and as the page reads it
+  // oxlint-disable-next-line complexity -- TD-3741
   function nd(v) {
     if (v === undefined || v === null) return { to: "person" };
     if (typeof v === "string") return { to: FIXED.includes(v) ? v : keyOf(v) };
@@ -150,6 +152,7 @@
   }
   function put(s, o, d) { const v = raw(d); if (v === "person") delete s[o]; else s[o] = v; }
   const outs = (s) => (OUT[s.does] || []).concat("other");
+  // oxlint-disable-next-line complexity -- TD-3741
   function renameIn(v, old, now) {
     if (typeof v === "string") return keyOf(v) === old && !FIXED.includes(v) ? now : v;
     if (!v || typeof v !== "object") return v;
@@ -165,6 +168,7 @@
     clearTimeout(S.timer); S.pending = true; S.seq++; // a reply already on its way is for the flow before this edit
     S.timer = setTimeout(run, 200);
   }
+  // oxlint-disable-next-line complexity -- TD-3741
   async function run() {
     const r = cur(); if (!r || !r.doc) return;
     const seq = ++S.seq;
@@ -271,6 +275,7 @@
   const getSub = (s, o, sub) => { const d = nd(s[o]); return sub ? d.refused || { to: "person" } : d; };
   const setSub = (s, o, sub, x) => { if (!sub) return put(s, o, x); const d = nd(s[o]); d.refused = x; put(s, o, d); };
 
+  // oxlint-disable-next-line complexity -- TD-3741
   function briefPanel(f, x, kind, at) {
     const offered = (data.briefs || {})[kind] || [], ro = !editable(f);
     const name = x.brief || (kind === "audit" ? "" : kind);
@@ -304,6 +309,7 @@
 
   // A stage's card: one head line, then its outcomes at the card's full width (§4.5 screen 16). What is the default is
   // said once, in the legend: *Takes* is drawn only on a way in, *Runs* only where it is not every time.
+  // oxlint-disable-next-line complexity -- TD-3741
   function stageCard(f, s, si, num) {
     const ro = !editable(f), k = OUT[s.does] ? s.does : "build", at = `s${si}`, errs = problemsOf(s.name);
     let h = `<section class="flrec k-${k}${ro ? "" : " edit"}${errs.length ? " err" : ""}${!ro && openIdx(f) === si ? " open" : ""}" data-drop="${si}" aria-label="${esc(s.name)}"><div class="flsh">`;
@@ -348,6 +354,7 @@
   }
 
   // Audits are one card under the stages, a row each (§4.5 screen 16).
+  // oxlint-disable-next-line complexity -- TD-3741
   function auditRow(f, a, ai) {
     const ro = !editable(f), at = `a${ai}`, errs = problemsOf(a.name), m = clockOf(a.every), off = m[2] === "never";
     let h = `<div class="flarow${errs.length ? " err" : ""}"><div class="flsh"><span class="flnum">${shape("audit")}</span>`;
@@ -487,6 +494,7 @@
     walkGo(f, d, label, `${w.si}|${o}`);
   }
   // the same path with the entry's stop ringed, and its log as a rail ending in the question (§4.5 screen 16)
+  // oxlint-disable-next-line complexity -- TD-3741
   function drawWalk(f) {
     const w = S.walk;
     let h = '<div class="flwalk"><div class="btns">Start a new entry: <button type="button" class="btn sm" data-fl="wstart" data-k="other">ready to build</button><button type="button" class="btn sm" data-fl="wstart" data-k="design-first">needs a design first</button></div>';
@@ -514,6 +522,7 @@
   // *The file* names its path in its head, wraps its lines and tints its keys (§4.5 screen 16)
   const tint = (text) => esc(text).split("\n").map((l) => l.replace(/^(\s*(?:- )?)([A-Za-z0-9_-]+)(:)/, '$1<span class="flk">$2</span>$3')).join("\n");
 
+  // oxlint-disable-next-line complexity -- TD-3737
   function render() {
     drawList();
     const f = cur(), main = document.getElementById("flmain");
@@ -557,6 +566,7 @@
     stagesOf(f).forEach((s) => { if (s.$was && s.$was !== keyOf(s.name)) out[s.$was] = keyOf(s.name); });
     return out;
   }
+  // oxlint-disable-next-line complexity -- TD-3741
   async function save(f) {
     if (S.pending || (S.check && S.check.problems.length)) return;
     // What was sent is what is recorded: the person may edit, or pick another flow, while the reply is on its way.
@@ -579,6 +589,7 @@
     render();
   }
 
+  // oxlint-disable-next-line complexity -- TD-3737
   function act(el) {
     const f = cur(), d = el.dataset, si = d.si === undefined ? null : +d.si, s = si === null ? null : stagesOf(f)[si];
     const ai = d.ai === undefined ? null : +d.ai, a = ai === null ? null : auditsOf(f)[ai];
