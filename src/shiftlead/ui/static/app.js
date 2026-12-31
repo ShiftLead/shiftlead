@@ -4050,6 +4050,7 @@
           body: JSON.stringify({
             repo: b.dataset.repo, id: b.dataset.ref, op, wait: AO.OP_WAIT,
             ...(b.dataset.card ? { card: b.dataset.card } : {}), ...(b.dataset.item ? { item: b.dataset.item } : {}),
+            ...(b.dataset.tell ? { tell: true } : {}),  // **Tell me more** (§4.9i, TD-4169)
             // the grouped steps' press (TD-3497): a card and an item for each line the box showed
             ...(b.dataset.steps ? { items: AO.qStepsItems(b) } : {}),
           }),
@@ -12694,6 +12695,8 @@
     const role = $("#role"), rnote = $("#rolenote"), picker = $("#controllers"), grants = $("#grants");
     let rseq = 0;
     function tickControllers(names) {
+      // **Tell me more**'s landing (§4.9i, TD-4169) ticks nobody: a session with a controller cannot lift a gate
+      if (picker.dataset.nobody) return;
       for (const c of picker.querySelectorAll("[name=controller]")) c.checked = names.includes(c.dataset.name) || names.includes(c.value);
     }
     // design §4.5a New session **Grants** checkboxes: the preset's grants used to apply unseen.
@@ -12991,6 +12994,7 @@
     // (TD-296 #8: the async `loadRoles` cleared the tick `applyTeam` had just set)
     function tickTeamManager() {
       const o = teamSel && teamSel.selectedOptions[0];
+      if (picker.dataset.nobody) return;  // **Tell me more**'s landing: no controller (TD-4169)
       if (o && o.value && o.dataset.manager) for (const c of picker.querySelectorAll("[name=controller]")) if (c.value === o.dataset.manager) c.checked = true;
     }
     // oxlint-disable-next-line complexity -- TD-3740

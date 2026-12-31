@@ -71,7 +71,7 @@ def _view(repos: dict, whole: bool = False) -> dict:
             ONE.render(e=e, section=sec, board_choices={}, own=e.get("name") or "", whole_folds=whole)
         ),
         later,
-        lambda c, item, on_row: {"repo": "m", "ref": item},
+        lambda c, item, on_row, *_: {"repo": "m", "ref": item},
     )
     return queue_view(q, NOW, mail)
 

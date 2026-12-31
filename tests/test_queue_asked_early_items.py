@@ -67,7 +67,7 @@ def test_an_early_line_is_grey_on_its_card_on_no_pill_and_counts_for_the_header(
     assert home["early"] and home["early_line"] == EARLY and "then_yours" not in home
     placed = {**line(), **home}
     assert answered_case(placed) == "early"
-    got = drawn_attach({"needs": [placed]}, drawn, [], lambda c, ref, on: {"repo": "r", "ref": ref})
+    got = drawn_attach({"needs": [placed]}, drawn, [], lambda c, ref, on, *_: {"repo": "r", "ref": ref})
     items = got["cards"]["r#TD-050"]["needs"]
     assert [(m["html"], m["want"]) for m in items] == [("board:k1", "answered")]
     assert items[0]["early"] and items[0]["starts"]

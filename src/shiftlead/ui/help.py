@@ -959,6 +959,17 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "card-tell",
+        "Tell me more",
+        "Queue card: a question",
+        (
+            "Starts your own session on this question: it explains it first, checked against the entry and its pull "
+            "request, answers what you ask, and records the answer you give it. It holds nothing, so an answer frees "
+            "the work at once. Reads Open session while yours is on the card: the press goes there and copies the "
+            "item's id for you to paste."
+        ),
+    ),
+    Help(
         "card-answers",
         "answers, Answer…",
         "Queue card",
@@ -1577,6 +1588,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "card-start",
             "card-start-all",
             "card-item-start",
+            "card-tell",
             "steps-done",
             "steps-start",
             "card-answers",
