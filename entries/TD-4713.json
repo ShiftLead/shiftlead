@@ -2,20 +2,20 @@
  "id": "TD-4713",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4713",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4713",
  "pr": 7422,
- "entered_at": "2026-12-31T00:01:07Z",
+ "entered_at": "2026-12-31T00:04:51Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
+   "head": "c9541c8afd709aad037f5bd8587b128c38415f82",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "c63bcce392b5215db95d95efc8dd709cbc9cb55e",
@@ -358,6 +358,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:01:07Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7422 at c9541c8afd. 1 blocking, 2 minor. 1 (build-changing). Design \u00a74.7 (docs/design/4.7-cli.md, 'That repo's ledger says what became of a cause') now reads a Superseded entry whose 'What was done:' section says the cause was mended as Resolved. The built friction audit's brief, docs/briefs/friction-audit.md, 'What that repo's ledger says of a cause', still says 'One archived Superseded is read as the entry it names'. The PR does not change it, TD-4714's Fix names only src/shiftlead/feedback.md (another run's four outcomes), and the new \u00a74.7 sentence has no 'designed, not built' mark. So nothing builds it, and the audit keeps following such an entry to its successor. Fix: add docs/briefs/friction-audit.md to TD-4714's Fix, Location and Done when, and mark the sentence. 2 (minor). \u00a74.9c 'An entry that takes more than one merge' puts right only the check: lines of this ledger's open entries that read archive/TD-n.md. A gate in another repo's ledger can read the same file at this repo's live ref. Looking for '**Resolved:**' it never passes, and looking for the heading it passes at this merge. That goes against the passage's 'never too soon', which speaks only of Blocked by waiters. Say what happens to such a gate, for example that the PR body names it and that repo is sent the change. 3 (minor). The new sentences in \u00a74.4b ('the session that archives writes the gate itself') and \u00a74.9b ('It writes the gate too where it archives its entry as superseded') state unbuilt behaviour as current, with no 'designed, not built, TD-4714' mark.",
+   "by": "ao-shiftlead-first-read-td-4713",
+   "to": "design",
+   "head": "c9541c8afd709aad037f5bd8587b128c38415f82",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4713",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:02:03Z",
+    "ended": "2026-12-31T00:04:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1121706,
+      "cache_write": 115344,
+      "input": 24,
+      "output": 11481,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6884
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 62,
+      "output": 31579,
+      "cache_read": 3153622,
+      "cache_write": 270908,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7149
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:04:51Z"
   }
  ],
  "intent": null,
