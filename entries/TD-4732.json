@@ -2,17 +2,18 @@
  "id": "TD-4732",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4732",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4732",
  "pr": 7487,
- "entered_at": "2026-12-31T10:02:55Z",
+ "entered_at": "2026-12-31T10:06:37Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "739490f6e306a051576935f102a3185e1ea6272a",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "739490f6e306a051576935f102a3185e1ea6272a",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T10:02:55Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 739490f6 against the code. Ready: 6 minor findings, none blocking. The four parts hold against the code: the route makes eight reads at once (ui/app.py settings_view), the middleware asks settings first after five seconds, the cards read thirteen fields of a session and of repos only sync, prs.open, balance, the boards' swept and delegates and the ledger's delegates, and the figures add up (median of the seven totals 813 ms; 63,914 of 2,298,039 characters). New: (1) TD-4780's Done when asks a test that a record's state alone moving moves no revision of the rows, but state is in rows' SHAPE_KEYS and moves a state row, so it should name a field no row reads (created, profile) or say the kept records are outside what a build compares. (2) The table's 'what the page draws' of repos leaves out what balance reads on a home not cut over: each open pull request's created and the reading's balance marks; the omit keeps them, so say so, since a builder cutting prs.open's fields would break balance. (3) Staleness of the added fields: only state, team, seat and unattended ask a build (SHAPE_KEYS); superseded_by, seat_count, profile, builtin and created wait for the minute's build, which the text's 'start, end or change of state' covers only loosely. Confirmed from the first read: (4) design \u00a75 (5-configuration.md, the settings paragraph) still says the read is made before every request, and TD-4780's step 5 does not name it; (5) the kept records are never dropped while builds fail (rows.py keeps the last build's), so the Sweep lines, grants and chip hover have no bound then; (6) \u00a74.9f Setting it says the page does not wait on gh, while the first read after the home starts does. Worth keeping answers checked: nothing stored twice without reason, and the third answer can be looked up in TD-4781's Log. Synopsis holds to its shape and says nothing the design does not.",
+   "by": "ao-shiftlead-second-read-td-4732",
+   "to": "fact-check",
+   "head": "739490f6e306a051576935f102a3185e1ea6272a",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4732",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T10:03:21Z",
+    "ended": "2026-12-31T10:06:37Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1462762,
+      "cache_write": 99219,
+      "input": 34,
+      "output": 11491,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.34
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T10:06:37Z"
   }
  ],
  "intent": null,
