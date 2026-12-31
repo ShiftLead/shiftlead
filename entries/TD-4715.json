@@ -2,17 +2,18 @@
  "id": "TD-4715",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4715",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4715",
  "pr": 7429,
- "entered_at": "2026-12-31T00:03:52Z",
+ "entered_at": "2026-12-31T00:08:06Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "75de2c00d7f600013db0997ce574eb537339ec4a",
+   "head": "6b33a465a076ec87b5b0d41c5a7d5c45e0feb2ba",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:03:52Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #7429 at 6b33a465a0. Ready: the design meets TD-4715's Done when, its claims about today's page hold against queue.py, app.js, cardfind.py and entries_review.py, and Worth keeping has all three answers. Six minor findings, none blocking. 1. docs/history/TD-4715.md has no ## \u00a74.5a or ## \u00a74.5e heading, though the PR changes both sections; the history rule files the fact under the same section. 2. Synopsis: 'A repo's go-live line shows only while that repo is picked' is false with nothing picked, when every line shows. The design hides a line only where chips are picked and none takes in its repo. The same page names the new TD-4722, an id Paul does not know. 3. Synopsis: 'A go-live that needs you is never lost behind a pick ... it stands at the head of the Queue' overstates the design: a chip hides that Also for you row (leaving a count line) and a find hides it with no notice. 4. \u00a74.9f The filters: Approve all is drawn where two or more cards have Approve, and now counts shown cards only; it does not say whether one shown card draws 'Approve all 1' or no button. TD-4722 can be built either way. 5. TD-3902 Done when: 'a promote that needs the person is hidden ... the promote line is hidden with it' \u2014 such a repo has no promote line (\u00a74.5d: never beside a row in Also for you). Say it means an FYI repo's line. 6. \u00a74.5 What each count and line follows: 'A number is never drawn that the page only guesses' does not hold for a window held whole while an askable find's answer is out or has failed: it is counted from the lines shown, by ids and titles alone, and may rise.",
+   "by": "ao-shiftlead-first-read-td-4715",
+   "to": "second-read",
+   "head": "6b33a465a076ec87b5b0d41c5a7d5c45e0feb2ba",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4715",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:05:04Z",
+    "ended": "2026-12-31T00:08:06Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 913833,
+      "cache_write": 152336,
+      "input": 18,
+      "output": 16078,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8615
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 26,
+      "output": 12204,
+      "cache_read": 1472421,
+      "cache_write": 146940,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8571
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:08:06Z"
   }
  ],
  "intent": null,
