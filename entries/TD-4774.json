@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4774",
+ "holder": null,
  "branch": "build-td-4774",
  "pr": 7552,
  "entered_at": "2026-12-31T23:36:29Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "f10700e75a036a8595abba64418b22b820e73e7b",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "f10700e75a036a8595abba64418b22b820e73e7b",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T23:36:29Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at f10700e75a. No blocking finding; five minor, the first four being the Review stage's, each checked again and still so. (1) minor: a join's account chips go to every open page: catch_up (src/shiftlead/ui/app.py) adds to st.usage_profiles and usage_redraw sends to run.live, where \u00a74.5 item 1 says 'to the one stream that joins'. The chip is current, so the harm is a needless redraw. (2) minor: tests the Done when names are missing or thin: none changes a description with the pencil control (rpc_repo_about does send the event, by reading), none loads the page after that or after a Personal repo change to find it drawn with no repos asked, and the held-press test never checks the press's result is drawn. (3) minor: stale text: the Fanout docstring (src/shiftlead/ui/fanout.py) and \u00a74.4 Per-session views still say the subscriber runs while any page's stream is connected; \u00a74.5 Page loads calls people the cards' second gather and names no kept-pair rows step for the Repo page. (4) minor: usage_chip_of (app.py) repeats chip_usage's last steps, which could call it. (5) minor, new: catch_up_one makes the groups whole, under the run's lock, for each gone and each reshaped record a join is due, and st.went is never pruned. A join with no usable instant on a run other tabs have held for long is sent every record that went since the seeding, each with its own making of the groups; one making after the last would do. Rare, since a reconnect reloads the page. Checked: 307 tests of the touched areas pass at the head, ruff is clean, the head's precheck is green, it merges with main with no conflict, and the screenshot matches its line.",
+   "by": "ao-shiftlead-protected-read-td-4774",
+   "to": "merge",
+   "head": "f10700e75a036a8595abba64418b22b820e73e7b",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4774",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T23:36:56Z",
+    "ended": "2026-12-31T23:41:35Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 473523,
+      "cache_write": 131500,
+      "input": 12,
+      "output": 6035,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2675
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T23:41:35Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "f10700e75a036a8595abba64418b22b820e73e7b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
