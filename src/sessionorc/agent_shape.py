@@ -81,7 +81,7 @@ class ShapeMixin:
             shape_mod.prune(self._shape, day)
         return sampled
 
-    def _shape_team(
+    def _shape_team(  # noqa: C901 — TD-3728
         self, team: str, crew: list[Session], graph: list[Session], person: set[str], review: set[str], now: datetime
     ) -> bool:
         live = [r for r in crew if r.state not in DEAD]

@@ -57,7 +57,7 @@ def drop_root(store: dict[str, Any], root: str) -> bool:
     return hit
 
 
-def step(
+def step(  # noqa: C901 — TD-3726
     store: dict[str, Any],
     key: str,
     root: str,

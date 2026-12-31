@@ -210,7 +210,7 @@ def _needs(bundle: Path) -> list[str]:
     return out
 
 
-def _read_store(n: int, kind: str, store: Path, path: Path, tmp: Path, deadline: float) -> _Store:
+def _read_store(n: int, kind: str, store: Path, path: Path, tmp: Path, deadline: float) -> _Store:  # noqa: C901 — TD-3727
     if kind == "clone" and scratch.unread_git(store):
         raise _Unreadable("git reads it in part")
     top = ["rev-parse", "--path-format=absolute"]
@@ -630,7 +630,7 @@ class Saver:
         mark = diskbook.unfit_state(self.home).get(str(path))
         return bool(mark) and mark.get("why") == UNREMOVED
 
-    def flush(self, stop: Callable[[], bool] | None = None, deadline: float | None = None) -> list[tuple[str, str]]:
+    def flush(self, stop: Callable[[], bool] | None = None, deadline: float | None = None) -> list[tuple[str, str]]:  # noqa: C901 — TD-3727
         """Save and remove what was queued. Returns each directory kept, with why."""
         queue, self.queue = self.queue, []
         before = diskbook.unfit_state(self.home)
@@ -692,7 +692,7 @@ class Saver:
         with scratch.opened(c.path):
             return self._save_and_remove(c, deadline, mark)
 
-    def _save_and_remove(
+    def _save_and_remove(  # noqa: C901 — TD-3727
         self, c: _Candidate, deadline: float, mark: dict[str, Any] | None
     ) -> tuple[str | None, bool, dict[str, Any]]:
         """`_one` past its holds, the directory's folders opened."""
@@ -756,7 +756,7 @@ def reading(home: str | Path) -> dict[str, Any] | None:
     return {"dir": str(directory(home)), "count": count, "bytes": total} if count else None
 
 
-def expire(home: str | Path, keep_days: int, now: float, tally: Any, dry: bool = False) -> None:
+def expire(home: str | Path, keep_days: int, now: float, tally: Any, dry: bool = False) -> None:  # noqa: C901 — TD-3727
     """The hourly pass's rule for `kept-work/` (§4.6 *How long*): a saved file goes `keep_days` after its own date,
     never at 0, and a killed save's `.part` or throwaway repo after `PART_STALE_S`. Its files are *home files*."""
     try:

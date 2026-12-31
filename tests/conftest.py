@@ -750,7 +750,7 @@ def _run_lock_holder(path: Path) -> str:
     return f"pid {pid}, {_age(start)} ({rec.get('argv') or '?'})"
 
 
-def _take_run_lock(config: pytest.Config, sleep: Callable[[float], None] = time.sleep) -> None:
+def _take_run_lock(config: pytest.Config, sleep: Callable[[float], None] = time.sleep) -> None:  # noqa: C901 — TD-3730
     """A session's test runs go one at a time, whatever their size (design §6 *Suites at once*, *A session runs one
     test run at a time*, TD-2871): a run as a session's (`SHIFTLEAD_SESSION` and `SHIFTLEAD_SCRATCH` set, not inside a
     test, not inside a live suite slot holder) takes an exclusive `flock` on the scratch's `.test-run.lock`, waiting

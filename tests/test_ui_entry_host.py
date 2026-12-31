@@ -55,7 +55,7 @@ def world(tmp_path, *, container=False, node_path=True, team_extra=None, repo_te
     return repo
 
 
-def fake(*, calls, created=None, handed=None, held=(), worktrees=(), branches=(), silent=(), branch_unknown=False):
+def fake(*, calls, created=None, handed=None, held=(), worktrees=(), branches=(), silent=(), branch_unknown=False):  # noqa: C901 — TD-3730
     class Fake:
         def __init__(self, *a, **k):
             pass

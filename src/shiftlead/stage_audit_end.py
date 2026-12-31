@@ -148,7 +148,7 @@ def end_other(
     return out
 
 
-def coverage_reading(
+def coverage_reading(  # noqa: C901 — TD-3724
     outcome: str,
     waive: str | None,
     run: Mapping[str, Any],
@@ -250,7 +250,7 @@ def fix_job(number: int, team: str, key: str, fixes: Mapping[str, Any], branch: 
     }
 
 
-def end_audit(
+def end_audit(  # noqa: C901 — TD-3724
     store: StageStore,
     ref: str,
     caller: str,

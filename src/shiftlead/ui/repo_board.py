@@ -206,7 +206,7 @@ def _kind_word(e: Mapping[str, Any]) -> str:
     return str(e.get("kind") or "build") if k == "pickable" else k
 
 
-def board(
+def board(  # noqa: C901 — TD-3721
     cards: Mapping[str, Any] | None,
     lists: list[dict[str, Any]],
     flows: list[tuple[str, list[flowdefs.Stage] | None]],

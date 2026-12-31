@@ -805,7 +805,7 @@ def road_refusal(org: orgmod.Org, root: str, road: str, host: str) -> str:
     return f"no lane of {names} takes design-first: nobody would design it"
 
 
-def doer_target(
+def doer_target(  # noqa: C901 — TD-3732
     org: orgmod.Org,
     board_root: str,
     doer: str,
@@ -1777,7 +1777,7 @@ def _relay_text(repo: str, key: str, found: Mapping[str, Any]) -> str:
     return out + (f"\n\n{found['context']}" if found.get("context") else "")
 
 
-async def board_hand(call: Any, facts: Any, body: Mapping[str, Any]) -> dict[str, Any]:
+async def board_hand(call: Any, facts: Any, body: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3732
     """**Have a session do it** on an `act` line naming its `Doer:` (§4.5 screen 12 *Three verbs: Have a session do
     it*, TD-1660): `{board, line, text, key}` handed straight to the doer's techlead seat, the line closed Done
     naming the ask — or, where the doer does not resolve or anything refuses before the send, TD-1624's press
@@ -1908,7 +1908,7 @@ def declared_of(rows: Any) -> dict[str, list[str]]:
     return out
 
 
-async def paths_for(call: Any, body: dict[str, Any]) -> dict[str, Any]:
+async def paths_for(call: Any, body: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 — TD-3732
     """`POST /api/paths` (§4.6 *A path in the Inbox and the Queue is a link too*, TD-1108): the runs one
     item names, resolved by its context — `id:<record id>` on that record's host against its `cwd` then its
     `dir`, `repo:<root>` against that checkout at the home, `home` for absolute and `~/` runs alone — with
@@ -2285,6 +2285,7 @@ WAITS = frozenset(
                 "max_age",
                 "teams",
                 "repos",
+                "personal",
                 "you",
                 "notify",
                 "notify_test",
@@ -3073,7 +3074,7 @@ class Readings:
         return c["waits"] or {}
 
     @timing.timed("inbox")
-    async def person_inbox(
+    async def person_inbox(  # noqa: C901 — TD-3732
         self, fleet: list[dict[str, Any]], watching: bool = False, choices: list[dict[str, str]] | None = None
     ) -> dict[str, Any]:
         """The person inbox as every surface here reads it (§4.10, §4.5a): the `inbox` RPC with no
@@ -3347,7 +3348,7 @@ class Readings:
         return counted
 
 
-def create_app() -> FastAPI:
+def create_app() -> FastAPI:  # noqa: C901 — TD-3731
     app = FastAPI(title="shiftlead")
 
     @app.get(f"/static/{helpmod.HELPS_JS}", include_in_schema=False)
@@ -3815,7 +3816,7 @@ def create_app() -> FastAPI:
     return app
 
 
-def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
+def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — whole: it only registers this page's routes, and each of them is counted by itself
     """The Sessions page and Focus (design §4.5)."""
     call, seats_of, identity_info, board_items = h.call, h.seats_of, h.identity_info, h.board_items
     repo_facts, board_view, flow_views = h.repo_facts, h.board_view, h.flow_views
@@ -4023,7 +4024,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return Response(data, media_type="image/png", headers={"Cache-Control": cache})
 
     @app.get("/repo/{name}", response_class=HTMLResponse)
-    async def repo_page(request: Request, name: str, part: str = ""):
+    async def repo_page(request: Request, name: str, part: str = ""):  # noqa: C901 — TD-3732
         """The **Repo** page (design §4.5 screen 11, TD-176 slice 5, TD-740): the repo's group of the Org,
         expanded — its line with the Repo facet, every servicing team's whole card and its no-team
         strip, by the Org's own layout and partials (`repo_items`) — then the lists behind the
@@ -4843,7 +4844,7 @@ def _repo_of_board(board: str) -> str:
     return next((r.name for r in roots if (r / workorders.board_rel(r)).resolve() == want), "-")
 
 
-def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
+def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — whole: it only registers this page's routes, and each of them is counted by itself
     """New session: the form, its checks, and a shell (design §4.5a *New session*)."""
     call = h.call
 
@@ -5136,7 +5137,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return {"file": made.name, "file_link": editor_file_link(str(made))}
 
     @app.post("/new")
-    async def new_submit(
+    async def new_submit(  # noqa: C901 — TD-3732
         request: Request,
         name: str = Form(...),
         dir: str = Form(...),
@@ -5305,7 +5306,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
     async def witness_press(word: str, target: str, dir: str) -> None:
         await press_witnessed(call, word, target, dir)
 
-    async def member_submit(
+    async def member_submit(  # noqa: C901 — TD-3732
         team: str, line: str, keep: bool, name: str, prompt: str, lane: str, profile: str
     ) -> RedirectResponse:
         """The form's member start (TD-1167): `teamrun.add` — run-only, what the person typed over the line's
@@ -5505,7 +5506,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return f"a branch named {name} exists — the session would start on it; pick another name"
         return ""
 
-    async def entry_place(
+    async def entry_place(  # noqa: C901 — TD-3732
         org: orgmod.Org, team: str, type_: str, repo: str, root: str, name: str
     ) -> tuple[dict[str, Any], repoconfig.RepoConfig | None]:
         """Where **Open a session** starts and with what name, on the team's host where `place:` puts
@@ -5711,7 +5712,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return {"ok": True, **(got if isinstance(got, dict) else {})}
 
     @app.post("/api/entry/session")
-    async def api_entry_session(request: Request):
+    async def api_entry_session(request: Request):  # noqa: C901 — TD-3732
         """§4.5a Add entry form → **Open a session** (TD-219 slice 3): `{repo, type, priority, words, name}` starts
         an **interactive** session in a new worktree of the repo, named what the **Name** box holds
         (`name`, else the plan's `entry-<n>`; a name not free is refused 409 in the box's words, TD-677),
@@ -5822,7 +5823,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
 
     @app.post("/api/ledger/start")
-    async def api_ledger_start(request: Request):
+    async def api_ledger_start(request: Request):  # noqa: C901 — TD-3731
         """§4.5a *Inbox row: ledger entry* → **Start session** / **Open session** (TD-676, built by
         TD-678): `{repo, id}` — the repo by its name, as the Add entry form names it — on an entry the
         home's repo facts sort *for you* (refused 409 in words once it is not). The person's own live
@@ -6158,7 +6159,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return {"ok": True, "id": s["id"], "name": s.get("name") or name}
 
 
-def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
+def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — whole: it only registers this page's routes, and each of them is counted by itself
     """A session's own controls and reads: resume, the card's actions, its inbox, the list."""
     call, seats_of = h.call, h.seats_of
 
@@ -6293,7 +6294,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return JSONResponse(await call("git_files", id=sid, pick=pick))
 
     @app.post("/api/sessions/{sid}/{action}")
-    async def action(sid: str, action: str, request: Request):
+    async def action(sid: str, action: str, request: Request):  # noqa: C901 — TD-3731
         if action not in SESSION_ACTIONS:  # each action named, so every press is in `HOLDS`, `NO_WAIT` or `WAITS`
             raise HTTPException(404, f"no action {action}")
         body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
@@ -6579,7 +6580,7 @@ def _team_http(e: Exception) -> HTTPException:
     return HTTPException(400, str(e).strip('"'))
 
 
-def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:
+def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — whole: it only registers this page's routes, and each of them is counted by itself
     """Teams: the list, Start, and Stop / Wind down (design §4.9, §4.9a)."""
     call = h.call
 
@@ -6716,7 +6717,7 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return v
 
     @app.post("/api/teams/{name}/members")
-    async def api_team_members_edit(name: str, request: Request):
+    async def api_team_members_edit(name: str, request: Request):  # noqa: C901 — TD-3732
         _first_shape_gone()
         body = await request.json()
         if hosts.is_node():
@@ -7128,7 +7129,7 @@ def _with_you(card: Any, item: str) -> str | None:
     )
 
 
-def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
+def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — whole: it only registers this page's routes, and each of them is counted by itself
     """The Settings page (design §4.5 screen 8, §4.5a *Settings page*; TD-148): the page and its
     writes. Every write goes through the host agent's `set_settings` — a person's own, refused to a
     session — and every read of `settings.yml` through its `settings` read; this process reads only
@@ -7153,7 +7154,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return JSONResponse({"error": f"no open card holds {id}"}, status_code=404)
         return JSONResponse(json.loads(json.dumps(got, default=str)))  # rows carry dates
 
-    async def queue_read(request: Request, *also: str) -> SimpleNamespace:
+    async def queue_read(request: Request, *also: str) -> SimpleNamespace:  # noqa: C901 — TD-3732
         """The reads a Queue or card page draws from (§4.5 screen 12; TD-771, TD-1762), the two pages' one road.
 
         The cards and what is attached to them are the **kept pair** (§4.5 *The Queue's own time* item 2, TD-4704):
@@ -7900,7 +7901,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return await call("set_settings", unattended_ok={"tool": str(body.get("tool") or ""), "lacks": lacks})
 
     @app.post("/api/tools/add")
-    async def tools_add(request: Request):
+    async def tools_add(request: Request):  # noqa: C901 — TD-3732
         """§4.5a *Tools page: + Add login*, *Add on a found row* (TD-1974, TD-3822): `{tool, name, path, account,
         billing, prices, amount, window}` → `login_add` with the billing and prices, a refusal of either adding nothing,
         then, where an amount is given, `set_settings` of it as the account's reserve on that window; the person's own
@@ -8103,7 +8104,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         )
 
     @app.get("/teams/{team}", response_class=HTMLResponse)
-    async def team_page(request: Request, team: str):
+    async def team_page(request: Request, team: str):  # noqa: C901 — TD-3732
         """A team's page, before the cut-over (§4.9d *Before and after the cut-over*, TD-2059): the head and **When it
         runs**, on today's keys and `set_settings` writes (`/api/settings/teams`)."""
 
@@ -8245,6 +8246,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 read("repos", omit=[*REPOS_OMIT_PAGE, "completed"]),  # numbers alone (TD-746)
                 read("gate"),  # the usage chip's lines, handed to it below
                 read("tools"),  # a switched home's accounts, whose reserves are the Tools page's (TD-1975)
+                read("personal_read"),  # the *Personal repo* card (§4.9f, TD-3640), the home's alone
             ),
             asyncio.to_thread(settings_files),
         )
@@ -8335,6 +8337,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     None if node else (info or {}).get("prefs"),
                 ),
                 "you": term,
+                # not drawn on a node, or where the read was refused (an older home knows no such call)
+                "personal": None if node or isinstance(first[7], HTTPException) else first[7],
                 # **Telegram** (§4.5a **You**, §4.10; TD-319 slice 3): the last send is the home's alone
                 "telegram": setmod.telegram(
                     got.get("notify"), None if node else (info or {}).get("notify"), reach=got.get("reach")
@@ -8558,7 +8562,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return {n: teams.flow_rows(org, t, t.host or here, here) for n, t in org.teams.items() if t.flows}
 
     @app.post("/api/settings/teams")
-    async def settings_teams(request: Request):
+    async def settings_teams(request: Request):  # noqa: C901 — TD-3732
         """§4.5a *Settings page: Teams* → **Save** / **Clear**: `{team, until?, reserve?, on_work?, balance?,
         schedule?}` — `until` in the CLI's forms (`06:00`, `+8h`, ISO) read in this host's clock and handed over as
         an instant, `null` to clear; `reserve` a whole percent, `0` or empty clearing it; `on_work`
@@ -8664,8 +8668,20 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return answer(await call("set_settings", repos={repo: {"sync": {"auto": sync}}}))
         return answer(await call("set_settings", repos={repo: {"promote": {"auto": auto}}}))
 
+    @app.post("/api/settings/personal")
+    async def settings_personal(request: Request):
+        """§4.5a *Settings page: You, Personal repo* (§4.9f *The Personal repo*, TD-3640): `{repo}` (**Use a repo I
+        have**), `{make, folder?}` (**Make one for me**) or `{clear: true}`, to `personal_set`, an operation where
+        the page names one; a refusal is said in place in the RPC's words."""
+        body = await body_of(request)
+        keys = ("repo", "make", "folder", "clear")
+        if not isinstance(body, dict) or not set(body) <= {*keys, "op", "wait", "was"}:
+            raise HTTPException(400, "personal: send {repo}, {make, folder} or {clear: true}")
+        got = await call("personal_set", **{k: body[k] for k in keys if k in body}, **_press_args(body))
+        return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
+
     @app.post("/api/settings/you")
-    async def settings_you(request: Request):
+    async def settings_you(request: Request):  # noqa: C901 — TD-3732
         """§4.5a *Settings page: You* → **Save**: `{open_in?, file_link?: {folder_first?, wait?}, terminal?: {size?,
         face?, copy_on_select?}, inbox?: {board_show?}, attach?: {max?}, composer?}` into `person:` through
         `set_settings`, which validates each and refuses a session. `open_in` is `vscode`, `none` or `{label, url,
@@ -8762,7 +8778,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return JSONResponse({"ok": True, **(await call("push_key"))})
 
 
-def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
+def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — whole: it only registers this page's routes, and each of them is counted by itself
     """The person's Inbox: the page, its payload and its controls (design §4.10, §4.5a)."""
     call, inbox_html = h.call, h.inbox_html
     board_view = h.board_view
@@ -8966,7 +8982,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return "between sessions — not addressed to you, nothing to answer here"
 
     @app.get("/inbox/{mid}", response_class=HTMLResponse)
-    async def inbox_entry_page(request: Request, mid: str):
+    async def inbox_entry_page(request: Request, mid: str):  # noqa: C901 — TD-3732
         """design §4.5 screen 6 *The message page*, §4.5a **Inbox message page** (TD-129, built by
         TD-136): one mail entry whole — its row, drawn by the row's own macro in the section the
         list has it in, so its controls, RPCs and confirms are the list's, with *details* open —
@@ -9334,7 +9350,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
         }
 
     @app.post("/api/person/{action}")
-    async def api_person_action(action: str, request: Request):
+    async def api_person_action(action: str, request: Request):  # noqa: C901 — TD-3731
         """design §4.5a Sessions top bar **person inbox** → Reply and delete (§4.10): a person's reply
         lands in the sender's inbox (the agent addresses it to the entry's sender and closes its
         `ask`); delete removes the entry from the person inbox only — the sender keeps its copy.
@@ -9774,7 +9790,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
         raise HTTPException(404, f"no action {action}")
 
 
-def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
+def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — whole: it only registers this page's routes, and each of them is counted by itself
     """The two websockets: the events stream and the terminal."""
     call, render_card, seats_of, heads = h.call, h.render_card, h.seats_of, h.heads
     repo_facts = h.repo_facts
@@ -9845,7 +9861,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             ):
                 run.to_all(run.light(focus=f), await card_delta(mine, st))
 
-    async def fan_step(run: Any, ev: dict[str, Any]) -> None:
+    async def fan_step(run: Any, ev: dict[str, Any]) -> None:  # noqa: C901 — TD-3732
         st = run.state
         known, repos, doing = st.known, st.repos, st.doing
         if ev.get("event") == "session":
@@ -10097,7 +10113,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 return json.loads(text)
         return text
 
-    async def _term_over_link(ws: WebSocket, sid: str, grid: tuple[int, int]) -> None:
+    async def _term_over_link(ws: WebSocket, sid: str, grid: tuple[int, int]) -> None:  # noqa: C901 — TD-3732
         """A machine node's terminal (design §4.6 *The terminal to a machine node travels over the node's link*): the
         home's agent asks the node for it, and this relays between it and the page's websocket."""
         opening = asyncio.ensure_future(TermClient.open(sid, "page", *grid))
@@ -10184,7 +10200,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             await term.close()
 
     @app.websocket("/term/{sid}")
-    async def term(ws: WebSocket, sid: str):
+    async def term(ws: WebSocket, sid: str):  # noqa: C901 — TD-3732
         # No size comes from the query: the pty opens at the window's grid, read below (design §4.6, TD-1919),
         # and `cols` and `rows` on the address are ignored
         await ws.accept()

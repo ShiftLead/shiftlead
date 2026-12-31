@@ -480,7 +480,7 @@ def test_a_hidden_page_holds_only_by_a_menu_or_a_box():
     # a menu or a box is read before the page's hidden state, every other hold after it
     assert h.index("details.more[open]") < h.index("if (document.hidden) return false;") < h.index("pointerOn")
     w = Q[Q.index("function drawWhole(opts)") : Q.index("function slide(was)")]
-    assert "kept.forEach((k) => k.node.remove());" in w and "there.replaceWith(k.node)" in w
+    assert "stayed.forEach((k) => k.node.remove());" in w and "there.replaceWith(k.node)" in w
     # focus back on the same card's header, or the next card's where it left
     assert '.qcard[data-card="${CSS.escape(focusCard)}"] > .qhead' in w
 

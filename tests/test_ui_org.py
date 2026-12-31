@@ -1947,8 +1947,8 @@ def test_a_shell_past_shell_wait_still_fails_ready_to_close_and_offers_close_on_
     js = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
     assert "cm.disabled = !(ready || v.shell_close)" in js
     # a live refresh sets the confirm, and clears it where the close asks nothing (TD-779, TD-3440)
-    assert "const ask = v.shell_close || v.close_confirm;" in js
-    assert "if (ask) cm.dataset.confirm = ask; else delete cm.dataset.confirm;" in js
+    assert "const closeAsk = v.shell_close || v.close_confirm;" in js
+    assert "if (closeAsk) cm.dataset.confirm = closeAsk; else delete cm.dataset.confirm;" in js
     # Revoke is one press and Grant still asks (TD-3440)
     assert 'on ? "" : ` data-confirm="Grant ${esc(g)}?' in js and "Revoke ${esc(g)} from this session?" not in js
 

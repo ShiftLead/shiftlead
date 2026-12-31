@@ -64,6 +64,7 @@ PRESS_RPCS = frozenset(
         "intake_add",
         "intake_act",
         "intake_approve",
+        "personal_set",
         "notice_offer",
         "notice_dismiss",
         "prefs_accept",
@@ -290,7 +291,7 @@ class OpsMixin:
 
     # ---- the record ----
 
-    def _op_open(
+    def _op_open(  # noqa: C901 — TD-3723
         self, root: str, target: str, act: str, answer: str, about: dict[str, Any] | None = None
     ) -> tuple[Press, dict[str, Any]]:
         """The press's operation on `target`, opened at its first mark (the checks from memory passed): a new one,

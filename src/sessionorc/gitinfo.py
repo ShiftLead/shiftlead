@@ -178,7 +178,7 @@ def worktree_setup(repo: Path | str) -> tuple[str, str | None]:
     return "absent", None
 
 
-def ensure_worktree(repo: Path, name: str, timeout: float = 60.0, *, resume: bool = False) -> tuple[Path, bool]:
+def ensure_worktree(repo: Path, name: str, timeout: float = 60.0, *, resume: bool = False) -> tuple[Path, bool]:  # noqa: C901 — TD-3728
     """`(path, created)`: `<repo>/.claude/worktrees/<name>` on branch <name>, created from origin's default branch
     (after a fetch with `--prune`) or from HEAD when there is no origin. A local `<name>` is checked out as it
     stands; a `resume` bases a new one on `origin/<name>` when that exists and `origin/HEAD` does not already
@@ -239,7 +239,7 @@ def ensure_worktree(repo: Path, name: str, timeout: float = 60.0, *, resume: boo
     return path, True
 
 
-def git_info(directory: Path | str, timeout: float = 5.0) -> GitInfo | None:
+def git_info(directory: Path | str, timeout: float = 5.0) -> GitInfo | None:  # noqa: C901 — TD-3728
     try:
         cp = subprocess.run(
             [*GIT, "-C", str(directory), "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal"],
@@ -333,7 +333,7 @@ def cwd_root(directory: Path | str, cwd: str, timeout: float = 5.0) -> str | Non
     return None if _under(os.path.realpath(cwd), here) else os.path.realpath(cwd)
 
 
-def changed_files(directory: Path | str, base_ref: str | None, limit: int, timeout: float = 5.0) -> list[dict] | None:
+def changed_files(directory: Path | str, base_ref: str | None, limit: int, timeout: float = 5.0) -> list[dict] | None:  # noqa: C901 — TD-3728
     """The paths the work in `directory` has changed against its base, `{path, at, sha}` newest first, a
     path once, the newest `limit` (design §4.2 *The record's `files`*, TD-538): `git diff --name-only`
     from `merge-base HEAD <base_ref>` and the untracked paths — the tree alone where `base_ref` is None
@@ -402,7 +402,7 @@ class GitPickError(ValueError):
     """A `git_files` pick that cannot be answered, in words the card shows (§4.2 *The Git card's pick*)."""
 
 
-def pick_files(directory: Path | str, base_ref: str | None, pick: str, timeout: float = 5.0) -> dict[str, Any]:
+def pick_files(directory: Path | str, base_ref: str | None, pick: str, timeout: float = 5.0) -> dict[str, Any]:  # noqa: C901 — TD-3728
     """The Git card's pick (design §4.2 *The Git card's pick*, TD-856): `commits`, the newest ten on
     `HEAD`'s first-parent line, each `{ref, sha, subject, at, author}`, `ref` git's own `HEAD` … `HEAD~9`;
     and `files` by `pick`, each `{code, path}` repo-relative with `gone: true` on one not in the tree now —
@@ -831,7 +831,7 @@ def _locked(repo: Path, wt: Path, timeout: float) -> bool | None:
     return False
 
 
-def worktree_holds(wt: Path, repo: Path, deadline: float, *, idle=None) -> str | None:
+def worktree_holds(wt: Path, repo: Path, deadline: float, *, idle=None) -> str | None:  # noqa: C901 — TD-3728
     """Why worktree `wt` of `repo` must be kept, or None when removing it loses nothing: the reaper's *clean*
     (tracked, untracked, then ignored one by one), the caller's *idle* (a callable answering a why or None),
     *unlocked* and *nested*, each read fresh, each started only before `deadline` (`time.monotonic()`)."""
@@ -890,7 +890,7 @@ def _commits(n: int) -> str:
     return f"{n} commit{'s' if n != 1 else ''} never on origin"
 
 
-def weigh_branches(
+def weigh_branches(  # noqa: C901 — TD-3728
     repo: Path, branches: list[str | None], within: float = REAP_STEP
 ) -> tuple[list[str], dict[str, str]]:
     """Delete each of `branches` whose tip origin has held (design §4.1 *The branches: was it ever on origin*):

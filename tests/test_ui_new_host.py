@@ -23,7 +23,7 @@ NODE_FILES = {
 
 
 @pytest.fixture
-def form(tmp_path, monkeypatch):
+def form(tmp_path, monkeypatch):  # noqa: C901 — TD-3730
     from sessionorc.client import AgentError
     from shiftlead.ui import app as uiapp
 

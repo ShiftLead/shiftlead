@@ -368,7 +368,7 @@ FORWARDED = frozenset(
 )
 
 
-def offline_refusal(
+def offline_refusal(  # noqa: C901 — TD-3723
     method: str,
     caller: Any,
     params: Mapping[str, Any],

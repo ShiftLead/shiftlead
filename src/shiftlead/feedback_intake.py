@@ -78,7 +78,7 @@ def _cut_text(text: str, keep: Iterable[str]) -> tuple[str, bool]:
     return got, t.finish(cut=len(t.text) * 4 + 10**4) != got
 
 
-def parse(data: Any) -> dict[str, Any]:
+def parse(data: Any) -> dict[str, Any]:  # noqa: C901 — TD-3729
     """A report's block, checked and cut: `{commit, days, seats, noise, new, known, cut}`. Raises `_Refused`."""
     if not isinstance(data, dict):
         raise _Refused(NO_PARSE)

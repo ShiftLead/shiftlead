@@ -44,7 +44,7 @@ def org_doc(root: Path, *, two_repos: bool = False) -> dict:
 
 
 @pytest.fixture
-def world(tmp_path, monkeypatch):
+def world(tmp_path, monkeypatch):  # noqa: C901 — TD-3730
     """A temp SHIFTLEAD_HOME with `org.yml`, `profiles.yml` and two checkouts, plus a mocked RPC."""
     home = tmp_path / "home"
     home.mkdir()
@@ -71,7 +71,7 @@ def world(tmp_path, monkeypatch):
 
     state: dict = {"sessions": [], "calls": [], "verdicts": {}}
 
-    def fake_call(method, **params):
+    def fake_call(method, **params):  # noqa: C901 — TD-3730
         state["calls"].append((method, params))
         if method == "list":
             return state["sessions"]

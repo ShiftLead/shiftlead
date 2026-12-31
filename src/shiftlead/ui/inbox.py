@@ -390,7 +390,7 @@ def held_mark(v: dict[str, Any]) -> dict[str, Any] | None:
     return {"at": max(str(c.get("at") or "") for c in left), "parts": parts}
 
 
-def state_rows(
+def state_rows(  # noqa: C901 — TD-3721
     views: Collection[dict[str, Any]],
     *,
     host_alarms: Collection[dict[str, Any]] = (),
@@ -818,7 +818,7 @@ def _moved_checkout(root: Path) -> bool:
         return False
 
 
-def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
+def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:  # noqa: C901 — TD-3721
     """design §4.5a **Inbox row: promote** (§6 *Promote*, TD-132 slice 3): one row per repo in the
     home's `promotes` reading, drawn only while live is not main's head, a promote failed, or live is
     main's head installed by hand — and every part from that structured reading, never text a session
@@ -1037,7 +1037,7 @@ def notice_rows(repos: Mapping[str, Any] | None, now: datetime | None = None) ->
     return out
 
 
-def red_pr_rows(
+def red_pr_rows(  # noqa: C901 — TD-3721
     repos: Mapping[str, Any] | None,
     records: Collection[Mapping[str, Any]],
     now: datetime | None = None,
@@ -1767,7 +1767,7 @@ def _stuck_job_words(reason: Mapping[str, Any]) -> str:
     return f"{'unheld pull requests' if reason.get('seat') else 'board answers'} has not started on it"
 
 
-def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:
+def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:  # noqa: C901 — TD-3721
     """A work order whose team is read whole (§6 rule 13 *Stuck work*): its `work_waiting.held` (rule 8) in rule
     13's own words — none for *waits for your Start*, `stopped` *is not running*, `wound_down` *wound down with it
     seen and unpicked* — never `work_held`'s, which are the *team start* row's."""
@@ -1809,7 +1809,7 @@ def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:
     return f"{team} is held: {why or 'held'}"
 
 
-def stuck_rows(
+def stuck_rows(  # noqa: C901 — TD-3721
     stuck: Mapping[str, Any] | None,
     now: datetime | None = None,
     records: Iterable[Mapping[str, Any]] | None = None,
@@ -2071,7 +2071,7 @@ def _holder_rank(r: Mapping[str, Any]) -> int:
     return 0 if r.get("row") in NEEDS_YOU_ROWS else 1 if r.get("row") == "restart" else 2
 
 
-def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callable[[Mapping[str, Any]], Any]) -> None:
+def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callable[[Mapping[str, Any]], Any]) -> None:  # noqa: C901 — TD-3721
     """§6 rule 13 *What the person sees* (TD-1497 slice 3), after `item_home`: one counted item for one cause.
 
     - A `needs_you` actor's stuck words (a row carrying `under_pending`) are a line under its own pending row — its
@@ -2304,7 +2304,7 @@ def work_held(held: Any, now: datetime) -> str:
     return said_text(work_held_said(held, now))
 
 
-def work_held_said(held: Any, now: datetime) -> list[str | dict[str, str]]:
+def work_held_said(held: Any, now: datetime) -> list[str | dict[str, str]]:  # noqa: C901 — TD-3721
     """Why rule 8's start was held back, in the row's words (§4.5a *Inbox row: team start*), from the
     mark's `held: {why, …}`, as `parts` — none for no hold, which is `on_work: ask`'s row."""
     if not isinstance(held, Mapping):
@@ -3726,7 +3726,7 @@ def _orphan_held(e: dict[str, Any]) -> bool:
     return e.get("kind") == "steer" and bool(e.get("orphaned")) and not e.get("bound")
 
 
-def inbox_sections(
+def inbox_sections(  # noqa: C901 — TD-3721
     entries: Collection[dict[str, Any]],
     *,
     now: datetime | None = None,
@@ -4227,7 +4227,7 @@ def refs_attr(e: Mapping[str, Any], section: str = "") -> Markup:
     return Markup(' data-refs="{}"').format(" ".join(refs)) if refs else Markup("")
 
 
-def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str, str, str]]:
+def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str, str, str]]:  # noqa: C901 — TD-3721
     """A row's words as `(place, line, searched, src, repo)`: `line` the whole line as it is drawn (what the
     *Matches* line quotes), `searched` the part of it the find reads, `src` what its refs are read from, `repo` the
     repo its bare ones are of (`row_repo`'s, but the passer's for a passed-up question's words, TD-3998, and the
@@ -4585,7 +4585,7 @@ def _rail_teams(e: Mapping[str, Any]) -> list[str]:
     return [*out, DIRECTOR_PICK] if e.get("director") else out
 
 
-def rail_counts(
+def rail_counts(  # noqa: C901 — TD-3721
     rows: Collection[Mapping[str, Any]], picks: Mapping[str, Any], director: bool = False
 ) -> dict[str, Any]:
     """The rail's counts and the section headings' (§4.5 screen 6 *The rail*): **every count is a
@@ -4872,7 +4872,7 @@ def _director_says(questions: Iterable[Mapping[str, Any]], ref: str) -> list[dic
     ]
 
 
-def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[str, Any] | None:
+def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[str, Any] | None:  # noqa: C901 — TD-3721
     """One repo's group of `ledger_for_you`'s rows, `{repo, rows, n}`, or None where none of its entries waits on the
     person: derived from the repo's reading and `c`, what every repo's rows read beside it (`ledger_for_you`'s). The
     rows' build derives it only for a repo whose reading, or what it reads beside it, moved (TD-3245)."""
@@ -5299,7 +5299,7 @@ def _ledger_beside(
     return hashlib.blake2b(json.dumps(got, sort_keys=True, default=str).encode(), digest_size=16).hexdigest()
 
 
-def _hold_inputs(
+def _hold_inputs(  # noqa: C901 — TD-3721
     readings: Mapping[str, Mapping[str, Any]], fleet: Collection[Mapping[str, Any]], now: datetime
 ) -> tuple[dict[str, list[Any]], dict[str, str], dict[str, str]]:
     """What a board answer's hold reads (`queue.answered_hold`, §4.4 *The card's status*, TD-1368), as the Queue's

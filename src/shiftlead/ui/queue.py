@@ -206,7 +206,7 @@ def mail_then_yours(
     return (ref.partition("#")[0], list(work)) if ref and work else None
 
 
-def _item_home(
+def _item_home(  # noqa: C901 — TD-3714
     e: Mapping[str, Any],
     index: Mapping[str, tuple[str, str]] | None,
     askers: Mapping[str, str] | None = None,
@@ -902,7 +902,7 @@ VERDICT_WORDS = {"SHIP": "passed", "FIXED": "passed after fixes", "BLOCK": "bloc
 PASSED = ("SHIP", "FIXED")
 
 
-def who_closed(by: Any, drawn_pr: Any) -> list[list[dict[str, Any]]] | None:
+def who_closed(by: Any, drawn_pr: Any) -> list[list[dict[str, Any]]] | None:  # noqa: C901 — TD-3714
     """An entry's who-closed-it line from its closing commit's trailers (§4.4 *What closed*'s `by`; §4.5 screen 12
     *Recently completed*, TD-1899, built by TD-1933): its parts in order, each a list of spans `{t, w}` (`w` the
     warning colour), the page joining parts with *·*. None where `by` is None: nothing says it is missing.
@@ -1267,7 +1267,7 @@ def draw_wants(wants: Mapping[str, Any]) -> None:
         draw_item(m)
 
 
-def attach(
+def attach(  # noqa: C901 — TD-3714
     sections: Mapping[str, Any],
     drawn: Any,
     later: Any = (),
@@ -1582,7 +1582,7 @@ def _other_spellings(index: Mapping[str, Any], id: str) -> list[str]:
     return sorted(found)
 
 
-def card_view(
+def card_view(  # noqa: C901 — TD-3714
     queue: Mapping[str, Any] | None,
     mail: Mapping[str, Any] | None,
     id: str,
@@ -1980,7 +1980,7 @@ def meter(parts: list[Mapping[str, Any]]) -> dict[str, Any] | None:
     return {"segs": [_seg(p) for p in parts], "d": sum(1 for p in parts if p.get("archived")), "n": len(parts)}
 
 
-def _tree(rows: list[dict[str, Any]], top: dict[str, Any]) -> list[dict[str, Any]]:
+def _tree(rows: list[dict[str, Any]], top: dict[str, Any]) -> list[dict[str, Any]]:  # noqa: C901 — TD-3714
     """The rows as the card draws them (§4.4 *Rows*, §4.5 screen 12 *A card*; TD-1131): indented by *part of*
     alone, each row under its `parent` in the reading's order, which is the drawn order. A part hangs on its
     parent's **spine**: `rails`, one entry per level down to its own — an ancestor's branch where that ancestor is
@@ -2118,7 +2118,7 @@ def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
     return out
 
 
-def queue_view(
+def queue_view(  # noqa: C901 — TD-3714
     queue: Mapping[str, Any] | None,
     now: datetime,
     mail: Mapping[str, Any] | None = None,
@@ -2751,7 +2751,7 @@ def card_passes(c: Mapping[str, Any], picks: Mapping[str, Any], teams: Mapping[s
     return picks.get("filter") != "needs-you" or c.get("status") == "needs you"
 
 
-def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str]) -> dict[str, Any]:
+def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str]) -> dict[str, Any]:  # noqa: C901 — TD-3714
     """Mark what the picks hide (`off`), never drop it: a move's neighbours are the whole Up next order,
     whatever a filter hides (§4.4 *A move lands*). A card passes when its status fits `filter` (*needs you*,
     the switch), one of its repos is a picked chip's — a team's repo (`teams`: name → repo), and a name no

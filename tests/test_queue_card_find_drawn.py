@@ -167,7 +167,7 @@ def _numbered(v, free=False):
 
 
 @pytest.fixture
-def served(tmp_path, monkeypatch, request):
+def served(tmp_path, monkeypatch, request):  # noqa: C901 — TD-3730
     param = getattr(request, "param", "")
     numbered = param == "numbered"
     # a note about no entry, which the Inbox draws in its own list where every other item here is on a card

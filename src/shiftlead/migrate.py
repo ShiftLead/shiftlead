@@ -61,7 +61,7 @@ def _systemctl(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
 
 
-def run(
+def run(  # noqa: C901 — TD-3729
     *,
     old: Path | None = None,
     new: Path | None = None,

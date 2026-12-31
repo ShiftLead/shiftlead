@@ -167,7 +167,7 @@ def _brief_problem(name: Any, kind: str, place: str, flow_dir: Path | None, read
     return None if got == kind else f"`brief: {name}` is a {got} brief, not {a_kind} one"
 
 
-def check(
+def check(  # noqa: C901 — TD-3725
     doc: Any,
     *,
     place: str = "file",
@@ -233,7 +233,7 @@ def check(
     return out
 
 
-def _audits(
+def _audits(  # noqa: C901 — TD-3725
     raw: Any,
     models: Collection[str],
     place: str,
@@ -417,7 +417,7 @@ def prompts_of(raw: Mapping[str, Any]) -> str | None:
     return word if word in ("ask", "all") else None
 
 
-def _stages(
+def _stages(  # noqa: C901 — TD-3725
     raw: list,
     audits: Mapping[str, str],
     models: Collection[str],
@@ -490,7 +490,7 @@ def _stages(
     return stages, takes
 
 
-def _move(
+def _move(  # noqa: C901 — TD-3725
     st: dict[str, Any],
     where: str,
     value: Any,
@@ -895,7 +895,7 @@ def _no_mapping(value: Any, wanted: str) -> str:
     return "has nothing under it" if value is None or value == {} else f"must be {wanted}, not {type(value).__name__}"
 
 
-def _lay_audits(doc: dict[str, Any], block: Any, at: str, bad: list[str]) -> dict[str, list[str]]:
+def _lay_audits(doc: dict[str, Any], block: Any, at: str, bad: list[str]) -> dict[str, list[str]]:  # noqa: C901 — TD-3725
     """Lay one flow's `block` over `doc`'s audits in place, adding to `bad` each setting that cannot be, and return the
     keys set by audit key, in the flow's order. A value replaces the flow's whole, in its place, or goes after the
     audit's last key, in `AUDIT_KEYS`' order; `null` takes the flow's key off. A block that writes `name:` adds an audit

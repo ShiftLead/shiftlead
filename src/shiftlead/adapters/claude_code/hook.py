@@ -118,7 +118,7 @@ def call_sig(payload: dict[str, Any]) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
-def translate(payload: dict[str, Any], *, at_composer: bool = False) -> dict[str, Any] | None:
+def translate(payload: dict[str, Any], *, at_composer: bool = False) -> dict[str, Any] | None:  # noqa: C901 — TD-3729
     """Hook payload → agent `hook` params (without the session). None = nothing to report.
     `at_composer`: the launch gave no prompt (`AT_COMPOSER_ENV`), so its `startup` is `idle`."""
     ev = payload.get("hook_event_name", "")
@@ -605,7 +605,7 @@ def statusline() -> int:
     return 0
 
 
-def main() -> int:
+def main() -> int:  # noqa: C901 — TD-3729
     if STATUSLINE_FLAG in sys.argv[1:]:
         return statusline()
     session = os.environ.get("SHIFTLEAD_SESSION")

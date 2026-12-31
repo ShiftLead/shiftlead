@@ -1861,11 +1861,11 @@ _OTHER_ASKS = ("press", "stir", "get", "session", "gone", "inbox", "op", "resubs
 
 
 @pytest.mark.parametrize("other", _OTHER_ASKS)
-def test_every_ask_but_an_events_runs_its_build_when_the_build_under_way_meets_every_event(monkeypatch, other):
+def test_every_ask_but_an_events_runs_its_build_when_the_build_under_way_meets_every_event(monkeypatch, other):  # noqa: C901 — TD-3730
     monkeypatch.setattr(rows, "GATHER", 0.05)
     monkeypatch.setattr(rows, "RETRY", 0.05)
 
-    async def run():
+    async def run():  # noqa: C901 — TD-3730
         build = _Gated()
         if other == "minute":
             monkeypatch.setattr(rows, "TICK", 0.5)

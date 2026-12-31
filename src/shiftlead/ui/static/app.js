@@ -1151,7 +1151,7 @@
     if (t) { text(t); return true; }
     const files = Array.from(cd.files || []);
     const type = AO.clipFileType(files.map((f) => f.type || ""));
-    const f = type && files.find((f) => f.type === type);
+    const f = type && files.find((item) => item.type === type);
     if (!f) return false;
     file(f);
     return true;
@@ -1846,10 +1846,10 @@
     const row = b && b.closest ? b.closest(".mailrow") : null;
     if (!row) return "";
     const prev = row.previousElementSibling, on = prev && prev.matches && prev.matches(".qon") ? prev.dataset.on || "" : "";
-    const act = b.dataset.act || "", kind = row.dataset.kind || "";
+    const pressed = b.dataset.act || "", kind = row.dataset.kind || "";
     const bk = b.dataset.key || "";  // a line's `board:<key>`, as the board names it
-    const what = act.startsWith("board") || kind === "board" ? `the board line${bk ? ` ${bk.startsWith("board:") ? bk : `board:${bk}`}` : ""}`
-      : act.startsWith("ledger") || kind === "ledger" ? `the entry ${b.dataset.ref || ""}`.trim()
+    const what = pressed.startsWith("board") || kind === "board" ? `the board line${bk ? ` ${bk.startsWith("board:") ? bk : `board:${bk}`}` : ""}`
+      : pressed.startsWith("ledger") || kind === "ledger" ? `the entry ${b.dataset.ref || ""}`.trim()
       : kind ? `the ${kind}` : "";
     return [what, on && !what.includes(on) ? `on ${on}` : ""].filter(Boolean).join(" ");
   };
@@ -2075,8 +2075,8 @@
         ev.preventDefault();
         if (!go || go.disabled) return;
         // the box's lines joined into the board's one line (§4.4, TD-281)
-        const words = text.value.split(/\s+/).filter(Boolean).join(" ");
-        const body = { action: "add", msg: b.dataset.msg, board: sel.value, text: words, due: due.value };
+        const said = text.value.split(/\s+/).filter(Boolean).join(" ");
+        const body = { action: "add", msg: b.dataset.msg, board: sel.value, text: said, due: due.value };
         const miss = !body.board ? (go.textContent === "Put it on" ? "pick a board" : "pick a repo") : !body.text ? "say what is needed" : !body.due ? "give it a Due date" : "";
         if (miss) { err.textContent = miss; err.hidden = false; return; }
         go.disabled = true;
@@ -2134,11 +2134,11 @@
   // session's id, else (every Queue header shares `data-id="person"`) its repo, ref, card and item, with the one prompt
   // or chip it answers where a session draws several
   AO.pressMarkKey = (b) => {
-    const d = b.dataset, act = d.act || "";
+    const d = b.dataset, pressed = d.act || "";
     const target = d.id && d.id !== "person" ? d.id : [d.repo, d.ref, d.card, d.item].filter(Boolean).join(":");
-    const one = act === "allow" || act === "deny" ? d.call || "" : act === "grants" ? d.grant || ""
-      : act === "uncontrol" ? d.who || "" : act === "drop" ? d.ref || "" : "";
-    return `press:${act}:${target}${one ? `:${one}` : ""}`;
+    const one = pressed === "allow" || pressed === "deny" ? d.call || "" : pressed === "grants" ? d.grant || ""
+      : pressed === "uncontrol" ? d.who || "" : pressed === "drop" ? d.ref || "" : "";
+    return `press:${pressed}:${target}${one ? `:${one}` : ""}`;
   };
   AO.pressMarked = (b) => !!b && b.getAttribute?.("aria-disabled") === "true";
   // `keep`: a twin that is a different control under the same key keeps its label too (a time move's Start now)
@@ -2241,10 +2241,10 @@
   };
   // the presses whose effect an `/events` delta draws: their mark ends at the first redraw that draws it
   AO.deltaEnded = (b) => {
-    const act = b.dataset.act;
-    if (["kill", "close", "mode", "allow", "deny", "restart"].includes(act)) return true;
-    if (act === "start") return AO.pressContainer(b).startsWith("#card-");
-    return ["grants", "uncontrol", "drop"].includes(act) && location.pathname.startsWith("/focus/");
+    const pressed = b.dataset.act;
+    if (["kill", "close", "mode", "allow", "deny", "restart"].includes(pressed)) return true;
+    if (pressed === "start") return AO.pressContainer(b).startsWith("#card-");
+    return ["grants", "uncontrol", "drop"].includes(pressed) && location.pathname.startsWith("/focus/");
   };
   // a twin that is a different control under the same key: the scheduled Focus page's time badge (`data-ask`) and its
   // Start now (`data-at="now"`) — off and `aria-busy`, its own label kept, so a time move never reads *starting…*
@@ -3686,13 +3686,13 @@
       // design §4.5a **starts** note / **Start now** (§6 *Start time*, TD-152): `now`, or the time
       // asked for when the note itself is pressed on Focus
       if (action === "start") {
-        let at = b.dataset.at || "now";
+        let chosenAt = b.dataset.at || "now";
         if (b.dataset.ask) {
           const when = prompt("Start this session at… (20:00, +2h, an ISO time, or now)", "now");
           if (!when) return;
-          at = when.trim();
+          chosenAt = when.trim();
         }
-        body = { at };
+        body = { at: chosenAt };
       }
       if (action === "stop") {
         // Filled from the record, not from the badge: the badge reads "stops Mon 06:00" once the
@@ -5427,14 +5427,14 @@
         AO.applyHelpMarks(head);  // the header's *i* panel comes back as this browser left it
       } else if (head) head.remove();
       // a live team's summary (TD-176 slice 3): swapped whole, between the header and the grid
-      let sum = $(".tsum", sec);
+      const sum = $(".tsum", sec);
       if (g.summary) {
         const tpl = document.createElement("template"); tpl.innerHTML = g.summary.trim();
         const fresh = tpl.content.firstElementChild;
         showSummary(fresh);  // the person's own faces before it is inserted, so it lands at the height it keeps
         if (sum) {
-          const kept = AO.denyWhys(sum);
-          sum.replaceWith(fresh); AO.restoreDenyWhys(fresh, kept);
+          const whys = AO.denyWhys(sum);
+          sum.replaceWith(fresh); AO.restoreDenyWhys(fresh, whys);
           redrawn.push(fresh);
         }
         else { const h = $(".ghead", sec); if (h) h.after(fresh); else sec.prepend(fresh); }
@@ -6422,6 +6422,7 @@
   // what xterm.js says on `onData` of itself, never a key: a CSI reply whole (a focus report, a cursor, device or
   // window report, DECRQM's `CSI ? Ps ; Pm $ y`), an OSC or a DCS one. xterm.js gives no hook that tells them from
   // typing, so they are read by shape; a bar arrow (`CSI A`) is one too, and leaves the latch standing
+  // oxlint-disable-next-line no-control-regex -- a terminal's replies are escape sequences: ESC and BEL are the match
   AO.TERM_REPLY = /^\x1b(?:\[[?>=]?[\d;$]*[a-zA-Z]|[\]P][\s\S]*(?:\x07|\x1b\\))$/;
   AO.ctrlByte = (c) => (/^[a-z]$/i.test(c) ? String.fromCharCode(c.toUpperCase().charCodeAt(0) - 64) : c === "[" ? "\x1b" : c);
   AO.ctrlLatch = function () {
@@ -6453,7 +6454,7 @@
     const t = timers || { set: (f, ms) => setTimeout(f, ms), clear: (h) => clearTimeout(h) };
     let o = null, dir = null, far = false, timer = null;
     const stop = () => { if (timer != null) t.clear(timer); timer = null; dir = null; };
-    const tick = () => { send(dir); timer = t.set(tick, far ? AO.PAD_FAST : AO.PAD_SLOW); };
+    const repeat = () => { send(dir); timer = t.set(repeat, far ? AO.PAD_FAST : AO.PAD_SLOW); };
     return {
       down(x, y) { stop(); o = { x, y }; },
       move(x, y) {
@@ -6462,8 +6463,8 @@
         if (!s) { stop(); return; }
         const quicker = s.far && !far;
         far = s.far;
-        if (s.dir !== dir) { stop(); dir = s.dir; tick(); }
-        else if (quicker) { t.clear(timer); timer = t.set(tick, AO.PAD_FAST); }  // out past 64 px: the next in 60 ms
+        if (s.dir !== dir) { stop(); dir = s.dir; repeat(); }
+        else if (quicker) { t.clear(timer); timer = t.set(repeat, AO.PAD_FAST); }  // out past 64 px: the next in 60 ms
       },
       up() { o = null; stop(); },
     };
@@ -6586,13 +6587,13 @@
     const cash = (unit, v) => unit + Number(v).toLocaleString("en-US", Math.abs(v) >= 100
       ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const parts = ["≈$", "$"].filter((u) => sum.money[u]).map((u) => cash(u, sum.money[u]));
-    let money = parts.join(" · ");
-    if (sum.unweighed) money = parts.length ? `${money} + ${tokShort(sum.unweighed)} tok unweighed` : `unweighed · ${tokShort(sum.unweighed)} tok`;
+    let usageText = parts.join(" · ");
+    if (sum.unweighed) usageText = parts.length ? `${usageText} + ${tokShort(sum.unweighed)} tok unweighed` : `unweighed · ${tokShort(sum.unweighed)} tok`;
     // nothing spent: a zero in the scope's own unit (a metered profile's `$0.00`), `≈$` where it has no seat
-    if (!money) money = cash("$" in sum.money && !("≈$" in sum.money) ? "$" : "≈$", 0);
+    if (!usageText) usageText = cash("$" in sum.money && !("≈$" in sum.money) ? "$" : "≈$", 0);
     const total = AO.DROP_KINDS.reduce((n, [k]) => n + sum.tokens[k], 0);
     const kinds = AO.DROP_KINDS.map(([k, word]) => `${word} ${sum.tokens[k].toLocaleString("en-US")}`).join(" · ");
-    return { money, tok: `${tokShort(total)} tok`, kinds };
+    return { money: usageText, tok: `${tokShort(total)} tok`, kinds };
   };
   AO.dropCard = function (held, id, team, now) {
     held = held && typeof held === "object" ? held : {};
@@ -6755,9 +6756,9 @@
   // Put `node` at child index `i` of `parent`, and leave it alone when it is there already. Every
   // delta re-orders the Org's sections and cards; appending each one detached it even when it had
   // not moved, and the node the page's scroll anchoring holds on to went with it (TD-224).
-  AO.placeAt = function (parent, node, i) {
+  AO.placeAt = function (parent, child, i) {
     const at = parent.children[i] || null;
-    if (at !== node) parent.insertBefore(node, at);
+    if (at !== child) parent.insertBefore(child, at);
   };
   AO.restoreScrolls = function (root, kept) {
     if (!root || !kept) return;
@@ -7525,7 +7526,7 @@
       if (got.state === "added") {
         if (!heard || (keptOp() || {}).op !== was.op) return { state: "" };  // or the press's own answer settled it
         keep(ENTRY_OP, "");
-        const emptied = landed(was.words, was.draft); state();
+        const emptied = arrived(was.words, was.draft); state();
         return { state: "added", got, emptied };
       }
       // a draft nothing claimed goes after a day; one a lost answer's press claimed takes no second press
@@ -7630,7 +7631,7 @@
     const keptOp = () => { try { return JSON.parse(kept(ENTRY_OP) || "null"); } catch (e) { return null; } };
     // `sent` landed, with draft `d`: the box is emptied only if it still holds what was sent. Words typed since stay,
     // without the sent files, which are the note's now. Answers whether it emptied the box.
-    const landed = (sent, d) => {
+    const arrived = (sent, d) => {
       gone("");
       if (words.value !== sent) { dropDraft(filesIn(sent, d)); return false; }
       keep(ENTRY_WORDS, ""); keep(ENTRY_DRAFT, ""); words.value = "";
@@ -7659,7 +7660,7 @@
       } catch (e) { busy = false; state(); say(e.message); return ask(false); }
       if ((keptOp() || {}).op === op) keep(ENTRY_OP, "");
       busy = false;
-      const emptied = landed(body.words, body.draft); state();
+      const emptied = arrived(body.words, body.draft); state();
       if (emptied) dlg.close();
       AO.toast(AO.entryAdded(got), true);
     }));
@@ -7683,7 +7684,7 @@
         catch (e) { return back(e.message); }
         if (!got.id) return back(AO.START_LOST);
       }
-      goBusy = false; landed(sent, sentDraft);
+      goBusy = false; arrived(sent, sentDraft);
       try { localStorage.setItem(AO.draftKey(got.id), got.text); } catch (_) { /* no storage: Focus opens with an empty composer */ }
       // …and Focus opens it, filled and focused, once: a draft the person folded stays on the bar (TD-500)
       try { sessionStorage.setItem("ao.draft.open", got.id); } catch (_) { /* no storage: it waits on the bar */ }
@@ -7691,11 +7692,11 @@
       location.href = `/focus/${encodeURIComponent(got.id)}`;
     }));
     if ($("#entryattach")) {
-      const button = $("#entryattach");
+      const attachBtn = $("#entryattach");
       attach = AO.wireEntryAttach(
-        { dlg, button, input: $("#entryattachfile"), cancel: $("#entryattachcancel"), text: words, note: $("#entryattachnote") },
-        (held) => {
-          const up = AO.draftUpload(held, Number(button.dataset.piece));
+        { dlg, button: attachBtn, input: $("#entryattachfile"), cancel: $("#entryattachcancel"), text: words, note: $("#entryattachnote") },
+        (isHeld) => {
+          const up = AO.draftUpload(isHeld, Number(attachBtn.dataset.piece));
           return async (f, ctl) => { const path = await up(f, ctl); setTimeout(() => { save(); state(); }, 0); return path; };
         },
       );
@@ -8161,9 +8162,9 @@
       if (lo > 0) prev[i] = tails[lo - 1];
       tails[lo] = i;
     });
-    const keep = new Set();
-    for (let i = tails.length ? tails[tails.length - 1] : -1; i >= 0; i = prev[i]) keep.add(i);
-    return keep;
+    const asked = new Set();
+    for (let i = tails.length ? tails[tails.length - 1] : -1; i >= 0; i = prev[i]) asked.add(i);
+    return asked;
   };
   // The difference between the drawn copy and the latest reading (§4.5 screen 12 *Places wait*, the bar): each card
   // counted once, in the first part it fits — *asks* (Decide or Do items not drawn in the block the reading holds them
@@ -8207,8 +8208,8 @@
     // the places kept are read among the cards that keep their group: a card changing group is counted for that alone
     const both = drawn.order.filter((id) => reading.cards.has(rid(id)) && reading.cards.get(rid(id)).group === drawn.cards.get(id).group);
     const at = new Map(reading.order.map((id, i) => [id, i]));
-    const kept = AO.qLis(both.map((id) => at.get(rid(id))));
-    const stayed = new Set(both.filter((id, i) => kept.has(i)));
+    const lis = AO.qLis(both.map((id) => at.get(rid(id))));
+    const stayed = new Set(both.filter((id, i) => lis.has(i)));
     drawn.cards.forEach((d, did) => {
       const id = rid(did), r = reading.cards.get(id), into = m.joined.has(did) ? reading.cards.get(m.joined.get(did)) : null;
       const left = !r || (r.group === "completed" && d.group !== "completed");
@@ -8360,8 +8361,8 @@
   // its own press, drawn at once: the button hidden, *promoting `<sha7>` · started <t>* in its place
   AO.qPromoteDraw = function (el, f) {
     if (!el || !f) return;
-    const act = el.querySelector(".qpact");
-    if (act) act.hidden = true;
+    const actions = el.querySelector(".qpact");
+    if (actions) actions.hidden = true;
     let w = el.querySelector(".qppress");
     if (!w) { w = document.createElement("span"); w.className = "qsub qppress"; el.appendChild(w); }
     w.textContent = `promoting ${f.sha.slice(0, 7)} · started `;
@@ -8504,21 +8505,21 @@
   // sent and the reading's order with it, `refused()` of a refusal — the Repo page's board passes none; `mates()`
   // the Up next cards and stubs as `AO.qArrow` reads them, whose moves then stay among their repo's cards (TD-3504)
   AO.qcards = function (box, still) {
-    const foldKey = "qfold";
+    const foldSetting = "qfold";
     function applyFolds() {
-      const folded = new Set(store.get(foldKey, []));
+      const folded = new Set(store.get(foldSetting, []));
       $$(".qcard.hasrows", box).forEach((c) => {
         const f = folded.has(c.dataset.card); c.classList.toggle("folded", f);
         const h = $(".qhead", c); if (h) h.setAttribute("aria-expanded", f ? "false" : "true");
       });
     }
-    function toggleFold(card) {
-      const folded = new Set(store.get(foldKey, []));
+    function toggleCard(card) {
+      const folded = new Set(store.get(foldSetting, []));
       if (folded.has(card.dataset.card)) folded.delete(card.dataset.card); else folded.add(card.dataset.card);
-      store.set(foldKey, [...folded]); applyFolds();
+      store.set(foldSetting, [...folded]); applyFolds();
     }
     // the cards' box: the Queue's one `#qcards`, or on the Repo page's board the column the card is in (TD-903)
-    const boxOf = (card) => (card && card.closest(".qcards")) || $("#qcards", box);
+    const groupOf = (card) => (card && card.closest(".qcards")) || $("#qcards", box);
     const upnext = (q) => qList(q, "upnext"), uprank = (q) => qList(q, "uprank");
     // each box's Up next cards, after its In progress ones, in the order drawn: every column of the board, so a card
     // drawn in two columns moves in both (TD-903). `rank` is the key order; on the Queue the drawn order is its turns,
@@ -8588,7 +8589,7 @@
       AO.qLayRest();  // before the first place is read (TD-4495); nothing on the Repo page
       // on a Repo page the neighbours are the repo's own (`data-scope`, TD-901) in the card's column (TD-903):
       // the Up next cards that column draws
-      const q = boxOf(card), scope = (q && q.dataset.scope) || "", before = uprank(q), drawnBefore = upnext(q);
+      const q = groupOf(card), scope = (q && q.dataset.scope) || "", before = uprank(q), drawnBefore = upnext(q);
       const drawn = new Set($$(".qcard[data-up]", q).map((c) => c.dataset.card));
       const own = scope ? before.filter((x) => drawn.has(x)) : null;
       const latest = !scope && still && still.latest();
@@ -8664,8 +8665,8 @@
       const nums = AO.qNumbers(rank, cards), repo = AO.qMovingRepo(rank, cards, id, nums);
       const n = (x) => ((nums.get(x) || []).find(([r]) => r === repo) || [])[1];
       const inTurn = (x) => Math.min(...(nums.get(x) || []).map(([, v]) => v)) === n(x);
-      const mates = new Set(repo === null ? [] : AO.qMates(rank, cards, id, repo));
-      const others = down.filter((x) => x !== id && mates.has(x) && (cards.get(x) || {}).el && cards.get(x).shown && inTurn(x));
+      const teamMates = new Set(repo === null ? [] : AO.qMates(rank, cards, id, repo));
+      const others = down.filter((x) => x !== id && teamMates.has(x) && (cards.get(x) || {}).el && cards.get(x).shown && inTurn(x));
       const mine = down.indexOf(id), at = others.filter((x) => down.indexOf(x) < mine).length;
       return { cards, id, repo, others, at, k: repo === null ? 0 : n(id), ns: others.map(n) };
     }
@@ -8724,11 +8725,11 @@
       if (mv) return moveCard(mv.closest(".qcard"), mv.dataset.move, mv);
       // a card's header folds it; a link, a button, the grip or an Inbox item in it keeps its own press
       const head = e.target.closest(".qcard.hasrows > .qhead");
-      if (head && !e.target.closest("a, button, .qgrip, .qmail, .qsec, details.qdots")) toggleFold(head.closest(".qcard"));
+      if (head && !e.target.closest("a, button, .qgrip, .qmail, .qsec, details.qdots")) toggleCard(head.closest(".qcard"));
     });
     box.addEventListener("keydown", (e) => {  // a card's header is a button: Enter or Space folds it
       const head = (e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".qcard.hasrows > .qhead");
-      if (head) { e.preventDefault(); toggleFold(e.target.closest(".qcard")); }
+      if (head) { e.preventDefault(); toggleCard(e.target.closest(".qcard")); }
     });
     applyFolds();
     // a draw, a patch, a pick or a move changes which arrows have a mate: elements arriving and leaving, the picks'
@@ -8743,7 +8744,7 @@
         .observe(lists(), { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "data-upnext", "data-uprank", "data-past"] });
       queueMicrotask(mark);  // once the page's own setup is done: `mates()` reads what it declares after this
     }
-    return { applyFolds, toggleFold };
+    return { applyFolds, toggleFold: toggleCard };
   };
 
   // ---- One read for a burst of moves (§4.5 *Responsiveness* rule 4 *One read answers a burst of moves*, TD-3364) ----
@@ -9169,12 +9170,12 @@
       barWords.textContent = why || `— last read ${readAt ? AO.qAge(Date.now() - readAt) : "never"}`;
     }
     // Refresh, and a back-forward return: the reading drawn whole; where the id left, the Queue's find
-    function drawWhole(back) {
+    function drawWhole(toBack) {
       if (!reading) return;
       // where the reading holds no card with the id, Refresh opens the Queue's find; a back-forward return marks
       // the drawn card *gone* instead, never blanking it
       const f = $("#cardfound", reading), gone = !(f && f.dataset.found) && !!(drawnCard() || $(".qdline", lists));
-      if (gone) { if (back) { patch(); return; } location.href = top ? `/queue#${encodeURIComponent(top)}` : "/queue"; return; }
+      if (gone) { if (toBack) { patch(); return; } location.href = top ? `/queue#${encodeURIComponent(top)}` : "/queue"; return; }
       const menus = AO.openMenus(lists), errs = AO.rowErrs(lists), whys = AO.denyWhys(lists);
       lists.innerHTML = readingHtml;
       reading = parse(readingHtml);  // its links judged again by the card now drawn
@@ -9638,15 +9639,15 @@
     };
     const oldKeys = drawKeys(old, DRAW_FIELDS);
     // a form outside the save whose rows were added or taken away is the person's: kept whole, its presses as bound
-    const keep = $$("form", old).filter((f) => outside(f) && drawShapes.has(f) && drawShapes.get(f) !== drawShape(f));
-    const kept = (el) => keep.some((f) => f.contains(el));
+    const outsideForms = $$("form", old).filter((f) => outside(f) && drawShapes.has(f) && drawShapes.get(f) !== drawShape(f));
+    const isKept = (el) => outsideForms.some((f) => f.contains(el));
     const fresher = drawByKey(fresh);
     const active = old.contains(document.activeElement) ? document.activeElement : null;
     const focus = active ? { el: active, key: oldKeys.get(active), from: active.selectionStart, to: active.selectionEnd } : null;
     // what the person holds, read off the page as it stands now, not when the read went out
-    const typed = $$("input, select, textarea", old).filter((x) => !kept(x) && ((!inDone(x) && drawChanged(x)) || typedAfter(x)))
+    const typed = $$("input, select, textarea", old).filter((x) => !isKept(x) && ((!inDone(x) && drawChanged(x)) || typedAfter(x)))
       .map((x) => ({ el: x, key: oldKeys.get(x), tag: x.tagName, checked: x.checked, value: x.value, picked: x.tagName === "SELECT" ? [...x.options].filter((o) => o.selected).map((o) => o.value) : null }));
-    const open = $$("form, details", old).filter((x) => outside(x) && !kept(x)).map((x) => ({ key: oldKeys.get(x), shown: x.tagName === "DETAILS" ? x.open : !x.hidden }));
+    const open = $$("form, details", old).filter((x) => outside(x) && !isKept(x)).map((x) => ({ key: oldKeys.get(x), shown: x.tagName === "DETAILS" ? x.open : !x.hidden }));
     const y = window.scrollY;
     const neu = document.importNode(fresh, true);
     // the old region goes without a word: leaving its focused field, or taking it out, would fire its `change`, and a
@@ -9658,7 +9659,7 @@
     AO.drawInits.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
     // after the inits, so the kept form keeps the presses it was bound with and none twice
     const live0 = drawByKey(neu);
-    keep.forEach((f) => { const n = live0.get(oldKeys.get(f)); if (n) n.replaceWith(f); });
+    outsideForms.forEach((f) => { const n = live0.get(oldKeys.get(f)); if (n) n.replaceWith(f); });
     $$("form", neu).forEach((f) => { if (!drawShapes.has(f)) drawShapes.set(f, drawShape(f)); });
     const live = drawByKey(neu);
     open.forEach((o) => { const x = live.get(o.key); if (!x || !fresher.has(o.key)) return; if (x.tagName === "DETAILS") x.open = o.shown; else if (o.shown) x.hidden = false; });
@@ -9801,7 +9802,7 @@
     // each its `ao login` / `ao account` verb, sending back the version the page read; a write draws the page afresh,
     // a shell goes to its Focus, and a refusal is the host agent's words, in place. A prompt left empty clears.
     // `data-tool-act`, never `data-act`: the page-wide handler sends every `[data-act]` press as a session's action
-    const act = async (b) => {
+    const pressAct = async (b) => {
       const row = b.closest("[data-login], [data-account]"); if (!row) return;
       const what = b.dataset.toolAct, v = row.dataset.version || null, login = row.dataset.login;
       let path, body;
@@ -9845,7 +9846,7 @@
     };
     $$(".toollogin [data-tool-act], .toolacct [data-tool-act]", page).forEach((b) => b.addEventListener("click", () => {
       const d = b.closest("details.more"); if (d) d.open = false;
-      act(b);
+      pressAct(b);
     }));
     // a send whose reply opens a tools shell goes to its Focus; any other draws the page afresh
     const sent = async (path, body, b) => {
@@ -9865,7 +9866,7 @@
     // an account's keep-back field (§4.2b *The gauge*, TD-1975): `ao gate`'s forms written to the home's settings.yml
     // through the Settings card's own write, on Enter or on leaving the field; Remove clears a reserve on a window
     // the reading no longer reports
-    const keep = async (box, label, value, b, typed) => {
+    const keepPick = async (box, label, value, b, typed) => {
       if (b) b.disabled = true;
       const since = performance.now();
       try {
@@ -9875,11 +9876,11 @@
     };
     $$(".toolgauges", page).forEach((box) => {
       $$("input.toolkeep", box).forEach((x) => {
-        const go = () => { if (x.value.trim() !== (x.dataset.was || "")) { x.dataset.was = x.value.trim(); keep(box, x.name, x.value.trim(), null, x); } };
+        const go = () => { if (x.value.trim() !== (x.dataset.was || "")) { x.dataset.was = x.value.trim(); keepPick(box, x.name, x.value.trim(), null, x); } };
         x.addEventListener("change", go);
         x.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
       });
-      $$(".toolkeepgone", box).forEach((b) => b.addEventListener("click", () => keep(box, b.dataset.label, "", b)));
+      $$(".toolkeepgone", box).forEach((b) => b.addEventListener("click", () => keepPick(box, b.dataset.label, "", b)));
     });
     // *Kept reserves*' Clear (§4.2b, TD-3214): the same write keep back sends, every label of the account emptied
     $$(".toolkeptrow .toolkeptclear", page).forEach((b) => b.addEventListener("click", async () => {
@@ -10030,7 +10031,7 @@
     function merge(html, clear, nth) {
       const holder = document.createElement("div");
       holder.innerHTML = html;
-      const active = document.activeElement, old = $("#qreviewsec", root), kept = [];
+      const active = document.activeElement, old = $("#qreviewsec", root), standing = [];
       let stale = false;
       let next = $("#qreviewsec", holder);
       Object.entries(whys).forEach(([part, w]) => {
@@ -10053,21 +10054,21 @@
               // a read that began before the part was done may still hold its card: the line stands over it
               const older = !!there && nth <= Number(n.dataset.reads);
               if (older) stale = true;
-              if (!there || older) kept.push({ n, key, group: g.dataset.rvgroup, after });
-            } else if (holds(n)) kept.push({ n, key, group: g.dataset.rvgroup, after });
+              if (!there || older) standing.push({ n, key, group: g.dataset.rvgroup, after });
+            } else if (holds(n)) standing.push({ n, key, group: g.dataset.rvgroup, after });
             after = key;
           });
         });
       }
       const fold = old && $("#qrvearlier", old), open = fold ? fold.open : false;
       const asking = old && $(".qrvall[data-asking]", old);
-      if (!next && kept.length) {  // nothing waits any more: the section stays for the lines it still holds
+      if (!next && standing.length) {  // nothing waits any more: the section stays for the lines it still holds
         next = old.cloneNode(true);
         $$(".qrvcards", next).forEach((x) => { x.textContent = ""; });
         $$(".qrvcount, .qrvsorting, .qrvall, .qrvearlier", next).forEach((x) => x.remove());
         holder.appendChild(next);
       }
-      kept.forEach(({ n, key, group, after }) => {
+      standing.forEach(({ n, key, group, after }) => {
         const box = next.querySelector(`[data-rvgroup="${group}"] .qrvcards`);
         const there = next.querySelector(`[data-card="${CSS.escape(key)}"]`);
         if (there) { there.replaceWith(n); return; }
@@ -10082,7 +10083,7 @@
         if (f && open) f.open = true;
       }
       // a card kept as it was is not what this reading says: the next read draws it whatever its digest
-      if (stale || kept.some((k) => !k.n.dataset.done)) tag = "";
+      if (stale || standing.some((k) => !k.n.dataset.done)) tag = "";
       root.replaceChildren(...holder.childNodes);
       paintWhys();
       if (active && active !== document.activeElement && root.contains(active)) active.focus({ preventScroll: true });
@@ -10155,7 +10156,7 @@
         location.href = `/new?${new URLSearchParams({ intake_part: part, draft: got.draft || "" })}`;
         return;
       }
-      let s = await send(clock, "/api/entry/session", { repo: got.place, type: card.dataset.type, priority, words: got.words,
+      const s = await send(clock, "/api/entry/session", { repo: got.place, type: card.dataset.type, priority, words: got.words,
         draft: got.draft || "", name: "", intake_part: part }, `intake:${part}`);
       if (!s.id) { AO.toast(AO.START_LOST); return; }
       try { localStorage.setItem(AO.draftKey(s.id), s.text || got.words); } catch (e) { /* Focus opens empty */ }
@@ -10209,11 +10210,15 @@
         all.removeAttribute("data-asking");
         tag = "";
         press(b, "intake_approve", async (clock) => { await approveAll(clock, parts); all.textContent = ""; });
-      } else if (rv === "sort_again" || rv === "bring_back") {
+      } else if (rv === "setup-personal") location.href = "/settings#sec-you";
+      else if (rv === "sort_again" || rv === "bring_back" || rv === "try_again") {
         const part = b.dataset.part;
         tag = "";
         press(b, rv, async (clock) => {
-          await send(clock, "/api/intake/act", { part, act: rv }, `intake:${part}`);
+          const res = await send(clock, "/api/intake/act", { part, act: rv }, `intake:${part}`);
+          // a **Try again** that filed it leaves its line, as **Approve** does; anything else is a card again
+          const said = rv === "try_again" && AO.reviewSaid(res);
+          if (said) { done(part, said); return; }
           const line = root.querySelector(`[data-done="${CSS.escape(`intake:${part}`)}"]`);
           if (line) line.remove();
         });
@@ -10693,15 +10698,15 @@
     // in the browser (TD-829), so it is shown at once and the remembered picks stand
     // On a stubbed Up next the drop is a pick: it reads the rest first, then drops the picks and calls `land` (true
     // returned: the caller lands nothing itself); a failed read still drops them (TD-3246)
-    function hidden(el, keep, land) {
+    function hidden(el, isKeep, land) {
       if (!el.closest(".qoff")) return false;
       // the find alone may hide a card its page's words are about to show: the chips and the switch pass it, so the
       // landing waits for the answer, keeping the find where it names the card (TD-3760)
-      if (land && findOut() && findAlone(el)) { afterFind = () => { if (!hidden(el.isConnected ? el : document.body, keep, land)) land(); }; return true; }
+      if (land && findOut() && findAlone(el)) { afterFind = () => { if (!hidden(el.isConnected ? el : document.body, isKeep, land)) land(); }; return true; }
       const drop = () => {
         picks = AO.qPicks(""); if (findbox) findbox.value = "";
         findFailed = false;  // the words are gone, and the failed read's line with them
-        history.replaceState(restMark(history.state), "", `/queue${keep}${location.hash}`);
+        history.replaceState(restMark(history.state), "", `/queue${isKeep}${location.hash}`);
         apply();
       };
       if (stubbed() && land) { readRest().then(() => { drop(); land(); }); return true; }
@@ -10721,8 +10726,8 @@
       const fold = el.closest("details.qfold"); if (fold && !fold.open) fold.open = true;  // an archived row's ✓ n done
       const more = el.closest("details.qsteps-rest"); if (more && !more.open) more.open = true;  // a line under *n more*
       const rd = el.closest("details.qread"); if (rd && !rd.open) rd.open = true;  // a Read item's fold
-      const card = el.closest(".qcard");
-      if (card && card.classList.contains("folded")) qc.toggleFold(card);
+      const owner = el.closest(".qcard");
+      if (owner && owner.classList.contains("folded")) qc.toggleFold(owner);
       AO.qLayRest();  // a landing on a card or a row, a find's too (TD-4495)
       el.scrollIntoView({ block: "center" });
       if (ring) { $$(".qring", box).forEach((x) => x.classList.remove("qring")); el.classList.add("qring"); }
@@ -10905,9 +10910,9 @@
       if (picks.find !== q || !answered()) return;
       if ($(".qgroup .qcard:not(.qoff), .qdline:not(.qoff):not([hidden])", lists)) return;
       // held by a card the picks hide: the answer names every card that holds it, whatever is picked
-      const held = Object.keys(answered().cards).length > 0 || !!$(`[data-msg="${CSS.escape(id)}"]`, lists);
+      const isHeld = Object.keys(answered().cards).length > 0 || !!$(`[data-msg="${CSS.escape(id)}"]`, lists);
       const back = `/queue${location.search}`;
-      location.href = AO.entryUrl(id, back) + (held ? "" : "&held=0");
+      location.href = AO.entryUrl(id, back) + (isHeld ? "" : "&held=0");
     }
     let typing = null;
     const typed = () => ({ ...picks, find: String(findbox.value || "").split(/\s+/).filter(Boolean).join(" ") });
@@ -11047,20 +11052,20 @@
     // a part of a card by its selector, a `.qcard >` one the card's own child
     const partOf = (c, sel) => (sel.startsWith(".qcard > ") ? $(":scope > " + sel.slice(9), c) : $(sel, c));
     // Up next's numbers are the drawn order's, in a header card's gutter and in a ticket's block
-    const placesOf = (card) => $$(".qhead > .qplace, .qblock .qplace", card);
-    const keepPlaces = (texts, card) => {
-      const b = placesOf(card);
+    const placesOf = (cardEl) => $$(".qhead > .qplace, .qblock .qplace", cardEl);
+    const keepPlaces = (texts, cardEl) => {
+      const b = placesOf(cardEl);
       if (texts.length === b.length) b.forEach((x, i) => { x.textContent = texts[i]; });
     };
     const ofCard = (id, k) => k === `card:${id}` || k.startsWith(`unit:${id}:`) || k.startsWith(`part:${id}:`);
     // a card written in place is no reading's copy: every record under it goes, and the next patch swaps what it draws
-    function dropCard(id) { const applied = records(); [...applied.keys()].filter((k) => ofCard(id, k)).forEach((k) => applied.delete(k)); }
+    function dropCard(id) { const recs = records(); [...recs.keys()].filter((k) => ofCard(id, k)).forEach((k) => recs.delete(k)); }
     function unitRecords(id) {
-      const applied = records(), whole = applied.get("card:" + id);
+      const recs = records(), whole = recs.get("card:" + id);
       if (whole === undefined) return;
-      applied.delete("card:" + id);
+      recs.delete("card:" + id);
       const c = parse(whole).firstElementChild;
-      const put = (k, x) => { if (!applied.has(k)) applied.set(k, x.outerHTML); };
+      const put = (k, x) => { if (!recs.has(k)) recs.set(k, x.outerHTML); };
       unitsOf(c).filter((u) => !u.querySelector(Q_UNITS)).forEach((u) => put(`unit:${id}:${AO.qBlockOf(u)}:${AO.qUnitKey(u)}`, u));
       HEAD_PARTS.forEach((sel) => { const x = partOf(c, sel); if (x) put(`part:${id}:${sel}`, x); });
     }
@@ -11076,9 +11081,9 @@
     }
     const record = ([k, el]) => { if (!applied.has(k)) applied.set(k, AO.compared(el)); };  // the first of a key stands
     // the records of a whole draw; the `kept` cards (by id) keep their own
-    function seed(from, kept) {
-      const applied = records(), ids = kept || [];
-      [...applied.keys()].filter((k) => !ids.some((id) => ofCard(id, k))).forEach((k) => applied.delete(k));
+    function seed(from, keptIds) {
+      const recs = records(), ids = keptIds || [];
+      [...recs.keys()].filter((k) => !ids.some((id) => ofCard(id, k))).forEach((k) => recs.delete(k));
       drawnBy(from, ids).forEach(record);
     }
     // the served reading parsed and recorded as far as `until` (a `performance.now`), all of it where none is given;
@@ -11103,18 +11108,18 @@
     const hold = (fresh) => { finishServed(); lastRead = fresh; };
     // whether the reading's copy of a card the person holds differs from what it was drawn from
     function changed(el, r) {
-      const id = el.dataset.card, applied = records();
-      if (applied.has("card:" + id)) return applied.get("card:" + id) !== AO.compared(r);
+      const id = el.dataset.card, recs = records();
+      if (recs.has("card:" + id)) return recs.get("card:" + id) !== AO.compared(r);
       return unitsOf(el).filter((u) => !u.querySelector(Q_UNITS)).some((u) => {
         const b = AO.qBlockOf(u), k = AO.qUnitKey(u), ru = unitIn(r, b, k);
-        return !!ru && !ru.querySelector(Q_UNITS) && applied.get(`unit:${id}:${b}:${k}`) !== AO.compared(ru);
-      }) || HEAD_PARTS.some((sel) => { const b = partOf(r, sel); return !!b && !!partOf(el, sel) && applied.get(`part:${id}:${sel}`) !== AO.compared(b); });
+        return !!ru && !ru.querySelector(Q_UNITS) && recs.get(`unit:${id}:${b}:${k}`) !== AO.compared(ru);
+      }) || HEAD_PARTS.some((sel) => { const b = partOf(r, sel); return !!b && !!partOf(el, sel) && recs.get(`part:${id}:${sel}`) !== AO.compared(b); });
     }
     // a reason typed in a permission's *why?* survives it (TD-1808)
     function swapIn(el, from, key) {  // `el` drawn from `from`'s copy, where that differs from the one it was drawn from
-      const form = AO.compared(from), applied = records();
-      if (applied.get(key) === form) return el;
-      applied.set(key, form);
+      const form = AO.compared(from), recs = records();
+      if (recs.get(key) === form) return el;
+      recs.set(key, form);
       const whys = AO.denyWhys(el), n = from.cloneNode(true);
       el.replaceWith(n); AO.restoreDenyWhys(n, whys);
       return n;
@@ -11193,7 +11198,7 @@
       const { rm, diff, pd } = count(own);
       const errs = AO.rowErrs(lists), byId = new Map();
       $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!byId.has(c.dataset.card)) byId.set(c.dataset.card, c); });
-      const read = AO.qPast(lists), past = read && read.map((x) => ({ ...x }));  // this patch writes into its own
+      const readPast = AO.qPast(lists), past = readPast && readPast.map((x) => ({ ...x }));  // this patch writes into its own
       // a re-top's keys first, even on a held card: the card is the reading's from here on
       diff.retop.forEach(([from, to]) => {
         const el = $(`.qgroup .qcard[data-card="${CSS.escape(from)}"]`, lists);
@@ -11272,12 +11277,12 @@
     // as values by key: each keeps its window's `hidden`, the picks' `qoff` and its opened body. A line arriving or
     // ageing out is that group's own place, drawn by Refresh and never counted
     function patchLines() {
-      const reading = heldReading(), applied = records(), got = new Map();
+      const reading = heldReading(), recs = records(), got = new Map();
       $$(LINES, reading).forEach((r) => { const k = lineKey(r); if (!got.has(k)) got.set(k, r); });
       $$(LINES, lists).forEach((el) => {
         const k = lineKey(el), r = got.get(k);
         if (!r) return;
-        if (!quiet(el)) { if (applied.get(k) !== AO.compared(r)) passed = true; return; }
+        if (!quiet(el)) { if (recs.get(k) !== AO.compared(r)) passed = true; return; }
         const open = !!el.querySelector(".qdbody:not([hidden])"), hid = el.hidden, off = el.classList.contains("qoff");
         const n = swapIn(el, r, k);
         if (n === el) return;
@@ -11290,7 +11295,7 @@
     // press is kept only while the reading offers its commit (`AO.qPromoteSettle`), so a later green commit is patched
     // in as the line's value, and a kept refusal is drawn again on the line put in
     function patchPromote(pd, own) {
-      const reading = heldReading(), applied = records(), got = new Map();
+      const reading = heldReading(), recs = records(), got = new Map();
       $$(".qpromote[data-qid]", reading).forEach((r) => { if (!got.has(r.dataset.qid)) got.set(r.dataset.qid, r); });
       $$(".qpromote[data-qid]", lists).forEach((el) => {
         const k = el.dataset.qid, r = got.get(k);
@@ -11299,8 +11304,8 @@
         AO.qPromoteGone(el, pd.gone.includes(k));
         if (!r) return;
         // held: its words and its commit wait
-        if (!quiet(el) || el.matches(":hover")) { if (applied.get("promote:" + k) !== AO.compared(r)) passed = true; return; }
-        if (el.querySelector(".qppress")) applied.delete("promote:" + k);  // a press's drawing is never the reading's
+        if (!quiet(el) || el.matches(":hover")) { if (recs.get("promote:" + k) !== AO.compared(r)) passed = true; return; }
+        if (el.querySelector(".qppress")) recs.delete("promote:" + k);  // a press's drawing is never the reading's
         const n = swapIn(el, r, "promote:" + k);
         if (n !== el) { AO.qPromoteGone(n, pd.gone.includes(k)); AO.qPromoteRestore(n); }
       });
@@ -11359,19 +11364,19 @@
       const focusIn = !!(document.activeElement && lists.contains(document.activeElement));
       // a hidden page's draw keeps the node of a card with a menu or a box open, and nothing else held; a words box in
       // a card keeps its node in any draw
-      const kept = before.filter((c) => c.querySelector(AO.qBoxed) || (opts.keepOpen
+      const stayed = before.filter((c) => c.querySelector(AO.qBoxed) || (opts.keepOpen
         && (c.querySelector("details.more[open], details.qdots[open]") || (c.dataset.card === boxOn && !!document.querySelector("dialog[open]")))))
         .map((c) => {
           let p = c.previousElementSibling; while (p && !p.matches(".qcard[data-card]")) p = p.previousElementSibling;
           const g = c.closest(".qgroup");
           return { node: c, prev: p ? p.dataset.card : "", group: g ? g.dataset.group : "" };
         });
-      passed = kept.length > 0;  // a kept node is not the reading's copy
+      passed = stayed.length > 0;  // a kept node is not the reading's copy
       drawing = true;
       // the answer stands until this draw's own replaces it (TD-3760); a hidden page's draw leaves its ask owed
       // (TD-4157: a tab left behind would else keep the find's index in use)
       if (picks.find) { findOwed = document.hidden; if (!findOwed) setTimeout(askFind, 0); }
-      kept.forEach((k) => k.node.remove());
+      stayed.forEach((k) => k.node.remove());
       const opened = $$(".qdline .qdbody:not([hidden])", lists).map((el) => el.closest(".qdline").dataset.key);
       const menus = AO.openMenus(lists);
       const errs = AO.rowErrs(lists), whys = AO.denyWhys(lists), on = document.activeElement;
@@ -11379,14 +11384,14 @@
       lists.innerHTML = readingHtml;
       hold(parse(readingHtml));
       const reading = heldReading();
-      seed(reading, kept.map((k) => k.node.dataset.card));
+      seed(reading, stayed.map((k) => k.node.dataset.card));
       const tops = new Map();  // per group, the last kept card put at its top: several keep their order
-      kept.forEach((k) => {
+      stayed.forEach((k) => {
         const there = $(`.qgroup .qcard[data-card="${CSS.escape(k.node.dataset.card)}"]`, lists);
         if (there) { there.replaceWith(k.node); return; }
         // a kept card the reading holds only as a stub keeps its node at its group's foot, its stub dropped, so it is
         // counted once and the rest never draws it again (TD-3246, TD-3330)
-        const past = AO.qPast(lists), was = past && past.find((x) => x.id === k.node.dataset.card), into = was && boxIn(lists, was.group);
+        const past = AO.qPast(lists), prior = past && past.find((x) => x.id === k.node.dataset.card), into = prior && boxIn(lists, prior.group);
         if (into) {
           into.appendChild(k.node); setPast(past.filter((x) => x.id !== k.node.dataset.card));
           return;
@@ -11400,7 +11405,7 @@
         if (!prev && q) tops.set(q, k.node);
       });
       // a card's press still out (TD-1461), before the item's own keep takes a left row out; a kept node keeps its own
-      const nodes = new Set(kept.map((k) => k.node));
+      const nodes = new Set(stayed.map((k) => k.node));
       AO.qcardReapply(lists, reading, new Map(drawnCards().filter((c) => !nodes.has(c)).map((c) => [c, "whole"])));
       AO.restoreRowErrs(lists, errs); AO.remarkPresses(lists);
       AO.restoreDenyWhys(lists, whys);  // a reason typed in *why?*, and its focus (TD-1808)
@@ -11425,8 +11430,8 @@
       else if (at) { /* nothing after it is drawn: the scroll stays */ }
       else if (atTop) window.scrollTo(0, 0);
       else {
-        const keep = anchorIds.map((id) => $(`.qcard[data-card="${CSS.escape(id)}"]`, lists)).find(Boolean);
-        if (keep) window.scrollBy(0, keep.getBoundingClientRect().top - was.get(keep.dataset.card));
+        const anchor = anchorIds.map((id) => $(`.qcard[data-card="${CSS.escape(id)}"]`, lists)).find(Boolean);
+        if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - was.get(anchor.dataset.card));
       }
       if (focusCard && !back) {
         const same = $(`.qcard[data-card="${CSS.escape(focusCard)}"] > .qhead`, lists);
@@ -11468,9 +11473,9 @@
       const opened = $$(".qdline .qdbody:not([hidden])", a).map((el) => el.closest(".qdline").dataset.key);
       const al = $(".qdone", a), bl = $(".qdone", b);
       if (al && bl) {
-        const applied = records();
-        $$(LINES, al).forEach((el) => applied.delete(lineKey(el)));
-        $$(LINES, bl).forEach((el) => { if (!applied.has(lineKey(el))) applied.set(lineKey(el), AO.compared(el)); });
+        const recs = records();
+        $$(LINES, al).forEach((el) => recs.delete(lineKey(el)));
+        $$(LINES, bl).forEach((el) => { if (!recs.has(lineKey(el))) recs.set(lineKey(el), AO.compared(el)); });
         al.replaceWith(bl.cloneNode(true));
       }
       a.dataset.loaded = b.dataset.loaded;
@@ -11573,8 +11578,8 @@
       const at = o && o.card ? o : null;
       // a stored place only the find hides waits for the answer (TD-3760); a restored page holds its last one
       if (!e.persisted && findOut()) {
-        const held = at && lists.querySelector(`.qgroup .qcard[data-card="${CSS.escape(at.card)}"]`);
-        if (held && held.classList.contains("qoff") && findAlone(held)) { afterFind = () => gate.ask({ whole: true, anchor: at, returned: true }); return; }
+        const heldCard = at && lists.querySelector(`.qgroup .qcard[data-card="${CSS.escape(at.card)}"]`);
+        if (heldCard && heldCard.classList.contains("qoff") && findAlone(heldCard)) { afterFind = () => gate.ask({ whole: true, anchor: at, returned: true }); return; }
       }
       // a stored ‹ Queue place a stub names: Up next's rest first, then that reading drawn whole on the place (TD-3246);
       // the read the return's `visibilitychange` asked becomes a patch, so whichever lands first it is the one whole draw
@@ -11626,11 +11631,11 @@
       $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!nodes.has(c.dataset.card)) nodes.set(c.dataset.card, c); });
       // each cut group's stubs at their places in its own order, Waiting's by `data-waiting` (TD-3330)
       AO.Q_STUBS.forEach(([g, sel, attr]) => {
-        const sec = $(sel, lists), q = boxIn(lists, g);
-        if (q) {
+        const sec = $(sel, lists), inGroup = boxIn(lists, g);
+        if (inGroup) {
           const byStub = new Map(stubs.filter((st) => st.group === g).map((st) => [st.id, st]));
           const order = [...AO.qOrderOf(lists, g)], drawn = new Map();
-          [...q.children].forEach((c) => { if (c.dataset && c.dataset.card && !drawn.has(c.dataset.card)) drawn.set(c.dataset.card, c); });
+          [...inGroup.children].forEach((c) => { if (c.dataset && c.dataset.card && !drawn.has(c.dataset.card)) drawn.set(c.dataset.card, c); });
           let prev = null;
           order.forEach((id, i) => {
             if (drawn.has(id)) { prev = drawn.get(id); return; }
@@ -11639,7 +11644,7 @@
             if (src && rid !== id) { order[i] = rid; AO.qRename(lists, id, rid); }  // under the reading's id, at its place
             const n = src ? src.cloneNode(true) : standIn(st);
             dropCard(id); if (src) records().set("card:" + rid, AO.compared(src));
-            if (prev) prev.after(n); else q.prepend(n);
+            if (prev) prev.after(n); else inGroup.prepend(n);
             prev = n;
           });
           setOrder(g, order);
@@ -11815,8 +11820,8 @@
       panel.innerHTML = `<div class="${err ? "st err" : ""}" role="status">${esc(words)}</div>`;
       panel.hidden = false;
     };
-    const press = (button, body) => AO.timePress(button, async (clock) => {
-      button.disabled = true;
+    const press = (btn, body) => AO.timePress(btn, async (clock) => {
+      btn.disabled = true;
       try {
         const got = await AO.teamPost(homesUrl, body, { clock, op: true, running: () => say("writing…") });
         say(got.change || "done");
@@ -11898,7 +11903,7 @@
         const res = await fetch(`/repo/${encodeURIComponent(repo)}?${q}`);
         if (res.ok) {
           read = true;
-          const kept = AO.denyWhys(lists), open = $$(".secinfo:not([hidden])", lists).map((el) => el.id);
+          const whys = AO.denyWhys(lists), open = $$(".secinfo:not([hidden])", lists).map((el) => el.id);
           const errs = AO.rowErrs(lists);  // as the Inbox's swap (rule 4, TD-1321)
           lists.innerHTML = await res.text();
           AO.restoreRowErrs(lists, errs); AO.remarkPresses(lists);
@@ -11908,7 +11913,7 @@
           // the size line comes the same way, into the repo's line
           const size = $("#sizeline", lists), had = $("#sizeline", groups);
           if (size && had) had.replaceWith(size); else if (size) size.remove();
-          AO.restoreDenyWhys(lists, kept);
+          AO.restoreDenyWhys(lists, whys);
           AO.reopenFolds(lists);  // the board's *not shown* fold, opened for this page view (TD-220)
           open.forEach((id) => { const el = document.getElementById(id); if (el) el.hidden = false; });
           opened.forEach((k) => unfold(k, true));
@@ -11956,7 +11961,7 @@
     // The Technical debt cards (§4.5 screen 11 item 2, TD-770): the Queue's own, folded, opened and moved
     // as on the Queue page (`AO.qcards`)
     const qc = AO.qcards(box);
-    const applyFolds = qc.applyFolds, toggleFold = qc.toggleFold;
+    const applyFolds = qc.applyFolds, toggleSec = qc.toggleFold;
     // A link to an entry (`/repo/<name>#TD-227`, the Inbox's team start row) names a row its list may
     // have folded, and a hidden row cannot be scrolled to: unfold that list, then go to the row. On the
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
@@ -11987,7 +11992,7 @@
       }
       if (!row || !box.contains(row)) return;
       const card = row.closest(".qcard");
-      if (card && card.classList.contains("folded")) toggleFold(card);
+      if (card && card.classList.contains("folded")) toggleSec(card);
       else if (!card && !row.dataset.list && !row.closest("#board")) return;
       else if (!card && row.dataset.list && row.classList.contains("folded")) unfold(row.dataset.list);
       const fold = row.closest("details.bfold"); if (fold && !fold.open) $("summary", fold).click();  // For you's *no lane takes these*
@@ -12009,7 +12014,7 @@
       if (at.tagName === "DETAILS" && !at.open) $("summary", at).click();
       at.scrollIntoView({ block: "start" });
       const card = row && row.closest(".qcard.folded");
-      if (card) toggleFold(card);
+      if (card) toggleSec(card);
       if (row) row.scrollIntoView({ block: "nearest" });
     }
     // a segment pressed again on this page changes no hash, and lands all the same
@@ -12059,7 +12064,7 @@
       const badge = e.target.closest(".mailrow .badge.team[data-team]");
       if (badge && badge.dataset.team) { location.href = "/?team=" + encodeURIComponent(badge.dataset.team); return; }
       const i = e.target.closest(".rsec .imark");
-      if (i) { const panel = document.getElementById(i.getAttribute("aria-controls")); if (panel) { panel.hidden = !panel.hidden; i.setAttribute("aria-expanded", panel.hidden ? "false" : "true"); } }
+      if (i) { const helpPanel = document.getElementById(i.getAttribute("aria-controls")); if (helpPanel) { helpPanel.hidden = !helpPanel.hidden; i.setAttribute("aria-expanded", helpPanel.hidden ? "false" : "true"); } }
     });
     // the *not shown* fold sent closed with no rows: its opening (a press on it, or **show**) reads them (TD-3362)
     box.addEventListener("toggle", (e) => {
@@ -12078,7 +12083,7 @@
     // deltas is one re-read of the lists, a second and a half after the last
     // Only this repo's news re-reads the lists: its `repos` push, a doing call or a delta of a card on the
     // page — the full stream carries every repo's — and a burst waits at most five seconds (`first`)
-    let soon = null, first = 0;
+    let soonTimer = null, first = 0;
     // the repo's reading and the Queue's are drawn from the UI's kept rows: read again on their `rows`, after the
     // build, never on the `repos` or `queue` event before it (§4.4 *The rows a page draws*, TD-3217)
     let rowsRev = null;
@@ -12090,9 +12095,9 @@
       const ours = mine(ev);  // before the delta: a card that leaves is still on the page
       groupsEvent(ev, repo);
       if (!ours && !((ev.event === "session") && $(`#card-${CSS.escape(String(ev.id || ""))}`))) return;
-      if (!soon) first = Date.now();
-      clearTimeout(soon);
-      soon = setTimeout(() => { soon = null; reread(); }, Math.max(0, Math.min(1500, first + 5000 - Date.now())));
+      if (!soonTimer) first = Date.now();
+      clearTimeout(soonTimer);
+      soonTimer = setTimeout(() => { soonTimer = null; reread(); }, Math.max(0, Math.min(1500, first + 5000 - Date.now())));
     });
   };
 
@@ -12191,15 +12196,15 @@
     // Team narrows the list to its checkouts (its change, or the directory's, re-reads it); a choice
     // it leaves out moves to the first kept. A Team's checkouts are its host's, which the Team pick sets.
     // There is no Project picker (§4.9 *Home and reach*, TD-722): the badge is the directory's repo's.
-    function kept() {
-      let keep = null;
+    function keptRead() {
+      let keptPick = null;
       const t = teamSel && teamSel.selectedOptions[0];
-      if (t && t.value) { try { keep = JSON.parse(t.dataset.dirs || "[]"); } catch (e) { keep = []; } }
-      return { keep, names: null };
+      if (t && t.value) { try { keptPick = JSON.parse(t.dataset.dirs || "[]"); } catch (e) { keptPick = []; } }
+      return { keep: keptPick, names: null };
     }
     function narrowRepos() {
       if (!repoSel) return;
-      const { keep: paths, names } = kept();
+      const { keep: paths, names } = keptRead();
       for (const o of repoSel.options) {
         if (!o.dataset.other) o.hidden = (!!paths && !paths.includes(o.value)) || (!!names && !names.includes(o.dataset.name));
       }
@@ -12281,11 +12286,11 @@
     // by hand, or a record's, stays until the host moves to one without it (§4.9e, TD-3418)
     let loginLocked = false, loginKept = onLogin && !!profSel.dataset.kept;
     const ownNote = $("#loginown");
-    function teamLogin(here) {
+    function teamLogin(atHere) {
       const t = teamSel && teamSel.selectedOptions[0];
       let order = [];
       if (t && t.value) { try { order = JSON.parse(t.dataset.logins || "[]"); } catch (e) { order = []; } }
-      for (const key of order) { const hit = here.find((x) => x.value === key); if (hit) return hit; }
+      for (const key of order) { const hit = atHere.find((x) => x.value === key); if (hit) return hit; }
       return null;
     }
     function applyLogin() {
@@ -12293,18 +12298,18 @@
       // two hosts may each hold a login of one key, so an option is picked by itself, never by its value
       const host = hostSel ? hostSel.value : "", first = hostSel ? hostSel.options[0].value : "";
       const listed = [...profSel.options].filter((x) => x.dataset.host);
-      const here = listed.filter((x) => !hostSel || x.dataset.host === (host || first));
+      const hostRows = listed.filter((x) => !hostSel || x.dataset.host === (host || first));
       const typed = [...profSel.options].find((x) => x.dataset.typed);
-      for (const x of listed) { x.hidden = !here.includes(x); x.disabled = x.hidden; }
-      if (typed) typed.hidden = here.length > 0;
+      for (const x of listed) { x.hidden = !hostRows.includes(x); x.disabled = x.hidden; }
+      if (typed) typed.hidden = hostRows.length > 0;
       const cur = profSel.selectedOptions[0];
       if (loginKept && (!cur || cur.hidden)) {  // the host moved: the same login there, where it holds one
-        const same = cur && here.find((x) => x.value === cur.value);
+        const same = cur && hostRows.find((x) => x.value === cur.value);
         if (same) same.selected = true; else loginKept = false;
       }
       if (!loginKept) {
-        const open = profSel.dataset.open && here.find((x) => x.value === profSel.dataset.open);
-        const to = teamLogin(here) || open || here[0] || typed; if (to) to.selected = true;
+        const open = profSel.dataset.open && hostRows.find((x) => x.value === profSel.dataset.open);
+        const to = teamLogin(hostRows) || open || hostRows[0] || typed; if (to) to.selected = true;
       }
       const o = profSel.selectedOptions[0], isTyped = !!(o && o.dataset.typed);
       profSel.disabled = loginLocked;
@@ -12373,7 +12378,7 @@
       try {
         const o = await (await fetch(`/api/roles?dir=${encodeURIComponent(v)}${hq()}`)).json();
         if (my !== rseq) return;
-        const keep = role.value;
+        const roleWas = role.value;
         role.innerHTML = `<option value="" data-interactive="1">Interactive</option>`;
         for (const r of o.roles) {
           const opt = document.createElement("option");
@@ -12383,7 +12388,7 @@
           opt.title = `${r.source}` + (r.grants.length ? ` · grants ${r.grants.join(", ")}` : "");
           role.appendChild(opt);
         }
-        role.value = [...role.options].some((x) => x.value === keep) ? keep : "";
+        role.value = [...role.options].some((x) => x.value === roleWas) ? roleWas : "";
         picker.dataset.default = (o.controllers || []).join(",");
         rnote.textContent = o.error ? `⚠ ${o.error}` : (o.file ? `roles from ${o.file}` : "a role fills the brief, lane, grants and profile it names; each can be edited before Start");
         teamRoles();
@@ -12501,9 +12506,9 @@
         lockLine(false); memberBlocked = false; gate();
         return;
       }
-      const keep = [...linePick.options].map((x) => x.value).join(",") === ls.map((l) => l.line).join(",") ? linePick.value : ls[0].line;
+      const lineWas = [...linePick.options].map((x) => x.value).join(",") === ls.map((l) => l.line).join(",") ? linePick.value : ls[0].line;
       linePick.innerHTML = ls.map((l) => `<option value="${esc(l.line)}">${esc(l.role)} · ${esc(l.line)}</option>`).join("");
-      linePick.value = keep; linePick.hidden = ls.length < 2;
+      linePick.value = lineWas; linePick.hidden = ls.length < 2;
       lineIn.value = linePick.value;
       lockLine(!!(keepIn && keepIn.checked));
       const key = `${teamSel.value}|${lineIn.value}`;
@@ -12627,9 +12632,9 @@
     let tseq = 0;
     function teamRoles() {
       const o = teamSel && teamSel.selectedOptions[0];
-      const keep = o && o.value ? ["", "plain", ...(o.dataset.roles || "").split(",").filter(Boolean)] : null;
-      for (const r of role.options) r.hidden = !!keep && !keep.includes(r.value);
-      if (keep && !keep.includes(role.value)) { role.value = ""; applyRole(); applyMode(); }
+      const offered = o && o.value ? ["", "plain", ...(o.dataset.roles || "").split(",").filter(Boolean)] : null;
+      for (const r of role.options) r.hidden = !!offered && !offered.includes(r.value);
+      if (offered && !offered.includes(role.value)) { role.value = ""; applyRole(); applyMode(); }
     }
     async function teamLine() {
       const o = teamSel.selectedOptions[0]; const my = ++tseq;
@@ -13670,8 +13675,8 @@
     if (more) more.addEventListener("click", () => { fill(); show($("#fsheet")); });
     const sheet = $("#fsheet");
     if (sheet) sheet.addEventListener("click", (e) => {
-      const act = e.target.closest("[data-for]");
-      if (act) { const src = document.getElementById(act.dataset.for); close(); if (src && !src.disabled) src.click(); return; }
+      const forEl = e.target.closest("[data-for]");
+      if (forEl) { const src = document.getElementById(forEl.dataset.for); close(); if (src && !src.disabled) src.click(); return; }
       const row = e.target.closest("[data-card]");
       if (!row) return;
       // the side panel's very card, moved into a sheet of its own while it is open, and put back after
@@ -13801,10 +13806,10 @@
       // position the person gives the window, per session, as a team's fold is kept.
       AO.poppedId = id;
       if (popChan()) popChan().postMessage({ open: id });
-      const keep = () => store.set(`win.${id}`, { w: window.outerWidth, h: window.outerHeight, x: window.screenX, y: window.screenY });
+      const saveWindow = () => store.set(`win.${id}`, { w: window.outerWidth, h: window.outerHeight, x: window.screenX, y: window.screenY });
       let t = null;
-      window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(keep, 500); });
-      window.addEventListener("pagehide", () => { keep(); if (popChan()) popChan().postMessage({ closed: id }); });
+      window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(saveWindow, 500); });
+      window.addEventListener("pagehide", () => { saveWindow(); if (popChan()) popChan().postMessage({ closed: id }); });
     }
     // scrollback: 0 — tmux owns the history (TD-022), and the mouse is the browser's (TD-174): the
     // attach sets no mouse option, so tmux asks for no tracking, a plain drag selects here and
@@ -13881,12 +13886,12 @@
     // font changes the grid with no new measurement; until some are kept it reads the live box.
     const orient = () => (window.screen && screen.orientation && screen.orientation.type)
       || (typeof window.orientation === "number" ? `deg${window.orientation}` : "");
-    let kept = null, fitHold = null;  // the hold of a Fit to window press (below)
+    let keptFit = null, fitHold = null;  // the hold of a Fit to window press (below)
     const pxNow = () => { const r = boxEl.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? { width: r.width, height: r.height, type: orient() } : null; };
-    const keptNow = () => { if (kept && kept.type !== orient()) kept = null; return kept; };
+    const keptNow = () => { if (keptFit && keptFit.type !== orient()) keptFit = null; return keptFit; };
     const keepBox = () => {
       if (!phone.narrow() || phone.editing() || phone.opened() || fitHold) return;
-      const p = pxNow(); if (p) kept = p;
+      const p = pxNow(); if (p) keptFit = p;
     };
     const gridOfPx = (p) => (p ? AO.gridOf(p, boxEdges(), cell()) : null);
     AO.boxGrid = () => gridOfPx((phone.narrow() && keptNow()) || boxEl.getBoundingClientRect());
@@ -13966,34 +13971,34 @@
     let endFor = null, endGot = null, endAt = null, endShown = false;
     const endPaint = (v) => {
       const c = AO.endCard(endGot, v, endAt, Date.now());
-      const node = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+      const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
       const kids = [];
       if (!c || c.none) {
-        kids.push(node("div", "ecnone dim", "no reading"));
+        kids.push(el("div", "ecnone dim", "no reading"));
       } else {
-        const head = node("div", "echead");
-        const money = node("span", "ecmoney", c.money);
-        money.title = "API-equivalent at your weights where it reads ≈$ — a subscription's turns, never a bill; $ is a metered profile's bill (design §4.4 Spend per seat)";
-        const tok = node("span", "", c.tok); tok.title = c.kinds;
-        const rest = node("span", "ecmeta dim");
+        const head = el("div", "echead");
+        const moneyEl = el("span", "ecmoney", c.money);
+        moneyEl.title = "API-equivalent at your weights where it reads ≈$ — a subscription's turns, never a bill; $ is a metered profile's bill (design §4.4 Spend per seat)";
+        const tok = el("span", "", c.tok); tok.title = c.kinds;
+        const rest = el("span", "ecmeta dim");
         rest.append(tok, ` in ${c.turns}` + (c.run ? `; ${c.run}` : ""));
-        head.append(money, node("span", "ecwho", `spent by ${v.name || v.id}` + (c.since ? ` since ${c.since}` : "")), rest);
+        head.append(moneyEl, el("span", "ecwho", `spent by ${v.name || v.id}` + (c.since ? ` since ${c.since}` : "")), rest);
         kids.push(head);
         if (c.entries.length) {
-          const by = node("div", "ecby");
-          by.append(node("div", "ecbyh", "By entry"));
+          const by = el("div", "ecby");
+          by.append(el("div", "ecbyh", "By entry"));
           for (const e of c.entries) {
-            const row = node("div", "ecrow");
-            const bar = node("span", "ecbar"); bar.style.width = `${e.pct}%`;
-            const track = node("span", "ectrack"); track.append(bar);
-            row.append(node("span", e.between ? "ecref dim" : "ecref mono", e.ref), track, node("span", "ecfig mono", e.figure));
+            const row = el("div", "ecrow");
+            const bar = el("span", "ecbar"); bar.style.width = `${e.pct}%`;
+            const track = el("span", "ectrack"); track.append(bar);
+            row.append(el("span", e.between ? "ecref dim" : "ecref mono", e.ref), track, el("span", "ecfig mono", e.figure));
             by.append(row);
           }
           kids.push(by);
         }
       }
-      const foot = node("div", "ecfoot dim", c && c.asof ? `as of ${c.asof} · ` : "");
-      const link = node("a", "", `Open ${v.name || v.id} in Spend`);
+      const foot = el("div", "ecfoot dim", c && c.asof ? `as of ${c.asof} · ` : "");
+      const link = el("a", "", `Open ${v.name || v.id} in Spend`);
       link.href = v.team ? `/spend?team=${encodeURIComponent(v.team)}` : "/spend";
       foot.append(link);
       kids.push(foot);
@@ -14024,27 +14029,27 @@
       dropEl.classList.toggle("hidden", !on);
       if (!on) return;
       const c = AO.dropCard(AO.dropHeld(id), id, s.team || "", Date.now());
-      const node = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-      const head = node("div", "dchead");
+      const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+      const head = el("div", "dchead");
       // §4.5 *On the home screen* (TD-1299): a phone's first suspect, said first
-      head.append(node("b", "", AO.dropHead(mk.down)), node("span", "dim", "the spend this page last held"));
+      head.append(el("b", "", AO.dropHead(mk.down)), el("span", "dim", "the spend this page last held"));
       const kids = [head];
       const fig = (says, word) => {
-        const span = node("span", "dcfig");
-        if (!says) { span.append(node("span", "dim", "no reading"), ` ${word}`); return span; }
-        const tok = node("span", "", says.tok); tok.title = says.kinds;
-        span.append(says.money, node("span", "dim", " · "), tok, ` ${word}`);
+        const span = el("span", "dcfig");
+        if (!says) { span.append(el("span", "dim", "no reading"), ` ${word}`); return span; }
+        const tok = el("span", "", says.tok); tok.title = says.kinds;
+        span.append(says.money, el("span", "dim", " · "), tok, ` ${word}`);
         return span;
       };
       for (const r of c.rows) {
-        const val = node("div", "dcval");
-        val.append(fig(r.day, "today"), node("span", "dim", " · "), fig(r.week, "this week"));
-        kids.push(node("div", "dclab", r.label), val);
+        const val = el("div", "dcval");
+        val.append(fig(r.day, "today"), el("span", "dim", " · "), fig(r.week, "this week"));
+        kids.push(el("div", "dclab", r.label), val);
       }
-      const wins = node("div", "dcwin");
-      for (const w of c.windows) wins.append(node("span", "", w));
+      const wins = el("div", "dcwin");
+      for (const w of c.windows) wins.append(el("span", "", w));
       if (c.windows.length) kids.push(wins);
-      kids.push(node("div", "dcfoot dim", c.asof ? `as of ${c.asof}` : "as of — no reading"));
+      kids.push(el("div", "dcfoot dim", c.asof ? `as of ${c.asof}` : "as of — no reading"));
       dropEl.replaceChildren(...kids);
     };
     const drawMark = () => {
@@ -14393,7 +14398,7 @@
     // and **‹** flip the page; **⌄** blurs the terminal so the phone's keyboard goes; **the drag pad** keeps its pointer
     // and sends arrows from its slide, with no test at `pointerup`. Nothing moves focus.
     if (softEl) {
-      const keyOf = (e) => e.target.closest && e.target.closest("button[data-key], button[data-ctrl], button[data-page], button[data-blur]");
+      const barKeyOf = (e) => e.target.closest && e.target.closest("button[data-key], button[data-ctrl], button[data-page], button[data-blur]");
       const padEl = $("button[data-pad]", softEl), ctrlEl = $("button[data-ctrl]", softEl);
       const up = (k) => k && k.classList.remove("down");
       drawCtrl = () => {
@@ -14411,7 +14416,7 @@
       let held = null;  // ctrl's 500 ms
       softEl.addEventListener("pointerdown", (e) => {
         const p = e.target.closest && e.target.closest("button[data-pad]");
-        const k = p || keyOf(e); if (!k) return;
+        const k = p || barKeyOf(e); if (!k) return;
         e.preventDefault();
         let captured = true;
         try { k.setPointerCapture(e.pointerId); } catch (_) { captured = false; /* a pointer already gone */ }
@@ -14429,9 +14434,9 @@
         for (const k of ["pointerup", "pointercancel"]) document.addEventListener(k, () => pad.up(), true);
       }
       // WebKit moves focus on the emulated mousedown a prevented pointerdown does not stop
-      softEl.addEventListener("mousedown", (e) => { if (keyOf(e) || e.target.closest("button[data-pad]")) e.preventDefault(); });
+      softEl.addEventListener("mousedown", (e) => { if (barKeyOf(e) || e.target.closest("button[data-pad]")) e.preventDefault(); });
       softEl.addEventListener("pointerup", (e) => {
-        const k = keyOf(e); if (!k) return;
+        const k = barKeyOf(e); if (!k) return;
         up(k);
         const fired = k === ctrlEl && held === "fired";
         if (k === ctrlEl) { clearTimeout(held); held = null; }
@@ -14446,8 +14451,8 @@
       // that follows lands on ⌨, which focuses the terminal again
       const blurEl = $("button[data-blur]", softEl);
       if (blurEl) blurEl.addEventListener("click", () => term.blur());
-      softEl.addEventListener("pointercancel", (e) => { const k = keyOf(e); up(k); if (k === ctrlEl) { clearTimeout(held); held = null; } });
-      softEl.addEventListener("lostpointercapture", (e) => up(keyOf(e)));
+      softEl.addEventListener("pointercancel", (e) => { const k = barKeyOf(e); up(k); if (k === ctrlEl) { clearTimeout(held); held = null; } });
+      softEl.addEventListener("lostpointercapture", (e) => up(barKeyOf(e)));
     }
     // Copy on select (§4.5a, TD-174): the person's, in settings.yml, on by default. A selection ended —
     // the mouse released, which a Shift+click is too — is copied when it is on, and says so with
@@ -14607,12 +14612,12 @@
       if (!fitWait || !fitWait.px || phone.editing() || phone.opened()) return;
       const p = pxNow(); if (p) fitWait.px = p;
     }
-    function fitPress(g, px) {
+    function fitPress(g, toPx) {
       if (!g) return;  // no size, or a proposal that is not finite: nothing sent
       if (AO.sameGrid(g, [term.cols, term.rows])) { AO.toast("already this size", true); return; }
       const refused = AO.fitRefused(g);
       if (refused) { AO.toast(refused); return; }
-      fitWait = { since: Date.now(), px: px || null };
+      fitWait = { since: Date.now(), px: toPx || null };
       mk.fitting = true; drawMark(); drawFit();
       fitTick = setInterval(fitRun, 250);
       fitRun();
@@ -14639,7 +14644,7 @@
       let p = got.do === "keep" ? pxNow() : null;
       // the phone's hold keeps the phone's pixels, its fallback the pixels kept before; a coarse-pointer wide page's
       // are this fit's alone, and it keeps none before its hold
-      if (!wide) { if (p) kept = p; p = keptNow(); }
+      if (!wide) { if (p) keptFit = p; p = keptNow(); }
       if (!p) { pinchNote(AO.FIT_NO_BOX); return; }
       fitPress(gridOfPx(p), wide ? p : null);
     }
@@ -14650,15 +14655,15 @@
       phone.hold(true);
       const r = boxEl.getBoundingClientRect();
       fitHold = { h: AO.holdStart(Date.now(), focused, r.height, vScale()), wide: !phone.narrow(), raf: 0 };
-      const frame = () => { if (!fitHold) return; holdTick("frame"); if (fitHold) fitHold.raf = requestAnimationFrame(frame); };
-      fitHold.raf = requestAnimationFrame(frame);
+      const onFrame = () => { if (!fitHold) return; holdTick("frame"); if (fitHold) fitHold.raf = requestAnimationFrame(onFrame); };
+      fitHold.raf = requestAnimationFrame(onFrame);
     }
     if (vvp) vvp.addEventListener("resize", () => holdTick("resize"));
     // a turn of the phone (`screen.orientation`'s `change`, read on a coarse pointer alone; `orientationchange` where
     // it is absent) drops the kept pixels and ends a hold or a waiting fit with its note
     const turned = () => {
       if (!coarse()) return;
-      kept = null;  // kept again by the box observer once the turned box is laid out
+      keptFit = null;  // kept again by the box observer once the turned box is laid out
       if (fitHold) holdEnd(AO.FIT_TURNED);
       if (fitWait) fitEnd(AO.FIT_TURNED);
       drawFit();
@@ -14710,7 +14715,7 @@
       AO.TERM_OPTS.fontSize = size; term.options.fontSize = size;  // this terminal only; no other is this layout's
       relayout();  // the grid stays the pane's
       // it drops the phone's kept pixels too, and cancels a waiting fit (TD-1948)
-      kept = null; if (fitWait) fitEnd(AO.FIT_TURNED);  // kept again by the box observer
+      keptFit = null; if (fitWait) fitEnd(AO.FIT_TURNED);  // kept again by the box observer
       drawFit();
     });
     // the soft-key row's height is one variable (`--softh` on the wrap, 0 while it is hidden), which `fill()`
@@ -14824,24 +14829,24 @@
     const pcard = $("#promptscard"), TAB_KEY = "focus.tab.prompts";
     const savedWhy = () => (compose.disabled ? ($("#composehint").textContent || "nothing can be put in the composer now") : "");
     // the filter over a tab of more than eight rows: rows hidden, never dropped, so a redraw applies it again
-    function applyFilter(field, list, texts) {
+    function applyListFilter(field, list, texts) {
       if (!field || !list) return;
       const on = texts.length > AO.PROMPT_FILTER_PAST;
       if (!on && field.value) field.value = "";
       field.hidden = !on;
-      const keep = AO.filterKeep(texts, on ? field.value : "");
-      $$(".prow", list).forEach((r, i) => { r.hidden = !keep[i]; });
+      const matches = AO.filterKeep(texts, on ? field.value : "");
+      $$(".prow", list).forEach((r, i) => { r.hidden = !matches[i]; });
     }
     function drawSent() {
       $("#promptlist").innerHTML = AO.promptsHtml(promptsV, id, promptsMissed, promptsGone || paneGone);
-      applyFilter($("#pfsent"), $("#promptlist"), AO.sentFilterTexts(promptsV));
+      applyListFilter($("#pfsent"), $("#promptlist"), AO.sentFilterTexts(promptsV));
     }
     function drawSaved() {
       const list = $("#savedlist"); if (!list) return;
       if (!savedRead) { list.innerHTML = `<span class="note">reading…</span>`; return; }
       list.innerHTML = AO.savedHtml(savedRead.rows, savedRead.more, savedPicked, savedWhy());
       $("#savedfoot").innerHTML = AO.savedFoot(savedRead);
-      applyFilter($("#pfsaved"), list, AO.savedFilterTexts(savedRead.rows));
+      applyListFilter($("#pfsaved"), list, AO.savedFilterTexts(savedRead.rows));
     }
     async function readSaved() {
       try {
@@ -14868,9 +14873,9 @@
         $(`#pp${t}`).hidden = tabShown !== t;
       }
       $("#promptscount").textContent = sentOn ? AO.promptsSummary(promptsV) : "";  // the Sent tab's, empty with none
-      const seen = !!(pcard.open && tabShown === "saved");
-      if (seen && !savedSeen) readSaved();
-      savedSeen = seen;
+      const savedInView = !!(pcard.open && tabShown === "saved");
+      if (savedInView && !savedSeen) readSaved();
+      savedSeen = savedInView;
     }
     function renderPrompts(v) {
       if (!pcard) return;
@@ -14896,7 +14901,7 @@
       for (const [field, list, texts, draw] of [["#pfsent", "#promptlist", () => AO.sentFilterTexts(promptsV), drawSent],
         ["#pfsaved", "#savedlist", () => AO.savedFilterTexts(savedRead ? savedRead.rows : []), drawSaved]]) {
         const f = $(field);
-        f.addEventListener("input", () => applyFilter(f, $(list), texts()));
+        f.addEventListener("input", () => applyListFilter(f, $(list), texts()));
         f.addEventListener("keydown", (e) => {
           if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); f.value = ""; draw(); }
           else if (e.key === "Enter") {
@@ -14912,9 +14917,9 @@
       const b = e.target.closest("button.prbtn"); if (!b || b.disabled || jumper.busy()) return;
       const p = promptsV[+b.dataset.i]; if (!p) return;
       const ops = AO.jumpOpenings(promptsV, +b.dataset.i);
-      const landed = ops ? await jumper.press(ops) : false;
-      if (landed === null) return;
-      if (landed) promptsMissed.delete(String(p.at || "")); else promptsMissed.add(String(p.at || ""));
+      const jumped = ops ? await jumper.press(ops) : false;
+      if (jumped === null) return;
+      if (jumped) promptsMissed.delete(String(p.at || "")); else promptsMissed.add(String(p.at || ""));
       drawSent();
     });
     // a Saved row's press puts the body in the composer, unsent, its first placeholder selected (`AO.insertSaved`),
@@ -15025,9 +15030,9 @@
         if (pend) { if (!b.disabled) { b.disabled = true; b.dataset.pendoff = "1"; } }
         else if (b.dataset.pendoff) { b.disabled = false; delete b.dataset.pendoff; }
       });
-      const kept = AO.denyWhys($("#fstate"));
+      const whys = AO.denyWhys($("#fstate"));
       $("#fstate").innerHTML = head;
-      AO.restoreDenyWhys($("#fstate"), kept);
+      AO.restoreDenyWhys($("#fstate"), whys);
       // The mode toggle, named for what it does, and what it governs (design §4.5a, TD-096): the
       // composer is closed on an unattended session — it types, and typing is the disruption.
       // …**Take over** on the acts line as the next act, and **Hand back** in the same slot, a plain
@@ -15185,8 +15190,8 @@
         const kl = $("#fkeepline"); if (kl && v.keep_line) kl.textContent = v.keep_line;
         // a team's member: the i panel's Resume-vs-Restart paragraph (design §4.9a *One member back, today*)
         const mb = $("#fmemberback"); if (mb) mb.classList.toggle("hidden", !v.team);
-        const mk = $("#exitedmark");
-        if (mk) { ex.appendChild(mk.content.cloneNode(true)); AO.applyHelpMarks(ex); }
+        const exitMark = $("#exitedmark");
+        if (exitMark) { ex.appendChild(exitMark.content.cloneNode(true)); AO.applyHelpMarks(ex); }
         ex.classList.remove("hidden");
       } else ex.classList.add("hidden");
       drawEnd(v);
@@ -15264,12 +15269,12 @@
         readySum.textContent = sum.text; readySum.title = sum.title; readySum.classList.toggle("warnish", sum.warn);
       }
       const checkList = $("#checks");
-      if (checkList) checkList.innerHTML = checks.map(([n, ok]) => `<div class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"} ${esc(n)}</div>`).join("");
+      if (checkList) checkList.innerHTML = checks.map(([n, passed]) => `<div class="${passed ? "ok" : "bad"}">${passed ? "✓" : "✗"} ${esc(n)}</div>`).join("");
       // design §4.5a Focus header **Close session** (TD-156): the checklist passing on an idle or
       // exited session puts *ready to close ✓* on the identity line, in the card's words, and the
       // outlined Close session on the acts line; the side card's small Close is the same act.
       // the agent's own state is the checklist's first row (TD-679): one test, not a second one here
-      const ready = !!(checks.length && checks.every(([, ok]) => ok));
+      const ready = !!(checks.length && checks.every(([, passed]) => passed));
       const closeBtn = $("#closebtn");
       // a member's checklist has no button: its Close is more ▾'s
       if (closeBtn) { closeBtn.disabled = !ready; closeBtn.classList.toggle("hidden", !v.own); }
@@ -15278,8 +15283,8 @@
       const cm = $("#fclosemenu");
       if (cm) {
         cm.disabled = !(ready || v.shell_close);
-        const ask = v.shell_close || v.close_confirm;  // cleared when empty: an agent's close asks nothing (TD-3440)
-        if (ask) cm.dataset.confirm = ask; else delete cm.dataset.confirm;
+        const closeAsk = v.shell_close || v.close_confirm;  // cleared when empty: an agent's close asks nothing (TD-3440)
+        if (closeAsk) cm.dataset.confirm = closeAsk; else delete cm.dataset.confirm;
       }
       // …and the next act only on the person's own session (`own`): a team member runs itself
       $("#fready").classList.toggle("hidden", !(ready && v.own));
@@ -15368,10 +15373,10 @@
     function renderInbox(v) {
       const sig = JSON.stringify([v.unread || 0, v.mail || {}]);
       if (sig === inboxSig) return;
-      inboxSig = sig; refreshInbox();
+      inboxSig = sig; refreshRail();
     }
-    AO.refreshInbox = refreshInbox;
-    function refreshInbox() {
+    AO.refreshInbox = refreshRail;
+    function refreshRail() {
       if (!$("#inboxcard")) return;  // a record with no agent: nothing reads its inbox (TD-666)
       clearTimeout(inboxSoon);
       inboxSoon = setTimeout(async () => {
@@ -15782,10 +15787,10 @@
   };
   // **schedule**'s window pick for a profile (§4.5a *Settings page: Teams*, TD-1346): the labels the page holds
   // for it, keeping `keep` where it is one of them, else the first; a profile with none takes a text field
-  AO.scheduleWindowPick = function (held, profile, keep) {
+  AO.scheduleWindowPick = function (held, profile, keepProfile) {
     const labels = Array.isArray((held || {})[profile]) ? held[profile] : [];
-    if (labels.length) return { labels, value: labels.includes(keep) ? keep : labels[0] };
-    return { labels: null, value: keep || "", note: `no reading of ${profile} yet — the label is not checked` };
+    if (labels.length) return { labels, value: labels.includes(keepProfile) ? keepProfile : labels[0] };
+    return { labels: null, value: keepProfile || "", note: `no reading of ${profile} yet — the label is not checked` };
   };
   // **schedule**'s part of the team card's Save body: the rule whole, null off — and nothing where it did not
   // move from the drawn one (`was`, the row's JSON), so an unmoved Save writes nothing
@@ -15922,7 +15927,7 @@
     const links = $$(".railsecs a[data-sec], .setchips a[data-sec]");
     const secs = [...new Set(links.map((a) => a.dataset.sec))].map((id) => document.getElementById(id)).filter(Boolean);
     if (!secs.length || typeof getComputedStyle !== "function") return;  // no layout to read (a test's stub page)
-    let shown = "";
+    let shownText = "";
     const mark = () => {
       const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--barh")) || 0;
       let cur = secs[0];
@@ -15933,8 +15938,8 @@
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = secs.at(-1);
       const chips = $(".setchips");
       const at = `${cur.id} ${chips ? chips.clientWidth : 0}`;  // a desk draws no chips (0): scrolled again when their width changes
-      if (at === shown) return;
-      shown = at;
+      if (at === shownText) return;
+      shownText = at;
       links.forEach((a) => {
         const on = a.dataset.sec === cur.id;
         a.classList.toggle("on", on);
@@ -16024,9 +16029,9 @@
     // values; a profile pick redraws the window pick from the labels the page holds, keeping the label where the
     // new profile reports it, else its first — a text field where it has none. Cancel's `reset` puts the drawn
     // control back, which `form.reset()` alone cannot rebuild, so the dirty test sees the same elements.
-    AO.scheduleWindow = (row, profile, keep) => {
+    AO.scheduleWindow = (row, profile, keepProfile) => {
       let held = {}; try { held = JSON.parse(row.dataset.labels || "{}"); } catch (e) {}
-      const pick = AO.scheduleWindowPick(held, profile, keep);
+      const pick = AO.scheduleWindowPick(held, profile, keepProfile);
       const slot = $(".setschedwin", row), off = !row.closest("form").elements.schedule_on.checked;
       if (pick.labels) {
         const sel = document.createElement("select"); sel.className = "input setin"; sel.name = "schedule_window";
@@ -16174,6 +16179,37 @@
       });
       wf.addEventListener("click", (e) => { const x = e.target.closest(".setwx"); if (x) { x.closest(".setweight").remove(); settle(wf); } });
     }
+    // **Personal repo** (§4.5a *Settings page: You*, §4.9f; TD-3640): each button an operation, its refusal in place
+    const pers = $("#setpersonal", page);
+    if (pers) {
+      const told = $(".setpersaid", pers);
+      const personal = async (b, body) => {
+        b.disabled = true; told.textContent = "working…"; told.classList.remove("warn");
+        try {
+          await AO.timePress("settings_personal", async (clock) => {
+            const r = await clock.fetch("/api/settings/personal", { method: "POST", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ ...body, op: AO.mintKey(), wait: AO.OP_WAIT }) });
+            if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) { /* the status says it */ } throw new Error(t); }
+            const res = await r.json();
+            if (res && res.state === "running" && res.op) await AO.opWait(res.op, res.started, "personal");
+          });
+          const at = await AO.drawAgain(pers, null);  // the card as it now reads (§4.5 *Responsiveness*, rule 3)
+          if (!at) told.textContent = "saved · reload to see it drawn";
+        } catch (err) { told.textContent = err.message || String(err); told.classList.add("warn"); b.disabled = false; }
+      };
+      $(".setpersuse", pers).addEventListener("submit", (e) => {
+        e.preventDefault();
+        const repo = e.target.elements.repo.value.trim();
+        if (repo) personal($("button", e.target), { repo });
+      });
+      $(".setpersmake", pers).addEventListener("submit", (e) => {
+        e.preventDefault();
+        const f = e.target.elements;
+        personal($("button", e.target), { make: f.make.value, folder: f.folder.value.trim() });
+      });
+      const clear = $(".setpersclear", pers);
+      if (clear) clear.addEventListener("click", () => personal(clear, { clear: true }));
+    }
     $$("form.setcard", page).forEach((f) => {
       f.dataset.drawn = state(f); settle(f);
       const said = $(".setsaid", f); if (said) said.dataset.was = said.textContent;
@@ -16184,7 +16220,7 @@
         f.reset();
         // what the drawn values show beside them, redrawn without the handlers' side effects
         $$(".setline", f).forEach((out) => { out.textContent = out.dataset.was; out.classList.remove("warn"); });
-        const said = $(".setsaid", f); if (said) { said.textContent = said.dataset.was; said.classList.remove("warn"); }
+        const saidNow = $(".setsaid", f); if (saidNow) { saidNow.textContent = saidNow.dataset.was; saidNow.classList.remove("warn"); }
         $$(".setbalance", f).forEach(() => {
           const on = f.elements.balance_on.checked;
           [f.elements.balance_prs, f.elements.balance_oldest, f.elements.balance_review].forEach((x) => { x.disabled = !on; });
@@ -16387,7 +16423,7 @@
     // words said there (§4.5a **Make key**; §4.5 *Responsiveness*, rule 3); where the page could not be read, said here.
     // The press writes no field the card draws (the device list and the key are the read's), so every field of the
     // card stays as typed: a secrets or a Telegram pick not yet saved is kept
-    const landed = async (text) => {
+    const onLanded = async (text) => {
       const at = await AO.drawAgain(f, null);
       const nf = at && $("form#setpush", at), now = nf && $(".setpushsaid", nf);
       if (now) { now.textContent = text; now.classList.remove("warn"); return; }
@@ -16422,13 +16458,13 @@
           const j = sub.toJSON(), ask = sub.options && sub.options.applicationServerKey;
           const got = await post("push_subscribe", { endpoint: j.endpoint, keys: j.keys, label: AO.push.labelOf(navigator.userAgent), key: ask ? AO.push.b64url(ask) : key });
           listed.add(got.id);
-          landed("on");
+          onLanded("on");
         } else {
           // the home first: a failed post leaves the browser subscribed and listed, so the switch is pressed again
           if (mine) await post("push_unsubscribe", { id: mine });
           const sub = await current(); if (sub) await sub.unsubscribe();
           listed.delete(mine);
-          landed("off");
+          onLanded("off");
         }
       } catch (err) { me.checked = !on; say(err.message, true); draw(); }
     });
@@ -16450,7 +16486,7 @@
       settle(f);
       make.addEventListener("click", async () => {
         make.disabled = true; say("making the key…");
-        try { const got = await post("push_key", {}); landed(got.result || "the key is made"); }
+        try { const got = await post("push_key", {}); onLanded(got.result || "the key is made"); }
         catch (err) { say(err.message, true); make.disabled = false; }
       });
     }

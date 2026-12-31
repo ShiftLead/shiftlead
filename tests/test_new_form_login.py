@@ -99,7 +99,7 @@ def test_the_forms_launch_on_a_login_is_ao_news():
 
 
 @pytest.fixture
-def page(tmp_path, monkeypatch):
+def page(tmp_path, monkeypatch):  # noqa: C901 — TD-3730
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("SHIFTLEAD_HOME", str(home))

@@ -738,7 +738,7 @@ class StageMixin:
         self._host_rec["room_waits"] = new  # type: ignore[attr-defined]
         return True
 
-    async def _stage_repo(
+    async def _stage_repo(  # noqa: C901 — TD-3724
         self, calls: Any, root: str, args: dict[str, Any], began: datetime | None = None, name: str | None = None
     ) -> None:
         """One repo's pass in a thread, then the person told once of each team whose flow newly fails its check, of

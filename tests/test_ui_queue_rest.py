@@ -309,7 +309,7 @@ def test_the_heads_restore_is_one_bounded_read_drawn_whole_or_dropped():
 def test_a_kept_card_the_reading_holds_as_a_stub_keeps_its_node_at_the_foot():
     q = _queue_js()
     assert "into.appendChild(k.node); setPast(past.filter((x) => x.id !== k.node.dataset.card));" in q
-    assert "into = was && boxIn(lists, was.group)" in q  # at its own group's foot, Waiting's too (TD-3330)
+    assert "into = prior && boxIn(lists, prior.group)" in q  # at its own group's foot, Waiting's too (TD-3330)
 
 
 def test_the_message_pages_order_puts_each_stubs_items_at_its_place():

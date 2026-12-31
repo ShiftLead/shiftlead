@@ -115,7 +115,7 @@ def _brief_path(ref: str, flow_dir: Path, place_root: Path) -> tuple[Path | None
     return flow_dir / rel, ""
 
 
-def parse(name: str, place: str, flow_dir: Path, text: str | None, place_root: Path) -> Flow:
+def parse(name: str, place: str, flow_dir: Path, text: str | None, place_root: Path) -> Flow:  # noqa: C901 — TD-3725
     """A flow from its `flow.yml` text, every structural problem collected rather than raised: a
     flow that fails is *not usable*, named with every reason (§4.9c)."""
     flow = Flow(name=name, place=place, dir=flow_dir)
@@ -261,7 +261,7 @@ def _lane_ok(word: str, role: repoconfig.Role) -> bool:
     return "free" in role.lane
 
 
-def check(
+def check(  # noqa: C901 — TD-3725
     flow: Flow,
     cfg: repoconfig.RepoConfig,
     overlay: dict[str, dict[str, Any]] | None = None,
@@ -330,7 +330,7 @@ def _format3_row(text: str, place: str, d: Path, used: bool, root: Path | None =
     return {"usable": got.usable, "problems": list(got.problems), "format": flow3.FORMAT, "in_use": used}
 
 
-def visible(roots: Collection[Path | str], overlay: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+def visible(roots: Collection[Path | str], overlay: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:  # noqa: C901 — TD-3725
     """Every flow the org can see on this host (§4.7 `ao org`, §4.9c *A flow is usable only when it flows*):
     the package's built-ins, then the org's `~/.shiftlead/flows/<name>/`, then each registered checkout's
     `.shiftlead/flows/<name>/`, each `{name, source, usable, problems}` — `source` `package` or the
@@ -399,7 +399,7 @@ def visible(roots: Collection[Path | str], overlay: dict[str, dict[str, Any]] | 
     return out
 
 
-def unfollowable(
+def unfollowable(  # noqa: C901 — TD-3725
     flow: Flow,
     staffed: Collection[str],
     *,

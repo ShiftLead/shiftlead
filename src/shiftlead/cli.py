@@ -191,7 +191,7 @@ def emit(args: argparse.Namespace, result: Any, prose: Callable[[], None]) -> in
 # ── ao wait: a manager blocks instead of sleeping (design §4.8 "Waking a manager", TD-049) ────
 
 
-def cmd_wait(args: argparse.Namespace) -> int:
+def cmd_wait(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3718
     """`ao wait [--timeout N] [--scope controlled|all]`: block until something a lead acts on
     changes, mail wakes it, or the timeout passes — and that timeout is the fallback poll.
 
@@ -352,7 +352,7 @@ def restarts_line(restarts: Any, shown: int = 3) -> str:
     return "; ".join(said) + (f"; +{rest} earlier" if rest > 0 else "")
 
 
-def cmd_status(args: argparse.Namespace) -> int:
+def cmd_status(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
     sessions = call_sync("list")
     if hosts.is_node():
         # design §4.4a: what this listing is, and *unreachable* only when the agent says so
@@ -650,7 +650,7 @@ def _person(role: repoconfig.Role, cfg: repoconfig.RepoConfig) -> list[dict[str,
         raise ValueError(str(e)) from None
 
 
-def _launch_defaults(args: argparse.Namespace) -> dict[str, Any]:
+def _launch_defaults(args: argparse.Namespace) -> dict[str, Any]:  # noqa: C901 — TD-3718
     """What the repo's `.shiftlead.yml` and the `--role` preset fill in for `ao new` (design §4.8,
     §5): the brief from the role's template with `{lane}` filled, its lane, its grants (plus any
     `--grant`), its profile unless `--profile` says otherwise, and — when `--controller` is not
@@ -799,7 +799,7 @@ def _stop(args: argparse.Namespace) -> dict[str, str]:
     return {**out, "run_until": stop_time(until), "wrapup_prompt": teams.WRAPUP_PROMPT}
 
 
-def _team_defaults(args: argparse.Namespace, defaults: dict[str, Any]) -> str:
+def _team_defaults(args: argparse.Namespace, defaults: dict[str, Any]) -> str:  # noqa: C901 — TD-3718
     """`ao new --team` (design §4.9 *A person in the team*, TD-160): beyond the badge, the team's
     live manager as a controller when the record is given none, and the record's `review` from the
     role's or else the team's (`teams.team_review`). Fills `defaults` in place and returns the
@@ -1003,7 +1003,7 @@ def cmd_tools_install(args: argparse.Namespace) -> int:
 NODE_LOGINS = "at the home: on this node, sent there over its link (§4.2b)"
 
 
-def cmd_login(args: argparse.Namespace) -> int:
+def cmd_login(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao login …` and `ao account label` (design §4.2b *Controls and verbs*, TD-1974): the Tools page's login and
     account controls, each a person's own act acting on this host, refused before the switch-over. A login is named by
     its name (`<tool>:<name>` where a bare one is ambiguous), an account by its key. With `--host <node>`, at the home,
@@ -1124,7 +1124,7 @@ def _login_tree_prose(t: dict[str, Any]) -> None:
                 print(_login_line(lg))
 
 
-def _tools_prose(r: dict[str, Any]) -> None:
+def _tools_prose(r: dict[str, Any]) -> None:  # noqa: C901 — TD-3718
     """The Tools page as lines (design §4.2b, TD-1973): each tool found, its version and found rows, then *Not ready
     to run here*. A node's read, the home's answer over its last report (§4.2b *The home's read of a node*, TD-2767), is
     headed by when it reported and whether its link is down; with no report to read, the one line saying why."""
@@ -1420,7 +1420,7 @@ def _org_switched(org: orgmod.Org) -> list[dict[str, Any]]:
     ]
 
 
-def cmd_org(args: argparse.Namespace) -> int:
+def cmd_org(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
     """`ao org` and `ao org check` (design §4.7, TD-229 slice 6): the org as the clients aggregate
     it — each team with its source file, its repo, the host it lands on and why, a shadowed or
     twice-named team said so, then the remainder's files with their last commit — and the same
@@ -1485,7 +1485,7 @@ def cmd_org(args: argparse.Namespace) -> int:
         "switched": _org_switched(org),
     }
 
-    def prose() -> None:
+    def prose() -> None:  # noqa: C901 — TD-3717
         rows, switched = got["teams"], got["switched"]
         if not rows and not switched:
             if teamstore.first_shape_off():
@@ -1580,7 +1580,7 @@ def _team_set_stages(got: dict[str, Any], given: list[tuple[str, int | None]]) -
     return out
 
 
-def cmd_team_set(args: argparse.Namespace) -> int:
+def cmd_team_set(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3718
     """`ao team set <team>` (design §4.7 *`ao team set`*, §4.9d *Controls and verbs*, TD-3001): the team page's own
     `team_set` from a shell, every option in one call at the version `team_show` read. The command checks only the
     stage names; the home decides the rest, a session's call, the cut-over and the values among it."""
@@ -1651,7 +1651,7 @@ def _team_mark(args: argparse.Namespace, started: bool) -> int:
     return emit(args, got, lambda: print(got["change"]))
 
 
-def cmd_team_start(args: argparse.Namespace) -> int:
+def cmd_team_start(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
     """`ao team start <name>` (design §4.9): the sequence itself lives in `shiftlead.teamrun`, which
     the Sessions page's **Teams** strip runs too, so the two cannot drift — every check before any
     create, the lead first, then each member with `controllers: [lead id]`. A live name holder
@@ -1852,7 +1852,7 @@ _WAITS = {"person": " (waits on you)", "parts": " (waits on its parts)", "mergin
 _NOW_WORDS = {"waits": "waits for a usable login", "none": "no login offers it"}
 
 
-def _team_show_prose(got: dict[str, Any]) -> None:
+def _team_show_prose(got: dict[str, Any]) -> None:  # noqa: C901 — TD-3717
     """`ao team show`'s text: the same read as `--json`, in the page's order (§4.9d *Controls and verbs*)."""
     head = got["head"]
     count = f"{head['sessions']} of {head['most']}" if head.get("most") else str(head["sessions"])
@@ -2025,7 +2025,7 @@ def _team_label(held: Any, name: str) -> str | None:
     return label if isinstance(label, str) and label else None
 
 
-def cmd_team_list(args: argparse.Namespace) -> int:
+def cmd_team_list(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
     """`ao team list` (design §4.9): every definition, its source file, and whether it is live — a
     team is live when any session carrying its badge is live. There is no team record: a team that
     is stopped is only its definition. A switched team no file defines is listed from `settings.yml`
@@ -2083,7 +2083,7 @@ def cmd_team_list(args: argparse.Namespace) -> int:
 
     switched = _switched_rows(org, marks)
 
-    def prose() -> None:
+    def prose() -> None:  # noqa: C901 — TD-3717
         if not rows and not switched:
             print(f"no team defined in {org.path} or any registered checkout's {repoconfig.FILE}")
         shown = {r["name"]: _shown_as(r["name"], r.get("label")) for r in rows}
@@ -2252,7 +2252,7 @@ def cmd_tail(args: argparse.Namespace) -> int:
     return emit(args, lines, lambda: print("\n".join(lines)) if lines else None)
 
 
-def transcript_text(t: dict[str, Any]) -> list[str]:
+def transcript_text(t: dict[str, Any]) -> list[str]:  # noqa: C901 — TD-3718
     """`ao transcript`'s text (design §4.7 *Transcript*): the neutral entries as the pane draws them —
     `>` the prompt, the assistant's text, `⏺ Tool(first line)` with its result folded to its first
     line, *thought · n lines*, *n subagent turns*, a compaction's one line."""
@@ -2650,7 +2650,7 @@ def _main_checkout(start: str) -> str | None:
     return str(pathlib.Path(common).resolve().parent) if common else None
 
 
-def cmd_repo_add(args: argparse.Namespace) -> int:
+def cmd_repo_add(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao repo add <path> [--adopt]` (design §4.7 **`ao repo add`**, TD-1010): register a checkout with the
     home — the person's own, on the home machine, since the path, the roster and the agent-cadence checkout
     are the home's. A checkout holding agent-cadence, or one already in the roster without `--adopt`, goes to
@@ -2789,7 +2789,7 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         if led.get("error"):
             led_part += f" (could not look: {led['error']})"
     # an unserved repo says so before its counts (§4.7 `ao repo`, §5 *The seams*, TD-1011)
-    lack = "".join(f"{w} · " for w in seams_mod.unserved(r))
+    lack = "" if r.get("personal") else "".join(f"{w} · " for w in seams_mod.unserved(r))  # Personal: §4.9f
     return f"{r.get('name') or r.get('root')}  {lack}{pr_part} · {led_part} · read {_age(str(r.get('at') or ''))} ago"
 
 
@@ -2945,7 +2945,7 @@ def _pick_key(e: dict[str, Any]) -> tuple[int, int, int]:
     return PICK_ORDER.get(str(e.get("priority") or ""), len(PICK_ORDER)), int(e.get("type") == "feature"), 0
 
 
-def _promote_line(name: str, r: dict[str, Any]) -> str:
+def _promote_line(name: str, r: dict[str, Any]) -> str:  # noqa: C901 — TD-3717
     """One repo's promote readings (design §4.7 `ao promote status`): *shiftlead · live 485d28b · main
     9c1e0f2, 3 ahead · checks green · auto off*, under `auto` what the home will do (*auto on · settles
     in 6 min*, TD-581), then a run in flight — *checking `<sha7>` live* while its smoke runs (TD-811) —
@@ -2998,7 +2998,7 @@ def _promote_line(name: str, r: dict[str, Any]) -> str:
     return line
 
 
-def cmd_promote(args: argparse.Namespace) -> int:
+def cmd_promote(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao promote [<repo>]` and `ao promote status` (design §4.7, §6 *Promote*, TD-132 slice 2): the
     press from a terminal, through the home's `promote` RPC — a person's own, refused to a session —
     or the readings it keeps (`promotes` on `host`). The press returns once the run is started: the
@@ -3062,7 +3062,7 @@ def _completed_this_week(completed: list[Any], now: datetime | None = None) -> i
     return n
 
 
-def _home_lines(got: Mapping[str, Any]) -> list[str]:
+def _home_lines(got: Mapping[str, Any]) -> list[str]:  # noqa: C901 — TD-3718
     """One repo's homes as text (§4.4c *On the pages*)."""
     lines = [f"{got['repo']}:"]
     if unread := got.get("unread"):
@@ -3096,7 +3096,7 @@ def _home_lines(got: Mapping[str, Any]) -> list[str]:
     return lines
 
 
-def cmd_repo_homes(args: argparse.Namespace) -> int:
+def cmd_repo_homes(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao repo homes [<repo>]` (design §4.7, §4.4c): who else works each repo; `--take-over`, `--shared-work-here` and
     `--new-id` are the person's."""
     repo = args.path or ""
@@ -3140,7 +3140,7 @@ def cmd_repo_homes(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_repo(args: argparse.Namespace) -> int:
+def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
     """`ao repo [name] [--all]` (design §4.7, §4.4 *Repo facts*, TD-176): the home's readings of a
     registered repo — the current one without a name — as text or `--json`: its open PRs with their
     ages and the reader's standing, the window counts, the pickable and design entries, what
@@ -3173,9 +3173,10 @@ def cmd_repo(args: argparse.Namespace) -> int:
     for r in picked:
         _granted(r, seat)
         # whether the home serves it, as `--json` carries it (§4.7 `ao repo`, §5 *The seams*, TD-1011)
-        r["serve"] = (r.get("seams") or {}).get("serve")
+        mine = bool(r.get("personal"))  # asked for no seam (§4.9f): its entries read as they are
+        r["serve"] = None if mine else (r.get("seams") or {}).get("serve")
         _classified(r)
-        if seams_mod.unserved(r):
+        if not mine and seams_mod.unserved(r):
             _unserved_lanes(r)
     if not args.all:
         # what the servicing teams hold and say (§4.8 *the doing log*), the reader's standing on
@@ -3237,7 +3238,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
                 seat, why = teamrun.tagging_seat(fleet, root, r["declared_teams"])
                 r["tagging_seat"] = {"seat": seat, "why": why}
 
-    def prose() -> None:
+    def prose() -> None:  # noqa: C901 — TD-3716
         if not picked:
             print("no registered repos: the host's repos registry lists none (design §4.4)")
         off = teamstore.first_shape_off()
@@ -3375,7 +3376,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
     return emit(args, picked, prose)
 
 
-def cmd_gate(args: argparse.Namespace) -> int:
+def cmd_gate(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao gate` / `ao gate <account> <label>=<reserve>…` (design §4.7, §6 *Usage gate*, TD-100, TD-1610):
     print every account's reserves, the profiles on it and the lines they make now, or set them through
     `set_settings {account, reserves}` — a person's own, which the host agent refuses to a session. A name
@@ -3536,7 +3537,7 @@ def _schedule_words(t: dict[str, Any]) -> str:
     return f"{head} — {when:%a %H:%M}{held}"
 
 
-def cmd_schedule(args: argparse.Namespace) -> int:
+def cmd_schedule(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao schedule` / `ao schedule <team> reset --profile <p> --window <label>` (a switched team: `--login
     <tool>:<name>`, none meaning its first) / `ao schedule <team> off`
     (design §4.7, §6 *Schedule*, §5 `teams.<team>.schedule`, TD-133): every team's rule and when it next
@@ -3709,7 +3710,7 @@ def cmd_team_add(args: argparse.Namespace) -> int:
     return emit(args, got, lambda: print(got["text"]))
 
 
-def cmd_team_flow(args: argparse.Namespace) -> int:
+def cmd_team_flow(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
     """`ao team flow <team> [<flow> | --apply]` (design §4.7, §4.9c): with no flow, the team's flows
     in order, the current one marked, each one's flow strip and why the team cannot use it, and, for a
     live team, how its records differ from what the current flow compiles to, by member; with a flow,
@@ -3753,7 +3754,7 @@ def cmd_team_flow(args: argparse.Namespace) -> int:
         else:
             return fail(args, f"{name}: flow {'set' if args.flow else 'read'}, but not applied — {e}", 1)
 
-    def prose() -> None:
+    def prose() -> None:  # noqa: C901 — TD-3717
         if args.flow is not None:
             print(f"{name}: flow set to {args.flow}")
         if note:
@@ -3800,7 +3801,7 @@ def _balance_words(bal: dict[str, Any]) -> str:
     return ", ".join(parts + (["review"] if bal.get("review") else [])) or "no line"
 
 
-def cmd_team_balance(args: argparse.Namespace) -> int:
+def cmd_team_balance(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao team balance <team> [--prs <n>] [--oldest <d>] [--review on|off] | --clear` (design §4.7,
     §6 *Balance*, TD-239): the team's balance lines, written to `teams.<team>.balance` through
     `set_settings` — a person's own — a line not named left as it was. With no option it prints
@@ -3922,7 +3923,7 @@ def cmd_team_shape(args: argparse.Namespace) -> int:
     return emit(args, got, prose)
 
 
-def spend_lines(got: dict[str, Any], team: str | None, today: date | None = None) -> list[str]:
+def spend_lines(got: dict[str, Any], team: str | None, today: date | None = None) -> list[str]:  # noqa: C901 — TD-3718
     """`ao spend`'s lines (design §4.7, §4.4 *Spend per seat*): the `seats` reading as the Spend page draws
     it. Without `team`, a *By team* block, then a block per team, then *interactive sessions*, a line per
     seat, then *outside shiftlead*; with `team`, the team's head line, then its block alone."""
@@ -4088,7 +4089,7 @@ WHERE = (
 )  # fmt: skip
 
 
-def cmd_settings(args: argparse.Namespace) -> int:
+def cmd_settings(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao settings [--where]` (design §4.7, §5, TD-146): the home's `settings.yml` as the Settings
     page draws it — each key with the line or instant it makes today — through the `settings` read, a
     person's own; `--where` names every other file a value lives in and when it is re-read."""
@@ -4102,7 +4103,7 @@ def cmd_settings(args: argparse.Namespace) -> int:
         return emit(args, rows, where)
     got = call_sync("settings")
 
-    def prose() -> None:
+    def prose() -> None:  # noqa: C901 — TD-3718
         print(got["file"])
         print("usage_gate:")
         lines: list[str] = []
@@ -4351,7 +4352,7 @@ def _repo_hold(rec: dict[str, Any], n: int) -> str:
     return ""
 
 
-def cmd_pr(args: argparse.Namespace) -> int:
+def cmd_pr(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
     """`ao pr held <n>` (design §4.9b *The reader*, TD-093): whether PR `n` waits for this
     session's reader — its record's `review`, checked against the PR's changed files. Read by the
     author's own `ao`, never by the host agent, which only stores the setting. `held` is the answer;
@@ -4510,7 +4511,7 @@ def _pr_wait_call(root: str, n: int, timeout: float, fresh: bool, head: str | No
     return asyncio.run(go)
 
 
-def _pr_wait(args: argparse.Namespace) -> int:
+def _pr_wait(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao pr wait <n> [--timeout S] [--fresh] [--head SHA]` (design §4.7, TD-940): block on the home's
     folded reading of PR `n` — of commit `SHA` only, with `--head` (TD-953) — until it leaves *pending*,
     print the word and exit by it — 0 green, 1 red, 2 conflicting, 3 none, 4 timeout, 5 refused (a number
@@ -4732,7 +4733,7 @@ def cmd_identity(args: argparse.Namespace) -> int:
     return emit(args, r, human)
 
 
-def cmd_doctor(args: argparse.Namespace) -> int:
+def cmd_doctor(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
     """`ao doctor [<check>…]` (design §4.7 **`ao doctor`**, TD-465 slice 2, TD-648): the ten checks, in
     order, a line each in `ao org check`'s verdict words, every lack naming its cure; then the count,
     exit 1 on a lack. The host-side readings are the never-gated `doctor` RPC's; the build line and
@@ -4814,7 +4815,7 @@ def _bytes(n: Any) -> str:
     return f"{size:.1f} TB"
 
 
-def disk_lines(by_host: dict[str, Any]) -> list[str]:
+def disk_lines(by_host: dict[str, Any]) -> list[str]:  # noqa: C901 — TD-3716
     """`ao disk`'s prose (design §4.7, §4.6 *The sweep's reading*, TD-1946): per host its last pass, per kind the
     bytes held (*partial* where not every item is measured), removed in the pass and in 30 days, each kept item with
     why, and the free space under `scratch_root`, under a tenth of bytes or inodes a warning; an error entry is one
@@ -5026,7 +5027,7 @@ def _reach() -> dict[str, Any] | None:
     return settings_mod.reach(settings_mod.load())
 
 
-def cmd_connect(args: argparse.Namespace) -> int:
+def cmd_connect(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3718
     """`ao connect [tailscale | cloudflare | off]` (design §4.7, §4.5b, TD-648): the person's route to
     the UI — with no argument the route and `ao doctor`'s **route** line; `tailscale` checks each step,
     writes `reach:` through `set_reach`, serves 443 at the route port and probes it; `off` removes
@@ -5207,7 +5208,7 @@ def _board_line(repos: Any, root: str, want: str) -> dict[str, Any] | None:
     return None
 
 
-def cmd_board_show(args: argparse.Namespace) -> int:
+def cmd_board_show(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3718
     """`ao board show <board:key> [--repo <name>]` (design §4.7, §4.4 *A board line's id*; TD-603,
     built by TD-607): the item whose reference it is — its file, its words and its detail block (ledgerboard
     v3.0, TD-1881), from the host agent's `boards` reading (§4.4 *Each reading has one owner*, TD-615), else
@@ -5359,7 +5360,7 @@ def _and_list(items: list[str]) -> str:
     return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
 
 
-def _carried_reason(action: str, value: str, why: str) -> str:
+def _carried_reason(action: str, value: str, why: str) -> str:  # noqa: C901 — TD-3717
     """`ao board edit done --carried-to TD-n[,TD-m…]` (design §4.7, TD-1528): the `Closed:` reason *carried to
     TD-n* (then `: <why>` where one is given), refused before anything is written for any action but `done`, an
     element that is not the reader's id (`TD-<n>` or `<repo>#TD-<n>`), and a bare id — or one naming this repo —
@@ -5556,7 +5557,7 @@ def _td_show(args: argparse.Namespace, name: str) -> int:
     return emit(args, out, lambda: print("\n".join(out["ids"])))
 
 
-def _td_next_send(args: argparse.Namespace, name: str, branch: str = "") -> int:
+def _td_next_send(args: argparse.Namespace, name: str, branch: str = "") -> int:  # noqa: C901 — TD-3718
     if args.show:
         try:
             return _td_show(args, name)
@@ -5639,7 +5640,7 @@ def _repo_place(card: Mapping[str, Any], repo: str) -> dict[str, Any] | None:
     return {"n": n, "differs": not card.get("lined") and len(card.get("repos") or ()) > 1}
 
 
-def cmd_rank(args: argparse.Namespace) -> int:
+def cmd_rank(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao rank <TD-n> (--above <TD-m> | --below <TD-m> | --top) [--repo <name>]` and `ao rank --list [--repo
     name>]` (design §4.7, §4.4 *A move names one card and a repo*): move the card holding `TD-n` just above
     or below the card holding `TD-m`, or to the top, among one repo's cards — the home's `rank_move {ids,
@@ -5780,7 +5781,7 @@ def _settle_mark(e: dict[str, Any], now: datetime | None = None) -> str:
     return settle_mod.words(e, now or datetime.now(UTC))
 
 
-def cmd_td_add(args: argparse.Namespace) -> int:
+def cmd_td_add(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3718
     """`ao td add [--repo <name>] [--type debt|feature] [--priority high|medium|low] [--team <team>] ["<words>"]`
     (design §4.7 *Entries*,
     §4.9 *Add an entry to the ledger*; TD-218 slice 4): the terminal's form of the hand-off. The
@@ -6177,7 +6178,7 @@ def _addressee(name: str) -> str:
         raise
 
 
-def cmd_msg(args: argparse.Namespace) -> int:
+def cmd_msg(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
     """`ao msg <to>… "<text>"` (design §4.10): an attributed entry in each addressee's inbox, nothing
     typed anywhere. `person` is the org's person inbox. With `--reply-to` the addressee may be left
     out: the reply goes to whoever sent the entry. `--answer "<line>"`, once per answer, offers the
@@ -6286,7 +6287,7 @@ def cmd_msg(args: argparse.Namespace) -> int:
     for warn in got.get("warnings") or []:  # the home's own, said and never refused (§4.10)
         print(warn, file=sys.stderr)
 
-    def prose() -> None:
+    def prose() -> None:  # noqa: C901 — TD-3717
         if "entry" not in got:
             # a person's answer to an orphaned question (design §4.10, TD-216): no reply entry — it
             # was written on the board and mailed to the holders; `note` says where it went
@@ -6636,7 +6637,7 @@ def _own_model() -> str | None:
     return os.environ.get("AGENT_MODEL") or None
 
 
-def cmd_inbox(args: argparse.Namespace) -> int:
+def cmd_inbox(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
     """`ao inbox [--unread]` (design §4.10): this session's own mailbox — reading it is what marks
     an entry read. A session's read asks with `hold`, prints, flushes, and only then acks the ids it
     printed that came back unread (*What survives a restart and a dropped link*, TD-2595), so a reply lost
@@ -6683,7 +6684,7 @@ def cmd_inbox(args: argparse.Namespace) -> int:
             if e["id"] in standing:
                 e["standing"] = standing[e["id"]]
 
-    def prose() -> None:
+    def prose() -> None:  # noqa: C901 — TD-3717
         print(INBOX_HEADER)
         sends = got.get("sends") or []
         if sends:
@@ -6867,7 +6868,7 @@ class _NoUI(Exception):
     """Nothing answers at the UI's address: a failure to connect, never a status."""
 
 
-def _ui_card(base: str, id: str) -> dict[str, Any]:
+def _ui_card(base: str, id: str) -> dict[str, Any]:  # noqa: C901 — TD-3718
     """The UI's `/api/queue/card?id=<id>` (§4.7 *`ao card`*): the card with no mail's words. Raises `_NoUI` where
     nothing answers, `_CardRefusal` for the UI's refusals and for an answer that is not the card endpoint's."""
     import urllib.error
@@ -7346,7 +7347,7 @@ def _switch_over_rehearse(args: argparse.Namespace, answers: pathlib.Path) -> in
     return 0
 
 
-def cmd_switch_over_undo(args: argparse.Namespace) -> int:
+def cmd_switch_over_undo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao switch-over undo` (§4.9e *Going back*): refused once a team is started since the cut-over or while a session
     launched since lives; else it prints what is lost, asks once on stdin, stops the host agents, reads the refusal
     once more with them stopped, puts the home back from its backup and starts them again. `--host`, on an ssh node,
@@ -7505,7 +7506,7 @@ def cmd_service(args: argparse.Namespace) -> int:
     )
 
 
-def cmd_host(args: argparse.Namespace) -> int:
+def cmd_host(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
     """`ao host up|rebuild|forget|status <name>` (design §4.4a "A container node", TD-057 step 3c):
     the home brings a container node up from the repo's devcontainer definition, installs the
     agent in it at its own version and starts it; `status` reads the container and the link;
@@ -7584,7 +7585,7 @@ def cmd_host(args: argparse.Namespace) -> int:
         return fail(args, str(e), 2)
 
 
-def _clear_node(args: argparse.Namespace) -> tuple[list[dict[str, Any]] | None, int | None]:
+def _clear_node(args: argparse.Namespace) -> tuple[list[dict[str, Any]] | None, int | None]:  # noqa: C901 — TD-3718
     """Before `ao host rebuild|forget` touches the container (design §4.4a, TD-316): the home's live
     records on the node, which the container's end would end with no wrap-up. Returns what
     `--force` goes on to end (None when the home could not say) and a refusal's exit code, or None
@@ -7777,7 +7778,7 @@ def _git_out(top: pathlib.Path, *argv: str) -> str | None:
     return cp.stdout.strip() if cp.returncode == 0 else None
 
 
-def _shot_commit(values: list[str]) -> tuple[str, str] | None:
+def _shot_commit(values: list[str]) -> tuple[str, str] | None:  # noqa: C901 — TD-3718
     """`--shot`'s three checks (design §4.10 *A look's shots are the pushed commit's*, TD-1303): `(shots_at,
     shots_ref)` — the sender's `HEAD` and its origin branch (the upstream's name where it is an `origin/*` ref
     that contains `HEAD`, else the local branch's; empty on a detached `HEAD`) — once every shot is committed at
@@ -7848,7 +7849,7 @@ def _msg_kind(value: str) -> str:
     return value
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:  # noqa: C901 — TD-3718
     ap = argparse.ArgumentParser(prog="ao", description="shiftlead — sessions in tmux, one view")
     ap.add_argument("--json", action="store_true", help="print the RPC result as JSON (every subcommand; TD-018)")
     ap.add_argument(

@@ -184,7 +184,7 @@ def _row_places(r: Mapping[str, Any], card_repo: str, top: bool) -> list[Place]:
     return out
 
 
-def card_places(c: Mapping[str, Any], step: bool = False) -> list[Place]:
+def card_places(c: Mapping[str, Any], step: bool = False) -> list[Place]:  # noqa: C901 — TD-3714
     """A card's words by place, in the page's order. `step`: a grouped step's line, which draws no consequence and no
     second sentence (`inbox.row_places`)."""
     top = c.get("top") or {}

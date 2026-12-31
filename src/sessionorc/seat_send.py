@@ -103,7 +103,7 @@ def busy(r: Session, now: datetime, *, away: bool = False) -> bool:
     return r.state in BUSY or (r.state == "idle" and on_its_own(r, now))
 
 
-def choose(
+def choose(  # noqa: C901 — TD-3712
     own: Session,
     extras: list[Session],
     *,
