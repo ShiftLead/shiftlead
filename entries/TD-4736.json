@@ -2,17 +2,18 @@
  "id": "TD-4736",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4736",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4736",
  "pr": 7452,
- "entered_at": "2026-12-31T15:16:43Z",
+ "entered_at": "2026-12-31T15:21:27Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "a6bfe49e07f3f519c933b2ea1c4ce653d1c4e4aa",
+   "head": "af5ba872c11d44ff36f45bbd995d905fa4c78dc1",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T15:16:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at af5ba872. Ready; 4 findings, all minor. 1. minor: design 4.4 (The Queue, the Start session road, about line 5532) still says the entry is 'chosen by key alone and never by what is already claimed', beside the new note. 4.9i Start rule 4 takes Next, which other sessions' claims and open pull requests change. Scope that sentence or take it out with TD-4737. 2. minor: TD-4741 and 4.9i say opening an early question writes explain-TD-n with that moment as due and the rest is the explainer's own road. The built pass (stage_explain.py on main, TD-4167) writes no record and offers none for an early question, and every record already has a due, so neither records 'opened'. The build needs a named mark and a change to the pass. 3. minor: the card record's entries holds the open entries of a card over several repos, on the state branch of the repo with most of them. Where that repo is public, other repos' names and ids are published, though 4.9i says the words name no other project. 4. minor: main now holds TD-4167 (#7476) and the branch conflicts in 4.9d-teams.md and 4.9i. The sync must keep main's 'built (TD-4167)' wording and 'sixth' and add only TD-4736's parts.",
+   "by": "ao-shiftlead-first-read-td-4736",
+   "to": "second-read",
+   "head": "af5ba872c11d44ff36f45bbd995d905fa4c78dc1",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4736",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T15:17:59Z",
+    "ended": "2026-12-31T15:21:27Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1842583,
+      "cache_write": 159516,
+      "input": 30,
+      "output": 14733,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9697
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 60,
+      "output": 39317,
+      "cache_read": 3819356,
+      "cache_write": 335166,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1159
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T15:21:27Z"
   }
  ],
  "intent": null,
