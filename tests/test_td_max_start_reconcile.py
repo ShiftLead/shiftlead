@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import pytest
 from conftest import park_ticks
 from test_work_start import _rec, _Replays, _settled
 
@@ -42,6 +43,7 @@ def _removes(agent, monkeypatch) -> list[str]:
     return gone
 
 
+@pytest.mark.first_shape
 async def test_rule_8s_start_removes_the_held_extras_past_the_max_and_writes_none(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     settings_mod.save({"teams": {"g": {"on_work": "start", "max": {"grinder-ao": 5, "techlead-ao": 0}}}})
@@ -110,6 +112,7 @@ def _removes_but(agent, monkeypatch, refused: str) -> list[str]:
     return gone
 
 
+@pytest.mark.first_shape
 async def test_one_failed_removal_never_stops_rule_8s_start(agent, tmp_path, monkeypatch):
     """TD-1634: one record's failed removal is a log line — the next extra is still removed and the replays run."""
     await park_ticks(agent)

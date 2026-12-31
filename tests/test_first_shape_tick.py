@@ -33,6 +33,7 @@ PER_RECORD = (
 )
 KEPT_FOR_A_SEAT = ("_crash_restart", "_seat_pass", "_sit_out_close", "_idle_nudge", "_idle_open", "_context_line")
 DETACHED = ("_cadence_pass", "_conventions_pass", "_held_pass", "_brief_pass")
+BOTH = [True, pytest.param(False, marks=pytest.mark.first_shape)]  # after the marker, and before it
 
 
 def _mark(text: str = "cut_over: 2026-12-01\n") -> None:
@@ -64,7 +65,7 @@ async def _keep_running(agent) -> None:
             await task
 
 
-@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+@pytest.mark.parametrize("marked", BOTH, ids=["after", "before"])
 async def test_the_member_and_lane_rules_follow_the_marker(agent, monkeypatch, marked):
     spies = _spied(agent, monkeypatch)
     if marked:
@@ -111,7 +112,7 @@ async def test_a_member_s_idle_open_goes_at_the_marker(agent, monkeypatch):
 
 
 @pytest.mark.parametrize("lane", ["TD-7", "audit:g/docs", "board:1a2b3c4d", "pr:41"])
-@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+@pytest.mark.parametrize("marked", BOTH, ids=["after", "before"])
 async def test_a_restart_from_a_stage_s_session_is_refused_after_the_marker(agent, monkeypatch, marked, lane):
     await park_ticks(agent)
     if marked:
@@ -169,6 +170,7 @@ async def test_a_new_agent_on_a_broken_file_keeps_the_rules_off(agent):
     assert again._first_shape_off
 
 
+@pytest.mark.first_shape
 async def test_a_marker_taken_away_is_remembered_as_gone(agent):
     await park_ticks(agent)
     _mark()
@@ -203,7 +205,7 @@ async def test_a_team_pass_reads_no_record_after_the_marker(agent, monkeypatch, 
     await getattr(agent, name)(datetime.now(UTC))
 
 
-@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+@pytest.mark.parametrize("marked", BOTH, ids=["after", "before"])
 async def test_no_line_scales_after_the_marker(agent, monkeypatch, marked):
     await park_ticks(agent)
     if marked:
@@ -283,8 +285,6 @@ async def _cut_over(agent, marked: bool = True) -> None:
 @pytest.mark.parametrize("address", [{"team": "g"}, {"repo": "repo"}], ids=["team", "repo"])
 async def test_a_question_address_reads_only_a_built_in_seat_after_the_marker(agent, address):
     old = _asks_seat(agent, "old")
-    await _cut_over(agent, marked=False)
-    assert await agent._question_seat(**address) is old
     await _cut_over(agent)
     with pytest.raises(RpcError, match="no question seat|no registered repo"):
         await agent._question_seat(**address)
@@ -293,7 +293,28 @@ async def test_a_question_address_reads_only_a_built_in_seat_after_the_marker(ag
     assert await agent._question_seat(**address) is built_in
 
 
+@pytest.mark.first_shape
+@pytest.mark.parametrize("address", [{"team": "g"}, {"repo": "repo"}], ids=["team", "repo"])
+async def test_a_question_address_reads_a_first_shape_seat_before_the_marker(agent, address):
+    old = _asks_seat(agent, "old")
+    await _cut_over(agent, marked=False)
+    assert await agent._question_seat(**address) is old
+
+
 async def test_a_seat_s_route_and_pool_read_no_first_shape_seat_after_the_marker(agent):
+    seat = _asks_seat(agent, "seat", tags=False)
+    seat.seat = {**seat.seat, "pool": "p", "rank": 1}
+    _asks_seat(agent, "lead")
+    later = _asks_seat(agent, "later", tags=False)
+    later.seat = {**later.seat, "pool": "p", "rank": 2}
+    records, now = agent._graph(), datetime.now(UTC)
+    await _cut_over(agent)
+    assert agent._route_lead(seat, records, now) is None
+    assert agent._pool_next(seat, records, now) is None
+
+
+@pytest.mark.first_shape
+async def test_a_seat_s_route_and_pool_read_first_shape_seats_before_the_marker(agent):
     seat = _asks_seat(agent, "seat", tags=False)
     seat.seat = {**seat.seat, "pool": "p", "rank": 1}
     lead = _asks_seat(agent, "lead")
@@ -303,16 +324,11 @@ async def test_a_seat_s_route_and_pool_read_no_first_shape_seat_after_the_marker
     await _cut_over(agent, marked=False)
     assert agent._route_lead(seat, records, now) is lead
     assert agent._pool_next(seat, records, now) is later
-    await _cut_over(agent)
-    assert agent._route_lead(seat, records, now) is None
-    assert agent._pool_next(seat, records, now) is None
 
 
 async def test_the_tagging_seat_is_a_built_in_one_after_the_marker(agent):
     old = _asks_seat(agent, "old")
     records = [old]
-    await _cut_over(agent, marked=False)
-    assert agent._tagging_seat("/tmp/repo", records) is old
     await _cut_over(agent)
     assert agent._tagging_seat("/tmp/repo", records) is None
     agent._host_rec["teams"] = {"g": {"started": {"since": "2026-12-01T00:00:00Z", "by": "person"}}}
@@ -320,7 +336,14 @@ async def test_the_tagging_seat_is_a_built_in_one_after_the_marker(agent):
     assert agent._tagging_seat("/tmp/repo", [old, built_in]) is built_in
 
 
-@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+@pytest.mark.first_shape
+async def test_the_tagging_seat_is_a_first_shape_one_before_the_marker(agent):
+    old = _asks_seat(agent, "old")
+    await _cut_over(agent, marked=False)
+    assert agent._tagging_seat("/tmp/repo", [old]) is old
+
+
+@pytest.mark.parametrize("marked", BOTH, ids=["after", "before"])
 async def test_a_send_reads_no_seat_s_extras_after_the_marker(agent, monkeypatch, marked):
     from sessionorc import seat_send
 
@@ -342,10 +365,22 @@ async def test_a_first_shape_sweeper_does_not_stand_in_for_a_built_in_one_after_
     built_in.seat = {"trigger": "swept", "by": "settings"}
     agent._host_rec["teams"] = {"g": {"started": {"since": "2026-12-01T00:00:00Z", "by": "person"}}}
     records = [old, built_in]
-    await _cut_over(agent, marked=False)
-    assert agent._sweep_idle(built_in, records) == "other"
     await _cut_over(agent)
     assert agent._sweep_idle(built_in, records) == ""
+
+
+@pytest.mark.first_shape
+async def test_a_first_shape_sweeper_stands_in_for_a_switch_made_one_before_the_marker(agent, monkeypatch):
+    from sessionorc import agent_tick
+
+    monkeypatch.setattr(agent_tick.settings_mod, "sweep", lambda _doc: {"on": True, "off": []})
+    old = _asks_seat(agent, "old")
+    old.seat = {"trigger": "swept"}
+    built_in = _asks_seat(agent, "sweeper", builtin="sweeper")
+    built_in.seat = {"trigger": "swept", "by": "settings"}
+    agent._host_rec["teams"] = {"g": {"started": {"since": "2026-12-01T00:00:00Z", "by": "person"}}}
+    await _cut_over(agent, marked=False)
+    assert agent._sweep_idle(built_in, [old, built_in]) == "other"
 
 
 async def test_an_entry_request_moves_to_no_first_shape_techlead_after_the_marker(agent, monkeypatch):
@@ -359,13 +394,27 @@ async def test_an_entry_request_moves_to_no_first_shape_techlead_after_the_marke
     monkeypatch.setattr(agent, "_mark", lambda *_a, **_k: None)
     entry = MailEntry(id="m-1", from_=asker.id, to=[seat.id], at="2026-11-23T00:00:00Z", kind="ask", text="file this")
     now = datetime.now(UTC)
-    await _cut_over(agent, marked=False)
-    assert agent._move_entry(entry, seat.id, seat, agent._graph(), now, "2026-11-23T00:00:00Z", {}) is True
     await _cut_over(agent)
     assert agent._move_entry(entry, seat.id, seat, agent._graph(), now, "2026-11-23T00:00:00Z", {}) is False
 
 
-@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+@pytest.mark.first_shape
+async def test_an_entry_request_moves_to_a_first_shape_techlead_before_the_marker(agent, monkeypatch):
+    from sessionorc.mail import MailEntry
+
+    seat = _asks_seat(agent, "seat", tags=False)
+    _asks_seat(agent, "lead")
+    asker = _asks_seat(agent, "asker", tags=False)
+    asker.seat = None
+    monkeypatch.setattr(agent, "_landing_refusal", lambda *_a: "full")  # it stays, so the move's answer is all we read
+    monkeypatch.setattr(agent, "_mark", lambda *_a, **_k: None)
+    entry = MailEntry(id="m-1", from_=asker.id, to=[seat.id], at="2026-11-23T00:00:00Z", kind="ask", text="file this")
+    now = datetime.now(UTC)
+    await _cut_over(agent, marked=False)
+    assert agent._move_entry(entry, seat.id, seat, agent._graph(), now, "2026-11-23T00:00:00Z", {}) is True
+
+
+@pytest.mark.parametrize("marked", BOTH, ids=["after", "before"])
 async def test_a_handed_entry_ignores_a_first_shape_team_list_after_the_marker(agent, monkeypatch, marked):
     from sessionorc import agent_inbox
 
@@ -382,7 +431,7 @@ async def test_a_handed_entry_ignores_a_first_shape_team_list_after_the_marker(a
     assert send.await_args.args[2] == [built_in.id if marked else old.id]
 
 
-@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+@pytest.mark.parametrize("marked", BOTH, ids=["after", "before"])
 async def test_a_waiting_handed_entry_moves_to_no_first_shape_seat_after_the_marker(agent, monkeypatch, marked):
     from sessionorc.mail import MailEntry
 
@@ -397,7 +446,7 @@ async def test_a_waiting_handed_entry_moves_to_no_first_shape_seat_after_the_mar
     assert moved is (not marked)
 
 
-@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+@pytest.mark.parametrize("marked", BOTH, ids=["after", "before"])
 async def test_the_held_key_reads_no_record_s_reader_after_the_marker(agent, tmp_path, marked):
     if marked:
         _mark()
@@ -412,7 +461,7 @@ async def test_the_held_key_reads_no_record_s_reader_after_the_marker(agent, tmp
     assert agent._held_keys([root])[root] == ([] if marked else ["src/**"])
 
 
-@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+@pytest.mark.parametrize("marked", BOTH, ids=["after", "before"])
 async def test_no_pull_request_is_unasked_after_the_marker(agent, tmp_path, marked):
     if marked:
         _mark()

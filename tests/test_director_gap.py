@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 from conftest import park_ticks
@@ -50,6 +51,14 @@ def _registry(tmp_path: Path, repo: Path) -> None:
     (home / "hosts.yml").write_text(f"local:\n  repos_registry: {home / 'repos.txt'}\n")
 
 
+@pytest.fixture(autouse=True)
+def _fills(request, monkeypatch):
+    """A fill on a switched home picks its login from the record's list (`test_director_on_login`'s); here it replays
+    its launch as it stands."""
+    if "agent" in request.fixturenames:
+        monkeypatch.setattr(request.getfixturevalue("agent"), "_builtin_login", AsyncMock(return_value={}))
+
+
 async def _org(agent, person, tmp_path: Path, *, seat: bool = True) -> tuple[str, str | None, Path]:
     """A scratch home's org: the repo `shiftlead` registered, its question seat where `seat`, and the director."""
     repo = tmp_path / "shiftlead"
@@ -61,6 +70,7 @@ async def _org(agent, person, tmp_path: Path, *, seat: bool = True) -> tuple[str
         tl = made["id"]
         rec = agent.sessions[tl]
         rec.team, rec.repo, rec.seat = "ao-grind", str(repo), {"trigger": "asks", "tags": True}
+        rec.builtin = "techlead"  # the one seat a switched home reads (§4.9e)
         agent.store.save(rec)
     (tmp_path / "director").mkdir()
     d = (

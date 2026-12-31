@@ -228,6 +228,7 @@ async def test_no_restart_is_made_until_the_ok(agent, tmp_path, monkeypatch: pyt
     await asyncio.to_thread(agent.tmux.kill_session, s.id)
 
 
+@pytest.mark.first_shape
 async def test_a_schedule_and_rule_8_wait_whole_as_ok(agent, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     import test_schedule as ts
     import test_work_start as tw
@@ -329,7 +330,14 @@ def test_a_persons_start_of_a_concluded_team_is_refused_before_it_closes_anythin
     assert any(p.get("unattended") and p.get("adapter") for p in asked)  # a seat written held is not asked
 
 
-@pytest.mark.parametrize("rule", ["changed-brief", "lost-brief", "lapsed-cache"])
+@pytest.mark.parametrize(
+    "rule",
+    [  # rule 7 and the cache restart run on no record after the cut-over (§4.9e); a lost brief is still replayed
+        pytest.param("changed-brief", marks=pytest.mark.first_shape),
+        "lost-brief",
+        pytest.param("lapsed-cache", marks=pytest.mark.first_shape),
+    ],
+)
 async def test_each_of_the_ticks_brief_and_cache_restarts_asks_before_it_closes(
     agent, tmp_path, monkeypatch: pytest.MonkeyPatch, rule: str
 ) -> None:

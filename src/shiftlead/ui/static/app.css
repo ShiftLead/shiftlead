@@ -350,6 +350,9 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
    (the template's `tabindex="0"`), so where one thing ends and the next begins is never in doubt */
 .inboxpage .mailrow { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); display: flex; flex-direction: column; gap: 5px; }
 .inboxpage .inboxrows { display: flex; flex-direction: column; gap: 8px; }
+/* §4.5a *+n more* (TD-4769): at the foot of a list cut to its newest ten */
+.inboxpage .inboxmore { align-self: flex-start; }
+.inboxpage .inboxmore[hidden] { display: none; }
 .inboxpage .mailrow:hover { border-color: var(--border); }
 .inboxpage .mailrow:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 /* §4.10 *Told on Telegram* (TD-319 slice 3): the row a `?row=` link landed on, marked until the page is left */

@@ -5,6 +5,8 @@ open builds, Back to design… on a pickable, live check or id-blocked row, and 
 
 from __future__ import annotations
 
+import pytest
+
 from shiftlead.ui import app as ui
 
 
@@ -31,6 +33,7 @@ def test_each_control_is_drawn_by_its_rule():
     assert _controls(archived=True) == ""
 
 
+@pytest.mark.first_shape
 def test_the_road_is_refused_where_nobody_would_read_the_line(tmp_path):
     from shiftlead import org as orgmod
 
@@ -48,6 +51,7 @@ def test_a_cards_top_entry_draws_the_controls_in_its_head():
     assert got.count('data-menu="design,done,open"') == 1 and 'data-ref="TD-7"' in got and "Hold…" not in got
 
 
+@pytest.mark.first_shape
 def test_back_to_design_is_refused_where_no_lane_takes_design_first(tmp_path):
     from shiftlead import org as orgmod
 
@@ -67,6 +71,7 @@ def test_back_to_design_is_refused_where_no_lane_takes_design_first(tmp_path):
     assert ui.road_refusal(both, str(tmp_path), "design", "h") == ""
 
 
+@pytest.mark.first_shape
 def test_back_to_design_takes_the_road_a_flow_stage_lane_serves(tmp_path, monkeypatch):
     """No member's own lane takes design-first, but a stage of the servicing team's current flow does: the
     road is open (TD-910)."""

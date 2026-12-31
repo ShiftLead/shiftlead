@@ -67,6 +67,7 @@ def roots(tmp_path, monkeypatch):
     return world(tmp_path)
 
 
+@pytest.mark.first_shape
 def test_the_doer_resolves_to_a_seat_the_boards_own_repo_or_nothing(roots):
     org, _ = ui.org_here()
     board = str(roots["samscrape"].resolve())
@@ -90,6 +91,7 @@ class Script:
     def __init__(self, **replies):
         self.replies = {k: list(v) for k, v in replies.items()}
         self.calls: list[tuple[str, dict]] = []
+        self.records: list[dict] = []  # what `list` answers where no reply is scripted: the fleet's records
 
     def client(self):
         script = self
@@ -108,7 +110,7 @@ class Script:
                 script.calls.append((method, kw))
                 self.ignored = []
                 queue = script.replies.get(method) or []
-                got, ignored = queue.pop(0) if queue else ({}, [])
+                got, ignored = queue.pop(0) if queue else (script.records if method == "list" else {}, [])
                 self.ignored = list(ignored)
                 if isinstance(got, Exception):
                     raise got
@@ -123,6 +125,9 @@ class Script:
 def press(roots, monkeypatch, script):
     from fastapi.testclient import TestClient
 
+    # the built-in tech lead a switched home reads the doer's team from (§4.9d); no other repo has one
+    seat = {"id": "ao-oth-techlead", "name": "tl-oth", "team": "oth", "repo": str(roots["other"].resolve())}
+    script.records = [{**seat, "builtin": "techlead"}]
     monkeypatch.setattr(ui, "LocalClient", script.client())
     c = TestClient(ui.create_app())
     body = {"action": "hand", "board": str(roots["samscrape"] / "docs/user_attention.md"), "line": 9, "text": ACT,

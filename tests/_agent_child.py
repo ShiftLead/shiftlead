@@ -23,6 +23,7 @@ import threading
 import time
 from datetime import timedelta
 
+import _homes
 from _stubs import AgentShellStub, HookFedStub, refuse_home_binaries
 
 from sessionorc import adapters, gatesweep, hosts, mail, queuereader, tools
@@ -49,6 +50,9 @@ async def _run(socket_name: str) -> None:
     # never the person's own Grok or Gemini (TD-2448): conftest's `_never_the_machines_programs`
     if refusing := os.environ.get("AO_TEST_REFUSING_BIN"):
         refuse_home_binaries(refusing)
+    if os.environ.get("AO_TEST_SWITCHED") == "1":  # conftest's `_switched_by_default`
+        _homes.switched_reading(setattr)
+        _homes.no_sorter_record(setattr)
     queuereader.READER = queuereader.LocalReader  # never a reader child (TD-4314): conftest's `_queue_read_in_process`
     adapters.load_all()
     adapters.register(HookFedStub())  # test-only, hook-fed: see _stubs.py

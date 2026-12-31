@@ -549,9 +549,9 @@ async def test_the_interview_is_the_persons_own(agent, tmp_path):
         await person.call("kill", id=w)
 
 
-async def test_after_the_switch_over_the_interview_launches_on_the_last_used_login(agent, monkeypatch):
-    """Either road — the page's and `ao prefs interview`, which names none — launches on a login after the
-    switch-over, as `ao new` does (§4.9e *The launch on a login*; review of #5163, finding 2)."""
+@pytest.mark.first_shape
+async def test_before_the_switch_over_the_interview_names_no_login(agent, monkeypatch):
+    """Before the switch-over the interview launches on the profile, in the person's home directory."""
     created: list[dict] = []
 
     async def create(**kw):
@@ -565,7 +565,18 @@ async def test_after_the_switch_over_the_interview_launches_on_the_last_used_log
     # in the person's home directory, never `~/.shiftlead`, which interview.md tells it never to write (review of
     # #5163, second round, finding 4)
     assert created[-1]["dir"] == str(Path.home()) and created[-1]["dir"] != str(paths.home())
-    agent._first_shape_off = True
+
+
+async def test_after_the_switch_over_the_interview_launches_on_the_last_used_login(agent, monkeypatch):
+    """Either road — the page's and `ao prefs interview`, which names none — launches on a login after the
+    switch-over, as `ao new` does (§4.9e *The launch on a login*; review of #5163, finding 2)."""
+    created: list[dict] = []
+
+    async def create(**kw):
+        created.append(kw)
+        return {"id": "ao-interview"}
+
+    monkeypatch.setattr(agent, "rpc_create", create)
     last: dict[str, str] = {}
 
     async def last_login():
@@ -577,6 +588,8 @@ async def test_after_the_switch_over_the_interview_launches_on_the_last_used_log
     last["hookstub"] = "hookstub:work"
     await agent.rpc_prefs_interview(prompt="interview", adapter="hookstub")
     assert created[-1]["login"] == "hookstub:work"
+    assert created[-1]["adapter"] == "hookstub", "the tool the client named: the home names none (§4.3)"
+    assert created[-1]["dir"] == str(Path.home()) and created[-1]["dir"] != str(paths.home())
     await agent.rpc_prefs_interview(prompt="interview", adapter="hookstub", login="hookstub:other")
     assert created[-1]["login"] == "hookstub:other", "a named login stands"
 

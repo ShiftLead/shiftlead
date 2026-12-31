@@ -405,6 +405,29 @@ async def test_two_holders_are_both_actors_and_a_seat_holding_the_lease_is_one(h
 
 
 @pytest.mark.integration
+async def test_a_released_line_is_clocked_from_the_release(home):
+    w = member("w", state="limited", progress=[claimed(KEY, NOW - timedelta(hours=3))])
+    put(home, w)
+    home._board_waits = {"fx": {KEY.removeprefix("board:"): {"why": "next"}}}  # nobody holds it: its job's turn
+    home._host_rec["stuck_open"] = {KEY: {"at": _z(NOW - timedelta(hours=4)), "repo": "fx"}}
+    await home._stuck_pass(NOW)
+    assert home._host_rec["stuck"][KEY]["actor"]["id"] == "ao-w", "the holder is the only actor"
+    w.progress = [models.ProgressEntry(ref=KEY, status="dropped", at=_z(NOW))]
+    rel = NOW + timedelta(minutes=1)
+    await home._stuck_pass(rel)
+    assert home._host_rec["stuck_open"][KEY] == {"at": _z(rel), "repo": "fx"}, "the release, its tick's instant"
+    assert "stuck" not in home._host_rec, "not stuck at once after the release"
+    await home._stuck_pass(rel + OWAIT + timedelta(minutes=1))
+    assert home._host_rec["stuck_open"][KEY]["at"] == _z(rel), "moved once"
+    row = home._host_rec["stuck"][KEY]
+    assert row["since"] == _z(rel) and row["reason"] == {"state": "job", "why": "next"}
+    w.progress = [claimed(KEY, NOW - timedelta(hours=20))]
+    await home._stuck_pass(rel + OWAIT + timedelta(minutes=2))
+    assert "holder" not in home._host_rec["stuck_open"][KEY], "a lease past LEASE_TTL holds nothing"
+
+
+@pytest.mark.first_shape
+@pytest.mark.integration
 async def test_a_released_line_is_clocked_from_the_release_and_goes_back_to_its_lanes(home):
     w = member("w", progress=[claimed(KEY, NOW - timedelta(hours=3))])
     other = member("o", state="limited")
@@ -427,6 +450,7 @@ async def test_a_released_line_is_clocked_from_the_release_and_goes_back_to_its_
     assert "holder" not in home._host_rec["stuck_open"][KEY], "a lease past LEASE_TTL holds nothing"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_team_held_at_day_reads_that_reason_and_a_line_no_lane_takes_reads_no_lane(home):
     done = {"at": _z(NOW - timedelta(hours=4))}
@@ -453,6 +477,7 @@ def routed(**fields) -> dict:
     return got
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_design_answer_routed_to_the_designer_names_the_designer_never_a_grinder(home):
     # TD-1924: rule 13 reads the joined orders, so a design's answer is the design-first lane's (2026-11-16: the
@@ -633,6 +658,7 @@ def test_waiting_until_is_the_earliest_instant_when_every_actor_names_one():
 async def test_a_line_the_person_is_asked_about_is_muted_and_clocked_from_the_answer(home):
     w = member("w", state="limited")
     put(home, w)
+    _held_job(home, w)
     home._host_rec["stuck_open"] = {KEY: {"at": _z(NOW - timedelta(hours=3)), "repo": "fx"}}
     await home._stuck_pass(NOW)
     assert KEY in home._host_rec["stuck"], "stuck before the question"
@@ -658,7 +684,9 @@ async def test_a_line_the_person_is_asked_about_is_muted_and_clocked_from_the_an
 @pytest.mark.integration
 async def test_waiting_until_is_served_beside_the_stuck_row_and_never_stored(home):
     reset = NOW + timedelta(minutes=10)
-    put(home, member("w", state="limited", limited_reset=_z(reset)))
+    w = member("w", state="limited", limited_reset=_z(reset))
+    put(home, w)
+    _held_job(home, w)
     home._host_rec["stuck_open"] = {KEY: {"at": _z(NOW - timedelta(hours=3)), "repo": "fx"}}
     await home._stuck_pass(NOW)
     assert "waiting_until" not in home._host_rec["stuck"][KEY], "never stored"
@@ -668,8 +696,14 @@ async def test_waiting_until_is_served_beside_the_stuck_row_and_never_stored(hom
     assert "waiting_until" not in (await home.rpc_host())["stuck"][KEY], "no reset known: a need"
 
 
+def _held_job(home, w: models.Session) -> None:
+    """The stage pass's last reading of the line's job: session `w` holds it (after the cut-over no lane is read)."""
+    home._board_waits = {"fx": {KEY.removeprefix("board:"): {"why": "held", "holder": w.id}}}
+
+
 def _muted_home(home, w: models.Session) -> datetime:
     put(home, w)
+    _held_job(home, w)
     start = NOW - timedelta(hours=3)
     home._host_rec["stuck_open"] = {KEY: {"at": _z(start), "repo": "fx"}}
     return start
@@ -795,6 +829,7 @@ async def test_a_registry_name_unlike_its_directory_mutes_that_repos_line(home):
         home.person_inbox[:] = [e for e in home.person_inbox if e.id != "m-k"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_team_held_early_waits_and_its_flip_is_pushed(home):
     done = {"at": _z(NOW)}

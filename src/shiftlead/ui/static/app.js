@@ -344,7 +344,14 @@
   // signature as the row carries it and its entry id. The press is sent as an operation — an `id` made here, the
   // page's wait (150 ms) and `was` — and a press answered *running* is answered here when its operation ends, so what
   // the press draws is what its call's return drew before (rule 0)
+  // §4.5 *The Inbox's own time* (TD-4769): the Inbox holds a box's digest (`data-have`) only while the box is as the
+  // server drew it, so a press of this page's own lets every one go, and the next re-read draws the box again
+  AO.letGoHave = () => {
+    if (typeof document === "undefined" || !document.querySelectorAll) return;
+    document.querySelectorAll(".inboxpage [data-have]").forEach((el) => { delete el.dataset.have; delete el.dataset.src; });
+  };
   async function act(id, action, body, press) {
+    AO.letGoHave();
     // an orphaned question's answer — a Reply, a suggested answer, Go with it — is one too (TD-3242)
     // …and a session's Close and Resume (TD-3195)
     const asOp = !!press && (id === "person" ? action === "board" || action === "ledger"
@@ -2888,6 +2895,7 @@
   // `clock.sent(() => <a request>)` — the first send starts the clock, after any ask — and its answer is drawn when it returns;
   // a request answered with an error, or one that throws, is a refused press. `clock.moving` before a page move.
   AO.timePress = async (control, run) => {
+    AO.letGoHave();
     const clock = AO.pressClock();
     clock.sent = (send) => {  // `send` a function that sends: the clock starts before it runs
       AO.pressSent(clock, control);
@@ -4598,7 +4606,8 @@
   // The counts' `rev` this page last drew (§4.4 *The Inbox's counts*, TD-616): a counts read sends it
   // as `since`, and one the server still holds answers `{unchanged: true}` with nothing to redraw.
   let countsRev = null;
-  AO.refreshInboxCount = async function (full) {
+  // `more`: what the Inbox page's own re-read adds, its `have=` and `all=` (TD-4769)
+  AO.refreshInboxCount = async function (full, more = []) {
     let got;
     try {
       // a visible page says so (§4.10 *Told on Telegram*, *Looking*): a row on a screen is not told
@@ -4606,6 +4615,7 @@
         full ? "" : "counts=1", !full && countsRev !== null ? `since=${countsRev}` : "",
         document.visibilityState === "visible" ? "watching=1" : "",
         full && AO.pressNow() ? `press=${AO.pressNow()}` : "",  // the pressing page's re-read alone waits (TD-3262)
+        ...more,
       ].filter(Boolean);
       const r = await fetch("/api/person/inbox" + (q.length ? `?${q.join("&")}` : ""));
       if (!r.ok) return null;
@@ -6121,9 +6131,16 @@
   // the message ids a find names
   AO.findMessages = (find) => AO.findWords(find).filter((w) => AO.entryIds().isMessage(w));
   AO.inbox = function () {
-    const f = $("#ifilter");
-    if (f) f.addEventListener("keydown", (ev) => {
+    const f = $("#ifilter"), page = $(".inboxpage");
+    // §4.5 *The Inbox's own time* (TD-4769): what the page was sent with — the long lists sent whole, and the rail's
+    // numbers over every row, which stand while a list is cut
+    allSecs = new Set((page.dataset.whole || "").split(",").filter(Boolean));
+    serverRail = page.dataset.rail ? JSON.parse(page.dataset.rail) : null;
+    watchBoxes();
+    if (f) f.addEventListener("keydown", async (ev) => {
       if (ev.key !== "Enter") return;
+      // a message the find names may be in a row not sent: read the rest before looking
+      if (inboxCut() && !(await readInboxRest(LONG))) return;
       rail = { ...rail, find: f.value.trim() };
       // the rows the picks leave, the id word alone asked of each
       const rows = $$(".inboxpage .mailrow").map(railRow);
@@ -6160,12 +6177,21 @@
     };
     save(false);
     f.value = rail.find;
-    f.addEventListener("input", () => { rail.find = f.value.trim(); save(false); inboxFilter(); });
-    window.addEventListener("popstate", () => { rail = AO.railPicks(location.search); f.value = rail.find; store.set("inboxpicks", AO.railQuery(rail)); inboxFilter(); });
+    // A pick or a find needs every row (TD-4769): on a cut page the control reads as pressed and the rows stand until
+    // the rest is read; a read that fails leaves the cut lists and unmakes the pick, the find box's word with it
+    const needRows = async () => {
+      if (!any(rail) || !inboxCut()) return true;
+      const ok = await readInboxRest(LONG);
+      if (!ok) { rail = AO.railPicks(""); f.value = ""; save(false); }
+      inboxFilter();
+      return ok;
+    };
+    f.addEventListener("input", () => { rail = { ...rail, find: f.value.trim() }; save(false); inboxFilter(); needRows(); });
+    window.addEventListener("popstate", () => { rail = AO.railPicks(location.search); f.value = rail.find; store.set("inboxpicks", AO.railQuery(rail)); inboxFilter(); needRows(); });
     const toggle = (group, value) => {
       const on = rail[group].includes(value);
-      rail[group] = on ? rail[group].filter((v) => v !== value) : [...rail[group], value];
-      save(true); inboxFilter();
+      rail = { ...rail, [group]: on ? rail[group].filter((v) => v !== value) : [...rail[group], value] };
+      save(true); inboxFilter(); needRows();
     };
     document.addEventListener("click", (e) => {
       const line = e.target.closest(".rail .railline, .railchips .railline");
@@ -6200,18 +6226,47 @@
       const wide = window.matchMedia ? window.matchMedia("(min-width: 721px)") : null;
       if (wide && wide.addEventListener) wide.addEventListener("change", (m) => { if (m.matches && sheet.open) sheet.close(); });
     }
+    // **+n more** (§4.5a): that section read whole, the focus on the first row it adds
+    $$(".inboxmore").forEach((b) => b.addEventListener("click", async () => {
+      const box = $("#rows-" + b.dataset.sec), had = new Set($$(".mailrow", box).map((r) => r.dataset.msg));
+      if (!(await readInboxRest([b.dataset.sec]))) return;
+      const first = $$(".mailrow", box).find((r) => !had.has(r.dataset.msg) && !r.hidden);
+      if (first) first.focus();
+    }));
     AO.dismissOnScreen($("#dismissall"), "#rows-fyi .mailrow", "nothing in FYI to dismiss", AO.DISMISS_ASK.fyi, refreshInbox);
     AO.dismissOnScreen($("#dismissanswered"), "#rows-answered .mailrow", "no answers on screen to dismiss", AO.DISMISS_ASK.answered, refreshInbox);
     AO.refreshInboxPage = refreshInbox;
     inboxFilter();
-    // back from an entry's page: the list rings the row it came from (`#<id>`)
+    // back from an entry's page: the list rings the row it came from (`#<id>`). A row a `?row=`, a `#<id>` or the
+    // browser's last picks name may not have been sent: read the rest first (TD-4769). `#promote-<repo>` is an
+    // element's own id, and its row is always sent
     const from = location.hash.slice(1);
-    const row = from && $$(".inboxpage .mailrow").find((r) => r.dataset.msg === from && !r.hidden);
-    if (row) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: "center" }); }
-    if (landing) landOn(landing);
-    refreshInbox();
+    const rowFor = (id) => $$(".inboxpage .mailrow").find((r) => r.dataset.msg === id);
+    const land = () => {
+      const row = from && rowFor(from);
+      if (row && !row.hidden) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: "center" }); }
+      if (landing) landOn(landing);
+    };
+    const notSent = (landing && !rowFor(landing)) || (from && !rowFor(from) && !document.getElementById(from));
+    if (inboxCut() && (any(rail) || notSent)) {
+      readInboxRest(LONG).then((ok) => {
+        // unmade in the page's address alone: a read that failed once does not forget the browser's picks
+        if (!ok) { rail = AO.railPicks(""); f.value = ""; history.replaceState(null, "", location.pathname + location.hash); }
+        inboxFilter();
+        if (ok || !notSent) land();
+      });
+    } else land();
+    // the load is the first read (TD-4769): the page asks for nothing as it opens, unless it was drawn of no kept
+    // revision, while its rows were loading or with the host agent down, or the stream says the revision passed it
+    const drawn = page.dataset.inboxRev === undefined ? NaN : Number(page.dataset.inboxRev);
+    if (!Number.isFinite(drawn) || $("[data-rows-loading]") || ($("#agentdown") && !$("#agentdown").classList.contains("hidden"))) {
+      refreshInbox();
+    } else {
+      IN_BOXES.forEach(([, sel]) => { const el = $(sel); if (el) { AO.restoreRowErrs(el, {}); AO.remarkPresses(el); AO.reopenFolds(el); } });
+      settleInbox(true);
+    }
     // the kept rows' Inbox part moved (§4.5 *Two revisions*, TD-3262): read again on `inbox`, never on `rev` alone
-    const onRows = AO.rowsMoved("inbox");
+    const onRows = AO.rowsMoved("inbox", drawn);
     connectEvents((ev) => { if (onRows(ev)) refreshInbox(); }, "light=1");
   };
 
@@ -6848,9 +6903,64 @@
     if (newest) store.set(ANSWERED_SEEN, newest);
   }
 
+  // ---- the Inbox's boxes and its cut lists (§4.5 *The Inbox's own time*, TD-4769) ----
+  const LONG = ["answered", "fyi"];  // sent as their newest ten until **+n more**, a pick or a find asks for the rest
+  // each box a re-read puts back, by its key in the poll's `html`
+  const IN_BOXES = [...IN_SECS.map((k) => [k, "#rows-" + k]), ["horizon", "#boardhorizon"], ["ledger", "#ledgerforyou"],
+    ["rail_teams", "#railteams"], ["rail_repos", "#railrepos"]];
+  let allSecs = new Set();  // the long lists every read now names (`all=`): whole until the page is loaded again
+  let serverRail = null, boxWatch = null, restPending = null;
+  let restAsked = new Set();  // the lists a read of the rest is out for: swapped though the person is in them, having asked
+  const inboxCut = () => $$(".inboxmore").some((b) => !b.hidden);
+
+  // a row taken out of a box, or put back, by a script lets that box's digest go
+  function rowsMovedIn(records) {
+    records.forEach((m) => {
+      const moved = [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1 && (n.matches(".mailrow") || n.querySelector(".mailrow")));
+      const box = moved && m.target.closest("[data-have]");
+      if (box) { delete box.dataset.have; delete box.dataset.src; }
+    });
+  }
+  function watchBoxes() {
+    if (typeof MutationObserver === "undefined") return;
+    boxWatch = new MutationObserver(rowsMovedIn);
+    IN_BOXES.forEach(([, sel]) => { const el = $(sel); if (el) boxWatch.observe(el, { childList: true, subtree: true }); });
+  }
+  const takeMoves = () => { if (boxWatch) rowsMovedIn(boxWatch.takeRecords()); };
+  // a box put from the server's markup: the rows it brings are not a script's move, and its digest is held
+  function putBox(el, key, got, put) {
+    takeMoves();
+    const done = put();
+    if (boxWatch) boxWatch.takeRecords();
+    if (done !== false && got.have) el.dataset.have = got.have[key];
+  }
+  // what this read says the page holds: nothing while a press's keep is live, so a press that never landed is undone
+  function inboxHave() {
+    takeMoves();
+    const live = AO.keepLive() || Object.values(AO.inflight).some((f) => !f.until || Date.now() <= f.until);
+    return live ? "" : IN_BOXES.map(([k, sel]) => { const el = $(sel); return el && el.dataset.have ? `${k}:${el.dataset.have}` : ""; }).filter(Boolean).join(",");
+  }
+  // **+n more**, a pick and a find: these lists read whole. False, said in a toast, where the read did not bring them
+  function readInboxRest(secs) {
+    if (restPending) return restPending.then((ok) => ok && readInboxRest(secs));
+    const want = secs.filter((s) => $("#more-" + s) && !$("#more-" + s).hidden);
+    if (!want.length) return Promise.resolve(true);
+    want.forEach((s) => allSecs.add(s));
+    restAsked = new Set(want);
+    restPending = refreshInbox().then(() => {
+      const ok = want.every((s) => $("#more-" + s).hidden);
+      if (!ok) { want.forEach((s) => allSecs.delete(s)); AO.toast("the rest of the list could not be read — try again"); }
+      restPending = null;
+      restAsked = new Set();
+      return ok;
+    });
+    return restPending;
+  }
+
   let inboxDownWait = null, inboxDownLong = false;  // the grace's retry pending; it has fired (TD-372)
   async function refreshInbox() {
-    const got = await AO.refreshInboxCount(true);
+    const sent = new Set(allSecs);
+    const got = await AO.refreshInboxCount(true, [`have=${encodeURIComponent(inboxHave())}`, sent.size ? `all=${[...sent].join(",")}` : ""]);
     const down = $("#agentdown");
     if (down) {
       // the banner the page renders at load, turned on and off by the poll: a host agent that goes
@@ -6877,15 +6987,24 @@
     // the board reader's note (TD-069 step 3): a board that could not be read is said, not blank
     const bn = $("#boardnote");
     if (bn) { bn.textContent = got.board_note || ""; bn.classList.toggle("hidden", !got.board_note); bn.toggleAttribute("data-rows-loading", !!got.rows_loading); }
+    if (got.rail) serverRail = got.rail;
     IN_SECS.forEach((k) => {
-      const el = $("#rows-" + k);
+      // a read sent before a list was asked whole would cut it again
+      if (allSecs.has(k) && !sent.has(k)) return;
+      const el = $("#rows-" + k), more = $("#more-" + k);
+      const drawMore = () => { if (more && got.more) { more.hidden = !got.more[k]; more.textContent = `+${got.more[k]} more`; } };
+      // a box left out of the answer is as this page holds it
+      if (typeof got.html[k] !== "string") { drawMore(); return; }
       // A row that is merely ringed (TD-124) — the focus on the row, not on a control inside it —
       // does not hold the swap back: the ring is put back on the same row, or on the one that took
       // its place when a key's press ended it.
-      const on = document.activeElement, ring = on && on.matches && on.matches(".mailrow") && el && el.contains(on) ? on : null;
-      if (el && AO.maySwapSection(el, ring ? null : on)) {
+      const on = document.activeElement, ringed = on && on.matches && on.matches(".mailrow") && el && el.contains(on) ? on : null;
+      // a list the person asked the rest of is swapped under them: the focus goes back to the row they were on
+      const ring = ringed || (restAsked.has(k) && el && el.contains(on) ? on.closest(".mailrow") : null);
+      if (el && (restAsked.has(k) || AO.maySwapSection(el, ring ? null : on))) {
         const kept = AO.denyWhys(el), errs = AO.rowErrs(el), at = ring ? $$(".mailrow", el).indexOf(ring) : -1;
-        el.innerHTML = got.html[k] || "";
+        putBox(el, k, got, () => { el.innerHTML = got.html[k]; });
+        drawMore();
         AO.restoreDenyWhys(el, kept);
         AO.restoreRowErrs(el, errs); AO.remarkPresses(el);
         AO.reopenFolds(el);
@@ -6901,7 +7020,7 @@
     const hz = $("#boardhorizon");
     if (hz && typeof got.html.horizon === "string" && AO.maySwapSection(hz, document.activeElement)) {
       const errs = AO.rowErrs(hz);
-      hz.innerHTML = got.html.horizon;
+      putBox(hz, "horizon", got, () => { hz.innerHTML = got.html.horizon; });
       AO.restoreRowErrs(hz, errs); AO.remarkPresses(hz);
       AO.reopenFolds(hz);
     }
@@ -6910,9 +7029,11 @@
     // holding nothing back — the ring goes back on the same row, or the one in its place, as a section's
     const lf = $("#ledgerforyou");
     const lon = document.activeElement, lring = lon && lon.matches && lon.matches(".mailrow") && lf && lf.contains(lon) ? lon : null;
-    if (lf && AO.maySwapSection(lf, lring ? null : lon)) {
+    if (lf && typeof got.html.ledger === "string" && AO.maySwapSection(lf, lring ? null : lon)) {
       const errs = AO.rowErrs(lf), at = lring ? $$(".mailrow", lf).indexOf(lring) : -1;
-      if (AO.ledgerSwap(lf, got.html.ledger)) {
+      let swapped = false;
+      putBox(lf, "ledger", got, () => { swapped = AO.ledgerSwap(lf, got.html.ledger); });
+      if (swapped) {
         AO.restoreRowErrs(lf, errs); AO.remarkPresses(lf);
         AO.reopenFolds(lf);
         if (lring) {
@@ -6938,10 +7059,25 @@
     if (da) da.hidden = !$$("#rows-answered .mailrow").length;
     // the rail's *Teams* lines come with the rows: a team appears or goes with its mail
     const rt = $("#railteams");
-    if (rt && typeof got.html.rail_teams === "string" && !rt.contains(document.activeElement)) rt.innerHTML = got.html.rail_teams;
+    if (rt && typeof got.html.rail_teams === "string" && !rt.contains(document.activeElement)) putBox(rt, "rail_teams", got, () => { rt.innerHTML = got.html.rail_teams; });
     // …and its *Repos* lines with the board's rows (TD-741)
     const rr = $("#railrepos");
-    if (rr && typeof got.html.rail_repos === "string" && !rr.contains(document.activeElement)) rr.innerHTML = got.html.rail_repos;
+    if (rr && typeof got.html.rail_repos === "string" && !rr.contains(document.activeElement)) putBox(rr, "rail_repos", got, () => { rr.innerHTML = got.html.rail_repos; });
+    // FYI's archive line (§4.5a *Inbox: FYI, the archive line*, TD-2639): drawn while the home's count of the
+    // entries that left for the archive this week is above 0, on the heading, so it is seen folded
+    const arch = $("#archived-fyi");
+    if (arch && got.archived_week !== null && got.archived_week !== undefined) {
+      const an = got.archived_week || 0;
+      arch.hidden = !an;
+      $("#archived-fyi-n").textContent = String(an);
+    }
+    const sn = got.snoozed_n || 0;
+    $("#snoozedbox").hidden = !sn;
+    $("#snoozedlabel").textContent = `(${sn})`;
+    settleInbox(got.fyi_n !== null && got.fyi_n !== undefined);
+  }
+  // what follows the rows being drawn, by a re-read or by the load itself (TD-4769). `counted`: FYI's number is known
+  function settleInbox(counted) {
     markAnsweredSeen();
     // §4.10 *FYI is counted, quietly*: **FYI opens itself when it holds an entry newer than the newest this
     // browser last saw**, and is otherwise as the person left it — by time, never by its count, which holds still
@@ -6949,7 +7085,7 @@
     // nothing on an entry and nothing at the home changes, so reading still changes no row. A folded, uncounted
     // FYI is how five notes sat unseen for three days, which is the failure this closes.
     const fyi = $("#sec-fyi");
-    if (fyi && got.fyi_n !== null && got.fyi_n !== undefined) {
+    if (fyi && counted) {
       // …and the entries that are why: an FYI entry newer than this browser last saw is marked
       // **new** — a mark and never a control, and the browser's own memory, as the fold is:
       // nothing on the entry and nothing at the home changes, so reading still changes no row.
@@ -6964,18 +7100,7 @@
       if (!!seen && newest > seen) { fyi.open = true; store.set("inboxfyi", true); }
       if (newest) store.set("inboxfyiseenat", newest);
     }
-    // FYI's archive line (§4.5a *Inbox: FYI, the archive line*, TD-2639): drawn while the home's count of the
-    // entries that left for the archive this week is above 0, on the heading, so it is seen folded
-    const arch = $("#archived-fyi");
-    if (arch && got.archived_week !== null && got.archived_week !== undefined) {
-      const an = got.archived_week || 0;
-      arch.hidden = !an;
-      $("#archived-fyi-n").textContent = String(an);
-    }
     showLocalTimes();
-    const sn = got.snoozed_n || 0;
-    $("#snoozedbox").hidden = !sn;
-    $("#snoozedlabel").textContent = `(${sn})`;
     inboxFilter();
   }
   AO.inboxPoll = refreshInbox;  // the poll as itself, for `tests/test_ui_down_grace.py`'s fake clock (TD-383)
@@ -7144,21 +7269,38 @@
       refs: (el.dataset.refs || "").split(" ").filter(Boolean) };
   };
 
+  // the rail over `a`'s rows and `b`'s, line by line; a line `a` has none of is `b`'s (TD-4769)
+  AO.railAdd = function (a, b) {
+    const out = { ...a, repo_labels: { ...b.repo_labels, ...a.repo_labels } };
+    ["sections", "teams", "repos", "kinds", "heads"].forEach((g) => {
+      out[g] = { ...a[g] };
+      Object.entries(b[g]).forEach(([k, v]) => { out[g][k] = a[g][k] ? { shown: a[g][k].shown + v.shown, all: a[g][k].all + v.all } : v; });
+    });
+    ["team_order", "repo_order"].forEach((k) => { out[k] = [...a[k], ...b[k].filter((x) => !a[k].includes(x))]; });
+    return out;
+  };
+
   function inboxFilter() {
     const box = $("#ifilter"); if (!box) return;
-    const words = AO.findWords(rail.find);
+    // while a list is cut no pick has taken: the rows stand, and the rail's numbers are the server's (TD-4769)
+    const cut = inboxCut(), picks = cut ? AO.railPicks("") : rail;
+    const words = AO.findWords(picks.find);
     const num = (c, filtered) => (filtered ? `${c.shown} of ${c.all}` : `${c.all}`);
     // every row on the page, the snoozed list included (its box is not a section: a section pick
     // hides it whole, below), shown or hidden by the same rule
     $$(".inboxpage .mailrow").forEach((el) => {
       const r = railRow(el);
-      el.hidden = !railPasses(r, rail, words, r.section === "snoozed" ? "sec" : "");
+      el.hidden = !railPasses(r, picks, words, r.section === "snoozed" ? "sec" : "");
     });
     // …and the board's rows coming up, the fold's once it is open (TD-220) and the ledger's (TD-565):
     // counted under *Later*, by their kinds and in no number that means *due now*
     const rows = $$([...RAIL_SECS.map((k) => `#rows-${k} .mailrow`), "#rows-coming .mailrow", "details.boardfold[open] #rows-unshown .mailrow", "#ledgerforyou .mailrow"].join(", ")).map(railRow);
     // the Director line is drawn by the server where the org has a director at work or its open mail stands
-    const c = AO.railCounts(rows, rail, !!$('#railteams .railline[data-value="' + AO.DIRECTOR_PICK + '"]'));
+    const director = !!$('#railteams .railline[data-value="' + AO.DIRECTOR_PICK + '"]');
+    // cut: the server counted every row sent or not, and the page adds the *not shown* fold's while it is open
+    const c = cut && serverRail
+      ? AO.railAdd(serverRail, AO.railCounts($$("details.boardfold[open] #rows-unshown .mailrow").map(railRow), picks, false))
+      : AO.railCounts(rows, picks, director);
     // a team line for a picked team the poll no longer carries, so the pick can be undone
     const rt = $("#railteams");
     if (rt) c.team_order.forEach((t) => {
@@ -7180,12 +7322,12 @@
       $(".railn", b).textContent = num(cnt, c.filtered);
       b.classList.toggle("dim", c.filtered && !cnt.shown);
     });
-    $("#railclear").disabled = !c.filtered;  // held in place, so the toggles never move under the pointer (TD-423)
+    $("#railclear").disabled = !(rail.team.length || rail.repo.length || rail.sec.length || rail.kind.length || rail.find);  // held in place, so the toggles never move under the pointer (TD-423)
     // a repo's name in *Later* goes with its last ledger row shown (TD-565)
     AO.ledgerFilter(document);
     // the narrow chip row (TD-137): the number of picks on **Filters ▾**, then the team chips from
     // the same counts, picked first so a pick never scrolls out of sight
-    const pn = rail.team.length + rail.repo.length + rail.sec.length + rail.kind.length + (words.length ? 1 : 0);
+    const pn = rail.team.length + rail.repo.length + rail.sec.length + rail.kind.length + (rail.find ? 1 : 0);
     const pe = $("#picksn"); if (pe) pe.textContent = pn ? `${pn}` : "";
     const ct = $("#chipteams");
     if (ct) {
@@ -7203,7 +7345,7 @@
     // a section not picked is not drawn; one picked and emptied draws its heading and its empty line
     RAIL_SECS.forEach((k) => {
       const sec = $("#sec-" + k); if (!sec) return;
-      sec.classList.toggle("railout", rail.sec.length > 0 && !rail.sec.includes(k));
+      sec.classList.toggle("railout", picks.sec.length > 0 && !picks.sec.includes(k));
       const h = c.heads[k];
       $("#n-" + k).textContent = c.filtered ? num(h, true) : h.all ? `${h.all}` : "";
       // *Later* says it is empty only when a pick emptied it: unfiltered, a fold and a line are not nothing; and
@@ -7211,11 +7353,11 @@
       const empty = $(".note.empty", sec);
       if (empty) empty.hidden = h.shown > 0 || (k === "later" && !c.filtered) || !!$("[data-rows-loading]");
     });
-    const sz = $("#snoozedbox"); if (sz) sz.classList.toggle("railout", rail.sec.length > 0);
+    const sz = $("#snoozedbox"); if (sz) sz.classList.toggle("railout", picks.sec.length > 0);
     // the find's own count, and the folds it opens (§4.5 screen 6 *Find*): a match inside FYI or
     // the snoozed list unfolds it while the box holds words, and folds it back when the box empties
     // — unless the person had it open, whose fold memory is theirs
-    const all = rows.length, shown = rows.filter((r) => railPasses(r, rail, words)).length;
+    const all = rows.length, shown = rows.filter((r) => railPasses(r, picks, words)).length;
     $("#findn").textContent = words.length ? `${shown} of ${all}` : "";
     AO.markFind($(".inboxpage"), words);
     ["sec-fyi", "snoozedbox"].forEach((id) => {

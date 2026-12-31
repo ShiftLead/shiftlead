@@ -27,7 +27,14 @@ def _repo(tmp_path):
 
 
 def _start(client, repo, name):  # noqa: F811
-    form = {"name": name, "dir": str(repo), "where": "worktree", "worktree": name, "adapter": "hookstub"}
+    form = {
+        "name": name,
+        "dir": str(repo),
+        "where": "worktree",
+        "worktree": name,
+        "adapter": "hookstub",
+        "login": "hookstub:test",
+    }
     r = client.post("/new", data=form, follow_redirects=False)
     return r.headers["location"].rsplit("/", 1)[-1]
 

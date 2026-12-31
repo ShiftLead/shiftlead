@@ -101,6 +101,10 @@ class Fleet:
             return None
         if method == "team_switch_preview":  # the flow pick (§4.9d, TD-2062): none offered unless a test says
             return {"team": params["team"], "choices": [], "version": "v1"}
+        if method == "tools":  # the form's Login pick (§4.9e): this fake offers none
+            return {"tools": [], "not_ready": []}
+        if method == "last_login":
+            return {}
         raise AssertionError(method)
 
     def creates(self) -> list[dict]:
@@ -108,6 +112,9 @@ class Fleet:
 
     def sent(self, method: str) -> list[str]:
         return [p["id"] for m, p in self.calls if m == method]
+
+
+LOGIN = "claude-code:test"  # after the cut-over the form names a login (§4.9e)
 
 
 def org_doc(root: Path) -> dict:
@@ -239,6 +246,7 @@ def test_a_team_whose_sessions_all_declared_reads_wound_down_not_stopped(world):
     assert running["teams"][0]["live"] == 1 and running["teams"][0]["wound_down"] is None
 
 
+@pytest.mark.first_shape
 def test_a_repos_own_teams_are_folded_in_and_the_org_file_wins(world):
     tmp_path, fleet = world
     (tmp_path / "shiftlead" / ".shiftlead.yml").write_text(
@@ -264,6 +272,7 @@ def test_no_definitions_anywhere_is_an_empty_strip_that_still_names_the_file(wor
     assert v["teams"] == [] and v["source"].endswith("org.yml") and v["notes"] == []
 
 
+@pytest.mark.first_shape
 def test_a_malformed_definition_is_a_note_not_a_500(world):
     tmp_path, fleet = world
     (tmp_path / "home" / "org.yml").write_text("teams: {bad: {projects: [nope]}}\n")
@@ -276,6 +285,7 @@ def test_a_malformed_definition_is_a_note_not_a_500(world):
     assert [r["name"] for r in v["teams"]] == ["ao-grind"] and "ao-api" in v["notes"][0]
 
 
+@pytest.mark.first_shape
 def test_a_stopped_team_is_a_card_with_start_and_none_defined_is_a_line(world, client):
     tmp_path, fleet = world
     html = client.get("/").text
@@ -355,6 +365,7 @@ def test_a_stopped_teams_card_reads_wound_down_where_it_would_have_read_stopped(
     assert "orc-ao" in grid  # the dead cards are the team's
 
 
+@pytest.mark.first_shape
 def test_a_concluded_team_is_drawn_like_a_stopped_one_with_start_alone(world, client):
     """TD-099, design §4.5a **team groups** and **Start / Wind down / Stop now**: a live team whose
     every live session is idle and declared stops offering a wind-down that would only wake its
@@ -467,6 +478,7 @@ def test_the_state_pill_has_a_glyph_for_every_state_the_view_can_name():
 # ── Start: the shared planner, every check before any create ──────────────────────────────────
 
 
+@pytest.mark.first_shape
 def test_a_start_reads_the_lanes_and_every_lane_empty_asks_start_anyway(world, client):
     """design §4.5a team card **Start**, *What the lanes hold, before the start* (TD-262, built by
     TD-265): the press reads the lanes; every one empty opens the Start anyway / Cancel dialog in
@@ -511,6 +523,7 @@ def test_a_start_reads_the_lanes_and_every_lane_empty_asks_start_anyway(world, c
     assert "if (picks && picks.empty)" in js and "It first closes ${b.dataset.closes}." in js
 
 
+@pytest.mark.first_shape
 def test_the_start_press_reads_what_no_lane_will_take_and_every_confirm_carries_it(world, client):
     """design §4.5a team card **Start**, *what no lane will take* (TD-1573, built by TD-1687): the press's read
     names each open entry no lane of the start takes, with why; the dialog draws it under its lane line, and the
@@ -534,6 +547,7 @@ def test_the_start_press_reads_what_no_lane_will_take_and_every_confirm_carries_
     assert 'teamAct(name, "start", b, false, said)' in js and 'teamAct(name, "start", b, true, said)' in js
 
 
+@pytest.mark.first_shape
 def test_a_start_whose_grinders_lane_holds_a_live_check_opens_no_dialog_and_names_no_anchor(world, client):
     """design §4.5a team card **Start**, *What the lanes hold, before the start* (TD-558, built by
     TD-563): a live check in a grinder's lane is work, so the press starts, the line saying the count by
@@ -552,6 +566,7 @@ def test_a_start_whose_grinders_lane_holds_a_live_check_opens_no_dialog_and_name
     assert not any(p["name"].endswith("-anchor") for m, p in fleet.calls if m == "create")
 
 
+@pytest.mark.first_shape
 def test_start_runs_the_shared_sequence_and_the_members_carry_controllers_lead(world, client):
     tmp_path, fleet = world
     r = client.post("/api/teams/ao-grind/start")
@@ -569,6 +584,7 @@ def test_start_runs_the_shared_sequence_and_the_members_carry_controllers_lead(w
     )
 
 
+@pytest.mark.first_shape
 def test_a_pre_flight_failure_reports_the_agents_message_and_creates_nothing(world, client):
     tmp_path, fleet = world
     fleet.verdicts["grind-2"] = {
@@ -586,6 +602,7 @@ def test_a_pre_flight_failure_reports_the_agents_message_and_creates_nothing(wor
     assert not fleet.creates()
 
 
+@pytest.mark.first_shape
 def test_a_missing_checkout_stops_the_start_before_any_name_check(world, client):
     tmp_path, fleet = world
     doc = org_doc(tmp_path)
@@ -596,6 +613,7 @@ def test_a_missing_checkout_stops_the_start_before_any_name_check(world, client)
     assert not fleet.creates() and "name_check" not in [m for m, _ in fleet.calls]
 
 
+@pytest.mark.first_shape
 def test_an_unknown_team_names_the_defined_ones(world, client):
     r = client.post("/api/teams/nope/start")
     assert r.status_code == 400 and "unknown team 'nope'" in r.json()["detail"]
@@ -604,6 +622,7 @@ def test_an_unknown_team_names_the_defined_ones(world, client):
 # ── Stop: what was sent comes back, the wait does not hold the page ───────────────────────────
 
 
+@pytest.mark.first_shape
 def test_stop_now_kills_every_badged_session_in_one_call(world, client):
     tmp_path, fleet = world
     fleet.sessions += [badged("orc-ao", "ao-grind"), badged("grind-1", "ao-grind")]
@@ -614,6 +633,7 @@ def test_stop_now_kills_every_badged_session_in_one_call(world, client):
     assert body["manager"] is None and "killed 2 sessions" in body["text"]
 
 
+@pytest.mark.first_shape
 def test_stop_says_who_the_wrap_up_reached_who_was_marked_and_who_refused(world, client, monkeypatch):
     """§4.9a *A wind-down closes its members* (TD-1898): *wrap-up sent to N* counts only the members the
     wrap-up reached, then *, m finished and marked* and *, n refused: <name> (<why>)*; Stop now's toast takes
@@ -635,6 +655,7 @@ def test_stop_says_who_the_wrap_up_reached_who_was_marked_and_who_refused(world,
     assert body["text"].startswith("ao-grind: killed 3 sessions, 1 refused: hunt (n1 is unreachable)")
 
 
+@pytest.mark.first_shape
 def test_stop_sends_the_wrap_up_to_the_members_and_leaves_the_lead_to_the_background(world, client, monkeypatch):
     tmp_path, fleet = world
     later: list[teamrun.Stopping] = []
@@ -653,6 +674,7 @@ def test_stop_sends_the_wrap_up_to_the_members_and_leaves_the_lead_to_the_backgr
     assert [st.lead["name"] for st in later] == ["orc-ao"]  # the second half was handed the lead
 
 
+@pytest.mark.first_shape
 def test_stopping_a_team_with_nothing_live_says_so(world, client):
     r = client.post("/api/teams/ao-grind/stop", json={})
     assert r.status_code == 400 and "nothing to stop" in r.json()["detail"]
@@ -672,7 +694,9 @@ def test_a_session_in_a_projects_repo_carries_its_badge_and_one_in_no_checkout_n
     (tmp_path / "elsewhere").mkdir()
     for d in (tmp_path / "shiftlead", tmp_path / "shiftlead" / ".claude" / "worktrees" / "w", tmp_path / "elsewhere"):
         d.mkdir(parents=True, exist_ok=True)
-        r = client.post("/new", data={"name": "x", "dir": str(d), "prompt": "go"}, follow_redirects=False)
+        r = client.post(
+            "/new", data={"name": "x", "dir": str(d), "prompt": "go", "login": LOGIN}, follow_redirects=False
+        )
         assert r.status_code == 303
     # a one-repo project badges with no block; a worktree under the checkout is its repo's; elsewhere, none
     assert [p["project"] for p in fleet.creates()] == ["ao", "ao", ""]
@@ -686,7 +710,7 @@ def test_a_session_in_a_two_repo_projects_repo_gets_the_project_block_in_front(w
     write_org(tmp_path, doc)
     r = client.post(
         "/new",
-        data={"name": "x", "dir": str(tmp_path / "shiftlead"), "prompt": "go", "project": "ignored"},
+        data={"name": "x", "dir": str(tmp_path / "shiftlead"), "prompt": "go", "project": "ignored", "login": LOGIN},
         follow_redirects=False,
     )
     assert r.status_code == 303
@@ -698,6 +722,7 @@ def test_a_session_in_a_two_repo_projects_repo_gets_the_project_block_in_front(w
     assert made["prompt"].endswith("go")
 
 
+@pytest.mark.first_shape
 def test_a_background_lead_stop_that_fails_is_reported_rather_than_dropped(world, client, monkeypatch):
     """§4.5 "Errors": there is no silent failure path. The lead's stop happens after the response,
     so its outcome reaches the page through the strip's own refresh, once (review of PR #124)."""
@@ -720,6 +745,7 @@ def test_a_background_lead_stop_that_fails_is_reported_rather_than_dropped(world
     assert "error" not in again  # reported once, then forgotten
 
 
+@pytest.mark.first_shape
 def test_two_stop_presses_do_not_start_two_lead_stops(world, client, monkeypatch):
     """A second press while the first is still waiting out the wrap-up window would send the lead a
     second wrap-up or kill, and the first task would swallow the failure (review of PR #124)."""
@@ -889,6 +915,7 @@ def test_a_container_nodes_session_is_reached_by_docker_exec_and_vs_code_attache
     assert 'href="vscode://vscode-remote/attached-container+7b7d/home/x/repo?windowId=_blank"' in page
 
 
+@pytest.mark.first_shape
 def test_stop_now_leaves_a_persons_session_and_counts_only_what_it_killed(world, client):
     """Design §4.9 *A person in the team* (TD-173): Stop now kills the workers and names the
     person's session as staying — it is neither killed nor counted."""
@@ -948,6 +975,7 @@ def test_wind_down_and_stop_now_name_a_persons_session_in_their_confirm(world, c
     assert 'data-confirm="Stop ao-grind now? your session me stays' in html
 
 
+@pytest.mark.first_shape
 def test_the_new_session_form_offers_the_teams_and_says_their_reader(world, client):
     tmp_path, fleet = world
     _reader_org(tmp_path)
@@ -984,6 +1012,7 @@ def test_a_seat_on_call_is_a_controller_on_the_form_and_the_team_pick_ticks_it(w
     assert 'data-manager=""' in html and 'value="ao-shiftlead-orc-ao"' not in html
 
 
+@pytest.mark.first_shape
 def test_start_with_a_team_badges_the_session_and_fills_the_teams_reader(world, client):
     tmp_path, fleet = world
     _reader_org(tmp_path)
@@ -995,6 +1024,7 @@ def test_start_with_a_team_badges_the_session_and_fills_the_teams_reader(world, 
     assert made["review"] == {"reader": "techlead", "held": ["src/sessionorc/**"], "bound": "2h"}
 
 
+@pytest.mark.first_shape
 def test_under_a_flow_the_form_gives_a_persons_session_the_flows_reader(world, client):
     """The first shape's items 2 and 3 (§4.9c *What this replaces*; TD-309 slice 3a): a team running `build-review`
     holds a person's session on the repos' `held:`, not the union of its roles' own `review:`, and the line under the
@@ -1013,6 +1043,7 @@ def test_under_a_flow_the_form_gives_a_persons_session_the_flows_reader(world, c
     assert made["review"] == {"reader": "techlead", "held": ["docs/briefs/**", "src/sessionorc/**"], "bound": "2h"}
 
 
+@pytest.mark.first_shape
 def test_start_with_a_team_and_a_role_names_the_teams_seat_and_manager_in_the_brief(world, client):
     """TD-253: the form's Team pick fills the brief's `{techlead}` and `{manager}` slots, stored in
     `prompt_from`; with no team each reads `none`."""
@@ -1032,6 +1063,7 @@ def test_start_with_a_team_and_a_role_names_the_teams_seat_and_manager_in_the_br
     assert slots["{techlead}"] == {"text": "none"} and slots["{manager}"] == {"text": "none"}
 
 
+@pytest.mark.first_shape
 def test_start_with_a_team_that_lists_flows_composes_under_its_current_flow(world, client):
     """TD-309 slice 2a (the first shape's item 5, design §4.9c *What this replaces*): the form's Team pick hands the
     role's brief the team's current flow — `{flow}` its line, `{stage}` its stage brief as a file slot."""
@@ -1054,7 +1086,7 @@ def test_start_with_a_role_hands_create_what_its_brief_was_made_from(world, clie
     """TD-217 slice 1 (design §6 rule 7): the form's preset brief goes with `prompt_from`, which filled
     again gives the prompt; a prompt the person typed fills nothing and sends none."""
     tmp_path, fleet = world
-    data = {"name": "h", "dir": str(tmp_path / "shiftlead"), "role": "hunter", "lane": "TD-9"}
+    data = {"name": "h", "dir": str(tmp_path / "shiftlead"), "role": "hunter", "lane": "TD-9", "login": LOGIN}
     assert client.post("/new", data=data, follow_redirects=False).status_code == 303
     (made,) = fleet.creates()
     base = pathlib.Path(made["prompt_from"]["base"]).read_text(encoding="utf-8")
@@ -1169,6 +1201,7 @@ def test_a_teams_header_reads_its_flow_and_strip_and_why_it_cannot_follow_it(wor
     assert "flow:" not in _head(client.get("/").text)
 
 
+@pytest.mark.first_shape
 def test_a_live_team_whose_records_differ_reads_flow_changed_and_apply_relaunches(world, client):
     """§4.9c *Switching*: the header compares a live team's records with its current flow when the
     page is drawn; **Apply** is `ao team flow <team> --apply`, and the flows are read again after it."""
@@ -1231,6 +1264,7 @@ def test_a_live_member_whose_roles_profile_changed_reads_definition_changed_on_t
     assert "profile default" not in _head(client.get("/").text)
 
 
+@pytest.mark.first_shape
 def test_the_header_is_one_row_and_the_definition_is_on_its_i_panel(world, client):
     """§4.5a *team groups*, ***i*** mark, *team card: Flow pick* (TD-418, built by TD-428 slice 3): the
     header is one row — the flow chip, ✉ n folded or not, the session count once (on the fold), the
@@ -1388,7 +1422,7 @@ def test_start_with_a_role_carries_the_persons_layer_additions_and_a_failed_list
         return [{"path": str(mine), "ref": None, "root": str(tmp_path / "layer"), "head": "— from your layer —"}]
 
     monkeypatch.setattr(layers, "person", person)
-    data = {"name": "h", "dir": str(tmp_path / "shiftlead"), "role": "hunter", "lane": "TD-9"}
+    data = {"name": "h", "dir": str(tmp_path / "shiftlead"), "role": "hunter", "lane": "TD-9", "login": LOGIN}
     assert client.post("/new", data=data, follow_redirects=False).status_code == 303
     (made,) = fleet.creates()
     assert asked == [("hunter", str(tmp_path / "shiftlead"))]

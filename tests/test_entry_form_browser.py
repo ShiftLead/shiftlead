@@ -15,6 +15,7 @@ import pytest
 import uvicorn
 from conftest import park_ticks
 from test_intake import _asks, _registry, _techlead
+from test_seat_policy import seats_run
 
 from sessionorc import intake
 from sessionorc.client import LocalClient
@@ -55,8 +56,13 @@ with sync_playwright() as p:
         got = ctx.request.post(url + "/shell", form={"dir": sys.argv[3]}, headers={"Accept": "application/json"})
         return got.json()["id"]
 
+    def landed(route):  # the page's own wait is 0.15s, which a busy machine outruns: ask until the home has finished
+        body = {**route.request.post_data_json, "wait": 5}
+        while route.fetch(post_data=body).json().get("state") == "running":
+            pass
+
     def lose(route):  # the home takes the press and answers it; the page never hears the answer
-        route.fetch()
+        landed(route)
         route.abort()
 
     if stage == "lost":
@@ -88,8 +94,7 @@ with sync_playwright() as p:
             pg.click("#entryadd")
             pg.wait_for_timeout(300)
             pg.fill("#entrywhat", pg.input_value("#entrywhat") + " and a second")
-            held[0].fetch()
-            held[0].abort()
+            lose(held[0])
         else:
             pg.route("**/api/entry/add", lose)
             pg.click("#entryadd")
@@ -333,6 +338,13 @@ with sync_playwright() as p:
     b.close()
 print(json.dumps(out))
 """
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames or "served" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
 
 
 @pytest.fixture

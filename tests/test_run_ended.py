@@ -181,6 +181,7 @@ async def test_the_team_s_shape_samples_a_live_run_only_member(agent, tmp_path):
     assert extra.id in agent._shape["days"][now.date().isoformat()]["g"]["records"]
 
 
+@pytest.mark.first_shape
 async def test_a_team_with_nobody_live_marks_its_dead_run_only_records_and_rule_8_passes_them_over(agent):
     await park_ticks(agent)
     g1, extra, manager = _team()
@@ -208,6 +209,7 @@ async def test_a_team_with_nobody_live_marks_its_dead_run_only_records_and_rule_
     assert work.stopped_by([g1, unmarked])["at"] == g1.closed_at, "a run-only record's end is not the team's"
 
 
+@pytest.mark.first_shape
 async def test_rule_9_s_conclusion_marks_an_exited_run_only_member(agent, monkeypatch):
     from test_finished_tick import _Home
 
@@ -236,6 +238,7 @@ def _plan():
     return teams.plan(org, "ao-grind", HOST, files=teamrun.files_via(cli.call_sync)), teamrun, org
 
 
+@pytest.mark.first_shape
 def test_the_rename_check_passes_over_a_run_only_member_live_or_exited(world, tmp_path):  # noqa: F811
     _, state = world
     started(state)
@@ -250,6 +253,7 @@ def test_the_rename_check_passes_over_a_run_only_member_live_or_exited(world, tm
     assert [(r["name"], x.name) for r, x in pairs] == [("old-grind", "grind-1")] and removals == []
 
 
+@pytest.mark.first_shape
 def test_ao_team_add_is_refused_on_a_team_not_running_and_to_a_session(world, capsys, monkeypatch):  # noqa: F811
     _, state = world
     for keep in ([], ["--keep"]):
@@ -267,6 +271,7 @@ def test_ao_team_add_is_refused_on_a_team_not_running_and_to_a_session(world, ca
     assert "refused to a session" in capsys.readouterr().err and not creates(state)
 
 
+@pytest.mark.first_shape
 def test_ao_team_add_starts_a_run_only_member_and_with_keep_raises_the_size(world, capsys):  # noqa: F811
     _, state = world
     started(state)

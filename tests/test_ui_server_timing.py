@@ -263,7 +263,8 @@ def test_the_repo_page_reads_at_once_names_its_steps_and_reads_each_once(tmp_pat
     live["most"] = 0
     r = c.get("/repo/samscrape")
     assert r.status_code == 200
-    assert all(calls.count(m) == 1 for m in ("list", "host", "usage", "gate", "queue")), calls
+    assert all(calls.count(m) == 1 for m in ("host", "usage", "gate", "queue")), calls
+    assert calls.count("list") == 2, calls  # once over on a switched home: TD-4767
     # no seat's mail is read (the standing is `pr_orders.reads`, TD-704); the person inbox once, for For you's
     # held rows (TD-1331)
     assert calls.count("inbox") == 1 and live["inbox_most"] == 0

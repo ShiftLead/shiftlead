@@ -140,6 +140,7 @@ def _notes(agent, sid: str) -> list[str]:
     return [e.text for e in agent.sessions[sid].inbox if e.from_ == "system"]
 
 
+@pytest.mark.first_shape
 async def test_an_entry_filed_after_the_declaration_is_told_once(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -171,6 +172,7 @@ async def test_an_entry_filed_after_the_declaration_is_told_once(agent, tmp_path
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_rule_six_tells_a_member_only_its_own_teams_entries(agent, tmp_path):
     """Rule 6 reads the lane with the record's `team` (§4.4 *An entry names its team*, TD-762): an entry
     tagged for another team, and one that needs a team, are no news to db's member."""
@@ -313,6 +315,7 @@ async def test_what_rule_six_leaves_alone(agent, tmp_path):
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_live_check_whose_build_becomes_live_is_told_once(agent, tmp_path):
     """TD-323, TD-1452 (design §4.9b): a live check matches `free-pick` once its `event (live)` gate is
     lifted, so a build that becomes live is new work in the lane — told once by rule 6, as an entry filed
@@ -347,6 +350,7 @@ async def test_a_live_check_whose_build_becomes_live_is_told_once(agent, tmp_pat
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_an_entry_that_leaves_the_lane_and_comes_back_is_told_again(agent, tmp_path):
     """TD-411 (design §6 rule 6 *`lane_seen` is the lane's memory, never the ledger's*, TD-407): an id
     the reading holds and the lane no longer takes leaves `lane_seen`, its `dropped` mark with it,
@@ -487,6 +491,7 @@ async def test_parking_the_ticks_cancels_a_pass_past_its_drain_and_returns(agent
     assert agent._hung_task.cancelled() and landed == []
 
 
+@pytest.mark.first_shape
 async def test_a_decided_board_line_is_told_at_once_to_the_free_pick_lane_and_claimed_as_a_lease(agent, tmp_path):
     """TD-384 (design §6 rule 6, §4.9a): a work order, `board:<key>`, is in every `free-pick` lane
     whatever its `owner:` words; one already there when the member declared is told on the first
@@ -516,6 +521,7 @@ async def test_a_decided_board_line_is_told_at_once_to_the_free_pick_lane_and_cl
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_decided_line_a_live_sibling_holds_is_seen_untold_and_its_drop_is_told(agent, tmp_path):
     """TD-899 (design §6 rule 6): a decided line, never in the first `lane_seen`, that a live sibling of
     the repo already holds is written into it untold — so a second `none` beside it is not answered by
@@ -612,6 +618,7 @@ async def test_a_work_order_the_member_closed_is_no_news_until_a_reading_after_t
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_an_entry_still_settling_is_told_only_once_it_settles(agent, tmp_path):
     """TD-710, §4.4 *A new entry settles before it is pickable*: the home marks an entry `settling` in the
     reading, and rule 6 reads the mark as no lane's, so the news waits for it to settle."""
@@ -671,6 +678,7 @@ async def test_an_entry_settling_at_the_declaration_is_told_by_a_first_write_aft
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_an_entry_whose_wait_ends_is_told_once_and_not_before(agent, tmp_path):
     """TD-716 (design §4.4 *An entry says what it waits for*, §6 rule 6): an entry marked `waiting`
     matches no lane, so a member that declared out of work is told nothing of it; on its date the mark
@@ -696,6 +704,7 @@ async def test_an_entry_whose_wait_ends_is_told_once_and_not_before(agent, tmp_p
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_an_unserved_repos_lane_reads_empty_and_a_turn_to_unserved_is_told_once(agent, tmp_path):
     """TD-1011, design §5 *The seams*: an unserved repo's lane reads empty — a member out of work is told
     nothing of it, and is told once it is served again — and the person gets one `system` note when a
@@ -924,6 +933,7 @@ async def test_a_released_mark_goes_with_its_order_and_crosses_a_rename(agent, t
             await person.call("kill", id=x)
 
 
+@pytest.mark.first_shape
 async def test_a_designs_answer_is_its_designers_news_and_never_the_grinders(agent, tmp_path):
     """TD-1705 (design §6 rule 6 *save a design's answer*, TD-1590's ledgerboard case): the person's answer to a
     design's end-of-rounds item — a decided line whose Context is `TD-9 decision (paul)`, TD-9 an open design-first

@@ -79,6 +79,7 @@ def client(monkeypatch, tmp_path, Fake):
     return TestClient(ui.create_app())
 
 
+@pytest.mark.first_shape
 def test_open_a_session_starts_the_types_role_interactive_in_a_new_worktree_with_no_prompt(tmp_path, monkeypatch):
     repo = world(tmp_path, entries={"feature": "designer"})
     created: list[dict] = []
@@ -148,6 +149,7 @@ def test_a_repo_no_team_services_starts_plain_with_no_badge(tmp_path, monkeypatc
     )
 
 
+@pytest.mark.first_shape
 def test_two_open_a_session_starts_of_different_teams_on_one_project_may_mail_each_other(tmp_path, monkeypatch):
     """TD-1043, design §4.10 *across teams, by project*: a session from **Open a session** carries its repo's
     `project` badge beside its team's, so two of them, of two teams whose repos one project lists, have the
@@ -386,6 +388,7 @@ def test_told_at_start_heads_each_part_by_its_source_and_says_when_no_layer_was_
     assert "toldhead" not in told(start_context=joined, start_parts=[{"source": "elsewhere", "text": "x"}])
 
 
+@pytest.mark.first_shape
 def test_under_a_flow_a_feature_opens_its_design_stage(tmp_path, monkeypatch):
     """The first shape's item 4 (§4.9c *What this replaces*; TD-309 slice 3b): with no `entries:` written, a team
     running `td` opens a feature with the design stage's role — the line under the button says designer — and a debt
@@ -440,7 +443,7 @@ def git(repo, *args):
 
 
 def test_a_free_typed_name_starts_the_session_its_worktree_and_its_branch_under_it(tmp_path, monkeypatch):
-    world(tmp_path)
+    world(tmp_path, team=False)  # no team, so the role is plain on either shape
     created: list[dict] = []
     c = client(monkeypatch, tmp_path, fake([], created=created))
     # the box's prefill: the default, which the plan answers beside the name the press would take
@@ -448,7 +451,7 @@ def test_a_free_typed_name_starts_the_session_its_worktree_and_its_branch_under_
     assert (got["name"], got["default"], got["name_why"]) == ("entry-1", "entry-1", "")
     got = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt", "name": "inbox-counts"}).json()
     assert (got["name"], got["default"], got["name_why"]) == ("inbox-counts", "entry-1", "")
-    assert got["line"] == f"Starts an interactive techlead session in a new worktree, {COMPOSER}"
+    assert got["line"] == f"Starts an interactive plain session in a new worktree, {COMPOSER}"
     r = c.post("/api/entry/session", json={"repo": "samscrape", "type": "debt", "words": "", "name": "inbox-counts"})
     assert r.status_code == 200, r.text
     (kw,) = created

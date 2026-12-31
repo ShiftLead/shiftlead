@@ -66,7 +66,7 @@ def test_focus_of_a_shell_draws_a_shells_controls_and_an_agents_draws_its_own(cl
     (tmp_path / "a").mkdir()
     r = client.post("/new", data={"name": "sh", "dir": str(tmp_path / "s"), "adapter": "shell"}, follow_redirects=False)
     shell = r.headers["location"].rsplit("/", 1)[-1]
-    form = {"name": "ag", "dir": str(tmp_path / "a"), "adapter": "hookstub"}
+    form = {"name": "ag", "dir": str(tmp_path / "a"), "adapter": "hookstub", "login": "hookstub:test"}
     r = client.post("/new", data=form, follow_redirects=False)
     agent = r.headers["location"].rsplit("/", 1)[-1]
     try:

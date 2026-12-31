@@ -177,6 +177,7 @@ def _e(tid, owner="techlead", **kw):
             "blocked_by": [], **kw}  # fmt: skip
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 async def test_the_home_notes_the_taker_once_uncharged_and_never_the_person_or_an_unknown(agent, tmp_path, monkeypatch):
     from conftest import park_ticks
@@ -213,6 +214,7 @@ async def test_the_home_notes_the_taker_once_uncharged_and_never_the_person_or_a
     assert len(sent) == 2
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 async def test_a_live_claim_skips_the_note_and_an_error_reading_leaves_the_clocks(agent, tmp_path, monkeypatch):
     from conftest import park_ticks
@@ -239,6 +241,7 @@ async def test_a_live_claim_skips_the_note_and_an_error_reading_leaves_the_clock
     assert sent == ["ao-t"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 async def test_a_checkout_the_registry_drops_loses_its_clocks(agent, tmp_path, monkeypatch):
     from conftest import park_ticks
@@ -266,6 +269,7 @@ def test_only_a_ledger_id_normalises_and_a_bad_store_never_raises():
     assert _step(store2, [], T0, lanes=False) == [] and store2 == {}  # no key for an origin never read
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 async def test_a_progress_ref_no_longer_claimed_holds_no_note_back(agent, tmp_path, monkeypatch):
     """TD-1737 (a): only a live record's *claimed* progress ref holds a mark's note back (§4.4 *The note to the
@@ -291,6 +295,7 @@ async def test_a_progress_ref_no_longer_claimed_holds_no_note_back(agent, tmp_pa
     assert sent == ["ao-t"] and no_lane.load()[key]["ids"] == ["TD-058"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 async def test_a_pass_with_records_but_no_lane_is_no_first_pass(agent, tmp_path, monkeypatch):
     """TD-1737 (b): records of the repo that carry no lane read no lane — the pass empties its clocks and

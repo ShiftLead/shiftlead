@@ -108,6 +108,7 @@ async def test_a_waiting_claim_has_an_open_pr_and_someone_elses_next_move(agent,
             await person.call("kill", id=i)
 
 
+@pytest.mark.first_shape
 async def test_a_member_whose_only_claims_wait_is_told_at_its_bound_and_the_line_names_them(
     agent, composerstubs, tmp_path
 ):
@@ -143,6 +144,7 @@ async def test_a_member_whose_only_claims_wait_is_told_at_its_bound_and_the_line
             await person.call("kill", id=i)
 
 
+@pytest.mark.first_shape
 async def test_two_waiting_claims_on_one_pr_name_it_once(agent, composerstubs, tmp_path):
     """TD-860: a claim's `review_pr` and another's `pr` naming one PR carry it over once."""
     await park_ticks(agent)
@@ -173,6 +175,7 @@ async def test_the_idle_nudge_passes_over_a_waiting_claim(agent, tmp_path):
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_tick_replay_carries_the_waiting_claims_and_a_persons_restart_none(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)

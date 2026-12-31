@@ -95,6 +95,7 @@ async def test_idle_open_is_written_after_the_nudge_and_cleared_with_the_stretch
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_each_reading_of_a_member_fills_the_manager_once(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -151,6 +152,7 @@ async def test_each_reading_of_a_member_fills_the_manager_once(agent, tmp_path):
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_held_manager_has_no_pane_and_its_first_reading_fills_it(agent, tmp_path):
     """TD-413 slice 1 (§6 rule 3 *A Start writes the seat and never fills it*, TD-410): the Start's
     `create` with `held` writes the manager on call closed with no pane, its launch
@@ -180,6 +182,7 @@ async def test_a_held_manager_has_no_pane_and_its_first_reading_fills_it(agent, 
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_start_that_keeps_the_mail_fills_the_held_manager_on_the_first_tick(agent, tmp_path):
     """TD-413 slice 1: a held create with `keep_mail` moves the last run's mail as a fill does — it
     did not before, so a held record began with an empty inbox — and a question in it is due at
@@ -207,6 +210,7 @@ async def test_a_start_that_keeps_the_mail_fills_the_held_manager_on_the_first_t
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_fill_prompt_ends_with_the_cause_it_came_for_and_no_other_replay_adds_one(agent, tmp_path):
     """TD-413 slice 2 (§6 rule 3 *A fill says why it came*, TD-410): the prompt a fill hands `create`
     ends with one line in fixed words from `seat_due`, for each of the four causes, and the `restarts`
@@ -250,6 +254,7 @@ async def test_a_fill_prompt_ends_with_the_cause_it_came_for_and_no_other_replay
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_question_fills_once_and_a_cause_gone_before_the_fill_clears_the_due(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -283,6 +288,7 @@ async def test_a_question_fills_once_and_a_cause_gone_before_the_fill_clears_the
         await person.call("kill", id=mgr)
 
 
+@pytest.mark.first_shape
 async def test_a_manager_on_call_is_closed_idle_and_a_reading_that_came_while_it_ran_is_the_next_fill(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -319,6 +325,7 @@ async def test_a_manager_on_call_is_closed_idle_and_a_reading_that_came_while_it
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_the_fill_ceilings_groups(agent, tmp_path):
     """A person-led team's seats, with no controller, are each a group of their own; in a managed
     team the techlead and the auditors share one and the manager seat is alone."""

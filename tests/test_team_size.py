@@ -53,6 +53,7 @@ def test_the_setting_is_a_map_of_whole_numbers_from_zero():
         settings_mod.parse_team({"size": {"": 1}})
 
 
+@pytest.mark.first_shape
 async def test_set_settings_refuses_a_bad_size_and_writes_a_good_one(agent):
     from sessionorc.client import AgentError, LocalClient
 
@@ -117,6 +118,7 @@ def test_team_list_and_the_settings_line_say_a_differing_size(world, tmp_path, c
     assert cli._team_setting_line("ao-grind", {"size": {"hunt": 2}}).endswith("size hunt 2")  # no org read
 
 
+@pytest.mark.first_shape
 def test_the_members_view_and_a_live_add_read_the_sized_names(world, tmp_path):  # noqa: F811
     """Review of #2568: a line sized 0 holds no session in the Members view, and a live Add starts only
     the name it adds — the names before it are read sized, as the names after it are."""
@@ -153,6 +155,7 @@ def test_next_free_is_past_the_size_or_from_a_position_and_skips_a_held_name(wor
         team.next_free("mill", [])
 
 
+@pytest.mark.first_shape
 def test_ao_team_size_on_a_stopped_team_writes_the_setting_only(world, tmp_path, capsys):  # noqa: F811
     _, state = world
     assert cli.main(["team", "size", "ao-grind", "hunt", "2"]) == 0
@@ -163,6 +166,7 @@ def test_ao_team_size_on_a_stopped_team_writes_the_setting_only(world, tmp_path,
     assert not creates(state) and not [c for c in state["calls"] if c[0] == "relaunch"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize(
     ("line", "n", "says"),
     [
@@ -184,6 +188,7 @@ def test_ao_team_size_refuses_and_writes_nothing(world, tmp_path, capsys, line, 
     assert "teams" not in state
 
 
+@pytest.mark.first_shape
 def test_a_resize_on_a_live_team_creates_one_and_winds_one_down(world, tmp_path, capsys):  # noqa: F811
     _, state = world
     started(state)
@@ -208,6 +213,7 @@ def test_a_resize_on_a_live_team_creates_one_and_winds_one_down(world, tmp_path,
     assert not creates(state)
 
 
+@pytest.mark.first_shape
 def test_a_lowered_size_on_a_stopped_team_is_a_removal_start_marks(world, tmp_path, capsys):  # noqa: F811
     _, state = world
     started(state)
@@ -244,6 +250,7 @@ def _keeps(state):
     return call
 
 
+@pytest.mark.first_shape
 def test_start_member_creates_the_lines_next_name_past_its_size_run_only(world, tmp_path):  # noqa: F811
     _, state = world
     started(state)
@@ -260,6 +267,7 @@ def test_start_member_creates_the_lines_next_name_past_its_size_run_only(world, 
         teamrun.start_member(cli.call_sync, org, "ao-grind", "mill", HOST)
 
 
+@pytest.mark.first_shape
 def test_a_step_up_adopts_a_live_run_only_member_that_holds_the_next_name(world, tmp_path, capsys):  # noqa: F811
     _, state = world
     started(state)
@@ -294,6 +302,7 @@ def _flows(tmp_path, *members):
     (tmp_path / "home" / "org.yml").write_text(yaml.safe_dump(doc))
 
 
+@pytest.mark.first_shape
 def test_a_step_up_on_a_line_the_flow_does_not_use_is_counted_not_started(world, tmp_path):  # noqa: F811
     _, state = world
     _flows(tmp_path, {"role": "designer", "name": "designer-ao"})
@@ -303,6 +312,7 @@ def test_a_step_up_on_a_line_the_flow_does_not_use_is_counted_not_started(world,
     assert not creates(state) and state["teams"]["ao-grind"]["size"] == {"designer-ao": 2}
 
 
+@pytest.mark.first_shape
 def test_a_step_down_passes_over_a_run_only_and_a_sat_out_member(world, tmp_path):  # noqa: F811
     _, state = world
     started(state)
@@ -314,6 +324,7 @@ def test_a_step_down_passes_over_a_run_only_and_a_sat_out_member(world, tmp_path
     assert got["text"] == "grind: 0 (file says 2)"
 
 
+@pytest.mark.first_shape
 def test_a_failed_wind_down_stops_the_walk_and_says_what_was_done(world, tmp_path):  # noqa: F811
     _, state = world
     started(state)
@@ -326,6 +337,7 @@ def test_a_failed_wind_down_stops_the_walk_and_says_what_was_done(world, tmp_pat
     assert state["teams"]["ao-grind"]["size"] == {"grind": 0}, "the setting stays written"
 
 
+@pytest.mark.first_shape
 def test_a_step_up_stops_where_a_live_session_holds_the_name(world, tmp_path):  # noqa: F811
     _, state = world
     started(state)
@@ -343,6 +355,7 @@ def test_a_size_of_zero_passes_where_another_line_holds_the_role(world, tmp_path
     assert got["size"] == 0 and state["teams"]["ao-grind"]["size"] == {"grind": 0}
 
 
+@pytest.mark.first_shape
 def test_start_member_refuses_a_line_the_flow_sits_out_and_creates_nothing(world, tmp_path):  # noqa: F811
     _, state = world
     _flows(tmp_path, {"role": "designer", "name": "designer-ao"})
@@ -353,6 +366,7 @@ def test_start_member_refuses_a_line_the_flow_sits_out_and_creates_nothing(world
     assert not creates(state)
 
 
+@pytest.mark.first_shape
 def test_start_member_refuses_a_name_a_live_session_holds_and_creates_nothing(world, tmp_path):  # noqa: F811
     _, state = world
     started(state)
@@ -363,6 +377,7 @@ def test_start_member_refuses_a_name_a_live_session_holds_and_creates_nothing(wo
     assert not creates(state)
 
 
+@pytest.mark.first_shape
 def test_a_failed_keep_stops_the_step_up_and_says_what_was_done(world, tmp_path):  # noqa: F811
     from sessionorc.client import AgentError
 

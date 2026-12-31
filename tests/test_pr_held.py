@@ -87,6 +87,7 @@ def _world(monkeypatch, review, files):
     monkeypatch.setattr(reviewmod.subprocess, "run", lambda argv, **kw: subprocess.CompletedProcess(argv, 0, body, ""))
 
 
+@pytest.mark.first_shape
 def test_ao_pr_held_answers_from_the_record_and_the_files(monkeypatch, capsys):
     _world(monkeypatch, {"reader": "techlead", "held": ["src/sessionorc/**"], "bound": "2h"}, ["src/sessionorc/x.py"])
     assert cli.main(["pr", "held", "12", "--json"]) == 0
@@ -105,6 +106,7 @@ def test_ao_pr_held_answers_from_the_record_and_the_files(monkeypatch, capsys):
     assert "has no review on its record" in capsys.readouterr().out
 
 
+@pytest.mark.first_shape
 def test_ao_pr_held_reads_a_flows_chain(monkeypatch, capsys):
     # TD-315 slice 3: the compile writes a chain, and `ao pr held` reads it — each link that holds
     # the PR, in the flow's order; whose turn it is, is slice 4's
@@ -129,6 +131,7 @@ def test_ao_pr_held_reads_a_flows_chain(monkeypatch, capsys):
     assert "held by 1 reader" in out and "your turn to ask — it merges" in out and "ui-reader" not in out
 
 
+@pytest.mark.first_shape
 def test_the_walk_says_whose_turn_it_is(monkeypatch, capsys):
     # §4.9c *What this replaces*, the first shape's "Whose turn it is" (TD-315 slice 4): each link's state from the
     # author's asks, the
