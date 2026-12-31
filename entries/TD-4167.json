@@ -2,22 +2,29 @@
  "id": "TD-4167",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4167",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4167",
  "pr": 7476,
- "entered_at": "2026-12-31T07:46:29Z",
+ "entered_at": "2026-12-31T07:55:06Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0e5aa7e84751822c9dc337ff6ea0b7b52a9fb72e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T07:46:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 0e5aa7e847. The seat, brief, file check and page do what the design says; the related tests, lint and precheck are green. Two faults break the entry's Done when. Each was reproduced with a small test on the branch's own fixtures. 1. build-changing: a stage question's explanation is lost as the question lands. `stage_explain._record_question` drops a landed question as soon as the entry's text at origin holds its mark, leaving it to the ledger's row. But the text is read at the ref now, and `entries` is the home's reading, up to REPOS_EVERY (5 minutes) old, while the pass runs each minute. The landing's own fetch moves that ref. Until the home reads the ledger again neither source holds the question, so `_settle` closes the record: a live explainer is ended, or words already written are dropped, and the next reading makes a new record with `words` None and starts a second session. This is the usual road of a stage's question, which the design wants explained by the time it lands. Cure: keep the question from the record while it waits on the person and the reading does not show it yet, but not once the entry's own text shows it answered or put off. Test: the mark in the text with an older `entries`, once with a live holder and once with words written. 2. build-changing: words for an old question can be put on the new one. When a question is reworded, `_keep` writes the record with the new digest and no holder, and only then ends the session. `stage_explain_end.end` accepts any session with a live lease where the record has no holder, and compares the current digest with the record's, which is now the new one. So an old explainer that ends in that gap is told \"the words are on the question\", and its recommendation stands on a question it never read. Where ending the session fails, the gap lasts: no later pass ends it, since the record no longer names it. The entry asks for such words to be thrown away. Cure: tie an end to the digest its session was offered, or refuse the lease road here, and have a session that could not be ended tried again. The present test covers only a change the pass has not seen yet. 3. minor: `_keep` keeps the first Not clear's words for good (`not new.get(\"unclear\")`), so after a second Not clear the explainer is shown the first wording as the one the person could not follow. 4. minor: counts left stale. `team_skill.md` says six of the seven seats and then \"the sixth, the sorter\"; design 4.9d says \"Six serve a repo\", lists five, and goes on \"Each of the five needs a model\"; 4.9c says six seats and then \"A sixth, the sorter\".",
+   "by": "ao-shiftlead-review-td-4167",
+   "to": "build",
+   "head": "0e5aa7e84751822c9dc337ff6ea0b7b52a9fb72e",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4167",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T07:46:45Z",
+    "ended": "2026-12-31T07:55:06Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1168291,
+      "cache_write": 180399,
+      "input": 20,
+      "output": 13137,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9397
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T07:55:06Z"
   }
  ],
  "intent": null,
