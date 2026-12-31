@@ -2,17 +2,18 @@
  "id": "TD-4748",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4748",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4748",
  "pr": 7523,
- "entered_at": "2026-12-31T18:36:26Z",
+ "entered_at": "2026-12-31T18:40:00Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "8110782930aa55a59f96f168f4b35be2b9f8f860",
+   "head": "3e58fc04f371d9e4a93926cc8aed24c43d799d2d",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T18:36:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 3e58fc04f3. Done when holds: I ran serve on a scratch new home (starts switched: empty logins.yml, builtins.default, cut_over), on an old-shape home and on an old-shape node (each exits 78, says what to do, changes nothing), and ao switch-over is gone from the CLI and code. The first review's two blocking findings and its minors are fixed, and precheck is green at this head. Four minor findings, none blocking. 1. minor: docs/design/4.9e-switch-over.md:154 and :175 (Work in flight) still say 'the check names it' and 'the check names each'; that check went with ao switch-over, so nothing names a two-id branch or a pushed branch with no pull request. 2. minor: other text left stale: 4.9d (Built-in seats, 'At the cut-over', about line 1546) still tells the move and its answers file in the present tense; tests/test_link.py:861 cites 4.9e 'The window' step 2, a heading that is gone; src/shiftlead/team_skill.md:17 says the marker comes once the switch-over window has run, which a new home never runs. 3. minor: firststart._is_node repeats hosts.is_node (src/sessionorc/hosts.py:290) word for word; call that one. 4. minor: a container node with a profiles.yml and no logins.yml is told to run 'ao switch-over move --host' there, but the older ShiftLead refuses that on a container node ('the home's move moves it', _host_refusal on main's cli.py:7267). Design 4.9e says the same wrong thing. It is hard to reach, since provisioning on a switched home writes the node's logins.yml first.",
+   "by": "ao-shiftlead-review-td-4748",
+   "to": "protected-read",
+   "head": "3e58fc04f371d9e4a93926cc8aed24c43d799d2d",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4748",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T18:37:28Z",
+    "ended": "2026-12-31T18:40:00Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 532671,
+      "cache_write": 153695,
+      "input": 14,
+      "output": 8213,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5004
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 32,
+      "output": 12102,
+      "cache_read": 1876092,
+      "cache_write": 164754,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9354
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T18:40:00Z"
   }
  ],
  "intent": null,
