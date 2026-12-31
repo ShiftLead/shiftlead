@@ -22,6 +22,9 @@ def client(monkeypatch, tmp_path, hold=0.0, moves=None):
     """g1 holds TD-301, g2 works. The agent pushes: g1's tail moves, g2 goes idle, g1's tail moves
     again, g1 drops its claim (no shape field: the groups wait for the flush) — and stays open long
     enough for one."""
+    from shiftlead.ui import fanout
+
+    monkeypatch.setattr(fanout, "HEADS_DELTA_EVERY", 1.0)  # its five seconds are `test_ui_events_sent.py`'s
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     root = str(tmp_path / "samscrape")
     claim = [{"ref": "TD-301", "status": "claimed", "at": NOW, "pr": 811}]
