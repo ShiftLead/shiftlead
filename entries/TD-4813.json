@@ -2,17 +2,18 @@
  "id": "TD-4813",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4813",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4813",
  "pr": 7541,
- "entered_at": "2026-12-31T20:20:13Z",
+ "entered_at": "2026-12-31T20:23:52Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "75680bdefdaebe05545e66d5543eb5514d8e39d5",
+   "head": "319728ccd846f4d33c70adb9577fbc527104caa5",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T20:20:13Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "SHIP at 319728cc, 4 findings, all minor. 1 minor: TD-4818 is filed Kind: build, but design \u00a74.9b \"A live check is a grinder's once its build is live\" says an entry that only reads something later is filed Kind: live-check with an until or event gate, never as a build (TD-4802 is open on this). TD-4820's Done when converts it, and step 0 guards the read. 2 minor: \u00a74.5 The Inbox's own time keeps built sentences (TD-3262 and TD-4769 passages) saying the request asks list for the usage chip and that its steps are rpc_whoami and four RPCs. TD-4817 step 7 only takes off the designed marks, so a builder can leave both statements standing; say to rewrite them. 3 minor: TD-4813 Worth keeping says the boxes are drawn \"some seven a minute at most\". Seven is the design's 24-hour average of builds, not a cap (the keeper gathers for 5 s, so a busy minute can have more); say \"about\". 4 minor: the synopsis says boxes are redrawn only while a page is open \"so an idle dashboard does no extra work\", and leaves out the design's own cost: with only a page other than the Inbox open the drawing is added work, some 0.3 to 1.2 s a minute.",
+   "by": "ao-shiftlead-first-read-td-4813",
+   "to": "second-read",
+   "head": "319728ccd846f4d33c70adb9577fbc527104caa5",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4813",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T20:20:21Z",
+    "ended": "2026-12-31T20:23:52Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1718558,
+      "cache_write": 154498,
+      "input": 28,
+      "output": 19029,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9802
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 60,
+      "output": 39419,
+      "cache_read": 3398537,
+      "cache_write": 306741,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9611
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T20:23:52Z"
   }
  ],
  "intent": null,
