@@ -2,22 +2,29 @@
  "id": "TD-4769",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4769",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4769",
  "pr": 7490,
- "entered_at": "2026-12-31T11:17:37Z",
+ "entered_at": "2026-12-31T11:26:58Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "d22373984847362733285b749224e9e07ba115a2",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T11:17:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at d22373984847362733285b749224e9e07ba115a2. The code does what the design says wherever I read or probed it, and the changed test files pass; what must change is the tests, and one small fault beside them. 1. build-changing: the entry is archived as Resolved, but its Done when names browser cases that no test in the pull request makes. tests/test_ui_inbox_cut_browser.py lacks: (a) a section held by an open menu is brought by the next re-read (no case opens a menu); (b) with a list cut and the board's \"not shown\" fold open, a re-read keeps the fold's numbers (the \"fold\" case never re-reads, and compares with the shut numbers plus one from an injected row, not with the page sent whole); (c) a team pick that needs a row not sent (only a find, a stored find, ?row= and #<id> are tried); (d) Dismiss all on a cut list of ten dismisses those ten (the \"load\" case declines the confirm, on 11 FYI rows, so nothing is ever sent). I ran each by a throwaway probe at this head and each behaved: the held box kept its old digest and was brought once the menu shut; the fold's numbers stood over a re-read with the horizon's box left out; the team pick read both lists whole; Dismiss all asked about 10 and posted 10 ids. So this asks for the four cases as tests, and no change to the code they cover. 2. minor: a find whose read of the rest fails leaves its word in the find box while nothing is filtered. needRows in src/shiftlead/ui/static/app.js clears `rail` and the address but not `#ifilter`; probed: the box reads \"note 25\", the address is /inbox, Clear filters is disabled, so the page looks filtered and the word cannot be cleared by that button. The load's own failure path (AO.inbox, `if (!ok) { \u2026 f.value = \"\" \u2026 }`) does clear it. Either clear it here too, or keep the word and leave Clear filters enabled; assert it in the \"fails\" case, which tries a section pick only.",
+   "by": "ao-shiftlead-review-td-4769",
+   "to": "build",
+   "head": "d22373984847362733285b749224e9e07ba115a2",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4769",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T11:18:11Z",
+    "ended": "2026-12-31T11:26:58Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 555491,
+      "cache_write": 121893,
+      "input": 14,
+      "output": 9290,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2721
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T11:26:58Z"
   }
  ],
  "intent": null,
