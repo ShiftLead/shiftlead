@@ -2,17 +2,18 @@
  "id": "TD-4700",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4700",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4700",
  "pr": 7412,
- "entered_at": "2026-12-31T00:23:56Z",
+ "entered_at": "2026-12-31T00:26:56Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "e35068e240ec31f596a78750581dffd2c8483573",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e35068e240ec31f596a78750581dffd2c8483573",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T00:23:56Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at e35068e240. The design answers the entry's Done when: one way to save, a reason for each of the four Saves left, a tab for every setting, Paul's As drawn, and builds TD-4709, TD-4710, TD-4711 filed. Checked against the code: the six host-agent writers of settings.yml (set_settings, _team_store_saved, set_reach, _move_reserve, both migrations) are all in TD-4709 step 6; the commit today is detached and takes the file as git finds it, as \u00a74.9 says; logins.yml commits inside its own save; Worth keeping has three answers a reader can count from the home's history; the synopsis is 36 lines, in shape, and says nothing the design does not; the mockups match the text but for the two differences the PR names. Three minor findings, none blocks. (1) minor: the PR changes \u00a74.10 (Make key) and \u00a74.9f (Personal repo), and docs/history/TD-4700.md has no section for either. (2) minor: TD-4710 names no change to the two Inbox links in ui/templates/board_horizon.html whose titles read 'Settings \u2192 You' and 'the Settings page's You'; they still land (sec-you stays) with stale words. (3) minor: \u00a74.9 One write, one record says every other commit that takes in settings.yml joins the committer's line, but the switch-over's own commits (switchover_move.py, run by ao, not the host agent) commit the home's files as they stand and cannot join it; the passage should say that those are outside it.",
+   "by": "ao-shiftlead-second-read-td-4700",
+   "to": "fact-check",
+   "head": "e35068e240ec31f596a78750581dffd2c8483573",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4700",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T00:24:28Z",
+    "ended": "2026-12-31T00:26:56Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 693511,
+      "cache_write": 102658,
+      "input": 18,
+      "output": 6646,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0472
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T00:26:56Z"
   }
  ],
  "intent": null,
