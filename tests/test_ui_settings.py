@@ -562,11 +562,16 @@ console.log(JSON.stringify({{flat: r("30"), day: r("10/day", "{resets}"), none: 
     assert "not a percent" in got["pct"]["error"] and got["clear"] == {"says": "no amount"}
 
 
-@pytest.mark.first_shape
-def test_the_page_draws_every_section_and_the_tab(client, subprocess_agent):
+@pytest.mark.parametrize(
+    "first", [pytest.param(True, marks=pytest.mark.first_shape, id="first"), pytest.param(False, id="switched")]
+)
+def test_the_page_draws_every_section_and_the_tab(client, subprocess_agent, first):
     r = client.get("/settings")
     assert r.status_code == 200
-    for sec in ("sec-usage", "sec-teams", "sec-repos", "sec-you", "sec-hosts", "sec-profiles", "sec-org"):
+    gone = ("sec-usage", "sec-teams", "sec-profiles")  # not drawn after the cut-over (§4.5 screen 16 *What moves*)
+    for sec in gone:
+        assert (f'id="{sec}"' in r.text) is first, sec
+    for sec in ("sec-repos", "sec-you", "sec-hosts", "sec-org"):
         assert f'id="{sec}"' in r.text
     assert 'id="settingstab"' in r.text and "Reset this browser" in r.text
     assert "settings.yml" in r.text and str(subprocess_agent.home / "hosts.yml") in r.text
@@ -601,8 +606,10 @@ def grind_profile(subprocess_agent):
         f.unlink(missing_ok=True)
 
 
-@pytest.mark.first_shape
-def test_a_save_writes_settings_yml_through_set_settings(client, subprocess_agent, grind_profile):
+@pytest.mark.parametrize(
+    "first", [pytest.param(True, marks=pytest.mark.first_shape, id="first"), pytest.param(False, id="switched")]
+)
+def test_a_save_writes_settings_yml_through_set_settings(client, subprocess_agent, grind_profile, first):
     """Each section's write goes through `set_settings` (§5): a reserve in `ao gate`'s forms, the
     promote switch, the person's editor and terminal — the refusals in the same words, and a team the
     org does not define refused, naming the defined ones."""
@@ -615,8 +622,9 @@ def test_a_save_writes_settings_yml_through_set_settings(client, subprocess_agen
         assert ok.status_code == 200 and ok.json()["ok"]
         got = call_sync("settings")["usage_accounts"]["claude-code:paul"]
         assert got["reserves"] == {"5h": 30, "week": {"per_day": 10}}
-        page = client.get("/settings").text
-        assert 'data-account="claude-code:paul"' in page and "grind · claude-code" in page
+        if first:  # the Usage section's cards go with the profiles
+            page = client.get("/settings").text
+            assert 'data-account="claude-code:paul"' in page and "grind · claude-code" in page
         # a page loaded before TD-1610 posts a profile, resolved to its account
         ok = client.post("/api/settings/usage", json={"profile": "grind", "reserves": {"5h": "20"}})
         assert ok.json()["ok"] and call_sync("settings")["usage_accounts"]["claude-code:paul"]["reserves"]["5h"] == 20
@@ -1276,24 +1284,31 @@ def test_the_ledger_row_says_the_resolved_ledger_and_whether_the_file_set_it(tmp
     assert a == {"key": "ledger", "value": "docs/technical_debt.md", "default": False}
 
 
+@pytest.mark.first_shape
+def test_before_the_switch_over_the_usage_card_is_drawn(client, subprocess_agent, grind_profile, monkeypatch):
+    """§4.2b *The gauge* (TD-1975): before the switch (the agent's `tools` read not switched) the card is drawn."""
+    from shiftlead.ui import settings_page as setmod
+
+    seen = []
+    real = setmod.tools_accounts
+    monkeypatch.setattr(setmod, "tools_accounts", lambda r, nodes=(): seen.append(r) or real(r, nodes))
+    page = client.get("/settings").text
+    assert 'data-account="claude-code:paul"' in page and "keep their reserves beside their gauges" not in page
+    assert real(seen[0]) is None  # the agent's own read: not switched
+
+
 def test_a_switched_home_leaves_its_accounts_usage_cards_to_the_tools_page(
     client, subprocess_agent, grind_profile, monkeypatch
 ):
     """§4.2b *The gauge* (TD-1975): an account the Tools page draws on a switched home keeps its reserve there, so the
-    Usage card leaves it; before the switch (the agent's `tools` read not switched) the card is drawn as before. With
-    no account seen only on a node, Usage is not drawn at all, nor *trust a reading for* (§4.5 screen 16 *What
-    moves*, TD-2903)."""
+    Usage card leaves it. With no account seen only on a node, Usage is not drawn at all, nor *trust a reading for*
+    (§4.5 screen 16 *What moves*, TD-2903)."""
     from shiftlead.ui import settings_page as setmod
 
-    page = client.get("/settings").text
-    assert 'data-account="claude-code:paul"' in page and "keep their reserves beside their gauges" not in page
-    seen = []
-    real = setmod.tools_accounts
-    monkeypatch.setattr(setmod, "tools_accounts", lambda r, nodes=(): seen.append(r) or {"claude-code:paul"})
+    monkeypatch.setattr(setmod, "tools_accounts", lambda r, nodes=(): {"claude-code:paul"})
     page = client.get("/settings").text
     assert 'data-section="usage" data-account="claude-code:paul"' not in page
     assert 'id="sec-usage"' not in page and 'id="setmaxage"' not in page and 'id="sec-prices"' in page
-    assert real(seen[0]) is None  # the agent's own read: not switched
 
 
 @pytest.fixture
@@ -1331,17 +1346,22 @@ def _usage_keys(page: str) -> list[str]:
     return re.findall(r'data-section="usage" data-account="([^"]+)"', page)
 
 
+@pytest.mark.first_shape
+def test_before_the_switch_over_the_placeholders_card_is_drawn_and_no_kept_row(client, subprocess_agent):
+    """TD-3214: with no `profiles.yml` the placeholder account's card is on Settings, and the Tools page keeps none."""
+    assert "claude-code:default" in _usage_keys(client.get("/settings").text)
+    assert 'id="toolskept"' not in client.get("/tools").text
+
+
 def test_a_switched_home_s_left_reserve_is_a_kept_row_on_the_tools_page_and_clear_removes_it(
     client, subprocess_agent, switched_home
 ):
     """TD-3214 (§4.2b *Kept reserves*, §4.5 screen 16 *What moves*), with the real `tools` and `gate` reads: with no
     `profiles.yml` and the login `claude-code:default` on `claude-code:paul`, a reserve left under `claude-code:grind`,
     which no login is on, is no Settings card — the page draws no Usage section — but a *Kept reserves* row on the
-    Tools page with **Clear**, which removes it. Before the switch the placeholder's card is drawn, and no row."""
+    Tools page with **Clear**, which removes it."""
     from sessionorc.client import call_sync
 
-    assert "claude-code:default" in _usage_keys(client.get("/settings").text)  # not switched: as before
-    assert 'id="toolskept"' not in client.get("/tools").text
     page = switched_home(
         {"paul": None, "default": "paul"},
         "usage_gate:\n  claude-code:paul: {week: 20}\n  claude-code:grind: {week: 5}\n",

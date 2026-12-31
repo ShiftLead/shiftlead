@@ -98,8 +98,10 @@ def page(items) -> str:
     )
 
 
-@pytest.mark.first_shape
-def test_two_teams_on_one_repo_are_two_cards_under_one_line_each_drawing_the_repo_facet(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "first", [pytest.param(True, marks=pytest.mark.first_shape, id="first"), pytest.param(False, id="switched")]
+)
+def test_two_teams_on_one_repo_are_two_cards_under_one_line_each_drawing_the_repo_facet(tmp_path, monkeypatch, first):
     """§4.9, §4.5a *team card: Repo facet* (TD-1189): two teams on one repo are two whole cards under one
     repo line, each drawing the Repo facet first with its own lanes *i*; the line's is rendered too, for
     the client to show only while no card shows one, its lanes *i* one line per team."""
@@ -111,10 +113,11 @@ def test_two_teams_on_one_repo_are_two_cards_under_one_line_each_drawing_the_rep
     ]
     items = layout(views, [row("alpha", "shiftlead"), row("beta", "shiftlead")], ["shiftlead"])
     assert shape(items) == ["repo:shiftlead*", "team:alpha", "team:beta"]
-    assert items[0]["facet"]["ledger"]["lanes"]["text"].splitlines() == [
-        "in alpha's lanes: 0 pickable, 0 design",
-        "in beta's lanes: 0 pickable, 0 design",
-    ]  # the line's: the repo's, one line per team
+    if first:  # lanes are the first shape's
+        assert items[0]["facet"]["ledger"]["lanes"]["text"].splitlines() == [
+            "in alpha's lanes: 0 pickable, 0 design",
+            "in beta's lanes: 0 pickable, 0 design",
+        ]  # the line's: the repo's, one line per team
     html = page(items)
     assert html.count('class="facet frepo"') == 3  # the line's, and each card's
     assert html.count('class="rcompact"') == 1  # the line's compact form, shown while no card shows its facet
@@ -126,8 +129,9 @@ def test_two_teams_on_one_repo_are_two_cards_under_one_line_each_drawing_the_rep
         tsum = sec[sec.index('class="tsum"') :]
         assert tsum.index('class="facet frepo"') < tsum.index('class="facet fmotion"')  # first on the card
         assert "open →" not in tsum  # no name row: the line above says it
-        lanes = next(it for it in items if it.get("team") == team)["summary"]["repo"]["ledger"]["lanes"]
-        assert lanes["text"] == f"in {team}'s lanes: 0 pickable, 0 design"  # the card's: the team's own lanes *i*
+        if first:
+            lanes = next(it for it in items if it.get("team") == team)["summary"]["repo"]["ledger"]["lanes"]
+            assert lanes["text"] == f"in {team}'s lanes: 0 pickable, 0 design"  # the card's: the team's own lanes *i*
 
 
 def test_a_project_of_two_repos_is_one_heading_with_its_title_and_one_of_one_repo_is_the_repos_line(

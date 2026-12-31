@@ -63,8 +63,11 @@ so its green is not the whole suite; main's precheck runs the full suite. GitHub
 9. **A home is switched over unless the test says otherwise** (TD-4747, design §4.9e). A test that says nothing reads
    the cut-over's marker as written, and the shared fixtures' homes hold `settings.yml`, a `logins.yml` with one
    sign-in per test tool (`<tool>:test`) and `last_login` (`tests/_homes.py`). A test of the first team shape is
-   marked `@pytest.mark.first_shape`, and then runs as before the cut-over; `grep -rn first_shape tests` finds them
-   all, and they go with the code they cover. The suite writes no sorter record.
+   marked `@pytest.mark.first_shape`, and then runs as before the cut-over; `grep -rn mark.first_shape tests` finds
+   them all, and they go with the code they cover, so a test of behaviour that stays is never marked: where one test
+   reads both sides of the cut-over, only its before half is. The search is not the whole list of what the removal
+   touches: a test that passes on both shapes is unmarked even where it is about the first, and is found when the code
+   it covers goes. The suite writes no sorter record.
 
 ## Real-environment dependencies
 

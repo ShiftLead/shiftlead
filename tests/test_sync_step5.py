@@ -279,7 +279,6 @@ async def test_every_exit_of_the_merge_removes_the_dir_and_writes_no_gate_dir(ag
         assert "compose" not in _names(gh)
 
 
-@pytest.mark.first_shape
 async def test_the_pass_never_writes_gate_dir_to_the_reading(agent, gh, monkeypatch):  # noqa: F811
     gh["composes"] = (True, None)
     monkeypatch.setattr(sync, "compose", _composer(gh))
@@ -292,7 +291,6 @@ async def test_the_pass_never_writes_gate_dir_to_the_reading(agent, gh, monkeypa
     assert not Path(gh["calls"][3][1][2]).exists(), gate_call
 
 
-@pytest.mark.first_shape
 async def test_a_tree_that_does_not_compose_merges_bare(agent, gh):  # noqa: F811
     _reading(agent, _pr())
     await agent._sync_pass()

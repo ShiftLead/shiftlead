@@ -15,9 +15,17 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import seats_run
 
 from sessionorc import agent_common, paths
 from sessionorc.client import AgentError, LocalClient
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
 
 
 def _b64(raw: bytes) -> str:
@@ -105,7 +113,6 @@ async def test_open_a_session_claims_the_draft_for_the_new_session(agent, tmp_pa
         await c.call("kill", id=s["id"])
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_hand_to_the_techlead_claims_the_draft_for_the_ask(agent, tmp_path):
     """*Hand to the techlead* hands `draft` to `entry_add`: the claim's `by` is `hand:<the ask's id>`,
@@ -128,7 +135,10 @@ async def test_hand_to_the_techlead_claims_the_draft_for_the_ask(agent, tmp_path
                 unattended=True,
                 supervised=True,
                 prompt="the seat's brief",
+                builtin="techlead",
                 seat={"trigger": "asks"},
+                team="ao-grind",
+                repo=str(repo),
             )  # fmt: skip
         )["id"]
         token = (await c.call("attach", draft="", name="shot.png", data=_b64(b"png")))["draft"]

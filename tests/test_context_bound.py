@@ -152,16 +152,19 @@ async def _submitted(agent, sid: str) -> list[str]:
     return [t.rstrip() for t in await agent.rpc_tail(sid, 30) if t.startswith("SUBMITTED ")]
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
+@pytest.mark.parametrize(
+    "builtin", [pytest.param(None, marks=pytest.mark.first_shape, id="member"), pytest.param("techlead", id="builtin")]
+)
 async def test_an_idle_member_over_its_bound_is_told_and_told_again_after_twenty_minutes(
-    agent, composerstubs, tmp_path
+    agent, composerstubs, tmp_path, builtin
 ):
     await park_ticks(agent)
     now = datetime.now(UTC)
     async with LocalClient() as person:
         sid = await _member(agent, person, tmp_path)
         rec = agent.sessions[sid]
+        rec.builtin = builtin  # after the cut-over the rule acts on a built-in's record alone (§4.9e)
         await agent.rpc_hook(sid, state="idle")
         await agent._keep_running(now)
         assert await _submitted(agent, sid) == [] and rec.context_sent_at is None, "no reading, nothing said"

@@ -147,12 +147,18 @@ def session_tail(client, sid):
     return s.get("tail") or []
 
 
-@pytest.mark.first_shape
 def test_new_form_errors_are_clean(client, tmp_path):
     r = client.post(
         "/new", data={"name": "x", "dir": str(tmp_path / "nope"), "adapter": "shell"}, follow_redirects=False
     )
     assert r.status_code == 400 and "not a directory" in r.text
+    # the adapter is the login's tool after the cut-over (§4.9e)
+    r = client.post("/new", data={"name": "x", "dir": str(tmp_path), "login": "no-such:test"}, follow_redirects=False)
+    assert r.status_code == 400 and "no login no-such:test" in r.text, r.text
+
+
+@pytest.mark.first_shape
+def test_before_the_cut_over_the_form_refuses_an_unknown_adapter(client, tmp_path):
     r = client.post("/new", data={"name": "x", "dir": str(tmp_path), "adapter": "no-such"}, follow_redirects=False)
     assert r.status_code == 400 and "unknown adapter" in r.text
 
@@ -2265,15 +2271,10 @@ def test_restart_from_the_page_is_the_rpc_and_its_refusal_is_the_toast(client, s
     assert next(x for x in client.get("/api/sessions").json() if x["id"] == sid)["state"] == "idle"  # untouched
 
 
-@pytest.mark.first_shape
-def test_the_new_session_form_asks_in_the_order_a_person_starts_a_session(client, tmp_path):
-    """§4.5a New session **the reworked form** (TD-277; TD-284 slice 1): Name and Host first, then
-    Role and Profile, Team, the directory, Where, Lane, At and Until, the opening prompt,
-    Controllers, and Grants and the Resume id under a folded **More ▸** that opens when a Resume id
-    is set; the fixed *One agent session per directory* block is gone, an occupied checkout being the
-    Where choice's pill."""
+def _asks_in_order(client, third: str) -> None:
+    """The form's fields in their order (§4.5a New session **the reworked form**), `third` the pick beside Role."""
     page = client.get("/new").text
-    labels = ["<label>Name</label>", "<label>Host</label>", "<label>Role</label>", "<label>Profile</label>",
+    labels = ["<label>Name</label>", "<label>Host</label>", "<label>Role</label>", f"<label>{third}</label>",
               "<label>Team</label>", "<label>Repo</label>", "<label>Where</label>",
               "<label>Lane</label>", "<label>At (optional)</label>", "<label>Until (optional)</label>",
               "<label>Opening prompt (optional)</label>", "<label>Controllers</label>", "<summary>More ▸",
@@ -2283,6 +2284,20 @@ def test_the_new_session_form_asks_in_the_order_a_person_starts_a_session(client
     assert "One agent session per directory." not in page
     assert '<details class="fold" id="morefields">' in page and 'id="hereinuse" hidden' in page
     assert '<details class="fold" id="morefields" open>' in client.get("/new?resume=abc-123").text
+
+
+def test_the_new_session_form_asks_in_the_order_a_person_starts_a_session(client, tmp_path):
+    """§4.5a New session **the reworked form** (TD-277; TD-284 slice 1): Name and Host first, then
+    Role and Login, Team, the directory, Where, Lane, At and Until, the opening prompt,
+    Controllers, and Grants and the Resume id under a folded **More ▸** that opens when a Resume id
+    is set; the fixed *One agent session per directory* block is gone, an occupied checkout being the
+    Where choice's pill."""
+    _asks_in_order(client, "Login")
+
+
+@pytest.mark.first_shape
+def test_before_the_cut_over_the_new_session_form_asks_for_a_profile_there(client, tmp_path):
+    _asks_in_order(client, "Profile")
 
 
 @pytest.mark.first_shape

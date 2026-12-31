@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 from conftest import park_ticks
 
-from sessionorc import agent_notify, reports
+from sessionorc import agent_notify, paths, reports
 from sessionorc.agent import FILL_CEILING, FILL_WINDOW, SEAT_ASK_LINGER, SEAT_IDLE_GRACE, SEAT_PR_WAIT
 from sessionorc.agent_common import TECHLEAD_FILL_CEILING
 from sessionorc.client import AgentError, LocalClient
@@ -42,6 +43,34 @@ async def _seat(person, tmp_path, name="audit", trigger="every", after="6h", **k
         "seat": {"trigger": trigger, **({"after": after} if after else {})},
     }
     return (await person.call("create", **{**params, **kw}))["id"]
+
+
+def switched_seats(agent, monkeypatch, tmp_path, *teams: str) -> None:
+    """What a built-in seat's rules read on a switched home (§4.9d *When they run*): its teams, started. The login a
+    fill picks is `test_builtin_fill_login`'s, so a fill here replays its launch as it stands."""
+    names = teams or ("t",)
+    rows = "".join(f"  {t}: {{repo: {tmp_path.name}, host: {agent.host}, flow: build, logins: []}}\n" for t in names)
+    (paths.home() / "settings.yml").write_text(f"cut_over: '2026-11-29'\nteams:\n{rows}")
+    agent._read_cut_over()
+    agent._host_rec["teams"] = {t: {"started": {"since": "2026-12-01T09:00:00Z", "by": "person"}} for t in names}
+    monkeypatch.setattr(agent, "_builtin_login", AsyncMock(return_value={}))
+
+
+def seats_run(agent, monkeypatch) -> None:
+    """A built-in seat's record read as a started team's on a switched home, for a test of what is asked of it: never
+    held, and a fill replays its launch (the hold is `test_builtin_when_they_run`'s, the login
+    `test_builtin_fill_login`'s)."""
+    monkeypatch.setattr(agent, "_builtin_hold", lambda *a: None)
+    monkeypatch.setattr(agent, "_builtin_login", AsyncMock(return_value={}))
+
+
+async def _lead(person, tmp_path, name="tl", **kw):
+    """A built-in tech lead's seat of team `t`."""
+    return await _seat(person, tmp_path, name=name, trigger="asks", after=None, builtin="techlead", team="t", **kw)
+
+
+def _asked(rec) -> None:
+    rec.asks_ids = lambda **kw: ["m-q1"]
 
 
 def _end(agent, sid: str) -> None:
@@ -78,11 +107,11 @@ async def test_an_every_seat_comes_due_on_the_clock_and_is_filled_with_its_mail(
         await person.call("kill", id=sid)
 
 
-@pytest.mark.first_shape
-async def test_an_asks_seat_is_due_while_a_question_waits(agent, tmp_path):
+async def test_an_asks_seat_is_due_while_a_question_waits(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path)
     async with LocalClient() as person:
-        sid = await _seat(person, tmp_path, name="tl", trigger="asks", after="")
+        sid = await _lead(person, tmp_path)
         rec = agent.sessions[sid]
         _end(agent, sid)
         now = datetime.now(UTC)
@@ -90,13 +119,13 @@ async def test_an_asks_seat_is_due_while_a_question_waits(agent, tmp_path):
         assert agent.sessions[sid] is rec and rec.seat_due is None, "nothing waiting, nothing due"
         # a question lands and is answered by someone else before the tick: due, then not
         rec.asks_ids = lambda **kw: ["m-q1"]
-        agent._profile_gated = lambda *a: True  # paused: due, but not filled into a pause
+        agent._builtin_login.return_value = None  # no login usable: due, but not filled
         await agent._keep_running(now)
         assert rec.seat_due and rec.seat_due["by"] == "asks" and agent.sessions[sid] is rec
         rec.asks_ids = lambda **kw: []
         await agent._keep_running(now)
         assert rec.seat_due is None
-        del agent._profile_gated
+        agent._builtin_login.return_value = {}
         rec.asks_ids = lambda **kw: ["m-q1", "m-q2"]
         await agent._keep_running(now)
         assert agent.sessions[sid] is not rec
@@ -184,16 +213,16 @@ def _mins(n: int) -> list[timedelta]:
     return [timedelta(minutes=2 * (i + 1)) for i in range(n)]  # 25 of them fit the hour
 
 
-@pytest.mark.first_shape
-async def test_a_plain_fill_mark_lapses_after_the_hour_and_the_seat_is_filled_when_due(agent, tmp_path):
+async def test_a_plain_fill_mark_lapses_after_the_hour_and_the_seat_is_filled_when_due(agent, tmp_path, monkeypatch):
     """§6 rule 3 *The ceiling is a rate, not a stop* (TD-1422): a plain fill mark is cleared on the first pass
     after `FILL_WINDOW`, cause due or not, `fill_lapsed` written; the seat is then filled when due, and the
     replay carries `fill_lapsed`. A suspended seat keeps its mark."""
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path)
     now = datetime.now(UTC)
     async with LocalClient() as person:
-        a = await _seat(person, tmp_path, name="a", controllers=["ao-x-mgr"])
-        held = await _seat(person, tmp_path, name="s", controllers=["ao-z-mgr"])
+        a = await _lead(person, tmp_path, name="a")
+        held = await _lead(person, tmp_path, name="s")
         old = _iso(now - FILL_WINDOW - timedelta(minutes=1))
         for sid in (a, held):
             _end(agent, sid)
@@ -204,7 +233,7 @@ async def test_a_plain_fill_mark_lapses_after_the_hour_and_the_seat_is_filled_wh
         assert ra.restart_ceiling is None and ra.fill_lapsed and ra.fill_lapsed["at"], "lapsed with no cause due"
         assert agent.sessions[a] is ra, "nothing due: not filled"
         assert agent.sessions[held].restart_ceiling, "a suspended seat keeps its mark"
-        ra.seat_due = {"at": _iso(now), "by": "every"}
+        _asked(ra)
         await agent._keep_running(now)
         new = agent.sessions[a]
         assert new is not ra and new.fill_lapsed == ra.fill_lapsed, "filled when due, and the lapse carried"
@@ -235,30 +264,31 @@ async def test_a_fill_mark_not_yet_an_hour_old_a_lost_brief_mark_and_a_held_mark
             await person.call("kill", id=sid)
 
 
-@pytest.mark.first_shape
-async def test_a_trip_whose_fills_all_postdate_a_lapse_is_held_and_one_counting_an_older_fill_is_plain(agent, tmp_path):
+async def test_a_trip_whose_fills_all_postdate_a_lapse_is_held_and_one_counting_an_older_fill_is_plain(
+    agent, tmp_path, monkeypatch
+):
     """The held second trip (TD-1422): every counted fill newer than the newest `fill_lapsed.at` among the
-    fellows, that lapse no more than two windows old, writes `held: true`; a trip counting an older fill, or
+    fellows (a built-in seat is counted alone), that lapse no more than two windows old, writes `held: true`; a trip
+    counting an older fill, or
     after a lapse older than two hours, is plain. A fill stamped in the lapse's own second came after it (the
     same pass), and a lapse exactly two windows old still counts."""
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path)
     now = datetime.now(UTC).replace(microsecond=0)
     cases = {
-        "after": (timedelta(minutes=50), _mins(FILL_CEILING), True),
-        "equal": (timedelta(minutes=50), [*_mins(FILL_CEILING - 1), timedelta(minutes=50)], True),
-        "bound": (2 * FILL_WINDOW, _mins(FILL_CEILING), True),
-        "older": (timedelta(minutes=20), _mins(FILL_CEILING), False),  # fills at 22..50 min predate it
-        "stale": (2 * FILL_WINDOW + timedelta(minutes=1), _mins(FILL_CEILING), False),
+        "after": (timedelta(minutes=50), _mins(TECHLEAD_FILL_CEILING), True),
+        "equal": (timedelta(minutes=50), [*_mins(TECHLEAD_FILL_CEILING - 1), timedelta(minutes=50)], True),
+        "bound": (2 * FILL_WINDOW, _mins(TECHLEAD_FILL_CEILING), True),
+        "older": (timedelta(minutes=20), _mins(TECHLEAD_FILL_CEILING), False),  # fills at 22..50 min predate it
+        "stale": (2 * FILL_WINDOW + timedelta(minutes=1), _mins(TECHLEAD_FILL_CEILING), False),
     }
     async with LocalClient() as person:
         for name, (lapse, agos, want) in cases.items():
-            a = await _seat(person, tmp_path, name=f"{name}-a", controllers=[f"ao-{name}-mgr"])
-            b = await _seat(person, tmp_path, name=f"{name}-b", controllers=[f"ao-{name}-mgr"])
-            for sid in (a, b):
-                _end(agent, sid)
-            agent.sessions[a].seat_due = {"at": _iso(now), "by": "every"}
+            a = await _lead(person, tmp_path, name=f"{name}-a")
+            _end(agent, a)
+            _asked(agent.sessions[a])
             agent.sessions[a].restarts = [{"at": _iso(now - ago), "why": "fill"} for ago in agos]
-            agent.sessions[b].fill_lapsed = {"at": _iso(now - lapse)}  # the group's lapse, on a fellow
+            agent.sessions[a].fill_lapsed = {"at": _iso(now - lapse)}
             ra = agent.sessions[a]
             await agent._keep_running(now)
             assert ra.restart_ceiling and ra.restart_ceiling["why"] == "fill", name
@@ -266,30 +296,31 @@ async def test_a_trip_whose_fills_all_postdate_a_lapse_is_held_and_one_counting_
             if want:
                 await agent._keep_running(now + FILL_WINDOW + timedelta(minutes=1))
                 assert ra.restart_ceiling and ra.restart_ceiling.get("held"), "a held mark never lapses"
-            for sid in (a, b):
-                await person.call("kill", id=sid)
+            await person.call("kill", id=a)
 
 
-@pytest.mark.first_shape
-async def test_a_persons_restart_clears_a_seats_fill_ceiling_and_its_next_fill_goes_past_the_count(agent, tmp_path):
+async def test_a_persons_restart_clears_a_seats_fill_ceiling_and_its_next_fill_goes_past_the_count(
+    agent, tmp_path, monkeypatch
+):
     """§6 rule 2 *A person's restart* on a seat at its fill ceiling (TD-1429): the mark and `fill_lapsed`
     cleared, `restarts` the one `{why: person}`, no record created; the next tick fills the due seat though
-    its fellows hold `FILL_CEILING` fills in the hour, and the fill after that is counted. Any other seat is refused
+    it held `TECHLEAD_FILL_CEILING` fills in the hour, and the fill after that is counted. Any other seat is refused
     as before; a suspended or superseded seat at the ceiling gets that refusal first."""
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path)
     now = datetime.now(UTC)
     async with LocalClient() as person:
-        a = await _seat(person, tmp_path, name="a", controllers=["ao-x-mgr"])
-        b = await _seat(person, tmp_path, name="b", controllers=["ao-x-mgr"])
-        plain = await _seat(person, tmp_path, name="p", controllers=["ao-p-mgr"])
-        for sid in (a, b, plain):
+        a = await _lead(person, tmp_path, name="a")
+        plain = await _lead(person, tmp_path, name="p")
+        for sid in (a, plain):
             _end(agent, sid)
         with pytest.raises(AgentError, match="p is a seat: rule 3 fills it when it is due"):
             await person.call("restart", id=plain)
         ra = agent.sessions[a]
         ra.restart_ceiling = {"at": _iso(now), "count": 6, "why": "fill", "held": True}
         ra.fill_lapsed = {"at": _iso(now - timedelta(minutes=50))}
-        agent.sessions[b].restarts = [{"at": _iso(now - ago), "why": "fill"} for ago in _mins(FILL_CEILING)]
+        fills = [{"at": _iso(now - ago), "why": "fill"} for ago in _mins(TECHLEAD_FILL_CEILING)]
+        ra.restarts = list(fills)
         ra.suspended = {"at": _iso(now), "why": "alarm"}
         with pytest.raises(AgentError, match="a is suspended"):
             await person.call("restart", id=a)
@@ -302,39 +333,36 @@ async def test_a_persons_restart_clears_a_seats_fill_ceiling_and_its_next_fill_g
         assert view["id"] == a and view["seat"] is not None and agent.sessions[a] is ra, "nothing created"
         assert ra.restart_ceiling is None and ra.fill_lapsed is None
         assert [e["why"] for e in ra.restarts] == ["person"]
-        ra.seat_due = {"at": _iso(now), "by": "every"}
+        _asked(ra)
         await agent._keep_running(now)
         new = agent.sessions[a]
-        assert new is not ra, "filled past its fellows' six"
+        assert new is not ra, "filled past the fills it held"
         assert [e["why"] for e in new.restarts] == ["person", "fill"] and new.restart_ceiling is None
         _end(agent, a)
-        new.seat_due = {"at": _iso(now), "by": "every"}
+        _asked(new)
+        new.restarts = [*new.restarts, *fills[:-1]]
         await agent._keep_running(now)
-        assert agent.sessions[a] is new, "the fill after that is counted: seven in the hour"
+        assert agent.sessions[a] is new, "the fill after that is counted"
         assert new.restart_ceiling and new.restart_ceiling["why"] == "fill"
-        for sid in (a, b, plain):
+        for sid in (a, plain):
             await person.call("kill", id=sid)
 
 
-@pytest.mark.first_shape
-async def test_an_asks_seat_lingers_fifteen_minutes_idle_and_a_team_seat_closes_at_the_grace(agent, tmp_path):
+async def test_an_asks_seat_lingers_fifteen_minutes_idle(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path)
     now = datetime.now(UTC)
     async with LocalClient() as person:
-        tl = await _seat(person, tmp_path, name="tl", trigger="asks", after=None)
-        mgr = await _seat(person, tmp_path, name="mgr", trigger="team", after=None)
-        for sid in (tl, mgr):
-            _idle(agent, sid, now)
-            agent.sessions[sid].since = _iso(now - timedelta(minutes=3))
-            agent.sessions[sid].asks_ids = lambda **kw: []
+        tl = await _lead(person, tmp_path)
+        _idle(agent, tl, now)
+        agent.sessions[tl].since = _iso(now - timedelta(minutes=3))
+        agent.sessions[tl].asks_ids = lambda **kw: []
         await agent._keep_running(now)
         assert agent.sessions[tl].state == "idle", "an asks seat idle 3 minutes with nothing waiting lingers"
-        assert agent.sessions[mgr].state == "closed", "a manager on call still closes at SEAT_IDLE_GRACE"
         agent.sessions[tl].since = _iso(now - SEAT_ASK_LINGER - timedelta(seconds=1))
         await agent._keep_running(now)
         assert agent.sessions[tl].state == "closed", "closed at fifteen"
-        for sid in (tl, mgr):
-            await person.call("kill", id=sid)
+        await person.call("kill", id=tl)
 
 
 def test_a_seats_plain_fill_mark_is_not_told_and_a_held_one_is():
@@ -343,6 +371,20 @@ def test_a_seats_plain_fill_mark_is_not_told_and_a_held_one_is():
     assert agent_notify._restart_at(s) == "", "a plain mark lapses and is not told"
     s.restart_ceiling["held"] = True
     assert agent_notify._restart_at(s) == "2026-11-05T15:04:38Z", "a held mark is told, once per its at"
+
+
+@pytest.mark.first_shape
+async def test_a_manager_on_call_closes_at_the_grace(agent, tmp_path):
+    await park_ticks(agent)
+    now = datetime.now(UTC)
+    async with LocalClient() as person:
+        mgr = await _seat(person, tmp_path, name="mgr", trigger="team", after=None)
+        _idle(agent, mgr, now)
+        agent.sessions[mgr].since = _iso(now - timedelta(minutes=3))
+        agent.sessions[mgr].asks_ids = lambda **kw: []
+        await agent._keep_running(now)
+        assert agent.sessions[mgr].state == "closed", "a manager on call still closes at SEAT_IDLE_GRACE"
+        await person.call("kill", id=mgr)
 
 
 @pytest.mark.first_shape
@@ -367,6 +409,23 @@ async def test_an_idle_seat_with_nothing_due_and_nothing_left_is_closed(agent, t
             assert agent.sessions[sid].state == "idle", sid
             await person.call("kill", id=sid)
         await person.call("kill", id=due)
+
+
+async def test_an_idle_built_in_seat_with_nothing_due_and_nothing_left_is_closed(agent, tmp_path, monkeypatch):
+    await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path)
+    now = datetime.now(UTC)
+    async with LocalClient() as person:
+        ids = {name: await _lead(person, tmp_path, name=name) for name in ("done", "dirty", "fresh")}
+        for name, sid in ids.items():
+            _idle(agent, sid, now, **({"dirty": 2} if name == "dirty" else {}))
+            agent.sessions[sid].asks_ids = lambda **kw: []
+        agent.sessions[ids["fresh"]].since = _iso(now)
+        await agent._keep_running(now)
+        assert agent.sessions[ids["done"]].state == "closed"
+        for name in ("dirty", "fresh"):
+            assert agent.sessions[ids[name]].state == "idle", name
+            await person.call("kill", id=ids[name])
 
 
 @pytest.mark.first_shape
@@ -398,9 +457,8 @@ async def test_a_prs_seat_that_came_due_mid_run_is_closed_once_idle_and_pushed_t
             await person.call("kill", id=s)
 
 
-@pytest.mark.first_shape
 async def test_an_idle_seat_waiting_on_its_own_pr_is_left_open_until_a_reader_holds_it_or_the_wait_runs_out(
-    agent, tmp_path
+    agent, tmp_path, monkeypatch
 ):
     """TD-366: an audit seat opened its PR, launched its fact-check in the background and ended its
     turn — rule 3 closed it, killing the fact-check and leaving the PR with nobody. A PR of its own
@@ -409,14 +467,16 @@ async def test_an_idle_seat_waiting_on_its_own_pr_is_left_open_until_a_reader_ho
     TD-369: a claim carrying `pr` alone, not handed, keeps it open; so does an ask carrying its PR from
     a session of the same id on another host, which is not this seat's hand."""
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path)
     now = datetime.now(UTC)
     root = str(tmp_path)
     agent._repos[root] = {"root": root, "prs": {"open": [{"number": 1197, "branch": "td363-gaps", "state": "open"}]}}
     async with LocalClient() as person:
         names = ("onbranch", "claimed", "ownpr", "elsewhere", "fresh", "handed", "closedpr", "late", "reader")
-        sids = {n: await _seat(person, tmp_path, name=n) for n in names}
+        sids = {n: await _lead(person, tmp_path, name=n) for n in names}
         for sid in sids.values():
             _idle(agent, sid, now)
+            agent.sessions[sid].asks_ids = lambda **kw: []
             agent.sessions[sid].repo = root
         agent.sessions[sids["onbranch"]].git["branch"] = "td363-gaps"
         agent.sessions[sids["claimed"]].progress = [ProgressEntry(ref="TD-365", review_pr=1198)]
@@ -482,7 +542,7 @@ async def test_rule_three_leaves_an_unsupervised_or_attended_seat_alone(agent, t
 
 
 async def _tl(person, tmp_path, team: str, seat=None):
-    """A techlead seat of `team` as `ao team start` writes it: `{trigger: asks, tags: true}`."""
+    """A built-in tech lead of `team` as the stage pass writes it: `{trigger: asks, tags: true}`."""
     return await _seat(
         person,
         tmp_path,
@@ -490,6 +550,7 @@ async def _tl(person, tmp_path, team: str, seat=None):
         team=team,
         repo=str(tmp_path),
         seat=seat or {"trigger": "asks", "tags": True},
+        builtin="techlead",
     )
 
 
@@ -520,9 +581,9 @@ async def _keep_running_asked(agent, now) -> None:
         await agent._keep_running(now)
 
 
-@pytest.mark.first_shape
-async def test_the_first_declared_live_teams_seat_is_filled_once_per_id_set(agent, tmp_path):
+async def test_the_first_declared_live_teams_seat_is_filled_once_per_id_set(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path, "compliance", "db")
     now = datetime.now(UTC)
     async with LocalClient() as person:
         comp, db = await _tl(person, tmp_path, "compliance"), await _tl(person, tmp_path, "db")
@@ -530,12 +591,12 @@ async def test_the_first_declared_live_teams_seat_is_filled_once_per_id_set(agen
         for sid in (comp, db):
             _end(agent, sid)
         _needs(agent, tmp_path, ["TD-801", "TD-802"])
-        agent._profile_gated = lambda *a: True
+        agent._builtin_login.return_value = None  # no login usable: due, not filled
         await agent._keep_running(now)
         first = agent.sessions[db]
         assert first.seat_due == {"at": first.seat_due["at"], "by": "tag", "ids": ["TD-801", "TD-802"]}
         assert agent.sessions[comp].seat_due is None, "db is declared first: compliance's seat is not the one"
-        del agent._profile_gated
+        agent._builtin_login.return_value = {}
         await _keep_running_asked(agent, now)
         new = agent.sessions[db]
         assert new is not first, "filled for the tag"
@@ -547,21 +608,21 @@ async def test_the_first_declared_live_teams_seat_is_filled_once_per_id_set(agen
         assert agent.sessions[db] is new and new.seat_due is None, "a set filled once is not filled again"
         # TD-801 tagged, TD-803 joined: a due for TD-803 alone, the fill's entry kept while TD-802 stands
         _needs(agent, tmp_path, ["TD-802", "TD-803"])
-        agent._profile_gated = lambda *a: True
+        agent._builtin_login.return_value = None  # no login usable: due, not filled
         await agent._keep_running(now)
         assert new.seat_due["ids"] == ["TD-803"] and len(new.seat_filled) == 1
         # every id the fill was for gone: its entry drops
         _needs(agent, tmp_path, ["TD-803"])
         await agent._keep_running(now)
         assert new.seat_filled == [] and new.seat_due["ids"] == ["TD-803"]
-        del agent._profile_gated
+        agent._builtin_login.return_value = {}
         for sid in (comp, db, *crew):
             await person.call("kill", id=sid)
 
 
-@pytest.mark.first_shape
-async def test_a_stopped_teams_seat_is_never_the_tagging_seat(agent, tmp_path):
+async def test_a_stopped_teams_seat_is_never_the_tagging_seat(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path, "compliance", "db")
     now = datetime.now(UTC)
     async with LocalClient() as person:
         comp, db = await _tl(person, tmp_path, "compliance"), await _tl(person, tmp_path, "db")
@@ -569,11 +630,12 @@ async def test_a_stopped_teams_seat_is_never_the_tagging_seat(agent, tmp_path):
         for sid in (comp, db):
             _end(agent, sid)
         _needs(agent, tmp_path, ["TD-801"])
-        agent._profile_gated = lambda *a: True
+        del agent._host_rec["teams"]["db"]
+        agent._builtin_login.return_value = None  # no login usable: due, not filled
         await agent._keep_running(now)
-        assert agent.sessions[db].seat_due is None, "db has nothing live: stopped"
+        assert agent.sessions[db].seat_due is None, "db is not started: stopped"
         assert agent.sessions[comp].seat_due["by"] == "tag"
-        del agent._profile_gated
+        agent._builtin_login.return_value = {}
         for sid in (comp, db, crew):
             await person.call("kill", id=sid)
 
@@ -592,16 +654,16 @@ async def test_no_seat_carrying_tags_means_no_tag_due(agent, tmp_path):
             await person.call("kill", id=s)
 
 
-@pytest.mark.first_shape
-async def test_a_question_holds_the_tagging_seats_due_as_asks_and_tag_follows(agent, tmp_path):
+async def test_a_question_holds_the_tagging_seats_due_as_asks_and_tag_follows(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path, "db")
     now = datetime.now(UTC)
     async with LocalClient() as person:
         sid, crew = await _tl(person, tmp_path, "db"), await _crew(person, tmp_path, "db")
         rec = agent.sessions[sid]
         _end(agent, sid)
         _needs(agent, tmp_path, ["TD-801"])
-        agent._profile_gated = lambda *a: True
+        agent._builtin_login.return_value = None  # no login usable: due, not filled
         rec.asks_ids = lambda **kw: ["m-q1"]
         await agent._keep_running(now)
         assert rec.seat_due["by"] == "asks", "a question waits: asks first"
@@ -613,14 +675,16 @@ async def test_a_question_holds_the_tagging_seats_due_as_asks_and_tag_follows(ag
         rec.asks_ids = lambda **kw: ["m-q1"]
         await agent._keep_running(now)
         assert rec.seat_due["by"] == "asks" and "ids" not in rec.seat_due, "a standing tag due becomes asks"
-        del agent._profile_gated
+        agent._builtin_login.return_value = {}
         for s in (sid, crew):
             await person.call("kill", id=s)
 
 
-@pytest.mark.first_shape
-async def test_an_idle_tagging_seat_with_a_tag_due_is_closed_and_filled_an_asks_due_holds_it(agent, tmp_path):
+async def test_an_idle_tagging_seat_with_a_tag_due_is_closed_and_filled_an_asks_due_holds_it(
+    agent, tmp_path, monkeypatch
+):
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path, "db")
     now = datetime.now(UTC)
     async with LocalClient() as person:
         sid, crew = await _tl(person, tmp_path, "db"), await _crew(person, tmp_path, "db")
@@ -641,9 +705,9 @@ async def test_an_idle_tagging_seat_with_a_tag_due_is_closed_and_filled_an_asks_
             await person.call("kill", id=s)
 
 
-@pytest.mark.first_shape
-async def test_an_asks_fill_of_a_tagging_seat_writes_no_seat_filled_entry(agent, tmp_path):
+async def test_an_asks_fill_of_a_tagging_seat_writes_no_seat_filled_entry(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path, "db")
     now = datetime.now(UTC)
     async with LocalClient() as person:
         sid, crew = await _tl(person, tmp_path, "db"), await _crew(person, tmp_path, "db")
@@ -664,6 +728,7 @@ def _rec(sid: str, root: str, **kw) -> Session:
     r = Session(id=sid, name=sid, kind="interactive", adapter="shell", dir=root)
     r.repo, r.team, r.state = root, "db", "working"
     r.seat, r.supervised, r.unattended = {"trigger": "asks", "tags": True}, True, True
+    r.builtin = "techlead"
     for k, v in kw.items():
         setattr(r, k, v)
     return r
@@ -680,11 +745,11 @@ async def test_a_repo_with_no_reading_yet_keeps_a_standing_tag_due(agent, tmp_pa
     assert agent._tag_cause(seat, [seat]) is due
 
 
-@pytest.mark.first_shape
-async def test_the_same_uncovered_ids_keep_the_dues_first_at(agent, tmp_path):
+async def test_the_same_uncovered_ids_keep_the_dues_first_at(agent, tmp_path, monkeypatch):
     """Two ticks over the same uncovered ids: the second returns the first's due, `at` and all
     (TD-776), so a standing due is not made new each tick."""
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path, "db")
     root = str(tmp_path)
     seat = _rec("tl", root)
     _needs(agent, tmp_path, ["TD-801", "TD-802"], declared=("db",))
@@ -694,7 +759,6 @@ async def test_the_same_uncovered_ids_keep_the_dues_first_at(agent, tmp_path):
     assert agent._tag_cause(seat, [seat]) is seat.seat_due
 
 
-@pytest.mark.first_shape
 @pytest.mark.parametrize(
     "bad",
     [
@@ -705,10 +769,13 @@ async def test_the_same_uncovered_ids_keep_the_dues_first_at(agent, tmp_path):
     ],
     ids=["unsupervised", "attended", "superseded", "suspended"],
 )
-async def test_only_a_supervised_unattended_current_unsuspended_seat_is_the_tagging_seat(agent, tmp_path, bad):
+async def test_only_a_supervised_unattended_current_unsuspended_seat_is_the_tagging_seat(
+    agent, tmp_path, monkeypatch, bad
+):
     """Each of `_tagging_seat`'s seat filters (TD-776): a candidate that fails one, listed before a
     good one of the same team, is passed over, and gets no `tag` due."""
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path, "db")
     root = str(tmp_path)
     worse, good = _rec("tl-bad", root, **bad), _rec("tl-good", root)
     _needs(agent, tmp_path, ["TD-801"], declared=("db",))
@@ -726,7 +793,6 @@ def test_filled_for_names_a_tag_causes_ids():
     )
 
 
-@pytest.mark.first_shape
 @pytest.mark.parametrize(
     ("builtin", "fills", "filled"),
     [("techlead", 24, True), ("techlead", 25, False), ("sweeper", 24, True), ("sweeper", 25, False)],
@@ -745,10 +811,12 @@ async def test_a_built_in_seats_fills_are_counted_alone_a_tech_leads_to_25(
         return True
 
     monkeypatch.setattr(agent, "_does_shared_work", ours)
+    switched_seats(agent, monkeypatch, tmp_path)
     now = datetime.now(UTC)
+    kw = {"builtin": builtin, "repo": str(tmp_path), "team": "t" if builtin == "techlead" else ""}
     async with LocalClient() as person:
-        sid = await _seat(person, tmp_path, name=f"{builtin}-t", builtin=builtin)
-        other = await _seat(person, tmp_path, name="other", builtin=builtin)
+        sid = await _seat(person, tmp_path, name=f"{builtin}-t", **kw)
+        other = await _seat(person, tmp_path, name="other", **kw)
         for x in (sid, other):
             _end(agent, x)
         # the other built-in seat's fills are its own: none of them counts against this seat's

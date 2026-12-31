@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import switched_seats
 
 from sessionorc import mail
 from sessionorc.client import LocalClient
@@ -72,6 +73,7 @@ async def _seat(person, d, name: str, team: str, **kw) -> str:
             unattended=True,
             supervised=True,
             prompt="the seat's brief",
+            builtin="techlead",
             seat={"trigger": "asks", "tags": True},
             team=team,
             **kw,
@@ -83,12 +85,15 @@ def _person_closed(agent, sid: str) -> None:
     """The person's Close of a team's last live record: a Stop (§6 rule 3)."""
     r = agent.sessions[sid]
     r.state, r.closer = "closed", {"by": "person", "at": _z(datetime.now(UTC))}
+    agent._host_rec["teams"][r.team] = {"stopped": {"at": _z(datetime.now(UTC)), "by": "person"}}
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
-async def test_an_ask_by_team_lands_on_the_held_seat_and_its_reply_line_says_so_before_any_pass(agent, tmp_path):
+async def test_an_ask_by_team_lands_on_the_held_seat_and_its_reply_line_says_so_before_any_pass(
+    agent, tmp_path, monkeypatch
+):
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path, "beta")
     async with LocalClient() as person:
         seat = await _seat(person, tmp_path / "s", "tl-beta", "beta", project="B")
         (tmp_path / "a").mkdir()
@@ -105,7 +110,8 @@ async def test_an_ask_by_team_lands_on_the_held_seat_and_its_reply_line_says_so_
         assert got["delivered"] == [seat], "not routed around: its questions land and wait"
         line = got["read_when"][seat]
         assert (
-            line.startswith("waits in the seat's mailbox: its team beta is stopped (by you)") and "msg person" in line
+            line.startswith("waits in the seat's mailbox: its team beta is wound down (by you)")
+            and "msg person" in line
         )
         await agent._keep_running(datetime.now(UTC))
         assert agent.sessions[seat].stop_held and not agent.sessions[seat].superseded_by, "held, not filled"
@@ -119,23 +125,24 @@ async def test_an_ask_by_team_lands_on_the_held_seat_and_its_reply_line_says_so_
         agent.sessions[seat].suspended = {"at": _z(datetime.now(UTC)), "by": "person"}
         assert "is stopped" not in agent._view(agent.sessions[seat])["read_when"]["ask"]
         agent.sessions[seat].suspended = None
-        # a person's Restart of a record of the team lifts the hold for the next send
+        # the team's Start lifts the hold for the next send
         agent.sessions[seat].state = "idle"
+        agent._host_rec["teams"]["beta"] = {"started": {"since": _z(datetime.now(UTC)), "by": "person"}}
         assert agent._held_words(agent.sessions[seat]) is None
         await person.call("kill", id=seat)
         await person.call("kill", id=asker)
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
-async def test_a_blank_pick_passes_a_held_seat_and_the_tick_moves_one_off_it(agent, tmp_path):
+async def test_a_blank_pick_passes_a_held_seat_and_the_tick_moves_one_off_it(agent, tmp_path, monkeypatch):
     repo = tmp_path / "shiftlead"
     repo.mkdir()
     _registry(tmp_path, repo)
     await park_ticks(agent)
+    switched_seats(agent, monkeypatch, tmp_path, "team-a", "team-b")
     async with LocalClient() as person:
-        a = await _seat(person, tmp_path / "a", "tl-a", "team-a")
-        b = await _seat(person, tmp_path / "b", "tl-b", "team-b")
+        a = await _seat(person, tmp_path / "a", "tl-a", "team-a", repo=str(repo))
+        b = await _seat(person, tmp_path / "b", "tl-b", "team-b", repo=str(repo))
         teams = [{"team": "team-a", "seat": a}, {"team": "team-b", "seat": b}]
         _person_closed(agent, a)
         got = await person.call("entry_add", repo="shiftlead", type="debt", text="blank", teams=teams)
@@ -146,9 +153,10 @@ async def test_a_blank_pick_passes_a_held_seat_and_the_tick_moves_one_off_it(age
         # both held: the first team's seat takes it and waits, saying so
         _person_closed(agent, b)
         waits = await person.call("entry_add", repo="shiftlead", type="debt", text="waits", teams=teams)
-        assert waits["to"] == a and "is stopped (by you)" in waits["read_when"]
+        assert waits["to"] == a and "is wound down (by you)" in waits["read_when"]
         # team B's techlead live again: the tick moves the blank pick off held A, `routed.why` saying why
         agent.sessions[b].state, agent.sessions[b].closer = "idle", None
+        agent._host_rec["teams"]["team-b"] = {"started": {"since": _z(datetime.now(UTC)), "by": "person"}}
         await agent._reroute_waiting(datetime.now(UTC))
         held = {e.id: e for e in agent.sessions[a].inbox}
         assert held[waits["id"]].closed_reason == "rerouted"

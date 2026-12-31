@@ -180,15 +180,21 @@ def _launch_record(address: str) -> dict:
     return json.loads((paths.launch_dir() / f"{address}.json").read_text())
 
 
+async def test_create_refuses_another_word_making_nothing(agent, tmp_path, launched):
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        (paths.home() / "logins.yml").write_text(LOGINS)
+        with pytest.raises(AgentError, match="ask or all, not 'sometimes'"):
+            await person.call("create", **_params(tmp_path, "w", login="first", permission_prompts="sometimes"))
+    assert not launched and not agent.sessions
+
+
 @pytest.mark.first_shape
-async def test_create_refuses_another_word_and_a_host_not_switched_making_nothing(agent, tmp_path, launched):
+async def test_create_refuses_the_word_on_a_host_not_switched_making_nothing(agent, tmp_path, launched):
     await park_ticks(agent)
     async with LocalClient() as person:
         with pytest.raises(AgentError, match="still reads profiles.yml"):
             await person.call("create", **_params(tmp_path, "w", permission_prompts="all"))
-        (paths.home() / "logins.yml").write_text(LOGINS)
-        with pytest.raises(AgentError, match="ask or all, not 'sometimes'"):
-            await person.call("create", **_params(tmp_path, "w", login="first", permission_prompts="sometimes"))
     assert not launched and not agent.sessions
 
 

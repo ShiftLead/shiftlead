@@ -15,6 +15,7 @@ import pytest
 import uvicorn
 from conftest import park_ticks
 from test_intake import _asks, _registry, _techlead
+from test_seat_policy import seats_run
 
 from sessionorc import intake
 from sessionorc.client import LocalClient
@@ -335,6 +336,13 @@ print(json.dumps(out))
 """
 
 
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames or "served" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
+
+
 @pytest.fixture
 async def served(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
@@ -386,7 +394,6 @@ async def test_the_words_survive_a_close_a_reload_and_a_refusal_and_go_once_adde
     assert bad == [] and note["words"] == "the export button is gone" and note["place"] == ""
 
 
-@pytest.mark.first_shape
 async def test_goes_to_draws_what_the_pick_allows_and_a_named_repo_is_handed_over(served, agent, browser_python):
     url, seat = served
     got = await _drive(browser_python, url, "places")
@@ -485,7 +492,6 @@ async def test_start_pressed_twice_opens_one_shell(served, tmp_path, browser_pyt
     assert await _drive(browser_python, url, "double", str(tmp_path)) == {"sent": [1, 2]}
 
 
-@pytest.mark.first_shape
 @pytest.mark.parametrize("picture", [False, True])
 async def test_an_add_whose_answer_is_lost_is_one_note_after_a_reload(served, agent, tmp_path, browser_python, picture):
     url, seat = served
@@ -576,7 +582,6 @@ console.log(JSON.stringify([
     ]
 
 
-@pytest.mark.first_shape
 async def test_intake_says_what_each_repo_would_take(served, agent):
     """§4.9f *The form*: **Goes to** reads each repo's techlead, and the line where it has none."""
     async with LocalClient() as person:
@@ -593,7 +598,6 @@ async def test_intake_says_what_each_repo_would_take(served, agent):
     assert added["handed"] is True and added["waits_start"] is False
 
 
-@pytest.mark.first_shape
 async def test_a_stopped_teams_repo_still_takes_the_words(served, agent):
     """§4.9f *Whether a repo has a techlead*: a Stop leaves the seat's record, so the words are handed to it."""
     _url, seat = served

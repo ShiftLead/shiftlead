@@ -442,9 +442,8 @@ def git(repo, *args):
     subprocess.run(["git", "-C", str(repo), *who, *args], check=True, capture_output=True)
 
 
-@pytest.mark.first_shape
 def test_a_free_typed_name_starts_the_session_its_worktree_and_its_branch_under_it(tmp_path, monkeypatch):
-    world(tmp_path)
+    world(tmp_path, team=False)  # no team, so the role is plain on either shape
     created: list[dict] = []
     c = client(monkeypatch, tmp_path, fake([], created=created))
     # the box's prefill: the default, which the plan answers beside the name the press would take
@@ -452,7 +451,7 @@ def test_a_free_typed_name_starts_the_session_its_worktree_and_its_branch_under_
     assert (got["name"], got["default"], got["name_why"]) == ("entry-1", "entry-1", "")
     got = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt", "name": "inbox-counts"}).json()
     assert (got["name"], got["default"], got["name_why"]) == ("inbox-counts", "entry-1", "")
-    assert got["line"] == f"Starts an interactive techlead session in a new worktree, {COMPOSER}"
+    assert got["line"] == f"Starts an interactive plain session in a new worktree, {COMPOSER}"
     r = c.post("/api/entry/session", json={"repo": "samscrape", "type": "debt", "words": "", "name": "inbox-counts"})
     assert r.status_code == 200, r.text
     (kw,) = created

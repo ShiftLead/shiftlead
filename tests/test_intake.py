@@ -11,10 +11,18 @@ from pathlib import Path
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import seats_run
 
 from sessionorc import agent_common, intake, mail, paths, presses
 from sessionorc.agent_common import RpcError
 from sessionorc.client import AgentError, LocalClient
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
 
 
 def _registry(tmp_path: Path, *names: str) -> dict[str, Path]:
@@ -42,6 +50,7 @@ async def _techlead(agent, person, repo: Path, team: str = "grind") -> str:
             unattended=True,
             supervised=True,
             prompt="the seat's brief",
+            builtin="techlead",
             seat={"trigger": "asks", "tags": True},
         )  # fmt: skip
     )["id"]
@@ -224,7 +233,6 @@ async def test_a_session_is_refused_every_call(agent, tmp_path):
 # -- the hand-off -------------------------------------------------------------------------------
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_named_repos_note_of_24_kb_arrives_whole_and_again_when_moved(agent, tmp_path):
     repos = _registry(tmp_path, "shop")
@@ -251,7 +259,6 @@ async def test_a_named_repos_note_of_24_kb_arrives_whole_and_again_when_moved(ag
                 await tl.call("pass_up", id=moved.id, recommend="File it", question="Should the shop keep this note?")
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_every_other_message_is_still_refused_past_4_kb(agent, tmp_path):
     repos = _registry(tmp_path, "shop")
@@ -274,7 +281,6 @@ async def test_every_other_message_is_still_refused_past_4_kb(agent, tmp_path):
         assert next(e for e in _asks(agent, seat) if e.id == got["id"]).subject == "one"
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_approved_part_of_48_kb_with_files_and_an_open_question_arrives_whole(agent, tmp_path):
     repos = _registry(tmp_path, "shop")
@@ -299,7 +305,6 @@ async def test_an_approved_part_of_48_kb_with_files_and_an_open_question_arrives
         assert e.text.count("w") >= intake.PART_CAP - len(path) - 1
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_two_files_in_two_parts_each_get_their_own_copy_alone(agent, tmp_path):
     repos = _registry(tmp_path, "shop")
@@ -323,7 +328,6 @@ async def test_two_files_in_two_parts_each_get_their_own_copy_alone(agent, tmp_p
             assert other not in e.text and draft not in e.text
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_note_with_a_named_repo_hands_over_copies_and_a_node_is_told(agent, tmp_path):
     repos = _registry(tmp_path, "shop")
@@ -354,7 +358,6 @@ async def test_a_note_with_a_named_repo_hands_over_copies_and_a_node_is_told(age
         assert text.endswith(f"The pictures are on {agent.host}, and this machine cannot open them.")
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_no_word_of_another_part_goes_and_approve_all_takes_only_what_it_may(agent, tmp_path):
     repos = _registry(tmp_path, "shop", "bare")
@@ -382,7 +385,6 @@ async def test_no_word_of_another_part_goes_and_approve_all_takes_only_what_it_m
             await c.call("intake_act", part=parts[2]["id"], act="approve")
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_approving_twice_is_one_ask(agent, tmp_path):
     repos = _registry(tmp_path, "shop")
@@ -396,7 +398,6 @@ async def test_approving_twice_is_one_ask(agent, tmp_path):
         assert a["sent"] and b["sent"] and a["ask"] == b["ask"] and len(_asks(agent, seat)) == 1
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_refused_hand_off_leaves_its_part_and_approve_sends_it_once(agent, tmp_path, monkeypatch):
     repos = _registry(tmp_path, "shop")
@@ -418,7 +419,6 @@ async def test_a_refused_hand_off_leaves_its_part_and_approve_sends_it_once(agen
         assert said["sent"] and len(_asks(agent, seat)) == 1
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize("stop", ["before_send", "after_send"])
 async def test_a_home_stopped_while_sending_sends_it_once(agent, tmp_path, stop):
@@ -448,7 +448,6 @@ async def test_a_home_stopped_while_sending_sends_it_once(agent, tmp_path, stop)
         assert len(_asks(agent, seat)) == 1
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_two_teams_take_a_part_with_no_team_picked_in_the_ledgers_order(agent, tmp_path):
     repos = _registry(tmp_path, "shop")
@@ -466,22 +465,25 @@ async def test_two_teams_take_a_part_with_no_team_picked_in_the_ledgers_order(ag
             await agent._question_seat(repo="shop")
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_blank_pick_passes_over_a_stopped_first_team(agent, tmp_path):
     repos = _registry(tmp_path, "shop")
     await park_ticks(agent)
+    del agent._builtin_hold  # the hold is this test's subject: each team's started or stopped mark
+    agent._host_rec["teams"] = {
+        t: {"started": {"since": "2026-12-01T09:00:00Z", "by": "person"}} for t in ("alpha", "beta")
+    }
     async with LocalClient() as c:
         first = await _techlead(agent, c, repos["shop"], team="alpha")
         second = await _techlead(agent, c, repos["shop"], team="beta")
         await c.call("kill", id=first)  # the person stops alpha: its seat is held, and still able
+        agent._host_rec["teams"]["alpha"] = {"stopped": {"at": "2026-12-01T10:00:00Z", "by": "person"}}
         assert agent._seat_held(agent.sessions[first], list(agent._graph().values()))
         got = await c.call("intake_add", words="either", place="shop")
         assert got["handed"], got
         assert [len(_asks(agent, s)) for s in (first, second)] == [0, 1]
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_stopped_team_takes_a_part_and_one_never_started_refuses_it(agent, tmp_path):
     repos = _registry(tmp_path, "shop", "new")
@@ -503,7 +505,6 @@ async def test_a_stopped_team_takes_a_part_and_one_never_started_refuses_it(agen
 # -- the whole part, the answers and the days ----------------------------------------------------
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_whole_part_is_dropped_brought_back_placed_and_refused(agent, tmp_path):
     repos = _registry(tmp_path, "shop", "bare")
@@ -537,7 +538,6 @@ async def test_a_whole_part_is_dropped_brought_back_placed_and_refused(agent, tm
             await c.call("intake_act", part="n-00000009.0", act="drop")
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_part_that_may_be_an_entry_is_asked_both_in_turn(agent, tmp_path):
     repos = _registry(tmp_path, "shop", "bare")
@@ -563,7 +563,6 @@ async def test_a_part_that_may_be_an_entry_is_asked_both_in_turn(agent, tmp_path
         assert (await c.call("intake_act", part=f"{nid}.3", act="answer", choice="new"))["state"] == "ready"
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_answers_place_as_is_and_words_and_the_added_bounds(agent, tmp_path):
     repos = _registry(tmp_path, "shop", "bare")
@@ -667,7 +666,6 @@ async def test_a_node_create_on_a_part_is_not_started_later(agent, tmp_path, mon
         assert not sent and (await _part(c, pid))["state"] == "whole"
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_team_picked_at_the_add_stays_with_its_repo(agent, tmp_path):
     repos = _registry(tmp_path, "shop", "catalog")
@@ -681,7 +679,6 @@ async def test_a_team_picked_at_the_add_stays_with_its_repo(agent, tmp_path):
         assert len(_asks(agent, seat)) == 1
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize("change", [{"owner": "you"}, {"place": "shop", "owner": "you"}, {"words": "more"}])
 async def test_fix_it_on_a_part_read_again_takes_a_place_alone(agent, tmp_path, change):
@@ -786,7 +783,6 @@ async def test_when_a_part_started_waiting_anew_is_kept(agent, tmp_path):
     assert intake.read_note(nid)["parts"][0]["asked_at"]
 
 
-@pytest.mark.first_shape
 async def test_each_teams_machine_is_said_for_the_pick(agent, tmp_path):
     """§4.9f *Files and a team on another machine*: **Team** moves the line, so the reading names each team's host."""
     repos = _registry(tmp_path, "alpha")

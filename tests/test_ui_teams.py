@@ -101,6 +101,10 @@ class Fleet:
             return None
         if method == "team_switch_preview":  # the flow pick (§4.9d, TD-2062): none offered unless a test says
             return {"team": params["team"], "choices": [], "version": "v1"}
+        if method == "tools":  # the form's Login pick (§4.9e): this fake offers none
+            return {"tools": [], "not_ready": []}
+        if method == "last_login":
+            return {}
         raise AssertionError(method)
 
     def creates(self) -> list[dict]:
@@ -108,6 +112,9 @@ class Fleet:
 
     def sent(self, method: str) -> list[str]:
         return [p["id"] for m, p in self.calls if m == method]
+
+
+LOGIN = "claude-code:test"  # after the cut-over the form names a login (§4.9e)
 
 
 def org_doc(root: Path) -> dict:
@@ -676,27 +683,26 @@ def test_stopping_a_team_with_nothing_live_says_so(world, client):
 # ── New session: the badge and the block are the directory's repo's (design §4.9 *Home and reach*) ──
 
 
-@pytest.mark.first_shape
 def test_there_is_no_project_picker(world, client):
     """TD-722: no Project picker and no `project` field — the form reads the badge from the directory."""
     html = client.get("/new").text
     assert 'name="project"' not in html and ">No project<" not in html and 'id="projectnote"' not in html
 
 
-@pytest.mark.first_shape
 def test_a_session_in_a_projects_repo_carries_its_badge_and_one_in_no_checkout_neither(world, client):
     tmp_path, fleet = world
     (tmp_path / "elsewhere").mkdir()
     for d in (tmp_path / "shiftlead", tmp_path / "shiftlead" / ".claude" / "worktrees" / "w", tmp_path / "elsewhere"):
         d.mkdir(parents=True, exist_ok=True)
-        r = client.post("/new", data={"name": "x", "dir": str(d), "prompt": "go"}, follow_redirects=False)
+        r = client.post(
+            "/new", data={"name": "x", "dir": str(d), "prompt": "go", "login": LOGIN}, follow_redirects=False
+        )
         assert r.status_code == 303
     # a one-repo project badges with no block; a worktree under the checkout is its repo's; elsewhere, none
     assert [p["project"] for p in fleet.creates()] == ["ao", "ao", ""]
     assert {p["prompt"] for p in fleet.creates()} == {"go"}
 
 
-@pytest.mark.first_shape
 def test_a_session_in_a_two_repo_projects_repo_gets_the_project_block_in_front(world, client):
     tmp_path, fleet = world
     doc = org_doc(tmp_path)  # shiftlead moves under the wide heading: a project of two repos
@@ -704,7 +710,7 @@ def test_a_session_in_a_two_repo_projects_repo_gets_the_project_block_in_front(w
     write_org(tmp_path, doc)
     r = client.post(
         "/new",
-        data={"name": "x", "dir": str(tmp_path / "shiftlead"), "prompt": "go", "project": "ignored"},
+        data={"name": "x", "dir": str(tmp_path / "shiftlead"), "prompt": "go", "project": "ignored", "login": LOGIN},
         follow_redirects=False,
     )
     assert r.status_code == 303
@@ -985,7 +991,6 @@ def test_the_new_session_form_offers_the_teams_and_says_their_reader(world, clie
     assert got == {"review": None, "line": "no reader: this team has no techlead seat"}
 
 
-@pytest.mark.first_shape
 def test_a_seat_on_call_is_a_controller_on_the_form_and_the_team_pick_ticks_it(world, client):
     """TD-269, built by TD-276: since TD-259 a manager is a seat on call, closed until a reading
     fills it; its id and grant survive the close, so the form lists it and the Team pick ticks it."""
@@ -1077,12 +1082,11 @@ def test_start_with_a_team_that_lists_flows_composes_under_its_current_flow(worl
     assert "**This team's flow:** build-review: **build**" in made["prompt"]
 
 
-@pytest.mark.first_shape
 def test_start_with_a_role_hands_create_what_its_brief_was_made_from(world, client):
     """TD-217 slice 1 (design §6 rule 7): the form's preset brief goes with `prompt_from`, which filled
     again gives the prompt; a prompt the person typed fills nothing and sends none."""
     tmp_path, fleet = world
-    data = {"name": "h", "dir": str(tmp_path / "shiftlead"), "role": "hunter", "lane": "TD-9"}
+    data = {"name": "h", "dir": str(tmp_path / "shiftlead"), "role": "hunter", "lane": "TD-9", "login": LOGIN}
     assert client.post("/new", data=data, follow_redirects=False).status_code == 303
     (made,) = fleet.creates()
     base = pathlib.Path(made["prompt_from"]["base"]).read_text(encoding="utf-8")
@@ -1401,7 +1405,6 @@ def test_a_stopped_teams_rename_reads_definition_changed_beside_start_and_on_the
     assert f'data-confirm="Start ao-grind? {moved}" data-moved="{moved}">Start</button>' in head
 
 
-@pytest.mark.first_shape
 def test_start_with_a_role_carries_the_persons_layer_additions_and_a_failed_listing_refuses(world, client, monkeypatch):
     """TD-1016 (design §4.8 *The person's own additions*): the form's preset brief carries the person's own
     `briefs/<role>.md` under *Your own rules*, read at the home and among what the brief was made from; a listing
@@ -1419,7 +1422,7 @@ def test_start_with_a_role_carries_the_persons_layer_additions_and_a_failed_list
         return [{"path": str(mine), "ref": None, "root": str(tmp_path / "layer"), "head": "— from your layer —"}]
 
     monkeypatch.setattr(layers, "person", person)
-    data = {"name": "h", "dir": str(tmp_path / "shiftlead"), "role": "hunter", "lane": "TD-9"}
+    data = {"name": "h", "dir": str(tmp_path / "shiftlead"), "role": "hunter", "lane": "TD-9", "login": LOGIN}
     assert client.post("/new", data=data, follow_redirects=False).status_code == 303
     (made,) = fleet.creates()
     assert asked == [("hunter", str(tmp_path / "shiftlead"))]

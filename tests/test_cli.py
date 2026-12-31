@@ -2765,7 +2765,6 @@ def _no_bare(out: str) -> str:
     return out.replace("((default), ", "(")
 
 
-@pytest.mark.first_shape
 def test_ao_gate_sets_shows_and_is_a_persons(subprocess_agent, grind_profile, tmp_path, capsys, monkeypatch):
     """`ao gate` end to end: the reserves land in settings.yml through `set_settings`, `ao gate`
     shows them, a session's `ao gate` is refused by the host agent, and `ao new --unattended`

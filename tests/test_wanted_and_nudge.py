@@ -119,7 +119,6 @@ def _answered(mid: str, at: str) -> MailEntry:
     return MailEntry(id=mid, from_="w", to=["person"], at=at, kind="ask", text="which?", closed_reason="replied")
 
 
-@pytest.mark.first_shape
 async def test_an_owed_outcome_is_open_work_and_named_apart(agent, composerstubs, tmp_path):
     """Rule 4's owed clause (TD-258 slice 4): a member with nothing in its lane and an outcome owed
     is nudged about the outcome alone; one with both reads both, the debt after its reference; four
@@ -130,6 +129,7 @@ async def test_an_owed_outcome_is_open_work_and_named_apart(agent, composerstubs
     async with LocalClient() as person:
         alone = await _member(agent, person, tmp_path, name="alone")
         rec = agent.sessions[alone]
+        rec.builtin = "techlead"  # after the cut-over rule 4 reads a built-in seat's record, never a member's
         rec.outbox = [_answered("m-1", _iso(now))]
         assert rec.owed() == ["m-1"]
         await _idle_for(agent, alone, now, long)
@@ -142,6 +142,7 @@ async def test_an_owed_outcome_is_open_work_and_named_apart(agent, composerstubs
         assert len(await _submitted(agent, alone)) == 1, "once per stretch"
 
         both = await _member(agent, person, tmp_path, name="both", lane=["TD-1"])
+        agent.sessions[both].builtin = "techlead"
         agent.sessions[both].outbox = [_answered(f"m-{i}", _iso(now)) for i in range(4)]
         await _idle_for(agent, both, now, long)
         await agent._keep_running(now)
@@ -153,8 +154,10 @@ async def test_an_owed_outcome_is_open_work_and_named_apart(agent, composerstubs
         settled = await _member(agent, person, tmp_path, name="settled")
         e = _answered("m-9", _iso(now))
         e.outcome = {"status": "done", "text": "PR #1", "at": _iso(now)}
+        agent.sessions[settled].builtin = "techlead"
         agent.sessions[settled].outbox = [e]
         finished = await _member(agent, person, tmp_path, name="finished")
+        agent.sessions[finished].builtin = "techlead"
         agent.sessions[finished].outbox = [_answered("m-8", _iso(now))]
         agent.sessions[finished].out_of_work = {"at": _iso(now), "why": "declared before the answer"}
         for sid in (settled, finished):

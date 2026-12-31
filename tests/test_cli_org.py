@@ -84,6 +84,21 @@ def world(tmp_path, monkeypatch):
     return tmp_path, home, org
 
 
+SHAPES = [pytest.param(False, marks=pytest.mark.first_shape, id="before"), pytest.param(True, id="after")]
+
+
+def switched(world) -> None:
+    """Make the world a cut-over home's: its teams are `settings.yml`'s, and neither `alpha`'s file nor `org.yml`
+    holds a definition, as after the window (§4.9e)."""
+    tmp_path, home, org = world
+    (tmp_path / "alpha" / ".shiftlead.yml").write_text("{}\n")
+    git(tmp_path / "alpha", "commit", "-qam", "teams removed")
+    (home / "org.yml").write_text(yaml.safe_dump({"projects": org["projects"]}))
+    (home / "settings.yml").write_text(
+        yaml.safe_dump({"teams": {t: {"repo": "alpha"} for t in ("alpha-grind", "span")}})
+    )
+
+
 def check(capsys) -> tuple[int, dict]:
     code = cli.main(["--json", "org", "check"])
     return code, json.loads(capsys.readouterr().out)
@@ -143,16 +158,16 @@ def test_ao_org_says_a_placed_a_shadowed_and_a_twice_named_team_and_each_files_l
     assert "the home's definitions, first tracked" in out and "settings.yml  not there" in out
 
 
-@pytest.mark.first_shape
 def test_a_whole_org_checks_ok_and_exits_0(world, capsys):
+    switched(world)
     code, got = check(capsys)
     assert (code, got) == (0, {"ok": True, "lacks": [], "warnings": []})
     assert cli.main(["org", "check"]) == 0
     assert capsys.readouterr().out.strip() == "ok: 2 teams"
 
 
-@pytest.mark.first_shape
 def test_a_registered_checkout_that_is_not_there_is_lacking(world, capsys):
+    switched(world)
     tmp_path, home, _ = world
     (home / "repos.txt").write_text(f"{tmp_path / 'alpha'}\n{tmp_path / 'beta'}\n{tmp_path / 'gone'}\n")
     code, got = check(capsys)
@@ -273,21 +288,24 @@ def test_a_name_two_teams_on_one_repo_give_is_lacking_naming_both(world, capsys)
     ), got["lacks"]
 
 
-@pytest.mark.first_shape
-def test_a_checkout_off_its_default_branch_or_holding_changes_warns_and_does_not_fail(world, capsys):
+@pytest.mark.parametrize("cut", SHAPES)
+def test_a_checkout_off_its_default_branch_or_holding_changes_warns_and_does_not_fail(world, capsys, cut):
     tmp_path, home, org = world
+    if cut:
+        switched(world)
+    else:  # a `place:` naming a team no registered repo defines is the aggregate's note, and a warning here
+        (home / "org.yml").write_text(yaml.safe_dump({**org, "place": {"alpha-grnd": "devenv"}}))
     git(tmp_path / "beta", "checkout", "-q", "-b", "topic")
     (tmp_path / "alpha" / "scratch.txt").write_text("x")
-    # a `place:` naming a team no registered repo defines is the aggregate's note, and a warning here
-    (home / "org.yml").write_text(yaml.safe_dump({**org, "place": {"alpha-grnd": "devenv"}}))
     code, got = check(capsys)
     assert code == 0 and got["ok"] is True and got["lacks"] == []
     warned = "\n".join(got["warnings"])
     assert f"{tmp_path / 'beta'}: on topic, not its default branch main" in warned
     assert f"{tmp_path / 'alpha'}: holds 1 change " in warned
-    assert "place.alpha-grnd: no registered repo defines a team 'alpha-grnd'" in warned
+    if not cut:
+        assert "place.alpha-grnd: no registered repo defines a team 'alpha-grnd'" in warned
     assert cli.main(["org", "check"]) == 0
-    assert capsys.readouterr().out.strip().endswith("ok: 2 teams, 3 warnings")
+    assert capsys.readouterr().out.strip().endswith(f"ok: 2 teams, {2 if cut else 3} warnings")
 
 
 def test_on_a_node_both_refuse_and_name_the_home(world, capsys, monkeypatch):
@@ -333,11 +351,11 @@ def test_a_place_on_a_host_whose_registry_cannot_be_asked_is_one_lack_not_two(wo
     assert "`place:` puts it on mars, whose registry could not be read" in got["lacks"][0]
 
 
-@pytest.mark.first_shape
 def test_a_repo_held_only_on_a_node_is_listed_and_warned_of_and_an_unread_registry_said(world, capsys, monkeypatch):
     """§4.9 *A definition is read at the home, and only there* (TD-318): a repo a linked node's
     registry holds that the home's does not is listed by `ao org` and warned of by its check, which
     still exits 0; a node whose registry cannot be read is said so, never read as holding nothing."""
+    switched(world)
     tmp_path, _, _ = world
     regs = {"devenv": ["/workspaces/sam", "/workspaces/alpha", "/w/sam"]}
 
@@ -522,8 +540,8 @@ def test_a_branch_renaming_the_old_repo_file_reads_no_td553_lack(world, capsys):
     assert not [x for x in got["lacks"] if ".agentorc.yml" in x], got
 
 
-@pytest.mark.first_shape
 def test_root_at_the_registered_checkout_reads_as_without_it_but_for_the_header_and_its_state(world, capsys):
+    switched(world)
     tmp_path, _, _ = world
     alpha = tmp_path / "alpha"
     (alpha / "scratch.txt").write_text("x")

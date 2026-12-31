@@ -11,10 +11,19 @@ from datetime import UTC, datetime
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import seats_run
 
 from sessionorc import models
 from sessionorc.agent_mail import _moved_to
 from sessionorc.client import LocalClient
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
+
 
 AGENT = {"adapter": "agentshell", "argv": ["bash", "--norc", "--noprofile"]}
 HOOK = "2026-11-11T08:00:00Z"

@@ -281,8 +281,10 @@ ORDER = {
 }
 
 
-@pytest.mark.first_shape
-def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds_it(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "before", [pytest.param(True, marks=pytest.mark.first_shape, id="first"), pytest.param(False, id="switched")]
+)
+def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds_it(tmp_path, monkeypatch, before):
     """TD-384 slice 2 (§4.5a *Repo page: decided lines*): a work order heads the *pickable* list —
     `board:<key>`, its head text, *decided <answer> · <date>*, *pickable by <team>* or *held by* —
     is counted in the kind bar's *pickable* and the lanes line, and not in the priorities."""
@@ -311,13 +313,18 @@ def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds
     html = c.get("/repo/samscrape").text
     debt = html[html.index('id="debt"') :]
     assert debt.index("board:1a2b3c4d") < debt.index("TD-301")
-    assert "decided keep · 2026-10-03" in debt and "pickable by grind" in debt
+    assert "decided keep · 2026-10-03" in debt
+    if not before:  # who takes it by lane, and the lanes line, are the first shape's
+        return
+    assert "pickable by grind" in debt
     # the lanes line: six pickable and no work order among them (TD-3487): the ledger's six by owner
     assert "6 pickable · 0 in grind&#39;s lanes · grinder 6" in re.findall(r"\d+ pickable · [^<\"]*", html)
 
 
-@pytest.mark.first_shape
-def test_a_designs_answer_is_drawn_for_its_designer_from_the_stored_order(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "before", [pytest.param(True, marks=pytest.mark.first_shape, id="first"), pytest.param(False, id="switched")]
+)
+def test_a_designs_answer_is_drawn_for_its_designer_from_the_stored_order(tmp_path, monkeypatch, before):
     """TD-1705 step 4 (§4.5a *Repo page: decided lines*): a decided line whose stored order the join routed to the
     `design-first` lanes reads its fields there — *pickable by <team>* from the lanes, which take it by its `for`,
     and *for <designer>*, the record's name — never re-derived from the board."""
@@ -333,7 +340,9 @@ def test_a_designs_answer_is_drawn_for_its_designer_from_the_stored_order(tmp_pa
     fleet = [rec("g1", root, lane=["free-pick"]), {**rec("ao-d1", root, lane=["design-first"]), "name": "designer-1"}]
     html = client(monkeypatch, tmp_path, fake({root: r}, fleet)).get("/repo/samscrape").text
     debt = html[html.index('id="debt"') :]
-    assert "pickable by grind" in debt and "for designer-1" in debt
+    assert "for designer-1" in debt
+    if before:  # *pickable by <team>* is read from the lanes
+        assert "pickable by grind" in debt
 
 
 def test_a_claimed_work_order_is_in_motion_with_the_lines_head_text():

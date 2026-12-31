@@ -167,8 +167,11 @@ def git_repo(tmp_path):
     return root
 
 
-@pytest.mark.first_shape
-def test_ao_repo_says_needs_a_team_and_json_carries_the_three_fields(git_repo, monkeypatch, capsys):
+@pytest.mark.parametrize(
+    "pickable",  # the count by team is counted over lanes, which only a home of the first shape reads
+    [pytest.param("1 pickable (db 1)", marks=pytest.mark.first_shape, id="before"), "1 pickable,"],
+)
+def test_ao_repo_says_needs_a_team_and_json_carries_the_three_fields(git_repo, monkeypatch, capsys, pickable):
     from shiftlead import cli
 
     led = ledger.entries(_ledger(_entry(1, "db"), _entry(2), _entry(3, "qa")))
@@ -188,7 +191,7 @@ def test_ao_repo_says_needs_a_team_and_json_carries_the_three_fields(git_repo, m
     monkeypatch.chdir(git_repo)
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
-    assert "1 pickable (db 1)" in out, "a marked entry is not counted pickable"
+    assert pickable in out, "a marked entry is not counted pickable"
     assert "  needs a team: TD-002, TD-003 — no techlead seat to tag them\n" in out
     assert "grinder needs a team" in next(line for line in out.splitlines() if " TD-002 " in line)
     assert "needs a team" not in next(line for line in out.splitlines() if " TD-001 " in line)

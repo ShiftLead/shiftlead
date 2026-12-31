@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import switched_seats
 
 from sessionorc import agent_common, paths
 from sessionorc.agent import RESTART_SETTLE
@@ -26,8 +27,18 @@ def _iso(t: datetime) -> str:
     return t.isoformat().replace("+00:00", "Z")
 
 
+@pytest.fixture(autouse=True)
+def _seats_world(request, monkeypatch):
+    """On a switched home the rule reaches a built-in seat and the director alone (§4.9e): team `t` is started."""
+    if "agent" in request.fixturenames:
+        switched_seats(request.getfixturevalue("agent"), monkeypatch, request.getfixturevalue("tmp_path"))
+
+
 async def _create(person, tmp_path, name: str, **kw) -> str:
+    """A record; a supervised one is a built-in tech lead's seat of team `t`."""
     (tmp_path / name).mkdir()
+    if kw.get("supervised"):
+        kw = {"seat": {"trigger": "asks"}, "builtin": "techlead", "team": "t", **kw}
     return (
         await person.call(
             "create", name=name, dir=str(tmp_path / name), adapter="shell", argv=["bash", "--norc", "--noprofile"],
@@ -47,8 +58,7 @@ def _system(agent, sid: str) -> list[str]:
     return [e.text for e in agent.sessions[sid].inbox if e.from_ == SYSTEM]
 
 
-@pytest.mark.first_shape
-async def test_a_marked_member_is_replayed_once_its_ask_moved_and_its_sender_told(agent, tmp_path):
+async def test_a_marked_seat_is_replayed_once_its_ask_moved_and_its_sender_told(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
         asker = await _create(person, tmp_path, "asker")
@@ -73,7 +83,6 @@ async def test_a_marked_member_is_replayed_once_its_ask_moved_and_its_sender_tol
         await person.call("kill", id=sid)
 
 
-@pytest.mark.first_shape
 async def test_a_second_loss_is_not_replayed_and_reads_brief_lost_twice(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -107,7 +116,6 @@ async def test_a_second_loss_is_not_replayed_and_reads_brief_lost_twice(agent, t
         await person.call("kill", id=sid)
 
 
-@pytest.mark.first_shape
 async def test_a_seats_replay_repeats_its_fills_context(agent, tmp_path):
     """The fill's *why it came* line, kept in the launch record's prompt, and `seat_filled`, as rule 3's
     fill wrote them; `lost-brief` is not a fill, so the fill ceiling does not count it."""
@@ -115,9 +123,7 @@ async def test_a_seats_replay_repeats_its_fills_context(agent, tmp_path):
     line = f"{FILLED_FOR}asks — m-q1"
     async with LocalClient() as person:
         asker = await _create(person, tmp_path, "asker")
-        sid = await _create(
-            person, tmp_path, "mgr", supervised=True, prompt=f"the seat's brief\n\n{line}", seat={"trigger": "team"}
-        )
+        sid = await _create(person, tmp_path, "mgr", supervised=True, prompt=f"the seat's brief\n\n{line}")
         old = agent.sessions[sid]
         filled = [{"by": "asks", "ask": "m-q1", "at": _iso(datetime.now(UTC))}]
         old.seat_filled = list(filled)
@@ -287,7 +293,6 @@ async def test_a_close_that_closed_then_failed_is_replayed_next_tick_without_a_s
         await person.call("kill", id=sid)
 
 
-@pytest.mark.first_shape
 async def test_two_records_marked_in_one_tick_are_each_replayed_once(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -303,7 +308,6 @@ async def test_two_records_marked_in_one_tick_are_each_replayed_once(agent, tmp_
             await person.call("kill", id=sid)
 
 
-@pytest.mark.first_shape
 async def test_the_closed_run_is_left_by_the_rest_of_the_pass(agent, tmp_path):
     """A seat still due when its brief was lost (an `every` seat keeps its `seat_due`) is replayed, and
     the rest of the tick's pass leaves its closed run alone: no fill on top of the replay."""

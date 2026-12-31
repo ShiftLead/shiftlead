@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import seats_run
 
 from sessionorc import queue
 from sessionorc.agent_common import RpcError
@@ -14,6 +15,13 @@ from sessionorc.client import LocalClient
 from sessionorc.models import Session
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
 
 
 def _registry(tmp_path, *repos) -> None:
@@ -72,12 +80,13 @@ async def test_a_nodes_record_is_named_against_its_own_hosts_registry(agent, tmp
     assert await agent._record_repo(None) is None
 
 
-@pytest.mark.first_shape
 async def test_a_rerouted_copy_keeps_its_repo_and_team(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
-        tl = await _mk(person, tmp_path / "tl", "tl", team="beta", seat={"trigger": "asks", "tags": True})
-        rv = await _mk(person, tmp_path / "rv", "rv", team="beta", seat={"trigger": "asks"})
+        tl = await _mk(
+            person, tmp_path / "tl", "tl", team="beta", builtin="techlead", seat={"trigger": "asks", "tags": True}
+        )
+        rv = await _mk(person, tmp_path / "rv", "rv", team="beta", builtin="techlead", seat={"trigger": "asks"})
         w = await _mk(person, tmp_path / "w", "w", team="beta")
         async with LocalClient(caller=w) as c:
             first = (await c.call("msg", to=rv, text="which test covers TD-9?", kind="ask", about="TD-9"))["entry"]

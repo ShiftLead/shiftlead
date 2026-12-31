@@ -309,16 +309,9 @@ def test_add_takes_a_billing_with_the_add_and_on_a_node_after_it(monkeypatch, ca
     assert "grok:g was added, but its billing was not set" in capsys.readouterr().err
 
 
-@pytest.mark.first_shape
-@pytest.mark.integration
-async def test_the_verbs_are_the_persons_and_refused_before_the_switch(agent, tmp_path):
-    from conftest import park_ticks
-
-    from sessionorc import paths
-    from sessionorc.client import AgentError, LocalClient
-
-    await park_ticks(agent)
-    calls = {
+def _verbs(tmp_path) -> dict:
+    """Each login verb, with the arguments a call of it takes."""
+    return {
         "login_label": {"login": "grind", "label": "x"},
         "account_label": {"key": "claude-code:paul-k", "label": "x"},
         "login_note": {"login": "grind", "text": "x"},
@@ -328,11 +321,33 @@ async def test_the_verbs_are_the_persons_and_refused_before_the_switch(agent, tm
         "login_shell": {"login": "grind"},
         "login_add": {"tool": "claude-code", "path": str(tmp_path / "made"), "name": "made"},
     }
+
+
+@pytest.mark.first_shape
+@pytest.mark.integration
+async def test_the_verbs_are_refused_before_the_switch(agent, tmp_path):
+    from conftest import park_ticks
+
+    from sessionorc.client import AgentError, LocalClient
+
+    await park_ticks(agent)
     async with LocalClient() as c:
-        for m, k in calls.items():
+        for m, k in _verbs(tmp_path).items():
             with pytest.raises(AgentError, match="no logins until the switch-over"):
                 await c.call(m, **k)
         assert not (tmp_path / "made").exists()  # refused before the switch: no folder made
+
+
+@pytest.mark.integration
+async def test_the_verbs_are_the_persons(agent, tmp_path):
+    from conftest import park_ticks
+
+    from sessionorc import paths
+    from sessionorc.client import AgentError, LocalClient
+
+    await park_ticks(agent)
+    calls = _verbs(tmp_path)
+    async with LocalClient() as c:
         logins.save(_data(), "fixture", paths.home())
         assert (await c.call("login_set", login="grind", key="permission_wait", value=60))["change"] == (
             "claude-code:grind permission_wait set"

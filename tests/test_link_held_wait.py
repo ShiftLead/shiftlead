@@ -55,7 +55,6 @@ async def bring_back(agent, mux, after=0.2, snapshot_after=0.0):
     agent._snapshot_sent = True
 
 
-@pytest.mark.first_shape
 @pytest.mark.parametrize("rpc", ["wait", "pr_wait"])
 async def test_a_blocking_call_is_held_across_a_drop_and_sent_again_with_the_time_it_has_left(agent, rpc):
     as_node(agent)
@@ -70,7 +69,8 @@ async def test_a_blocking_call_is_held_across_a_drop_and_sent_again_with_the_tim
     got = await asyncio.wait_for(call, timeout=5)
     await back
     assert got == {"id": 7, "result": {"mail": [{"id": "m-1"}], "wake": {"cause": "mail"}}}
-    (first,), (again,) = old.sent, new.sent
+    # a switched node sends its tools' report on a new link, which is no held call
+    (first,), (again,) = [[s for s in mux.sent if s[0] == "forward"] for mux in (old, new)]
     assert again[0] == "forward" and again[1]["rpc"] == rpc and again[1]["caller"] == "ao-w"
     assert again[1]["token"] != first[1]["token"]
     assert 18.0 < again[1]["params"]["timeout"] < 19.9  # the time it has left, never the whole bound again

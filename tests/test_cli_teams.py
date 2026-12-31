@@ -75,6 +75,8 @@ def world(tmp_path, monkeypatch):  # noqa: C901 — TD-3730
         state["calls"].append((method, params))
         if method == "list":
             return state["sessions"]
+        if method == "last_login":  # `ao new` with no login named takes the last used (§4.9e)
+            return {"claude-code": "claude-code:test"}
         if method == "host":  # the build line `ao team start` ends with (design §4.7, TD-132 slice 5)
             if "host" not in state:
                 raise cli.AgentError("unknown method: host")  # a stub agent that answers no `host`
@@ -154,6 +156,9 @@ def world(tmp_path, monkeypatch):  # noqa: C901 — TD-3730
     monkeypatch.setattr(cli, "call_sync", fake_call)
     monkeypatch.chdir(tmp_path / "shiftlead")
     return tmp_path, state
+
+
+SHAPES = [pytest.param(False, marks=pytest.mark.first_shape, id="before"), pytest.param(True, id="after")]
 
 
 def creates(state):
@@ -1295,7 +1300,6 @@ def test_ao_new_and_ao_roles_read_the_org_overlay_too(world, capsys):
     assert "profile: repo-grind" in capsys.readouterr().out
 
 
-@pytest.mark.first_shape
 def test_ao_new_takes_the_badge_and_the_reach_block_from_its_directorys_repo(world, capsys, monkeypatch):
     """§4.9 *Home and reach* (TD-722): a hand-started session in a registered repo carries its repo's
     project badge and, where the project has more than one repo, its Project block — read from the
@@ -2357,6 +2361,23 @@ def test_new_with_a_team_keeps_a_roles_deliberately_empty_controllers(world):
 # ── ao td add: the terminal's Hand to the techlead (design §4.7 *Entries*, TD-218 slice 4) ─────
 
 
+def _resolved_at_home(params):
+    """`entry_add` with no `teams`: the home resolves the repo and its seat itself."""
+    # a registered checkout here, sent by its path: after the cut-over the home picks its built-in tech lead (§4.9e)
+    if params["repo"].startswith("/"):
+        return {
+            "id": "m-1",
+            "to": "ao-shiftlead-techlead-ao",
+            "repo": Path(params["repo"]).name,
+            "type": params["type"],
+            "read_when": "fills this seat",
+        }
+    # a call by name, resolved at the home (a session's, TD-995; a node's, TD-1404)
+    if params["repo"] not in ("samscrape", "contractmatch"):  # the home's registry
+        raise cli.AgentError(f"no registered repo is {params['repo']!r} (the home's repos registry lists 2)")
+    return {"id": "m-1", "to": "ao-seat", "repo": params["repo"], "type": params["type"]}
+
+
 def _td_world(world, monkeypatch, *, seat=True, declared=None):
     """The world with a techlead seat on ao-grind and an `entry_add` that answers as the agent does;
     `declared`, the ledger's `Team` vocabulary in the home's repo reading (none: no reading)."""
@@ -2377,10 +2398,8 @@ def _td_world(world, monkeypatch, *, seat=True, declared=None):
             return {root: {"name": "shiftlead", "root": root, "ledger": {"declared_teams": declared}}}
         assert method == "entry_add", method
         handed.append(params)
-        if "teams" not in params:  # a call by name, resolved at the home (a session's, TD-995; a node's, TD-1404)
-            if params["repo"] not in ("samscrape", "contractmatch"):  # the home's registry
-                raise cli.AgentError(f"no registered repo is {params['repo']!r} (the home's repos registry lists 2)")
-            return {"id": "m-1", "to": "ao-seat", "repo": params["repo"], "type": params["type"]}
+        if "teams" not in params:
+            return _resolved_at_home(params)
         if not params["teams"]:
             raise cli.AgentError("no team services shiftlead: there is no techlead seat to hand it to (design §4.10)")
         if not params["teams"][0]["seat"]:
@@ -2399,8 +2418,8 @@ def _td_world(world, monkeypatch, *, seat=True, declared=None):
     return tmp_path, handed
 
 
-@pytest.mark.first_shape
-def test_td_add_hands_the_words_to_the_repos_techlead_seat(world, capsys, monkeypatch):
+@pytest.mark.parametrize("cut", SHAPES)
+def test_td_add_hands_the_words_to_the_repos_techlead_seat(world, capsys, monkeypatch, cut):
     tmp_path, handed = _td_world(world, monkeypatch)
     assert cli.main(["td", "add", "--repo", "shiftlead", "--type", "feature", "a", "picker for the lane"]) == 0
     assert handed == [
@@ -2408,13 +2427,15 @@ def test_td_add_hands_the_words_to_the_repos_techlead_seat(world, capsys, monkey
             "repo": str(tmp_path / "shiftlead"),
             "type": "feature",
             "text": "a picker for the lane",
-            "teams": [{"team": "ao-grind", "seat": "ao-shiftlead-techlead-ao"}],
             "team": "",
             "priority": "medium",  # the form's **Priority** pick, *medium* when absent (TD-851)
+            # before the cut-over the definitions' seats go with the call
+            **({} if cut else {"teams": [{"team": "ao-grind", "seat": "ao-shiftlead-techlead-ao"}]}),
         }
     ]
     out = capsys.readouterr().out.splitlines()
-    assert out == ["m-1 handed to techlead-ao (shiftlead, feature)", "ao-shiftlead-techlead-ao: fills this seat"]
+    seat = "ao-shiftlead-techlead-ao" if cut else "techlead-ao"  # a definition's seat is named by its name
+    assert out == [f"m-1 handed to {seat} (shiftlead, feature)", "ao-shiftlead-techlead-ao: fills this seat"]
     # standard input when there are no words, the Type debt unless said, and the result under --json
     monkeypatch.setattr(sys, "stdin", io.StringIO("  the parser drops\na trailing line\n"))
     assert cli.main(["--json", "td", "add", "--repo", "shiftlead"]) == 0
@@ -2458,7 +2479,6 @@ def test_td_add_team_hands_to_that_teams_seat_and_a_blank_one_takes_the_ledgers_
     assert len(handed) == 2
 
 
-@pytest.mark.first_shape
 def test_td_add_priority_carries_the_pick_and_medium_without_it(world, capsys, monkeypatch):
     """`ao td add --priority` is the form's **Priority** pick (§4.7 *Entries*, TD-851): carried to
     `entry_add`, *medium* with no flag, and a word outside the ledger's three refused by the parser."""
@@ -2471,7 +2491,6 @@ def test_td_add_priority_carries_the_pick_and_medium_without_it(world, capsys, m
     assert len(handed) == 2
 
 
-@pytest.mark.first_shape
 def test_td_add_runs_from_the_persons_own_shell_and_a_session_names_another_repo(world, capsys, monkeypatch):
     """§4.8 *The person's own shell is the person* (TD-580): inside a pane the record decides — a shell
     with no role, team or controller is handed on as the person is. Any other session (§4.7 *Entries*,
@@ -2548,7 +2567,6 @@ def test_td_add_says_when_standard_input_cannot_be_read(world, capsys, monkeypat
     assert "standard input could not be read" in capsys.readouterr().err and not handed
 
 
-@pytest.mark.first_shape
 def test_td_add_from_a_worktree_hands_the_main_checkout(world, capsys, monkeypatch):
     """The repo defaults to the one the command is run in, and a worktree's path is not in the
     registry: it is the main checkout that `entry_add` is handed."""
@@ -2690,15 +2708,20 @@ def test_balance_now_reads_the_numbers_as_the_tick_gathers_them():
 
 
 @pytest.mark.first_shape
-def test_a_role_with_no_context_takes_300k_and_a_seat_and_a_persons_own_session_none(world, capsys):
-    """TD-249 slice 4, design §4.8 *The bound has two layers*: 300k is the default of every role that
-    sets no `context:` — the manager's and an attended member's included in a team start — while a
-    seat's record takes none, and neither does a session a person starts for themselves."""
-    tmp_path, state = world
+def test_a_team_start_plans_300k_for_every_role_and_none_for_a_seat(world):
+    tmp_path, _ = world
     _reader_org(tmp_path)
     planned = teams.plan(orgmod.load(), "ao-grind", HOST)
     assert planned.lead.context_bound == 300_000 and planned.techlead.context_bound is None
     assert {m.context_bound for m in planned.members} == {300_000}
+
+
+def test_a_role_with_no_context_takes_300k_and_a_seat_and_a_persons_own_session_none(world, capsys):
+    """TD-249 slice 4, design §4.8 *The bound has two layers*: 300k is the default of every role that
+    sets no `context:` — an attended member's included — while a session a person starts for themselves
+    takes none."""
+    tmp_path, state = world
+    _reader_org(tmp_path)
     assert cli.main(["new", "me", "--team", "ao-grind", "--unattended"]) == 0  # no role, so no role's bound
     assert cli.main(["new", "mine", "--team", "ao-grind", "--role", "plain"]) == 0  # attended: a person's own
     assert cli.main(["new", "bot", "--team", "ao-grind", "--role", "plain", "--unattended"]) == 0

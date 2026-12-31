@@ -382,20 +382,15 @@ async def test_a_member_of_a_team_over_its_line_is_refused_a_new_claim(agent, tm
         assert rec.balance_refused is None, "the line cleared and it claimed: nothing left to ring"
 
 
-@pytest.mark.first_shape
 async def test_a_stage_session_claims_the_one_entry_its_lane_names_over_the_line(agent, tmp_path):
     """Design §4.9d *Holds new work* (TD-2065): after the cut-over an entry already in a stage carries on while its
     team is over a line, so the claim of the session the home started for it, its lane that one entry, passes; any
-    other entry, the same entry from a member whose lane is wider, and any claim before the cut-over (the
-    first shape's rule, §6 *Balance*) is refused."""
+    other entry and the same entry from a member whose lane is wider are refused."""
     await park_ticks(agent)
     async with LocalClient() as person:
         g = await _member(person, tmp_path, "g1", unattended=True)
         agent.sessions[g].lane = ["TD-900"]
         _mark(agent)
-        with pytest.raises(AgentError, match="over its line"):
-            await person.call("progress", id=g, ref="TD-900", status="claimed")  # before the cut-over: held
-        agent._first_shape_off = True
         await person.call("progress", id=g, ref="TD-900", status="claimed")
         assert any(e.ref == "TD-900" and e.status == "claimed" for e in agent.sessions[g].progress)
         with pytest.raises(AgentError, match="over its line"):
@@ -403,6 +398,18 @@ async def test_a_stage_session_claims_the_one_entry_its_lane_names_over_the_line
         agent.sessions[g].lane = ["TD-902", "TD-903"]
         with pytest.raises(AgentError, match="over its line"):
             await person.call("progress", id=g, ref="TD-902", status="claimed")
+
+
+@pytest.mark.first_shape
+async def test_before_the_cut_over_the_one_entry_of_its_lane_is_refused_too(agent, tmp_path):
+    """The first shape's rule (§6 *Balance*): before the cut-over any claim over the line is refused."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        g = await _member(person, tmp_path, "g1", unattended=True)
+        agent.sessions[g].lane = ["TD-900"]
+        _mark(agent)
+        with pytest.raises(AgentError, match="over its line"):
+            await person.call("progress", id=g, ref="TD-900", status="claimed")
 
 
 async def test_a_seat_an_interactive_member_and_another_team_are_not_refused(agent, tmp_path):
@@ -479,7 +486,6 @@ async def test_a_refused_member_is_neither_nudged_nor_told_of_its_lane_while_the
 # -- the notes (slice 3) ----------------------------------------------------------------------------
 
 
-@pytest.mark.first_shape
 async def test_a_started_switched_team_with_no_live_session_is_held_over_its_line(agent, tmp_path):
     """Design §6 *Balance*, after the cut-over; §4.9d *Holds new work* (TD-2540): a switched team is read against its
     `repo` key with no live session, so a started team over its line is offered no new entry (`over_line`, which the
@@ -494,9 +500,6 @@ async def test_a_started_switched_team_with_no_live_session_is_held_over_its_lin
     agent._host_rec["teams"] = {"db": {"started": {"since": NOW.isoformat(), "by": "person"}}}
     now = datetime.now(UTC)
 
-    await agent._balance_marks(now)
-    assert "balance" not in agent._host_rec["teams"]["db"], "before the cut-over: no live member, no mark"
-    agent._first_shape_off = True
     await agent._balance_marks(now)
     mark = agent._host_rec["teams"]["db"]["balance"]
     assert mark["repo"] == root and mark["crossed"] == [{"line": "prs", "value": 9, "limit": 8}]
@@ -523,6 +526,17 @@ async def test_a_started_switched_team_with_no_live_session_is_held_over_its_lin
     assert not over_line(agent._host_rec["teams"], "db")
 
 
+@pytest.mark.first_shape
+async def test_before_the_cut_over_a_team_with_no_live_member_takes_no_mark(agent, tmp_path):
+    await park_ticks(agent)
+    agent._repos[str(tmp_path / "repo")] = {"name": "shiftlead", **_prs(9)}
+    teams = {"db": {"repo": "shiftlead", "host": agent.host, "balance": {"prs": 8}}}
+    settings_mod.save({"cut_over": "2026-12-01", "teams": teams})
+    agent._host_rec["teams"] = {"db": {"started": {"since": NOW.isoformat(), "by": "person"}}}
+    await agent._balance_marks(datetime.now(UTC))
+    assert "balance" not in agent._host_rec["teams"]["db"]
+
+
 async def test_a_stopped_switched_team_carries_no_mark_and_is_told_nothing(agent, tmp_path):
     """§6 *Balance*, §4.9d *Holds new work* (TD-2540): a stopped switched team is offered nothing, so it is not read;
     a mark it carried goes with nobody told, and a Start reads it again."""
@@ -547,10 +561,9 @@ async def test_a_stopped_switched_team_carries_no_mark_and_is_told_nothing(agent
 
 
 @pytest.mark.first_shape
-async def test_a_switched_team_reads_its_repo_key_and_never_its_seats_queue(agent, tmp_path, monkeypatch):
-    """§6 *Balance*, §4.9d *Holds new work* (TD-2540): with live sessions, a switched team is read against its `repo`
-    key, not the repo its records name, and its `review` line is not read though a seat's queue is past its bound —
-    the two readings the first shape made that the cut-over drops."""
+async def test_before_the_cut_over_a_team_reads_its_records_repo_and_its_seats_queue(agent, tmp_path, monkeypatch):
+    """§6 *Balance*, the first shape: the repo the team's records name is read, and a seat's queue past its bound
+    crosses the `review` line."""
     await park_ticks(agent)
     keyed, other = str(tmp_path / "keyed"), str(tmp_path / "other")
     agent._repos[keyed] = {"name": "shiftlead", **_prs(2)}
@@ -571,7 +584,27 @@ async def test_a_switched_team_reads_its_repo_key_and_never_its_seats_queue(agen
         crossed = {c["line"] for c in agent._host_rec["teams"]["db"]["balance"]["crossed"]}
         assert crossed == {"prs", "review"}, "the first shape reads the records' repo and the seat's queue"
 
-        agent._first_shape_off = True
+
+async def test_a_switched_team_reads_its_repo_key_and_never_its_seats_queue(agent, tmp_path, monkeypatch):
+    """§6 *Balance*, §4.9d *Holds new work* (TD-2540): with live sessions, a switched team is read against its `repo`
+    key, not the repo its records name, and its `review` line is not read though a seat's queue is past its bound —
+    the two readings the first shape made that the cut-over drops."""
+    await park_ticks(agent)
+    keyed, other = str(tmp_path / "keyed"), str(tmp_path / "other")
+    agent._repos[keyed] = {"name": "shiftlead", **_prs(2)}
+    agent._repos[other] = {"name": "elsewhere", **_prs(30)}
+    teams = {"db": {"repo": "shiftlead", "balance": {"prs": 8, "review": True}}}
+    settings_mod.save({"cut_over": "2026-12-01", "teams": teams})
+    agent._host_rec["teams"] = {"db": {"started": {"since": NOW.isoformat(), "by": "person"}}}
+    async with LocalClient() as person:
+        g = await _member(person, tmp_path, "g1", team="db")
+        seat = await _member(person, tmp_path, "tl", team="db")
+        agent.sessions[g].repo = agent.sessions[seat].repo = other
+        agent.sessions[g].review = {"reader": "techlead", "held": ["**"], "bound": "90m"}
+        agent.sessions[seat].seat = {"trigger": "asks"}
+        waited = (datetime.now(UTC) - timedelta(hours=5)).isoformat()
+        monkeypatch.setattr(agent.sessions[seat], "prs_waiting", lambda home=None: {"n": 1, "oldest": waited})
+
         await agent._balance_marks(datetime.now(UTC) + timedelta(hours=1))
         assert "balance" not in agent._host_rec["teams"]["db"], "its repo key is under its line; review is not read"
         agent._repos[keyed] = {"name": "shiftlead", **_prs(9)}
@@ -730,11 +763,10 @@ async def test_a_teams_started_mark_is_set_cleared_and_served_on_the_host_read(a
         assert set((await person.call("host"))["team_marks"]["db"]) == {"stopped"}
 
 
-@pytest.mark.first_shape
 async def test_a_switched_teams_stop_time_clears_its_started_mark_once(agent):
     """§6 *Team stop time*, *After the cut-over* (TD-2065): at the instant the home clears a switched team's mark and
-    writes `stopped` by the stop time; a Start after the instant is not stopped again, and a team that is not switched,
-    or any team before the cut-over, keeps its mark."""
+    writes `stopped` by the stop time; a Start after the instant is not stopped again, and a team that is not switched
+    keeps its mark."""
     await park_ticks(agent)
     now = datetime.now(UTC)
     past = (now - timedelta(minutes=5)).isoformat()
@@ -749,9 +781,6 @@ async def test_a_switched_teams_stop_time_clears_its_started_mark_once(agent):
         "old": {"started": dict(since)},
         "late": {"started": {"since": (now - timedelta(minutes=1)).isoformat(), "by": "schedule"}},
     }
-    settings_mod.save({"teams": teams})
-    await agent._team_stop_marks(now)
-    assert all("started" in agent._host_rec["teams"][t] for t in teams), "before the cut-over nothing is cleared"
     settings_mod.save({"cut_over": "2026-12-01", "teams": teams})
     await agent._team_stop_marks(now)
     marks, past = agent._host_rec["teams"], settings_mod.teams(settings_mod.load())["db"]["until"]  # as stored
@@ -760,3 +789,15 @@ async def test_a_switched_teams_stop_time_clears_its_started_mark_once(agent):
     assert json.loads(paths.host_file().read_text())["teams"]["db"]["stopped"]["by"] == "until"
     await agent._team_stop_marks(now)
     assert marks["db"] == {"stopped": {"at": past, "by": "until"}}, "spent: a second pass writes nothing"
+
+
+@pytest.mark.first_shape
+async def test_before_the_cut_over_a_stop_time_clears_no_started_mark(agent):
+    await park_ticks(agent)
+    now = datetime.now(UTC)
+    past = (now - timedelta(minutes=5)).isoformat()
+    since = {"since": (now - timedelta(hours=1)).isoformat(), "by": "person"}
+    agent._host_rec["teams"] = {"db": {"started": dict(since)}}
+    settings_mod.save({"teams": {"db": {"repo": "shiftlead", "host": agent.host, "until": past}}})
+    await agent._team_stop_marks(now)
+    assert "started" in agent._host_rec["teams"]["db"]

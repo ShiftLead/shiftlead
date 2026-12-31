@@ -300,7 +300,6 @@ def test_ao_flow_list_marks_the_format3_builtins_not_yet_in_use(tmp_path, monkey
     assert any(ln.startswith("flow td") and "format 3" not in ln for ln in lines), "the first shape's stay in use"
 
 
-@pytest.mark.first_shape
 def test_on_a_switched_home_ao_flow_list_marks_no_format3_flow_not_yet_in_use(tmp_path, monkeypatch, capsys):
     """TD-2467: once the cut-over's marker is written, the format-3 flows are the ones teams run, so the list marks
     none of them *not yet in use*, the built-ins nor the home's own nor a repo's, and `--json` says `in_use` for each
@@ -315,14 +314,8 @@ def test_on_a_switched_home_ao_flow_list_marks_no_format3_flow_not_yet_in_use(tm
     o.mkdir(parents=True)
     (o / "flow.yml").write_text(yaml.safe_dump(flow()))
 
-    def rows() -> dict[str, dict]:
-        return {r["name"]: r for r in flowdefs.visible([tmp_path / "repo"]) if r["name"] in ("mine", "ours")}
-
-    before = rows()
-    assert before["mine"]["in_use"] is False, "before the marker, a repo's format-3 flow is not in use"
-    assert before["ours"]["in_use"] is False, "before the marker, the home's own format-3 flow is not in use"
     (home / "settings.yml").write_text("cut_over: '2026-11-29'\n")
-    after = rows()
+    after = {r["name"]: r for r in flowdefs.visible([tmp_path / "repo"]) if r["name"] in ("mine", "ours")}
     assert after["mine"]["in_use"] is True
     assert after["ours"]["in_use"] is True and after["ours"]["format"] == flow3.FORMAT, after["ours"]
     assert all(r["in_use"] is True for r in flow3.builtins())
@@ -335,6 +328,18 @@ def test_on_a_switched_home_ao_flow_list_marks_no_format3_flow_not_yet_in_use(tm
     assert cli.main(["--json", "flow", "list"]) == 0
     rows = json.loads(capsys.readouterr().out)
     assert all(r["in_use"] is True for r in rows if r.get("format") == flow3.FORMAT)
+
+
+@pytest.mark.first_shape
+def test_before_the_marker_the_homes_own_format3_flow_is_not_in_use(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    for d in (tmp_path / "repo" / ".shiftlead" / "flows" / "mine", home / "flows" / "ours"):
+        d.mkdir(parents=True)
+        (d / "flow.yml").write_text(yaml.safe_dump(flow()))
+    rows = {r["name"]: r for r in flowdefs.visible([tmp_path / "repo"]) if r["name"] in ("mine", "ours")}
+    assert rows["mine"]["in_use"] is False, "before the marker, a repo's format-3 flow is not in use"
+    assert rows["ours"]["in_use"] is False, "before the marker, the home's own format-3 flow is not in use"
 
 
 def test_a_flow_nested_past_the_parsers_depth_is_one_problem():

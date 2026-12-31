@@ -7,6 +7,7 @@ from __future__ import annotations
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 from _v3board import ref_of, write_board
@@ -22,6 +23,14 @@ from shiftlead.ui import queue as ui_queue
 from shiftlead.ui.settings_page import director_card
 
 SHELL = {"adapter": "agentshell", "argv": ["bash", "--norc", "--noprofile"], "unattended": True, "supervised": True}
+
+
+@pytest.fixture(autouse=True)
+def _fills(request, monkeypatch):
+    """A fill on a switched home picks its login from the record's list (`test_director_on_login`'s); here it replays
+    its launch as it stands."""
+    if "agent" in request.fixturenames:
+        monkeypatch.setattr(request.getfixturevalue("agent"), "_builtin_login", AsyncMock(return_value={}))
 
 
 @pytest.fixture(autouse=True)
@@ -626,7 +635,6 @@ def test_a_director_ask_draws_by_its_first_about_never_its_words():
     assert ui_queue.want_of(homed, "needs") != "read", "an ask is counted as a question is"
 
 
-@pytest.mark.first_shape
 async def test_a_watch_fill_stamps_what_it_watches_at_the_fill_and_a_replay_carries_it(agent, tmp_path):
     """Review of #5164, findings 3 and 5: the fill stamps the digest read at the fill, not the one its due was first
     set on (a due that waited would be due again with nothing changed since the fill); a later replay carries it."""
@@ -791,7 +799,6 @@ def test_pass_up_refuses_shows(capsys):
     assert "--shows does not apply" in capsys.readouterr().err
 
 
-@pytest.mark.first_shape
 @pytest.mark.parametrize("close", ["seat", "work-off", "person", "a-day"])
 async def test_the_seats_questions_outlive_its_close_and_the_answer_reaches_the_next_fill(
     agent, tmp_path, live, monkeypatch, close

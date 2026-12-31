@@ -311,7 +311,6 @@ async def test_the_host_gives_the_forms_lines_alone_and_none_of_the_sorters(agen
     assert set(stubs.needles) == {"FRICTION:"}
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_every_line_from_two_profiles_a_gone_directory_and_a_node(agent, tmp_path, monkeypatch, capsys, no_scrub):
     default = tmp_path / "claude"
@@ -319,6 +318,10 @@ async def test_every_line_from_two_profiles_a_gone_directory_and_a_node(agent, t
     (agent_home := Path(os.environ["SHIFTLEAD_HOME"])).mkdir(exist_ok=True)
     (agent_home / "profiles.yml").write_text(
         f"profiles:\n  one: {{adapter: claude-code}}\n  two: {{adapter: claude-code, config_dir: {other}}}\n"
+    )
+    (agent_home / "logins.yml").write_text(  # the same two folders, as a switched home names them (§4.2b)
+        f"logins:\n  claude-code:one: {{folder: {default}}}\n  claude-code:two: {{folder: {other}}}\n"
+        "accounts: {}\nforgotten: {}\n"
     )
     monkeypatch.setattr(adapters, "names", lambda: ["claude-code"])
     write(
