@@ -2152,8 +2152,8 @@ class _Facts(NamedTuple):
     live: Mapping[str, str]
     pressing: Mapping[str, Mapping[str, Any]]
     held_by: Mapping[str, str]
-    decided_lines: Any
-    go: Mapping[str, Any]
+    decided_lines: list[tuple[dict[str, Any], set[str]]]
+    go: Mapping[str, list[str]]
     restart_homes: set[str]
     designs: Mapping[str, Mapping[str, Any]]
     origins: Mapping[str, str]
@@ -2409,6 +2409,7 @@ def _facts(
     archived: Mapping[str, Mapping[str, Any]],
     edges: _Edges,
     records: list[Any],
+    recs: list[Any],
     questions: list[Any],
     handed: Iterable[Mapping[str, Any]],
     host: str,
@@ -2421,7 +2422,6 @@ def _facts(
 ) -> _Facts:
     """What the open rows are read from. Stamps each member of `open_` with its counted work and, a held build, its
     design."""
-    recs = [r for r in records if is_live(r)]
     # every record's state by id, ended ones too: an answered question's asker exited or closed is gone (TD-1316)
     states = {str(r.id): str(getattr(r, "state", "") or "") for r in records}
     names = {str(r.id): str(getattr(r, "name", "") or r.id) for r in records}
@@ -2553,7 +2553,7 @@ def reading(
     for name, r in rs.by_name.items():
         _repo_prs(prs, name, r, open_, held)
     facts = _facts(
-        rs, repos, open_, archived, edges, records, list(questions), handed, host, now, xref, held, holds, prs,
+        rs, repos, open_, archived, edges, records, recs, list(questions), handed, host, now, xref, held, holds, prs,
         disk_full or {},
     )  # fmt: skip
     row = functools.partial(_row, facts, archived, closed_at)
