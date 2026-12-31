@@ -2,17 +2,18 @@
  "id": "TD-3713",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3713",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3713",
  "pr": 7483,
- "entered_at": "2026-12-31T10:04:34Z",
+ "entered_at": "2026-12-31T10:21:56Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "329ce629f425ba501e42b98de732b192f306b99a",
+   "head": "cab71add1052ebf19dfbcd1322b58ecd47f233e1",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T10:04:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at cab71add10. Both findings of the review at 329ce629f4 are dealt with: a moved row under a press's mark keeps its answer_line, with a test, and _facts is gone. Two minor findings, neither blocking. 1. minor: TD-4778 understates its fault. It says the crash needs a live claim that names a PR; in _repo_prs the second loop calls .get on every open PR for any live claim on an entry with no PR by branch, so a claim naming no PR raises the same AttributeError (reproduced with both). Its Why and Done when should say so. 2. minor: the pull request files TD-4782 (the touch arrows' flaky test), but its body, which should say what was found on the way, names only TD-4777 and TD-4778. Checked: old and new code compared call by call (reading, card_index, lay_held, counted_work, board_hold, _mail_hold, design_prs, _wait, _state_word, rank.intent, rank.derive) over 86 non-browser test files, 1574 passed, over 1000 readings; the only 7 differences came from a test that patches held_map in the new module alone, and went once the old copy followed the patch. _rank_flush was read by eye. test_queue_slices.py and test_moved_needs.py pass on the code before the cut. Ruff's C901 passes on the three files, no mark in src names TD-3713, and the head's precheck is green.",
+   "by": "ao-shiftlead-review-td-3713",
+   "to": "protected-read",
+   "head": "cab71add1052ebf19dfbcd1322b58ecd47f233e1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3713",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T10:05:24Z",
+    "ended": "2026-12-31T10:21:56Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 887988,
+      "cache_write": 123179,
+      "input": 18,
+      "output": 9315,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3494
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 10551,
+      "cache_read": 1049004,
+      "cache_write": 133378,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4879
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T10:21:56Z"
   }
  ],
  "intent": null,
