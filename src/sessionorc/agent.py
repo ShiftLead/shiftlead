@@ -48,6 +48,7 @@ from sessionorc import (
     diskbook,
     endedbook,
     entryid,
+    firststart,
     gil,
     heap,
     hosts,
@@ -6882,6 +6883,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "serve":
         # `SHIFTLEAD_TMUX_SOCKET` names a private tmux server (TD-298), as the tests and `scripts/look_home.py`
         # use: a scratch home's agent never lists or drives the default server's sessions.
+        if why := firststart.prepare():  # before the agent writes anything of its own (§4.9e, TD-4748)
+            log.error("%s", why)
+            return 1
         tmux = Tmux(socket_name=os.environ.get("SHIFTLEAD_TMUX_SOCKET") or None)
         agent = HostAgent(tmux=tmux)
         agent._quiet_until = time.monotonic() + agent_common.START_QUIET

@@ -78,6 +78,13 @@ pdm run ao service install             # instead of the two `serve`/`ui` termina
 loginctl enable-linger                 # keeps those units running after logout and across a reboot
 ```
 
+A new home starts on logins and flows with no command: add a login, then make a team (below).
+
+**Upgrading from a ShiftLead of before profiles gave way to logins** (release note, TD-4748): the one-time move,
+`ao switch-over`, is gone. A home that never ran it (it holds a `profiles.yml`, or teams or a director in `org.yml`)
+does not start: the host agent says so and changes nothing. Run `ao switch-over check --answers` and
+`ao switch-over move` on a ShiftLead from before TD-4748 first, then upgrade (design §4.9e).
+
 That is the whole install. With the units installed and the step below not taken, `ao service status` and `ao doctor`
 may warn that tmux runs *under the user manager* and that there is no watch timer. Both are expected, and everything
 works.

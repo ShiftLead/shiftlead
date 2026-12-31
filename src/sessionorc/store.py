@@ -480,7 +480,7 @@ class HostStore:
         self.path = path or paths.host_file()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         # the host agent's own store sets it (design §4.4 *A push builds the records that changed*, TD-2588): told
-        # after each save that is not `quiet`, from whatever thread saved; a switch-over's stores set none
+        # after each save that is not `quiet`, from whatever thread saved
         self.on_save: Callable[[], None] | None = None
 
     def load(self) -> dict[str, Any]:  # noqa: C901 — TD-3723

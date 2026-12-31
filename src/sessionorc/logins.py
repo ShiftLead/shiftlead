@@ -173,7 +173,7 @@ def _load(home: Path | None) -> dict[str, Any] | None:
 def save(data: Mapping[str, Any], change: str, home: Path | None = None) -> bool:
     """Write the host's logins as one replace, then commit it as `logins: <change>` (§4.2b *Where it lives*), so it is
     never committed later as *edited by hand*. True when a commit was made, at the home, where it is among
-    `defs.TRACKED` (beside `profiles.yml` until the switch-over takes that out, TD-1976); none on a node, whose home is
+    `defs.TRACKED`; none on a node, whose home is
     no tree and whose file is untracked."""
     p = path(home)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -201,7 +201,7 @@ def update(change: Callable[[dict[str, Any]], str | None], home: Path | None = N
     with _LOCK:
         data = load(home)
         if data is None:
-            raise LoginError("this host has no logins until the switch-over (design §4.2b)")
+            raise LoginError("this host has no logins.yml (design §4.2b)")
         words = change(data)
         if words:
             save(data, words, home)

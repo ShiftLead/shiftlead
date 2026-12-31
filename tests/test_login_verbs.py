@@ -333,7 +333,7 @@ async def test_the_verbs_are_refused_before_the_switch(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as c:
         for m, k in _verbs(tmp_path).items():
-            with pytest.raises(AgentError, match="no logins until the switch-over"):
+            with pytest.raises(AgentError, match="no logins.yml"):
                 await c.call(m, **k)
         assert not (tmp_path / "made").exists()  # refused before the switch: no folder made
 

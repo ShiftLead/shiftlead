@@ -21,7 +21,7 @@ from sessionorc import paths, yamltext
 
 log = logging.getLogger(__name__)
 
-# `logins.yml` beside `profiles.yml` until the switch-over takes that out (§4.2b *Where it lives*, TD-1974, TD-1976)
+# `logins.yml` beside `profiles.yml` (§4.2b *Where it lives*, TD-1974)
 TRACKED = ("org.yml", "profiles.yml", "logins.yml", "settings.yml")
 # the org's flow, role and brief directories (§4.9c *Where flows and roles live*, TD-313; *Where a brief lives*,
 # TD-2865): whole files under each

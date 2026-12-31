@@ -54,12 +54,8 @@
     `teams.<team>` after the cut-over, `builtins` and `repos.<repo>.builtins`.
   - **The Flows page's Save** (`flow_save`, §4.9c *A switch or a rename re-keys the records*): a renamed stage's
     key in `teams.<team>.at_once`, for each switched team on that flow.
-  - **The switch-over window's move** (§4.9e): the switched `teams`, `builtins.default` and `cut_over`, once,
-    and it drops `sweep.profile`. Its `cut_over` marker step keeps the file's other lines as written, comments
-    with them.
-  - **`ao switch-over undo`** (§4.9e *Going back*): every key, by copying the backup's `settings.yml` back over the
-    home's as the person had it, comments and all (removing the home's where the backup held none), then
-    stripping the `cut_over` line.
+  - **A new home's first start** (§4.9e *A new home, and one of the old shape*): `cut_over`, and
+    `builtins.default` where it writes the file whole.
   - **The host agent's two migrations**: its one-time td-max write of `max: off` under `teams` and of
     `scale.migrated` (§4.9 *On by default*), and its move of a per-profile `usage_gate:` key to its account
     (§6 *A reserve is the account's*, TD-1581).

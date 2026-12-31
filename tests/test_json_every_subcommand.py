@@ -1,5 +1,4 @@
-"""TD-2464, design §4.7 *Every subcommand*: every `ao` subcommand takes `--json` after it, as `ao --json` before it.
-What the `switch-over` verbs print under it is held in `test_switchover_commands.py`."""
+"""TD-2464, design §4.7 *Every subcommand*: every `ao` subcommand takes `--json` after it, as `ao --json` before it."""
 
 from __future__ import annotations
 
@@ -30,7 +29,7 @@ def test_every_leaf_subcommand_takes_json_after_it():
 
 def test_the_named_ones_parse_with_json_after_them():
     ap = cli.build_parser()
-    for argv in (["builtins", "show"], ["switch-over", "check"], ["switch-over", "move"], ["switch-over", "undo"]):
+    for argv in (["builtins", "show"],):
         assert ap.parse_args([*argv, "--json"]).json is True
         assert ap.parse_args(["--json", *argv]).json is True
         assert ap.parse_args(argv).json is False

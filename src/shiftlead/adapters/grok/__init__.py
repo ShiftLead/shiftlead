@@ -252,7 +252,7 @@ class GrokAdapter:
     implements: frozenset[str] = frozenset(
         {
             *("composer", "title", "find", "home_env", "install_command", "signin_command", "is_home", "identity"),
-            *("models", "model_family", "model_arg", "new_home", "make_home", "handoff", "credentials_ok"),
+            *("models", "model_arg", "new_home", "make_home", "handoff", "credentials_ok"),
             *("background", "context", "conversations", "links", "prompts", "spend", "limit_dialog"),
         }
     )
@@ -696,11 +696,6 @@ class GrokAdapter:
             "plan": None,
             "billing": AUTH_BILLING.get(entry.get("auth_mode") if isinstance(entry.get("auth_mode"), str) else ""),
         }
-
-    def model_family(self, model: str) -> str | None:
-        """The family a model id maps to through this adapter's table (§4.2b): what the switch-over pins a login to
-        where every profile on its folder names one model. None where the table has no such model."""
-        return model_family(model)
 
     def model_arg(self, family: str, home: Path | None = None) -> str:
         """The id a launch on a login hands `--model` for a family (§4.3, §4.9e): `model_arg`, the inverse of
