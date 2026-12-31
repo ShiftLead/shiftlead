@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4809",
+ "holder": null,
  "branch": "design-td-4809",
  "pr": 7536,
  "entered_at": "2026-12-31T19:20:55Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "4a0911abfd2bdeaf31007c9c8d234c4cd9ed4877",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "4a0911abfd2bdeaf31007c9c8d234c4cd9ed4877",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T19:20:55Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 4a0911abfd against promote.py, agent_promote.py, settings.py, repoconfig.py and ledger.py: nothing blocks. Three minor, for the builds. 1 minor: the synopsis says that with a number set you are not warned while versions keep passing, but design \u00a76 quiets the warning only while the count is known and below the number; with the number reached and something holding it, or the count unknown, you are warned as before. 2 minor: design \u00a76 'The precheck on main' still says that while merges land faster than a run, the person's press is the way through; with a number set the number is a second way, and TD-4814 should reword it. 3 minor: the number's start asks that the passed commit's checks pass as 'What is kept' asks, which needs a cadence/precheck success; in a repo with no precheck, a build applying that test to a green head would never start, against the design's own line that the number there skips the settle and wait, and TD-4814's Done when has no such case. TD-4814 should say a green head passes and test it.",
+   "by": "ao-shiftlead-fact-check-td-4809",
+   "to": "merge",
+   "head": "4a0911abfd2bdeaf31007c9c8d234c4cd9ed4877",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4809",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T19:21:46Z",
+    "ended": "2026-12-31T19:25:02Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2071032,
+      "cache_write": 170300,
+      "input": 32,
+      "output": 17503,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0634
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T19:25:02Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "4a0911abfd2bdeaf31007c9c8d234c4cd9ed4877",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
