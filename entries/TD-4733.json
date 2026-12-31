@@ -2,18 +2,19 @@
  "id": "TD-4733",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4733",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4733",
  "pr": 7489,
- "entered_at": "2026-12-31T12:11:57Z",
+ "entered_at": "2026-12-31T12:14:23Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "d14d606f532980971d7e055efa614cb486462b7e",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "d14d606f532980971d7e055efa614cb486462b7e",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T12:11:57Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at d14d606f53. Ready: the design's account of today's code (card_page_find's order, what the view passes over, the two board reads, the chips after the view, data-now read only for a unit the card lost) and every median and range in its tables check against src/shiftlead/ui and docs/history/TD-4733.md; Worth keeping's three answers hold and the third can be counted. Two minors. (1) minor, still at this head from the first read: docs/design/4.5-ui.md, The card page's own time item 2, and TD-4786 Fix 2 say a moved row is found by card_index, but card_index holds no loose card; card_page_goto (src/shiftlead/ui/queue.py) then walks the loose cards' own rows, and the builder must keep that or a row= or r: unit naming a loose card's ref opens nowhere. (2) minor: docs/synopses/TD-4733.md, What it rules out, says 'Allowing this page more time'; the design's Not taken names no such choice (it lists the shaped cards kept, a page read ahead, ao card's read and the Queue's own completed lines), so the synopsis says one thing the design does not.",
+   "by": "ao-shiftlead-second-read-td-4733",
+   "to": "fact-check",
+   "head": "d14d606f532980971d7e055efa614cb486462b7e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4733",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T12:12:36Z",
+    "ended": "2026-12-31T12:14:23Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 665885,
+      "cache_write": 86810,
+      "input": 18,
+      "output": 7317,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.815
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T12:14:23Z"
   }
  ],
  "intent": null,
