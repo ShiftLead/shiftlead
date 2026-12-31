@@ -6,16 +6,32 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7480",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261231T073506Z",
  "pr": 7480,
- "entered_at": "2026-12-31T08:03:19Z",
+ "entered_at": "2026-12-31T08:05:55Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
- "verdicts": {},
- "history": [],
+ "offers": 0,
+ "waits": "merging",
+ "verdicts": {
+  "fact-check": {
+   "head": "7d828224e3f5340d48df062a19165ee1eeeca55a",
+   "stage": "fact-check",
+   "outcome": "ship"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 7d828224: all six changes match the code. One minor note, not blocking, older than this change in kind: design 4.4 (What is built) says a press's operation opens at its first mark, but personal_set, now in that list, opens with no mark through _op_start (agent_personal.py), as the intake, team and interview presses already listed there do. The dropped README exception in 4.9b matches that section's own What holds the set and tests/test_judge_review.py, so it changes nothing the code should do.",
+   "by": "ao-shiftlead-fact-check-job-pr-7480",
+   "to": "merge",
+   "head": "7d828224e3f5340d48df062a19165ee1eeeca55a",
+   "at": "2026-12-31T08:05:55Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
@@ -23,5 +39,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-31T08:03:19Z"
+ "opened_at": "2026-12-31T08:03:19Z",
+ "merging": {
+  "head": "7d828224e3f5340d48df062a19165ee1eeeca55a",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
