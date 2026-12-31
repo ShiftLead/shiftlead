@@ -961,3 +961,35 @@ async def test_a_refused_make_on_github_makes_the_next_read_ask(agent, tmp_path,
             await me.call("personal_set", make="github", folder=str(tmp_path / "mine"))
         assert (await me.call("personal_read"))["gh"] is True
     assert said.read_text().splitlines() == ["token", "status", "token"]
+
+
+async def test_setting_moving_and_clearing_it_sends_one_repos_event_for_each_repo_it_changed(
+    agent, tmp_path, monkeypatch
+):
+    """Which repo is the Personal one is read as a reading answers, so only an event tells an open page, and a load
+    that draws from the events run (design §4.5 *The Repo page's own time*, TD-4774)."""
+    await park_ticks(agent)
+    one, two, other = (str(tmp_path / n) for n in ("one", "two", "other"))
+    for root in (one, two, other):
+        Path(root).mkdir()
+    here = hosts.local_host()
+    monkeypatch.setattr(type(here), "repos", lambda self: [one, two, other], raising=False)
+    for root in (one, two, other):
+        agent._repos[root] = {"name": Path(root).name, "root": root}
+    sent: list[tuple[str, bool]] = []
+
+    async def broadcast(event):
+        if event["event"] == "repos":
+            sent.append((event["root"], bool(event["repo"].get("personal"))))
+
+    monkeypatch.setattr(agent, "_broadcast", broadcast)
+
+    async def write(path: str) -> list[tuple[str, bool]]:
+        sent.clear()
+        await agent._personal_write(path)
+        return sorted(sent)
+
+    assert await write(one) == [(one, True)]
+    assert await write(two) == [(one, False), (two, True)]
+    assert await write(two) == [], "nothing changed"
+    assert await write("") == [(two, False)]
