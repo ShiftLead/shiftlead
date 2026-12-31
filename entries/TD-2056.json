@@ -10,10 +10,42 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Correct the split": "build",
+  "Drop the removal": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "4214ad579625-ab163c556ba1bc5e",
+  "ask": "Should a session correct the split of the old team design's removal before it is merged?",
+  "context": "Changes wanted on #7454, which this stage cannot record as a verdict: the build stage ended with 'other', so the stage record holds no pull request, and ship and changes-wanted are both refused (this entry has no open pull request to give a verdict on). The review follows. Read #7454 at 414cc728. The split itself is sound: every clause of TD-2056's Fix, Done when and Log has a part, the order holds, open parts keep TD-2056 from being picked, TD-3902 waits for rule 8 as Paul asked, and the rename runs alone. What must change is which parts other entries wait for. 4 findings, 2 blocking. 1 (blocking, build-changing) TD-3680 does not need TD-4758, nor TD-4756. The project manager asked for this check. What TD-3680 moves (ui/calls.py, ui/readings.py) loads no profile and reads no old flow of its own but in road_refusal's old branch, which goes with lanes and members. What it does carry of the old design is lanes (Readings.team_lanes, with_lanes, road_refusal) and members or org.yml teams (repo_teams, repo_boards, doer_target): TD-4749, TD-4754 and TD-4755. So: TD-3680 Blocked by TD-4755 alone, which already waits for the other two. The two later parts matter to the slices after it: add TD-4756 to TD-3681 (it moves flow_views, which is the old flow's reading) and TD-4758 to TD-3682 (it moves the Sessions routes, with switch_choices reading profiles.yml). TD-3680 then starts two parts sooner, one of them the large profiles part. It cannot sensibly come before TD-4755, or it would move code that is about to be deleted. 2 (blocking, build-changing) TD-3716, TD-3719 and TD-3726 leave out TD-4759, though TD-3715 has it for the same reason. TD-4759 takes out the settings keys (on_work, size, max) and every branch on the cut_over marker. TD-3719 is to start \"after TD-2056 has taken the first shape's settings out\", and its largest function, rpc_set_settings, holds two of those branches (agent_settings.py:939, 943), with the keys in settings.py TEAM_KEYS. TD-3726 holds teamstore.py, which TD-4759 names, and branches in org.with_repos, orgcheck.check and teamrun.rows. TD-3716 names cmd_repo first, which has one (cli.py:3243). As filed, those functions can be divided and tested before the code in them is removed. Add TD-4759 to each; it covers TD-4753, TD-4755, TD-4756, TD-4758 and TD-4748, so it can stand in their place. 3 (minor) TD-4752 points at the wrong section and keeps too much. The host's limit is described in design 4.9 (The host cap, Room on a host), not in 4.9d. Of _evict_for_room, the closing of an idle extra seat (_evictable, _close_for_room, _close_promised) acts only on rule 14's extras and goes with them; what must stay is the room test and the slot (_room_reading, _take_room, _room_held). Say so. 4 (minor) TD-4749 lists sessionorc/work.py as removed whole, but code that stays reads it: DEAD in agent.py _live_here, record_end in the tick, waiting_of in rule 13 (stuck.py) and the cards. Say that only the wound-down and finished readings go. Not a finding: the pull request now conflicts with main in docs/ledger/TD-2056.md, from the lines added there since. Take main's copy and run the note again.",
+  "answers": {
+   "Correct the split \u2014 a session fixes which parts four other entries wait for and the conflict with main, then you are asked about the merge": "build",
+   "Not yet \u2014 nobody works on it here and you are asked again in 30 days, unless a session you start corrects and merges it sooner": {
+    "wait": true
+   },
+   "Drop the removal \u2014 the home archives TD-2056, and the old team design's code stays": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "ShiftLead still carries the code of its old team design. TD-2056 takes it out, and pull request",
+   "rounds": [],
+   "open": "Dividing the web pages (TD-3680) can start two parts sooner than written. Three clean-ups (TD-3716, TD-3719, TD-3726) would start one part too early. The home cannot merge this pull request itself, because TD-2056 stays open after it and its record names no pull request, so a session you start has to merge it.",
+   "links": [],
+   "full": "Changes wanted on #7454, which this stage cannot record as a verdict: the build stage ended with 'other', so the stage record holds no pull request, and ship and changes-wanted are both refused (this entry has no open pull request to give a verdict on). The review follows. Read #7454 at 414cc728. The split itself is sound: every clause of TD-2056's Fix, Done when and Log has a part, the order holds, open parts keep TD-2056 from being picked, TD-3902 waits for rule 8 as Paul asked, and the rename runs alone. What must change is which parts other entries wait for. 4 findings, 2 blocking. 1 (blocking, build-changing) TD-3680 does not need TD-4758, nor TD-4756. The project manager asked for this check. What TD-3680 moves (ui/calls.py, ui/readings.py) loads no profile and reads no old flow of its own but in road_refusal's old branch, which goes with lanes and members. What it does carry of the old design is lanes (Readings.team_lanes, with_lanes, road_refusal) and members or org.yml teams (repo_teams, repo_boards, doer_target): TD-4749, TD-4754 and TD-4755. So: TD-3680 Blocked by TD-4755 alone, which already waits for the other two. The two later parts matter to the slices after it: add TD-4756 to TD-3681 (it moves flow_views, which is the old flow's reading) and TD-4758 to TD-3682 (it moves the Sessions routes, with switch_choices reading profiles.yml). TD-3680 then starts two parts sooner, one of them the large profiles part. It cannot sensibly come before TD-4755, or it would move code that is about to be deleted. 2 (blocking, build-changing) TD-3716, TD-3719 and TD-3726 leave out TD-4759, though TD-3715 has it for the same reason. TD-4759 takes out the settings keys (on_work, size, max) and every branch on the cut_over marker. TD-3719 is to start \"after TD-2056 has taken the first shape's settings out\", and its largest function, rpc_set_settings, holds two of those branches (agent_settings.py:939, 943), with the keys in settings.py TEAM_KEYS. TD-3726 holds teamstore.py, which TD-4759 names, and branches in org.with_repos, orgcheck.check and teamrun.rows. TD-3716 names cmd_repo first, which has one (cli.py:3243). As filed, those functions can be divided and tested before the code in them is removed. Add TD-4759 to each; it covers TD-4753, TD-4755, TD-4756, TD-4758 and TD-4748, so it can stand in their place. 3 (minor) TD-4752 points at the wrong section and keeps too much. The host's limit is described in design 4.9 (The host cap, Room on a host), not in 4.9d. Of _evict_for_room, the closing of an idle extra seat (_evictable, _close_for_room, _close_promised) acts only on rule 14's extras and goes with them; what must stay is the room test and the slot (_room_reading, _take_room, _room_held). Say so. 4 (minor) TD-4749 lists sessionorc/work.py as removed whole, but code that stays reads it: DEAD in agent.py _live_here, record_end in the tick, waiting_of in rule 13 (stuck.py) and the cards. Say that only the wound-down and finished readings go. Not a finding: the pull request now conflicts with main in docs/ledger/TD-2056.md, from the lines added there since. Take main's copy and run the note again.",
+   "recommend": "Correct the split",
+   "because": "the split into 15 parts is sound, and the two faults are a few lines that would otherwise hold up or misorder later work.",
+   "by": "ao-shiftlead-review-td-2056"
+  },
+  "at": "2026-12-31T03:03:19Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -101,34 +133,7 @@
    "at": "2026-12-31T03:03:19Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should a session correct the split of the old team design's removal before it is merged?",
-  "context": "Changes wanted on #7454, which this stage cannot record as a verdict: the build stage ended with 'other', so the stage record holds no pull request, and ship and changes-wanted are both refused (this entry has no open pull request to give a verdict on). The review follows. Read #7454 at 414cc728. The split itself is sound: every clause of TD-2056's Fix, Done when and Log has a part, the order holds, open parts keep TD-2056 from being picked, TD-3902 waits for rule 8 as Paul asked, and the rename runs alone. What must change is which parts other entries wait for. 4 findings, 2 blocking. 1 (blocking, build-changing) TD-3680 does not need TD-4758, nor TD-4756. The project manager asked for this check. What TD-3680 moves (ui/calls.py, ui/readings.py) loads no profile and reads no old flow of its own but in road_refusal's old branch, which goes with lanes and members. What it does carry of the old design is lanes (Readings.team_lanes, with_lanes, road_refusal) and members or org.yml teams (repo_teams, repo_boards, doer_target): TD-4749, TD-4754 and TD-4755. So: TD-3680 Blocked by TD-4755 alone, which already waits for the other two. The two later parts matter to the slices after it: add TD-4756 to TD-3681 (it moves flow_views, which is the old flow's reading) and TD-4758 to TD-3682 (it moves the Sessions routes, with switch_choices reading profiles.yml). TD-3680 then starts two parts sooner, one of them the large profiles part. It cannot sensibly come before TD-4755, or it would move code that is about to be deleted. 2 (blocking, build-changing) TD-3716, TD-3719 and TD-3726 leave out TD-4759, though TD-3715 has it for the same reason. TD-4759 takes out the settings keys (on_work, size, max) and every branch on the cut_over marker. TD-3719 is to start \"after TD-2056 has taken the first shape's settings out\", and its largest function, rpc_set_settings, holds two of those branches (agent_settings.py:939, 943), with the keys in settings.py TEAM_KEYS. TD-3726 holds teamstore.py, which TD-4759 names, and branches in org.with_repos, orgcheck.check and teamrun.rows. TD-3716 names cmd_repo first, which has one (cli.py:3243). As filed, those functions can be divided and tested before the code in them is removed. Add TD-4759 to each; it covers TD-4753, TD-4755, TD-4756, TD-4758 and TD-4748, so it can stand in their place. 3 (minor) TD-4752 points at the wrong section and keeps too much. The host's limit is described in design 4.9 (The host cap, Room on a host), not in 4.9d. Of _evict_for_room, the closing of an idle extra seat (_evictable, _close_for_room, _close_promised) acts only on rule 14's extras and goes with them; what must stay is the room test and the slot (_room_reading, _take_room, _room_held). Say so. 4 (minor) TD-4749 lists sessionorc/work.py as removed whole, but code that stays reads it: DEAD in agent.py _live_here, record_end in the tick, waiting_of in rule 13 (stuck.py) and the cards. Say that only the wound-down and finished readings go. Not a finding: the pull request now conflicts with main in docs/ledger/TD-2056.md, from the lines added there since. Take main's copy and run the note again.",
-  "answers": {
-   "Correct the split \u2014 a session fixes which parts four other entries wait for and the conflict with main, then you are asked about the merge": "build",
-   "Not yet \u2014 nobody works on it here and you are asked again in 30 days, unless a session you start corrects and merges it sooner": {
-    "wait": true
-   },
-   "Drop the removal \u2014 the home archives TD-2056, and the old team design's code stays": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "ShiftLead still carries the code of its old team design. TD-2056 takes it out, and pull request",
-   "rounds": [],
-   "open": "Dividing the web pages (TD-3680) can start two parts sooner than written. Three clean-ups (TD-3716, TD-3719, TD-3726) would start one part too early. The home cannot merge this pull request itself, because TD-2056 stays open after it and its record names no pull request, so a session you start has to merge it.",
-   "links": [],
-   "full": "Changes wanted on #7454, which this stage cannot record as a verdict: the build stage ended with 'other', so the stage record holds no pull request, and ship and changes-wanted are both refused (this entry has no open pull request to give a verdict on). The review follows. Read #7454 at 414cc728. The split itself is sound: every clause of TD-2056's Fix, Done when and Log has a part, the order holds, open parts keep TD-2056 from being picked, TD-3902 waits for rule 8 as Paul asked, and the rename runs alone. What must change is which parts other entries wait for. 4 findings, 2 blocking. 1 (blocking, build-changing) TD-3680 does not need TD-4758, nor TD-4756. The project manager asked for this check. What TD-3680 moves (ui/calls.py, ui/readings.py) loads no profile and reads no old flow of its own but in road_refusal's old branch, which goes with lanes and members. What it does carry of the old design is lanes (Readings.team_lanes, with_lanes, road_refusal) and members or org.yml teams (repo_teams, repo_boards, doer_target): TD-4749, TD-4754 and TD-4755. So: TD-3680 Blocked by TD-4755 alone, which already waits for the other two. The two later parts matter to the slices after it: add TD-4756 to TD-3681 (it moves flow_views, which is the old flow's reading) and TD-4758 to TD-3682 (it moves the Sessions routes, with switch_choices reading profiles.yml). TD-3680 then starts two parts sooner, one of them the large profiles part. It cannot sensibly come before TD-4755, or it would move code that is about to be deleted. 2 (blocking, build-changing) TD-3716, TD-3719 and TD-3726 leave out TD-4759, though TD-3715 has it for the same reason. TD-4759 takes out the settings keys (on_work, size, max) and every branch on the cut_over marker. TD-3719 is to start \"after TD-2056 has taken the first shape's settings out\", and its largest function, rpc_set_settings, holds two of those branches (agent_settings.py:939, 943), with the keys in settings.py TEAM_KEYS. TD-3726 holds teamstore.py, which TD-4759 names, and branches in org.with_repos, orgcheck.check and teamrun.rows. TD-3716 names cmd_repo first, which has one (cli.py:3243). As filed, those functions can be divided and tested before the code in them is removed. Add TD-4759 to each; it covers TD-4753, TD-4755, TD-4756, TD-4758 and TD-4748, so it can stand in their place. 3 (minor) TD-4752 points at the wrong section and keeps too much. The host's limit is described in design 4.9 (The host cap, Room on a host), not in 4.9d. Of _evict_for_room, the closing of an idle extra seat (_evictable, _close_for_room, _close_promised) acts only on rule 14's extras and goes with them; what must stay is the room test and the slot (_room_reading, _take_room, _room_held). Say so. 4 (minor) TD-4749 lists sessionorc/work.py as removed whole, but code that stays reads it: DEAD in agent.py _live_here, record_end in the tick, waiting_of in rule 13 (stuck.py) and the cards. Say that only the wound-down and finished readings go. Not a finding: the pull request now conflicts with main in docs/ledger/TD-2056.md, from the lines added there since. Take main's copy and run the note again.",
-   "recommend": "Correct the split",
-   "because": "the split into 15 parts is sound, and the two faults are a few lines that would otherwise hold up or misorder later work.",
-   "by": "ao-shiftlead-review-td-2056"
-  },
-  "at": "2026-12-31T03:03:19Z",
-  "nonce": "4214ad579625-ab163c556ba1bc5e",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
