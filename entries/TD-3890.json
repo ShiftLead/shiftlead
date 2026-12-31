@@ -2,22 +2,29 @@
  "id": "TD-3890",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3890",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3890",
  "pr": 7462,
- "entered_at": "2026-12-31T03:30:15Z",
+ "entered_at": "2026-12-31T03:39:19Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "7d415b54f11943a066e6dee238c9f4279f127d7f",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T03:30:15Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 7d415b54f1. The five test files passed in my own copy (17 passed, -n 4, load about 26), held-answers setup taking 122 s, past the old 110 s dump. With app.js's Back restore (`window.scrollTo(0, waitY)`) taken out, test_back and test_the_find_reads_a_cards_page both fail. The causes named match app.js: the return's whole draw asks the find again and aborts the boot's ask. I did not repeat the twenty runs or reproduce the segfault. Two minor findings, neither blocking: 1. minor: tests/test_queue_card_find_browser.py `settled()` checks `out_still` only at the end of each second, so it can return a few ms after a read ended, before the page has applied it. Its docstring and the PR say the page is done by then. The wait for a drawn line does not fully cover this, as the boot's answer can already have drawn one. I found no wrong offset from it. Cure: require a full second with nothing out as well as nothing sent. 2. minor: tests/_steady_load.py loads again without clearing a test's held asks. In the landing file with hold=True, a first load cut off after its find was held leaves that dead ask in `pg.held`; `waited(pg)` then returns at once and `release(pg)` pops the dead one, so the run would time out waiting for the answer. Read from the code, not reproduced. Cure: clear `pg.held` when a load is made again.",
+   "by": "ao-shiftlead-review-td-3890",
+   "to": "protected-read",
+   "head": "7d415b54f11943a066e6dee238c9f4279f127d7f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3890",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T03:30:52Z",
+    "ended": "2026-12-31T03:39:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 427732,
+      "cache_write": 93559,
+      "input": 12,
+      "output": 8330,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0007
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2026-12-31T03:39:19Z"
   }
  ],
  "intent": null,
