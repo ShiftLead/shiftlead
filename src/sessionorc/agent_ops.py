@@ -64,6 +64,7 @@ PRESS_RPCS = frozenset(
         "intake_add",
         "intake_act",
         "intake_approve",
+        "personal_set",
         "notice_offer",
         "notice_dismiss",
         "prefs_accept",

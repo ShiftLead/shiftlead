@@ -282,6 +282,8 @@ PERSON_ONLY = frozenset(
         "intake_add",
         "intake_act",
         "intake_approve",
+        "personal_read",
+        "personal_set",
         "settings",
         "set_settings",
         "set_reach",

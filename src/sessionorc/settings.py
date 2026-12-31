@@ -743,6 +743,19 @@ def repos(doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return _keyed(doc, "repos", parse_repo)
 
 
+def personal(doc: dict[str, Any]) -> str:
+    """`personal: {repo: <path>}`, the Personal repo's checkout (§5, §4.9f *The Personal repo*), "" where none is
+    set or what is written is no path."""
+    got = doc.get("personal")
+    path = got.get("repo") if isinstance(got, dict) else None
+    return path.strip() if isinstance(path, str) else ""
+
+
+def same_checkout(a: str | Path, b: str | Path) -> bool:
+    """Whether two paths are one checkout, a symlink or a `~` on either side resolved."""
+    return os.path.realpath(os.path.expanduser(a)) == os.path.realpath(os.path.expanduser(b))
+
+
 def person(doc: dict[str, Any]) -> dict[str, Any]:
     """`person:` with every field that is not valid dropped. Its shape is checked here; what an
     `open_in` template may point at (the scheme) is the UI's check, which draws the refusal."""

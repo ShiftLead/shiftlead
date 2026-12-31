@@ -490,7 +490,12 @@ def new_team_form(
         "hosts": hosts_of,
         "teams": {r: list(teams.get(r) or ()) for r in repos},
         "declared": {r: declared_names(r, readings) or [] for r in repos},
-        "unserved": {r: lack for r in repos if (lack := seams.unserved(seams.reading_named(dict(readings), r)))},
+        "unserved": {
+            r: lack
+            for r in repos
+            if not (reading := seams.reading_named(dict(readings), r) or {}).get("personal")
+            and (lack := seams.unserved(reading))
+        },
         "flows": listed,
         # by repo, the words for each name another home holds (§4.4c): said as it is typed, and the team still made
         "taken": {r: got["taken"] for r in repos if (got := (homes or {}).get(r)) and got.get("taken")},

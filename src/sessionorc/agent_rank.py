@@ -17,7 +17,7 @@ from typing import Any
 
 from sessionorc import board as board_mod
 from sessionorc import ledgerboard as lb
-from sessionorc import mail
+from sessionorc import mail, personal
 from sessionorc import rank as rank_mod
 from sessionorc.agent_common import RpcError, log
 from sessionorc.agent_steps import step_caught
@@ -214,7 +214,9 @@ class RankMixin:
             # a join is the shared-work home's alone (§4.4c), asked once there is one to land; the moves land from any
             others: dict[str, bool | None] = {}  # not this home's to join: False, or None where it could not be asked
             for repo in rank_mod.by_repo(rank_mod.joins(cards)):
-                if repo in repos and (ours := await self._does_shared_work(repos[repo][0])) is not True:  # type: ignore[attr-defined]
+                if repo not in repos or self._is_personal(repos[repo][0]):  # type: ignore[attr-defined]
+                    continue
+                if (ours := await self._does_shared_work(repos[repo][0])) is not True:  # type: ignore[attr-defined]
                     others[repo] = ours
             landed = await asyncio.to_thread(self._rank_flush, cards, repos, others)
         except Exception:  # noqa: BLE001 — the intents stay for the next flush
@@ -275,7 +277,11 @@ class RankMixin:
                 root, rel, _ = repos[repo]
                 try:
                     msg = lb.queue_subject(rank_mod.TOOL, kind, list(ls))  # the written ids, not the ones taken out
-                    got = board_mod.land_rank(root, rel, {**done.get(repo, {}), **ls}, msg)
+                    lines_ = {**done.get(repo, {}), **ls}
+                    if self._is_personal(root):  # type: ignore[attr-defined]  # committed and pushed, no PR
+                        got = personal.land_rank(Path(root), rel, lines_, msg)
+                    else:
+                        got = board_mod.land_rank(root, rel, lines_, msg)
                 except Exception as e:  # noqa: BLE001 — a refusal, or gh or git failing under it: kept, retried
                     log.warning("the %s flush of %s did not land: %s", kind, repo, e)
                     if kind == "rank":
@@ -284,7 +290,7 @@ class RankMixin:
                     continue
                 if got:
                     landed.add(str(root))
-                    log.info("rank flush %s %s: PR #%s", kind, repo, got.get("pr"))
+                    log.info("rank flush %s %s: %s", kind, repo, f"PR #{got['pr']}" if got.get("pr") else "pushed")
         keep = [it for it, card in made if set(card.get("repos") or ()) & failed.keys()]
         t = time.time()
         with self.rank_store.lock:

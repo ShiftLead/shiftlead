@@ -203,8 +203,11 @@ def _part(
         r["notes"].append({"text": line, "href": "", "bad": False})
     fix_place = {"place": "" if no_personal else place, "whose": p.get("whose") or "team", "words": "", "full": True}
     why = str(p.get("why") or "")
-    if why and state != "rereading":  # on a part being read again it is why it still waits, below
-        text = why if why.startswith("Your change could not be read") else f"Not handed over: {why}"
+    unfiled = state == "failed" and not no_personal  # a Personal entry whose push has not landed (§4.9f)
+    if why and state != "rereading" and not (state == "failed" and no_personal):
+        # on a part being read again it is why it still waits, below
+        lead = "Not filed yet" if unfiled else "Not handed over"
+        text = why if why.startswith("Your change could not be read") else f"{lead}: {why}"
         r["notes"].append({"text": _sentence(text), "href": "", "bad": True})
         if text == why and p.get("added"):
             fix_place["words"] = p["added"][-1]  # **Fix it** opens with what the person had written
@@ -224,16 +227,21 @@ def _part(
     if no_techlead:
         r["notes"].append({"text": no_techlead, "href": "", "bad": False})
     rest = [_fix(), _drop(), _start()]
+    # whether the place would take the part, as the home asks at the press: a techlead, or Personal where one is set
+    takes = personal if place == intake.PERSONAL else bool(p.get("techlead"))
     if stood == "clarify" and p.get("seen"):
-        _asks_seen(r, p, titles)
+        _asks_seen(r, p, titles, takes)
         r["controls"] = rest
     elif stood == "clarify":
         r["question"] = {"text": p.get("question") or "", "href": "", "link": ""}
-        r["answers"] = _answers(p)
+        r["answers"] = _answers(p, takes)
         r["controls"] = rest
     elif no_personal:
         r["question"] = {"text": NO_PERSONAL_Q, "href": "", "link": ""}
-        r["controls"] = rest
+        r["controls"] = [_control("Set up Personal…", "setup-personal", filled=True, held=False), *rest]
+    elif unfiled:  # ledgerboard's own refusal would be met again by the same words: Fix it is the way on
+        again = _control("Try again", "try_again", filled=not p.get("refused"), held=False)
+        r["controls"] = [again, _fix(filled=bool(p.get("refused"))), _drop(), _start()]
     elif no_techlead:
         r["controls"] = [_start(filled=True), _fix(), _drop()]
     elif place:
@@ -246,7 +254,7 @@ def _part(
     return group, r
 
 
-def _asks_seen(r: dict[str, Any], p: Mapping[str, Any], titles: Mapping[str, str]) -> None:
+def _asks_seen(r: dict[str, Any], p: Mapping[str, Any], titles: Mapping[str, str], takes: bool) -> None:
     """*Is this TD-214?*, asked by the home before the part's own question."""
     seen = str(p["seen"])
     shown = entryid.show(seen, own=p.get("place"))
@@ -257,21 +265,21 @@ def _asks_seen(r: dict[str, Any], p: Mapping[str, Any], titles: Mapping[str, str
         "href": f"/queue#{seen.replace('#', '%23')}",
     }
     r["answers"] = [_control("Yes, drop it", "seen", choice="drop", drops=True)]
-    if p.get("place") and not p.get("question") and p.get("techlead"):
+    if p.get("place") and not p.get("question") and takes:
         r["answers"].append(_control("No, send it", "seen", choice="send"))
-    elif p.get("question") or not p.get("techlead"):
+    elif p.get("question") or not takes:
         # sends nothing, so it is not held
         r["answers"].append(_control("No, it is new", "seen", choice="new", held=False))
 
 
-def _answers(p: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """The part's own question's answers: `as_is` only where the place would take it (§4.9f *A place with no
-    techlead*), and a `words` answer opens its box."""
+def _answers(p: Mapping[str, Any], takes: bool) -> list[dict[str, Any]]:
+    """The part's own question's answers: `as_is` only where the place would take it (`takes`; §4.9f *A place with
+    no techlead*, *With none set*), and a `words` answer opens its box."""
     out: list[dict[str, Any]] = []
     kinds: list[str] = []
     for i, a in enumerate(p.get("answers") or ()):
         kind = a.get("kind")
-        if kind == "as_is" and not p.get("techlead"):
+        if kind == "as_is" and not takes:
             continue
         kinds.append(kind)
         if kind == "words":
