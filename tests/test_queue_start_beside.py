@@ -193,6 +193,7 @@ def test_with_all_nine_names_taken_the_form_names_the_first_and_carries_no_lane(
     from shiftlead.ui import app as ui
 
     data = {"name": "with-td-9-9", "dir": str(repo), "where": "worktree", "worktree": "with-td-9-9", "role": "grinder"}
+    data["login"] = "claude-code:test"  # a launch names one on a switched home (§4.9e)
     assert c.post("/new", data=data, follow_redirects=False).status_code == 303
     assert created[-1]["lane"] == []
     other = {**data, "name": "mine-9", "worktree": "mine-9"}

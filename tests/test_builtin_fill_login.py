@@ -162,6 +162,7 @@ async def test_no_usable_login_fills_nothing_and_says_why(agent, tmp_path, launc
     assert not old.restarts, "a fill not made is no failed restart"
 
 
+@pytest.mark.first_shape
 async def test_before_the_cut_over_a_fill_reads_no_set(agent, tmp_path, launched, rows):
     sid = await _held_seat(agent, tmp_path, settings=SETTINGS.replace("cut_over: 2026-12-01\n", ""))
     await _fill(agent, sid)

@@ -191,6 +191,7 @@ def _registered(tmp_path):
     return str(root)
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 async def test_the_tick_marks_before_it_compares_and_a_record_starting_drops_the_mark(agent, tmp_path, monkeypatch):
     from conftest import park_ticks
@@ -230,6 +231,7 @@ async def test_the_tick_marks_before_it_compares_and_a_record_starting_drops_the
     assert "no_lane" not in now["entries"][0] and now["by_kind"]["design"] == 1 and now["by_kind"]["no-lane"] == 0
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 async def test_an_unserved_repo_marks_nothing(agent, tmp_path):
     from conftest import park_ticks
@@ -245,6 +247,7 @@ async def test_an_unserved_repo_marks_nothing(agent, tmp_path):
     assert served["ledger"]["no_lane"] == [{"id": "TD-058", "why": "no lane takes design-first"}]
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 async def test_a_press_re_read_marks_before_its_compare(agent, tmp_path, monkeypatch):
     from conftest import park_ticks

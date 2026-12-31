@@ -46,6 +46,7 @@ def test_a_first_shape_verb_is_refused_after_the_marker(marked, argv, capsys):
     assert teamstore.GONE in capsys.readouterr().err
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("argv", VERBS, ids=lambda a: a[1])
 def test_before_the_marker_the_verb_is_not_refused_for_it(tmp_path, monkeypatch, argv, capsys):
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))

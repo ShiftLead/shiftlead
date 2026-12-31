@@ -10,10 +10,19 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import park_ticks
+from test_seat_policy import seats_run
 
 from sessionorc import mail, modes
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import PERSON, MailEntry, Session
+
+
+@pytest.fixture(autouse=True)
+def _seats(request, monkeypatch):
+    """The seats here are built-in tech leads' records, the one kind a switched home reads (§4.9e)."""
+    if "agent" in request.fixturenames:
+        seats_run(request.getfixturevalue("agent"), monkeypatch)
+
 
 NOW = datetime(2026, 9, 29, 12, 0, tzinfo=UTC)
 
@@ -21,7 +30,7 @@ NOW = datetime(2026, 9, 29, 12, 0, tzinfo=UTC)
 def _seat(state: str = "exited") -> Session:
     return Session(
         id="ao-tl", name="tl", kind="interactive", adapter="claude-code", dir="/r", state=state,
-        unattended=True, seat={"trigger": "asks"},
+        unattended=True, builtin="techlead", seat={"trigger": "asks"},
     )  # fmt: skip
 
 
@@ -95,6 +104,7 @@ async def test_the_seat_is_filled_for_a_handed_entry_and_waits_on_its_own_questi
                 unattended=True,
                 supervised=True,
                 prompt="the seat's brief",
+                builtin="techlead",
                 seat={"trigger": "asks"},
             )  # fmt: skip
         )["id"]
@@ -138,6 +148,7 @@ async def test_a_reply_on_the_thread_that_closes_no_question_of_the_seats_reads_
                 unattended=True,
                 supervised=True,
                 prompt="the seat's brief",
+                builtin="techlead",
                 seat={"trigger": "asks"},
             )  # fmt: skip
         )["id"]
@@ -161,6 +172,11 @@ async def test_a_reply_on_the_thread_that_closes_no_question_of_the_seats_reads_
 # -- slice 2: `entry_add`, the person's one RPC for Hand to the techlead and `ao td add` --------------
 
 
+def _declared(agent, repo, *teams: str) -> None:
+    """The order the repo's ledger declares its teams in, which a blank pick follows on a switched home (§4.10)."""
+    agent._repos[str(repo)] = {"ledger": {"declared_teams": list(teams)}}
+
+
 def _registry(tmp_path, *repos):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
@@ -168,19 +184,22 @@ def _registry(tmp_path, *repos):
     (home / "hosts.yml").write_text(f"local:\n  repos_registry: {home / 'repos.txt'}\n")
 
 
-async def _seat_session(person, tmp_path) -> str:
+async def _seat_session(person, tmp_path, *, team: str = "ao-grind", repo: str = "", name: str = "tl") -> str:
     tmp_path.mkdir(exist_ok=True)
     return (
         await person.call(
             "create",
-            name="tl",
+            name=name,
             dir=str(tmp_path),
             adapter="agentshell",
             argv=["bash", "--norc", "--noprofile"],
             unattended=True,
             supervised=True,
             prompt="the seat's brief",
+            builtin="techlead",
             seat={"trigger": "asks"},
+            team=team,
+            repo=repo or str(tmp_path / "shiftlead"),  # a built-in tech lead is its team's, on its repo
         )  # fmt: skip
     )["id"]
 
@@ -218,8 +237,7 @@ async def test_entry_add_hands_the_words_to_the_seat_with_no_bound(agent, tmp_pa
             "team": "ao-grind",
             "priority": "medium",
             "picked": False,
-            "teams": teams,  # a blank pick's order, which the tick's move reads (TD-1480)
-        }
+        }  # no `teams`: the client's list is not read, the records say who takes it (§4.9e)
         assert e.handed_entry and rec.asks_waiting() == 1
         # three days on, past any `ask`'s default bound, the sweep leaves it standing
         await agent._sweep_mail(datetime.now(UTC) + timedelta(days=3))
@@ -241,12 +259,13 @@ async def test_entry_add_hands_the_words_to_the_seat_with_no_bound(agent, tmp_pa
         await person.call("kill", id=sid)
 
 
+@pytest.mark.parametrize("switched", [pytest.param(False, marks=pytest.mark.first_shape, id="before"), True])
 @pytest.mark.integration
-async def test_entry_add_carries_the_team_pick_and_a_blank_one_takes_the_first_seat(agent, tmp_path):
+async def test_entry_add_carries_the_team_pick_and_a_blank_one_takes_the_first_seat(agent, tmp_path, switched):
     """The form's **Team** pick and `ao td add --team` (§4.10 *An entry handed to a seat*, TD-764): the
     picked team's seat takes it and `entry.team` names the team; blank, the first team with an able seat in
     the order given takes it and `entry.team` names it, `picked` false (TD-1443); a team that does not service
-    the repo is refused."""
+    the repo is refused. On a switched home the records say who services it, never the client's list."""
     repo = tmp_path / "shiftlead"
     repo.mkdir()
     _registry(tmp_path, repo)
@@ -254,7 +273,14 @@ async def test_entry_add_carries_the_team_pick_and_a_blank_one_takes_the_first_s
     async with LocalClient() as person:
         sid = await _seat_session(person, tmp_path)
         teams = [{"team": "db", "seat": ""}, {"team": "ao-grind", "seat": sid}]
-        got = await person.call("entry_add", repo="shiftlead", type="debt", text="picked", teams=teams, team="AO-grind")
+        got = await person.call(
+            "entry_add",
+            repo="shiftlead",
+            type="debt",
+            text="picked",
+            teams=teams,
+            team="ao-grind" if switched else "AO-grind",
+        )
         assert (got["to"], got["team"]) == (sid, "ao-grind")
         e = next(e for e in agent.sessions[sid].inbox if e.id == got["id"])
         assert e.entry == {
@@ -269,6 +295,13 @@ async def test_entry_add_carries_the_team_pick_and_a_blank_one_takes_the_first_s
         assert (blank["to"], blank["team"]) == (sid, "ao-grind")
         held = next(e for e in agent.sessions[sid].inbox if e.id == blank["id"]).entry
         assert (held["team"], held["picked"]) == ("ao-grind", False)
+        if switched:
+            with pytest.raises(
+                AgentError, match="ops has no seat record on shiftlead: the teams with one are ao-grind"
+            ):
+                await person.call("entry_add", repo="shiftlead", type="debt", text="x", team="ops")
+            await person.call("kill", id=sid)
+            return
         with pytest.raises(AgentError, match="ops does not service shiftlead: its teams are db, ao-grind"):
             await person.call("entry_add", repo="shiftlead", type="debt", text="x", teams=teams, team="ops")
         with pytest.raises(AgentError, match="db has no techlead seat"):
@@ -286,9 +319,10 @@ async def test_a_blank_pick_goes_to_the_first_able_techlead_and_a_persons_pick_w
     repo.mkdir()
     _registry(tmp_path, repo)
     await park_ticks(agent)
+    _declared(agent, repo, "db", "ao-grind")
     async with LocalClient() as person:
-        first = await _seat_session(person, tmp_path / "a")
-        second = await _seat_session(person, tmp_path / "b")
+        first = await _seat_session(person, tmp_path / "a", team="db", repo=str(repo), name="tl-a")
+        second = await _seat_session(person, tmp_path / "b", repo=str(repo), name="tl-b")
         teams = [{"team": "db", "seat": first}, {"team": "ao-grind", "seat": second}]
         agent.sessions[first].state, agent.sessions[first].limited_reset = "limited", None
         got = await person.call("entry_add", repo="shiftlead", type="debt", text="routed", teams=teams)
@@ -302,7 +336,7 @@ async def test_a_blank_pick_goes_to_the_first_able_techlead_and_a_persons_pick_w
         waits = await person.call("entry_add", repo="shiftlead", type="debt", text="waits", teams=teams)
         assert (waits["to"], waits["team"]) == (first, "db"), "none able: the first team's seat, where it waits"
         # a closed seat is read through the record that continues it, as `_msg` follows it
-        third = await _seat_session(person, tmp_path / "c")
+        third = await _seat_session(person, tmp_path / "c", team="db", repo=str(repo), name="tl-c")
         rec.state, rec.stalled_ticks = "idle", 0
         old, new = agent.sessions[first], agent.sessions[third]
         old.state, old.superseded_by = "closed", third
@@ -324,9 +358,10 @@ async def test_a_blank_pick_waiting_on_a_seat_that_turns_unable_moves_and_a_pers
     repo.mkdir()
     _registry(tmp_path, repo)
     await park_ticks(agent)
+    _declared(agent, repo, "db", "ao-grind")
     async with LocalClient() as person:
-        first = await _seat_session(person, tmp_path / "a")
-        second = await _seat_session(person, tmp_path / "b")
+        first = await _seat_session(person, tmp_path / "a", team="db", repo=str(repo), name="tl-a")
+        second = await _seat_session(person, tmp_path / "b", repo=str(repo), name="tl-b")
         teams = [{"team": "db", "seat": first}, {"team": "ao-grind", "seat": second}]
         agent.sessions[second].state, agent.sessions[second].limited_reset = "limited", None
         blank = await person.call("entry_add", repo="shiftlead", type="debt", text="blank", teams=teams)
@@ -356,8 +391,9 @@ async def test_a_blank_pick_waiting_on_a_seat_that_turns_unable_moves_and_a_pers
             await person.call("kill", id=sid)
 
 
+@pytest.mark.parametrize("switched", [pytest.param(False, marks=pytest.mark.first_shape, id="before"), True])
 @pytest.mark.integration
-async def test_entry_add_is_refused_in_words(agent, tmp_path):
+async def test_entry_add_is_refused_in_words(agent, tmp_path, switched):
     repo = tmp_path / "shiftlead"
     repo.mkdir()
     _registry(tmp_path, repo)
@@ -375,6 +411,10 @@ async def test_entry_add_is_refused_in_words(agent, tmp_path):
             await person.call("entry_add", **{**ok, "priority": "urgent"})
         with pytest.raises(AgentError, match="has no words"):
             await person.call("entry_add", **{**ok, "text": "   "})
+        if switched:  # the client's team list is not read: the records say who takes it, and here nobody does
+            with pytest.raises(AgentError, match="shiftlead has no question seat"):
+                await person.call("entry_add", **ok)
+            return
         with pytest.raises(AgentError, match="no team services shiftlead"):
             await person.call("entry_add", **{**ok, "teams": []})
         with pytest.raises(AgentError, match="ao-grind has no techlead seat"):
@@ -423,6 +463,7 @@ async def _seat_with_entry(person, agent, tmp_path) -> str:
             unattended=True,
             supervised=True,
             prompt="the seat's brief",
+            builtin="techlead",
             seat={"trigger": "asks"},
         )  # fmt: skip
     )["id"]
@@ -509,7 +550,10 @@ async def _look(person, tmp_path, *, kind: str = "ask") -> tuple[str, str, str]:
             "id"
         ]
 
-    builder, seat = await mk("builder", unattended=True), await mk("tl", unattended=True, seat={"trigger": "asks"})
+    builder, seat = (
+        await mk("builder", unattended=True),
+        await mk("tl", unattended=True, builtin="techlead", seat={"trigger": "asks"}),
+    )
     extra = {"default": "Works"} if kind == "steer" else {"answers": ["Works", "Not right: x"]}
     async with LocalClient(caller=builder) as c:
         look = (
@@ -684,14 +728,14 @@ async def test_a_looks_hand_off_passes_an_unable_first_tech_lead_and_names_the_s
     _registry(tmp_path, repo)
     await park_ticks(agent)
     async with LocalClient() as person:
-        first = await _seat_session(person, tmp_path / "a")
-        second = await _seat_session(person, tmp_path / "b")
+        first = await _seat_session(person, tmp_path / "a", team="ao", repo=str(repo), name="tl-ao")
+        second = await _seat_session(person, tmp_path / "b", team="db", repo=str(repo), name="tl-db")
         agent.sessions[first].state, agent.sessions[first].limited_reset = "limited", None
-        teams = [{"team": "db", "seat": first, "name": "techlead-db"}, {"team": "ao", "seat": second, "name": "tl-ao"}]
+        teams = [{"team": "ao", "seat": first, "name": "tl-ao"}, {"team": "db", "seat": second, "name": "tl-db"}]
         hand = {"head": "The ring", "type": "debt", "teams": teams}
         said = await agent._hand_on(repo, "board:0a1b2c3d", hand, "Not right: amber")
         got = next(e for e in agent.sessions[second].inbox if e.kind == "ask")
-        assert said == {"ok": True, "words": f"handed to tl-ao · {got.id}"}
-        assert got.entry["picked"] is False and [t["team"] for t in got.entry["teams"]] == ["db", "ao"]
+        assert said == {"ok": True, "words": f"handed to tl-db · {got.id}"}
+        assert got.entry["picked"] is False and [t["team"] for t in got.entry["teams"]] == ["ao", "db"]
         await person.call("kill", id=first)
         await person.call("kill", id=second)

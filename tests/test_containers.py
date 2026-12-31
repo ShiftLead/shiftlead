@@ -339,10 +339,16 @@ def test_a_container_that_is_gone_is_built(home):
     assert [c[1] for c in ours] == ["build", "up"] and "--expect-existing-container" not in ours[1]
 
 
-def test_host_up_brings_it_up_provisions_it_and_starts_the_agent(home, tmp_path):
+@pytest.mark.parametrize("before", [False, pytest.param(True, marks=pytest.mark.first_shape)], ids=["after", "before"])
+def test_host_up_brings_it_up_provisions_it_and_starts_the_agent(home, tmp_path, before):
     r = Fake()
+    if not before:
+        (home / "settings.yml").write_text("cut_over: '2026-11-26'\n")
     out = containers.host_up("contractmatch", r)
     n = containers.node("contractmatch")
+    # after the cut-over the result says what it did to the node's logins: this home has none to give
+    logins_said = out.pop("logins", None)
+    assert logins_said == (None if before else {"added": [], "passed": []})
     assert out == {
         "node": "contractmatch",
         "container": "abc123def456",
@@ -376,13 +382,15 @@ def test_host_up_brings_it_up_provisions_it_and_starts_the_agent(home, tmp_path)
     assert r.execs("/shiftlead/venv/bin/pip install -q --upgrade /shiftlead/wheels/shiftlead-0.0.1-py3-none-any.whl")
     # and shiftlead itself replaced even at the same version: pip would otherwise keep the old code
     assert r.execs("pip install -q --force-reinstall --no-deps /shiftlead/wheels/shiftlead-0.0.1-py3-none-any.whl")
-    # the node's own configuration: a node of this home, dialing the mounted socket, the profiles rewritten
+    # the node's own configuration: a node of this home, dialing the mounted socket
     hosts_yml = (n.node_dir / "home" / "hosts.yml").read_text()
     assert "home: kmaster" in hosts_yml and "name: contractmatch" in hosts_yml
     assert "socket: /shiftlead/link/link.sock" in hosts_yml
-    profiles = (n.node_dir / "home" / "profiles.yml").read_text()
-    assert "config_dir: /shiftlead/profiles/grind" in profiles and "config_dir: /shiftlead/profiles/default" in profiles
-    assert "~/.claude-grind" not in profiles and "default: default" in profiles
+    if before:  # the profiles rewritten
+        profiles = (n.node_dir / "home" / "profiles.yml").read_text()
+        assert "config_dir: /shiftlead/profiles/grind" in profiles
+        assert "config_dir: /shiftlead/profiles/default" in profiles
+        assert "~/.claude-grind" not in profiles and "default: default" in profiles
     assert (n.node_dir / "profiles").is_dir()
     # the agent started detached, with a pidfile and its log under the node's home, SHIFTLEAD_HOME set
     start = r.execs("shiftlead-agent serve")
@@ -476,12 +484,8 @@ def test_after_the_cut_over_host_up_adds_the_logins_a_nodes_lists_name_and_touch
     assert again["logins"]["added"] == [] and logins.load(node_home) == got, "re-provisioning adds only the missing"
 
 
-def test_after_the_cut_over_a_node_with_no_logins_file_is_given_one_and_before_it_none(home):
+def test_after_the_cut_over_a_node_with_no_logins_file_is_given_one(home):
     n = containers.node("contractmatch")
-    before = containers.host_up("contractmatch", Fake())
-    assert "logins" not in before and not logins.switched(n.node_dir / "home")
-    assert (n.node_dir / "home" / "profiles.yml").is_file(), "before the cut-over the profiles are written as today"
-    (n.node_dir / "home" / "profiles.yml").unlink()
     (home / "settings.yml").write_text(CUT_OVER)
     (home / "logins.yml").write_text(HOME_LOGINS)
     out = containers.host_up("contractmatch", Fake())
@@ -498,6 +502,15 @@ def test_after_the_cut_over_a_node_with_no_logins_file_is_given_one_and_before_i
     assert told["added"] == [] and told["passed"][0].startswith("no login added to contractmatch: ")
 
 
+@pytest.mark.first_shape
+def test_before_the_cut_over_a_node_is_given_no_logins(home):
+    n = containers.node("contractmatch")
+    before = containers.host_up("contractmatch", Fake())
+    assert "logins" not in before and not logins.switched(n.node_dir / "home")
+    assert (n.node_dir / "home" / "profiles.yml").is_file(), "before the cut-over the profiles are written as today"
+
+
+@pytest.mark.first_shape
 def test_a_switched_home_before_the_cut_over_still_writes_the_nodes_profiles(home):
     """TD-2303: a home with a `logins.yml` is switched, but until the cut-over's marker a node gets its profiles and
     no `logins.yml`, though a team on it lists logins (§4.9e *What decides which shape runs*)."""

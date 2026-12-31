@@ -158,12 +158,18 @@ async def test_the_reports_and_the_repos_readings_and_a_homes_step_are_tasks_sec
     for name in ("_derive_reports_inner", "_refresh_repos", "_homes_step"):
         monkeypatch.setattr(agent, name, nothing)
     agent._derive_task = agent._repos_task = None
+    await asyncio.gather(*getattr(agent, "_homes_running", {}).values())  # what the ticks had started already
+
+    def counted() -> list[int]:
+        got = sections(spent)
+        return [got.get(f"task · {n}", {}).get("n", 0) for n in ("reports", "repos", "stage")]
+
+    before = counted()
     agent._due_reports(None)
     agent._due_repos()
     agent._homes_tasks(["/c/alone"], {})
     await asyncio.gather(agent._derive_task, agent._repos_task, *agent._homes_running.values())
-    got = sections(spent)
-    assert [got[f"task · {n}"]["n"] for n in ("reports", "repos", "stage")] == [1, 1, 1]
+    assert [now - was for now, was in zip(counted(), before, strict=True)] == [1, 1, 1]
 
 
 # -- what the threads computed ---------------------------------------------------------------------------------------

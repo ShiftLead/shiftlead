@@ -214,6 +214,7 @@ async def test_a_repo_s_seat_and_a_prompts_seat_under_a_director_read_their_own_
     assert line.startswith("waits in the seat's mailbox: the org's director answers in its place")
 
 
+@pytest.mark.first_shape
 async def test_before_the_cut_over_a_built_in_mark_reads_the_first_shape_hold(agent, monkeypatch):
     await park_ticks(agent)
     assert not agent._first_shape_off

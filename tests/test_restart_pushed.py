@@ -143,6 +143,7 @@ async def _idle(agent, sid: str, now: datetime) -> None:
     agent.sessions[sid].since = (now - timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_run_sent_away_at_its_bound_is_replayed_by_the_next_tick(agent, composerstubs, tmp_path):
     await park_ticks(agent)
@@ -163,6 +164,7 @@ async def test_a_run_sent_away_at_its_bound_is_replayed_by_the_next_tick(agent, 
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_pushed_declaration_is_marked_and_its_entry_carries_the_sha(
     agent, composerstubs, tmp_path, monkeypatch
@@ -216,6 +218,7 @@ async def test_a_nodes_member_reads_no_push(agent, composerstubs, tmp_path, monk
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_seventh_pushed_restart_is_the_persons_and_three_counted_trip_first(agent, composerstubs, tmp_path):
     await park_ticks(agent)

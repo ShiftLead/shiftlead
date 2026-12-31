@@ -90,7 +90,11 @@ def test_the_stylesheet_gives_the_rail_28px_and_the_phone_a_row_of_44px_targets(
 def test_focus_draws_put_away_and_the_rail_read_before_the_first_paint(client, tmp_path):  # noqa: F811
     d = tmp_path / "railed"
     d.mkdir()
-    r = client.post("/new", data={"name": "rl", "dir": str(d), "adapter": "hookstub"}, follow_redirects=False)
+    r = client.post(
+        "/new",
+        data={"name": "rl", "dir": str(d), "adapter": "hookstub", "login": "hookstub:test"},
+        follow_redirects=False,
+    )
     sid = r.headers["location"].rsplit("/", 1)[-1]
     html = client.get(f"/focus/{sid}").text
     side = html[html.index('<div class="side" id="side">') :]

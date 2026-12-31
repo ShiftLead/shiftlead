@@ -186,6 +186,7 @@ def _org(tmp_path, members: str):
     return orgmod.load(f)
 
 
+@pytest.mark.first_shape
 @pytest.mark.unit
 def test_a_lane_would_take_the_work_where_a_servicing_team_has_free_pick(tmp_path):
     from shiftlead import org as orgmod

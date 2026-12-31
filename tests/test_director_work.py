@@ -7,6 +7,7 @@ from __future__ import annotations
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 from _v3board import ref_of, write_board
@@ -22,6 +23,14 @@ from shiftlead.ui import queue as ui_queue
 from shiftlead.ui.settings_page import director_card
 
 SHELL = {"adapter": "agentshell", "argv": ["bash", "--norc", "--noprofile"], "unattended": True, "supervised": True}
+
+
+@pytest.fixture(autouse=True)
+def _fills(request, monkeypatch):
+    """A fill on a switched home picks its login from the record's list (`test_director_on_login`'s); here it replays
+    its launch as it stands."""
+    if "agent" in request.fixturenames:
+        monkeypatch.setattr(request.getfixturevalue("agent"), "_builtin_login", AsyncMock(return_value={}))
 
 
 @pytest.fixture(autouse=True)

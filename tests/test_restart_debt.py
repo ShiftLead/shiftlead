@@ -109,6 +109,7 @@ async def test_a_restart_with_an_owed_outcome_is_taken_only_where_the_tick_repla
             await person.call("kill", id=r)
 
 
+@pytest.mark.first_shape
 async def test_rule_2_replay_carries_the_debt_to_the_next_run(agent, composerstubs, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -276,6 +277,7 @@ async def test_an_early_restart_with_a_debt_is_taken_and_keeps_it_until_a_person
         await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 async def test_a_second_restart_carries_the_debt_on(agent, composerstubs, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)

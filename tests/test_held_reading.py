@@ -363,6 +363,7 @@ def test_unasked_needs_held_no_ask_a_green_or_unchecked_ready_pr_and_a_reader():
         assert not held.has_reader("/a", {"ao-g": gone}, repos)
 
 
+@pytest.mark.first_shape
 async def test_the_home_keeps_asked_past_the_mails_prune_and_a_reload_and_lists_unasked(agent, tmp_path):
     from conftest import park_ticks
 
@@ -415,6 +416,7 @@ async def test_a_later_ask_on_a_later_pass_never_moves_the_kept_first_one(agent,
     assert agent._repos[root]["pr_orders"]["asked"] == first
 
 
+@pytest.mark.first_shape
 async def test_the_tick_passes_each_remotes_union_of_keys_to_the_read(agent, tmp_path, monkeypatch):
     from conftest import park_ticks
 
@@ -428,6 +430,7 @@ async def test_the_tick_passes_each_remotes_union_of_keys_to_the_read(agent, tmp
     assert agent._held_keys([a, b]) == {a: ["src/a/**"], b: ["src/b/**"]}
 
 
+@pytest.mark.first_shape
 async def test_asked_and_unasked_are_kept_across_a_re_read_of_the_rows(agent, tmp_path, monkeypatch):
     """The rows are rebuilt at each read; `pr_orders` is `_red_prs`' own and carried through it."""
     from conftest import park_ticks

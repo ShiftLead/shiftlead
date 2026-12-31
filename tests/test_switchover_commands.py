@@ -447,6 +447,7 @@ def _once(monkeypatch, name: str, why: str) -> None:
     monkeypatch.setattr(sm, name, failing)
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("fail", ["step 2 refuses", "step 3 fails", "step 4 fails"])
 def test_a_move_with_a_placed_team_that_stopped_once_finishes_when_run_again(
     today, tmp_path, monkeypatch, capsys, fail
@@ -475,6 +476,7 @@ def test_a_move_with_a_placed_team_that_stopped_once_finishes_when_run_again(
     assert state["up"] and calls[-1] == "start"
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("fail", ["step 3 fails", "step 4 fails"])
 def test_a_move_that_kept_no_answer_of_a_placed_teams_host_names_the_way_past(
     today, tmp_path, monkeypatch, capsys, fail
@@ -558,6 +560,7 @@ def test_an_undo_whose_last_start_fails_says_the_home_is_put_back_with_no_traceb
     assert "Traceback" not in err and _files(h) == before and not sm.journal_file(h).exists()
 
 
+@pytest.mark.first_shape
 def test_a_rehearsal_holds_a_team_a_registered_repos_file_defines(today, tmp_path, monkeypatch, capsys):
     """TD-2407 (§4.9e *The three commands*): the rehearsal reads the teams as the move does, the repos' own files'
     added to the org file's, so a team only a registered repo defines is in what the home would hold."""
