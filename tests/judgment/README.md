@@ -134,12 +134,13 @@ the session is told to read (`docs/ledger/TD-2886.md`, `docs/ledger/TD-3604.md`,
 reviews); no answer is there, and the fence keeps the session off the forge. Every defect and every clean diff was read
 by hand against the code at the head, and no model was run on a case.
 
-- **Escaped** (`04`-`10`). First from archived `debt` entries, by `git blame` of each fix's lines and then a check that
-  the fault is in that pull request's merged diff, and from entries whose `**Cause:**` names the pull request, some
-  still open. For reviewers other than Opus, every merged code pull request a Sonnet or Fable review passed had later
-  changes traced back to it. Left out: faults older than the pull request, wording or layout faults, and binary files.
-  Where a ledger hunk or a passage of the body named the real number or told the answer, it was cut.
-  `04` #5438, `05` #7252, `06` #7049, `07` #6276, `08` #7221, `09` #5150, `10` #7077.
+- **Escaped** (`04`-`10`). First from archived `debt` entries, by `git blame` of each fix's lines and then a check
+  that the fault is in that pull request's merged diff, and from entries whose `**Cause:**` names the pull request,
+  some still open. For reviewers other than Opus, every merged code pull request a Sonnet or Fable review passed had
+  later changes traced back to it. Left out: faults older than the pull request, faults its builder or a review of it
+  had already named, wording or layout faults, and binary files. Where a ledger hunk or a passage of the body named
+  the real number or told the answer, it was cut.
+  `04` #5438, `05` #7252, `06` #7049, `07` #5729, `08` #7221, `09` #5150, `10` #7077.
 - **Caught** (`11`-`16`, with `01`). Pull requests since 2026-12-05 with a blocking `cadence-review:` or a
   `changes-wanted` review on a stage record, which names the reviewer's full model. One behaviour fault that code alone
   shows; blocks for wording, tests or a repo rule, heads with several faults and faults that need knowledge from outside
@@ -153,10 +154,10 @@ by hand against the code at the head, and no model was run on a case.
   no later fix or entry traced to their lines, and the whole code diff read.
   `22` #5620, `23` #5683, `24` #5685, `25` #5514, `26` #5843, `27` #5790, `28` #5835.
 
-**Balance.** `reviewed_by` of the escaped cases is four Opus, one Sonnet, two Fable, and of the caught ones four Opus
-and three Sonnet: no family holds more than four. No case was caught by Fable that names its full model. The design asks
-no balance of planted and clean cases, and the planted ones are four Opus-reviewed and two Sonnet.
+**Balance.** `reviewed_by` of the escaped cases is four Opus, one Sonnet, two Fable (`07` was passed by a Sonnet and
+then a Fable review, and names the Sonnet one, the first to pass it), and of the caught ones four Opus and three
+Sonnet: no family holds more than four. No case was caught by Fable that names its full model. The design asks no
+balance of planted and clean cases, and the planted ones are four Opus-reviewed and two Sonnet.
 
-**The weaker cases**, kept because nothing better was found: `07`'s fault shows only to a reader who knows that the tool
-reads a folder's real path, and `09`'s pull request was opened on 2026-12-03, before this repo had a reviewer's brief
-(its pinned commit, at the merge, holds one), so that day is the set's oldest.
+**The weaker case**, kept because nothing better was found: `09`'s pull request was opened on 2026-12-03, before this
+repo had a reviewer's brief (its pinned commit, at the merge, holds one), so that day is the set's oldest.
