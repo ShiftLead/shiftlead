@@ -10,12 +10,15 @@ from typing import Any
 
 from sessionorc.reading import resolved
 
+from ..ending import shells_of
 from .org import team_repo
 from .rows import unclocked
 
 # the record's own fields the Repo page's lists, columns, people and standings read; a delta that moves none of them
-# (a terminal's last line, a context reading) redraws the card alone. Of `git` it is the branch alone (`_read_of`).
-# A test changes each field of a record and finds every one that moves a list's markup named here
+# (a terminal's last line, a context reading) redraws the card alone. Of `git` it is the branch alone, and of `shells`
+# whether there is any (`_read_of`): with `subagents_live` and `shells_live` they are what draws an idle member
+# *working* on a column's heading (`ending.own_work`), whatever their count. A test draws the page, changes each field
+# of a record it read and finds every change that moves a list's markup named here
 LIST_KEYS = (
     "name",
     "team",
@@ -35,10 +38,15 @@ LIST_KEYS = (
     "out_of_work",
     "closed_for",
     "sit_out",
+    "subagents_live",
+    "shells_live",
+    "shells",
 )
 
 
-def _read_of(rec: Mapping[str, Any], key: str) -> Any:
+def _read_of(rec: Mapping[str, Any], key: str) -> object:
+    if key == "shells":
+        return bool(shells_of(rec))
     got = rec.get(key)
     return (got or {}).get("branch") if key == "git" and isinstance(got, Mapping) else got
 

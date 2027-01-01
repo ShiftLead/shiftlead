@@ -760,6 +760,7 @@ class RowsKeeper:
             # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
             end = await asyncio.to_thread(self._end, got, self._kept_parts, facts.get("queue"))
             old = [self._kept, self._kept_parts, self._queue, self._index]  # freed below, not in the step
+            numbers = dict(self.repo_revs)
             line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved, began)
         except asyncio.CancelledError:
             task.cancel()
@@ -781,7 +782,8 @@ class RowsKeeper:
             return False
         if (moved or inbox_moved or ended) and self._moved is not None:
             self._moved()  # a hold that ended over nothing standing too: the counts recount without it
-        if moved or inbox_moved:
+        # a repo's number can move with neither revision: a build that was not whole keeps its repos for the next
+        if moved or inbox_moved or self.repo_revs != numbers:
             await self._push({"event": "rows", "rev": self.rev, "inbox": self.inbox_rev, "repos": self.repo_revs})
         if self.in_use:  # after the `rows` event, so no page waits for it (TD-4157)
             self._want()

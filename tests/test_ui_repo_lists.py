@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import dataclasses
 import json
 import pathlib
 import re
@@ -23,6 +24,7 @@ from test_ui_repo_own_time import PAGE, asked_of, on_the_repo, run_of  # noqa: F
 from test_ui_sessions_own_time import NOW, Page, app, built, home, member, reading, until  # noqa: F401
 
 from sessionorc import rank
+from sessionorc.models import Session
 from shiftlead.ui import listnews, repo_boxes
 from shiftlead.ui import rows as rows_mod
 from shiftlead.ui.common import part_etag
@@ -113,6 +115,9 @@ READ = {
     "out_of_work": True,
     "suspended": True,
     "closed_for": {"why": "sit_out"},
+    "subagents_live": True,
+    "shells_live": True,
+    "shells": [{"cmd": "sleep 9", "since": NOW}],
 }
 
 
@@ -126,8 +131,109 @@ def test_a_delta_the_lists_do_not_read_names_none(stream, field, value):
     assert push(stream, session(stream.home, "g2", **{field: value})) == []
 
 
-def test_every_field_the_lists_read_is_tried():
-    assert set(READ) | {"team", "repo", "scale", "superseded_by", "sit_out"} == set(listnews.LIST_KEYS)
+# values a field is tried with, over what the record holds; `PLAIN` covers a field with none of its own
+SHELL = {"cmd": "sleep 9", "since": NOW}
+CHANGES = {
+    "git": [{"branch": "td301"}, {"branch": "td302", "dirty": True}, {"branch": "td302", "unpushed": 3}],
+    "shells": [[SHELL, SHELL], []],
+    "subagents": [2, 0],
+    "state": ["working", "exited", "needs-you"],
+}
+PLAIN = [True, False, "x", NOW, {"at": NOW, "why": "w"}, [], None]
+# an idle grinder with a claim, its own subagent and shell there to be read as live, and one already drawn *working*
+IDLE = {
+    "role": "grinder",
+    "git": {"branch": "td302"},
+    "progress": [{"ref": "TD-301", "status": "claimed", "at": NOW}],
+    "subagents": 1,
+    "shells": [SHELL],
+    "subagents_live": False,
+    "shells_live": False,
+}
+SHAPES = {"idle": IDLE, "own subagent": {**IDLE, "subagents_live": True}, "own shell": {**IDLE, "shells_live": True}}
+
+
+class _Reads(dict):
+    """A record, or its view, that notes each field read off it."""
+
+    def __init__(self, d: dict, seen: set) -> None:
+        super().__init__(d)
+        self.seen = seen
+
+    def get(self, k, default=None):
+        self.seen.add(k)
+        return super().get(k, default)
+
+    def __getitem__(self, k):
+        self.seen.add(k)
+        return super().__getitem__(k)
+
+    def __contains__(self, k):
+        self.seen.add(k)
+        return super().__contains__(k)
+
+
+def test_every_field_the_pages_draw_reads_that_moves_a_list_is_named(two, monkeypatch):
+    """The page's own part, drawn over records that note each field read: each of those changed in turn, and every
+    change that moves a box's digest is one the events run names the repo for."""
+    from shiftlead.ui import app as ui
+
+    org = pathlib.Path(two.root).parent / "home" / "org.yml"
+    org.write_text(org.read_text().replace("  grind:\n", "  grind:\n    flows: [build-review]\n", 1))
+    seen: set = set()
+    real_view, fake = ui.view, ui.LocalClient
+    real_call = fake.call
+
+    async def call(self, method, **kw):
+        if method == "list":
+            return [_Reads(s, seen) for s in two.fleet]
+        return await real_call(self, method, **kw)
+
+    monkeypatch.setattr(fake, "call", call)
+    monkeypatch.setattr(ui, "view", lambda s, *a, **k: _Reads(real_view(s, *a, **k), seen))
+    moved: set[str] = set()
+    missed = []
+    with TestClient(app()) as c:
+
+        def digests(rec: dict) -> dict | None:
+            two.fleet = [rec]
+            got = c.get(PAGE + "?part=1")
+            if got.status_code != 200:  # a value of a shape the record never carries
+                return None
+            return dict(re.findall(r'data-box="([^"]+)" data-have="([^"]+)"', got.text))
+
+        for shape, extra in SHAPES.items():
+            rec = member("g2", two.root, **extra)
+            seen.clear()
+            base = digests(rec)
+            assert ">grind:</span> g2 · " in c.get(PAGE).text, "a column's heading names it"
+            # the fields a record carries, of those the draw read: the rest are the view's own words
+            carried = {f.name for f in dataclasses.fields(Session)} | set(rec)
+            for k in sorted((seen & carried) - {"id"}):
+                for v in CHANGES.get(k, []) + PLAIN:
+                    if v == rec.get(k):
+                        continue
+                    changed = {**rec, k: v}
+                    try:
+                        after = digests(changed)
+                    except Exception:  # a value of a shape the record never carries
+                        continue
+                    if after is None or after == base:
+                        continue
+                    moved.add(k)
+                    if not listnews.moved_lists(rec, changed):
+                        missed.append((shape, k, v))
+                        break
+                    if k in listnews.LIST_KEYS and k not in ("git", "shells"):
+                        break  # compared whole: every other change of it is named too
+    assert not missed, missed
+    assert {"name", "state", "role", "out_of_work", "subagents_live", "shells_live", "shells"} <= moved, moved
+
+
+def test_the_heading_is_moved_by_whether_its_own_work_is_live_not_by_how_much():
+    rec = {**IDLE, "subagents_live": True, "shells_live": True}
+    assert not listnews.moved_lists(rec, {**rec, "subagents": 5, "shells": [SHELL, SHELL]})
+    assert listnews.moved_lists(rec, {**rec, "shells": []})
 
 
 @pytest.mark.parametrize("how", ["new", "ends", "gone", "moves", "serviced", "doing"])
@@ -395,6 +501,35 @@ def test_a_build_that_is_not_whole_leaves_its_repos_moves_to_the_next_whole_one(
     asyncio.run(run())
 
 
+def test_a_repos_number_that_moves_with_neither_revision_is_still_sent():
+    """A hold ending over a row of the Inbox part alone in a build that is not whole: the numbers move at the next
+    whole build, which moves neither `rev` nor `inbox_rev`, and its `rows` event says them."""
+
+    async def run():
+        b = Built()
+        k = b.keeper()
+        assert await k.build_once()
+        sent: list[dict] = []
+
+        async def push(msg):
+            sent.append(copy.deepcopy(msg))
+
+        k._push = push
+        b.whole, b.present = False, (True, False)
+        k.hold([("id", "m-1")], k.press())
+        assert await k.build_once()
+        was, revs, sent[:] = dict(k.repo_revs), (k.rev, k.inbox_rev), []
+        b.whole = True
+        assert await k.build_once()
+        assert (k.rev, k.inbox_rev) == revs and k.repo_revs["r"] != was["r"]
+        assert sent == [{"event": "rows", "rev": k.rev, "inbox": k.inbox_rev, "repos": k.repo_revs}]
+        sent.clear()
+        assert await k.build_once()
+        assert sent == [], "a build with nothing moved says nothing"
+
+    asyncio.run(run())
+
+
 # -- the boxes -------------------------------------------------------------------------------------
 
 
@@ -525,7 +660,8 @@ const later = [];
 global.setTimeout = (f) => { later.push(f); return later.length; };
 global.location = { pathname: "/repo/r", protocol: "http:", host: "x", search: "", hash: "" };
 const asked = [];
-global.fetch = (url) => { asked.push(decodeURIComponent(url)); return new Promise(noop); };
+const answers = [];
+global.fetch = (url) => { asked.push(decodeURIComponent(url)); return new Promise((ok) => answers.push(ok)); };
 eval(fs.readFileSync(process.argv[2], "utf8"));
 const AO = window.AO;
 const read = (events, rev) => {
@@ -543,6 +679,18 @@ const read = (events, rev) => {
   });
 };
 const out = {};
+const flush = () => new Promise((r) => setImmediate(r));
+// an event while a read for the same rows is out, and a poll while one is: what is asked once the read answers
+const during = async (second) => {
+  read([{ event: "doing", lists: ["r"] }]);
+  answers.length = 0;
+  later.pop()();  // the gather's end: the read goes out
+  second();
+  answers.shift()({ ok: true, text: async () => "" });
+  await flush(); await flush();
+  while (later.length) later.shift()();
+  return asked.filter((u) => u.startsWith("/repo/")).length;
+};
 out.lists = read([{ event: "doing", lists: ["r"] }, { event: "doing", lists: ["o"] }, { event: "doing" },
   { event: "joined", lists: ["o", "r"] }]);
 out.rows = read([{ event: "rows", rev: 9, repos: { r: 4, o: 9 } }, { event: "rows", rev: 10, repos: { r: 4, o: 10 } },
@@ -551,7 +699,14 @@ out.missed = read([{ event: "rows", rev: 9, repos: { r: 9 } }], 4);
 out.top = AO.rankMoveScoped(["a", "b", "c"], ["a", "b", "c"], "c", "top");
 out.last = AO.rankMoveScoped(["a", "b", "c"], ["a", "b", "c"], "a", { after: "c" });
 out.between = AO.rankMoveScoped(["a", "b", "c"], ["a", "b", "c"], "a", "down");
-console.log(JSON.stringify(out));
+(async () => {
+  out.told = await during(() => {
+    socks[socks.length - 1].onmessage({ data: JSON.stringify({ event: "doing", lists: ["r"] }) });
+    later.pop()();
+  });
+  out.polled = await during(() => AO.refreshInboxPage());
+  console.log(JSON.stringify(out));
+})().catch((e) => { console.error(e); process.exit(1); });
 """
 
 
@@ -569,6 +724,11 @@ def probed() -> dict:
 
 def test_the_page_reads_where_lists_names_it_and_on_no_other_event(probed):
     assert probed["lists"] == [True, False, False, True]
+
+
+def test_an_event_while_a_read_is_out_is_read_after_it(probed):
+    assert probed["told"] == 2
+    assert probed["polled"] == 1, "a read asked for no event is answered by the one out"
 
 
 def test_the_page_reads_on_rows_where_its_repos_number_moved(probed):

@@ -12344,14 +12344,16 @@
       if (size && had) had.replaceWith(size); else if (size) size.remove();
       if (watch) watch.takeRecords();
     }
+    // `told`: an event asked, so what it told of may be newer than a read already out, which is then followed by another
     // oxlint-disable-next-line complexity -- TD-3740
-    async function reread() {
+    async function reread(told) {
       const win = wider(loaded(), store.get("win", "day")), asked = want;
       const q = AO.withPress(new URLSearchParams({ part: "1", win }));
-      const ask = [...opened, ...(asked ? [asked] : [])];
+      const ask = [...new Set([...opened, ...(asked ? [asked] : [])])];
       if (ask.length) q.set("open", ask.join(","));
-      // a read already out for the same rows answers this one too; one for other rows is read after it
-      if (busy) { if (String(q) !== inflight) again = true; return; }
+      // a read already out for the same rows answers a poll's or a pick's too; one for other rows, or one an event
+      // asked for, is read after it
+      if (busy) { if (told === true || String(q) !== inflight) again = true; return; }
       busy = true; inflight = String(q);
       let read = false;
       try {
@@ -12439,9 +12441,10 @@
         if (at) at.scrollIntoView({ block: at.id === "waiting" ? "start" : "center" });
         return;
       }
-      // a row past its list's fold was not sent: the lists' read fetches its list, then lands on it (TD-882)
+      // a row past its list's fold was not sent: the lists' read fetches its list, then lands on it (TD-882), and every
+      // later read asks for it too, so the landing stands (TD-4775)
       if (!row && AO.TD_ID.test(id) && $("#board", lists) && !sought.has(id)) {
-        sought.add(id); want = id; return reread();
+        sought.add(id); opened.add(id); want = id; return reread();
       }
       if (!row || !box.contains(row)) return;
       const card = row.closest(".qcard");
@@ -12550,7 +12553,7 @@
       if (!ours) return;
       if (!soonTimer) first = Date.now();
       clearTimeout(soonTimer);
-      soonTimer = setTimeout(() => { soonTimer = null; reread(); }, Math.max(0, Math.min(1500, first + 5000 - Date.now())));
+      soonTimer = setTimeout(() => { soonTimer = null; reread(true); }, Math.max(0, Math.min(1500, first + 5000 - Date.now())));
     });
   };
 
