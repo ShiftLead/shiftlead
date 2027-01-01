@@ -13,6 +13,7 @@ import logging
 import math
 import os
 import re
+import secrets
 import threading
 import time
 from collections.abc import Collection, Iterable, Mapping
@@ -50,10 +51,32 @@ HERE = Path(__file__).parent
 log = logging.getLogger("uvicorn.error")  # the logger uvicorn already shows on the console
 
 
+# this process's word in a page's `data-asked`: its instants are by this process's own monotonic clock (TD-4774)
+_PROCESS_WORD = secrets.token_hex(4)
+
+
+def asked_now() -> str:
+    """A page's `data-asked`: the instant its request began, with this process's word (§4.5 *The Repo page's own
+    time*)."""
+    return f"{_PROCESS_WORD}:{time.monotonic()}"
+
+
+def asked_at(raw: str) -> float | None:
+    """The instant a stream gives back, None where it is another process's or does not parse."""
+    word, _, at = raw.partition(":")
+    if word != _PROCESS_WORD:
+        return None
+    try:
+        got = float(at)
+    except ValueError:
+        return None
+    return got if math.isfinite(got) else None
+
+
 def _who_ctx(request: Request) -> dict[str, Any]:
-    """Every page's `who_note` (design §4.8a *The UI must not run under a pane*, TD-2456), as the app's
-    middleware left it on the request."""
-    return {"who_note": getattr(request.state, "who_note", "")}
+    """Every page's `who_note` (design §4.8a *The UI must not run under a pane*, TD-2456) and `asked` (TD-4774), as
+    the app's middleware left them on the request."""
+    return {"who_note": getattr(request.state, "who_note", ""), "asked": getattr(request.state, "asked", "")}
 
 
 class _Templates(Jinja2Templates):
@@ -72,26 +95,46 @@ CLOCK_WORDS = (
     ("countdown", "data-deadline"),
     ("endsin", "data-deadline"),
     ("localtime", "data-at"),
+    ("dage", "data-doing-at"),
 )
-_CLOCK_CLASSES = "|".join(c for c, _ in CLOCK_WORDS)
-_CLOCKED_TAG = re.compile(
-    rf'(<[a-z]+\s[^<>]*?(?<![\w-])class="(?:[^"]*\s)?(?:{_CLOCK_CLASSES})(?:\s[^"]*)?"[^<>]*>)'
-    r"[^<]+"
-)
+# a clock word's tag is found from the attribute's name outward, not by trying every tag for one (TD-4830)
+_CLOCK_ATTRS = "|".join(sorted({a.removeprefix("data-") for _, a in CLOCK_WORDS}))
+_CLOCK_ATTR = re.compile(rf"data-(?:{_CLOCK_ATTRS})")
+_CLOCK_TAG = re.compile(r"<[a-z]+\s[^<>]*>")
+# …and any element with a `data-doing-at`, whatever its class: the page writes its age too (`showDoingAges`)
+_DOING_AT = r'(?<![\w-])data-doing-at="'
+
+
+def _clocked(tag: str) -> bool:
+    """Whether the page's clock writes the text of the element `tag` opens."""
+    if re.search(_DOING_AT, tag):
+        return True
+    found = re.search(r'(?<![\w-])class="([^"]*)"', tag)
+    classes = found[1].split() if found else []
+    return any(c in classes and re.search(rf"\s{a}(?=[=\s/>])", tag) for c, a in CLOCK_WORDS)
 
 
 def part_etag(html: bytes) -> str:
     """A part's validator (§4.5 *Responsiveness* rule 4, TD-3481): a weak `ETag`, the digest of its markup as the
     server wrote it with each clock word's text emptied."""
-
-    def empty(m: re.Match[str]) -> str:
-        tag = m[1]
-        classes = re.search(r'(?<![\w-])class="([^"]*)"', tag)[1].split()
-        clocked = any(c in classes and re.search(rf"\s{a}(?=[=\s/>])", tag) for c, a in CLOCK_WORDS)
-        return tag if clocked else m[0]
-
-    text = _CLOCKED_TAG.sub(empty, html.decode())
-    return f'W/"{hashlib.blake2b(text.encode(), digest_size=16).hexdigest()}"'
+    text = html.decode()
+    kept: list[str] = []
+    done = 0  # where the text not yet kept begins
+    for m in _CLOCK_ATTR.finditer(text):
+        at = m.start()
+        start, end = text.rfind("<", done, at), text.find(">", at)
+        if at < done or start < 0 or end < 0:
+            continue
+        tag = text[start : end + 1]
+        if not _CLOCK_TAG.fullmatch(tag) or not _clocked(tag):
+            continue
+        after = text.find("<", end + 1)
+        after = len(text) if after < 0 else after
+        if after > end + 1:
+            kept.append(text[done : end + 1])
+            done = after
+    kept.append(text[done:])
+    return f'W/"{hashlib.blake2b("".join(kept).encode(), digest_size=16).hexdigest()}"'
 
 
 templates = _Templates(directory=str(HERE / "templates"), context_processors=[_who_ctx])
@@ -1199,7 +1242,8 @@ def build_chip(info: dict[str, Any] | None) -> dict[str, str] | None:
     """The top bar's **build** chip on every page (design §4.5a, TD-539): `build.chip` over the
     running host agent's `built_from` from `host`, always drawn. How far main is ahead, the live
     commit's time, the pending commits and *promoting…* / *held* are the home's own `promotes`
-    reading when it holds one, with a main, for the checkout the build came from and read the same
+    reading when it holds one, with a main, for the repo the build came from (its checkout or the
+    tree the home makes for its runs, `promote.built_here`) and read the same
     live commit — so the chip and the Inbox's Promote row agree — and otherwise main is measured
     here, on the UI's side, as `ao status -v` measures it (§4.4). The page's own `build.info()` is
     named where it differs, and each linked node marked stale. None only when the agent did not
@@ -1215,7 +1259,7 @@ def build_chip(info: dict[str, Any] | None) -> dict[str, str] | None:
         for name, r in (info.get("promotes") or {}).items():
             if not isinstance(r, dict) or not r.get("root") or r.get("live") != commit:
                 continue
-            if Path(str(r["root"])).resolve() != Path(source).resolve() or not r.get("main"):
+            if not promote.built_here(str(r["root"]), source) or not r.get("main"):
                 continue
             # the row's own test (`promote_rows`: main set and live ≠ main), so the two are drawn
             # together; a live main does not descend from has no count, and says so
@@ -1286,7 +1330,8 @@ def live_divider(p: Mapping[str, Any] | None, rows: list[dict[str, Any]], name: 
     (newest first, each with its closing `sha`) gains `live`, its `close_state`, the rows not yet live are put
     first, and the line is `{n, text, held, repo}` — `n` the rows above it, so the index it is drawn before
     (the column's foot when live is older than every row; *not yet live (n)*, no words at 0), `text`
-    *live a1b2c3d · #2146 · promoted 15:10 by auto · 2h ago* (no promoter words when `by` is unknown), `held`
+    *live a1b2c3d · #2146 · promoted 15:10 by auto* (no promoter words when `by` is unknown), `at` and `age` the
+    promote's, drawn after it, `held`
     *rolled back to <sha>* while the repo holds. `{}` with no `promote:` block; `{unknown: why}` and no line
     while live is unknown."""
     if not p:
@@ -1300,17 +1345,21 @@ def live_divider(p: Mapping[str, Any] | None, rows: list[dict[str, Any]], name: 
     live = str(p["live"])
     got = p.get("promoted") if isinstance(p.get("promoted"), Mapping) else {}
     words = [f"live {live[:7]}"]
+    when = ""  # the promote's instant, its age drawn apart from the words for the page's tick (TD-4775)
     m = SQUASH_PR.search(str(got.get("subject") or ""))
     if m:
         words.append(f"#{m.group(1)}")
     if got.get("by") and (t := instant(got.get("at"))):
         here = t.astimezone()
         clock = here.strftime("%H:%M" if here.date() == now.astimezone().date() else "%m-%d %H:%M")
-        words += [f"promoted {clock} by {got['by']}", _age(got.get("at"), now)]
+        words.append(f"promoted {clock} by {got['by']}")
+        when = str(got.get("at"))
     held = p.get("held") if isinstance(p.get("held"), Mapping) else None
     return {
         "n": n,
         "text": " · ".join(w for w in words if w),
+        "at": when,
+        "age": _age(when, now),
         "held": f"rolled back to {str(held.get('sha') or '')[:7]}" if held else "",
         "repo": name,
         "press": p.get("elsewhere") is None,  # no **Promote** where another home promotes it (§4.4c)

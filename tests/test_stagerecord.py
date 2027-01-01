@@ -460,6 +460,8 @@ def test_only_the_stage_end_call_and_a_flows_save_read_the_store_so_far():
         "stage_audit_measure.py",
         "stage_audit_pass.py",
         "stage_end.py",
+        "stage_explain.py",
+        "stage_explain_end.py",
         "stage_job.py",
         "stage_job_end.py",
         "stage_job_make.py",
@@ -473,12 +475,12 @@ def test_only_the_stage_end_call_and_a_flows_save_read_the_store_so_far():
         "stage_question.py",  # its rounds' words and the home's on an archive answer, never the store
         "stage_tick.py",
         "statebranch.py",  # names the store's module and reads nothing
-        "switchover.py",
         "team_show.py",
     ]  # stage_job takes only the job key's pattern, stage_job_make, stage_job_end and stage_job_merge write a job's
     # record, stage_job_pass and stage_job_tick read the seats' records, stage_audit_pass reads and writes an audit's
     # run record, stage_audit_measure writes a measure's states (TD-3040), stage_audit_end writes a run's end, and
-    # team_show, job_prs and switchover (an open job's pull requests, TD-3150) only read
+    # team_show and job_prs (an open job's pull requests, TD-3150) only read; stage_explain and
+    # stage_explain_end write the explainer's job records (TD-4167)
 
 
 def test_the_home_archives_an_entry_in_one_pull_request_and_a_second_call_writes_nothing(repo):

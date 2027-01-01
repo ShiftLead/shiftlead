@@ -62,6 +62,7 @@ def test_a_seat_reads_its_repos_set_and_the_first_usable_login_with_no_team_rese
     assert got["set"] == "default" and got["model"] == "haiku" and got["now"]["login"] == "c:two"
 
 
+@pytest.mark.first_shape
 def test_every_write_is_refused_before_the_marker():
     doc = {"builtins": {"x": {}}}
     v = bs.version(doc)
@@ -151,7 +152,7 @@ def test_cannot_run_names_the_seat_and_the_model_and_a_wait_is_not_it():
     ]
     assert bs.cannot_run("default", entry, {"c:one": _row(state="limited")}) == [], "offered but unusable is a wait"
     empty = bs.cannot_run("x", {"models": {}, "logins": []}, {})
-    assert len(empty) == 5 and "its login list is empty" in empty[0]
+    assert len(empty) == 6 and "its login list is empty" in empty[0]
 
 
 def test_where_the_org_has_a_director_the_prompts_seat_is_not_read():
@@ -265,9 +266,9 @@ def test_a_model_pick_under_a_director_keeps_the_stored_prompts_model_and_adds_n
     assert setmod.builtins_page(got)["models"] == {"prompts": "opus"}
 
 
-@pytest.mark.parametrize(("name", "count", "word"), [("default", 6, "Six"), ("cheap", 5, "Five")])
+@pytest.mark.parametrize(("name", "count", "word"), [("default", 7, "Seven"), ("cheap", 6, "Six")])
 def test_the_page_counts_the_seats_its_set_has(monkeypatch, name, count, word):
-    """§4.9d *A sixth, the sorter* (TD-3636): the sorter's row is on `default`'s page alone, and the line over the
+    """§4.9d *A seventh, the sorter* (TD-3636): the sorter's row is on `default`'s page alone, and the line over the
     seats says how many rows there are."""
     from fastapi.testclient import TestClient
 
@@ -479,7 +480,7 @@ def test_the_glossarys_built_in_seats_are_the_stores_seats():
     text = (pathlib.Path(__file__).resolve().parent.parent / "docs" / "glossary.md").read_text()
     entry = re.search(r"^- \*\*built-in seat\*\* — (.*?)(?=^- \*\*)", text, re.S | re.M).group(1)
     entry = " ".join(entry.split())
-    assert len(bs.seats_of("default")) == 6 and "one of the six seats" in entry
+    assert len(bs.seats_of("default")) == 7 and "one of the seven seats" in entry
     for _key, _shown, words, _does, _for in bs.seats_of("default"):
         assert words.removeprefix("the ") in entry, words
     assert "manager" not in entry

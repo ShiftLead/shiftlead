@@ -132,7 +132,7 @@ def test_the_line_stands_in_the_repos_line_and_comes_again_with_the_lists(tmp_pa
     html = page(monkeypatch, tmp_path, {"size": figures("2026-12-23")})
     assert drawn(html).startswith("Source 189,155 lines · ") and drawn(html).endswith(" · read 12-23")
     assert '<span class="szlast">read 12-23</span>' in html, "the day never breaks at its hyphen"
-    line = html[html.index('<div class="rline') : html.index('<div id="repolists">')]
+    line = html[html.index('<div class="rline') : html.index('<div id="repolists"')]
     assert line.index("rsum") < line.index('id="sizeline"'), "under the repo's line and its facet"
     assert drawn(page(monkeypatch, tmp_path, {"size": figures("2026-12-23")}, "?part=1")).startswith("Source")
 

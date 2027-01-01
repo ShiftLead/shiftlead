@@ -200,7 +200,7 @@ def profiles_file() -> Path:
 
 def load(path: Path | None = None, *, with_logins: bool = True) -> tuple[dict[str, Profile], str]:
     """Return (profiles by name, default profile name); on a switched host the logins too (`_from_logins`), but for
-    a reader of `profiles.yml` itself (the switch-over's, the Settings page's profile cards), `with_logins=False`.
+    a reader of `profiles.yml` itself (the Settings page's profile cards), `with_logins=False`.
 
     Inside `reading.one_reading()` the files are read once per reading (TD-3125): the `gate` RPC asks every adapter
     about every profile, and each question would otherwise parse `logins.yml` again and compare every login's folder.

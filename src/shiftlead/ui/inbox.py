@@ -5091,6 +5091,8 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 else "",
             }
         )
+        if isinstance(e.get("explained"), Mapping):
+            rows[-1]["explained"] = dict(e["explained"])  # the explainer's words, or that it has them (§4.9i)
         # a held build's word (§4.4 *A design's question is asked once, on the design*, TD-2026), where no
         # earlier word stands — the person's own session holding it, a press landing, a hand-off or a mail answer
         # (a board answer it replaces): no answers, no Lift, counted nowhere, and out of *Later*

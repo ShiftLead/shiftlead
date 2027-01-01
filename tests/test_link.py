@@ -255,7 +255,7 @@ async def test_the_link_comes_up_drops_with_the_home_and_comes_back(home, tmp_pa
         seen = await home.host_rpc()
         assert seen["mode"] == "home" and seen["links"]["laptop"]["up"] is True
         assert seen["links"]["laptop"]["build"] == "abc123def456"  # said in the hello, kept on the link state
-        assert seen["links"]["laptop"]["switched"] is False  # no logins.yml on the node (§4.9e *The window*)
+        assert seen["links"]["laptop"]["switched"] is False  # no logins.yml on the node (§4.9e)
         assert node._home_greeting["cut_over"] is None  # and the home's greeting says it is not cut over
         async with LocalClient() as c:
             mine = await c.call("host")

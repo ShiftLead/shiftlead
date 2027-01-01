@@ -610,6 +610,8 @@ def started_by_pass(name: str, lane: list[Any], team: str, doc: Mapping[str, Any
             return True
         stage = name[: -len(f"-job-{key}")] if name.endswith(f"-job-{key}") else ""
         return _key_form(stage)
+    if ref.startswith("explain:"):
+        return name == f"job-explain-{ref.removeprefix('explain:').lower()}"
     if ref.startswith(stage_audit.LEASE_PREFIX):
         for a in doc.get("audits") or []:
             if not isinstance(a, Mapping):

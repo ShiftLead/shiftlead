@@ -10,16 +10,17 @@ reading for the page — the three groups, furthest through first, the window pi
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from functools import partial
+from functools import cached_property, partial
 from itertools import chain
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import quote
 
 from sessionorc import board as board_mod
-from sessionorc import entryid
+from sessionorc import entryid, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
@@ -206,7 +207,216 @@ def mail_then_yours(
     return (ref.partition("#")[0], list(work)) if ref and work else None
 
 
-def _item_home(  # noqa: C901 — TD-3714
+def _board_refs(
+    e: Mapping[str, Any],
+    index: Mapping[str, tuple[str, str]],
+    entries: Mapping[str, Mapping[str, Any]] | None,
+) -> tuple[list[str], list[str], str, int | None]:
+    """A board line's `(named, refs, by, pr)`: every ref it names, those an open card holds, how it was tied and its
+    `Context:` PR where it names no entry (TD-1552)."""
+    named: list[str] = []
+    pr: int | None = None
+    by = "context"
+    m = board_context(e)
+    # a bare `TD-n` on a repo's board is that repo's entry, never another's (TD-1355, TD-1400), as
+    # `asked_entries` reads it: one the repo holds on no card (archived, say) leaves the line off every card
+    # rather than on another repo's that happens to share the number
+    name = str(e.get("repo_name") or "")
+    named = covered(e, entries) or ([*_refs(m, name)] if m and not name else [])
+    # its home is the first entry it covers that an open card holds — its `Context:` refs, its `Parts:`, its
+    # `decision (paul)` members `Part of` a `Context:` entry (TD-1380) — the later held ones its mentions
+    refs = [r for r in named if r in index]
+    if not refs and not name and m:
+        # a line with no repo: its refs looked up bare, by `card_index`'s one-repo rule, the later its mentions
+        refs = [r for r in _refs(m, name) if r in index]
+    if not named and name and m and (pr := context_pr(m)) is not None:
+        # a `Context:` naming no entry but a PR ties by that PR (TD-1552): the entry it names stands in for one
+        # the `Context:` would name — on its open card whatever `needs` is; tied, never named
+        by = "pr"
+        entry = pr_entry(index, name, pr)
+        refs = [entry] if entry and entry in index else []
+    return named, refs, by, pr
+
+
+def _pr_refs(e: Mapping[str, Any], index: Mapping[str, tuple[str, str]]) -> tuple[list[str], str]:
+    """A PR row's or a notice's `(refs, by)`: the entry it names, and where that was read."""
+    kind = e.get("row")
+    if kind == "red_pr":
+        refs, by = own_refs(_refs(str(e.get("title") or ""), e.get("repo")), e.get("repo")), "pr"
+    elif kind == "fork_pr":  # by its title alone: a fork's branch is a stranger's name (TD-1292)
+        refs, by = (
+            own_refs(_refs(str(e.get("title") or ""), e.get("repo")), e.get("repo")),
+            "title",
+        )
+    elif kind == "login_pr":
+        # another login's PR (TD-3151): by the one entry id its branch holds, since that entry waits on it (§4.9e *Work
+        # in flight*), and by its title only where the branch holds none
+        ids = stage_work.branch_ids(e.get("branch"), entryid.prefixes_of(e.get("repo")), entryid.held_of(e.get("repo")))
+        named_in = str(e.get("title") or "") if not ids else " ".join(ids) if len(ids) == 1 else ""
+        refs, by = own_refs(_refs(named_in, e.get("repo")), e.get("repo")), "pr"
+    elif kind == "notice":
+        # a notice of the machinery's own (§4.4b, TD-3599): on the card of the entry it names, else of its pull
+        # request's, else the Inbox's *Needs you*: never a kept or a loose card
+        refs, by = (
+            own_refs(_refs(str(e.get("entry") or ""), e.get("repo")), e.get("repo")),
+            "about",
+        )
+        if (not refs or refs[0] not in index) and (named_by := pr_entry(index, e.get("repo"), e.get("pr"))) in index:
+            refs, by = [str(named_by)], "pr"
+    return refs, by
+
+
+def _stuck_home(e: Mapping[str, Any], index: Mapping[str, tuple[str, str]], inbox: dict[str, Any]) -> dict[str, Any]:
+    """A stuck row's home, by its work's refs: never a kept or a loose card."""
+    # a stuck row (§6 rule 13 *What the person sees*, TD-1497): its refs are its work's — the ask's `about`, then
+    # the refs its subject and text name, a bare one its sender's repo's as a mail item's — on the card of the
+    # first an open card holds, a Do item; else the Inbox's *Needs you*: never a kept or a loose card. A pull
+    # request's (TD-3152) is its stage record's entry, else the entry it names in its repo's rows
+    w = e.get("work") if isinstance(e.get("work"), Mapping) else {}
+    repo = str(w.get("repo") or "").strip() or None
+    held, _ = held_refs(w.get("about"), " ".join(str(r) for r in w.get("refs") or ()), index, repo)
+    if not w.get("about") and (named_by := pr_entry(index, repo, w.get("pr"))) in index:
+        held = [str(named_by)]
+    if not held:
+        return inbox
+    card, row = index[held[0]][:2]
+    return {
+        "home": "queue",
+        "on_card": card,
+        "on_row": row,
+        "mentions": [],
+        "tied": {"by": "stuck", "ref": held[0]},
+    }
+
+
+def _holder_home(e: Mapping[str, Any], index: Mapping[str, tuple[str, str]], inbox: dict[str, Any]) -> dict[str, Any]:
+    """A stopped holder's state row's home: the card of the claim it draws on, else the Inbox."""
+    # a stopped holder's state row: on the card of the claim it draws on (`holder_claims`, TD-1468), else the
+    # Inbox's — a seat holding no entry an open card holds
+    got = index.get(HOLDER + str(e.get("sid") or ""))
+    if not got:
+        return inbox
+    ref = _refs(got[1])[0]
+    return {
+        "home": "queue",
+        "on_card": got[0],
+        "on_row": got[1],
+        "mentions": [],
+        "tied": {"by": "holder", "ref": ref},
+    }
+
+
+def _mail_refs(
+    e: Mapping[str, Any], index: Mapping[str, tuple[str, str]], askers: Mapping[str, str] | None
+) -> tuple[str | None, list[str], str, list[str], Any]:
+    """A mail item's `(repo, refs, by, named, about)`."""
+    # a bare `TD-n` is its sender's repo's (`askers`: the entry's stamped `repo`, else its orphan stamp's, else
+    # its sender's live record's, TD-1467), and its home the first of its refs an open card holds, `about`'s
+    # first, the later held ones its mentions — never the first ref alone (§4.5 screen 6)
+    repo = str(e.get("repo") or "").strip() or (askers or {}).get(str(e.get("id") or ""))
+    words = f"{e.get('subject') or ''} {e.get('text') or ''}"
+    refs, by = held_refs(e.get("about"), words, index, repo)
+    named, about = named_refs(e.get("about"), words, repo)
+    return repo, refs, by, named, about
+
+
+# the rows `_pr_refs` reads an entry from
+_PR_REF_ROWS = ("red_pr", "fork_pr", "login_pr", "notice")
+
+
+def _own_rule_home(
+    e: Mapping[str, Any], index: Mapping[str, tuple[str, str]], inbox: dict[str, Any], needs: bool
+) -> dict[str, Any] | None:
+    """The rows homed by a rule of their own, or not at all; None for one homed by the refs it names."""
+    kind = e.get("row")
+    if (held_up := e.get("lifts_held")) is not None and kind in ("red_pr", "stuck"):
+        return lifts_home(held_up, index, inbox)
+    if kind == "red_pr" and e.get("sweep"):
+        return inbox  # the gate sweep's board PR stays on the Inbox tab, never a card by its title (TD-1854)
+    if kind == "board" or kind in _PR_REF_ROWS:
+        return None
+    if kind == "stuck":
+        return _stuck_home(e, index, inbox)
+    if kind in HOLDER_ROWS and not e.get("handed_row"):
+        return _holder_home(e, index, inbox)
+    if kind and not e.get("handed_row"):
+        return inbox  # a state row, an alarm, a promote, a team start, the trail: no entry's
+    return director_home(e, index, inbox, needs) if director_item(e) else None
+
+
+def _with_holds(
+    home: dict[str, Any],
+    e: Mapping[str, Any],
+    inbox: Mapping[str, Any],
+    index: Mapping[str, tuple[str, str]],
+    entries: Mapping[str, Mapping[str, Any]] | None,
+) -> dict[str, Any]:
+    """A board line's home with what it covers and holds; any other's as it is."""
+    if e.get("row") == "board":
+        home |= {"covers": inbox["covers"], **line_holds(e, inbox["covers"], home["on_row"], entries, index)}
+    return home
+
+
+def _unplaced_home(
+    e: Mapping[str, Any],
+    index: Mapping[str, tuple[str, str]],
+    inbox: dict[str, Any],
+    needs: bool,
+    entries: Mapping[str, Mapping[str, Any]] | None,
+    *,
+    repo: str | None,
+    named: list[str],
+    about: Any,
+    by: str,
+    pr: int | None,
+) -> dict[str, Any]:
+    """Where no open card holds its first ref: a kept or a loose card where it needs the person, else the Inbox."""
+    kind = e.get("row")
+    got = kept_or_loose(named, index) if needs and kind in (None, "", "board") else None
+    if not got and needs and not named and not kind:
+        # an item whose only anchor is a PR: the entry that PR names, else the PR (TD-1468)
+        got = pr_card(only_pr(e.get("pr"), e.get("about")), repo, index)
+        by = "pr"
+    elif not got and needs and pr is not None:
+        # a board line whose `Context:` names a PR alone: its entry's kept or loose card, else the PR's (TD-1552)
+        got = pr_card(pr, str(e.get("repo_name") or ""), index)
+    if not got:
+        return inbox
+    card, row, ref = got
+    if kind != "board" and by != "pr":
+        by = "about" if ref in about else "words"
+    home = {"home": "queue", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": by, "ref": ref}}
+    return _with_holds(home, e, inbox, index, entries)
+
+
+def _placed_home(
+    e: Mapping[str, Any],
+    index: Mapping[str, tuple[str, str]],
+    inbox: dict[str, Any],
+    entries: Mapping[str, Mapping[str, Any]] | None,
+    refs: list[str],
+    by: str,
+) -> dict[str, Any]:
+    """On the card of its first ref, the later ones its mentions."""
+    kind = e.get("row")
+    card, row = index[refs[0]]
+    if kind == "board":
+        # a covered entry on another card names the line in its *mentioned in n items* (TD-915, TD-1380); one on
+        # the line's own card is in its *holds* line instead
+        mentions = [index[r][1] for r in refs[1:] if index[r][0] != card]
+    else:
+        mentions = [index[r][1] for r in refs[1:] if r in index and index[r][1] != row]
+    home = {
+        "home": "queue",
+        "on_card": card,
+        "on_row": row,
+        "mentions": list(dict.fromkeys(mentions)),
+        "tied": {"by": by, "ref": refs[0]},
+    }
+    return _with_holds(home, e, inbox, index, entries)
+
+
+def _item_home(
     e: Mapping[str, Any],
     index: Mapping[str, tuple[str, str]] | None,
     askers: Mapping[str, str] | None = None,
@@ -267,137 +477,20 @@ def _item_home(  # noqa: C901 — TD-3714
         return inbox
     repo: str | None = None
     named: list[str] = []  # every ref it names, in order: its kept or loose card's where no open card holds one
+    about: Any = ()
     pr: int | None = None  # a board line's `Context:` PR, where it names no entry (TD-1552)
     kind = e.get("row")
+    if (own := _own_rule_home(e, index, inbox, needs)) is not None:
+        return own
     if kind == "board":
-        by = "context"
-        m = board_context(e)
-        # a bare `TD-n` on a repo's board is that repo's entry, never another's (TD-1355, TD-1400), as
-        # `asked_entries` reads it: one the repo holds on no card (archived, say) leaves the line off every card
-        # rather than on another repo's that happens to share the number
-        name = str(e.get("repo_name") or "")
-        named = covered(e, entries) or ([*_refs(m, name)] if m and not name else [])
-        # its home is the first entry it covers that an open card holds — its `Context:` refs, its `Parts:`, its
-        # `decision (paul)` members `Part of` a `Context:` entry (TD-1380) — the later held ones its mentions
-        refs = [r for r in named if r in index]
-        if not refs and not name and m:
-            # a line with no repo: its refs looked up bare, by `card_index`'s one-repo rule, the later its mentions
-            refs = [r for r in _refs(m, name) if r in index]
-        if not named and name and m and (pr := context_pr(m)) is not None:
-            # a `Context:` naming no entry but a PR ties by that PR (TD-1552): the entry it names stands in for one
-            # the `Context:` would name — on its open card whatever `needs` is; tied, never named
-            by = "pr"
-            entry = pr_entry(index, name, pr)
-            refs = [entry] if entry and entry in index else []
-    elif kind == "red_pr":
-        if (held_up := e.get("lifts_held")) is not None:
-            return lifts_home(held_up, index, inbox)
-        if e.get("sweep"):
-            return inbox  # the gate sweep's board PR stays on the Inbox tab, never a card by its title (TD-1854)
-        refs, by = own_refs(_refs(str(e.get("title") or ""), e.get("repo")), e.get("repo")), "pr"
-    elif kind == "fork_pr":  # by its title alone: a fork's branch is a stranger's name (TD-1292)
-        refs, by = (
-            own_refs(_refs(str(e.get("title") or ""), e.get("repo")), e.get("repo")),
-            "title",
-        )
-    elif kind == "login_pr":
-        # another login's PR (TD-3151): by the one entry id its branch holds, since that entry waits on it (§4.9e *Work
-        # in flight*), and by its title only where the branch holds none
-        ids = stage_work.branch_ids(e.get("branch"), entryid.prefixes_of(e.get("repo")), entryid.held_of(e.get("repo")))
-        named_in = str(e.get("title") or "") if not ids else " ".join(ids) if len(ids) == 1 else ""
-        refs, by = own_refs(_refs(named_in, e.get("repo")), e.get("repo")), "pr"
-    elif kind == "notice":
-        # a notice of the machinery's own (§4.4b, TD-3599): on the card of the entry it names, else of its pull
-        # request's, else the Inbox's *Needs you*: never a kept or a loose card
-        refs, by = (
-            own_refs(_refs(str(e.get("entry") or ""), e.get("repo")), e.get("repo")),
-            "about",
-        )
-        if (not refs or refs[0] not in index) and (named_by := pr_entry(index, e.get("repo"), e.get("pr"))) in index:
-            refs, by = [str(named_by)], "pr"
-    elif kind == "stuck" and (held_up := e.get("lifts_held")) is not None:
-        return lifts_home(held_up, index, inbox)
-    elif kind == "stuck":
-        # a stuck row (§6 rule 13 *What the person sees*, TD-1497): its refs are its work's — the ask's `about`, then
-        # the refs its subject and text name, a bare one its sender's repo's as a mail item's — on the card of the
-        # first an open card holds, a Do item; else the Inbox's *Needs you*: never a kept or a loose card. A pull
-        # request's (TD-3152) is its stage record's entry, else the entry it names in its repo's rows
-        w = e.get("work") if isinstance(e.get("work"), Mapping) else {}
-        repo = str(w.get("repo") or "").strip() or None
-        held, _ = held_refs(w.get("about"), " ".join(str(r) for r in w.get("refs") or ()), index, repo)
-        if not w.get("about") and (named_by := pr_entry(index, repo, w.get("pr"))) in index:
-            held = [str(named_by)]
-        if not held:
-            return inbox
-        card, row = index[held[0]][:2]
-        return {
-            "home": "queue",
-            "on_card": card,
-            "on_row": row,
-            "mentions": [],
-            "tied": {"by": "stuck", "ref": held[0]},
-        }
-    elif kind in HOLDER_ROWS and not e.get("handed_row"):
-        # a stopped holder's state row: on the card of the claim it draws on (`holder_claims`, TD-1468), else the
-        # Inbox's — a seat holding no entry an open card holds
-        got = index.get(HOLDER + str(e.get("sid") or ""))
-        if not got:
-            return inbox
-        ref = _refs(got[1])[0]
-        return {
-            "home": "queue",
-            "on_card": got[0],
-            "on_row": got[1],
-            "mentions": [],
-            "tied": {"by": "holder", "ref": ref},
-        }
-    elif kind and not e.get("handed_row"):
-        return inbox  # a state row, an alarm, a promote, a team start, the trail: no entry's
-    elif director_item(e):
-        return director_home(e, index, inbox, needs)
+        named, refs, by, pr = _board_refs(e, index, entries)
+    elif kind in _PR_REF_ROWS:
+        refs, by = _pr_refs(e, index)
     else:
-        # a bare `TD-n` is its sender's repo's (`askers`: the entry's stamped `repo`, else its orphan stamp's, else
-        # its sender's live record's, TD-1467), and its home the first of its refs an open card holds, `about`'s
-        # first, the later held ones its mentions — never the first ref alone (§4.5 screen 6)
-        repo = str(e.get("repo") or "").strip() or (askers or {}).get(str(e.get("id") or ""))
-        words = f"{e.get('subject') or ''} {e.get('text') or ''}"
-        refs, by = held_refs(e.get("about"), words, index, repo)
-        named, about = named_refs(e.get("about"), words, repo)
+        repo, refs, by, named, about = _mail_refs(e, index, askers)
     if not refs or refs[0] not in index:
-        got = kept_or_loose(named, index) if needs and kind in (None, "", "board") else None
-        if not got and needs and not named and not kind:
-            # an item whose only anchor is a PR: the entry that PR names, else the PR (TD-1468)
-            got = pr_card(only_pr(e.get("pr"), e.get("about")), repo, index)
-            by = "pr"
-        elif not got and needs and pr is not None:
-            # a board line whose `Context:` names a PR alone: its entry's kept or loose card, else the PR's (TD-1552)
-            got = pr_card(pr, str(e.get("repo_name") or ""), index)
-        if not got:
-            return inbox
-        card, row, ref = got
-        if kind != "board" and by != "pr":
-            by = "about" if ref in about else "words"
-        home = {"home": "queue", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": by, "ref": ref}}
-        if kind == "board":
-            home |= {"covers": inbox["covers"], **line_holds(e, inbox["covers"], row, entries, index)}
-        return home
-    card, row = index[refs[0]]
-    if kind == "board":
-        # a covered entry on another card names the line in its *mentioned in n items* (TD-915, TD-1380); one on
-        # the line's own card is in its *holds* line instead
-        mentions = [index[r][1] for r in refs[1:] if index[r][0] != card]
-    else:
-        mentions = [index[r][1] for r in refs[1:] if r in index and index[r][1] != row]
-    home = {
-        "home": "queue",
-        "on_card": card,
-        "on_row": row,
-        "mentions": list(dict.fromkeys(mentions)),
-        "tied": {"by": by, "ref": refs[0]},
-    }
-    if kind == "board":
-        home |= {"covers": inbox["covers"], **line_holds(e, inbox["covers"], row, entries, index)}
-    return home
+        return _unplaced_home(e, index, inbox, needs, entries, repo=repo, named=named, about=about, by=by, pr=pr)
+    return _placed_home(e, index, inbox, entries, refs, by)
 
 
 # the director's notes to the person that draw on a card under **Read** (§4.9b *What it tells the person is a Queue
@@ -902,7 +995,49 @@ VERDICT_WORDS = {"SHIP": "passed", "FIXED": "passed after fixes", "BLOCK": "bloc
 PASSED = ("SHIP", "FIXED")
 
 
-def who_closed(by: Any, drawn_pr: Any) -> list[list[dict[str, Any]]] | None:  # noqa: C901 — TD-3714
+def _quiet(t: str) -> dict[str, Any]:
+    return {"t": t, "w": False}
+
+
+def _warn(t: str) -> dict[str, Any]:
+    return {"t": t, "w": True}
+
+
+def _closed_by(by: Mapping[str, Any], drawn_pr: Any) -> list[list[dict[str, Any]]]:
+    """The line's head: *closed in #n* or *built by*, none where neither is said."""
+    parts: list[list[dict[str, Any]]] = []
+    names = " and ".join(str(b) for b in by.get("built") or () if b)
+    pr = by.get("pr")
+    if pr is not None and drawn_pr is not None and str(pr) != str(drawn_pr):
+        parts.append([_quiet(f"closed in #{pr}" + (f" by {names}" if names else ""))])
+    elif names:
+        parts.append([_quiet(f"built by {names}")])
+    return parts
+
+
+def _reviewed_by(by: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """*reviewed by* each review, a *blocked* no later one passed marked; or *no review*."""
+    reviews = [r for r in by.get("reviews") or () if isinstance(r, Mapping)]
+    verdicts = [str(r.get("verdict") or "").upper() for r in reviews]
+    if not reviews:
+        return [_warn("no review")]
+    spans = [_quiet("reviewed by ")]
+    for i, r in enumerate(reviews):
+        spans.append(_quiet(("; " if i else "") + str(r.get("model") or "an unnamed reviewer")))
+        if (v := verdicts[i]) in VERDICT_WORDS:
+            spans.append(_quiet(", "))
+            passed_later = any(x in PASSED for x in verdicts[i + 1 :])
+            spans.append({"t": VERDICT_WORDS[v], "w": v == "BLOCK" and not passed_later})
+    joined: list[dict[str, Any]] = []
+    for s in spans:  # quiet neighbours as one span, so the page draws one text where nothing is marked
+        if joined and not s["w"] and not joined[-1]["w"]:
+            joined[-1] = _quiet(joined[-1]["t"] + s["t"])
+        else:
+            joined.append(s)
+    return joined
+
+
+def who_closed(by: Any, drawn_pr: Any) -> list[list[dict[str, Any]]] | None:
     """An entry's who-closed-it line from its closing commit's trailers (§4.4 *What closed*'s `by`; §4.5 screen 12
     *Recently completed*, TD-1899, built by TD-1933): its parts in order, each a list of spans `{t, w}` (`w` the
     warning colour), the page joining parts with *·*. None where `by` is None: nothing says it is missing.
@@ -912,40 +1047,13 @@ def who_closed(by: Any, drawn_pr: Any) -> list[list[dict[str, Any]]] | None:  # 
     *merged by* the merger as written. A *blocked* no later review passed (`SHIP` or `FIXED`) is marked."""
     if not isinstance(by, Mapping):
         return None
-    quiet = lambda t: {"t": t, "w": False}  # noqa: E731
-    warn = lambda t: {"t": t, "w": True}  # noqa: E731
-    parts: list[list[dict[str, Any]]] = []
-    names = " and ".join(str(b) for b in by.get("built") or () if b)
-    pr = by.get("pr")
-    if pr is not None and drawn_pr is not None and str(pr) != str(drawn_pr):
-        parts.append([quiet(f"closed in #{pr}" + (f" by {names}" if names else ""))])
-    elif names:
-        parts.append([quiet(f"built by {names}")])
-    reviews = [r for r in by.get("reviews") or () if isinstance(r, Mapping)]
-    verdicts = [str(r.get("verdict") or "").upper() for r in reviews]
-    if not reviews:
-        parts.append([warn("no review")])
-    else:
-        spans = [quiet("reviewed by ")]
-        for i, r in enumerate(reviews):
-            spans.append(quiet(("; " if i else "") + str(r.get("model") or "an unnamed reviewer")))
-            if (v := verdicts[i]) in VERDICT_WORDS:
-                spans.append(quiet(", "))
-                passed_later = any(x in PASSED for x in verdicts[i + 1 :])
-                spans.append({"t": VERDICT_WORDS[v], "w": v == "BLOCK" and not passed_later})
-        joined: list[dict[str, Any]] = []
-        for s in spans:  # quiet neighbours as one span, so the page draws one text where nothing is marked
-            if joined and not s["w"] and not joined[-1]["w"]:
-                joined[-1] = quiet(joined[-1]["t"] + s["t"])
-            else:
-                joined.append(s)
-        parts.append(joined)
+    parts = [*_closed_by(by, drawn_pr), _reviewed_by(by)]
     if by.get("precheck") is False:
-        parts.append([warn("no precheck")])
+        parts.append([_warn("no precheck")])
     if by.get("override"):
-        parts.append([warn("merged past the gate")])
+        parts.append([_warn("merged past the gate")])
     if by.get("merged"):
-        parts.append([quiet(f"merged by {by['merged']}")])
+        parts.append([_quiet(f"merged by {by['merged']}")])
     return parts
 
 
@@ -1145,6 +1253,28 @@ def item_ref(e: Mapping[str, Any]) -> str:
     return mid if not row and mid.startswith("m-") else ""
 
 
+def question_of(e: Mapping[str, Any]) -> tuple[str, str, str] | None:
+    """The question an Inbox row is, as **Tell me more** and its press records read it (§4.9i *Tell me more*,
+    TD-4169): `(kind, ref, entry)` — `kind` and `ref` as **Not clear** records them (`entry` and `<repo>#TD-n` as
+    `<repo>:TD-n`; `decide` and `<repo>:board:<key>`), `entry` the `<repo>#TD-n` the session would start on, "" for
+    a board line that names none — or None where the row asks nothing: a step, a look, mail, a pull request, a
+    stopped session."""
+    row = e.get("row")
+    if row == "ledger":
+        if e.get("why") != "decision" or e.get("step") or e.get("look"):
+            return None
+        name, tid = str(e.get("name") or ""), str(e.get("id") or "")
+        return ("entry", f"{name}:{tid}", qid(name, tid)) if ITEM_REF.fullmatch(tid) else None
+    if row != "board" or str(e.get("kind") or "").lower() != "decide" or e.get("decided") or e.get("pair"):
+        return None
+    name, m = str(e.get("repo_name") or ""), board_context(e)
+    # the first entry its `Context:` names, whether or not the card starts on that one
+    first = next((r for r in (_refs(m, name) if m else ()) if ITEM_REF.fullmatch(r.rpartition("#")[2])), "")
+    if first and "#" not in first:
+        first = f"{name}#{first}" if name else ""  # a bare id is the board's own repo's (TD-1355)
+    return "decide", f"{name}:{e.get('key') or ''}", _norm_qid(first)
+
+
 def items_n(wants: Mapping[str, Any]) -> int:
     """The items on a card that count for the header's **Start session** (§4.5 screen 12 *Started from the header
     on a card with items*, TD-1338, built by TD-1340): every Decide and Do item but a red PR, a fork's PR or another
@@ -1267,66 +1397,34 @@ def draw_wants(wants: Mapping[str, Any]) -> None:
         draw_item(m)
 
 
-def attach(  # noqa: C901 — TD-3714
-    sections: Mapping[str, Any],
-    drawn: Any,
-    later: Any = (),
-    start: Any = None,
-    with_of: Any = None,
-    raw: bool = False,
-) -> dict[str, Any]:
-    """The Inbox's rows the Queue draws (`home: queue`, §4.5 screen 6 *Where a row is drawn*), by the card each
-    is attached to and the card's section it is in (§4.5 screen 12 *What is attached to a card*, TD-828):
-    `cards`, each card's `{section: [item]}`, every item `{section, id, item, key, page, later, kind, on_row}` with
-    `item` its id (`item_ref`), `key` and `page` its row's (`row_key`) and `later` what draws it, in the Inbox's order.
-    **No item is drawn here** (§4.5 screen 12 *The Queue's own time* item 1, TD-4703): `draw_item` gives it its `html`,
-    the row by the Inbox's own renderer (`drawn(e, section)`), and reads its Start session;
-    and `mentioned`, on each row an item names beside its own, `{item id: its first words}` — one per item however
-    often it is drawn, so the row's one phrase counts items (*mentioned in n items*, TD-915). The snoozed list is
-    the Inbox's alone: no Snooze on the Queue. `later` is `split_later`'s rows, all under *Needs you* whatever their
-    `Due:`: a ledger row the person's, drawn first, and a board line not yet due after the questions, drawn with
-    its due date. `start(card id, item id, on_row)` is a Decide or Do item's `item_start`, `on_row` the entry the item
-    is tied to (`item_home`'s), which its renderer draws as the item's own **Start session** (TD-1246; on a kept card
-    it starts on `on_row`, TD-1618); without it no item draws one. `with_of(card id, ref)` names the person's
-    own session holding a ledger item's entry on its card, where one does: the item's want is then `with_you`, no
-    kind, drawn *with you in <name>* with its Open session (§4.5 screen 12 *Three wants*, TD-1281). Else a ledger item
-    whose `later` row carries `answered` — a held entry whose question the person answered (TD-1316) — is the want
-    `answered`, no kind and no Start session, drawn *answered — waiting on <asker>* beside *with you*.
+def _rewrite(e: Mapping[str, Any], sec: str, kind: str, with_of: Any) -> tuple[str, str, Any]:
+    """An item's want and kind once *with you* and *answered* are read (TD-1281, TD-1316), and its *with you*."""
+    want = want_of(e, sec)
+    card, ref = str(e.get("on_card") or ""), item_ref(e)
+    mine = with_of(card, ref) if with_of is not None and e.get("row") == "ledger" and want in WANTS else None
+    if mine:
+        return "with_you", "", mine
+    if e.get("row") == "ledger" and (e.get("applying") or e.get("answered")) and want in WANTS:
+        # a press landing (TD-1508) or an answer acted on (TD-1316): no need of the person
+        return "answered", "", None
+    if e.get("then_yours") and want in WANTS:
+        # *waiting, then yours* (§4.5 screen 12 *A press is never left stranded*, TD-1926): a held entry, a line
+        # covering one, or an `ask --lift` on one, whose question waits on open work — grey, never a Decide item
+        return "answered", "", None
+    if e.get("put_off") and want in WANTS:
+        # *you said not yet* (§4.4b *Not yet puts a question or a step off*): in the grey section, counted on no
+        # pill, its whole bar drawn (`answered_case` `put_off`)
+        return "answered", "", None
+    if e.get("early") and want in WANTS:
+        # *asked early* (§4.5 screen 12 *A question asked early is no want while its entry waits*, TD-2172): an
+        # entry, a line covering only such entries, or an `ask --lift` on one — in the grey section, counted on
+        # no pill, its whole Decide bar drawn (`answered_case` `early`)
+        return "answered", "", None
+    return want, kind, None
 
-    With `raw` (`ao card`'s read, §4.7, TD-1411) each item also carries `row`, the Inbox row it was drawn from,
-    `tied`, that row's (`item_home`'s), and `repo` (`_repo_of`), and the answer also carries `mentioned_items`,
-    `{row qid: [{item, row_kind, kind, words}]}` — one per item as `mentioned` holds one, in `attach`'s order:
-    `item` the naming item's `item_id`, `row_kind` its row's `row` ("" for mail), `kind` its row's `kind`, else
-    *red PR* or *fork PR*, and `words` its first eight words. The page's call passes no `raw`."""
-    cards: dict[str, dict[str, list[Any]]] = {}
-    mentioned: dict[str, dict[str, str]] = {}
-    mentioned_items: dict[str, dict[str, dict[str, str]]] = {}
 
-    def rewrite(e: Mapping[str, Any], sec: str, kind: str) -> tuple[str, str, Any]:
-        """An item's want and kind once *with you* and *answered* are read (TD-1281, TD-1316), and its *with you*."""
-        want = want_of(e, sec)
-        card, ref = str(e.get("on_card") or ""), item_ref(e)
-        mine = with_of(card, ref) if with_of is not None and e.get("row") == "ledger" and want in WANTS else None
-        if mine:
-            return "with_you", "", mine
-        if e.get("row") == "ledger" and (e.get("applying") or e.get("answered")) and want in WANTS:
-            # a press landing (TD-1508) or an answer acted on (TD-1316): no need of the person
-            return "answered", "", None
-        if e.get("then_yours") and want in WANTS:
-            # *waiting, then yours* (§4.5 screen 12 *A press is never left stranded*, TD-1926): a held entry, a line
-            # covering one, or an `ask --lift` on one, whose question waits on open work — grey, never a Decide item
-            return "answered", "", None
-        if e.get("put_off") and want in WANTS:
-            # *you said not yet* (§4.4b *Not yet puts a question or a step off*): in the grey section, counted on no
-            # pill, its whole bar drawn (`answered_case` `put_off`)
-            return "answered", "", None
-        if e.get("early") and want in WANTS:
-            # *asked early* (§4.5 screen 12 *A question asked early is no want while its entry waits*, TD-2172): an
-            # entry, a line covering only such entries, or an `ask --lift` on one — in the grey section, counted on
-            # no pill, its whole Decide bar drawn (`answered_case` `early`)
-            return "answered", "", None
-        return want, kind, None
-
+def _covered_by_lines(sections: Mapping[str, Any], later: Any) -> tuple[set[str], set[str], set[str]]:
+    """`(strip_rows, strip, asked)`: the rows and entries a placed board line stands in for, and those one asks of."""
     # a board line that names an entry is the question itself and is drawn instead of the entry's own block
     # (§4.5 screen 12 *Three verbs*, TD-1355): its answers and default are the ones pressed, and its line decided
     # — and instead of the block of every entry it covers (§4.4 *The card's status*, TD-1364): one named in its
@@ -1347,6 +1445,11 @@ def attach(  # noqa: C901 — TD-3714
         # an open undecided line asks its design's question: the design's own *with you* item gives way (TD-2026)
         if e.get("row") == "board" and want_of(e, sec) in WANTS and not e.get("decided"):
             asked |= set(e["covers"]) if "covers" in e else line_names(e)
+    return strip_rows, strip, asked
+
+
+def _lifts_drawn(sections: Mapping[str, Any], later: Any) -> tuple[dict[str, Any], set[tuple[str, str]]]:
+    """`(lifts, unreplied)`: each entry's Lift by its question's id, and the unreplied outcomes the Queue draws."""
     # §4.5 screen 12 *A press is never left stranded* (TD-1843): a `blocked` outcome joined by its question's id to the
     # entry row whose `answered.lift` TD-1879 stamped draws that entry's Lift (`lift_reply`), and while it is unreplied
     # the entry's *answered — waiting on <asker>* item gives way to it (*One press, one item*); read, never computed
@@ -1358,49 +1461,129 @@ def attach(  # noqa: C901 — TD-3714
         for e in every
         if e.get("home") == "queue" and blocked_unreplied(e)
     }
+    return lifts, unreplied
 
-    def put(e: Mapping[str, Any], sec: str, drawn_as: str, mid: Any, kind: str) -> None:
+
+def _explained_entries(every: Iterable[Mapping[str, Any]]) -> dict[str, tuple[Any, str]]:
+    """Each explained entry, `(its words, its checkout)` by its `qid` (§4.9i *The card*, TD-4168)."""
+    return {
+        _norm_qid(f"{e.get('name')}#{e.get('id')}"): (e["explained"], str(e.get("root") or ""))
+        for e in every
+        if e.get("row") == "ledger" and e.get("explained")
+    }
+
+
+def _explained_entry(e: Mapping[str, Any]) -> str:
+    """The `qid` of the entry whose question the row asks, "" for none: a ledger row's own, and for an open board
+    line, in a repo that has not moved, the one the explainer counts the line under (`workorders.design_of`, as
+    `stage_explain.items_of` reads it), never another entry the line only names."""
+    if e.get("row") == "ledger":
+        return _norm_qid(f"{e.get('name')}#{e.get('id')}")
+    if e.get("row") != "board" or e.get("decided"):
+        return ""
+    tid = workorders.design_of({"context": board_context(e) or "", "refs": e.get("refs") or ()})
+    return _norm_qid(f"{e.get('repo_name')}#{tid}") if tid and e.get("repo_name") else ""
+
+
+def _explanation(e: Mapping[str, Any], explained: Mapping[str, tuple[Any, str]]) -> dict[str, Any] | None:
+    """What a question's card draws of the explainer's words (§4.9i *The card*), or None where it has none."""
+    got = explained.get(_explained_entry(e))
+    if not got:
+        return None
+    said, root = got
+    pr = said.get("pr")
+    url = review_mod.pr_url(root, int(pr)) if str(pr or "").isdigit() else ""
+    detail = e.get("detail")
+    return {**said, "pr_url": url, "synopsis": e.get("synopsis"), "detail": detail if isinstance(detail, str) else ""}
+
+
+@dataclass
+class _Attaching:
+    """`attach`'s work: what it is handed, what the lines on the page cover, and the answer as it fills."""
+
+    drawn: Any
+    start: Any
+    with_of: Any
+    raw: bool
+    strip_rows: set[str]
+    strip: set[str]
+    asked: set[str]
+    lifts: dict[str, Any]
+    unreplied: set[tuple[str, str]]
+    explained: dict[str, tuple[Any, str]]
+    cards: dict[str, dict[str, list[Any]]] = field(default_factory=dict)
+    mentioned: dict[str, dict[str, str]] = field(default_factory=dict)
+    mentioned_items: dict[str, dict[str, dict[str, str]]] = field(default_factory=dict)
+
+    def put(self, e: Mapping[str, Any], sec: str, drawn_as: str, mid: Any, kind: str) -> None:
+        """One item onto its card's section, where it is drawn at all."""
         if e.get("row") == "ledger" and e.get("held_by"):
             return  # a held build is no item: its design's question is (TD-2026)
-        want, kind, mine = rewrite(e, sec, kind)
+        want, kind, mine = _rewrite(e, sec, kind, self.with_of)
+        said = _explanation(e, self.explained) if want == "decide" else None
+        e = {k: v for k, v in e.items() if k != "explained"}  # `ao card` prints none where the card draws none
+        if said:
+            e["explained"] = {"words": said.get("words"), "pr": said.get("pr")}
         card, ref = str(e.get("on_card") or ""), item_ref(e)
-        if mine and e.get("go_builds") and set(_refs(f"{e.get('name') or ''}#{e.get('id') or ''}")) & asked:
+        if self._gives_way(e, want, mine, card, ref):
+            return
+        if not e.get("row") and (lift := self.lifts.get(str(e.get("id") or ""))) and blocked_unreplied(e):
+            e = {**e, "lift_reply": lift}
+        self._add(e, sec, drawn_as, mid, kind, want, mine, said)
+
+    def _gives_way(self, e: Mapping[str, Any], want: str, mine: Any, card: str, ref: str) -> bool:
+        """Whether another item stands in its place."""
+        if mine and e.get("go_builds") and set(_refs(f"{e.get('name') or ''}#{e.get('id') or ''}")) & self.asked:
             # a design with a question: its *with you* item gives way to the open undecided line that asks it, the
             # line its question (§4.4 *The design's own with you item gives way*, TD-2026); its row's word stands
-            return
-        if gives_way(e, want, {m for c, m in unreplied if c == card}):
+            return True
+        if gives_way(e, want, {m for c, m in self.unreplied if c == card}):
             # not drawn, out of every count and the walk, its entry out of the walk's own entries (TD-1843)
-            cards.setdefault(card, {}).setdefault(HIDDEN, []).append(ref)
-            return
-        if not e.get("row") and (lift := lifts.get(str(e.get("id") or ""))) and blocked_unreplied(e):
-            e = {**e, "lift_reply": lift}
-        if (
+            self.cards.setdefault(card, {}).setdefault(HIDDEN, []).append(ref)
+            return True
+        # only the entry's own question goes, its grey *waiting, then yours* and *asked early* too, the line
+        # standing in its place (TD-1926, TD-2172): *with you* and *answered* are no question to draw over
+        return bool(
             e.get("row") == "ledger"
             and (want in WANTS or (want == "answered" and answered_case(e) in ("then_yours", "early", "put_off")))
-            and (str(e.get("on_row") or "") in strip_rows or covered_by(e, strip))
-        ):
-            # only the entry's own question goes, its grey *waiting, then yours* and *asked early* too, the line
-            # standing in its place (TD-1926, TD-2172): *with you* and *answered* are no question to draw over
-            return
+            and (str(e.get("on_row") or "") in self.strip_rows or covered_by(e, self.strip))
+        )
+
+    def _add(
+        self,
+        e: Mapping[str, Any],
+        sec: str,
+        drawn_as: str,
+        mid: Any,
+        kind: str,
+        want: str,
+        mine: Any,
+        said: Mapping[str, Any] | None,
+    ) -> None:
+        """The item's fields, drawn later."""
+        card, ref = str(e.get("on_card") or ""), item_ref(e)
         # starts no session (TD-1246, TD-1292, TD-1468, TD-1497)
         pr_row = e.get("row") in (*PR_KINDS, "stuck", "notice", *HOLDER_ROWS) or stuck_line(e)
         # an item *answered — waiting on <asker>* draws one too (TD-1843), beside a holder as any item's (TD-1984);
         # it counts only where no other session holds its entry (`starts`, below)
         waiting = want == "answered" and answered_case(e) in ("waiting", "early")
-        starting = start is not None and (want in (*WANTS, "with_you") or waiting) and not pr_row
+        starting = self.start is not None and (want in (*WANTS, "with_you") or waiting) and not pr_row
         key, page = row_key(e)
 
+        # a question that waits, the one asked early among them: its button is **Tell me more** (§4.9i, TD-4169)
+        asks = question_of(e) if want == "decide" or (want == "answered" and answered_case(e) == "early") else None
+
         def later() -> dict[str, Any]:
-            go = start(card, ref, str(e.get("on_row") or "")) if starting else {}
+            go = self.start(card, ref, str(e.get("on_row") or ""), asks[2] if asks else "") if starting else {}
             return {
                 # its renderer's `card` mode reads the want, and draws the item's Start session from `start`
-                "html": drawn({**e, "want": want, "start": go, **({"with_you": mine} if mine else {})}, drawn_as),
+                "html": self.drawn({**e, "want": want, "start": go, **({"with_you": mine} if mine else {})}, drawn_as),
                 # an *answered — waiting on <asker>* item counts where no other session holds its entry (TD-1843,
                 # TD-1984): its button is drawn beside a holder, its count is not
                 **({"starts": True} if waiting and go and not go.get("held") else {}),
             }
 
-        cards.setdefault(card, {}).setdefault(sec, []).append(
+        self.cards.setdefault(card, {}).setdefault(sec, []).append(
             {
                 "section": sec,
                 "id": str(mid or ""),
@@ -1410,6 +1593,7 @@ def attach(  # noqa: C901 — TD-3714
                 "later": later,
                 "kind": kind,
                 "want": want,
+                **({"explain": said} if said else {}),
                 # which grey kind an *answered* item is: the ticket card's block reads it (TD-3494)
                 **(
                     {"case": answered_case(e)}
@@ -1436,6 +1620,8 @@ def attach(  # noqa: C901 — TD-3714
                 ),
                 # a fork's PR or another login's: no Start session, as a red PR's (TD-1292, TD-3151)
                 "fork": e.get("row") in ("fork_pr", "login_pr"),
+                # the question it asks (`question_of`): what its presses are recorded on (§4.9i, TD-4169)
+                **({"question": asks} if asks else {}),
                 # a stopped holder's state row: its own controls, no Start session and outside the header's count
                 **({"holder": True} if e.get("row") in HOLDER_ROWS else {}),
                 # a stuck row drawn as an item of its own: its Open alone, no Start session, outside that count
@@ -1450,43 +1636,86 @@ def attach(  # noqa: C901 — TD-3714
                 # the design PR it links, *· design #n* (TD-1531), and its synopsis (TD-1536)
                 **({"design_pr": e["design_pr"]} if e.get("design_pr") else {}),
                 **({"synopsis": e["synopsis"]} if e.get("synopsis") else {}),
-                **({"synopsis_src": e["synopsis_src"]} if e.get("synopsis_src") and not raw else {}),
-                **({"row": dict(e), "tied": e.get("tied"), "repo": _repo_of(e)} if raw else {}),
+                **({"synopsis_src": e["synopsis_src"]} if e.get("synopsis_src") and not self.raw else {}),
+                **({"row": dict(e), "tied": e.get("tied"), "repo": _repo_of(e)} if self.raw else {}),
             }
         )
 
-    def mention(e: Mapping[str, Any]) -> None:
+    def mention(self, e: Mapping[str, Any]) -> None:
         words = _head_words(e, 8)
         for m in e.get("mentions") or ():
-            mentioned.setdefault(m, {}).setdefault(str(e.get("id") or words), words)
-            if raw:
+            self.mentioned.setdefault(m, {}).setdefault(str(e.get("id") or words), words)
+            if self.raw:
                 row = str(e.get("row") or "")
                 kind = str(e.get("kind") or PR_KINDS.get(row, ""))
                 one = {"item": item_id(e), "row_kind": row, "kind": kind, "words": words}
-                mentioned_items.setdefault(m, {}).setdefault(str(e.get("id") or words), one)
+                self.mentioned_items.setdefault(m, {}).setdefault(str(e.get("id") or words), one)
 
+
+def attach(
+    sections: Mapping[str, Any],
+    drawn: Any,
+    later: Any = (),
+    start: Any = None,
+    with_of: Any = None,
+    raw: bool = False,
+) -> dict[str, Any]:
+    """The Inbox's rows the Queue draws (`home: queue`, §4.5 screen 6 *Where a row is drawn*), by the card each
+    is attached to and the card's section it is in (§4.5 screen 12 *What is attached to a card*, TD-828):
+    `cards`, each card's `{section: [item]}`, every item `{section, id, item, key, page, later, kind, on_row}` with
+    `item` its id (`item_ref`), `key` and `page` its row's (`row_key`) and `later` what draws it, in the Inbox's order.
+    **No item is drawn here** (§4.5 screen 12 *The Queue's own time* item 1, TD-4703): `draw_item` gives it its `html`,
+    the row by the Inbox's own renderer (`drawn(e, section)`), and reads its Start session;
+    and `mentioned`, on each row an item names beside its own, `{item id: its first words}` — one per item however
+    often it is drawn, so the row's one phrase counts items (*mentioned in n items*, TD-915). The snoozed list is
+    the Inbox's alone: no Snooze on the Queue. `later` is `split_later`'s rows, all under *Needs you* whatever their
+    `Due:`: a ledger row the person's, drawn first, and a board line not yet due after the questions, drawn with
+    its due date. `start(card id, item id, on_row, asked)` is a Decide or Do item's `item_start`, `on_row` the entry
+    the item is tied to (`item_home`'s) and `asked` the entry its question is about (`question_of`, TD-4169), which
+    its renderer draws as the item's own **Start session** or **Tell me more** (TD-1246; on a kept card it starts on
+    `on_row`, TD-1618); without it no item draws one. `with_of(card id, ref)` names the person's
+    own session holding a ledger item's entry on its card, where one does: the item's want is then `with_you`, no
+    kind, drawn *with you in <name>* with its Open session (§4.5 screen 12 *Three wants*, TD-1281). Else a ledger item
+    whose `later` row carries `answered` — a held entry whose question the person answered (TD-1316) — is the want
+    `answered`, no kind and no Start session, drawn *answered — waiting on <asker>* beside *with you*.
+
+    With `raw` (`ao card`'s read, §4.7, TD-1411) each item also carries `row`, the Inbox row it was drawn from,
+    `tied`, that row's (`item_home`'s), and `repo` (`_repo_of`), and the answer also carries `mentioned_items`,
+    `{row qid: [{item, row_kind, kind, words}]}` — one per item as `mentioned` holds one, in `attach`'s order:
+    `item` the naming item's `item_id`, `row_kind` its row's `row` ("" for mail), `kind` its row's `kind`, else
+    *red PR* or *fork PR*, and `words` its first eight words. The page's call passes no `raw`."""
+    every = [*(e for sec in CARD_SECTIONS for e in sections.get(sec) or ()), *(later or ())]
+    at = _Attaching(
+        drawn,
+        start,
+        with_of,
+        raw,
+        *_covered_by_lines(sections, later),
+        *_lifts_drawn(sections, later),
+        _explained_entries(every),
+    )
     for e in later or ():
         if e.get("later_section") == "later":
-            put(e, "needs", "later", e.get("row_id"), _item_kind(e, "needs"))
+            at.put(e, "needs", "later", e.get("row_id"), _item_kind(e, "needs"))
     for sec in CARD_SECTIONS:
         for e in sections.get(sec) or ():
             if e.get("home") != "queue":
                 continue
-            put(e, sec, sec, e.get("id"), _item_kind(e, sec))
-            mention(e)
+            at.put(e, sec, sec, e.get("id"), _item_kind(e, sec))
+            at.mention(e)
         if sec == "needs":
             for e in later or ():
                 if e.get("later_section") == "coming":
-                    put(e, "needs", "coming", e.get("id"), _item_kind(e, "needs"))
+                    at.put(e, "needs", "coming", e.get("id"), _item_kind(e, "needs"))
                     # a line not yet due names its covered rows on other cards as a due one does (TD-1380)
-                    mention(e)
+                    at.mention(e)
     if raw:
         return {
-            "cards": cards,
-            "mentioned": mentioned,
-            "mentioned_items": {k: list(v.values()) for k, v in mentioned_items.items()},
+            "cards": at.cards,
+            "mentioned": at.mentioned,
+            "mentioned_items": {k: list(v.values()) for k, v in at.mentioned_items.items()},
         }
-    return {"cards": cards, "mentioned": mentioned}
+    return {"cards": at.cards, "mentioned": at.mentioned}
 
 
 def card_wants(got: Mapping[str, list[Any]] | None, top: str, one_repo: bool) -> dict[str, Any]:
@@ -1582,62 +1811,43 @@ def _other_spellings(index: Mapping[str, Any], id: str) -> list[str]:
     return sorted(found)
 
 
-def card_view(  # noqa: C901 — TD-3714
-    queue: Mapping[str, Any] | None,
-    mail: Mapping[str, Any] | None,
-    id: str,
-    now: datetime,
-    fleet: Iterable[Mapping[str, Any]] | None,
-    *,
-    words: bool,
-) -> dict[str, Any] | None:
-    """One Queue card whole, cut from the page's own view (§4.7 *`ao card`*, §4.4 *One owner*, TD-1411):
-    `{card, wants, mentioned, mail, at}` for the open card holding `id` — any entry it holds, its top or a row,
-    open or archived, as `card_index` reads it (`<repo>#TD-n`, a bare `TD-n` one repo alone holds, an origin path).
-    `mail` is `attach`'s answer with `raw`. `card` is `queue_view`'s shaped card but its `lines` and `wants`, each
-    row's `mentioned` the row's `mentioned_items`; `wants` its `card_wants`, each item's `item` its `item_id`, its
-    `row` in place of its `html`; `mentioned` the card's rows' `mentioned_items`; `at` the reading's. None where no
-    open card holds `id`; `{ambiguous: [...]}` for a bare `TD-n` two repos' open cards hold; `{completed: {closed,
-    pr}}` for a `<repo>#TD-n` on a completed card. With `words=False` no mail's words are in it (`_cut_item`,
-    `_cut_row`, `_cut_mention`) and `mail` reads `ids`, else `full`."""
-    q = queue or {}
+def _card_key(index: Mapping[str, Any], id: str) -> tuple[str, dict[str, Any] | None]:
+    """`card_index`'s key for `id` as written, and the answer where it names two repos' entries."""
     key = (_refs(id) or [id])[0]
-    index = card_index(q)
     if key not in index and len(named := _other_spellings(index, str(id))) > 0:
         if len(named) > 1:
-            return {"ambiguous": [(_refs(x) or [x])[0] for x in named]}
+            return key, {"ambiguous": [(_refs(x) or [x])[0] for x in named]}
         key = (_refs(named[0]) or named)[0]  # a card's id as written, the index's at the ledger's width
-    if key not in index:
-        if "#" not in key:
-            held = sorted(
-                {
-                    got[0]
-                    for c in q.get("cards") or ()
-                    if isinstance(c, Mapping) and c.get("top")
-                    for r in [c["top"], *(c.get("rows") or ())]
-                    if (got := _refs(str(r.get("qid") or ""))) and "#" in got[0] and got[0].partition("#")[2] == key
-                }
-            )
-            if len(held) > 1:
-                return {"ambiguous": held}
-            return None
-        for c in q.get("completed") or ():
-            for e in (c.get("entries") or ()) if isinstance(c, Mapping) else ():
-                if isinstance(e, Mapping) and (_refs(str(e.get("qid") or "")) or [""])[0] == key:
-                    return {
-                        "completed": {
-                            "closed": e.get("closed") or c.get("closed"),
-                            "pr": e.get("pr") if e.get("pr") is not None else c.get("pr"),
-                        }
+    return key, None
+
+
+def _no_open_card(q: Mapping[str, Any], key: str) -> dict[str, Any] | None:
+    """What `card_view` says of a `key` no open card holds: two repos' bare id, a completed card, or nothing."""
+    if "#" not in key:
+        held = sorted(
+            {
+                got[0]
+                for c in q.get("cards") or ()
+                if isinstance(c, Mapping) and c.get("top")
+                for r in [c["top"], *(c.get("rows") or ())]
+                if (got := _refs(str(r.get("qid") or ""))) and "#" in got[0] and got[0].partition("#")[2] == key
+            }
+        )
+        return {"ambiguous": held} if len(held) > 1 else None
+    for c in q.get("completed") or ():
+        for e in (c.get("entries") or ()) if isinstance(c, Mapping) else ():
+            if isinstance(e, Mapping) and (_refs(str(e.get("qid") or "")) or [""])[0] == key:
+                return {
+                    "completed": {
+                        "closed": e.get("closed") or c.get("closed"),
+                        "pr": e.get("pr") if e.get("pr") is not None else c.get("pr"),
                     }
-        return None
-    cid = index[key][0]
-    m = mail or {}
-    view = queue_view(q, now, m, None, fleet, only=cid)
-    shaped = next((c for g in ("in_progress", "waiting", "up_next") for c in view[g] if str(c["id"]) == cid), None)
-    if shaped is None:  # a card in no group the page draws: the page shows none, so neither does this
-        return None
-    items = m.get("mentioned_items") or {}
+                }
+    return None
+
+
+def _card_and_wants(shaped: Mapping[str, Any], items: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The shaped card as `ao card` answers it: rows with what mentions them, items with no markup."""
 
     def row(r: Mapping[str, Any]) -> dict[str, Any]:
         return {**r, "mentioned": list(items.get(str(r.get("qid") or "")) or ())}
@@ -1658,17 +1868,62 @@ def card_view(  # noqa: C901 — TD-3714
         **{g: [item(x) for x in w.get(g) or ()] for g in (*WANTS, "with_you", "answered")},
         "read": {line: [item(x) for x in xs] for line, xs in (w.get("read") or {}).items()},
     }
+    return card, wants
+
+
+def _without_words(
+    card: dict[str, Any], wants: dict[str, Any], mentioned: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """The three with no mail's words in them."""
+    card["top"] = _cut_row(card["top"])
+    card["rows"] = [_cut_row(r) for r in card["rows"]]
+    wants = {
+        **wants,
+        **{g: [_cut_item(x) for x in wants[g]] for g in (*WANTS, "with_you", "answered")},
+        "read": {line: [_cut_item(x) for x in xs] for line, xs in wants["read"].items()},
+    }
+    mentioned = {k: [_cut_mention(x) for x in v] for k, v in mentioned.items()}
+    return card, wants, mentioned
+
+
+def card_view(
+    queue: Mapping[str, Any] | None,
+    mail: Mapping[str, Any] | None,
+    id: str,
+    now: datetime,
+    fleet: Iterable[Mapping[str, Any]] | None,
+    *,
+    words: bool,
+) -> dict[str, Any] | None:
+    """One Queue card whole, cut from the page's own view (§4.7 *`ao card`*, §4.4 *One owner*, TD-1411):
+    `{card, wants, mentioned, mail, at}` for the open card holding `id` — any entry it holds, its top or a row,
+    open or archived, as `card_index` reads it (`<repo>#TD-n`, a bare `TD-n` one repo alone holds, an origin path).
+    `mail` is `attach`'s answer with `raw`. `card` is `queue_view`'s shaped card but its `lines` and `wants`, each
+    row's `mentioned` the row's `mentioned_items`; `wants` its `card_wants`, each item's `item` its `item_id`, its
+    `row` in place of its `html`; `mentioned` the card's rows' `mentioned_items`; `at` the reading's. None where no
+    open card holds `id`; `{ambiguous: [...]}` for a bare `TD-n` two repos' open cards hold; `{completed: {closed,
+    pr}}` for a `<repo>#TD-n` on a completed card. With `words=False` no mail's words are in it (`_cut_item`,
+    `_cut_row`, `_cut_mention`) and `mail` reads `ids`, else `full`."""
+    q = queue or {}
+    index = card_index(q)
+    key, two = _card_key(index, str(id))
+    if two:
+        return two
+    if key not in index:
+        return _no_open_card(q, key)
+    cid = index[key][0]
+    m = mail or {}
+    view = queue_view(q, now, m, None, fleet, only=(cid,))
+    shaped = next((c for g in ("in_progress", "waiting", "up_next") for c in view[g] if str(c["id"]) == cid), None)
+    if shaped is None:  # a card in no group the page draws: the page shows none, so neither does this
+        return None
+    items = m.get("mentioned_items") or {}
+
+    card, wants = _card_and_wants(shaped, items)
     qids = [str(r.get("qid") or "") for r in (card["top"], *card["rows"])]
     mentioned = {k: list(items[k]) for k in qids if k in items}
     if not words:
-        card["top"] = _cut_row(card["top"])
-        card["rows"] = [_cut_row(r) for r in card["rows"]]
-        wants = {
-            **wants,
-            **{g: [_cut_item(x) for x in wants[g]] for g in (*WANTS, "with_you", "answered")},
-            "read": {line: [_cut_item(x) for x in xs] for line, xs in wants["read"].items()},
-        }
-        mentioned = {k: [_cut_mention(x) for x in v] for k, v in mentioned.items()}
+        card, wants, mentioned = _without_words(card, wants, mentioned)
     return {"card": card, "wants": wants, "mentioned": mentioned, "mail": "full" if words else "ids", "at": q.get("at")}
 
 
@@ -1879,7 +2134,9 @@ def _norm_qid(q: Any) -> str:
     return qid(name, tid) if entryid.ID_RE.fullmatch(tid) else str(q or "")
 
 
-def item_start(card: Mapping[str, Any], item: str, fleet: Fleet, on_row: str = "") -> dict[str, Any]:
+def item_start(
+    card: Mapping[str, Any], item: str, fleet: Fleet, on_row: str = "", asked: str = "", opened: Collection[str] = ()
+) -> dict[str, Any]:
     """What an item's **Start session** / **Open session** on a card sends and reads (§4.5 screen 12 *Started from
     an item*, TD-1246): `{item, repo, ref, card, own}` — the entry it starts on (a ledger item's own where it is one
     of the card's Decide or Do entries, any other item the card's `start`) and the person's own session the press
@@ -1887,10 +2144,17 @@ def item_start(card: Mapping[str, Any], item: str, fleet: Fleet, on_row: str = "
     (`card_session`'s `other`), beside which the press starts (§4.5 screen 12 *Beside another holder*, TD-1984) —
     or `{}` where it draws no button: a red PR or a ledger item the road would refuse. On a **completed card** (one
     with no `start`: a kept card, §4.5 screen 12 *Three verbs: An item on a kept card*, TD-1618) the item starts on
-    `on_row`, the archived entry it is tied to, which must be one of the card's `ids`; a loose card draws none."""
+    `on_row`, the archived entry it is tied to, which must be one of the card's `ids`; a loose card draws none.
+
+    **Tell me more** (§4.9i, TD-4169): `asked`, the `<repo>#TD-n` the item's question is about (`question_of`), is
+    where it starts, whatever the card's `start`, where it is one of `opened`, the open entries of the page's cards —
+    an archived entry has no gate to lift, so its item keeps **Start session** — and `tell` says so."""
     if not item or re.fullmatch(r"[\w.-]+#\d+", item):  # a red PR draws none
         return {}
-    if not card.get("start"):  # a completed card: the archived entry the item is tied to
+    tell = bool(asked) and asked in opened
+    if tell:
+        on = asked
+    elif not card.get("start"):  # a completed card: the archived entry the item is tied to
         cid = str(card.get("id") or "")
         ids = {_norm_qid(q) for q in card.get("ids") or ()}
         if not cid or cid.startswith(LOOSE) or not on_row or _norm_qid(on_row) not in ids:
@@ -1905,6 +2169,7 @@ def item_start(card: Mapping[str, Any], item: str, fleet: Fleet, on_row: str = "
     met = card_session(card, fleet, on=on)
     repo, _, ref = on.partition("#")
     return {
+        **({"tell": True} if tell else {}),
         "item": item,
         "repo": repo,
         "ref": ref,
@@ -1980,7 +2245,50 @@ def meter(parts: list[Mapping[str, Any]]) -> dict[str, Any] | None:
     return {"segs": [_seg(p) for p in parts], "d": sum(1 for p in parts if p.get("archived")), "n": len(parts)}
 
 
-def _tree(rows: list[dict[str, Any]], top: dict[str, Any]) -> list[dict[str, Any]]:  # noqa: C901 — TD-3714
+def _finished(r: Mapping[str, Any], kids: Mapping[str, list[dict[str, Any]]], up: frozenset[int] = frozenset()) -> bool:
+    """Archived, and every part of it too; a `parent` cycle reads as not finished, so it is drawn, never lost."""
+    if id(r) in up or not r.get("archived"):
+        return False
+    return all(_finished(k, kids, up | {id(r)}) for k in kids.get(str(r.get("qid") or "")) or ())
+
+
+def _fold(folded: list[dict[str, Any]], depth: int, rails: list[str], loose: bool, of: str) -> dict[str, Any]:
+    """The *✓ n done* line over the finished rows of `folded`."""
+    rs = [r for ln in folded for r in (ln["fold"] if "fold" in ln else [ln["row"]])]  # all of it is done
+    return {"fold": rs, "n": len(rs), "depth": depth, "rails": rails, "loose": loose, "of": of}
+
+
+@dataclass
+class _Placing:
+    """`_tree`'s walk: each parent's parts, and the rows already placed."""
+
+    kids: dict[str, list[dict[str, Any]]]
+    seen: set[int] = field(default_factory=set)
+
+    def place(self, r: dict[str, Any], up: list[str], spine: bool, into: list[dict[str, Any]], depth: int) -> None:
+        """`r` and its parts, into `into`: the row, then its finished parts' fold, then its open parts."""
+        self.seen.add(id(r))
+        r["depth"] = depth
+        r["rails"] = [*up, branch(r)] if spine else [*up, ""]
+        r["meter"] = meter(self.kids.get(str(r.get("qid") or "")) or [])
+        into.append({"row": r})
+        if r.get("qid"):  # `kids[""]` is the loose rows, never a row's parts
+            self.hang(str(r["qid"]), r["rails"], into, depth + 1)
+
+    def hang(self, q: str, up: list[str], into: list[dict[str, Any]], depth: int) -> None:
+        ks = [k for k in self.kids.get(q) or () if id(k) not in self.seen]
+        done = [k for k in ks if _finished(k, self.kids)]
+        if done:
+            folded: list[dict[str, Any]] = []
+            for k in done:
+                self.place(k, up, True, folded, depth)
+            into.append(_fold(folded, depth, [*up, "done"], False, q))
+        for k in ks:
+            if id(k) not in self.seen:
+                self.place(k, up, True, into, depth)
+
+
+def _tree(rows: list[dict[str, Any]], top: dict[str, Any]) -> list[dict[str, Any]]:
     """The rows as the card draws them (§4.4 *Rows*, §4.5 screen 12 *A card*; TD-1131): indented by *part of*
     alone, each row under its `parent` in the reading's order, which is the drawn order. A part hangs on its
     parent's **spine**: `rails`, one entry per level down to its own — an ancestor's branch where that ancestor is
@@ -1998,50 +2306,19 @@ def _tree(rows: list[dict[str, Any]], top: dict[str, Any]) -> list[dict[str, Any
         kids.setdefault(p if p in on else "", []).append(r)  # a parent not on the card: a loose row
     top["meter"] = meter(kids.get(str(top.get("qid") or "")) or [])
 
-    def finished(r: Mapping[str, Any], up: frozenset[int] = frozenset()) -> bool:
-        """Archived, and every part of it too; a `parent` cycle reads as not finished, so it is drawn, never lost."""
-        if id(r) in up or not r.get("archived"):
-            return False
-        return all(finished(k, up | {id(r)}) for k in kids.get(str(r.get("qid") or "")) or ())
-
     out: list[dict[str, Any]] = []
-    seen: set[int] = set()
-
-    def place(r: dict[str, Any], up: list[str], spine: bool, into: list[dict[str, Any]], depth: int) -> None:
-        """`r` and its parts, into `into`: the row, then its finished parts' fold, then its open parts."""
-        seen.add(id(r))
-        r["depth"] = depth
-        r["rails"] = [*up, branch(r)] if spine else [*up, ""]
-        r["meter"] = meter(kids.get(str(r.get("qid") or "")) or [])
-        into.append({"row": r})
-        if r.get("qid"):  # `kids[""]` is the loose rows, never a row's parts
-            hang(str(r["qid"]), r["rails"], into, depth + 1)
-
-    def hang(q: str, up: list[str], into: list[dict[str, Any]], depth: int) -> None:
-        ks = [k for k in kids.get(q) or () if id(k) not in seen]
-        done = [k for k in ks if finished(k)]
-        if done:
-            folded: list[dict[str, Any]] = []
-            for k in done:
-                place(k, up, True, folded, depth)
-            rs = [r for ln in folded for r in (ln["fold"] if "fold" in ln else [ln["row"]])]  # all of it is done
-            into.append({"fold": rs, "n": len(rs), "depth": depth, "rails": [*up, "done"], "loose": False, "of": q})
-        for k in ks:
-            if id(k) not in seen:
-                place(k, up, True, into, depth)
-
-    hang(str(top.get("qid") or ""), [], out, 1)
-    loose = [r for r in kids.get("") or () if id(r) not in seen]
+    walk = _Placing(kids)
+    walk.hang(str(top.get("qid") or ""), [], out, 1)
+    loose = [r for r in kids.get("") or () if id(r) not in walk.seen]
     ends: list[dict[str, Any]] = []
     for r in loose:
-        if id(r) not in seen:
-            place(r, [], False, ends if finished(r) else out, 1)
+        if id(r) not in walk.seen:
+            walk.place(r, [], False, ends if _finished(r, kids) else out, 1)
     for r in rows:  # a cycle of `parent` lines no walk reached: loose, never lost
-        if id(r) not in seen:
-            place(r, [], False, out, 1)
+        if id(r) not in walk.seen:
+            walk.place(r, [], False, out, 1)
     if ends:
-        rs = [r for ln in ends for r in (ln["fold"] if "fold" in ln else [ln["row"]])]
-        out.append({"fold": rs, "n": len(rs), "depth": 1, "rails": [], "loose": True, "of": ""})
+        out.append(_fold(ends, 1, [], True, ""))
     return out
 
 
@@ -2118,14 +2395,159 @@ def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
     return out
 
 
-def queue_view(  # noqa: C901 — TD-3714
+class _Line(NamedTuple):
+    """A *Recently completed* line as the `queue` reading alone decides it (`fields`), with what a load's clock and
+    promote reading make the rest of it from (`_laid`). Never written: a load lays a copy."""
+
+    fields: dict[str, Any]
+    closed: Any
+    at: datetime | None  # a `Resolved:` date alone: the end of its day, which a load holds to its now
+    dated: bool
+    repo: str
+    sha: Any
+
+
+def _line(fields: dict[str, Any], closed: Any, repo: str, sha: Any) -> _Line:
+    text = str(closed or "")
+    dated = DATE_ONLY.fullmatch(text) is not None
+    at = instant(text + "T23:59:59+00:00") if dated else instant(text)
+    # the instant the page's tick counts the age from, none for a date alone (`_aged_from`)
+    fields["since"] = _aged_from(closed, at)
+    return _Line(fields, closed, at, dated, repo, sha)
+
+
+def _laid(line: _Line, now: datetime, live: Callable[[str, Any], str]) -> dict[str, Any] | None:
+    """The line a load draws from `line`, its age, windows and live mark by this load's clock and promote reading; None
+    where it falls in no window."""
+    at = min(line.at, now) if line.dated and line.at else line.at
+    wins = _wins(line.closed, at, now)
+    if not wins:
+        return None
+    age = _aged(line.closed, at, now)
+    return {**line.fields, "at": at, "age": age, "wins": wins, "live": live(line.repo, line.sha)}
+
+
+def _completed_card_line(c: Mapping[str, Any], one_repo: bool) -> _Line:
+    """A completed card's line."""
+    ents = [e for e in c.get("entries") or [] if isinstance(e, Mapping)]
+    top = next((e for e in ents if e.get("qid") == c.get("id")), ents[0] if ents else {})
+    fields = {
+        "kind": "card",
+        # the card's own id and its entries', which a card's page and the Queue's find match (TD-1762)
+        "id": str(c.get("id") or ""),
+        "ids": [str(e.get("qid") or "") for e in ents if e.get("qid")],
+        "repo": str(c.get("id") or "").partition("#")[0],
+        "find": _line_find([*ents, {"qid": c.get("id"), "title": top.get("title")}]),
+        "show": entryid.show(str(c.get("id") or ""), one_repo=one_repo),
+        "priority": str(top.get("priority") or "").lower(),
+        "title": str(top.get("title") or (c.get("titles") or {}).get(c.get("id")) or ""),
+        "n": len(c.get("ids") or ents) or 1,
+        "later": partial(_card_entries, ents, one_repo),
+    }
+    return _line(fields, c.get("at") or c.get("closed"), fields["repo"], (ents[0] if ents else {}).get("sha"))
+
+
+def _archived_row_lines(top: Mapping[str, Any], rows: list[Mapping[str, Any]], one_repo: bool) -> list[_Line]:
+    """A line per archived row of an open card."""
+    lines: list[_Line] = []
+    for r in rows:
+        if not r.get("archived"):
+            continue
+        q_ = str(r.get("qid") or "")
+        repo = str(r.get("repo") or q_.partition("#")[0])
+        show = entryid.show(q_, one_repo=one_repo)
+        on = str(top.get("qid") or "")
+        fields = {
+            "kind": "row",
+            "ids": [q_] if q_ else [],  # the Queue's find matches it (TD-1762)
+            "repo": repo,
+            "find": _line_find([r]),
+            "show": show,
+            "priority": str(r.get("priority") or "").lower(),
+            "title": r.get("title") or "",
+            "n": 1,
+            "on": entryid.show(on, one_repo=one_repo),
+            "on_id": on,
+            "later": partial(_row_entries, r, show),
+        }
+        lines.append(_line(fields, r.get("closed"), repo, r.get("sha")))
+    return lines
+
+
+class _Card(NamedTuple):
+    """An open card as the `queue` reading alone decides it: its rows in the order it draws them, its find text and
+    its archived rows' lines."""
+
+    card: Mapping[str, Any]
+    rows: list[Mapping[str, Any]]
+    find: str
+    lines: list[_Line]
+
+
+class ReadingStep(NamedTuple):
+    """What of the view's first step the `queue` reading alone decides (§4.5 screen 12 *The Queue's own time* item 4,
+    TD-4824): no mail, no clock, no promote or fleet reading, so the rows' keeper makes it once a build and every load
+    of that kept reading lays its own on it (`queue_view`). Shared between loads and never written."""
+
+    cards: tuple[_Card, ...]
+    completed: tuple[tuple[str, Mapping[str, Any], _Line], ...]  # (card id, the completed card, its line)
+    other: list[dict[str, Any]]
+    repos: frozenset[str]
+    one_repo: bool
+    served: bool
+
+
+def reading_step(queue: Mapping[str, Any] | None, only: Collection[str] | None = None) -> ReadingStep:
+    """`ReadingStep` of a `queue` reading. With `only`, a set of card ids, no other card is shaped and no archived
+    row's line is made; `repos`, `one_repo` and `served` are still read from the whole reading."""
+    q = queue or {}
+    cards = [c for c in q.get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
+    repos = {str(r) for c in cards for r in c.get("repos") or ()}
+    repos |= {
+        str(e.get("qid") or "").partition("#")[0] for c in q.get("completed") or [] for e in c.get("entries") or ()
+    }
+    one_repo = len(repos - {""}) <= 1
+    served = q.get("at") is not None or bool(cards)
+    completed = [c for c in q.get("completed") or [] if isinstance(c, Mapping)]
+    if only is not None:  # a card's page and `ao card`: every card shaped beside theirs was most of what a read cost
+        cards = [c for c in cards if str(c.get("id")) in only]
+        completed = [c for c in completed if str(c.get("id") or "") in only]
+    shaped = []
+    for c in cards:
+        rows = _ordered(c)
+        lines = _archived_row_lines(c["top"], rows, one_repo) if only is None else []  # a card alone has none
+        shaped.append(_Card(c, rows, _find_text([c["top"], *rows]), lines))
+    return ReadingStep(
+        tuple(shaped),
+        tuple((str(c.get("id")), c, _completed_card_line(c, one_repo)) for c in completed),
+        _other_work(q.get("other_work")),
+        frozenset(repos),
+        one_repo,
+        served,
+    )
+
+
+def _other_work(holds: Any) -> list[dict[str, Any]]:
+    """The *other work* lines: each hold that names no open entry."""
+    other = []
+    for o in holds or []:
+        if not isinstance(o, Mapping):
+            continue
+        h = o.get("holder") or {}
+        ref = str(o.get("ref") or "")
+        other.append({"ref": ref, "pr": o.get("pr"), "holder": h if h.get("id") else None})
+    return other
+
+
+def queue_view(
     queue: Mapping[str, Any] | None,
     now: datetime,
     mail: Mapping[str, Any] | None = None,
     promotes: Any = None,
     fleet: Fleet = None,
-    only: str = "",
+    only: Collection[str] | None = None,
     draw: bool = True,
+    step: ReadingStep | None = None,
 ) -> dict[str, Any]:
     """The page's groups from the `queue` reading (§4.5 screen 12 *Groups*):
 
@@ -2151,37 +2573,37 @@ def queue_view(  # noqa: C901 — TD-3714
     reading's: each completed line's `live` is its close's promote state, *not yet live* or *live* by the
     newest close it holds, "" where its repo promotes nothing or live is unknown (§4.5 screen 12, TD-904). `fleet`
     is the live records: each open card's `session` (`card_session`) is what its **Start session** reads (TD-912).
-    With `only` the groups hold that card alone, shaped as among them all, and no completed card is read.
+    With `only`, a set of card ids, no other card is shaped: the open, kept and loose cards and the completed lines
+    are those ids' alone, each as among them all, and no archived row's line is made. `one_repo`, `repos` and
+    `served` are still read from the whole reading.
 
     **Two steps** (§4.5 screen 12 *The Queue's own time* item 1, TD-4703). The first, for every card, is what the
     counts, the order, the picks, the find, the grouped steps and a stub read: its `top` and `rows` as the reading has
     them, its `wants` with no item drawn, and each completed line without its `entries`. The second, `draw_card`'s, is
     the rows as drawn, the card's session, each item's markup and Start session, `items_n` and a line's `entries` with
-    who closed each. With `draw=False` only the first is made, and the caller draws what it sends (`draw_view`)."""
-    sessions = as_sessions(fleet)
-    q = queue or {}
-    cards = [c for c in q.get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
-    repos = {str(r) for c in cards for r in c.get("repos") or ()}
-    repos |= {
-        str(e.get("qid") or "").partition("#")[0] for c in q.get("completed") or [] for e in c.get("entries") or ()
-    }
-    one_repo = len(repos - {""}) <= 1
-    if only:  # one card for `card_view`: every other card shaped beside it was most of what that read cost (TD-4619)
-        cards = [c for c in cards if str(c.get("id")) == only]
-        q = {**q, "completed": []}
+    who closed each. With `draw=False` only the first is made, and the caller draws what it sends (`draw_view`).
 
+    **The first step has two halves** (item 4, TD-4824): what the reading alone decides (`reading_step`), and what this
+    load lays on it, its mail, clock, promote and fleet readings. `step` is the first half as made already, the
+    `queue` reading's own; with `only` it is made here, for those cards."""
+    sessions = as_sessions(fleet)
+    read = step if step is not None and only is None else reading_step(queue, only)
+    one_repo = read.one_repo
     mentioned = (mail or {}).get("mentioned") or {}
     attached = (mail or {}).get("cards") or {}
-    shaped = [_open_card(c, attached.get(str(c["id"])), one_repo, mentioned, now, sessions) for c in cards]
+    if only is not None:
+        attached = {cid: got for cid, got in attached.items() if cid in only}
+    shaped = [_open_card(k, attached.get(str(k.card["id"])), one_repo, mentioned, now, sessions) for k in read.cards]
     in_progress = [c for c in shaped if c.get("group") == "in_progress"]
     waiting = [c for c in shaped if c.get("group") == "waiting"]
     # Up next as it is drawn, the repos taking turns, and its key order (§4.5 screen 12 *The repos take turns*)
     keyed = [c for c in shaped if c.get("group") == "up_next"]
     up_next = rank_mod.in_turns(keyed)
+    # a completed card is kept as a card only by an item attached to it, so one with none is not asked
     kept = [
         k
-        for c in q.get("completed") or []
-        if isinstance(c, Mapping) and (k := _kept_card(c, attached.get(str(c.get("id"))), one_repo, mentioned))
+        for cid, c, _ in read.completed
+        if cid in attached and (k := _kept_card(c, attached[cid], one_repo, mentioned))
     ]
     # a loose card is drawn while an item that needs the person is attached to it (TD-1468)
     loose = [_loose_card(cid, got, one_repo) for cid, got in sorted(attached.items()) if cid.startswith(LOOSE)]
@@ -2195,76 +2617,16 @@ def queue_view(  # noqa: C901 — TD-3714
             readings[repo] = promote_reading(promotes, name=repo)
         return close_state(readings[repo], sha)
 
-    lines: list[dict[str, Any]] = []
-    for c in q.get("completed") or []:
-        if not isinstance(c, Mapping) or str(c.get("id")) in kept_ids:
-            continue  # a kept card is drawn as a card, outside the window's count, until its item closes (TD-1468)
-        ents = [e for e in c.get("entries") or [] if isinstance(e, Mapping)]
-        at = _when(c.get("at") or c.get("closed"), now)
-        top = next((e for e in ents if e.get("qid") == c.get("id")), ents[0] if ents else {})
-        lines.append(
-            {
-                "kind": "card",
-                # the card's own id and its entries', which a card's page and the Queue's find match (TD-1762)
-                "id": str(c.get("id") or ""),
-                "ids": [str(e.get("qid") or "") for e in ents if e.get("qid")],
-                "repo": str(c.get("id") or "").partition("#")[0],
-                "find": _line_find([*ents, {"qid": c.get("id"), "title": top.get("title")}]),
-                "at": at,
-                "age": _aged(c.get("at") or c.get("closed"), at, now),
-                "since": _aged_from(c.get("at") or c.get("closed"), at),
-                "show": entryid.show(str(c.get("id") or ""), one_repo=one_repo),
-                "priority": str(top.get("priority") or "").lower(),
-                "title": str(top.get("title") or (c.get("titles") or {}).get(c.get("id")) or ""),
-                "n": len(c.get("ids") or ents) or 1,
-                "later": partial(_card_entries, ents, one_repo),
-                "wins": _wins(c.get("at") or c.get("closed"), at, now),
-                "live": live(str(c.get("id") or "").partition("#")[0], (ents[0] if ents else {}).get("sha")),
-            }
-        )
-    for c in in_progress + waiting + up_next:
-        for r in c["rows"]:
-            if not r.get("archived"):
-                continue
-            at = _when(r.get("closed"), now)
-            if not at or now - at > WINDOWS["month"]:
-                continue
-            q_ = str(r.get("qid") or "")
-            repo = str(r.get("repo") or q_.partition("#")[0])
-            show = entryid.show(q_, one_repo=one_repo)
-            priority = str(r.get("priority") or "").lower()
-            on = str(c["top"].get("qid") or "")
-            lines.append(
-                {
-                    "kind": "row",
-                    "ids": [q_] if q_ else [],  # the Queue's find matches it (TD-1762)
-                    "repo": repo,
-                    "find": _line_find([r]),
-                    "at": at,
-                    "age": _aged(r.get("closed"), at, now),
-                    "since": _aged_from(r.get("closed"), at),
-                    "show": show,
-                    "priority": priority,
-                    "title": r.get("title") or "",
-                    "n": 1,
-                    "on": entryid.show(on, one_repo=one_repo),
-                    "on_id": on,
-                    "later": partial(_row_entries, r, show),
-                    "wins": _wins(r.get("closed"), at, now),
-                    "live": live(repo, r.get("sha")),
-                }
-            )
-    lines = [ln for ln in lines if ln["wins"]]
+    # a kept card is drawn as a card, outside the window's count, until its item closes (TD-1468)
+    unlaid = [ln for cid, _, ln in read.completed if cid not in kept_ids]
+    if only is None:  # the archived rows' lines in the order their cards are drawn
+        rows_of = {str(k.card["id"]): k.lines for k in read.cards}
+        unlaid += [ln for c in in_progress + waiting + up_next for ln in rows_of[str(c["id"])]]
+    lines = [laid for ln in unlaid if (laid := _laid(ln, now, live))]
     lines.sort(key=lambda ln: ln["at"], reverse=True)
     counts = {w: sum(ln["n"] for ln in lines if w in ln["wins"]) for w in WINDOWS}
 
-    other = []
-    for o in q.get("other_work") or []:
-        if not isinstance(o, Mapping):
-            continue
-        h = o.get("holder") or {}
-        ref = str(o.get("ref") or "")
-        other.append({"ref": ref, "pr": o.get("pr"), "holder": h if h.get("id") else None})
+    other = [dict(o) for o in read.other]  # the picks mark each
 
     n = {
         "cards": len(shaped) + len(kept) + len(loose),
@@ -2288,8 +2650,8 @@ def queue_view(  # noqa: C901 — TD-3714
         "waits": [str(c["id"]) for c in waiting],
         "n": n,
         "one_repo": one_repo,
-        "repos": sorted(repos - {""}),
-        "served": q.get("at") is not None or bool(cards),
+        "repos": sorted(read.repos - {""}),
+        "served": read.served,
     }
     if draw:
         draw_view(view)
@@ -2309,7 +2671,7 @@ def _ordered(c: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 
 def _open_card(
-    c: Mapping[str, Any],
+    k: _Card,
     got: Mapping[str, list[Any]] | None,
     one_repo: bool,
     mentioned: Mapping[str, Any],
@@ -2317,10 +2679,10 @@ def _open_card(
     sessions: Sessions,
 ) -> dict[str, Any]:
     """An open card's first step (`queue_view`), its second in `later`."""
+    c = k.card
     top = c["top"]
     wants = card_wants(got, str(top.get("qid") or ""), one_repo)
     status = _mail_status(str(c.get("status") or ""), wants)
-    rows = _ordered(c)
 
     def later(card: dict[str, Any]) -> None:
         head = _row(top, one_repo, mentioned, now)
@@ -2347,12 +2709,12 @@ def _open_card(
         "lneed": str(c.get("status") or "") == "needs you",
         "edge": card_edge(str(c.get("group") or ""), status, wants),
         "top": top,
-        "rows": rows,
+        "rows": k.rows,
         "wants": wants,
         "ids": list(c.get("order") or [c["id"]]),
         # the number per repo, each with its chip, where the home reads more than one (TD-901)
         "chips": not one_repo,
-        "find": _find_text([top, *rows]),
+        "find": k.find,
         "later": later,
     }
 
@@ -2455,49 +2817,111 @@ def card_page_find(view: Mapping[str, Any], id: str) -> dict[str, Any] | None:
     return None
 
 
-def card_page_goto(view: Mapping[str, Any], index: Mapping[str, Any], row: str, item: str) -> str:
-    """Where a card's page whose id the view holds no card for opens at load (§4.5 screen 12 *Opening a card's
-    page*, TD-1762): the card that draws the address's `item=`, else its `row=` — by `card_index` for an open
-    card, its `kept:` key for a kept one, and the loose cards' own rows — as that card's id; "" where neither is
-    drawn."""
-    every = [*(c for g in ("in_progress", "waiting", "up_next", "kept", "loose") for c in view.get(g) or ())]
-    if item:
-        for c in every:
-            w = c.get("wants") or {}
-            blocks = [
-                w.get("decide"),
-                w.get("do"),
-                w.get("with_you"),
-                w.get("answered"),
-                *(w.get("read") or {}).values(),
-            ]
-            if any(str(m.get("id") or "") == item for b in blocks for m in b or () if isinstance(m, Mapping)):
-                return str(c["id"])
-    if row:
-        key = _spelled(row)
-        for k in (key, KEPT + key):
-            if k in index:
-                return str(index[k][0])
-        for c in view.get("loose") or ():
-            if any(_spelled(str(r.get("qid") or "")) == key for r in [c.get("top") or {}, *(c.get("rows") or ())]):
-                return str(c["id"])
-    return ""
+def card_page_ids(queue: Mapping[str, Any] | None, mail: Mapping[str, Any] | None, id: str) -> set[str]:
+    """The ids of the cards in the reading that a card page's `id` can name (§4.5 *The card page's own time*,
+    TD-4786), for `queue_view`'s `only` before anything is shaped: a `loose:` id among the loose cards alone, any
+    other among the open and completed cards, whole or spelled by `_refs`. `card_page_find` then picks among them,
+    passing over one the page would not draw."""
+    if id.startswith(LOOSE):
+        want = _spelled(id[len(LOOSE) :])
+        loose = (str(c) for c in (mail or {}).get("cards") or {} if str(c).startswith(LOOSE))
+        return {c for c in loose if c == id or _spelled(c[len(LOOSE) :]) == want}
+    q, want = queue or {}, _spelled(id)
+    held = [c for c in q.get("cards") or () if isinstance(c, Mapping) and c.get("top")]
+    held += [c for c in q.get("completed") or () if isinstance(c, Mapping)]
+    ids = (str(c.get("id") or "") for c in held)
+    return {c for c in ids if c and (c == id or _spelled(c) == want)}
 
 
-def card_page_now(view: Mapping[str, Any], index: Mapping[str, Any], cid: str, keys: Iterable[str]) -> dict[str, str]:
-    """Where the view now draws each unit a card's page drew and the re-read no longer holds on it (§4.5 screen 12
-    *The card's page*: *gone — now on <card> ›*, TD-1762): `{key: card id}` for each `m:<item>` or `r:<row>` key
-    another card than `cid` draws — an item by the cards' wants, a row by `card_index` for open and kept cards and
-    the loose cards' own rows, as `card_page_goto` finds them. A key no card draws, or `cid` draws, is left out."""
-    out: dict[str, str] = {}
-    for k in keys:
-        kind, _, x = k.partition(":")
-        if kind not in ("m", "r") or not x:
-            continue
-        to = card_page_goto(view, index, x if kind == "r" else "", x if kind == "m" else "")
-        if to and to != cid:
-            out[k] = to
-    return out
+class CardPageElsewhere:
+    """Which other card draws what a card's page asks about (§4.5 screen 12 *The card's page*, *Opening a card's
+    page*, TD-1762; *The card page's own time*, TD-4786): made once a request, its two indexes each only on the first
+    lookup, and no card shaped but one asked about. `mail` is `attach`'s answer; `view_of(ids)` is `queue_view` over
+    those cards alone."""
+
+    def __init__(
+        self,
+        queue: Mapping[str, Any] | None,
+        mail: Mapping[str, Any] | None,
+        view_of: Callable[[Collection[str]], Mapping[str, Any]],
+    ) -> None:
+        self._queue, self._mail, self._view_of = queue, mail or {}, view_of
+
+    @cached_property
+    def _items(self) -> dict[str, set[str]]:
+        """`{item id: the ids of the cards it is attached to}`."""
+        out: dict[str, set[str]] = {}
+        for cid, got in (self._mail.get("cards") or {}).items():
+            for sec in CARD_SECTIONS:
+                for m in got.get(sec) or ():
+                    out.setdefault(str(m.get("id") or ""), set()).add(str(cid))
+        return out
+
+    @cached_property
+    def _index(self) -> Mapping[str, tuple[str, ...]]:
+        return card_index(self._queue)
+
+    def draws(self, asked: Iterable[tuple[str, str]]) -> dict[tuple[str, str], str]:
+        """`{(kind, value): card id}` for each `("m", item id)` or `("r", row ref)` of `asked` that a card draws:
+        an item by the cards' wants, a row by `card_index` for open and kept cards (`kept:` keys) and else the loose
+        cards' own rows. The cards that must be shaped to say so are shaped in one view."""
+        out: dict[tuple[str, str], str] = {}
+        look: dict[tuple[str, str], set[str]] = {}  # what only the shaped card can say, and the cards to shape for it
+        for kind, x in asked:
+            if kind == "m":
+                if cards := self._items.get(x):
+                    look[kind, x] = cards
+                continue
+            key = _spelled(x)
+            if to := next((str(self._index[k][0]) for k in (key, KEPT + key) if k in self._index), ""):
+                out[kind, x] = to
+            else:
+                if cards := card_page_ids(self._queue, self._mail, LOOSE + x):
+                    look[kind, x] = cards
+        if not look:
+            return out
+        view = self._view_of(set().union(*look.values()))
+        drawn = [c for g in ("in_progress", "waiting", "up_next", "kept", "loose") for c in view.get(g) or ()]
+        for (kind, x), cards in look.items():
+            for c in drawn:
+                if str(c["id"]) in cards and (kind == "r" or x in _item_ids(c)):
+                    out[kind, x] = str(c["id"])
+                    break
+        return out
+
+    def goto(self, row: str, item: str) -> str:
+        """Where a card's page whose id the view holds no card for opens at load: the card that draws the address's
+        `item=`, else its `row=`, as that card's id; "" where neither is drawn."""
+        asked = [(k, x) for k, x in (("m", item), ("r", row)) if x]
+        got = self.draws(asked)
+        return next((got[a] for a in asked if a in got), "")
+
+    def now(self, card: Mapping[str, Any] | None, cid: str, keys: Iterable[str]) -> dict[str, str]:
+        """Where the view now draws each unit a card's page drew and the re-read no longer holds on it (*gone — now
+        on <card> ›*): `{key: card id}` for each `m:<item>` or `r:<row>` key another card than `cid` draws. A unit
+        `card`, the one found, holds is looked up nowhere. A key no card draws is left out."""
+        items, rows = (_item_ids(card), _row_refs(card)) if card else (set(), set())
+        asked: dict[tuple[str, str], str] = {}
+        for k in keys:
+            kind, _, x = k.partition(":")
+            if kind not in ("m", "r") or not x:
+                continue
+            if (x in items) if kind == "m" else (_spelled(x) in rows):
+                continue
+            asked[kind, x] = k
+        return {asked[a]: to for a, to in self.draws(asked).items() if to != cid}
+
+
+def _item_ids(card: Mapping[str, Any]) -> set[str]:
+    """The ids of the items a shaped card draws."""
+    w = card.get("wants") or {}
+    blocks = [w.get("decide"), w.get("do"), w.get("with_you"), w.get("answered"), *(w.get("read") or {}).values()]
+    return {str(m.get("id") or "") for b in blocks for m in b or () if isinstance(m, Mapping)} - {""}
+
+
+def _row_refs(card: Mapping[str, Any]) -> set[str]:
+    """The rows a shaped card holds, its top among them, each as `_refs` spells it."""
+    return {_spelled(str(r.get("qid") or "")) for r in [card.get("top") or {}, *(card.get("rows") or ())]} - {""}
 
 
 def _side_later(card: dict[str, Any]) -> None:
@@ -2751,7 +3175,70 @@ def card_passes(c: Mapping[str, Any], picks: Mapping[str, Any], teams: Mapping[s
     return picks.get("filter") != "needs-you" or c.get("status") == "needs you"
 
 
-def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str]) -> dict[str, Any]:  # noqa: C901 — TD-3714
+def _directors(c: Mapping[str, Any]) -> bool:
+    """A card carrying the director's open mail."""
+    return bool((c.get("wants") or {}).get("director"))
+
+
+def _mark_cards(
+    cards: list[Any], extra: list[Any], passes: Callable[..., bool], only_needs: bool
+) -> tuple[int, dict[str, int]]:
+    """Mark each card the picks hide, and count those needing the person: all of them, and per group."""
+    # the summary's needs-you counts (TD-1311): `k` the cards the chips and the find pass that need the person,
+    # whatever the switch is — the legend's *need you* and the switch's own number, which its press leaves as
+    # it was — and per group those among its shown cards, the segment's hatch
+    k, needs = 0, dict.fromkeys(("in_progress", "waiting", "up_next"), 0)
+    for c in cards:
+        nf = passes(c.get("repos"), str(c.get("find") or ""), _directors(c))
+        wants = c.get("status") == "needs you"
+        ok = nf and wants if only_needs else nf
+        c["off"] = not ok
+        k += int(nf and wants)
+        if ok and wants and c.get("group") in needs:
+            needs[str(c["group"])] += 1
+    for c in extra:
+        nf = passes(c.get("repos"), str(c.get("find") or ""), _directors(c))
+        wants = c.get("status") == "needs you"
+        ok = nf and wants if only_needs else nf
+        c["off"] = not ok
+        k += int(nf and wants)
+        if ok and wants and c.get("group") == "loose":
+            needs["in_progress"] += 1
+    return k, needs
+
+
+def _find_miss(view: Mapping[str, Any], find: str, cards: list[Any], repos: set[str]) -> dict[str, Any] | None:
+    """An id the find names that no open card holds, with the Repo page's address for it in the archive."""
+    found = None
+    ref = next(iter(findrule.typed_refs(find)), "")
+    if ref:
+        held = {x for c in cards for r in [c.get("top") or {}, *(c.get("rows") or ())] if not r.get("archived")
+                for q in _refs(r.get("qid")) for x in (q, q.rpartition("#")[2])}  # fmt: skip
+        repo, _, tid = ref.rpartition("#")
+        listing = entryid.prefix_of(tid)
+        # a bare `TD` id reaches no further than it did (§4.4): another repo's `SL-4` is its entry only where that repo
+        # is picked, so the archive is offered beside it
+        near = (h for h in held if repo or listing != entryid.PREFIX or h.rpartition("#")[0] in repos)
+        if ref not in held and not any(entryid.same_word(ref, h) for h in near):
+            # a repo that does not list the prefix has no such entry to link
+            where = [r for r in ([repo] if repo else view.get("repos") or ()) if listing in entryid.prefixes_of(r)]
+            found = {"id": tid, "repos": [{"name": r, "url": f"/repo/{quote(r)}#{tid}"} for r in where]}
+    return found
+
+
+def _shown_in(view: Mapping[str, Any]) -> dict[str, Any]:
+    """Each group's share while a pick or a find is on (§4.5 screen 12 *Groups*: *Up next (4 of 28)*)."""
+    loose = view.get("loose") or ()
+    done = (view.get("completed") or {}).get("lines") or ()
+    return {
+        "in_progress": sum(1 for c in [*(view.get("in_progress") or ()), *loose] if not c["off"]),
+        "waiting": sum(1 for c in view.get("waiting") or () if not c["off"]),
+        "up_next": sum(1 for c in view.get("up_next") or () if not c["off"]),
+        "completed": {w: sum(ln["n"] for ln in done if w in ln["wins"] and not ln["off"]) for w in WINDOWS},
+    }
+
+
+def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str]) -> dict[str, Any]:
     """Mark what the picks hide (`off`), never drop it: a move's neighbours are the whole Up next order,
     whatever a filter hides (§4.4 *A move lands*). A card passes when its status fits `filter` (*needs you*,
     the switch), one of its repos is a picked chip's — a team's repo (`teams`: name → repo), and a name no
@@ -2772,61 +3259,18 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
             return False
         return all(_finds(w, text) for w in words)
 
-    def mine(c: Mapping[str, Any]) -> bool:
-        return bool((c.get("wants") or {}).get("director"))
-
     cards = [*(view.get("in_progress") or ()), *(view.get("waiting") or ()), *(view.get("up_next") or ())]
     extra = [*(view.get("kept") or ()), *(view.get("loose") or ())]  # each *needs you* (TD-1468)
-    # the summary's needs-you counts (TD-1311): `k` the cards the chips and the find pass that need the person,
-    # whatever the switch is — the legend's *need you* and the switch's own number, which its press leaves as
-    # it was — and per group those among its shown cards, the segment's hatch
-    k, needs = 0, dict.fromkeys(("in_progress", "waiting", "up_next"), 0)
-    for c in cards:
-        nf = by_repo_find(c.get("repos"), str(c.get("find") or ""), mine(c))
-        wants = c.get("status") == "needs you"
-        ok = nf and wants if picks.get("filter") == "needs-you" else nf
-        c["off"] = not ok
-        k += int(nf and wants)
-        if ok and wants and c.get("group") in needs:
-            needs[str(c["group"])] += 1
-    for c in extra:
-        nf = by_repo_find(c.get("repos"), str(c.get("find") or ""), mine(c))
-        wants = c.get("status") == "needs you"
-        ok = nf and wants if picks.get("filter") == "needs-you" else nf
-        c["off"] = not ok
-        k += int(nf and wants)
-        if ok and wants and c.get("group") == "loose":
-            needs["in_progress"] += 1
+    k, needs = _mark_cards(cards, extra, by_repo_find, picks.get("filter") == "needs-you")
     status_pick = bool(picks.get("filter"))
     for ln in (view.get("completed") or {}).get("lines") or ():
         ln["off"] = status_pick or not by_repo_find([ln.get("repo")], str(ln.get("find") or ""))
     for o in view.get("other") or ():
         o["off"] = status_pick or bool(repos) or bool(words)
-    view["find_miss"] = None
-    ref = next(iter(findrule.typed_refs(str(picks.get("find") or ""))), "")
-    if ref:
-        held = {x for c in cards for r in [c.get("top") or {}, *(c.get("rows") or ())] if not r.get("archived")
-                for q in _refs(r.get("qid")) for x in (q, q.rpartition("#")[2])}  # fmt: skip
-        repo, _, tid = ref.rpartition("#")
-        listing = entryid.prefix_of(tid)
-        # a bare `TD` id reaches no further than it did (§4.4): another repo's `SL-4` is its entry only where that repo
-        # is picked, so the archive is offered beside it
-        near = (h for h in held if repo or listing != entryid.PREFIX or h.rpartition("#")[0] in repos)
-        if ref not in held and not any(entryid.same_word(ref, h) for h in near):
-            # a repo that does not list the prefix has no such entry to link
-            where = [r for r in ([repo] if repo else view.get("repos") or ()) if listing in entryid.prefixes_of(r)]
-            view["find_miss"] = {"id": tid, "repos": [{"name": r, "url": f"/repo/{quote(r)}#{tid}"} for r in where]}
+    view["find_miss"] = _find_miss(view, str(picks.get("find") or ""), cards, repos)
     view["picks"] = dict(picks)
-    loose = view.get("loose") or ()
     view["shown"] = sum(1 for c in [*cards, *extra] if not c["off"])  # a kept card is shown too (TD-1468)
-    # each group's share while a pick or a find is on (§4.5 screen 12 *Groups*: *Up next (4 of 28)*)
-    done = (view.get("completed") or {}).get("lines") or ()
-    view["shown_in"] = {
-        "in_progress": sum(1 for c in [*(view.get("in_progress") or ()), *loose] if not c["off"]),
-        "waiting": sum(1 for c in view.get("waiting") or () if not c["off"]),
-        "up_next": sum(1 for c in view.get("up_next") or () if not c["off"]),
-        "completed": {w: sum(ln["n"] for ln in done if w in ln["wins"] and not ln["off"]) for w in WINDOWS},
-    }
+    view["shown_in"] = _shown_in(view)
     view["filtered"] = bool(picks.get("filter") or picks.get("team") or words)
     # the summary line counts the cards shown (§4.5 screen 12 *The page's top section is one block*, TD-1311)
     shown_in = view["shown_in"]

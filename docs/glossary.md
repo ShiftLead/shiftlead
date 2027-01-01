@@ -61,8 +61,8 @@ not mix:
   build (Paul, 2026-10-01). **After the cut-over there is no manager** (design §4.9d *How each one
   runs*, TD-1976): a lost or silent session is the home's to notice, a question the techlead's, and a
   permission prompt the director's or the **prompts seat**'s — a built-in seat, one per repo, written only
-  where the org has no director. A **job** is what the two built-in seats *board answers* and *pull requests
-  nobody holds* run: one decided board item (in a moved repo, one entry on whose gate an
+  where the org has no director. A **job** is what the built-in seats *board answers*, *pull requests
+  nobody holds* and the *explainer* run: one question to explain, one decided board item (in a moved repo, one entry on whose gate an
   answer of the person's stands) or one pull request, with a record and a holder as an entry in a
   stage has. A **carry** job (design §4.9c) brings over the entries and board items a
   closed pull request had filed, once the person's answer archived its entry.
@@ -174,14 +174,14 @@ not mix:
   *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from.
   A repo may add one of its own to a built-in flow. *Not:* what a
   hunter or an auditor seat does on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
-- **built-in seat** — one of the six seats that stand outside every flow's path: tech lead, the prompts seat
+- **built-in seat** — one of the seven seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
-  sweeper, and the sorter, which alone acts for no repo (it splits what the person adds). A seventh, the explainer, is
-  *designed, not built* (TD-4167; see **explanation**). No flow or team sets them. Called a *support seat* until 2026-11-22.
+  sweeper, explainer (see **explanation**), and the sorter, which alone acts for no repo (it splits what the person
+  adds). No flow or team sets them. Called a *support seat* until 2026-11-22.
   — *proposed* 2026-11-22 (design §4.9c, §4.9d).
 - **explanation** — the few short parts a session that did not do the work, the **explainer** (a built-in seat), writes on
-  a question that waits on the person: what it is, what matters, the recommendation and why, what waiting costs. It is
-  drawn on the card and changes nothing about the question (*designed, not built*, design §4.9i, TD-4162). *Not:* the
+  a question that waits on the person: what it is, what matters, the recommendation and why, what waiting costs.
+  It is drawn on the card and changes nothing about the question (design §4.9i, TD-4162). *Not:* the
   question's context, which its asker writes; a synopsis. — *proposed* 2026-12-26.
 - **built-in set** — a name, a model for each **built-in seat** (the sorter's in `default` alone) and a list of logins in order. A repo
   uses one set, `default` unless it names another, and the Built-in seats page sets them. — *proposed* 2026-11-22
@@ -254,7 +254,7 @@ not mix:
   Grok Build profile, is a trial of its own beside it. — *proposed* 2026-10-29 (design §4.9b *The
   fact-check*, TD-857; the second seat *A second model on trial*, TD-1550).
 - **builder** — a role: the session of a build stage, which takes one entry and ends the stage with an outcome (design §4.9c, §4.8). **grinder** is its name until the removal build that follows the cut-over: a role that resolves each entry it picks from its lane to a merged PR. — *proposed*; renamed 2026-11-21 (TD-1954).
-- **cut-over** — the moment the switch-over window writes its marker `cut_over` in `settings.yml`; before it the first shape is what runs, after it logins, format-3 flows and teams as settings are (design §4.9e). **The window** is the one run of `ao switch-over move` on a home, with every team stopped; **the removal build** (TD-2056) takes the first shape's code out afterwards.
+- **cut-over** — the moment a home takes its marker `cut_over` in `settings.yml`; before it the first shape is what runs, after it logins, format-3 flows and teams as settings are (design §4.9e). A new home takes it at its first start. **The window** was the one run of the move on a home, with every team stopped; **the removal build** (TD-2056) takes the first shape's code out afterwards.
 - **hunter** — a role: finds problems and files them with evidence, never fixes them. —
   *proposed*.
 - **brief** — the job description a session is started with, written from its role's template. The template holds shiftlead's mechanics and ships with the package; a repo's brief is a **supplement** filled into the template's `{repo}` slot (design §4.8, TD-114), never a replacement.
@@ -265,7 +265,7 @@ not mix:
 - **pickable** — of a ledger entry: not blocked, which is derived and never written (design §4.4 *Repo facts*, cadence §2.4, TD-223): nothing in its `Blocked by:` still holds it, and no open entry names it in `Part of:` (TD-1129). What holds is design §4.4 *Pickable is derived*'s list: an entry named that is open or found nowhere, a `decision (<person>)`, an `event (<name>)`, an `until YYYY-MM-DD` after today's UTC date, and a retired or unreadable item; an archived entry named, in this repo or another, releases only when it closed done (any Status word the reader knows but Superseded and Dropped, Open among them, or none) or was Superseded by a chain ending in one, and one archived Dropped, with a Status word the reader does not know, or with a broken chain keeps the block (TD-2961). Whether a given worker may take it is its lane's kind and owner words. On the kind bar and `ao repo`'s first line, *pickable* counts the builds a session can take now (design §4.4 *Whether a session can take an entry is one answer*, TD-3417). *Not:* the `**Pickable:**` header line, retired. — *proposed* 2026-09-28.
 - **Sessions page** — the home page, `/`: the card grid of every session, grouped project → repo → team (design §4.5 screen 1); Not: *the Org page*, its name until 2026-10-18 (TD-900) — in older text that is this page.
 - **Queue** — the person's page of **cards**, one per effort, ranked by the person (design §4.5 screen 12, §4.4 *The Queue*, TD-748): where a TD is, and whether the org works what the person thinks matters first. *Not:* the Inbox, which keeps what names no TD (*designed, not built*, design §4.5d, TD-3902: what names no entry and needs the person stands at the head of the Queue); nor a message queue.
-- **card** — on the Queue, one connected component of the open ledgers' `Blocked by:` and `Part of:` ids, across repos and teams, with no exception: an entry and everything it joins, headed by its **top entry** (the open root parent with the best key, else the design the rest follow, else the entry with no open blocker). *Not:* a session's card on the Sessions page, which is a session's.
+- **card** — on the Queue, one connected component of the open ledgers' `Blocked by:` and `Part of:` ids, across repos and teams, with no exception: an entry and everything it joins, headed by its **top entry** (the open root parent with the best key, else the design the rest follow, else the entry with no open blocker); a large card may be headed by another entry (*designed, not built*, design §4.9i *What a card is for*, TD-4737) and has a **title** of its own, written by the explainer (*designed, not built*, design §4.9i *What a card is for*, TD-4736). *Not:* a session's card on the Sessions page, which is a session's.
 - **kept card**, **loose card** — on the Queue, where an item that needs the person draws when no open card holds its entry (design §4.5 screen 12, TD-1453): a *kept* card is the completed card its entry is on, drawn as a card at the head of Recently completed while the item is open; a *loose* card is made for a ref no card holds (an unread repo's entry, an id found nowhere), keyed by the item's entry ref, else by its PR when it names only a PR tied to no entry and drawn at the end of In progress. *Not:* an open card, which the ledger makes.
 - **what was done** — a finished entry's summary for the person: a few plain sentences in the archived entry's `What was done:` section, written by the session whose pull request closes it (design §4.5g; *designed, not built*, TD-3745). *Not:* the `Resolved:` line (where the lasting content is), synopsis (a design's page, written before it is built). — *proposed* 2026-12-25 (the designer).
 - **Completed** — `/completed`, the page of every finished entry of every repo, found by words, repo and date (design §4.5g; *designed, not built*, TD-3745). *Not:* Recently completed (the Queue's group, a month at most). — *proposed* 2026-12-25 (the designer).

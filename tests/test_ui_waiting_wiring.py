@@ -97,7 +97,9 @@ def client(monkeypatch, tmp_path):
                 return {"entries": [] if kw.get("id") not in (None, "person") else [ask]}
             return replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             yield {"event": "session", "session": waiting}
 
     from shiftlead.ui import app as ui
@@ -107,13 +109,17 @@ def client(monkeypatch, tmp_path):
 
 
 def test_the_events_streams_heads_and_rollup_read_waiting(tmp_path, monkeypatch):
-    """`heads`: the group head's counts by state and the rollup's Agents pill read the delta's own view."""
+    """`heads`: the group head's counts by state and the rollup's Agents pill read the delta's own view, which
+    the card is drawn from and a full stream is not sent (TD-4810)."""
     c = client(monkeypatch, tmp_path)
     with c.websocket_connect("/events") as ws:
         ev = json.loads(ws.receive_text())
-        while ev["event"] == "counts":  # the counts may come first: the groups are built off the loop (TD-670)
+        while ev["event"] in (
+            "counts",
+            "joined",
+        ):  # the counts may come first: the groups are built off the loop (TD-670)
             ev = json.loads(ws.receive_text())
-    assert ev["event"] == "session" and ev["session"]["pill_word"] == "waiting"  # the card's own view
+    assert ev["event"] == "session" and "session" not in ev and "s-waiting" in ev["html"]  # the card's pill
     (head,) = [g for g in ev["groups"] if g["team"] == "grind"]
     # both waits — the reader holding the claim's open PR (`repos`) and the ask to the person (`waits`)
     assert '<span class="meta counts foldonly">· 1 working · 2 waiting</span>' in head["html"]

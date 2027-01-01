@@ -11,6 +11,7 @@ import asyncio
 import logging
 import secrets
 import shutil
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,7 @@ from sessionorc.store import _atomic_write
 log = logging.getLogger("sessionorc.personal")
 
 SECTION = personal.SECTION
+GH_KEPT = 60.0  # seconds the kept answer of `gh`'s sign-in stands before it is asked again (design §4.9f)
 STOPPED = "the home stopped while it was being filed"
 ARRIVED = "it was filed in Personal after all"
 UNSEEN = "it may be in Personal already, and Personal cannot be reached to look"
@@ -59,6 +61,42 @@ class PersonalMixin:
     def _personal_filing(self) -> dict[str, asyncio.Task[None]]:
         return self.__dict__.setdefault("_personal_tasks", {})
 
+    # -- `gh`'s sign-in ---------------------------------------------------------------------------------
+
+    async def _gh_held(self) -> bool:
+        """Whether `gh` holds a sign-in, as last asked (design §4.9f *Setting it*, TD-4780): the kept answer at once,
+        asked again beside it where it is over `GH_KEPT` old, one asking at a time. With none kept it is waited for."""
+        held: tuple[bool, float] | None = self.__dict__.get("_gh_kept")
+        if held is not None and time.monotonic() - held[1] <= GH_KEPT:
+            return held[0]
+        asking = self.__dict__.get("_gh_asking")
+        if asking is None:
+            asking = self.__dict__["_gh_asking"] = asyncio.create_task(self._gh_ask())
+            self._gh_tasks().add(asking)  # held though dropped, so it is not collected while it runs
+            asking.add_done_callback(self._gh_asked)
+        return held[0] if held is not None else await asyncio.shield(asking)
+
+    def _gh_tasks(self) -> set[asyncio.Task[bool]]:
+        return self.__dict__.setdefault("_gh_running", set())
+
+    async def _gh_ask(self) -> bool:
+        got = await asyncio.to_thread(personal.gh_holds_sign_in)
+        if self.__dict__.get("_gh_asking") is asyncio.current_task():  # not dropped while it ran
+            self.__dict__["_gh_kept"] = (got, time.monotonic())
+        return got
+
+    def _gh_asked(self, task: asyncio.Task[bool]) -> None:
+        self._gh_tasks().discard(task)
+        if self.__dict__.get("_gh_asking") is task:
+            del self.__dict__["_gh_asking"]
+        if not task.cancelled() and (e := task.exception()) is not None:
+            log.warning("asking gh for its sign-in failed: %s: %s", type(e).__name__, e)
+
+    def _gh_drop(self) -> None:
+        """What is kept of `gh`'s sign-in forgotten, an asking under way with it: the next read asks and waits."""
+        self.__dict__.pop("_gh_kept", None)
+        self.__dict__.pop("_gh_asking", None)
+
     # -- the setting ------------------------------------------------------------------------------------
 
     async def rpc_personal_read(self, caller: Any = None) -> dict[str, Any]:
@@ -67,7 +105,7 @@ class PersonalMixin:
         root = self._personal_root()
         return {
             "repo": str(root or ""),
-            "gh": await asyncio.to_thread(personal.gh_holds_sign_in),
+            "gh": await self._gh_held(),
             "folder": personal.FOLDER,
         }
 
@@ -102,6 +140,8 @@ class PersonalMixin:
                     root = await asyncio.to_thread(personal.check, repo, self._serviced_by)
                     await asyncio.to_thread(personal.ensure_ledger, root)
             except personal.Refused as e:
+                if make == "github":
+                    self._gh_drop()  # GitHub may have refused the sign-in the page offered it on
                 raise RpcError(str(e)) from None
             await self._personal_write(str(root))
         return {"repo": str(root), "name": root.name}
@@ -114,7 +154,10 @@ class PersonalMixin:
         return next((team for n in sorted(names) for team in by_repo.get(n) or ()), "")
 
     async def _personal_write(self, path: str) -> None:
-        """The setting written, its checkout on the roster; one the home added for an earlier setting leaves it."""
+        """The setting written, its checkout on the roster; one the home added for an earlier setting leaves it. Where
+        it moved, the reading of the checkout that was the Personal repo and of the one that is are sent again: which
+        one it is is read from `settings.yml` as a reading answers, and nothing else would send it (§4.5 *The Repo
+        page's own time*, TD-4774)."""
         held = settings_mod.load().get("personal")  # this key alone is read before the roster's writes
         was = held if isinstance(held, dict) else {}
         roster = hosts.local_host().repos()
@@ -132,6 +175,13 @@ class PersonalMixin:
             doc.pop("personal", None)
         settings_mod.save(doc)
         log.info("personal_set: %s", path or "cleared")
+        if not same:
+            moved = [str(p) for p in (was.get("repo"), path) if p]
+            for root, _ in list(self._repos.items()):  # type: ignore[attr-defined]
+                if any(settings_mod.same_checkout(root, p) for p in moved):
+                    self._repos.bump(root)  # type: ignore[attr-defined]
+                    event = {"event": "repos", "root": root, "repo": self._repo_view(root)}  # type: ignore[attr-defined]
+                    await self._broadcast(event)  # type: ignore[attr-defined]
         await self._intake_touch()
 
     async def _intake_touch(self) -> None:

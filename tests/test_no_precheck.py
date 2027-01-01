@@ -1,18 +1,16 @@
 """TD-2421: a team whose repo sets no `precheck` can build and review but never finish a pull request, so the
-switch-over check blocks on it and the team page says it, each with the cure (design §4.9d *A team whose repo sets
-no precheck says so*, §4.9e *Blockers*)."""
+team page says it, with the cure (design §4.9d *A team whose repo sets no precheck says so*)."""
 
 from __future__ import annotations
 
 import contextlib
 import subprocess
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
 from sessionorc import cadence
-from shiftlead import cli, switchover, team_show
+from shiftlead import cli, team_show
 
 FLOW = {"stages": [{"name": "Build", "model": "opus"}], "audits": []}
 WORDS = "gd sets no precheck, so its pull requests cannot finish"
@@ -69,27 +67,6 @@ def test_origins_default_branch_is_read_before_the_local_one(tmp_path):
     _git(up, "commit", "-q", "-m", "drop it upstream")
     _git(clone, "fetch", "-q", "origin")
     assert cadence.sets_no_precheck(clone)
-
-
-def _plan(roots, repo="gd"):
-    org = SimpleNamespace(teams={"grind": SimpleNamespace(repo=repo, host="")}, unlanded={})
-    made = [switchover.Login("claude-code", Path("/a"), "paul", ["p"], ["k"], models=["opus"])]
-    doc = {"teams": {"grind": {"flow": "design-wise", "logins": ["claude-code:paul"]}}}
-    offered = lambda _r: [{"name": "design-wise", "place": "builtin", "doc": FLOW, "problems": []}]  # noqa: E731
-    return switchover.teams(org, doc, "h", made, roots, nodes={}, offered=offered)
-
-
-def test_the_check_blocks_beforehand_on_a_team_whose_repo_sets_no_precheck(tmp_path):
-    _, blockers = _plan([_repo(tmp_path, None)])
-    assert blockers == [switchover.Blocker("team grind", WORDS, CURE)]
-    assert not blockers[0].day  # cured beforehand: the check exits non-zero
-    text = "\n".join(switchover.report("h", [], blockers))
-    assert "blockers to cure beforehand" in text and WORDS in text and CURE in text
-
-
-def test_the_check_names_nothing_for_a_repo_that_sets_one_or_is_not_a_checkout_here(tmp_path):
-    assert _plan([_repo(tmp_path, "precheck = 'pdm run test'\n")])[1] == []
-    assert _plan([])[1] == []
 
 
 def _doc():

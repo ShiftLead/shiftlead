@@ -80,9 +80,10 @@ HELP: tuple[Help, ...] = (
         (
             "Marks the team started, so the home may start its sessions as work comes: a stage for one of its "
             "entries, one of its audits, its tech lead for a session's question, and, while any of the repo's teams "
-            "is started, the repo's own seats and jobs (the sweeper, board answers, pull requests nobody holds, and "
-            "prompts where the org has no director) and its tagging calls. Press it to let the team take work again — "
-            "after a wind-down or its stop time, or for a team never started. It starts, closes and messages no "
+            "is started, the repo's own seats and jobs (the sweeper, board answers, pull requests nobody holds, the "
+            "explainer, and prompts where the org has no director) and its tagging calls. Press it to let the team "
+            "take work again — after a wind-down or its stop time, or for a team never started. It starts, closes "
+            "and messages no "
             "session itself: the home starts each when its work is ready and the usage gate, and for a stage or an "
             "audit the team's sessions-at-once limits, allow; a stop time already passed does not stop the team "
             "again."
@@ -958,6 +959,17 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "card-tell",
+        "Tell me more",
+        "Queue card: a question",
+        (
+            "Starts your own session on this question: it explains it first, checked against the entry and its pull "
+            "request, answers what you ask, and records the answer you give it. It holds nothing, so an answer frees "
+            "the work at once. Reads Open session while yours is on the card: the press goes there and copies the "
+            "item's id for you to paste."
+        ),
+    ),
+    Help(
         "card-answers",
         "answers, Answer…",
         "Queue card",
@@ -991,6 +1003,24 @@ HELP: tuple[Help, ...] = (
         "Its own page",
         "Queue card",
         ("Opens this card alone on a page of its own, to keep it in a tab or send a link."),
+    ),
+    Help(
+        "card-how",
+        "How it got here",
+        "Queue card: a question",
+        (
+            "Opens what the session that asked wrote: its context, the review rounds, what is still open and its full "
+            "text. It stands in Details' place where a question has an explanation."
+        ),
+    ),
+    Help(
+        "card-show-words",
+        "Show them",
+        "Queue card: a question",
+        (
+            "Draws the explanation of this question that arrived while you were reading: a second session's plain "
+            "words and its own recommendation. A reload or Refresh draws it too."
+        ),
     ),
     Help(
         "board",
@@ -1411,6 +1441,15 @@ HELP: tuple[Help, ...] = (
             "restarted unattended on it. It stops no session already running, and Allow gives it again."
         ),
     ),
+    Help(
+        "inbox-more",
+        "+n more",
+        "Inbox: Answered for you and FYI",
+        (
+            "Draws the rest of this list. The newest ten are sent with the page, so it opens sooner; once drawn, the "
+            "rest stay until you load the page again."
+        ),
+    ),
 )
 
 BY_KEY: dict[str, Help] = {h.key: h for h in HELP}
@@ -1535,6 +1574,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "held-mail",
             "cadence-failed",
             "held-missed",
+            "inbox-more",
         ),
     ),
     ("repo", "Repo page", ("board", "live-divider")),
@@ -1548,12 +1588,15 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "card-start",
             "card-start-all",
             "card-item-start",
+            "card-tell",
             "steps-done",
             "steps-start",
             "card-answers",
             "not-clear",
             "card-dots",
             "card-open-card",
+            "card-how",
+            "card-show-words",
             "live-mark",
             "row-done",
             "row-back-to-design",

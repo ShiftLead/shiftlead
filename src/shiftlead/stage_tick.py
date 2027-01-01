@@ -48,6 +48,7 @@ from shiftlead import (
     stage_audit_pass,
     stage_audit_start,
     stage_end,
+    stage_explain,
     stage_job,
     stage_job_pass,
     stage_job_tick,
@@ -524,6 +525,7 @@ def run(  # noqa: C901 — TD-3724
                 ours=ours,
                 begins=begins,
                 gone=homes.listed_by_none(branch_of_homes),
+                text_of=lambda tid: entry_on(root, ref, at.read, tid, at.index).text,
             )
         except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
             log.exception("the job pass of %s failed", root)
@@ -563,6 +565,7 @@ def run(  # noqa: C901 — TD-3724
     if orders is not None:  # derived once every sweep is done, over the records as they left them (§4.4b)
         got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs, branch_of_homes, home))
     got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local, there))
+    got = dataclasses.replace(got, explained=_explained(store, root))
     fresh = now or datetime.now(UTC)
     refused = {t: why for t, (at, why) in kept.state.refusals.items() if fresh - at < stage_pass.CLAIM_RETRY}
     got = dataclasses.replace(got, start_refused=refused)
@@ -901,6 +904,15 @@ def _records(store: StageStore) -> tuple[dict[str, Any], dict[str, Any], dict[An
     return records, jobs, audits
 
 
+def _explained(store: StageStore, root: Path) -> dict[str, Any] | None:
+    """What the explainer's records draw (§4.9i *The card*), None where they cannot be read."""
+    try:
+        return stage_explain.published(store.seen_jobs())
+    except (StateError, ValueError):
+        log.exception("the explainer's records of %s could not be read for the Queue", root)
+        return None
+
+
 def team_cannot_run(call: Callable[..., Any], team: str) -> str | None:
     """The *cannot run* words the team page shows for `team` (§4.9d *A team that cannot run says why*), or None: it
     can, or the reading failed (TD-3152)."""
@@ -1025,6 +1037,7 @@ def _jobs(
     ours: Callable[[], bool] | None = None,
     begins: stage_job_tick.Begins | None = None,
     gone: Callable[[str | None], bool] = lambda _team: False,
+    text_of: Callable[[str], str | None] | None = None,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
@@ -1068,6 +1081,7 @@ def _jobs(
         boards=boards,
         rows=rows,
         entries=entries,
+        text_of=text_of,
         sessions=sessions,
         checkouts=checkouts,
         local=local,

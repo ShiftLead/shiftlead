@@ -101,8 +101,7 @@ def _root_of(source: Any, roots: list[str]) -> str | None:
         return None
     want = os.path.realpath(source)
     for root in roots:
-        own = (root, str(promote.repo_dir(Path(root).name) / "tree"))
-        if want in map(os.path.realpath, own) or want in map(os.path.realpath, worktrees(root) or ()):
+        if promote.built_here(root, source) or want in map(os.path.realpath, worktrees(root) or ()):
             return root
     return None
 

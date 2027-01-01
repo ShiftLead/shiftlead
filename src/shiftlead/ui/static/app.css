@@ -350,6 +350,9 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
    (the template's `tabindex="0"`), so where one thing ends and the next begins is never in doubt */
 .inboxpage .mailrow { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); display: flex; flex-direction: column; gap: 5px; }
 .inboxpage .inboxrows { display: flex; flex-direction: column; gap: 8px; }
+/* §4.5a *+n more* (TD-4769): at the foot of a list cut to its newest ten */
+.inboxpage .inboxmore { align-self: flex-start; }
+.inboxpage .inboxmore[hidden] { display: none; }
 .inboxpage .mailrow:hover { border-color: var(--border); }
 .inboxpage .mailrow:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 /* §4.10 *Told on Telegram* (TD-319 slice 3): the row a `?row=` link landed on, marked until the page is left */
@@ -488,6 +491,11 @@ details.fold[open] > summary { margin-bottom: 3px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
 /* Org team groups (design §4.5a, §4.9): a header row per team over its own grid; the flat page is one headerless group */
 #groups { display: flex; flex-direction: column; gap: 22px; } .tgroup[hidden] { display: none; }
+/* design §4.5 *The Sessions page's own time* item 2 (TD-4745): while the root carries `data-soon`, an item of `#groups`
+   out of the window is skipped, at a stand-in height, until an idle step or `AO.qLayRest` marks it `data-laid`. For the
+   load alone: kept for good, the containment would cut off a ⋯'s menu at its section's edge */
+html[data-soon] #groups > .tgroup:not([data-laid]) { content-visibility: auto; contain-intrinsic-block-size: auto 420px; }
+html[data-soon] #groups > :is(.phead, .rline):not([data-laid]) { content-visibility: auto; contain-intrinsic-block-size: auto 60px; }
 .tgroup > .startline { margin: 0 0 8px; }  .qcard .qmain > .startline { flex-basis: 100%; margin: 4px 0 0; }  .bcard .brows > .startline { margin: 6px 14px 2px; }  /* **starting <name>…** (§4.5a, TD-3523) */
 /* A team is one card holding its sessions' cards (design §4.5a **team groups**, 2026-09-16); *No
    team* and the flat grid (`data-team=""`) stay plain sections. */
@@ -1191,6 +1199,9 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .repopage #repoabout { margin-bottom: 14px; }
 @media (pointer: coarse) { .repopage #repoabout .btn { min-width: 40px; min-height: 40px; } }
 /* the band of homes (§4.5a *Repo page: other homes*, TD-3960): quiet, under the repo's line */
+/* the Repo page's line draws the Repo facet (§4.5 screen 11), so a team's summary shows none of its own, and a
+   summary holding no other facet is no box (TD-4830) */
+.repopage .tgroup > .tsum > .frepo, .repopage .tgroup > .tsum:not(:has(> :not(.frepo))) { display: none; }
 .repopage .homesband { border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; margin: -6px 0 12px; display: grid; gap: 6px; }
 .repopage .homesband[hidden] { display: none; } .repopage .homesband .homeline { min-width: 0; overflow-wrap: anywhere; }
 .repopage .homesband .row { align-items: baseline; }
@@ -2613,6 +2624,22 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tkt .qanswers .btn.answer.rec { --btn-wash: var(--primary-hover); background: var(--primary); border-color: transparent; color: var(--primary-fg); }
 .tkt .qask:not(:has(.mailrow)) { display: none; }
 .tkt .qabar .qabarright { margin-left: 0; }
+/* A question with an explanation (§4.9i *The card*, TD-4168): the explainer's words under the question, the answers one
+   a line with what each leads to beside it, the quiet links under them */
+.qxp p, .qxp ul { margin: 6px 0; overflow-wrap: anywhere; }
+.qxp ul { padding-left: 1.2em; }
+.qxp .qxif, .qxwait { color: var(--muted); }
+.qxwait { font-size: var(--t-small); margin: 4px 0; }
+.qxlinks { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; margin-top: 6px; font-size: var(--t-small); }
+.tkt .qabar.qx { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 8px 16px; }
+.tkt .qabar.qx .btn, .tkt .qabar.qx .notyetpair { grid-column: 1; justify-self: stretch; }
+.tkt .qabar.qx .alead { grid-column: 2; font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .tkt .qabar.qx { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .tkt .qabar.qx .alead { grid-column: 1; margin-bottom: 8px; }
+  .tkt .qabar.qx .btn { justify-content: center; }
+}
+@media (pointer: coarse) { .qxlinks a { display: inline-block; min-height: 40px; } }
 .qsay { display: grid; gap: 6px; margin-top: 4px; }
 .qsay label { font-size: var(--t-small); font-weight: 600; }
 .qsay textarea { width: 100%; min-height: 4.5em; font: inherit; }

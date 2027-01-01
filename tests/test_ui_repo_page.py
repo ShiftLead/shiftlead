@@ -8,7 +8,9 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import unaged
 from fastapi.testclient import TestClient
+from markupsafe import Markup
 
 pytestmark = pytest.mark.unit
 
@@ -132,7 +134,7 @@ def test_the_repo_page_draws_the_facets_and_the_four_lists(tmp_path, monkeypatch
         }
     }  # fmt: skip
     c = client(monkeypatch, tmp_path, fake({root: r}, fleet, doing))
-    html = c.get("/repo/samscrape").text
+    html = unaged(c.get("/repo/samscrape").text)
     assert 'class="tsum"' in html and "Technical debt (7 open)" in html  # the team's facets
     # Review (the board's, TD-903): newest last, the author the member whose branch it is, draft, the standing
     prs = html[html.index('id="prs"') : html.index('id="completed"')]
@@ -221,6 +223,7 @@ def test_a_live_check_row_says_whether_its_build_is_live(tmp_path, monkeypatch):
     assert "live" not in row[: row.index("</div>")]
 
 
+@pytest.mark.first_shape
 def test_the_count_line_carries_the_lanes_line_of_each_team_servicing_the_repo(tmp_path, monkeypatch):
     """§4.5 screen 11 (§4.4 *In a team's lanes*, TD-361): the Technical debt heading's count line has
     its lanes line once per team servicing the repo, from the one reader; the lists are not split."""
@@ -255,6 +258,7 @@ def _held_elsewhere(tmp_path):
     return root, r, fleet
 
 
+@pytest.mark.first_shape
 def test_the_team_card_reads_what_is_held_across_the_fleet_not_its_members_alone(tmp_path, monkeypatch):
     """§4.4 *In a team's lanes* (TD-361, TD-364): what is held is read from every live record of the
     repo, so a member out of work is not warned for entries a record outside its team holds — through
@@ -279,7 +283,10 @@ ORDER = {
 }
 
 
-def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds_it(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "before", [pytest.param(True, marks=pytest.mark.first_shape, id="first"), pytest.param(False, id="switched")]
+)
+def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds_it(tmp_path, monkeypatch, before):
     """TD-384 slice 2 (§4.5a *Repo page: decided lines*): a work order heads the *pickable* list —
     `board:<key>`, its head text, *decided <answer> · <date>*, *pickable by <team>* or *held by* —
     is counted in the kind bar's *pickable* and the lanes line, and not in the priorities."""
@@ -308,12 +315,18 @@ def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds
     html = c.get("/repo/samscrape").text
     debt = html[html.index('id="debt"') :]
     assert debt.index("board:1a2b3c4d") < debt.index("TD-301")
-    assert "decided keep · 2026-10-03" in debt and "pickable by grind" in debt
+    assert "decided keep · 2026-10-03" in debt
+    if not before:  # who takes it by lane, and the lanes line, are the first shape's
+        return
+    assert "pickable by grind" in debt
     # the lanes line: six pickable and no work order among them (TD-3487): the ledger's six by owner
     assert "6 pickable · 0 in grind&#39;s lanes · grinder 6" in re.findall(r"\d+ pickable · [^<\"]*", html)
 
 
-def test_a_designs_answer_is_drawn_for_its_designer_from_the_stored_order(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "before", [pytest.param(True, marks=pytest.mark.first_shape, id="first"), pytest.param(False, id="switched")]
+)
+def test_a_designs_answer_is_drawn_for_its_designer_from_the_stored_order(tmp_path, monkeypatch, before):
     """TD-1705 step 4 (§4.5a *Repo page: decided lines*): a decided line whose stored order the join routed to the
     `design-first` lanes reads its fields there — *pickable by <team>* from the lanes, which take it by its `for`,
     and *for <designer>*, the record's name — never re-derived from the board."""
@@ -329,7 +342,9 @@ def test_a_designs_answer_is_drawn_for_its_designer_from_the_stored_order(tmp_pa
     fleet = [rec("g1", root, lane=["free-pick"]), {**rec("ao-d1", root, lane=["design-first"]), "name": "designer-1"}]
     html = client(monkeypatch, tmp_path, fake({root: r}, fleet)).get("/repo/samscrape").text
     debt = html[html.index('id="debt"') :]
-    assert "pickable by grind" in debt and "for designer-1" in debt
+    assert "for designer-1" in debt
+    if before:  # *pickable by <team>* is read from the lanes
+        assert "pickable by grind" in debt
 
 
 def test_a_claimed_work_order_is_in_motion_with_the_lines_head_text():
@@ -351,7 +366,7 @@ def test_a_claimed_work_order_is_in_motion_with_the_lines_head_text():
 def test_the_repo_page_draws_a_stopped_teams_card_as_the_org_draws_it(tmp_path, monkeypatch):
     """TD-740 (§4.5 screen 11, in place of TD-476): the page draws the team's whole card by the Org's
     partials, so a stopped team's card draws only the facets that hold something, as on the Org (TD-418)
-    — its header still there — and the repo's facet once, on its line."""
+    — its header still there — and the repo's facet shown once, on its line."""
     root = str(tmp_path / "samscrape")
     fleet = [rec("g1", root, state="exited")]
     from shiftlead.ui import org as uiorg
@@ -364,7 +379,8 @@ def test_the_repo_page_draws_a_stopped_teams_card_as_the_org_draws_it(tmp_path, 
     html = c.get("/repo/samscrape").text
     assert "serviced by" in html
     top = html[html.index('id="groups"') : html.index('id="repolists"')]
-    assert 'class="rline' in top and top.count('class="facet frepo"') == 1  # the Repo facet, on the line
+    # the Repo facet on the line, and in the team's summary as the making draws it, hidden by the style (TD-4830)
+    assert 'class="rline' in top and top[: top.index("<section")].count('class="facet frepo"') == 1
     assert 'data-key="team:grind"' in top and 'class="row gap wrap ghead"' in top  # the team's card, its header
     assert "TDs in motion (0)" not in top and '<span class="kind">Doing</span>' not in top
 
@@ -481,7 +497,8 @@ def test_the_band_of_other_homes_says_each_home_and_why_a_press_is_off():
     this, other, unlisted = homes_band({"homes": {"band": band}}, NOW)["lines"]
     assert this["facts"] == ["this home", "bo (stopped)", "1 entry", "account heather"]
     assert this["share"] == "start a team on x here first" and "take" not in this
-    assert other["facts"] == ["seen 12 min ago", "ao", "2 entries", "account paul", "does the shared work"]
+    assert Markup(other["facts"][0]).striptags() == "seen 12m ago"
+    assert other["facts"][1:] == ["ao", "2 entries", "account paul", "does the shared work"]
     assert other["take"] == "a" and other["blocked"] == "no team here"
     assert unlisted["take"] == "unlisted" and unlisted["facts"] == ["ghost", "1 entry"]
     assert homes_band({"homes": {}}, NOW) is None

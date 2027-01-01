@@ -11,6 +11,7 @@ import subprocess
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import unaged
 from fastapi.testclient import TestClient
 
 from shiftlead import cli
@@ -134,7 +135,7 @@ def page(monkeypatch, tmp_path, fleet, reads=None):
     r = reading(root)
     r["pr_orders"]["reads"] = reads or {}
     monkeypatch.setattr(ui, "LocalClient", fake({root: r}, fleet))
-    html = TestClient(ui.create_app()).get("/repo/samscrape").text
+    html = unaged(TestClient(ui.create_app()).get("/repo/samscrape").text)
     return html[html.index('id="prs"') : html.index('id="completed"')]
 
 
@@ -240,6 +241,7 @@ def _held_world(monkeypatch, review, files, reading_):
     monkeypatch.setattr(reviewmod.subprocess, "run", lambda argv, **kw: subprocess.CompletedProcess(argv, 0, body, ""))
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize("review", [None, {"reader": "techlead", "held": ["src/sessionorc/**"]}])
 def test_ao_pr_held_says_what_the_repo_holds_on_either_not_held_branch(monkeypatch, capsys, review):
     r = {
@@ -282,6 +284,7 @@ def test_a_held_answer_reads_no_repo_mark(monkeypatch, capsys):
     assert "repo_hold" not in json.loads(capsys.readouterr().out)
 
 
+@pytest.mark.first_shape
 def test_the_repo_holds_line_names_three_held_paths_and_counts_the_rest(monkeypatch, capsys):
     held = ["a", "b", "c", "d", "e"]
     r = {"root": "/r", "prs": {"open": [{"number": 12, "held": held}]}, "pr_orders": {"unasked": [12], "asked": {}}}
@@ -292,6 +295,7 @@ def test_the_repo_holds_line_names_three_held_paths_and_counts_the_rest(monkeypa
     )
 
 
+@pytest.mark.first_shape
 @pytest.mark.parametrize(
     ("held", "path"), [(["a", "b", "c"], "`a`, `b`, `c`"), (["a", "b", "c", "d"], "`a`, `b`, `c` and 1 more")]
 )
@@ -304,6 +308,7 @@ def test_the_repo_holds_line_counts_more_only_past_three_paths(monkeypatch, caps
     )
 
 
+@pytest.mark.first_shape
 def test_an_asked_pr_whose_reading_holds_no_path_says_nothing(monkeypatch, capsys):
     r = {
         "root": "/r",

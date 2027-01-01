@@ -879,8 +879,7 @@ def stop_agent(r: Runner, cid: str, user: str) -> None:
     an agent that is not running does nothing, so a second stop is the first's."""
     # Two agents under one pidfile is the failure to rule out: wait for the old one to go (it stops
     # in under a second since TD-058), and take it down hard if it has not. Every promote drives
-    # every container node through here (review of PR #225), and so does the switch-over's window
-    # (design §4.9e step 3, TD-2072).
+    # every container node through here (review of PR #225).
     stop = (
         f"p=$(cat {PIDFILE} 2>/dev/null) && kill $p; i=0; "
         'while [ -n "$p" ] && kill -0 $p 2>/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; '

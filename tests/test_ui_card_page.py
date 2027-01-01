@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 from test_ui_queue import NOW, client, fake, mail, queue
 
-from shiftlead.ui.queue import card_page_find, card_page_goto, queue_view
+from shiftlead.ui.queue import CardPageElsewhere, card_page_find, queue_view
 
 UI = Path(__file__).resolve().parents[1] / "src" / "shiftlead" / "ui"
 
@@ -107,13 +107,13 @@ def test_a_mail_items_back_from_a_card_page_rings_it_there(tmp_path, monkeypatch
     assert 'id="msgback" href="/inbox#m1"' in html
 
 
-def test_card_page_find_and_goto_read_the_view():
+def test_card_page_find_reads_the_view():
     v = queue_view(queue(), NOW)
     assert card_page_find(v, "s#TD-20")["group"] == "up_next"
     assert card_page_find(v, "s#TD-020")["card"]["id"] == "s#TD-20"  # spelled, as `_refs` writes it
     assert card_page_find(v, "s#TD-21") is None
     assert card_page_find(v, "s#TD-3")["group"] == "completed"
-    assert card_page_goto(v, {}, "", "") == ""
+    assert CardPageElsewhere(queue(), {}, lambda ids: v).goto("", "") == ""
 
 
 def test_the_client_reads_the_card_page_and_the_bar_words():

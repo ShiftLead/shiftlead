@@ -165,7 +165,6 @@ async def test_the_headers_flush_reads_the_groups_only_after_clear_and_never_und
     pages = joined(f, 1)
     page = pages[0][0]
     page.light = False  # a full page: its groups are flushed
-    page.heads_key = "{}"
     f.run.dirty.set()
     await asyncio.sleep(0.05)
     await events.put({"event": "doing", "n": 1})

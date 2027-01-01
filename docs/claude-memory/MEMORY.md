@@ -6,6 +6,7 @@
 - [Claude Code composer ghost text](claude-code-composer-ghost-text.md) — faint `❯ text` is a suggestion, not an unsent prompt
 - [Design goals: effective and non-intrusive](design-goals-effective-non-intrusive.md) — another repo's work is its own sessions'
 - [Design for every code host](design-for-every-code-host.md) — GitLab at least, Bitbucket and others considered; never GitHub alone
+- [Never rely on one CLI](never-rely-on-one-cli.md) — "Claude Code already does it" alone is no reason to skip a build; say what happens under Grok, Gemini and Codex
 - [Design review loop with Sonnet](design-review-loop-with-sonnet.md) — a mechanism that keeps failing rounds: ask if it is needed; after a push compare HEAD with origin
 - [Alternate review rounds](alternate-review-rounds.md) — outside a flow: Sonnet, fix, Fable, fix
 - [Scratch homes and sockets go in the scratch](scratchpad-too-long-for-unix-sockets.md) — `$SHIFTLEAD_SCRATCH/home`; nothing in ~/.cache or /var/tmp
@@ -51,3 +52,4 @@
 - [Check a survey's sweeping words first](check-a-surveys-sweeping-words-first.md) — "all", "never", "commonest": check each against its source, or narrow it
 - [Long pastes break in Paul's terminal](long-pastes-break-in-pauls-terminal.md) — give a script file and one short command; read the file back after a paste
 - [Ask in words, not letter codes](ask-in-words-not-letter-codes.md) — choices Paul can type back as they read
+- [Judge a suite worker change by its failures](judge-a-suite-worker-change-by-its-failures.md) — same hours, another machine beside it, and which tests failed

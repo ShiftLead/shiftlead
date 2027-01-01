@@ -190,8 +190,10 @@ def test_a_page_draws_from_the_omitted_reading_what_it_drew_from_the_whole_one(t
         r = c.get(path)
         assert r.status_code == 200
         pages.append(r.text)
-    # the two renders are a moment apart: an age in seconds (*read 0s ago*) may cross a second between them
-    first, second = (re.sub(r"\b\d+s ago", "Ns ago", p) for p in pages)
+    # the two renders are a moment apart: an age in seconds (*read 0s ago*) may cross a second between them, and so
+    # may the digest of a part that holds one (`#drawnsums`, TD-4830)
+    ticks = r' data-asked="[^"]*"|<script type="application/json" id="drawnsums">.*?</script>'
+    first, second = (re.sub(ticks, "", re.sub(r"\b\d+s ago", "Ns ago", p)) for p in pages)
     assert first == second
     # the page drew the parts of the reading an omit could have cost it
     drawn = {
@@ -204,14 +206,14 @@ def test_a_page_draws_from_the_omitted_reading_what_it_drew_from_the_whole_one(t
 
 
 @pytest.mark.unit
-def test_the_settings_page_reads_the_numbers_alone(tmp_path, monkeypatch):
+def test_the_settings_page_reads_what_its_cards_draw(tmp_path, monkeypatch):
     from shiftlead.ui import app as ui
 
     root = str(world(tmp_path))
     log: list[dict] = []
     c = client(monkeypatch, tmp_path, recording(log, {root: _reading(root)}))
     assert c.get("/settings").status_code == 200
-    assert log == [{"omit": [*ui.REPOS_OMIT_PAGE, "completed"]}]
+    assert log == [{"omit": list(ui.REPOS_OMIT_SETTINGS)}]
 
 
 @pytest.mark.unit
@@ -308,7 +310,9 @@ def test_the_pages_one_subscriber_asks_for_its_events_and_its_seed_without_what_
                 return {root: _reading(root)}
             return {"entries": []} if method == "inbox" else ([] if method == "list" else {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             asked.append(("subscribe", omit))
             await asyncio.sleep(0.3)
             return

@@ -327,3 +327,50 @@ def read(text: str, c: Choice) -> tuple[Question | None, list[str]]:  # noqa: C9
     if why := board.question_refused(ask, list(answers), parts, pick):
         return None, [f"the ledger and the board cannot hold it: {why}"]
     return Question(ask, answers, parts), []
+
+
+# -- the explanation (§4.9i *The session*, TD-4167) -----------------------------------------------------------
+
+ABOUT_MOST, MATTERS_MOST, WEIGH_LINES, WEIGH_MOST, BECAUSE_MOST, WAIT_MOST = 45, 50, 2, 25, 40, 30
+NOT_CLEAR = "not clear"
+
+
+def refused_explanation(problems: list[str]) -> str:
+    """The refusal of an explanation that does not pass: every problem at once."""
+    listed = "\n".join(f"- {p}" for p in problems)
+    return f"the explanation is not taken, and nothing was written. Cure each of these:\n{listed}"
+
+
+def read_explanation(text: str, answers: list[str]) -> tuple[dict[str, Any] | None, list[str]]:
+    """The explanation in the file's `text`, `answers` the question's offered lines, or None and every problem it has.
+    `recommend` is the recommended answer's label, or None."""
+    doc, unread = _file(text)
+    if unread:
+        return None, [unread]
+    about, matters = _text(doc.get("about")), _text(doc.get("matters"))
+    because, wait = _text(doc.get("because")), _text(doc.get("wait"))
+    got = doc.get("weigh")
+    weigh = [_text(x) for x in got] if isinstance(got, list) else [_text(got)] if _text(got) else []
+    bad = _plain("about", about, ABOUT_MOST) + _plain("matters", matters, MATTERS_MOST)
+    bad += _plain("because", because, BECAUSE_MOST) + _plain("wait", wait, WAIT_MOST)
+    if len(weigh) > WEIGH_LINES:
+        bad.append(f"`weigh` has {len(weigh)} lines, past {WEIGH_LINES}")
+    for i, line in enumerate(weigh, 1):
+        bad += _plain(f"weigh {i}", line, WEIGH_MOST)
+    word = _text(doc.get("recommend")).casefold()
+    pick: str | None = None
+    if not word:
+        bad.append("`recommend` is missing: an answer's number, or none")
+    elif word != "none":
+        if word.isascii() and word.isdigit() and len(word) < 4 and 1 <= int(word) <= len(answers):
+            pick = answers[int(word) - 1].split(CONSEQUENCE_SEP, 1)[0].strip()
+            if _norm(pick) == NOT_CLEAR or ledgerboard.is_form(pick):
+                bad.append(f"`recommend` is answer {word}, {pick!r}, which is never recommended")
+        else:
+            bad.append(f"`recommend` is {word[:40]!r}: an answer's number, 1 to {len(answers)}, or none")
+    if "note" in doc:  # until an answer can carry one (TD-4171)
+        bad.append("`note` is not taken: no answer carries a note yet, so leave it out")
+    if bad:
+        return None, bad
+    words = {"about": about, "matters": matters, "weigh": weigh, "recommend": pick, "because": because, "wait": wait}
+    return words, []

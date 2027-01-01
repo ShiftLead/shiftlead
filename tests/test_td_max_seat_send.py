@@ -78,6 +78,7 @@ def blocked_replay(agent, monkeypatch):
 # -- the host agent's send -------------------------------------------------------------------------------------
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_seat_on_call_with_a_live_idle_extra_sends_the_ask_to_the_extra(agent, tmp_path):
     await park_ticks(agent)
@@ -110,6 +111,7 @@ async def test_a_seat_on_call_with_no_live_extra_takes_it_on_its_own_record_and_
         assert got["read_when"][own].startswith("fills this seat: a session starts on the next tick")
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_working_seat_receiving_a_second_ask_fills_its_extra_at_the_send_and_delivers_there(agent, tmp_path):
     await park_ticks(agent)
@@ -134,6 +136,7 @@ async def test_a_working_seat_receiving_a_second_ask_fills_its_extra_at_the_send
         assert not agent._send_filling
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_send_does_not_wait_for_the_fill(agent, tmp_path, blocked_replay):
     await park_ticks(agent)
@@ -151,6 +154,7 @@ async def test_the_send_does_not_wait_for_the_fill(agent, tmp_path, blocked_repl
         await agent._send_filling[tl2]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_follow_up_on_the_first_asks_thread_stays_with_the_record_that_answered(agent, tmp_path):
     await park_ticks(agent)
@@ -171,6 +175,7 @@ async def test_a_follow_up_on_the_first_asks_thread_stays_with_the_record_that_a
         assert fresh["delivered"] == [own]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_ask_about_a_pr_a_live_record_already_holds_an_ask_about_stays_with_it(agent, tmp_path):
     await park_ticks(agent)
@@ -188,6 +193,7 @@ async def test_an_ask_about_a_pr_a_live_record_already_holds_an_ask_about_stays_
         assert got["delivered"] == [tl2] and other["delivered"] == [own]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_three_asks_in_one_burst_while_the_seat_works_fill_one_extra_and_land_there(
     agent, tmp_path, blocked_replay
@@ -215,6 +221,7 @@ async def test_three_asks_in_one_burst_while_the_seat_works_fill_one_extra_and_l
         await agent._send_filling[tl2]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_two_racing_sends_take_one_extra_and_the_next_once_it_has_reported(agent, tmp_path, blocked_replay):
     """Two sends at once take the lowest-placed held extra once — the second finds it filling, so free (§4.9: a
@@ -256,6 +263,7 @@ async def test_a_note_and_a_reply_that_closes_nothing_stay_on_the_own_record(age
         assert got["delivered"] == [own]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_limited_own_record_keeps_its_ask_and_fills_no_extra(agent, tmp_path, blocked_replay):
     await park_ticks(agent)
@@ -278,6 +286,7 @@ async def test_a_limited_own_record_keeps_its_ask_and_fills_no_extra(agent, tmp_
         assert moved["delivered"] == [live] and calls == []
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_working_seat_whose_fill_is_refused_keeps_the_ask_and_says_why(agent, tmp_path, blocked_replay):
     await park_ticks(agent)
@@ -362,6 +371,7 @@ def test_read_when_says_the_scaled_seat_rows_for_an_ask_alone():
     assert mail.read_when(own, "note", NOW, extras={"fill": "tl-2"}) == mail.read_when(own, "note", NOW)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_failed_fill_puts_the_ask_back_on_the_own_record(agent, tmp_path, monkeypatch):
     """A send's fill that does not start leaves nothing on the held extra: its unread mail is back on the seat's own
@@ -388,6 +398,7 @@ async def test_a_failed_fill_puts_the_ask_back_on_the_own_record(agent, tmp_path
         assert not agent._send_filling
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_send_never_lands_on_the_extra_the_eviction_is_closing(agent, tmp_path, blocked_replay):
     await park_ticks(agent)
@@ -429,6 +440,7 @@ def _land(agent, on: str, frm: str, mid: str, text: str = "read it?") -> models.
     return e
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_ask_waiting_on_a_busy_seat_moves_to_an_extra_the_tick_fills_once_one_can_be(agent, tmp_path):
     await park_ticks(agent)
@@ -456,6 +468,7 @@ async def test_an_ask_waiting_on_a_busy_seat_moves_to_an_extra_the_tick_fills_on
         assert _rec(agent, tl3).state == "closed", "one extra, the lowest-placed"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_mail_left_on_a_held_extra_moves_to_the_first_free_live_record(agent, tmp_path, blocked_replay):
     await park_ticks(agent)
@@ -471,6 +484,7 @@ async def test_mail_left_on_a_held_extra_moves_to_the_first_free_live_record(age
         assert calls == [], "a free live record takes it: nothing filled"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_mail_left_on_a_held_extra_of_a_seat_on_call_lands_on_its_own_record(agent, tmp_path, blocked_replay):
     await park_ticks(agent)
@@ -506,6 +520,7 @@ async def test_an_ask_on_a_free_own_record_or_a_thread_a_live_record_holds_stays
         assert calls == []
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_mover_fills_for_a_pr_ask_once_and_not_again_after_a_failed_fill(agent, tmp_path, monkeypatch):
     """A reader's `pr` ask on the busy own record is not its own reason to stay; a fill that fails puts it back,
@@ -582,6 +597,7 @@ def test_an_unable_own_record_passes_an_ask_to_a_free_extra_else_fills_a_held_on
     assert seat_send.choose(own, [e2], kind="note", now=NOW, held=[e2], unable=True).to == "ao-tl", "a note stays"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_an_ask_to_a_seat_unable_as_closed_fills_its_extra_and_is_not_routed(agent, tmp_path, blocked_replay):
     await park_ticks(agent)
@@ -616,6 +632,7 @@ async def test_a_limited_seat_passes_its_extras_over_and_is_routed_as_before(age
         assert calls == [] and _rec(agent, tl2).state == "closed"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_mover_takes_an_ask_off_a_stalled_own_record_to_an_extra(agent, tmp_path, blocked_replay):
     await park_ticks(agent)
@@ -669,6 +686,7 @@ async def test_an_extra_whose_counts_refuse_the_ask_leaves_it_to_the_road_around
         assert not _rec(agent, tl2).inbox
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_handed_entrys_sentence_reads_the_scaled_seat_rows_as_the_send_does(agent, tmp_path, blocked_replay):
     """An `entry` envelope to a scaled seat (§4.10's two scaled-seat rows, TD-1547): the handed entry writes its own
@@ -692,6 +710,7 @@ async def test_a_handed_entrys_sentence_reads_the_scaled_seat_rows_as_the_send_d
         assert not agent._entry_read_when(tl2).startswith("fills tl-2"), "without the send's choice: the record's own"
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_handed_entry_a_live_extra_took_reads_lands_on_it(agent, tmp_path):
     await park_ticks(agent)
@@ -706,6 +725,7 @@ async def test_a_handed_entry_a_live_extra_took_reads_lands_on_it(agent, tmp_pat
         assert said.startswith("lands on tl-2, an extra of this seat, then lands; nothing is typed"), said
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_the_persons_add_entry_to_a_scaled_seat_says_where_it_landed(agent, tmp_path):
     """The RPC's own reply (`entry_add`, the person's Add entry and `ao td add`): its `to` is the extra that took it
@@ -740,6 +760,7 @@ def test_seat_choice_crosses_the_link_in_the_readers_form():
     assert out == {"seat_choice": {"ao-tl-2@home": {"seat": "ao-tl@home", "extras": {"fill": "tl-2"}}}}
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_seats_extras_at_their_fill_ceiling_fill_no_more(agent, tmp_path, blocked_replay):
     """A seat's extras' fills count toward a `FILL_CEILING` of their own (§4.9 *The bounds*, TD-1547): six fills of
@@ -768,6 +789,7 @@ async def test_a_seats_extras_at_their_fill_ceiling_fill_no_more(agent, tmp_path
         assert got["read_when"][own].startswith("waits on tl: its extras are at their fill ceiling"), got["read_when"]
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 @pytest.mark.parametrize("claim", ["the window", "the own record"])
 async def test_a_seats_extras_under_their_fill_ceiling_still_fill(agent, tmp_path, blocked_replay, claim):

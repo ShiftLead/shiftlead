@@ -10,6 +10,7 @@ import subprocess
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import unaged
 from fastapi.testclient import TestClient
 
 from sessionorc import workorders
@@ -355,7 +356,7 @@ def test_the_repo_pages_review_row_draws_a_filing_tag_not_red_styled(tmp_path, m
 
     root = str(tmp_path / "samscrape")
     monkeypatch.setattr(ui, "LocalClient", _fake({root: _reading(root)}, [_member("g1", root)]))
-    html = TestClient(ui.create_app()).get("/repo/samscrape").text
+    html = unaged(TestClient(ui.create_app()).get("/repo/samscrape").text)
     since = _reading(root)["prs"]["open"][0]["created"][:10]
     tag = f'<span class="tag filing" title="ledger and board files only, open since {since}">filing 3d'
     assert tag in html and "· nobody&#39;s — the grinders&#39; order</span>" in html.split(tag)[1][:80]

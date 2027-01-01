@@ -82,6 +82,13 @@ That is the whole install. With the units installed and the step below not taken
 may warn that tmux runs *under the user manager* and that there is no watch timer. Both are expected, and everything
 works.
 
+A new home starts on logins and flows with no command: add a login, then make a team (below).
+
+**Upgrading from a ShiftLead of before profiles gave way to logins** (release note, TD-4748): the one-time move,
+`ao switch-over`, is gone. A home that never ran it (it holds a `profiles.yml`, or teams or a director in `org.yml`)
+does not start: the host agent says so and changes nothing. Run `ao switch-over check --answers` and
+`ao switch-over move` on a ShiftLead from before TD-4748 first, then upgrade (design §4.9e).
+
 ### Optional, as root: protect sessions on an always-on machine
 
 Without this step the tmux server runs under your user's systemd manager, so whatever stops that manager

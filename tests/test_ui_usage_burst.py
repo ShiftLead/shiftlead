@@ -48,7 +48,9 @@ def client(monkeypatch, tmp_path, pushed, reads):
             reads.append(method)
             return {"inbox": {"entries": []}, "list": []}.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             for ev in pushed:
                 yield ev
             # open until the coalesced read has run and sent what it read, never a fixed sleep
@@ -95,7 +97,9 @@ async def test_soon_runs_once_for_a_burst_and_once_more_for_a_call_during_the_ru
         async def __aexit__(self, *a):
             return False
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             while (ev := await events.get()) is not None:
                 yield ev
 

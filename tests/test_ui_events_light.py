@@ -22,6 +22,9 @@ def client(monkeypatch, tmp_path, hold=0.0, moves=None):
     """g1 holds TD-301, g2 works. The agent pushes: g1's tail moves, g2 goes idle, g1's tail moves
     again, g1 drops its claim (no shape field: the groups wait for the flush) — and stays open long
     enough for one."""
+    from shiftlead.ui import fanout
+
+    monkeypatch.setattr(fanout, "HEADS_DELTA_EVERY", 1.0)  # its five seconds are `test_ui_events_sent.py`'s
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     root = str(tmp_path / "samscrape")
     claim = [{"ref": "TD-301", "status": "claimed", "at": NOW, "pr": 811}]
@@ -50,7 +53,9 @@ def client(monkeypatch, tmp_path, hold=0.0, moves=None):
                 return {"entries": []}
             return replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             await asyncio.sleep(hold)  # for the pages that join the one subscription before it pushes
             for s in pushed:
                 yield {"event": "session", "session": s}
@@ -93,12 +98,13 @@ async def drawn(runs: list, timeout: float = 10.0) -> None:
 
 def received(c, path):
     """Every event the stream sent but the Inbox's `counts`, which the keeper pushes on every stream
-    on its own clock (TD-616, `test_ui_counts.py`)."""
+    on its own clock (TD-616, `test_ui_counts.py`), and `joined`, which names a Repo page's repos to read as a full
+    stream joins (TD-4775, `test_ui_repo_lists.py`)."""
     got = []
     with c.websocket_connect(path) as ws:
         try:
             while True:
-                if (ev := json.loads(ws.receive_text())).get("event") != "counts":
+                if (ev := json.loads(ws.receive_text())).get("event") not in ("counts", "joined"):
                     got.append(ev)
         except WebSocketDisconnect:
             pass
@@ -143,6 +149,17 @@ def test_a_look_that_clears_the_unseen_mark_on_a_working_record_reaches_a_light_
     assert evs == [{"event": "session", "id": "g2", "state": "working"}]
 
 
+def slow_seed(monkeypatch, fake) -> None:
+    real = fake.call
+
+    async def call(self, method, **kw):
+        if method == "list":
+            await asyncio.sleep(0.3)
+        return await real(self, method, **kw)
+
+    monkeypatch.setattr(fake, "call", call)
+
+
 def test_three_pages_share_one_subscription_and_each_delta_is_computed_once(tmp_path, monkeypatch):
     """§4.4 *Per-session views* (TD-617): one subscriber per UI process computes a delta's view, compact
     form and card once, and every connected stream takes its part of that one result — two Sessions pages
@@ -158,11 +175,12 @@ def test_three_pages_share_one_subscription_and_each_delta_is_computed_once(tmp_
     Fake = ui.LocalClient
     real_sub = Fake.subscribe
 
-    def counting(self, omit=None):
+    def counting(self, omit=None, answered=None):
         subscribed.append(1)
-        return real_sub(self, omit)
+        return real_sub(self, omit, answered)
 
     monkeypatch.setattr(Fake, "subscribe", counting)
+    slow_seed(monkeypatch, Fake)  # every page joins while the run seeds, so none is caught up (TD-4774)
     got: dict[str, list] = {}
 
     def drain(ws, key):
@@ -191,9 +209,11 @@ def test_three_pages_share_one_subscription_and_each_delta_is_computed_once(tmp_
     assert got["a"] == got["b"] and [e["id"] for e in got["a"] if e["event"] == "session"] == ["g1", "g2", "g1", "g1"]
     assert [e["id"] for e in got["f"]] == ["g1", "g2", "g1", "g1"] and "session" in got["f"][0]
     full_alone = received(client(monkeypatch, tmp_path), "/events")
-    assert [(e["event"], e.get("id"), "groups" in e) for e in got["a"]] == [
-        (e["event"], e.get("id"), "groups" in e) for e in full_alone
-    ]
+
+    def deltas(evs):  # the groups a join marks may go ahead of the first delta, which then carries none (TD-4743)
+        return [(e["event"], e.get("id")) for e in evs if e["event"] not in ("groups", "joined")]
+
+    assert deltas(got["a"]) == deltas(full_alone)
 
 
 def test_the_focus_and_inbox_pages_ask_for_the_light_stream():
@@ -236,7 +256,9 @@ def test_a_focus_page_takes_its_members_and_controllers_from_its_own_stream(tmp_
         async def call(self, method, **kw):
             return {"entries": []} if method == "inbox" else replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             for ev in pushed:
                 yield ev
                 await drawn(runs)
@@ -286,7 +308,9 @@ def test_a_members_redraw_from_a_moved_reading_sends_its_controllers_focus_page_
         async def call(self, method, **kw):
             return {"entries": []} if method == "inbox" else replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             from shiftlead.ui import fanout
 
             for ids in ({"x"}, {"w"}):  # a stranger's late reading, then the member's

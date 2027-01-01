@@ -707,6 +707,7 @@ def test_the_landing_rule_is_place_then_here():
     assert org.landing("t", {}, "kmaster") == ("kmaster", "registered here")
 
 
+@pytest.mark.first_shape
 def test_a_repos_team_lands_here_unless_place_names_it(tmp_path, monkeypatch):
     here = _here(monkeypatch, tmp_path)
     repo = _repo(tmp_path, "sam", "sam-grind")
@@ -736,6 +737,7 @@ def test_a_repos_team_lands_here_unless_place_names_it(tmp_path, monkeypatch):
     assert agg.landed == {"sam-grind": (here, "place")} and agg.teams["sam-grind"].host == ""
 
 
+@pytest.mark.first_shape
 def test_a_placed_team_whose_checkout_there_cannot_be_told_is_listed_and_not_started(tmp_path, monkeypatch):
     from shiftlead import teams
 
@@ -773,6 +775,7 @@ def test_a_placed_team_whose_checkout_there_cannot_be_told_is_listed_and_not_sta
     assert notes == ["place.sam-grnd: no registered repo defines a team 'sam-grnd' — nothing is placed on devenv"]
 
 
+@pytest.mark.first_shape
 def test_a_placed_team_starts_on_its_host_from_that_hosts_checkout(tmp_path, monkeypatch):
     from shiftlead import teams
 

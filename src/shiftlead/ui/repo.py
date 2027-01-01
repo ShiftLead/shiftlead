@@ -12,13 +12,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from markupsafe import Markup
+
 from sessionorc import entryid, ledger, reports, teamstore
 from sessionorc import settle as settle_mod
 from sessionorc.instants import instant
 from sessionorc.models import has_control, is_ended, stop_note
 from shiftlead import doctor, repoconfig, review, teamrun, teams
 from shiftlead import org as orgmod
-from shiftlead.homes import age_words
 
 from . import uiconf
 from .cards import (
@@ -31,7 +32,7 @@ from .cards import (
     state_counts,
     unseen_count,
 )
-from .common import _age, host_name, live_divider, promote_reading
+from .common import _age, aged, host_name, live_divider, promote_reading, said_text
 from .inbox import work_note, work_started
 from .org import (
     COMPLETED_WORD,
@@ -40,6 +41,7 @@ from .org import (
     _https,
     compact_line,
     completed_in,
+    doing_rows,
     doing_shown,
     drawn_facets,
     lane_count,
@@ -268,11 +270,14 @@ def pr_rows(
                 "url": str(p.get("url") or ""),
                 "author": {"id": who["id"], "name": who.get("name") or who["id"]} if who else None,
                 "login": str(p.get("author") or ""),
+                "at": str(p.get("created") or ""),
                 "age": _age(p.get("created"), now),
                 "draft": bool(p.get("draft")),
                 "standing": st,
                 "unasked": {
                     "word": f"unasked · {_age(tag['created'], now)}",
+                    "at": str(tag["created"] or ""),
+                    "age": _age(tag["created"], now),
                     "title": f"touches held paths ({', '.join(tag['paths'])}): {review.unasked_hint(p['number'], tag)}"
                     " — where your own ao pr held says held",
                 }
@@ -364,6 +369,7 @@ def completed_rows(
                     "url": str(c.get("url") or "") or (f"{web}/pull/{pr}" if web and pr is not None else ""),
                     "author": {"id": who["id"], "name": who.get("name") or who["id"]} if who else None,
                     "login": str(c.get("author") or ""),
+                    "at": str(c.get("closed") or ""),
                     "age": _age(c.get("closed"), now),
                     "sha": c.get("sha"),
                 }
@@ -410,7 +416,13 @@ def pr_standing(reads: dict[str, Any] | None, names: dict[str, str], now: dateti
     shown", TD-704): the repo
     reading's `pr_orders.reads` worded by `review.standing`, the words `ao repo` prints too, a seat
     named by `names`, aged against `now`."""
-    return review.standing(reads, names, lambda at: _age(at, now))
+    out: dict[int, dict[str, Any]] = {}
+    out.update(review.standing(reads, names, lambda at: f"\0{at}\0"))
+    for st in out.values():
+        # each instant an element of its own that the page's tick moves (§4.5 *The Repo page's own time*, TD-4775)
+        parts = [aged(x, now) if i % 2 else x for i, x in enumerate(st["word"].split("\0"))]
+        st["parts"], st["word"] = parts, said_text(parts)
+    return out
 
 
 def ledger_lists(
@@ -577,9 +589,10 @@ def debt_cards(queue: Mapping[str, Any] | None, name: str, lists: list[dict[str,
     what the ledger row carried beyond the Queue's (`ledger_lists`' row for the entry, its kind's `label`
     as `kind_label`): the owner, *needs a team*, the settle mark, the builds line,
     the live check's words. An open entry of the repo no card holds yet (filed since the home's last
-    reading) is drawn as a card of its own after them, with no moves. `upnext` is the whole Up next
-    order, every repo's — a move's neighbours are the adjacent cards in it (§4.4 *A move lands*) —
-    each card's id; `ids` on a card are its open members, which `rank_move` takes."""
+    reading) is drawn as a card of its own after them, with no moves. `upnext` is this repo's Up next
+    cards alone, each card's id, so another repo's move changes nothing drawn here (§4.5 *The Repo page's own
+    time*) — a move's neighbours are the adjacent cards in it (§4.4 *A move lands*); `ids` on a card are its
+    open members, which `rank_move` takes."""
     cards = [c for c in (queue or {}).get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
     if not cards:
         return None
@@ -618,7 +631,7 @@ def debt_cards(queue: Mapping[str, Any] | None, name: str, lists: list[dict[str,
         top = row({"qid": q, "repo": name, "id": i, "title": e.get("title") or "", "priority": e.get("priority"),
                    "state": "", "holder": None, "archived": False, "after": []})  # fmt: skip
         out.append({"id": q, "top": top, "rows": [], "ids": [q], "group": "", "place": None, "status": "", "new": True})
-    upnext = [str(c["id"]) for c in cards if c.get("group") == "up_next"]
+    upnext = [str(c["id"]) for c in out if c.get("group") == "up_next"]
     return {"cards": out, "upnext": upnext}
 
 
@@ -744,15 +757,24 @@ def waiting_sent(
     return due, {**hz, **counts, "ahead": ahead, "hidden": [], "more": more, "unsent": bool(hidden)}
 
 
+def doing_aged(rows: Collection[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+    """`repo_doing`'s rows as the page draws them, each shaped as the card's (`doing_rows`)."""
+    return [{**d, **doing_rows([d], {d["id"]: d["name"]}, now)[0]} for d in rows]
+
+
 def repo_doing(items: Collection[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
     """The Repo page's **Doing** (§4.5 screen 11 item 5): every servicing team's kept calls, each
-    row carrying its `team`, newest first, and the doer column's width across them."""
-    rows = [
-        {**d, "team": g["team"]}
-        for g in items
-        if g.get("kind") == "team" and g.get("summary")
-        for d in g["summary"].get("doing") or []
-    ]
+    row carrying its `team`, newest first, and the doer column's width across them. The rows are the log's own
+    entries, unshaped: `doing_aged` shapes those sent (§4.5 *The Repo page's own time*, TD-4774)."""
+    rows = []
+    for g in items:
+        if g.get("kind") != "team" or not (summary := g.get("summary")):
+            continue
+        names = summary.get("doer_names") or {}
+        for e in summary.get("called") or []:
+            sid = str(e.get("id") or "")
+            name, text = names.get(sid, sid), str(e.get("text") or "")
+            rows.append({"team": g["team"], "at": str(e.get("at") or ""), "id": sid, "name": name, "text": text})
     rows.sort(key=lambda d: d.get("at") or "", reverse=True)  # ISO instants: the text sorts as the time
     width = max((int(g["summary"].get("doer_w") or 1) for g in items if g.get("summary")), default=1)
     return rows, width
@@ -865,8 +887,8 @@ def team_groups(  # noqa: C901 — TD-3721
     balance: Mapping[str, Any] | None = None,
     needs: Collection[dict[str, Any]] = (),
     spend: Mapping[str, Any] | None = None,
-    repo_page: bool = False,
     team_marks: Mapping[str, Any] | None = None,
+    only: str | None = None,
 ) -> list[dict[str, Any]] | None:
     """Design §4.5a Sessions **team groups** (§4.9, §9 invariant 9): the grid grouped by the `team` badge,
     derived from the views on every render and every delta, never stored. `rows` is the definitions
@@ -898,6 +920,9 @@ def team_groups(  # noqa: C901 — TD-3721
     team's header says *n entries waiting since <t>* from its mark, and a live one *started <t> for
     …* from its records' `restarts` (§4.5a team card **work waiting** note).
 
+    `only` is the repo the Repo page draws (§4.5 *The Repo page's own time*, TD-4774): a team of another repo has no
+    summary made. Groups, managers, orders and members are made over the whole fleet as ever.
+
     `flows` is each team's `teamrun.flow_view`, read when the page was drawn and not per delta
     (§4.9c *What this replaces*, the first shape's "What is shown"): the header's flow and strip, the lines under it
     while the definition
@@ -914,8 +939,8 @@ def team_groups(  # noqa: C901 — TD-3721
     whether it is started, which its Start or Wind down reads in place of its live sessions; `run` is None on any
     other team.
 
-    `repo_page`: the Repo page's cards draw no Repo facet, its line drawing it always; on the Sessions page
-    every card that draws a summary draws it first (§4.5a *team card: Repo facet*, TD-1189)."""
+    Every card that draws a summary draws the Repo facet first (§4.5a *team card: Repo facet*, TD-1189); the Repo
+    page, whose line draws it already, hides it by its style (`.repopage`)."""
     defs = {str(r["name"]): r for r in rows}
     order = {name: i for i, name in enumerate(defs)}  # definition order, within a repo (§4.9 *The Sessions page*)
     switched = uiconf.switched_teams() if isinstance(team_marks, Mapping) else {}
@@ -978,7 +1003,7 @@ def team_groups(  # noqa: C901 — TD-3721
             repo_name = str((team_repo(members, repos or {}) or {}).get("name") or "")
         summary = (
             team_summary(team, members, repos, doing, waiting, needs=needs, fleet=views, repo=repo_name)
-            if team != NO_TEAM
+            if team != NO_TEAM and (only is None or repo_name == only)
             else None
         )
         if summary:
@@ -986,10 +1011,9 @@ def team_groups(  # noqa: C901 — TD-3721
             for m in members:
                 m["compact"], m["compact_line"] = True, compact_line(m, repos)
                 m["lane_count"] = lane_count(m, lanes)  # the member's own count, in its pill (TD-428)
-            # a team with nothing live draws only the facets that hold something (TD-418); the Repo page's
-            # cards draw no Repo facet, its line drawing it (§4.5a *team card: Repo facet*, TD-1189)
-            drawn = drawn_facets(summary) if not live else [f for f in FACETS if f != "repo" or summary.get("repo")]
-            summary["drawn"] = [f for f in drawn if f != "repo" or not repo_page]
+            # a team with nothing live draws only the facets that hold something (TD-418)
+            every = [f for f in FACETS if f != "repo" or summary.get("repo")]
+            summary["drawn"] = every if live else drawn_facets(summary)
         groups.append(
             {
                 "team": team,
@@ -1180,6 +1204,7 @@ def org_layout(  # noqa: C901 — TD-3721
     projects: Collection[orgmod.Project] = (),
     fleet: Collection[dict[str, Any]] = (),
     now: datetime | None = None,
+    only: str | None = None,
 ) -> list[dict[str, Any]] | None:
     """The Sessions page down from the rollup (§4.9 *The Sessions page*, §4.5a *team groups*, TD-725), from
     `team_groups`' groups: **project → repo → team**. The headings are in the org file's order — each
@@ -1198,7 +1223,8 @@ def org_layout(  # noqa: C901 — TD-3721
     repos (§4.9 *The Sessions page*, §4.9b *The director seat*, TD-642).
 
     Each item carries `kind` (`director`, `heading`, `repo`, `team`, `strip`, `norepo`) and `key`, which the
-    client keys its elements on. None for the flat page."""
+    client keys its elements on. None for the flat page. `only` is the repo the Repo page draws: a line of another
+    repo has no facet made (TD-4774)."""
     if groups is None:
         return None
     now = now or datetime.now(UTC)
@@ -1251,7 +1277,7 @@ def org_layout(  # noqa: C901 — TD-3721
                     "heading": len(names) == 1,  # the repo's line is the heading (§4.9)
                     "url": f"/repo/{n}",
                     "root": roots.get(n, ""),
-                    "facet": repo_line(n, readings.get(n), here, fleet, now),
+                    "facet": repo_line(n, readings.get(n), here, fleet, now) if only in (None, n) else None,
                 }
             )
             out += [{**g, "kind": "team", "key": TEAM_KEY + g["team"], "project": key} for g in here]
@@ -1266,6 +1292,14 @@ def org_layout(  # noqa: C901 — TD-3721
     return out
 
 
+def _seen_words(seen: datetime | None, stamp: str, now: datetime) -> str:
+    """*seen 12m ago* for another home of the band, the age an element of its own that the page's tick moves (§4.5
+    *The Repo page's own time*, TD-4775)."""
+    if not seen:
+        return "not heard from"
+    return Markup('seen <span class="age" data-since="{}">{}</span> ago').format(stamp, _age(stamp, now))
+
+
 def homes_band(r: Mapping[str, Any], now: datetime) -> dict[str, Any] | None:
     """The **Repo** page's band of homes (design §4.4c *On the pages*, §4.5a *Repo page: other homes*, TD-3960), from
     the homes' step's last reading on the repo (`homes.band`); None where there is nothing to draw."""
@@ -1277,7 +1311,7 @@ def homes_band(r: Mapping[str, Any], now: datetime) -> dict[str, Any] | None:
     for h in band.get("homes") or ():
         this = bool(h.get("this"))
         seen = instant(h.get("seen"))
-        who = "this home" if this else f"seen {age_words(now - seen)} ago" if seen else "not heard from"
+        who = "this home" if this else _seen_words(seen, str(h.get("seen")), now)
         teams = [t if how == "started" else f"{t} (stopped)" for t, how in (h.get("teams") or {}).items()]
         n = int(h.get("entries") or 0)
         facts = [who, ", ".join(teams) or "no team", f"{n} {'entry' if n == 1 else 'entries'}"]

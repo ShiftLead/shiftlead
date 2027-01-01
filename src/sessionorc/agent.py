@@ -15,6 +15,7 @@ import asyncio
 import base64
 import binascii
 import contextlib
+import contextvars
 import copy
 import fnmatch
 import functools
@@ -31,6 +32,7 @@ import threading
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from pathlib import Path, PurePath
 from typing import Any
@@ -46,6 +48,7 @@ from sessionorc import (
     diskbook,
     endedbook,
     entryid,
+    firststart,
     gil,
     heap,
     hosts,
@@ -68,6 +71,7 @@ from sessionorc import (
     termhome,
     termnode,
     tickkept,
+    typist,
     witness,
     work,
 )
@@ -208,6 +212,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     TRAIL_FLOOR,  # noqa: F401
     TRAIL_KEEP,  # noqa: F401
     TRANSCRIPT_TURNS_MAX,
+    TYPING_THREADS,
     USAGE_COOL,  # noqa: F401
     USAGE_FRESH,  # noqa: F401
     USAGE_ONLY_EVERY,  # noqa: F401
@@ -216,7 +221,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     WORK_SETTLE,  # noqa: F401
     WORK_STARTS_DAY,  # noqa: F401
     WRAPUP_GRACE,  # noqa: F401
-    LeadTyped,
+    LeadTyped,  # noqa: F401
     RpcError,  # noqa: F401
     _absolute,  # noqa: F401
     _alarm_report,  # noqa: F401
@@ -232,7 +237,6 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     _drop_unknown,  # noqa: F401
     _duration,  # noqa: F401
     _ended_by,  # noqa: F401
-    _falsy,  # noqa: F401
     _grants,  # noqa: F401
     _is_branch_claim,  # noqa: F401
     _lane,  # noqa: F401
@@ -905,6 +909,9 @@ class HostAgent(
         self._taken: dict[str, dict[str, dict[str, Any]]] = {}
         # by repo name: the entries whose stage's start was refused its claim, `{<id>: why}` (§4.9c act 5, TD-4130)
         self._claims_refused: dict[str, dict[str, str]] = {}
+        # by repo name: what the explainer's records draw on each question's card (`stage_explain.published`, §4.9i
+        # *The card*, TD-4168): in memory, a repo with none yet keeping the marks its stored reading carries
+        self._explained: dict[str, dict[str, dict[str, Any]]] = {}
         # The container supervisor (§4.4a "The home supervises it", step 3c.3): per container node,
         # what the tick is doing about a down link — `{doing, since, attempts, next}` — and the one
         # action in flight. `container_runner` is the seam the suite replaces.
@@ -914,7 +921,7 @@ class HostAgent(
         self.home_link: dict[str, Any] = {"up": False, "since": now_iso(), "why": "not dialed yet"}
         self._home_mux: link.Mux | None = None
         self._node_move_failed: dict[str, float] = {}  # a node's move not made, by record, when (§4.9e, TD-2070)
-        # A node's: the home's answer to its last `hello`, which says whether the home is cut over (§4.9e *The window*)
+        # A node's: the home's answer to its last `hello`, which says whether the home is cut over (§4.9e)
         self._home_greeting: dict[str, Any] | None = None
         # A node's calls in flight here, by the node's token (step 5): a `wait` the node cancels
         self._forwarded_calls: dict[str, asyncio.Task[Any]] = {}
@@ -1003,6 +1010,7 @@ class HostAgent(
         # submit, and a ring holds it from reading the composer to its own submit — so a ring never
         # pastes into the middle of a `send`, where the two lines would be submitted as one.
         self._typing: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._typing_pool: ThreadPoolExecutor | None = None  # `_type`'s threads, made on first use
         # when this host last typed a stage pass's nudge (§4.9c act 4, TD-3459): one a minute, in memory
         self._stage_nudged_at: datetime | None = None
         # (session id, key) → a keyed send still typing: its repeat awaits its outcome (§4.10, TD-806)
@@ -5054,69 +5062,26 @@ class HostAgent(
             await self._type(sid, adapter, text)
         return before
 
-    async def _type(self, sid: str, adapter: Any, text: str, lead: str | None = None, lead_in: bool = False) -> None:  # noqa: C901 — TD-3715
-        """Paste, Enter, and confirm the prompt left the composer (TD-027, design §4.2). Only an
-        adapter that can read its tool's composer (`composer(tail_raw)`, design §4.3) gets the
-        confirmation; the rest get the blind paste + Enter. The paste is given a moment to paint
-        (Enter sent while the tool is still taking the paste is swallowed — measured 2026-09-10:
-        a paste landing within ~0.1 s of the previous submit lost its Enter every time), then the
-        composer must empty within `SUBMIT_SECONDS`; one retry with `C-m`, then `prompt-stuck`.
-        Only the Enter is ever re-sent, and only with the text visibly still in the composer —
-        never the text (design §4.2). A composer that cannot be read (no composer row, or a failed
-        capture — `capture_tail` returns [] then) counts as emptied: no evidence is not evidence of a
-        stuck prompt.
-
-        `lead` is the fixed line in the person's voice (`mail.BRIEF_LINE`), typed as literal keys
-        before the paste, in the same prompt (§4.1 *The brief is the person's word*, TD-347). A paste
-        refused while that line is in the composer — typed now, or by an earlier try (`lead_in`) —
-        raises `LeadTyped`."""
-        reader = getattr(adapter, "composer", None)
-        # A pane scrolled back is in copy mode, where the Enter would be the mode's (§4.3, TD-667).
-        await asyncio.to_thread(self.tmux.leave_copy_mode, sid)
-        # Nothing is typed into the tool's usage-limit dialog: an Enter there takes its first choice (§4.3 *The
-        # limit's dialog*, TD-3626). Every typed road comes here, so it is refused here, before anything is typed.
-        if await self._limit_dialog_key(sid, adapter):
-            raise RpcError(f"{sid}: its usage-limit dialog is up")
-        if lead:
-            # a moved brief's line with nothing after it is the whole prompt: no space, no paste (TD-1669)
-            await asyncio.to_thread(self.tmux.send_literal, sid, lead + " " if text else lead)
-        try:
-            if text or not (lead or lead_in):
-                await asyncio.to_thread(self.tmux.paste, sid, text)
-        except Exception as e:
-            if lead or lead_in:
-                raise LeadTyped(f"the paste was refused after the line went in: {e}") from e
-            raise
-        if reader is None:
-            await asyncio.to_thread(self.tmux.send_enter, sid)
-            return
-
-        async def composer() -> str | None:
-            return reader(await asyncio.to_thread(self.tmux.capture_tail, sid, COMPOSER_LINES, raw=True))
-
-        if not await self._poll(lambda: composer(), PASTE_SHOW_SECONDS):
-            log.info(
-                "send %s: the paste did not show in the composer within %gs; pressing Enter anyway",
-                sid,
-                PASTE_SHOW_SECONDS,
-            )
-        for key in ("Enter", "C-m"):
-            await asyncio.to_thread(self.tmux.send_key, sid, key)
-            if await self._poll(lambda: _falsy(composer()), agent_common.SUBMIT_SECONDS):
-                return
-            log.warning(
-                "send %s: the composer still shows the prompt %gs after %s", sid, agent_common.SUBMIT_SECONDS, key
-            )
-        raise RpcError(f"prompt-stuck: {sid} still shows the prompt in its composer after Enter and C-m")
-
-    async def _limit_dialog_key(self, sid: str, adapter: Any) -> str | None:
-        """The adapter's `limit_dialog` of a fresh reading of the pane: None where the tool has none, the dialog is
-        not up, or the pane cannot be read."""
-        ask = getattr(adapter, "limit_dialog", None)
-        if ask is None:
-            return None
-        tail = await asyncio.to_thread(self.tmux.capture_tail, sid, LIMIT_DIALOG_LINES, raw=True)
-        return ask(tail) if tail else None
+    async def _type(self, sid: str, adapter: Any, text: str, lead: str | None = None, lead_in: bool = False) -> None:
+        """`typist.type_prompt` on a thread of the typing pool, waited for to its end (design §4.2 *The typing is one
+        hand-off to a thread*, TD-4790). Every caller holds the pane's lock across this, so a cancel is held back until
+        the thread has ended: else a second typist could start into a composer the first is still filling."""
+        pool = self._typing_pool
+        if pool is None:
+            pool = self._typing_pool = ThreadPoolExecutor(TYPING_THREADS, thread_name_prefix="typist")
+        args = (typist.type_prompt, self.tmux, sid, adapter, text, lead, lead_in)
+        typed = asyncio.get_running_loop().run_in_executor(pool, contextvars.copy_context().run, *args)
+        cancel: asyncio.CancelledError | None = None
+        while not typed.done():
+            try:
+                await asyncio.wait([typed])  # which leaves `typed` running when this wait is cancelled
+            except asyncio.CancelledError as e:
+                cancel = e
+        if cancel is not None:
+            if failed := typed.exception():
+                log.warning("send %s: cancelled, and the typing failed: %s", sid, failed)
+            raise cancel
+        typed.result()
 
     async def _poll(self, pred: Any, timeout: float) -> bool:
         """Until `await pred()` is truthy; False on timeout."""
@@ -6921,6 +6886,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "serve":
         # `SHIFTLEAD_TMUX_SOCKET` names a private tmux server (TD-298), as the tests and `scripts/look_home.py`
         # use: a scratch home's agent never lists or drives the default server's sessions.
+        if why := firststart.prepare():  # before the agent writes anything of its own (§4.9e, TD-4748)
+            log.error("%s", why)
+            return firststart.REFUSED_EXIT
         tmux = Tmux(socket_name=os.environ.get("SHIFTLEAD_TMUX_SOCKET") or None)
         agent = HostAgent(tmux=tmux)
         agent._quiet_until = time.monotonic() + agent_common.START_QUIET

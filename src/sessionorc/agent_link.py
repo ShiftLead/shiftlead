@@ -258,7 +258,7 @@ class LinkMixin:
             self._spend_link.clear()  # the first `spend` on a new link reads the home's cursors again
             self._seat_link.clear()  # and the first `seat_spend` (TD-833)
             self._node_relinked()  # and the first tools report is the whole read (§4.2b *The report*)
-            if up and mux is not None:  # whether the home is cut over, as its greeting said (§4.9e *The window*)
+            if up and mux is not None:  # whether the home is cut over, as its greeting said (§4.9e)
                 self._home_greeting = dict(mux.greeting)
             if not up:
                 self.node_terminals.close_all()  # every helper of the link that went (§4.6 *When the link drops*)

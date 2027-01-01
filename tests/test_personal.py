@@ -908,3 +908,88 @@ async def test_a_large_files_claim_names_the_repo_as_a_symlinked_roster_line_doe
     personal.close(root, "ME-001", "done")
     git(root, "pull", "-q", "--ff-only")
     assert _entries_archived(claim["repo"], claim["entries"])
+
+
+async def test_the_sign_in_is_kept_and_asked_again_beside_the_answer(agent, tmp_path, monkeypatch):
+    """§4.9f *Setting it*, TD-4780: the first read waits for `gh`; a later one answers at once from what is kept, and
+    where that is over a minute old asks once, however many reads come; the changed answer shows on the read after."""
+    said, hold, out = tmp_path / "gh.log", tmp_path / "hold", tmp_path / "signed-out"
+    gh = tmp_path / "bin" / "gh"
+    gh.parent.mkdir()
+    gh.write_text(
+        f"#!/bin/sh\necho x >> {said}\nwhile [ -e {hold} ]; do sleep 0.05; done\n[ -e {out} ] && exit 1\nexit 0\n"
+    )
+    gh.chmod(gh.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{gh.parent}:{os.environ['PATH']}")
+
+    def asked() -> int:
+        return len(said.read_text().splitlines())
+
+    async def answer(me) -> bool:
+        return (await asyncio.wait_for(me.call("personal_read"), 4))["gh"]
+
+    async with LocalClient() as me:
+        await park_ticks(agent)
+        hold.touch()
+        first = asyncio.create_task(me.call("personal_read"))
+        await asyncio.sleep(0.3)
+        assert not first.done(), "the first read waits"
+        hold.unlink()
+        assert (await asyncio.wait_for(first, 4))["gh"] is True and asked() == 1
+        assert await answer(me) and asked() == 1  # kept: nothing is asked within the minute
+        out.touch()
+        hold.touch()
+        agent._gh_kept = (True, agent._gh_kept[1] - agent_personal.GH_KEPT - 1)
+        assert [await answer(me) for _ in range(3)] == [True, True, True]  # at once, while `gh` is held
+        hold.unlink()
+        await asyncio.wait_for(asyncio.shield(agent.__dict__["_gh_asking"]), 4)
+        assert asked() == 2, "one asking, however many reads came"
+        assert await answer(me) is False and asked() == 2
+
+
+async def test_a_refused_make_on_github_makes_the_next_read_ask(agent, tmp_path, monkeypatch):
+    said = tmp_path / "gh.log"
+    gh = tmp_path / "bin" / "gh"
+    gh.parent.mkdir()
+    gh.write_text(f'#!/bin/sh\necho "$2" >> {said}\n[ "$2" = token ] && exit 0\nexit 1\n')
+    gh.chmod(gh.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{gh.parent}:{os.environ['PATH']}")
+    async with LocalClient() as me:
+        await park_ticks(agent)
+        assert (await me.call("personal_read"))["gh"] is True
+        with pytest.raises(AgentError):
+            await me.call("personal_set", make="github", folder=str(tmp_path / "mine"))
+        assert (await me.call("personal_read"))["gh"] is True
+    assert said.read_text().splitlines() == ["token", "status", "token"]
+
+
+async def test_setting_moving_and_clearing_it_sends_one_repos_event_for_each_repo_it_changed(
+    agent, tmp_path, monkeypatch
+):
+    """Which repo is the Personal one is read as a reading answers, so only an event tells an open page, and a load
+    that draws from the events run (design §4.5 *The Repo page's own time*, TD-4774)."""
+    await park_ticks(agent)
+    one, two, other = (str(tmp_path / n) for n in ("one", "two", "other"))
+    for root in (one, two, other):
+        Path(root).mkdir()
+    here = hosts.local_host()
+    monkeypatch.setattr(type(here), "repos", lambda self: [one, two, other], raising=False)
+    for root in (one, two, other):
+        agent._repos[root] = {"name": Path(root).name, "root": root}
+    sent: list[tuple[str, bool]] = []
+
+    async def broadcast(event):
+        if event["event"] == "repos":
+            sent.append((event["root"], bool(event["repo"].get("personal"))))
+
+    monkeypatch.setattr(agent, "_broadcast", broadcast)
+
+    async def write(path: str) -> list[tuple[str, bool]]:
+        sent.clear()
+        await agent._personal_write(path)
+        return sorted(sent)
+
+    assert await write(one) == [(one, True)]
+    assert await write(two) == [(one, False), (two, True)]
+    assert await write(two) == [], "nothing changed"
+    assert await write("") == [(two, False)]

@@ -94,7 +94,8 @@ def test_a_fold_and_the_panel_do_not_wait_for_a_settings_read_that_is_only_due(t
     assert "rpc_settings" in _steps(c.get("/api/fold", params=key))  # never read: waited for
     for r in (c.get("/api/fold", params=key), c.get(PANEL)):
         assert r.status_code == 200 and "rpc_settings" not in _steps(r), _steps(r)
-    assert "rpc_settings" in _steps(c.get("/inbox"))  # a page waits, as before
+    assert "rpc_settings" not in _steps(c.get("/inbox"))  # nor does the Inbox's page (TD-4817)
+    assert "rpc_settings" in _steps(c.get("/queue"))  # another page waits, as before
 
 
 def test_the_panels_read_keeps_its_server_timing_the_sent_cards_apart(tmp_path, monkeypatch):
@@ -109,7 +110,10 @@ def test_the_kept_records_carry_what_a_mail_entry_is_drawn_with():
 
     full = {"id": "s1", "name": "w", "repo": "/r", "dir": "/r/w", "team": "t", "tail": ["x" * 100], "read_when": None}
     other = {**full, "read_when": {"note": "at its next turn", "ask": "now"}}
-    assert ui.mail_records([full, other]) == [
+    got = ui.mail_records([full, other])
+    drawn = [{k: r[k] for k in ("id", "name", "repo", "dir", "team", "read_when")} for r in got]
+    assert drawn == [
         {"id": "s1", "name": "w", "repo": "/r", "dir": "/r/w", "team": "t", "read_when": {"note": None}},
         {"id": "s1", "name": "w", "repo": "/r", "dir": "/r/w", "team": "t", "read_when": {"note": "at its next turn"}},
     ]
+    assert "tail" not in got[0]

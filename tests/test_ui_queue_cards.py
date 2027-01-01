@@ -142,9 +142,9 @@ def test_the_board_draws_a_columns_rows_by_card_in_rank_order(tmp_path, monkeypa
     assert list(cards_of(html, "design")) == ["samscrape#TD-20"]
     assert list(cards_of(html, "foryou")) == ["samscrape#TD-30"]  # held by its decision (paul): waits on them
     assert 'id="debt-pickable"' not in html  # the kind lists are gone; the count line stays
-    # the whole Up next order rides on each column, every repo's, for a move's neighbours
+    # the repo's own Up next cards ride on each column, for a move's neighbours (TD-4775); db#TD-7 spans both repos
     up = re.search(r"data-uprank='([^']*)'", html).group(1)
-    assert json.loads(up) == ["samscrape#TD-20", "samscrape#TD-30", "db#TD-5", "db#TD-7"]
+    assert json.loads(up) == ["samscrape#TD-20", "samscrape#TD-30", "db#TD-7"]
 
 
 def test_a_card_in_two_columns_draws_its_rows_with_the_queue_cards_row(tmp_path, monkeypatch):
@@ -574,7 +574,7 @@ def test_a_reread_opens_again_the_menu_the_person_had_open(tmp_path):
     assert (
         body.index("AO.openMenus(lists)") < body.index("lists.innerHTML =") < body.index("AO.reopenMenus(lists, menus)")
     )
-    read = q[q.index("async function reread()") :]
+    read = q[q.index("async function reread(") :]
     assert "details.more[open]" not in read[: read.index("busy = true")]  # a menu never holds a read back
     probe = tmp_path / "menus_probe.js"
     probe.write_text(MENUS_PROBE)

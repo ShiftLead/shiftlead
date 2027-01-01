@@ -1,6 +1,6 @@
 {# The Repo page's title line and its missing seams (§4.5 screen 11, §4.5a *Repo page: missing seams*):
    drawn with the page and re-read with the lists (`part=1`), the client swapping `#repohead` in place #}
-<div id="repohead">
+{{ boxmark("head") }}<div id="repohead">
 <div class="row gap wrap rhead">
   <a class="meta" href="/">← Sessions</a>
   <span class="h1 mono">{{ name }}</span>
@@ -29,4 +29,4 @@
     {% for m in h.more %}<div class="homewhy">{{ m }}</div>{% endfor %}
   </div>{% endfor %}
 </div>{% endif %}
-</div>
+</div>{{ boxend() }}

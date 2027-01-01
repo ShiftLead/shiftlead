@@ -54,7 +54,7 @@ def test_no_record_is_no_first_shape_record():
     assert stuck.first_shape_record(None, "2026-12-01") is False
 
 
-@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+@pytest.mark.parametrize("marked", [True, pytest.param(False, marks=pytest.mark.first_shape)], ids=["after", "before"])
 def test_a_decided_line_names_no_lane_after_the_marker(agent, monkeypatch, marked):
     if marked:
         _mark()
@@ -68,7 +68,7 @@ def test_a_decided_line_names_no_lane_after_the_marker(agent, monkeypatch, marke
         assert got is not None and got[0]["reason"] == {"state": "no_lane"}
 
 
-@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+@pytest.mark.parametrize("marked", [True, pytest.param(False, marks=pytest.mark.first_shape)], ids=["after", "before"])
 def test_a_line_someone_holds_is_still_read_against_its_holder(agent, marked):
     """§4.9e takes a first-shape record out of the open-ask reading only; of a decided line it stops the lanes'."""
     if marked:
@@ -87,6 +87,7 @@ async def test_a_schedule_replays_nobody_after_the_marker(agent, monkeypatch):
     assert spy.await_count == 0
 
 
+@pytest.mark.first_shape
 async def test_a_schedule_is_read_before_the_marker(agent, monkeypatch):
     _mark("teams:\n  g:\n    schedule: {start: reset, profile: p, window: week}\n")
     agent._read_cut_over()
@@ -113,19 +114,28 @@ def test_the_page_draws_no_concluded_after_the_marker(world, client):  # noqa: F
         {**badged("grind-1", "ao-grind", state="idle"), "tail": [], "out_of_work": out},
     ]
 
-    def row() -> dict:
-        (got,) = [r for r in client.get("/api/teams").json()["teams"] if r["name"] == "ao-grind"]
-        return got
-
-    assert row()["concluded"] is not None
     _mark()
-    assert row()["concluded"] is None and row()["not_concluded"] == []
+    (row,) = [r for r in client.get("/api/teams").json()["teams"] if r["name"] == "ao-grind"]
+    assert row["concluded"] is None and row["not_concluded"] == []
+
+
+@pytest.mark.first_shape
+def test_the_page_draws_concluded_before_the_marker(world, client):  # noqa: F811
+    tmp_path, fleet = world
+    write_org(tmp_path, org_doc(tmp_path))
+    out = {"at": "2026-11-12T08:00:00Z", "why": "nothing pickable"}
+    fleet.sessions = [
+        {**badged("orc-ao", "ao-grind", state="idle"), "tail": [], "out_of_work": out},
+        {**badged("grind-1", "ao-grind", state="idle"), "tail": [], "out_of_work": out},
+    ]
+    (row,) = [r for r in client.get("/api/teams").json()["teams"] if r["name"] == "ao-grind"]
+    assert row["concluded"] is not None
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
     ("marked", "builtin", "reported"),
-    [(True, None, False), (True, "techlead", True), (False, None, True)],
+    [(True, None, False), (True, "techlead", True), pytest.param(False, None, True, marks=pytest.mark.first_shape)],
     ids=["first-shape seat after", "built-in seat after", "first-shape seat before"],
 )
 async def test_an_open_ask_to_a_first_shape_seat_is_not_reported_after_the_marker(
@@ -329,7 +339,7 @@ def _reading() -> dict:
     return {**sboard(), "prs": {"open": [], "recent": []}}
 
 
-@pytest.mark.parametrize("marked", [True, False], ids=["after", "before"])
+@pytest.mark.parametrize("marked", [True, pytest.param(False, marks=pytest.mark.first_shape)], ids=["after", "before"])
 async def test_a_repo_no_team_names_is_read_and_stale_readings_drop(agent, monkeypatch, marked):
     await _own_the_pass(agent)
     if marked:

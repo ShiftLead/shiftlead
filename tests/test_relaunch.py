@@ -33,6 +33,7 @@ def _idle(rec) -> None:
     rec.git = {"dirty": 0, "unpushed": 0}
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_relaunch_replaces_the_launch_record_and_the_tick_restarts_on_it_once(agent, tmp_path):
     await park_ticks(agent)
@@ -87,6 +88,7 @@ async def test_a_relaunch_replaces_the_launch_record_and_the_tick_restarts_on_it
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_relaunch_of_a_record_a_failed_brief_restart_left_closed_restarts_it(agent, tmp_path):
     """TD-334, the techlead's read of #1099: the tick closed a member for `brief` and the replay failed, so
@@ -135,6 +137,7 @@ async def test_a_relaunch_of_a_record_a_failed_brief_restart_left_closed_restart
             await person.call("kill", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_relaunch_restarts_an_idle_member_that_declared_out_of_work(agent, tmp_path):
     """TD-358: Paul's first Apply on ao-grind marked three idle members that had declared out of work, and
@@ -236,6 +239,7 @@ async def test_a_relaunched_member_is_told_on_its_replies_and_its_restart_is_nev
 # -- slice 5b: the sit-out form -------------------------------------------------------------------------
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_sit_out_sends_the_wrap_up_and_the_tick_closes_and_marks_it_once_settled(agent, tmp_path):
     await park_ticks(agent)
@@ -270,6 +274,7 @@ async def test_a_sit_out_sends_the_wrap_up_and_the_tick_closes_and_marks_it_once
             await person.call("remove", id=sid)
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_sit_out_of_an_exited_member_is_marked_as_it_stands_and_never_crash_restarted(agent, tmp_path):
     await park_ticks(agent)
@@ -334,6 +339,7 @@ def test_a_sat_out_member_is_passed_over_by_wound_down_and_finished():
     assert work.finished([grinder, gone])["why"] == []  # its restart word is not read: the flow sat it out
 
 
+@pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_relaunch_carries_the_profile_and_one_not_handed_is_kept(agent, tmp_path, monkeypatch):
     """TD-619 / TD-620: `profile` is a relaunch key — replaced as handed, written into the launch record

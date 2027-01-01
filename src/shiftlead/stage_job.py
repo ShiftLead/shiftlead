@@ -38,6 +38,8 @@ from shiftlead.stage_acts import FULL_DISK, KILLED, NEVER_TOOK, SECOND_LOSS, Hol
 from shiftlead.stagerecord import JOB_KEY
 
 SEATS = ("board-answers", "unheld-pull-requests")
+# the third seat whose work is a job (§4.9i, TD-4167), its records and pass `stage_explain`'s own, not `choose`'s
+EXPLAINER = "explainer"
 
 JobActName = Literal["reconcile", "pass", "offer", "offer-again", "nudge"]
 # a pull request's job's (§4.9c)
@@ -92,8 +94,10 @@ def order_key(o: Mapping[str, Any]) -> str | None:
 
 def key_of(seat: str, obj: str | int) -> str:
     """A job's key: `board-<item id>` for a decided board line, `answer-TD-<n>` for a moved repo's answered entry,
-    `pr-<number>` for a pull request nobody holds."""
-    if seat == "board-answers":
+    `pr-<number>` for a pull request nobody holds, `explain-TD-<n>` for a question to explain."""
+    if seat == EXPLAINER and is_answer(obj):
+        key = f"explain-{obj}"
+    elif seat == "board-answers":
         key = f"answer-{obj}" if is_answer(obj) else f"board-{obj}"
     elif seat == "unheld-pull-requests":
         key = f"pr-{int(obj)}"
@@ -242,7 +246,7 @@ def full_disk_spent(record: Mapping[str, Any]) -> bool:
     return free_spent(record, (FULL_DISK, f"review-{FULL_DISK}"))
 
 
-def _offer_again(record: Mapping[str, Any], holder: Holder, s: JobReading) -> JobAct | None:
+def offer_again(record: Mapping[str, Any], holder: Holder, s: JobReading) -> JobAct | None:
     if not s.may_start:
         return None
     review = not s.at_job_stage  # a review stage's session: the seat's one job session never holds it back
@@ -278,7 +282,7 @@ def choose(record: Mapping[str, Any] | None, s: JobReading) -> JobAct | None:
     if record.get("holder"):
         h = s.holder
         if h is not None and (h.lost or h.silent or h.ended_by_stop or h.stuck):
-            return _offer_again(record, h, s)
+            return offer_again(record, h, s)
         return JobAct("nudge") if h is not None and h.nudge_due and s.may_start else None  # §4.9c act 4, TD-3459
     if s.nothing_to_read:  # an `only-when` review stage: passed with no session, as an entry's is (§4.9c act 3)
         return JobAct("pass")

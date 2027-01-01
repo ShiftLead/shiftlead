@@ -391,7 +391,7 @@ class GeminiAdapter:
         {
             *("background", "composer", "context", "conversations", "links", "mail", "spend", "title"),
             *("find", "home_env", "install_command", "signin_command", "is_home", "identity", "models"),
-            *("model_family", "new_home", "make_home", "env_signin", "handoff", "credentials_ok"),
+            *("new_home", "make_home", "env_signin", "handoff", "credentials_ok"),
         }
     )
 
@@ -641,11 +641,6 @@ class GeminiAdapter:
             "plan": selected,
             "billing": SELECTED_BILLING.get(selected or ""),
         }
-
-    def model_family(self, model: str) -> str | None:
-        """The family a model id maps to through this adapter's table (§4.2b): what the switch-over pins a login to
-        where every profile on its folder names one model. None where the table has no such model."""
-        return model_family(model)
 
     def models(self, home: Path, plan: str | None) -> dict:
         """The model families the account offers (§4.2b), from `PLAN_FAMILIES`; `default` the family of the model the

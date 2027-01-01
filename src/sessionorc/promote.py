@@ -450,6 +450,13 @@ def repo_dir(repo: str) -> Path:
     return paths.home() / "promotes" / repo
 
 
+def built_here(root: str, source: str) -> bool:
+    """Whether a build made from `source` is the repo's: from its checkout `root`, or from the tree the home makes for
+    that repo's runs (§6 *How it reaches `run`*). Both are compared resolved; the repo is named by `root`."""
+    want = os.path.realpath(source)
+    return want in (os.path.realpath(root), os.path.realpath(repo_dir(Path(root).name) / "tree"))
+
+
 def _read(f: Path) -> dict[str, Any] | None:
     try:
         v = json.loads(f.read_text(encoding="utf-8"))

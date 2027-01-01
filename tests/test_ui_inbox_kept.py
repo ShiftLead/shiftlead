@@ -80,7 +80,9 @@ class Home:
             async def __aexit__(self, *a):
                 return False
 
-            async def subscribe(self, *a, **k):
+            async def subscribe(self, omit=None, answered=None):
+                if answered:
+                    answered()
                 while True:
                     await asyncio.sleep(3600)
                     yield {}
@@ -187,6 +189,35 @@ def test_the_inbox_its_poll_and_its_counts_derive_nothing_once_kept(tmp_path, mo
         for route in ("/inbox", "/inbox?part=1", "/api/person/inbox", "/api/person/inbox?counts=1"):
             assert c.get(route).status_code == 200, route
     assert not any(counters.values()), counters
+
+
+def test_a_poll_of_a_kept_home_counts_the_rails_rows_in_no_request(tmp_path, monkeypatch):
+    """The kept part holds the rail's rows, so the poll, whole or with `have=`, calls `rail_rows` no more than the page
+    load does, and its rail's numbers are those a request that derives counts (TD-4788)."""
+    home = Home(tmp_path)
+    home.fleet.append(_asking("s-p", home.root, _perm("A")))
+    home.entries += [_mail("m-1"), _mail("m-2", kind="note", text="fyi")]
+    ui = _app(monkeypatch, tmp_path, home)
+    real, calls = ui.rail_rows, []
+
+    def counted(*a, **k):
+        calls.append(a)
+        return real(*a, **k)
+
+    def read(keep: bool) -> dict:
+        monkeypatch.setattr(rows, "KEEP", keep)
+        with TestClient(ui.create_app()) as c:
+            _settle(c)
+            calls.clear()
+            _poll(c)
+            got = _poll(c, "?have=")
+            assert bool(calls) is not keep, (keep, len(calls))
+        return got["rail"]
+
+    monkeypatch.setattr(ui, "rail_rows", counted)
+    kept = read(True)
+    assert kept == read(False)
+    assert kept["heads"]["needs"]["all"] == 2, kept
 
 
 def test_the_kept_sections_states_and_counts_are_a_requests_own_derivation(tmp_path, monkeypatch):
@@ -428,7 +459,7 @@ def test_the_inbox_page_names_only_rpcs_rows_rail_and_render(tmp_path, monkeypat
         st = c.get("/inbox").headers["server-timing"]
     names = {part.split(";")[0].strip() for part in st.split(",")}
     # `lag` is said beside the steps, never one of them (TD-3261)
-    assert {n for n in names if not n.startswith("rpc_")} <= {"rows", "rail", "render", "total", "lag"}, names
+    assert {n for n in names if not n.startswith("rpc_")} <= {"rows", "chips", "rail", "render", "total", "lag"}, names
     assert "rows" in names and "rail" in names
 
 
@@ -828,7 +859,7 @@ def test_a_hold_that_ends_over_a_row_still_standing_moves_the_revisions_it_is_in
         keeper.hold([("id", "m-2")], keeper.press())
         assert await keeper.build_once()
         assert keeper.rev == rev + 1 and keeper.inbox_rev == inbox_rev + 2
-        assert json.loads(sent[-1]) == {"event": "rows", "rev": keeper.rev, "inbox": keeper.inbox_rev}
+        assert json.loads(sent[-1]) == {"event": "rows", "rev": keeper.rev, "inbox": keeper.inbox_rev, "repos": {}}
 
     asyncio.run(run())
 
@@ -900,7 +931,7 @@ def test_a_build_that_clears_the_down_mark_moves_inbox_and_says_it(tmp_path, mon
         home.down = False
         assert c.portal.call(once) and k.down is None
         assert k.inbox_rev == inbox + 1 and k.rev == rev
-        assert pushed and pushed[-1] == {"event": "rows", "rev": rev, "inbox": inbox + 1}
+        assert pushed and pushed[-1] == {"event": "rows", "rev": rev, "inbox": inbox + 1, "repos": k.repo_revs}
         assert c.portal.call(once) and k.inbox_rev == inbox + 1  # and once only
 
 

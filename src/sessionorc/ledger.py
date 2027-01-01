@@ -412,7 +412,7 @@ def persons_own(need: Mapping[str, Any]) -> bool:
     return str(need.get("person") or "").strip().lower() == PERSON_OWNER
 
 
-def _not_clear(need: Mapping[str, Any]) -> bool:
+def not_clear(need: Mapping[str, Any]) -> bool:
     """An `answered` record whose answer asked for other words and answered nothing: its controls stay (§4.4b)."""
     got = need.get("answered")
     words = str(got.get("words") or "") if isinstance(got, Mapping) else ""
@@ -442,7 +442,7 @@ def put_off(entry: Mapping[str, Any]) -> str:
         return ""
     if n.get("state") == "waiting":
         return f"you said not yet, asks again {n.get('asks_again')}"
-    return "being rewritten — you can still answer it as it was" if _not_clear(n) else ""
+    return "being rewritten — you can still answer it as it was" if not_clear(n) else ""
 
 
 def item_kind(entry: Mapping[str, Any]) -> str | None:
@@ -1067,8 +1067,17 @@ def entries(  # noqa: C901 — TD-3722
             e["until"] = until_of(read["blocked_raw"])
             if moved and item_kind(e):
                 _need_fields(e)
+            if digest := _question_digest(t[m.start() : nxt.start() if nxt else len(t)]):
+                e["question_digest"] = digest  # which words an explanation is of (§4.9i *Its record*, TD-4168)
         out.append(e)
     return out
+
+
+def _question_digest(section: str) -> str | None:
+    """The digest of the question the entry's `section` asks (`board.entry_digest`), None where it offers none."""
+    from sessionorc import board  # `board` imports this module
+
+    return board.entry_digest(section)
 
 
 def _need_fields(e: dict[str, Any]) -> None:

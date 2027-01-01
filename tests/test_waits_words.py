@@ -148,7 +148,7 @@ def git_repo(tmp_path):
     return root
 
 
-def test_ao_repo_says_what_each_row_waits_for_and_that_a_lane_only_waits(git_repo, monkeypatch, capsys):
+def _ao_repo_of_the_waiting_rows(git_repo, monkeypatch, capsys) -> str:
     from shiftlead import cli
 
     entries = _three()
@@ -165,15 +165,26 @@ def test_ao_repo_says_what_each_row_waits_for_and_that_a_lane_only_waits(git_rep
     )
     monkeypatch.chdir(git_repo)
     assert cli.main(["repo"]) == 0
-    out = capsys.readouterr().out
+    return capsys.readouterr().out
+
+
+def test_ao_repo_says_what_each_row_waits_for(git_repo, monkeypatch, capsys):
+    out = _ao_repo_of_the_waiting_rows(git_repo, monkeypatch, capsys)
     row = next(line for line in out.splitlines() if " TD-002 " in line)
     assert f"grinder waits until {TOMORROW}" in row
     assert "grinder waits: the next cadence-sync PR" in next(line for line in out.splitlines() if " TD-003 " in line)
+    assert "grinder-1 is out of work with" not in out
+
+
+@pytest.mark.first_shape
+def test_ao_repo_says_that_a_lane_only_waits(git_repo, monkeypatch, capsys):
+    from shiftlead import cli
+
+    out = _ao_repo_of_the_waiting_rows(git_repo, monkeypatch, capsys)
     assert (
         f"  grinder-1 is out of work; its lane waits: 2 until a date (the first {TOMORROW}), 1 on an event: "
         "TD-002, TD-003, TD-004"
     ) in out
-    assert "grinder-1 is out of work with" not in out
     assert cli.main(["--json", "repo"]) == 0
     lanes = json.loads(capsys.readouterr().out)[0]["lanes"]["ao-grind"]
     assert lanes["waiting"] == {"until": ["TD-002", "TD-004"], "event": ["TD-003"]}

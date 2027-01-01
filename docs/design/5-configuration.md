@@ -27,11 +27,11 @@
 - **The settings a person moves** (the ADR [settings
   audit](../decisions/2026-09-25-settings-audit.md)): **`settings.yml`**, beside `hosts.yml` in the shiftlead home **of the home** — home-
   owned, one file for the org — read by the home's agent on every tick (`sessionorc.settings`). Every call
-  below rewrites it whole, comments dropped; the switch-over window's marker step and its undo do not (each says
-  what it keeps). Its writers, and the keys each writes:
+  below rewrites it whole, comments dropped; a new home's first start adds the marker's line and keeps the rest where
+  the file takes one (§4.9e *A new home, and one of the old shape*). Its writers, and the keys each writes:
   - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
     `settle`, `unattended_keep` (TD-3025), `unattended_ok` (TD-3522), `credits` (TD-4633, *designed, not built*, TD-4662), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
-    `scale.suites` (TD-2591), `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
+    `scale.suites` (TD-2591), `repos.<repo>`'s `promote`, `promote_at` (TD-4809, *designed, not built*, TD-4814), `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
     settings under `teams.<team>` (`schedule`, `until`, `balance`, and before the cut-over `on_work`,
     `flow`, `size` and `max`). `ao gate`, `ao schedule`,
     `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all write through it. An **Undo** on a page sends `was`
@@ -54,12 +54,8 @@
     `teams.<team>` after the cut-over, `builtins` and `repos.<repo>.builtins`.
   - **The Flows page's Save** (`flow_save`, §4.9c *A switch or a rename re-keys the records*): a renamed stage's
     key in `teams.<team>.at_once`, for each switched team on that flow.
-  - **The switch-over window's move** (§4.9e): the switched `teams`, `builtins.default` and `cut_over`, once,
-    and it drops `sweep.profile`. Its `cut_over` marker step keeps the file's other lines as written, comments
-    with them.
-  - **`ao switch-over undo`** (§4.9e *Going back*): every key, by copying the backup's `settings.yml` back over the
-    home's as the person had it, comments and all (removing the home's where the backup held none), then
-    stripping the `cut_over` line.
+  - **A new home's first start** (§4.9e *A new home, and one of the old shape*): `cut_over`, and
+    `builtins.default` where it writes the file whole.
   - **The host agent's two migrations**: its one-time td-max write of `max: off` under `teams` and of
     `scale.migrated` (§4.9 *On by default*), and its move of a per-profile `usage_gate:` key to its account
     (§6 *A reserve is the account's*, TD-1581).
@@ -146,7 +142,7 @@ scale: {live: {kmaster: 30}}                 # TD-1529, §4.9 *The bounds*: per 
 sweep: {on: false, every: 7d, profile: grind}   # TD-1061, §4.9b *The sweep*: on, ao team start gives every team it starts a sweeper seat, one filled per repo, due once its board's Swept: stamp is `every` old (read each tick); profile from the next start, absent the role's precedence; a team's own sweeper seat wins
 director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (how long after the director's last concluded groom pass the next is due, §6 rule 3 `groom`; printed by `ao prefs` and drawn by the Director card). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `direct` by TD-1938, `decide` by TD-3131, the rest by TD-1936): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct | decide (`decide` answers only what a board's own `Delegates:` line grants the director seat); merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**`, `**/AGENTS.md`, `**/CLAUDE.md`, `**/GEMINI.md`, `docs/claude-memory/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest; `answers: [scope, style]` (§4.9j; *designed, not built*, TD-4179) the kinds of question the director answers by itself, of scope | risk | spending | style | permissions, none by default
 repos:                                        # per registered checkout, by its directory name; `about: <line>` (TD-3634) is the person's description of a repo, over `about:` in its .shiftlead.yml, §4.9f *The accounts*
-  shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on, explain: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent; `explain` (designed, not built, TD-4467), §4.9i *Turning it off*: off starts no explainer for the repo's questions, on when absent
+  shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on, explain: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent; `explain` (designed, not built, TD-4467), §4.9i *Turning it off*: off starts no explainer for the repo's questions, on when absent; `promote_at: 10` (designed, not built, TD-4814), §6 *A number of entries sets off a promote*: with `auto` on, how many completed entries ready to go live start a promote of the newest commit that passed, a whole number from 1 to 999, none when absent
 personal: {repo: ~/personal}                  # TD-3500 (built by TD-3640): the private repo that keeps what is no project's, §4.9f *The Personal repo*; absent, there is none
 setup: {on: true, apart: [permissions/builder]}   # §4.9g (TD-3503, designed, not built, TD-3999): whether this home shares the person's setup through their layer, and the items kept different here; absent, off
 person:                                       # the person's own — nothing here reaches a policy, but `name`
@@ -186,7 +182,7 @@ reach:                                        # §4.5b *The setting*: the person
   draws every line of `migrate`, each in the line's own words, so a leftover `reserve` is never told as a `ui.yml`, and
   a file with both is told of both. Nothing else takes the key out, but for the
   cut-over's move, which writes a team without it, and `set_settings` refuses one sent to it as a key it does not know.
-  **A team after the cut-over** (§4.9d, TD-1153): written by the switch-over window's move and the team page's own
+  **A team after the cut-over** (§4.9d, TD-1153): written by the team page's own
   calls (below), and read by the stage pass, the team page and `ao team`, `teams.<team>` is the whole of a switched
   team, and gains `repo` (a registered checkout's name),
   `host`, `logins` (logins as `<tool>:<name>` in the order they are tried, §4.2b), `at_once` (the most sessions per stage,
@@ -200,10 +196,13 @@ reach:                                        # §4.5b *The setting*: the person
   `login:` of the list, as `<tool>:<name>`, where it named a `profile:`; `balance` keeps `prs` and `oldest` and loses `review`; `size`, `max` and `on_work` go (a started team takes
   work as it appears, §4.9d *When it runs*).
   **`builtins.<set>`** holds a built-in set — `label`, `models` (a model under `tech-lead`, `prompts`,
-  `board-answers`, `unheld-pull-requests`, `sweeper`, and `explainer`, *designed, not built*, TD-4167) and `logins` in order — and `repos.<repo>.builtins` names the
+  `board-answers`, `unheld-pull-requests`, `sweeper`, and `explainer`) and `logins` in order — and `repos.<repo>.builtins` names the
   set a repo uses, `default` where absent; `builtins.default` always exists (§4.9d *The built-in seats and
-  their page*). They are written by the Built-in seats page's own calls and, for `builtins.default`, by the window's move (§4.9e); absent, `default` reads as the package's models and an empty list. `cut_over: <date>`, at the top of the file, is written once by the window
-  (§4.9e) and gates the team page's writes. **`sweep:` after the cut-over** keeps `on`, `every` and each
+  their page*). They are written by the Built-in seats page's own calls and, for `builtins.default`, by a new
+  home's first start where it writes the file whole (§4.9e *A new home, and one of the old shape*); absent,
+  `default` reads as the package's models and an empty list. `cut_over: <date>`, at the top of the file, is
+  written once, by a new home's first start (an older home's was written by the switch-over, §4.9e), and gates
+  the team page's writes. **`sweep:` after the cut-over** keeps `on`, `every` and each
   repo's `repos.<repo>.sweep` switch; **`profile` goes**, the sweeper being a built-in seat that runs
   on the model and a login of the built-in set its repo uses. Whether a team is
   started is not here: it is a mark on the home's `host` record, with when and by whom it was stopped, a
@@ -289,7 +288,9 @@ reach:                                        # §4.5b *The setting*: the person
   ([ADR 2026-10-12](../decisions/2026-10-12-ledgerboard-dev-cadence-shiftlead.md), *Its own roster*; TD-584, built by TD-590). A repo is
   registered with `ao repo add` (§4.7, TD-1010), which offers agent-cadence's adoption as a PR for a repo
   without it, and a registered repo that lacks what *The seams*, below, require is unserved until it has
-  it ([ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), TD-1009). Directories that are not
+  it ([ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), TD-1009). The Personal repo is the
+  exception: `personal_set` puts its checkout on the roster itself, and it is asked for no seam (§4.9f *The Personal
+  repo*). Directories that are not
   repos are not registered anywhere: New session takes a path, and the host agent remembers recent
   ones per host in `~/.shiftlead/recent_dirs`, and the login the person last started a session on, per tool, in
   `~/.shiftlead/last_login` (§4.9e *The launch on a login*).
@@ -455,7 +456,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   rolled back; TD-2513, TD-2918). Any other failure puts
   back what was live before, never after a rollback (§6 *The smoke*): this repo's loads the pages
   and reads `ao`, and samscrape's would hit the deployed service. A block without one concludes on
-  `check` alone. `auto` lives in `settings.yml` (`repos.<repo>.promote.auto`, the Settings page's switch) and is `false` when absent: the row offers a press. A repo with no
+  `check` alone. `auto` lives in `settings.yml` (`repos.<repo>.promote.auto`, the Settings page's switch) and is `false` when absent: the row offers a press. So does the number of entries that sets one off, `repos.<repo>.promote_at` (TD-4809; *designed, not built*, TD-4814), refused in this block as `auto` is. It is a key beside `promote` and not in it, since a write lays each key of a repo down whole, so the switch and the number never overwrite each other. A repo with no
   block has no promote, no row and no `ao promote`; nor has one whose agents run in a sandbox node (§4.4a *A sandbox
   node*; *designed, not built*, TD-3886). It is read **by the host agent**
   (`sessionorc.promote`, the key alone, from main's head of each checkout in the home's registry —
@@ -811,7 +812,9 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
 
 - Org (§4.9): the teams each registered repo defines in its own `.shiftlead.yml`, aggregated with
   the org file, which holds what no one repo can: the project headings over repos, a team kept out of its repo's file, `place:`
-  and the install's `roles:` overlay; `org.yml`, `profiles.yml` (until the switch-over takes it out), `logins.yml` (§4.2b) and `settings.yml` are tracked by a git work tree in `~/.shiftlead/` at the home (§4.9 *The org is an aggregate*, *What is
+  and the install's `roles:` overlay; `org.yml`, `profiles.yml` (where a home still has one), `logins.yml` (§4.2b)
+  and `settings.yml` are tracked by a git work tree in `~/.shiftlead/` at the home (§4.9 *The org is an aggregate*,
+  *What is
   left at the home has a history*).
   The org file: `~/.shiftlead/org.yml` on the UI host — projects, teams, and an org-wide `roles:`
   roster that sits between the package's built-ins and a repo's own, each preset checked key by key

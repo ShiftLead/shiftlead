@@ -198,7 +198,8 @@ def test_the_press_reads_the_queue_and_the_sessions_once_each(tmp_path, monkeypa
     monkeypatch.setattr(ui, "LocalClient", Counting)
     r = c.post("/api/ledger/start", json={"repo": "samscrape", **CARD_PRESS})
     assert r.status_code == 200 and r.json().get("ok"), r.text
-    assert [calls.count(m) for m in ("queue", "list", "create")] == [1] * 3, calls
+    assert [calls.count(m) for m in ("queue", "create")] == [1] * 2, calls
+    assert calls.count("list") == 2, calls  # once over on a switched home: TD-4767
     assert DATA in created[0]["prompt"]
 
 

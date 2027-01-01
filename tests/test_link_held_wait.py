@@ -69,7 +69,8 @@ async def test_a_blocking_call_is_held_across_a_drop_and_sent_again_with_the_tim
     got = await asyncio.wait_for(call, timeout=5)
     await back
     assert got == {"id": 7, "result": {"mail": [{"id": "m-1"}], "wake": {"cause": "mail"}}}
-    (first,), (again,) = old.sent, new.sent
+    # a switched node sends its tools' report on a new link, which is no held call
+    (first,), (again,) = [[s for s in mux.sent if s[0] == "forward"] for mux in (old, new)]
     assert again[0] == "forward" and again[1]["rpc"] == rpc and again[1]["caller"] == "ao-w"
     assert again[1]["token"] != first[1]["token"]
     assert 18.0 < again[1]["params"]["timeout"] < 19.9  # the time it has left, never the whole bound again
@@ -108,7 +109,8 @@ async def test_a_cancelled_call_is_not_sent_again(agent):
     new = Answering()
     await bring_back(agent, new, after=0.0)
     await asyncio.sleep(0.3)
-    assert new.sent == []
+    # a switched node sends its tools' report on a new link, which is no held call
+    assert [method for method, _ in new.sent if method != "tools_report"] == []
 
 
 async def test_a_msg_over_a_dropped_link_is_refused_as_today(agent):

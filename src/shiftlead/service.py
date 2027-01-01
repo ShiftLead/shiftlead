@@ -8,6 +8,8 @@ agent restart or stop. With `process`, only the agent's own process is signalled
 is deliberately left running when the unit stops. `OOMPolicy=continue` (TD-2601): a child the kernel kills for
 memory (a precheck's worker) ends alone, and a `daemon-reload` that seems to re-read a kill the unit's cgroup
 still counts does not stop the agent; the agent's own kill is still an exit that `Restart=on-failure` restarts.
+`RestartPreventExitStatus` (TD-4748): a start refused for the home's old shape exits with a status of its own and is
+not tried again (design §4.9e).
 
 A third unit, `shiftlead-tmux`, is a **system** unit (design §4.1, TD-488): the tmux server under
 `system.slice`, outside the user manager's subtree, so a stop of `systemd --user` takes the agent
@@ -30,7 +32,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from sessionorc import paths, sessionbin
+from sessionorc import firststart, paths, sessionbin
 
 UNIT_DIR = Path("~/.config/systemd/user").expanduser()
 UNITS = ("shiftlead-agent", "shiftlead-ui")
@@ -132,6 +134,7 @@ Type=simple
 ExecStart={_bin("shiftlead-agent")} serve
 Restart=on-failure
 RestartSec=2
+RestartPreventExitStatus={firststart.REFUSED_EXIT}
 KillMode=process
 OOMPolicy=continue
 LimitNOFILE=8192:524288

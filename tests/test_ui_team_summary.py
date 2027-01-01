@@ -7,6 +7,7 @@ import pathlib
 import re
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from conftest import scratch_dir
 
 from shiftlead.flowdefs import Stage
@@ -321,7 +322,7 @@ def test_the_doing_feed_keeps_its_scroll_across_the_summary_swap():
     assert restore > js.index("showSummary(sum);", sync) > sync  # the face is shown, then the box scrolled
     # …and the Repo page draws the same cards, swapped by the same deltas (TD-740): its re-read is the lists alone
     repo = js[js.index("AO.repo = function") : js.index("AO.newSession = function")]
-    assert "lists.innerHTML = await res.text();" in repo and "groupsEvent(ev, repo);" in repo
+    assert "swapBoxes(html)" in repo and "groupsEvent(ev, repo);" in repo
 
 
 def test_a_live_teams_members_are_compact_and_the_header_drops_its_chips():
@@ -490,7 +491,8 @@ def test_a_stopped_team_draws_only_the_facets_that_hold_something():
     g = stopped(member("c", repo="/elsewhere"))
     assert g["summary"]["drawn"] == []
     page = ui.templates.get_template("org.html").render(
-        sessions=g["members"], groups=[g], counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
+        sessions=g["members"], groups=[g], **ui.load_parts([g]),
+        counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
         strip={"teams": [{"name": "grind"}], "source": "", "notes": []}, host="h", active="Sessions",
         agent_down=False, volatile=False, usage={},
     )  # fmt: skip
@@ -757,6 +759,7 @@ def test_only_an_open_ask_from_the_team_is_on_the_line():
     assert ui.asked_line(ms, [], NOW) is None
 
 
+@pytest.mark.first_shape
 def test_the_lanes_line_says_what_the_teams_lanes_take_and_who_is_out_of_work():
     """§4.5a *team card: Repo facet*'s lanes line (§4.4 *In a team's lanes*, TD-361): what the team's
     lanes take and the rest by owner — on the team card an *i* beside *Technical debt* whose tooltip is
@@ -872,11 +875,12 @@ def test_sync_groups_patches_every_members_lane_count_from_the_groups_payload():
     block = block[: block.index("});")]
     assert "const pill = $(`#card-${CSS.escape(id)} .r1 .pill`); if (!pill) return;" in block
     assert 'const old = $(".lanecount", pill);' in block
-    assert "if (old && old.outerHTML === html) return;" in block
+    assert "if (old ? old.outerHTML === html || sameElement(old, html) : !html) return;" in block
     assert "if (old) old.remove();" in block
     assert 'if (html) pill.insertAdjacentHTML("beforeend", html);' in block
 
 
+@pytest.mark.first_shape
 def test_each_member_card_draws_its_own_lane_count_in_its_pill():
     """§4.5a *card: compact* (TD-418, built by TD-428): inside the pill after the word, how many
     entries the member's own lane takes that nobody holds — `n`, or `n/k` where `k` > 1 live records
@@ -1150,7 +1154,9 @@ def test_the_flat_pages_rollup_counts_its_sessions_on_load_and_on_a_delta(tmp_pa
         async def call(self, method, **kw):
             return {"entries": []} if method == "inbox" else replies.get(method, {})
 
-        async def subscribe(self, omit=None):
+        async def subscribe(self, omit=None, answered=None):
+            if answered:
+                answered()
             yield {"event": "session", "session": fleet[0]}
 
     monkeypatch.setattr(ui, "LocalClient", Fake)

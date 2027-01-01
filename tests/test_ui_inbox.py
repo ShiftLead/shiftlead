@@ -481,7 +481,7 @@ def client(subprocess_agent):
 
 def sender_session(client, tmp_path, name="asker"):
     # an agent stand-in: a reply lands in its inbox, and nothing reads a shell's (design §4.3)
-    data = {"dir": str(tmp_path), "name": name, "adapter": "agentshell"}
+    data = {"dir": str(tmp_path), "name": name, "adapter": "agentshell", "login": "agentshell:test"}
     r = client.post("/new", data=data, follow_redirects=False)
     return r.headers["location"].rsplit("/", 1)[-1]
 
@@ -545,7 +545,7 @@ def test_the_counts_read_is_the_full_reads_numbers_and_renders_nothing(client, t
     assert "inbox_rows.html" in renders  # the spy sees the full read's renders
     # the two pages that redraw their rows from the poll ask for the full read (review of #1610)
     js = (UI / "static" / "app.js").read_text()
-    assert "const got = await AO.refreshInboxCount(true);" in js.split("async function refreshInbox()")[1][:200]
+    assert "const got = await AO.refreshInboxCount(true, [" in js.split("async function refreshInbox()")[1][:200]
     assert "const got = await AO.refreshInboxCount(true);" in js.split("AO.refreshInboxPage = async")[1][:200]
 
 
@@ -1272,7 +1272,11 @@ def test_a_permission_is_a_row_the_page_the_poll_and_the_top_bar_all_count(clien
     import sys
 
     before = client.get("/api/person/inbox").json()["needs"]
-    r = client.post("/new", data={"dir": str(tmp_path), "name": "perm", "adapter": "hookstub"}, follow_redirects=False)
+    r = client.post(
+        "/new",
+        data={"dir": str(tmp_path), "name": "perm", "adapter": "hookstub", "login": "hookstub:test"},
+        follow_redirects=False,
+    )
     sid = r.headers["location"].rsplit("/", 1)[-1]
     env = {**os.environ, "SHIFTLEAD_SESSION": sid, "SHIFTLEAD_PERMISSION_WAIT": "30"}
     payload = {"hook_event_name": "PermissionRequest", "tool_name": "Bash",
@@ -1651,6 +1655,8 @@ def test_a_press_folds_its_own_menu_and_never_the_section_it_sits_in():
             fold = fold or 'class="bfold"' in tag
             # …or a board item's *in full*, nested in its *details* or *context* (TD-3415): remembered as they are
             fold = fold or 'class="fold infull"' in tag
+            # …or an explained question's *How it got here* on a card's page (TD-4168): text, never closed by a press
+            fold = fold or 'class="fold qhow"' in tag
             # …or a Queue card's Read (TD-911): rows with controls, never closed by a press
             fold = fold or 'class="qread"' in tag
             # …or a Read item's one line on a card (TD-911): its row with controls, never closed by a press

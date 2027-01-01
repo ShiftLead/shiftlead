@@ -618,7 +618,7 @@ async def test_a_failing_poll_is_logged_once_until_one_succeeds(monkeypatch, cap
 
 
 def test_update_refuses_an_unswitched_host_and_writes_nothing_for_no_change(tmp_path):
-    with pytest.raises(logins.LoginError, match="switch-over"):
+    with pytest.raises(logins.LoginError, match="no logins.yml"):
         logins.update(lambda d: "x", tmp_path)
     logins.save(logins.empty(), "first", tmp_path)
     before = (tmp_path / "logins.yml").stat().st_mtime_ns

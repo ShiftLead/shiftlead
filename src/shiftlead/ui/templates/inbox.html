@@ -26,6 +26,9 @@
 {% import "inbox_rail.html" as rl %}
 {%- set picks = picks or rail_picks({}) %}
 {%- set rail = rail or rail_counts(rail_rows(sections, (horizon or {}).ahead or (), ledger_rows(ledger)), picks) %}
+{#- §4.5 *The Inbox's own time* (TD-4769): each box a re-read puts back, drawn by the poll's own function, with its
+    digest (`data-have`), and the two long lists cut to their newest ten unless `whole` names them #}
+{%- set bx = bx or inbox_boxes(sections, horizon, ledger, rail, origin or '') %}
 {#- a section heading's count, the rail's rule (§4.5 screen 6 *The rail*): *n of all* while
     anything is picked or typed, a plain number otherwise, and nothing for an empty section -#}
 {% macro headn(sec) -%}
@@ -34,7 +37,7 @@
 {% macro imark(sec, name) -%}
 <button class="imark" type="button" data-info="info-{{ sec }}" id="i-{{ sec }}" aria-controls="info-{{ sec }}" aria-expanded="false" aria-describedby="info-{{ sec }}" aria-label="About {{ name }}" title="{{ info[sec] }}">i</button>
 {%- endmacro %}
-<div class="page inboxpage">
+<div class="page inboxpage" data-rail="{{ rail|tojson|forceescape }}" data-whole="{{ whole or '' }}"{% if inbox_rev is not none and inbox_rev is defined %} data-inbox-rev="{{ inbox_rev }}"{% endif %}>
   {#- §4.5 screen 6 *The rail*: *Inbox* has the title line to itself — the needs-you pill and the
       typed filter went with the rail, whose *Needs you* line carries the pill's hover now. -#}
   <div class="row gap wrap"><span class="h1">Inbox</span></div>
@@ -52,7 +55,7 @@
     <div id="railsheetbody"></div>
   </dialog>
   <div class="inboxwrap">
-  {{ rl.rail_html(rail, picks, "what is waiting on you: the session states the Sessions page counts too (a pending permission or question, limited, stalled?, an exited session with unpushed work, an identity alarm), plus open questions sessions asked you, steering you paused and board items due today or overdue, minus anything snoozed. The Sessions page's needs-you count is the states alone — that is the whole difference. This line's whole, never filtered, is the Inbox tab's number; what needs you about an entry on a Queue card is the Queue tab's.") }}
+  {{ rl.rail_html(rail, picks, "what is waiting on you: the session states the Sessions page counts too (a pending permission or question, limited, stalled?, an exited session with unpushed work, an identity alarm), plus open questions sessions asked you, steering you paused and board items due today or overdue, minus anything snoozed. The Sessions page's needs-you count is the states alone — that is the whole difference. This line's whole, never filtered, is the Inbox tab's number; what needs you about an entry on a Queue card is the Queue tab's.", bx.have) }}
   <div class="inboxcol">
   {# Always drawn, hidden until it is true: the page's poll turns it on when the host agent goes
      away under it, so the rows on screen are not silently frozen (design §4.5 *no silent failure
@@ -66,14 +69,14 @@
     <p class="note secinfo" id="info-needs" hidden>{{ info['needs'] }}</p>
     {#- the board reader could not be read (TD-069 step 3): said, never shown as a clear board -#}
     <div class="note warn{% if not board_note %} hidden{% endif %}" id="boardnote"{% if board_note == rows_loading_note %} data-rows-loading{% endif %}>{{ board_note }}</div>
-    <div class="inboxrows" id="rows-needs">{% with rows = sections.needs, section = 'needs' %}{% include "inbox_rows.html" %}{% endwith %}</div>
+    <div class="inboxrows" id="rows-needs" data-have="{{ bx.have.needs }}">{{ bx.html.needs }}</div>
     <div class="note empty" hidden>Nothing is waiting on you.</div>
   </section>
 
   <section class="isec" id="sec-steering">
     <div class="row gap wrap sechead"><span class="h2">Steering</span><span class="meta" id="n-steering">{{ headn('steering') }}</span>{{ imark('steering', 'Steering') }}</div>
     <p class="note secinfo" id="info-steering" hidden>{{ info['steering'] }}</p>
-    <div class="inboxrows" id="rows-steering">{% with rows = sections.steering, section = 'steering' %}{% include "inbox_rows.html" %}{% endwith %}</div>
+    <div class="inboxrows" id="rows-steering" data-have="{{ bx.have.steering }}">{{ bx.html.steering }}</div>
     <div class="note empty" hidden>Nothing is steering.</div>
   </section>
 
@@ -83,7 +86,7 @@
   <section class="isec{% if not sections.waiting %} hidden{% endif %}" id="sec-waiting">
     <div class="row gap wrap sechead"><span class="h2">Waiting on them</span><span class="meta" id="n-waiting">{{ headn('waiting') }}</span>{{ imark('waiting', 'Waiting on them') }}</div>
     <p class="note secinfo" id="info-waiting" hidden>{{ info['waiting'] }}</p>
-    <div class="inboxrows" id="rows-waiting">{% with rows = sections.waiting, section = 'waiting' %}{% include "inbox_rows.html" %}{% endwith %}</div>
+    <div class="inboxrows" id="rows-waiting" data-have="{{ bx.have.waiting }}">{{ bx.html.waiting }}</div>
     <div class="note empty" hidden>Nothing is waiting on them.</div>
   </section>
 
@@ -99,7 +102,8 @@
       <button class="btn sm ghost" id="dismissanswered" type="button" title="dismiss the answers on screen — never one that arrived after the page was drawn"{% if not sections.answered %} hidden{% endif %}>Dismiss all</button>
     </summary>
     <p class="note secinfo" id="info-answered" hidden>{{ info['answered'] }}</p>
-    <div class="inboxrows" id="rows-answered">{% with rows = sections.answered, section = 'answered' %}{% include "inbox_rows.html" %}{% endwith %}</div>
+    <div class="inboxrows" id="rows-answered" data-have="{{ bx.have.answered }}">{{ bx.html.answered }}</div>
+    <button type="button" class="btn sm ghost inboxmore" id="more-answered" data-sec="answered"{{ help_attr('inbox-more') }}{% if not bx.more.answered %} hidden{% endif %}>+{{ bx.more.answered }} more</button>
     <div class="note empty" hidden>Nothing was answered for you.</div>
   </details>
 
@@ -115,11 +119,11 @@
     <div class="row gap wrap sechead"><span class="h2">Later</span><span class="meta" id="n-later">{{ headn('later') }}</span><span class="meta">not pressing · not counted</span>{{ imark('later', 'Later') }}</div>
     <p class="note secinfo" id="info-later" hidden>{{ info['later'] }}</p>
     {#- the board's horizon (TD-220): coming up, the fold and the line — its own box, which the poll puts back -#}
-    <div id="boardhorizon">{% with hz = horizon %}{% include "board_horizon.html" %}{% endwith %}</div>
+    <div id="boardhorizon" data-have="{{ bx.have.horizon }}">{{ bx.html.horizon }}</div>
     {#- the ledger's entries that wait on you (TD-368, TD-565): its own box, which the poll puts back -#}
-    <div id="ledgerforyou">{% with lf = ledger %}{% include "ledger_for_you.html" %}{% endwith %}</div>
+    <div id="ledgerforyou" data-have="{{ bx.have.ledger }}">{{ bx.html.ledger }}</div>
     {#- a team that stopped by your own Stop, or has no record, and whose lanes hold work (TD-781) -#}
-    <div class="inboxrows" id="rows-later">{% with rows = sections.later, section = 'later' %}{% include "inbox_rows.html" %}{% endwith %}</div>
+    <div class="inboxrows" id="rows-later" data-have="{{ bx.have.later }}">{{ bx.html.later }}</div>
     <div class="note empty" hidden>Nothing is coming up.</div>
   </section>
 
@@ -138,7 +142,8 @@
       <button class="btn sm ghost" id="dismissall" type="button" title="dismiss the FYI entries on screen — never one that arrived after the page was drawn">Dismiss all</button>
     </summary>
     <p class="note secinfo" id="info-fyi" hidden>{{ info['fyi'] }}</p>
-    <div class="inboxrows" id="rows-fyi">{% with rows = sections.fyi, section = 'fyi' %}{% include "inbox_rows.html" %}{% endwith %}</div>
+    <div class="inboxrows" id="rows-fyi" data-have="{{ bx.have.fyi }}">{{ bx.html.fyi }}</div>
+    <button type="button" class="btn sm ghost inboxmore" id="more-fyi" data-sec="fyi"{{ help_attr('inbox-more') }}{% if not bx.more.fyi %} hidden{% endif %}>+{{ bx.more.fyi }} more</button>
     <div class="note empty" hidden>Nothing here.</div>
   </details>
 
@@ -149,7 +154,7 @@
      time — a snooze is a date, never a way to lose mail (§4.10 *Snooze*). #}
   <details class="fold snoozedbox" id="snoozedbox"{% if not sections.snoozed %} hidden{% endif %}>
     <summary><span class="boardsubh">Snoozed</span> <span class="meta" id="snoozedlabel">({{ sections.snoozed | length }})</span> <span class="meta">back on their dates · not counted</span></summary>
-    <div class="inboxrows" id="rows-snoozed">{% with rows = sections.snoozed, section = 'snoozed' %}{% include "inbox_rows.html" %}{% endwith %}</div>
+    <div class="inboxrows" id="rows-snoozed" data-have="{{ bx.have.snoozed }}">{{ bx.html.snoozed }}</div>
   </details>
   </div>
   </div>

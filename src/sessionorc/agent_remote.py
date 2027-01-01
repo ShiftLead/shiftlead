@@ -912,7 +912,7 @@ class RemoteMixin:
                     old.close("replaced by a newer link from the same host")
                 self._link_muxes[host] = mux
                 self._intent_sent.pop(host, None)  # nothing is pushed to a link before its snapshot
-                # whether the node holds a `logins.yml` (§4.9e *The window*): the home's move waits for every ssh node's
+                # whether the node holds a `logins.yml` (§4.9e *What decides which shape runs*)
                 self.links[host] = {
                     "up": True,
                     "since": now_iso(),
@@ -996,7 +996,7 @@ class RemoteMixin:
                 self._intent_sent.pop(host, None)
                 down: dict[str, Any] = {"up": False, "since": now_iso(), "why": why}
                 if "switched" in (was := self.links.get(host) or {}):
-                    down["switched"] = was["switched"]  # its earlier report, which the home's move reads (§4.9e)
+                    down["switched"] = was["switched"]  # its earlier report stands while the link is down
                 self.links[host] = down
                 log.warning("link from %s: down — %s", host, why)
                 with contextlib.suppress(Exception):

@@ -5,9 +5,11 @@ motion, and the Inbox's *red PR* row for a repo no team services (§4.5a *Inbox 
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import unaged
 from fastapi.testclient import TestClient
 
 pytestmark = pytest.mark.unit
@@ -189,7 +191,7 @@ def test_the_repo_page_tags_the_red_prs_and_the_card_marks_them(tmp_path, monkey
     root = str(tmp_path / "samscrape")
     fleet = [rec("g1", root, git={"branch": "td9"})]
     c = client(monkeypatch, tmp_path, fake({root: reading(root)}, fleet))
-    html = c.get("/repo/samscrape").text
+    html = unaged(c.get("/repo/samscrape").text)
     assert ">red 3h 0m · nobody&#39;s — the grinders&#39; order</span>" in html
     assert ">conflicting 2h 0m · held by g1</span>" in html and ">red 20m</span>" in html
     assert 'title="test, lint"' in html
@@ -206,15 +208,26 @@ def test_the_inbox_draws_the_row_with_open_and_snooze_and_counts_it(tmp_path, mo
     assert c.get("/api/person/inbox").json()["needs"] == 1
 
 
+def forked(tmp_path, monkeypatch):
+    """A client over a serviced repo with a fork's sync and a red PR."""
+    root = str(tmp_path / "samscrape")
+    fork = order(1801, checks="green", failing=[], red_since=None, sync=True, sync_since=_iso(now()), reason="a fork's head", fork=True)  # fmt: skip
+    return client(monkeypatch, tmp_path, fake({root: reading(root, orders=[fork, order(802)])}, [rec("g1", root)]))
+
+
+@pytest.mark.first_shape
+def test_before_the_cut_over_a_forks_sync_in_a_serviced_repo_is_a_lanes(tmp_path, monkeypatch):
+    c = forked(tmp_path, monkeypatch)
+    assert "samscrape #1801" not in c.get("/inbox").text
+    page = c.get("/").text
+    assert re.search(r'id="personneeds">([^<]*)</span>', page).group(1) == ""  # #802 is serviced
+
+
 def test_after_the_cut_over_the_inbox_draws_a_forks_sync_in_a_serviced_repo(tmp_path, monkeypatch):
     """TD-2165: the Inbox page and its count read the cut-over, so a fork's sync in a serviced repo is the person's."""
-    from sessionorc import teamstore
-
     root = str(tmp_path / "samscrape")
     fork = order(1801, checks="green", failing=[], red_since=None, sync=True, sync_since=_iso(now()), reason="a fork's head", fork=True)  # fmt: skip
     c = client(monkeypatch, tmp_path, fake({root: reading(root, orders=[fork, order(802)])}, [rec("g1", root)]))
-    assert "samscrape #1801" not in c.get("/inbox").text  # before the cut-over: a lane's
-    monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)
     html = c.get("/inbox").text
     assert "samscrape #1801 · sync · a fork&#39;s head · eye" in html and "samscrape #802" not in html
     assert 'data-sid="red_pr:samscrape:1801" data-row="red_pr"' in html
@@ -224,11 +237,7 @@ def test_after_the_cut_over_the_inbox_draws_a_forks_sync_in_a_serviced_repo(tmp_
 def test_after_the_cut_over_the_org_page_counts_a_forks_sync_in_a_serviced_repo(tmp_path, monkeypatch):
     """TD-2214: the Org page's top bar reads the cut-over as the Inbox does, so its number counts a fork's sync in a
     serviced repo only after the cut-over, and nothing while the host agent is down."""
-    import re
-
     from fastapi import HTTPException
-
-    from sessionorc import teamstore
 
     def needs(html: str) -> str:
         return re.search(r'id="personneeds">([^<]*)</span>', html).group(1)
@@ -237,8 +246,6 @@ def test_after_the_cut_over_the_org_page_counts_a_forks_sync_in_a_serviced_repo(
     fork = order(1801, checks="green", failing=[], red_since=None, sync=True, sync_since=_iso(now()), reason="a fork's head", fork=True)  # fmt: skip
     Fake = fake({root: reading(root, orders=[fork, order(802)])}, [rec("g1", root)])
     c = client(monkeypatch, tmp_path, Fake)
-    assert needs(c.get("/").text) == ""  # before the cut-over: a lane's, and #802 is serviced
-    monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)
     assert needs(c.get("/").text) == "1" == str(c.get("/api/person/inbox").json()["needs"])
 
     class Down(Fake):
@@ -278,7 +285,7 @@ def test_an_unheld_draft_past_the_bound_says_no_order_while_a_draft_and_a_held_o
 def test_a_draft_is_tagged_on_the_repo_page_counted_red_and_no_inbox_row(tmp_path, monkeypatch):
     root = str(tmp_path / "samscrape")
     c = client(monkeypatch, tmp_path, fake({root: drafted(root)}, [rec("g1", root, git={"branch": "td9"})]))
-    assert ">red 3h 0m · no order while a draft</span>" in c.get("/repo/samscrape").text
+    assert ">red 3h 0m · no order while a draft</span>" in unaged(c.get("/repo/samscrape").text)
     org = c.get("/").text
     assert ">· 3 red</span>" in org, "the facet still counts it"
     assert "#802 · red 3h 0m · no order while a draft" in org, "and its hover says why"
@@ -390,7 +397,7 @@ def test_the_repo_page_tags_a_lifts_and_a_sweep_pr(tmp_path, monkeypatch):
     r["prs"]["open"] += _gate_prs(since)
     r["pr_orders"]["gate"] = [1950, 1951]
     c = client(monkeypatch, tmp_path, fake({root: r}, [rec("g1", root, git={"branch": "td9"})]))
-    html = c.get("/repo/samscrape").text
+    html = unaged(c.get("/repo/samscrape").text)
     assert 'class="tag gate" title="lifts 1 gate · test, open since' in html
     assert ">lifts 2h 0m · held by" not in html and ">lifts 2h 0m</span>" in html
     assert "the gate sweep&#39;s board items, open since" in html and ">sweep 2h 0m</span>" in html
