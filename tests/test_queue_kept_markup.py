@@ -403,8 +403,12 @@ def test_the_rows_below_reach_every_way_a_card_draws_mail():
     mail_branch = source[source.index("{%- if e.handed_row %}") : source.rindex("{%- endcall %}")]
     ways = set(re.findall(r"\{\{ (\w+)\(e, section\) \}\}", mail_branch))
     assert {"handed", "director_act", "ask"} <= ways
+
     # each of those macros saying its name as it draws
-    marked = re.sub(r"\{% macro (\w+)\(e, section\) -%\}", lambda m: m[0] + (f"<i data-way={m[1]}></i>" if m[1] in ways else ""), source)
+    def says(m: re.Match[str]) -> str:
+        return m[0] + (f"<i data-way={m[1]}></i>" if m[1] in ways else "")
+
+    marked = re.sub(r"\{% macro (\w+)\(e, section\) -%\}", says, source)
     env = templates.env.overlay(loader=ChoiceLoader([DictLoader({"inbox_row.html": marked}), templates.env.loader]))
     one = env.get_template("queue_mail.html")
     reached = set()
