@@ -2,19 +2,21 @@
  "id": "TD-4705",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-4705",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-4705",
  "pr": 7560,
- "entered_at": "2026-12-31T05:40:41Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2027-01-01T00:24:31Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Measure it later \u2014 A session reads the live Queue after the gate lifts on 2027-01-01, and waits again if the fixes are not live.",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -62,6 +64,55 @@
    "to": "build",
    "head": null,
    "at": "2026-12-31T05:40:41Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-4705",
+   "to": "review",
+   "head": "9d331632d317d0104548c1b84c48fb8179cd09c1",
+   "run": {
+    "session": "ao-shiftlead-build-td-4705",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T00:06:51Z",
+    "ended": "2027-01-01T00:24:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1575970,
+      "cache_write": 103292,
+      "input": 34,
+      "output": 13057,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7014
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 5179,
+      "cache_read": 805465,
+      "cache_write": 73556,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4266
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T00:24:31Z"
   }
  ],
  "intent": null,
@@ -87,5 +138,6 @@
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "check_waits": null,
  "merging": null,
- "gate_after_merge": false
+ "gate_after_merge": false,
+ "last_step": null
 }
