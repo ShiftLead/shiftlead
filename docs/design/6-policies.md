@@ -2115,7 +2115,8 @@ is agent code and needs no grant; a session doing the same work does.
   long): the reading keeps `ahead_since`, the time main first moved past the live commit — while a failure
   stands whose `blocks` main's head has moved past, the time main first moved past `blocks` (the first
   commit of `blocks..main`, TD-1554) — cleared when live catches up, and the settle is a batching rule, never a hold without limit. A number the person may set adds a second way to start,
-  which waits for neither clock (*A number of entries sets off a promote*, below). **The person's
+  which waits for neither clock (*A number of entries sets off a promote*, below; *designed, not built*, TD-4809).
+  **The person's
   press stands under `auto` too**: the Inbox row (§4.5a *Inbox row: promote*, drawn under FYI while
   main is ahead, saying when the home will act) and `ao promote` (§4.7) promote main's head at once —
   the settle and the wait are the policy's clocks, not preconditions, so a press skips both and is
@@ -2363,7 +2364,8 @@ is agent code and needs no grant; a session doing the same work does.
   promote for over three hours while every precheck on main passed). So the home keeps **the newest commit of
   main its own precheck passed**, and a person's press can make that commit live while main's head is still
   prechecking — a **forward promote**, which writes no hold. `auto` by itself promotes main's head alone; where the
-  person has set a number of entries, it promotes this commit too (*A number of entries sets off a promote*, below).
+  person has set a number of entries, it promotes this commit too (*A number of entries sets off a promote*, below;
+  *designed, not built*, TD-4809).
   - **What is kept.** `~/.shiftlead/promotes/<repo>/green.json`, `{sha, at}`: the commit and when its green
     verdict was read, written only where the reading's `precheck` is not None (the repo sets `precheck`). A
     readings' pass writes it when the checks on main's head read `green` (writing `verdict` `green` onto
