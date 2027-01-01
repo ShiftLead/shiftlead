@@ -10,7 +10,7 @@ reading for the page — the three groups, furthest through first, the window pi
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Container, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from functools import cached_property, partial
@@ -1652,6 +1652,29 @@ class _Attaching:
                 self.mentioned_items.setdefault(m, {}).setdefault(str(e.get("id") or words), one)
 
 
+def _placed(sections: Mapping[str, Any], later: Any) -> Iterator[tuple[Mapping[str, Any], str, str, Any, bool]]:
+    """Each row `attach` may make an item of, in the order it makes them: `(row, section, drawn as, item id,
+    mentions)`, `item id` the one its item carries (`row_id` for *Later*'s ledger rows, `id` for the rest) and
+    `mentions` whether the rows it names count it (*mentioned in n items*)."""
+    for e in later or ():
+        if e.get("later_section") == "later":
+            yield e, "needs", "later", e.get("row_id"), False
+    for sec in CARD_SECTIONS:
+        for e in sections.get(sec) or ():
+            if e.get("home") == "queue":
+                yield e, sec, sec, e.get("id"), True
+        if sec == "needs":
+            for e in later or ():
+                if e.get("later_section") == "coming":
+                    # a line not yet due names its covered rows on other cards as a due one does (TD-1380)
+                    yield e, "needs", "coming", e.get("id"), True
+
+
+def row_cards(sections: Mapping[str, Any], later: Any) -> Iterator[str]:
+    """The card each row that may be an item names (`on_card`), a loose card among them, which only the rows name."""
+    return (str(e.get("on_card") or "") for e, *_ in _placed(sections, later))
+
+
 def attach(
     sections: Mapping[str, Any],
     drawn: Any,
@@ -1659,6 +1682,7 @@ def attach(
     start: Any = None,
     with_of: Any = None,
     raw: bool = False,
+    wanted: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """The Inbox's rows the Queue draws (`home: queue`, §4.5 screen 6 *Where a row is drawn*), by the card each
     is attached to and the card's section it is in (§4.5 screen 12 *What is attached to a card*, TD-828):
@@ -1683,7 +1707,11 @@ def attach(
     `tied`, that row's (`item_home`'s), and `repo` (`_repo_of`), and the answer also carries `mentioned_items`,
     `{row qid: [{item, row_kind, kind, words}]}` — one per item as `mentioned` holds one, in `attach`'s order:
     `item` the naming item's `item_id`, `row_kind` its row's `row` ("" for mail), `kind` its row's `kind`, else
-    *red PR* or *fork PR*, and `words` its first eight words. The page's call passes no `raw`."""
+    *red PR* or *fork PR*, and `words` its first eight words. The page's call passes no `raw`.
+
+    With `wanted`, a set of card ids, only a row whose `on_card` is one of them is made an item (§4.5 *The card page's
+    own time*, TD-4833); what one row decides about another — what a line covers, an entry's Lift, its explanation,
+    what mentions a row — is still read from every row."""
     every = [*(e for sec in CARD_SECTIONS for e in sections.get(sec) or ()), *(later or ())]
     at = _Attaching(
         drawn,
@@ -1694,21 +1722,11 @@ def attach(
         *_lifts_drawn(sections, later),
         _explained_entries(every),
     )
-    for e in later or ():
-        if e.get("later_section") == "later":
-            at.put(e, "needs", "later", e.get("row_id"), _item_kind(e, "needs"))
-    for sec in CARD_SECTIONS:
-        for e in sections.get(sec) or ():
-            if e.get("home") != "queue":
-                continue
-            at.put(e, sec, sec, e.get("id"), _item_kind(e, sec))
+    for e, sec, drawn_as, mid, mentions in _placed(sections, later):
+        if wanted is None or str(e.get("on_card") or "") in wanted:
+            at.put(e, sec, drawn_as, mid, _item_kind(e, sec))
+        if mentions:
             at.mention(e)
-        if sec == "needs":
-            for e in later or ():
-                if e.get("later_section") == "coming":
-                    at.put(e, "needs", "coming", e.get("id"), _item_kind(e, "needs"))
-                    # a line not yet due names its covered rows on other cards as a due one does (TD-1380)
-                    at.mention(e)
     if raw:
         return {
             "cards": at.cards,
@@ -2135,7 +2153,7 @@ def _norm_qid(q: Any) -> str:
 
 
 def item_start(
-    card: Mapping[str, Any], item: str, fleet: Fleet, on_row: str = "", asked: str = "", opened: Collection[str] = ()
+    card: Mapping[str, Any], item: str, fleet: Fleet, on_row: str = "", asked: str = "", opened: Container[str] = ()
 ) -> dict[str, Any]:
     """What an item's **Start session** / **Open session** on a card sends and reads (§4.5 screen 12 *Started from
     an item*, TD-1246): `{item, repo, ref, card, own}` — the entry it starts on (a ledger item's own where it is one
@@ -2817,44 +2835,58 @@ def card_page_find(view: Mapping[str, Any], id: str) -> dict[str, Any] | None:
     return None
 
 
-def card_page_ids(queue: Mapping[str, Any] | None, mail: Mapping[str, Any] | None, id: str) -> set[str]:
-    """The ids of the cards in the reading that a card page's `id` can name (§4.5 *The card page's own time*,
-    TD-4786), for `queue_view`'s `only` before anything is shaped: a `loose:` id among the loose cards alone, any
-    other among the open and completed cards, whole or spelled by `_refs`. `card_page_find` then picks among them,
-    passing over one the page would not draw."""
+def _same_number(want: str) -> Callable[[str], bool]:
+    """Whether an id may spell as `want` does: it holds `want`'s number, leading zeros apart. An id without it cannot,
+    so it is never spelled (§4.5 *The card page's own time*, TD-4833); a `want` with no number is met by no spelling
+    but itself, which the whole match finds."""
+    runs = re.findall(r"\d+", want)
+    if not runs:
+        return lambda c: False
+    has = re.compile(rf"(?<!\d)0*{runs[-1].lstrip('0') or '0'}(?!\d)")
+    return lambda c: has.search(c) is not None
+
+
+def card_page_ids(queue: Mapping[str, Any] | None, on_cards: Iterable[str], id: str) -> set[str]:
+    """The ids of the cards that a card page's `id` can name (§4.5 *The card page's own time*, TD-4786, TD-4833), for
+    `attach`'s `wanted` and `queue_view`'s `only` before anything is attached or shaped: a `loose:` id among the loose
+    cards the rows name (`on_cards`, `row_cards`'), read for no other; any other among the reading's open and completed
+    cards, whole or spelled by `_refs`. `card_page_find` then picks among them, passing over one the page would not
+    draw."""
     if id.startswith(LOOSE):
         want = _spelled(id[len(LOOSE) :])
-        loose = (str(c) for c in (mail or {}).get("cards") or {} if str(c).startswith(LOOSE))
-        return {c for c in loose if c == id or _spelled(c[len(LOOSE) :]) == want}
+        may = _same_number(want)
+        loose = {c for c in on_cards if c.startswith(LOOSE)}
+        return {c for c in loose if c == id or (may(c[len(LOOSE) :]) and _spelled(c[len(LOOSE) :]) == want)}
     q, want = queue or {}, _spelled(id)
+    may = _same_number(want)
     held = [c for c in q.get("cards") or () if isinstance(c, Mapping) and c.get("top")]
     held += [c for c in q.get("completed") or () if isinstance(c, Mapping)]
     ids = (str(c.get("id") or "") for c in held)
-    return {c for c in ids if c and (c == id or _spelled(c) == want)}
+    return {c for c in ids if c and (c == id or (may(c) and _spelled(c) == want))}
 
 
 class CardPageElsewhere:
     """Which other card draws what a card's page asks about (§4.5 screen 12 *The card's page*, *Opening a card's
-    page*, TD-1762; *The card page's own time*, TD-4786): made once a request, its two indexes each only on the first
-    lookup, and no card shaped but one asked about. `mail` is `attach`'s answer; `view_of(ids)` is `queue_view` over
-    those cards alone."""
+    page*, TD-1762; *The card page's own time*, TD-4786, TD-4833): made once a request, its two indexes each only on the
+    first lookup, and no card attached or shaped but one asked about. `sections` and `later` are the rows `attach`
+    reads; `view_of(ids)` is `queue_view` over those cards alone, their rows alone attached."""
 
     def __init__(
         self,
         queue: Mapping[str, Any] | None,
-        mail: Mapping[str, Any] | None,
+        sections: Mapping[str, Any],
+        later: Any,
         view_of: Callable[[Collection[str]], Mapping[str, Any]],
     ) -> None:
-        self._queue, self._mail, self._view_of = queue, mail or {}, view_of
+        self._queue, self._sections, self._later, self._view_of = queue, sections, later, view_of
 
     @cached_property
     def _items(self) -> dict[str, set[str]]:
-        """`{item id: the ids of the cards it is attached to}`."""
+        """`{item id: the ids of the cards the rows of that id name}`; whether a card draws it is the shaped card's."""
         out: dict[str, set[str]] = {}
-        for cid, got in (self._mail.get("cards") or {}).items():
-            for sec in CARD_SECTIONS:
-                for m in got.get(sec) or ():
-                    out.setdefault(str(m.get("id") or ""), set()).add(str(cid))
+        for e, _sec, _drawn, mid, _mentions in _placed(self._sections, self._later):
+            if cid := str(e.get("on_card") or ""):
+                out.setdefault(str(mid or ""), set()).add(cid)
         return out
 
     @cached_property
@@ -2876,7 +2908,7 @@ class CardPageElsewhere:
             if to := next((str(self._index[k][0]) for k in (key, KEPT + key) if k in self._index), ""):
                 out[kind, x] = to
             else:
-                if cards := card_page_ids(self._queue, self._mail, LOOSE + x):
+                if cards := card_page_ids(self._queue, row_cards(self._sections, self._later), LOOSE + x):
                     look[kind, x] = cards
         if not look:
             return out

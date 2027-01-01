@@ -18,7 +18,7 @@ import re
 import time
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
-from functools import partial
+from functools import cached_property, partial
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Annotated, Any, Literal, overload
@@ -690,6 +690,7 @@ from .queue import (
     queue_view,
     queue_window,
     reading_step,
+    row_cards,
     same_td,
     send_window,
     split_later,
@@ -2513,14 +2514,15 @@ def forge_rows(repos: Mapping[Any, Any] | None) -> list[tuple[str, str | None, s
 
 # the reads that do not wait for a settings read that is only due again: those made on a person's press or typing and
 # held to a bound on their first byte (a fold's body and the Focus Inbox panel's, under 200 ms, ยง4.5 *Page loads*,
-# TD-3917, and the Queue's find, screen 12 *The read*), and the Inbox page (*The Inbox's own time*, TD-4817)
-_NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox|/api/queue/find|/inbox")
+# TD-3917, and the Queue's find, screen 12 *The read*), and the Inbox page (*The Inbox's own time*, TD-4817),
+# the Queue and a card's page (*The card page's own time*, TD-4833)
+_NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox|/api/queue/find|/inbox|/queue|/card/.+")
 
 # the pages whose route asks `whoami` beside its own reads; every other page has it asked in front (ยง4.5 *The Sessions
-# page's own time*, TD-4743, and *The Inbox's own time*)
-_ASKS_WHOAMI = re.compile(r"/|/inbox|/repo/[^/]+")
-# of those, the pages whose route asks a due settings read itself, beside its other reads, and waits for it; the Inbox's
-# is asked beside the page (`_NOT_HELD_BY_SETTINGS`)
+# page's own time*, TD-4743, *The Inbox's own time* and *The card page's own time*)
+_ASKS_WHOAMI = re.compile(r"/|/inbox|/repo/[^/]+|/queue|/card/.+")
+# of those, the pages whose route asks a due settings read itself, beside its other reads, and waits for it; the
+# Inbox's, the Queue's and a card's page's is asked beside the page (`_NOT_HELD_BY_SETTINGS`)
 _ASKS_SETTINGS = re.compile(r"/|/repo/[^/]+")
 
 
@@ -7546,11 +7548,13 @@ def attach_cards(
     drawn: Callable[[Any, str], Any],
     raw: bool,
     starts: bool,
+    wanted: Collection[str] | None = None,
 ) -> dict[str, Any]:
-    """`attach` over sections already derived, the cards of `cards` naming each item's *with you* and Start session."""
+    """`attach` over sections already derived, the cards of `cards` naming each item's *with you* and Start session;
+    with `wanted`, those cards' items alone."""
     by_id = {str(c.get("id")): c for c in cards if isinstance(c, dict)}
     fleet = as_sessions(fleet)
-    opened = {q for c in by_id.values() if c.get("start") for q in sum(card_entries(c), [])}
+    opened = OpenEntries(by_id.values())
     return attach(
         sections,
         drawn,
@@ -7560,7 +7564,24 @@ def attach_cards(
         else None,
         (lambda c, item: _with_you(by_id.get(c), item)) if by_id else None,
         raw=raw,
+        wanted=wanted,
     )
+
+
+class OpenEntries:
+    """The open entries of the cards, by which an item's button is **Tell me more** and not **Start session**: listed
+    when the first item that asks about an entry is drawn, and not at all where none does (ยง4.5 *The card page's own
+    time*, TD-4833)."""
+
+    def __init__(self, cards: Iterable[Mapping[str, Any]]) -> None:
+        self._cards = cards
+
+    @cached_property
+    def _ids(self) -> set[str]:
+        return {q for c in self._cards if c.get("start") for q in sum(card_entries(c), [])}
+
+    def __contains__(self, qid_: object) -> bool:
+        return qid_ in self._ids
 
 
 def rows_index(queue: Mapping[str, Any], got: Mapping[str, Any], step: ReadingStep | None = None) -> cardfind.Index:
@@ -7814,7 +7835,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 โ€
         build and no copy. Where the pair does not stand the cards come from the `queue` RPC and are drawn with the
         rows kept, taken before the RPC is asked, with no second wait. Where no rows are kept, or the pair has no
         `queue` reading, the whole road is the RPC and then the rows at or past it. `rev` is that of the rows drawn,
-        None where none are kept. The other reads are asked at once: `list` and `host`, and for a whole page `usage`,
+        None where none are kept. The other reads are asked at once: `whoami`, `list`, `host`, and for a page `usage`,
         `gate` and `also`; each comes back as its answer or the failure it met. `choices`, the boards a row may be put
         on, are the kept rows' where rows are drawn from them (*The card page's own time*, TD-4819), None where this
         read came by none."""
@@ -7838,7 +7859,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 โ€
             if mine is None:
                 wait_for_queue(got)  # the cards' mail is read at or past the cards (TD-3217)
         asks = ["list", "host", *([] if request.query_params.get("part") else ["usage", "gate", *also])]
-        answers = await asyncio.gather(*(call(m) for m in asks), return_exceptions=True)
+        # `whoami` beside them (`_ASKS_WHOAMI`), every answer waited for, so the banner is this load's (TD-4833);
+        # `read_who` raises nothing and keeps the last note where its read failed
+        _, *answers = await asyncio.gather(h.read_who(request), *(call(m) for m in asks), return_exceptions=True)
         said = dict(zip(asks, answers, strict=True))
         fleet, listed = said["list"], True
         if isinstance(fleet, BaseException):
@@ -7893,12 +7916,15 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 โ€
             choices=choices,
         )
 
-    def queue_attached(request: Request, rd: SimpleNamespace) -> SimpleNamespace:
+    def queue_attached(request: Request, rd: SimpleNamespace, wanted: Collection[str] | None = None) -> SimpleNamespace:
         """What is attached to each card (ยง4.5 screen 12, TD-771, TD-828) from `queue_read`'s rows, each row drawn by
         the Inbox's own renderer when its card is (`queue_view`'s second step), with the sessions' index, the top
         bar's numbers, whether the **Director** chip is drawn and the boards it drew with (`choices`, the kept rows' or,
-        where there are none, read here; None with no rows to draw). It reads the kept rows and writes none of them."""
-        none = SimpleNamespace(mail={}, sessions=None, tabs={}, director=False, choices=rd.choices)
+        where there are none, read here; None with no rows to draw). It reads the kept rows and writes none of them.
+        With `wanted`, those cards' rows alone are attached (TD-4833); `attach(ids)` attaches other cards' besides."""
+        none = SimpleNamespace(
+            mail={}, attach=lambda ids: {}, sessions=None, tabs={}, director=False, choices=rd.choices
+        )
         if rd.sections is None:
             return none
         # once for the request, never once a row (ยง4.5 *Page loads*, TD-879)
@@ -7917,12 +7943,21 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 โ€
 
         # a kept card's items start sessions too (TD-1618): its id must be in `attach_cards`' cards
         cards = [*(rd.got.get("cards") or ()), *(rd.got.get("completed") or ())]
-        mail = attach_cards(rd.sections, rd.later, sessions, cards, row, raw=False, starts=True)
-        if rd.loading:  # `_rows_loading()`'s: no row, which is not *no item* (TD-4619)
-            mail["loading"] = True
+
+        def attached(ids: Collection[str] | None) -> dict[str, Any]:
+            mail = attach_cards(rd.sections, rd.later, sessions, cards, row, raw=False, starts=True, wanted=ids)
+            if rd.loading:  # `_rows_loading()`'s: no row, which is not *no item* (TD-4619)
+                mail["loading"] = True
+            return mail
+
         director = director_shown(rd.defined, rd.sections)
         return SimpleNamespace(
-            mail=mail, sessions=sessions, tabs=tab_counts(rd.sections), director=director, choices=choices
+            mail=attached(wanted),
+            attach=attached,
+            sessions=sessions,
+            tabs=tab_counts(rd.sections),
+            director=director,
+            choices=choices,
         )
 
     async def queue_chips(rd: SimpleNamespace) -> dict[str, Any]:
@@ -8173,23 +8208,27 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 โ€
 
     def card_draw(request: Request, cid: str, rd: SimpleNamespace) -> SimpleNamespace:
         """A card page's card of the Queue's view, the part and its digest: one call on a worker thread. The one card
-        asked for is shaped (ยง4.5 *The card page's own time*, TD-4786)."""
+        asked for has its rows attached and is shaped (ยง4.5 *The card page's own time*, TD-4786, TD-4833)."""
         with timing.step("view"):  # the Queue's view, the card found in it and where it went (TD-3250)
-            at = queue_attached(request, rd)
+            sections, later = rd.sections or {}, rd.later or ()
+            # the cards the page's id can name, found before a row is attached (TD-4833)
+            wanted = card_page_ids(rd.got, row_cards(sections, later), cid)
+            at = queue_attached(request, rd, wanted)
             promotes = (rd.info or {}).get("promotes")
             now_ = datetime.now(UTC)
 
             def view_of(ids: Collection[str]) -> dict[str, Any]:
                 fleet = at.sessions or rd.fleet
-                return queue_view(rd.got, now_, at.mail, promotes, fleet, only=ids, draw=False)
+                mail = at.mail if ids == wanted else at.attach(ids)
+                return queue_view(rd.got, now_, mail, promotes, fleet, only=ids, draw=False)
 
-            view = view_of(card_page_ids(rd.got, at.mail, cid))
+            view = view_of(wanted)
             found = card_page_find(view, cid) if rd.got is not None else None
             if found:  # the found card, or line, alone takes the second step (TD-4703)
                 draw_card(found.get("card") or found["line"])
             qp = request.query_params
             goto = ""
-            elsewhere = CardPageElsewhere(rd.got, at.mail, view_of)
+            elsewhere = CardPageElsewhere(rd.got, sections, later, view_of)
             if rd.got is not None and found is None:
                 to = elsewhere.goto(qp.get("row") or "", qp.get("item") or "")
                 keep = urlencode([(k, qp[k]) for k in ("row", "item") if qp.get(k)])
