@@ -43,6 +43,7 @@ from shiftlead.stage_end import (
     sets_aside,
 )
 from shiftlead.stage_start import NoRoom, NotStarted, Work
+from shiftlead.stage_waits import BUILD_WAITS
 from shiftlead.stage_work import Aside, aside_work
 from shiftlead.stagerecord import (
     ANY,
@@ -286,15 +287,17 @@ def _team_moved(
 
 
 CHECKED_WHY = "its entry waits behind the blocker its live check merged"
+WAITED_WHY = "its entry waits behind the blocker its build merged"
 STEP_WHY = "its entry waits on the person's last step"
 
 
 def _check_merged(
     store: StageStore, record: dict[str, Any], _s: Reading, _doc: dict[str, Any], person: str, *, run: Run = None
 ) -> Made:
-    """A live check's `check-waits` merged, or a build's pull request that left its entry behind the person's last
-    step: the record closes with the entry open, writing no `carried`, so what comes next starts a fresh branch (§4.9c
-    *A live check under a flow*, *A build may leave the person's last step*). A question this record
+    """A live check's `check-waits` or a build's `build-waits` merged, or a build's pull request that left its entry
+    behind the person's last step: the record closes with the entry open, writing no `carried`, so what comes next
+    starts a fresh branch (§4.9c *A live check under a flow*, *A build may leave the person's last step*). A question
+    this record
     asked, landed or still an intent, is cleared first in the team move's order: the record marked `clearing`, the
     pull request, then the close. `clear_question` touches only a gate whose nonce the entry's Log names, so an intent
     that never landed clears nothing, and a `decision` the check's own pull request wrote stands."""
@@ -302,15 +305,17 @@ def _check_merged(
         record.get("clearing") or (record.get("asked") or {}).get("nonce") or (record.get("intent") or {}).get("nonce")
     )
     step = record.get("last_step") == record.get("pr")
+    waited = record.get("build_waits") == record.get("pr")
+    why = STEP_WHY if step else WAITED_WHY if waited else CHECKED_WHY
     if nonce:
         if record.get("clearing") != nonce:
             record["clearing"] = nonce
-            store.put_entry(record, "its live check merged: its question is to be cleared", again=True)
+            store.put_entry(record, "its pull request merged: its question is to be cleared", again=True)
         try:
-            store.clear_question(str(record["id"]), person, str(nonce), STEP_WHY if step else CHECKED_WHY)
+            store.clear_question(str(record["id"]), person, str(nonce), why)
         except board.Refused as e:
             return Made(False, f"the question could not be cleared: {e}")
-    _ended(record, "step-merged" if step else "check-merged", run)
+    _ended(record, "step-merged" if step else "wait-merged" if waited else "check-merged", run)
     record.update(
         closed_at=_now(), holder=None, waits=None, intent=None, asked=None, clearing=None, carried=None, merging=None
     )
@@ -318,6 +323,8 @@ def _check_merged(
         record,
         "closed: merged, the entry waits on the person's last step"
         if step
+        else "closed: its wait merged, the entry waits behind its blocker"
+        if waited
         else "closed: its live check merged, the entry waits behind its blocker",
         again=True,
     )
@@ -631,6 +638,14 @@ def _archive_on_answer(store: StageStore, tid: str, read: Mapping[str, Any], s: 
     return Made(True)  # the record closes when the ledger reads the entry archived
 
 
+def _own_words_move(record: Mapping[str, Any], move: Any, stopped: Any, waited: bool) -> Any:
+    """`move`, or for words of the person's own (None) where one was stopped: that one, but for a stopped wait, which
+    goes back to the build, since it may be on its way to a merge that no session reads words at (§4.9c)."""
+    if move is not None or not stopped:
+        return move
+    return str(record["stage"]) if waited else {"blocked": True}
+
+
 def _move(
     store: StageStore,
     record: dict[str, Any],
@@ -651,14 +666,16 @@ def _move(
         return _merge_again(store, record, words, over)
     blocked = record.get("blocked") or {}
     stopped = blocked.get("to")
-    if move is None and stopped:
-        move = {"blocked": True}
+    waited = str(blocked.get("count") or "").endswith(f":{BUILD_WAITS}")
+    move = _own_words_move(record, move, stopped, waited)
     if isinstance(move, dict):
         if not move.get("blocked") or not stopped:
             return Made(False, f"the answer {label!r} is a later slice's move")
         to = str(stopped)
     else:
         to = str(record["stage"]) if move is None else str(move)
+    if to == "merge" and waited and isinstance(move, dict):
+        return _merge_wait(store, record, s, person, run, words, over, blocked)
     if to in flow3.FIXED:
         return Made(False, f"the answer {label!r} goes to {to}, which is a later slice's move")
     if _stage_or_none(doc, to) is None:
@@ -692,6 +709,32 @@ def _move(
     if s.pr_state == "merged" or (s.pr_state == "closed" and not aside):
         record.update(branch=None, pr=None)
     store.put_entry(record, f"the person's answer: to {to}", again=True)
+    return Made(True)
+
+
+def _merge_wait(
+    store: StageStore,
+    record: dict[str, Any],
+    s: Reading,
+    person: str,
+    run: Run,
+    words: str,
+    over: Sequence[str],
+    blocked: Mapping[str, Any],
+) -> Made:
+    """*Carry on* at a wait the count stopped on its way to a merge: the record is `merging` at the head the session
+    ended with, the cap's count started again."""
+    head = blocked.get("head") or s.head
+    if not head:
+        return Made(False, "the pull request's head was not read")
+    key = str(record["stage"])
+    record.setdefault("counts", {}).pop(blocked.get("count"), None)
+    record["moves"] = 0
+    row = {"from": key, "outcome": "answer", "reason": words, "by": person, "to": "merge", "head": head}
+    record.setdefault("history", []).append({**row, "at": _now(), **({"run": run} if run is not None else {})})
+    record.update(holder=None, answers=None, asked=None, blocked=None, answer=words, gate_after_merge=False)
+    record.update(waits="merging", merging={"head": head, "stage": key, "outcome": BUILD_WAITS}, answer_over=list(over))
+    store.put_entry(record, "the person's answer: the wait is merged", again=True)
     return Made(True)
 
 
@@ -1111,6 +1154,7 @@ def offer(  # noqa: C901 — TD-3724
         listed = tuple(x for x in (record or {}).get("set_aside") or [] if isinstance(x, Mapping)) if handed else ()
         rebuilt = not first and _rebuilt(record or {}, doc, key)
         design_read = not first and _design_read(record or {}, doc)
+        mark, promised = _wait_mark(record or {}, doc, s) if not first else ("", False)
 
         def entering(holder: str | None) -> dict[str, Any]:
             new = {**new_record(tid, str(name), key, team=team, holder=holder), "branch": branch, "pr": pr}
@@ -1139,7 +1183,8 @@ def offer(  # noqa: C901 — TD-3724
     # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
     try:
         work = Work(tid, branch, pr, came, answer, live_check=s.live_check, set_aside=listed, rebuilt=rebuilt,
-                    design_read=design_read, group=s.group)  # fmt: skip
+                    design_read=design_read, group=s.group, wait_mark=mark, wait_lines=s.wait_lines,
+                    wait_promised=promised)  # fmt: skip
         holder = start(key, work)
     except NoRoom as e:  # held for room: nothing more written, no refusal counted (§4.9 *Room on a host*, TD-2512)
         return Made(False, "held for room on its host", room=e.room)
@@ -1175,6 +1220,29 @@ def offer(  # noqa: C901 — TD-3724
 
 
 CREATE_MOVED = "what the offer read moved while its session was created; nothing was written, and it is chosen again"
+
+
+def _wait_mark(record: Mapping[str, Any], doc: Mapping[str, Any], s: Reading) -> tuple[str, bool]:
+    """What a review stage is told its pull request's wait is (§4.9c *A build whose entry has to wait*): `build` where
+    the record marks it `build_waits`, `check` where a live check's `check_waits` does, else ""; and whether the
+    newest end of a build stage on the record is a `build-waits`, which adds the Log line with the reason."""
+    pr = record.get("pr")
+    if pr and record.get("build_waits") == pr:
+        builds = {
+            flow3.key_of(st.get("name"))
+            for st in doc.get("stages") or []
+            if isinstance(st, Mapping) and st.get("does") == "build"
+        }
+        ends = [
+            r
+            for r in record.get("history") or []
+            if isinstance(r, Mapping) and r.get("from") in builds and r.get("by") != HOME
+            and r.get("outcome") != "answer"
+        ]  # fmt: skip
+        return "build", bool(ends) and ends[-1].get("outcome") == BUILD_WAITS
+    if pr and s.live_check and record.get("check_waits") == pr:
+        return "check", False
+    return "", False
 
 
 def _second_look(

@@ -70,6 +70,7 @@ from sessionorc.models import Session, is_ended, winding
 from shiftlead import findings
 from shiftlead.flow3 import key_of, sets_aside, way_in
 from shiftlead.stage_acts import Holder, Reading
+from shiftlead.stage_waits import wait_lines
 from shiftlead.stage_work import EntryWork, RowIndex, entry_work
 
 _ASKED = re.compile(r"asked by the stage record: (\S+)")
@@ -552,6 +553,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         "group": findings.group_kind(f.text),
         "open_parts": f.ledger.open_parts,
         "had_parts": f.ledger.had_parts,
+        "wait_lines": wait_lines(f.text),
         "archive_open": forge.archive_open,
         "merge_running": f.merge_running,
         "gate": answer.gate,

@@ -1513,6 +1513,39 @@ def test_a_plain_refusal_of_the_landing_is_raised_and_writes_nothing(store, monk
     assert store.tip() == tip and "refused" not in store.entry(TID)["intent"]
 
 
+@pytest.mark.parametrize(
+    ("over", "live_check", "want"),
+    [
+        (
+            {"build_waits": 4, "history": [{"from": "build", "outcome": "build-waits", "by": "s"}]},
+            False,
+            ("build", True),
+        ),
+        ({"build_waits": 4, "history": [{"from": "build", "outcome": "other", "by": "s"}]}, False, ("build", False)),
+        (
+            {
+                "build_waits": 4,
+                "history": [
+                    {"from": "build", "outcome": "build-waits", "by": "s"},
+                    {"from": "build", "outcome": "answer", "by": "paul"},
+                ],
+            },
+            False,
+            ("build", True),
+        ),
+        ({"check_waits": 4}, True, ("check", False)),
+        ({"check_waits": 4}, False, ("", False)),
+        ({"build_waits": 3}, False, ("", False)),
+    ],
+)
+def test_a_review_is_offered_the_wait_its_record_marks(store, over, live_check, want):
+    put(store, holder=None, stage="review", pr=4, branch="td7-x", **over)
+    got, started, _ = offer_it(store, replace(READY, live_check=live_check, wait_lines=2))
+    assert got.made
+    work = started[0][1]
+    assert (work.wait_mark, work.wait_promised, work.wait_lines) == (*want, 2)
+
+
 # -- an offered answer goes past the entries that blocked it then (§4.9c, TD-3768) ---------------------------
 
 BEHIND = ("TD-3507", "TD-3508")
@@ -1561,3 +1594,14 @@ def test_an_adopted_decisions_answer_writes_the_list_empty(store, reading, waits
     assert act_on(store, reading).made
     got = store.entry(TID)
     assert (got["waits"], got["answer_over"]) == (waits, [])
+
+
+@pytest.mark.parametrize(
+    ("label", "waits", "over"), [("Carry on", "merging", ["TD-9"]), ("Something else: fine", None, [])]
+)
+def test_carry_on_at_a_wait_on_its_way_to_the_merge_writes_them_too(store, label, waits, over):
+    blocked = {"to": "merge", "count": "build:build-waits", "head": "abc"}
+    put(store, waits="person", pr=4, blocked=blocked, answers={"Carry on": {"blocked": True}, OTHER: None})
+    assert act_on(store, Reading(lifted=label, behind=("TD-9",), pr_state="open")).made
+    got = store.entry(TID)
+    assert (got["waits"], got["answer_over"]) == (waits, over)  # own words go back to the build
