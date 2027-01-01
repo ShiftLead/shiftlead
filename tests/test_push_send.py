@@ -428,7 +428,7 @@ async def test_the_push_test_reaches_one_device_and_is_refused_while_paused(agen
         assert got["sent"] and got["result"].startswith("delivered to phone 0 ")
         (job,) = child.pushes()
         assert [d["id"] for d in job["devices"]] == [dev]
-        assert job["payloads"] == [{"body": f"a test from {agent.home or agent.host}", "path": "/inbox",
+        assert job["payloads"] == [{"body": f"a test from {agent.home or agent.host}", "path": "/queue",
                                     "tag": "test"}]  # fmt: skip
         child.status[EP1] = 410
         got = await person.call("notify_test", channel="push", device=dev)
