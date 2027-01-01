@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-4851",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-01T15:21:08Z",
@@ -16,8 +16,70 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "TD-4851 is a live read, and the live copy (700b21b096) holds none of TD-4848, TD-4849 or TD-4850, so nothing was measured. #7618 (ledger only) makes it a live check gated on event (live).",
+   "by": "ao-shiftlead-build-td-4851",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-4851",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T15:21:06Z",
+    "ended": "2027-01-01T15:28:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1625240,
+      "cache_write": 99132,
+      "input": 38,
+      "output": 9679,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6559
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T15:28:51Z"
+  }
+ ],
+ "intent": {
+  "person": "paul",
+  "ask": "Should a review send the recorded wait on to merge, so the page is timed once its speed changes are live?",
+  "context": "TD-4851 is a live read, and the live copy (700b21b096) holds none of TD-4848, TD-4849 or TD-4850, so nothing was measured. #7618 (ledger only) makes it a live check gated on event (live).",
+  "answers": {
+   "Record the wait \u2014 a session reviews": "review",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "TD-4851 times how long the live Sessions page stays busy after loading, to check that three merged speed changes bring it under its limit.",
+   "rounds": [],
+   "open": "Nothing was timed, because the live copy holds none of the three changes yet. Pull request 7618 changes only the ledger entry to say so; its precheck is green.",
+   "links": [],
+   "full": "TD-4851 is a live read, and the live copy (700b21b096) holds none of TD-4848, TD-4849 or TD-4850, so nothing was measured. #7618 (ledger only) makes it a live check gated on event (live).",
+   "recommend": "Record the wait",
+   "because": "The three speed changes are merged and only need to go live, and the merged note makes the timing wait for that by itself.",
+   "by": "ao-shiftlead-build-td-4851"
+  },
+  "at": "2027-01-01T15:28:51Z",
+  "nonce": "2f7f32b7b435-4460bad4312ffc64",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
@@ -25,5 +87,6 @@
  "spent_before": {
   "ao-shiftlead-build-td-4851": {}
  },
- "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+ "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
+ "check_waits": null
 }
