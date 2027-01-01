@@ -8925,7 +8925,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 â€
         uiconf.set_read(got or None)
         term = setmod.you(got.get("person"))
         # what the page makes after its reads, each part under a step of its own (TD-4825)
-        # the promote block is read at main's head, a `git show` per checkout (TD-2339): off the loop
+        # the promote block is read at main's head, a `git show` where main moved (TD-2339, TD-4825): off the loop
         with timing.step("repo_cards"):
             repo_cards = await asyncio.to_thread(
                 setmod.repo_cards,

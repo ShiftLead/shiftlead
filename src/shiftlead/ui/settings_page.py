@@ -978,9 +978,10 @@ def repo_cards(
     """**Repos** (§4.5 screen 8): a card per registered checkout with its `.shiftlead.yml` values
     read-only — the keys the clients read — and, where main's head's file carries `promote:`, the one
     setting, **auto**, as `settings.yml` holds it (`false` when absent). The block is read as the home
-    reads it (`promote.block`, §6 *Promote* precondition (1), TD-2339): main's head's, never the checkout's
-    file, so a branch checked out without it hides no switch the home still acts on; its `promote.run` and
-    `promote.check` rows are main's head's too, the other values the checkout's. A repo with no block at
+    reads it (`promote.block_kept`: a git process only where main moved; §6 *Promote* precondition (1), TD-2339):
+    main's head's, never the checkout's file, so a branch checked out without it hides no switch the home still
+    acts on; its `promote.run` and `promote.check` rows are main's head's too, the other values the checkout's.
+    A repo with no block at
     main's head says why it has no switch, and one whose block there cannot be used says that; a
     checkout's file that does not parse says so in place of its values. Every card, block or not,
     carries **pull** (§6 *Pull*: on when absent) and the home's last reading of it from `pulls`, and

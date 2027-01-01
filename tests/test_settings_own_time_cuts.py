@@ -55,13 +55,13 @@ def test_the_promote_block_is_read_again_only_when_origin_main_moved(tmp_path, m
     _git(tmp_path, "init", "-q", "-b", "main")
     _commit(tmp_path, "one.sh")
     asked: list[str] = []
-    real = promote.block
+    real = promote._read_block
 
     def counted(root, at=None):
         asked.append(str(root))
         return real(root, at)
 
-    monkeypatch.setattr(promote, "block", counted)
+    monkeypatch.setattr(promote, "_read_block", counted)
     for _ in range(2):  # the page's **Repos** cards: one read between them
         (card,) = setmod.repo_cards([str(tmp_path)], {})
         assert card["promote"]
@@ -84,6 +84,20 @@ def test_a_promote_block_that_could_not_be_used_is_asked_again(tmp_path):
     for _ in range(2):
         with pytest.raises(ValueError):
             promote.block_kept(tmp_path)
+
+
+def test_a_git_show_that_exited_non_zero_is_asked_again(tmp_path, monkeypatch):
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _commit(tmp_path, "one.sh")
+    real = subprocess.run
+
+    def killed(cmd, *a, **k):
+        return subprocess.CompletedProcess(cmd, -9, "", "") if "show" in cmd else real(cmd, *a, **k)
+
+    with monkeypatch.context() as m:
+        m.setattr(promote.subprocess, "run", killed)
+        assert promote.block_kept(tmp_path) is None
+    assert promote.block_kept(tmp_path)["run"] == "one.sh"  # origin/main has not moved
 
 
 def test_the_window_labels_are_read_as_one_reading(monkeypatch, tmp_path):
