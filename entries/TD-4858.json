@@ -2,17 +2,18 @@
  "id": "TD-4858",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4858",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4858",
  "pr": 7617,
- "entered_at": "2027-01-01T15:57:31Z",
+ "entered_at": "2027-01-01T16:05:53Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "75715c3c93a5157c911ef4063f928858c97b9b18",
+   "head": "7f7ada57b601cde8403364d1e10306bd89698d40",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T15:57:31Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 7f7ada57b6. The earlier BLOCK is answered: the handed entry, the director's act and the mail of each card section are now in the list, and a guard holds the list to the mail macros. Checked by breaking each: an unclocked age put in each of handed, director_act, waiting, answered, owed, fyi, orphaned, steer, ask, state, the red, fork and login PR rows, notice, stuck and the ledger's answer fails the list's tests; a fixed settings count and a fixed address in cardkeep.shared each fail the page test. Unbroken, the file passes (140) and lint passes. 1. minor: tests/test_queue_kept_markup.py, test_the_rows_below_reach_every_way_a_card_draws_mail and test_the_rows_below_are_every_kind_a_card_draws say the rows are below, but _ROWS is defined above both.",
+   "by": "ao-shiftlead-review-td-4858",
+   "to": "protected-read",
+   "head": "7f7ada57b601cde8403364d1e10306bd89698d40",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4858",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T15:57:45Z",
+    "ended": "2027-01-01T16:05:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 525641,
+      "cache_write": 80746,
+      "input": 14,
+      "output": 6716,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8855
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 7195,
+      "cache_read": 606601,
+      "cache_write": 102440,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0848
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T16:05:53Z"
   }
  ],
  "intent": null,
