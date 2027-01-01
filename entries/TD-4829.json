@@ -2,17 +2,18 @@
  "id": "TD-4829",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4829",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4829",
  "pr": 7578,
- "entered_at": "2027-01-01T04:00:50Z",
+ "entered_at": "2027-01-01T04:05:02Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "6367efce008d7e213d2eb7c9375185d3862834b6",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "6367efce008d7e213d2eb7c9375185d3862834b6",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T04:00:50Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 6367efce00, the design against the code at that commit. No blocking findings; five minor. The rule holds against the code: a part left out of a message keeps what is drawn (app.js syncGroups, groupsEvent), a card is redrawn by putCard alone and otherwise written only by a lanes count, which the design's list covers, and the comparison is of content, so a miss costs a draw. The medians work out (463 and 297; TD-4812's 375). I confirm the first read's three: (1) TD-4829 Worth keeping, Stores or adds, does not name the digests the stream's messages gain; (2) the 300 ms bound sits in TD-4831's Done when with a way out, and TD-4830's holds none, where TD-4829's Done when asks it of the build's; (3) TD-4830 Fix step 3: repo_page is read at ui/repo.py:1018, org.py:894 is a docstring. Two more: (4) the first message's size is given three ways and not said to be of different loads: some 365 KB in the design, 345 KB in docs/history/TD-4829.md, 379 KB in the entry's Why; (5) the synopsis's What it assumes leaves out that a Repo page's load and its stream draw alike but for the two parts named: only the Sessions page was compared (31 of 32), and the Repo load calls team_groups with only= and repo_page (app.py:4555) where the making does not (app.py:3897); TD-4830's Done when tests it, and a miss costs a draw.",
+   "by": "ao-shiftlead-second-read-td-4829",
+   "to": "fact-check",
+   "head": "6367efce008d7e213d2eb7c9375185d3862834b6",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4829",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T04:01:03Z",
+    "ended": "2027-01-01T04:05:02Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1146276,
+      "cache_write": 119909,
+      "input": 24,
+      "output": 13466,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6866
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T04:05:02Z"
   }
  ],
  "intent": null,
