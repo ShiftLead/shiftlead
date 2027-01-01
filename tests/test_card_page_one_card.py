@@ -10,6 +10,7 @@ import copy
 import re
 import time
 from datetime import datetime
+from functools import cached_property
 from urllib.parse import quote
 
 import pytest
@@ -33,6 +34,8 @@ def seeded(repo2: bool = False) -> dict:
         {"id": "s#TD-007", "ids": ["s#TD-007"], "titles": {}, "closed": "2026-10-16", "pr": 16, "at": at(2),
          "entries": [done_entry("TD-007", "padded", at(2), 16, "done.")]}
     )  # fmt: skip
+    for c in q["cards"]:
+        c["start"] = c["id"]  # its items draw a Start session, or a question's **Tell me more**
     return q
 
 
@@ -53,9 +56,10 @@ CARD_IDS = [
 ]  # fmt: skip
 NO_CARD = ["s#TD-21", "s#TD-9", "s#TD-2", "s#TD-999", "loose:other#TD-77"]
 ASKS = ["", "row=s%23TD-21", "item=m1", "item=m2", "item=m3", "item=m4", "row=s%23TD-9", "row=s%23TD-2",
-        "row=other%23TD-9", "row=s%23TD-3&item=nope", "item=m1&row=s%23TD-9"]  # fmt: skip
+        "row=other%23TD-9", "row=s%23TD-3&item=nope", "item=m1&row=s%23TD-9", "item=m6",
+        "item=board%3A%2Fr%2Fs%3Aboard%3Afeed0001", "item=ledger%3As%3ATD-040"]  # fmt: skip
 UNITS = ["r:s#TD-21", "r:s#TD-9", "r:s#TD-2", "r:other#TD-9", "r:s#TD-404", "m:m1", "m:m2", "m:m3", "m:m4",
-         "m:nope", "x"]  # fmt: skip
+         "m:m6", "m:board:/r/s:board:feed0001", "m:ledger:s:TD-040", "m:nope", "x"]  # fmt: skip
 
 
 def url(cid: str, part: bool = True, q: str = "") -> str:
@@ -79,9 +83,48 @@ def frozen(u: Ui) -> Ui:
     return u
 
 
+TODAY = NOW.date().isoformat()
+
+
+def ledger() -> dict:
+    """Repo `s`'s reading: TD-10, TD-30 and TD-040 ask the person (TD-040's item's button is **Tell me more**), and one
+    board line on TD-20's card that covers TD-30's question, on another card, and names that row."""
+    asks = {"owner": "grinder", "for_page": "for-you", "blocked_by": ["decision (paul)"], "priority": "medium"}
+    entries = [{"id": i, "title": f"entry {i}", **asks} for i in ("TD-10", "TD-30", "TD-040")]
+    line = {"at": 3, "text": "decide — **Which way?** Context: TD-20, TD-30. Due: 2026-10-16.",
+            "context": "TD-20", "kind": "decide", "decided": None, "due": TODAY, "answers": ["a", "b"],
+            "refs": ["TD-20", "TD-30"], "parts": ["TD-30"], "key": "board:feed0001",
+            "overdue_days": 0, "due_tag": "due today"}  # fmt: skip
+    board = {"root": "/r/s", "board": "/r/s/docs/user_attention.md", "items": [line]}
+    return {"/r/s": {"name": "s", "root": "/r/s", "ledger": {"path": "docs/ledger", "entries": entries},
+                     "boards": {"today": TODAY, "boards": [board]}}}  # fmt: skip
+
+
+def outcome() -> dict:
+    """A `blocked` outcome of TD-10's answered question: its Lift is on the entry's own row, not on the outcome's."""
+    return mail("m6", "could not do it", about="s#TD-10", closed_reason="replied", closed_at=at(2), answer_given="yes",
+                outcome={"state": "blocked", "text": "red", "at": at(1)})  # fmt: skip
+
+
+class Seeded(Home):
+    """The pair's home, serving the repo reading too."""
+
+    def client(self):
+        base, home_ = super().client(), self
+
+        class Client(base):
+            async def call(self, method, **kw):
+                if method == "repos":
+                    home_.calls.append(method)
+                    return copy.deepcopy(home_.repos)
+                return await super().call(method, **kw)
+
+        return Client
+
+
 def home(repo2: bool = False) -> Home:
-    h = Home()
-    h.queue, h.entries = seeded(repo2), items()
+    h = Seeded()
+    h.queue, h.entries, h.repos = seeded(repo2), [*items(), outcome()], ledger()
     return h
 
 
@@ -105,8 +148,15 @@ def test_the_one_card_draws_as_it_does_among_them_all(ui, monkeypatch):
         return re.sub(r' data-asked="[^"]*"', "", ui.get(path).text)
 
     narrow = {p: text(p) for p in paths}
-    monkeypatch.setattr(ui.ui, "card_page_ids", lambda *a: None)  # every card shaped
+    monkeypatch.setattr(ui.ui, "card_page_ids", lambda *a: None)  # every row attached, every card shaped
     assert narrow == {p: text(p) for p in paths}
+    # the seed's rows that decide about one another: a line standing for another card's question and naming its row,
+    # a blocked outcome with its Lift on the entry's row, and a question whose button is **Tell me more**
+    line, other = narrow[url("s#TD-20")], narrow[url("s#TD-30")]
+    assert "Which way?" in line and "entry TD-30" not in other and "mentioned in" in other
+    lift = narrow[url("s#TD-10")]
+    assert "could not do it" in lift and ">Lift the hold</button>" in lift
+    assert "Tell me more" in narrow[url("s#TD-040")]
     for group in ("in_progress", "waiting", "up_next", "kept", "loose", "completed"):
         assert any(f'data-group="{group}"' in t for t in narrow.values()), group
     assert any('data-goto="/card/' in t for t in narrow.values())
@@ -190,7 +240,95 @@ def test_however_many_units_left_one_index_and_one_more_view(ui, monkeypatch):
     spy = Spy(monkeypatch)
     ui.get(url("s#TD-20", True, units(UNITS)))
     assert spy.index == 1
-    assert sorted(spy.open) == ["s#TD-20"] and len(spy.kept) == len(set(spy.kept))
+    # the card's own, and each open card a unit names besides, each shaped once
+    assert sorted(spy.open) == ["s#TD-040", "s#TD-10", "s#TD-20"] and len(spy.kept) == len(set(spy.kept))
+
+
+def attached(monkeypatch) -> list[str]:
+    """The card of each row made an item, as `attach` makes them."""
+    made: list[str] = []
+    put = queue_mod._Attaching.put
+
+    def counted(at, e, *a):
+        made.append(str(e.get("on_card") or ""))
+        return put(at, e, *a)
+
+    monkeypatch.setattr(queue_mod._Attaching, "put", counted)
+    return made
+
+
+@pytest.mark.parametrize(
+    ("cid", "cards"),
+    [
+        ("s#TD-20", {"s#TD-20"}),
+        ("s#TD-10", {"s#TD-10"}),
+        ("s#TD-007", set()),  # a completed card with no item: nothing is made
+        ("loose:other#TD-9", {"loose:other#TD-009"}),
+        ("s#TD-999", set()),
+    ],
+)
+def test_a_cards_page_makes_the_items_of_the_cards_its_id_can_name_alone(ui, monkeypatch, cid, cards):
+    made = attached(monkeypatch)
+    ui.get(url(cid))
+    assert set(made) == cards
+
+
+@pytest.mark.parametrize(
+    ("q", "cards"),
+    [
+        ("item=m1", {"s#TD-20"}),
+        ("item=m2", {"s#TD-3"}),
+        (units(["m:m3", "r:s#TD-9"]), {"s#TD-6"}),  # the row's card is read from the reading: no item of it is made
+        (units(["r:other#TD-9"]), {"loose:other#TD-009"}),
+    ],
+)
+def test_another_card_is_attached_only_for_the_items_asked_about(ui, monkeypatch, q, cards):
+    made = attached(monkeypatch)
+    ui.get(url("s#TD-999", True, q))
+    assert set(made) == cards
+
+
+def test_a_re_read_whose_units_the_card_holds_makes_no_index_of_the_rows(ui, monkeypatch):
+    spy = Spy(monkeypatch)
+    made, indexed = attached(monkeypatch), []
+    real = queue_mod.CardPageElsewhere._items.func
+    monkeypatch.setattr(queue_mod.CardPageElsewhere, "_items", property(lambda e: indexed.append(1) or real(e)))
+    ui.get(url("s#TD-20", True, units(["r:s#TD-20", "r:s#TD-21", "m:m1", "m:board:/r/s:board:feed0001"])))
+    assert set(made) == {"s#TD-20"} and not indexed and spy.index == 0
+    ui.get(url("s#TD-20", True, units(["m:m2"])))
+    assert indexed and set(made) == {"s#TD-20", "s#TD-3"}
+
+
+@pytest.mark.parametrize(
+    ("cid", "listed"),
+    [("s#TD-040", 1), ("s#TD-20", 1), ("s#TD-10", 0), ("s#TD-30", 0), ("s#TD-6", 0), ("s#TD-999", 0)],
+)
+def test_the_open_entries_are_listed_once_and_only_where_an_item_asks(ui, monkeypatch, cid, listed):
+    """TD-040 holds a ledger question and TD-20 a board line's; the others' cards hold mail and outcomes alone."""
+    got: list[int] = []
+    real = ui.ui.OpenEntries._ids.func
+
+    def ids(self):
+        got.append(1)
+        return real(self)
+
+    prop = cached_property(ids)
+    prop.__set_name__(ui.ui.OpenEntries, "_ids")
+    monkeypatch.setattr(ui.ui.OpenEntries, "_ids", prop)
+    ui.get(url(cid))
+    assert len(got) == listed
+
+
+def test_an_id_is_spelled_only_where_its_number_is_the_asked_ones(monkeypatch):
+    spelled: list[str] = []
+    real = queue_mod._spelled
+    monkeypatch.setattr(queue_mod, "_spelled", lambda c: spelled.append(c) or real(c))
+    q = {"cards": [{"id": i, "top": {"qid": i}} for i in ("s#TD-7", "s#TD-17", "s#TD-70", "s#TD-007")], "completed": []}
+    assert queue_mod.card_page_ids(q, (), "s#TD-007") == {"s#TD-7", "s#TD-007"}
+    assert "s#TD-17" not in spelled and "s#TD-70" not in spelled
+    loose = ["loose:o#TD-9", "loose:o#TD-19", "loose:o#TD-009", "s#TD-9"]
+    assert queue_mod.card_page_ids(q, loose, "loose:o#TD-9") == {"loose:o#TD-9", "loose:o#TD-009"}
+    assert queue_mod.card_page_ids(q, (), "nothing") == set()
 
 
 class Boards:
