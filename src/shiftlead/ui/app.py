@@ -2519,8 +2519,8 @@ def forge_rows(repos: Mapping[Any, Any] | None) -> list[tuple[str, str | None, s
 _NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox|/api/queue/find|/inbox|/queue|/card/.+")
 
 # the pages whose route asks `whoami` beside its own reads; every other page has it asked in front (§4.5 *The Sessions
-# page's own time*, TD-4743, *The Inbox's own time* and *The card page's own time*)
-_ASKS_WHOAMI = re.compile(r"/|/inbox|/repo/[^/]+|/queue|/card/.+")
+# page's own time*, TD-4743, *The Inbox's own time*, *The card page's own time* and *The Settings page's own time*)
+_ASKS_WHOAMI = re.compile(r"/|/inbox|/settings|/repo/[^/]+|/queue|/card/.+")
 # of those, the pages whose route asks a due settings read itself, beside its other reads, and waits for it; the
 # Inbox's, the Queue's and a card's page's is asked beside the page (`_NOT_HELD_BY_SETTINGS`)
 _ASKS_SETTINGS = re.compile(r"/|/repo/[^/]+")
@@ -8970,9 +8970,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         profiles, default, profile_notes = await asyncio.to_thread(settings_profiles)
         # Every read the page makes at once (§4.5 *Page loads*, TD-884): the RPCs, none waiting on
         # another, and this host's other files on a worker thread, so the loop is not held by a YAML load
-        first, local_files = await asyncio.gather(
+        first, local_files, _ = await asyncio.gather(
             settings_asked(read, list(profiles)),
             asyncio.to_thread(settings_files),
+            h.read_who(request),  # its own standing, beside them (TD-4825)
         )
         for i, r in enumerate(first[:3]):
             if isinstance(r, HTTPException):  # the first of the three refused is the page's, as read in turn
@@ -9008,10 +9009,38 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         node = (info or {}).get("mode") == "node"
         uiconf.set_read(got or None)
         term = setmod.you(got.get("person"))
-        return templates.TemplateResponse(
-            request,
-            "settings.html",
-            {
+        # what the page makes after its reads, each part under a step of its own (TD-4825)
+        # the promote block is read at main's head, a `git show` where main moved (TD-2339, TD-4825): off the loop
+        with timing.step("repo_cards"):
+            repo_cards = await asyncio.to_thread(
+                setmod.repo_cards,
+                local_files["repos"],
+                got.get("repos"),
+                (info or {}).get("pulls"),
+                readings,
+                (info or {}).get("promotes"),
+            )
+        # **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): drawn where org.yml defines it; the
+        # layers' listing may run agent-cadence, so off the loop
+        with timing.step("director"):
+            director = await asyncio.to_thread(
+                setmod.director_card,
+                org.director is not None,
+                got.get("director"),
+                local_files["repos"],
+                repo_roots(readings),
+                # the seat's name as `ao status` lists it, else the org's fixed one (§4.9b, TD-3131)
+                setmod.director_grants(readings, director_mod.seat_name(fleet) or orgmod.DIRECTOR_NAME),
+                None if node else (info or {}).get("prefs"),
+            )
+        with timing.step("chips"):
+            usage_chip = (
+                {} if agent_down else await chip_usage(call, fleet, usage=chip_reads["usage"], gate=chip_reads["gate"])
+            )
+            build = None if agent_down else await chip_build(call, chip_reads["host"])
+        flows = await asyncio.to_thread(team_flows, org)  # its own step, `flows`
+        with timing.step("view"):
+            context = {
                 "usage_cards": [] if usage_moved else setmod.usage_cards(on_file, accounts, usage),
                 "usage_moved": usage_moved,
                 # past the cut-over the Teams section is not drawn (§4.5 screen 16 *What moves*, TD-2903)
@@ -9030,35 +9059,16 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
                     got.get("teams"),
                     sessions=fleet,
                     repos=readings,
-                    flows=await asyncio.to_thread(team_flows, org),
+                    flows=flows,
                     host=info,
                     profiles=profiles,
                     default=default,
                     labels=got.get("labels"),
                 ),
-                # the promote block is read at main's head, a `git show` per checkout (TD-2339): off the loop
-                "repos": await asyncio.to_thread(
-                    setmod.repo_cards,
-                    local_files["repos"],
-                    got.get("repos"),
-                    (info or {}).get("pulls"),
-                    readings,
-                    (info or {}).get("promotes"),
-                ),
+                "repos": repo_cards,
                 # **Sweep** (§4.5a, §4.9b *The switch*, TD-1091): the switch and a line per registered checkout
                 "sweep": setmod.sweep_card(got.get("sweep"), local_files["repos"], fleet, readings, profiles),
-                # **Director** (§4.5a, §4.9b *A level the person sets*, TD-662): drawn where org.yml defines it; the
-                # layers' listing may run agent-cadence, so off the loop
-                "director": await asyncio.to_thread(
-                    setmod.director_card,
-                    org.director is not None,
-                    got.get("director"),
-                    local_files["repos"],
-                    repo_roots(readings),
-                    # the seat's name as `ao status` lists it, else the org's fixed one (§4.9b, TD-3131)
-                    setmod.director_grants(readings, director_mod.seat_name(fleet) or orgmod.DIRECTOR_NAME),
-                    None if node else (info or {}).get("prefs"),
-                ),
+                "director": director,
                 "you": term,
                 # not drawn on a node, or where the read was refused (an older home knows no such call)
                 "personal": None if node or isinstance(first[7], HTTPException) else first[7],
@@ -9097,12 +9107,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
                 "active": "Settings",
                 "agent_down": agent_down,
                 "volatile": local.volatile,
-                "usage": {}
-                if agent_down
-                else await chip_usage(call, fleet, usage=chip_reads["usage"], gate=chip_reads["gate"]),
-                "build_chip": None if agent_down else await chip_build(call, chip_reads["host"]),
-            },
-        )
+                "usage": usage_chip,
+                "build_chip": build,
+            }
+        return templates.TemplateResponse(request, "settings.html", context)
 
     async def settings_asked(read: Callable[..., Awaitable[Any]], profiles: list[str]) -> list[Any]:
         """The Settings page's reads of the home, asked at once (§4.5 *The Settings page's own time*, TD-4780), each

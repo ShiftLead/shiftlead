@@ -168,9 +168,8 @@ def test_settings_reads_each_rpc_once_all_at_once_and_times_its_files(tmp_path, 
     r = c.get("/settings")
     assert r.status_code == 200
     # each once (an empty fleet is the one read the usage chip makes again: no session to name an account)
-    # and `whoami` before the route, as before every page (§4.8a, TD-2456)
-    assert calls[0] == "whoami"
-    assert sorted(m for m in calls[1:] if m != "list") == [
+    # and `whoami` beside them, not before the route (§4.5 *The Settings page's own time*, TD-4825)
+    assert sorted(m for m in calls if m != "list") == [
         "gate",
         "host",
         "personal_read",
@@ -178,8 +177,9 @@ def test_settings_reads_each_rpc_once_all_at_once_and_times_its_files(tmp_path, 
         "settings",
         "tools",
         "usage",
+        "whoami",
     ]
-    assert live["most"] == 8  # the eight the route makes, all in flight at once
+    assert live["most"] == 9  # the eight the route makes and `whoami`, all in flight at once
     steps = _steps(r.headers["server-timing"])
     assert "files" in steps and "flows" in steps
 

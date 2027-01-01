@@ -84,6 +84,12 @@ def block(root: str | Path, at: str | None = None) -> dict[str, str] | None:
     None when there is no `origin/main`, no file at main's head or no such key. Raises ValueError, saying
     why, when the file or the block cannot be used — the caller logs it and skips the repo; it is never
     fatal to the tick. The rest of the file is the clients'."""
+    return _read_block(root, at)[0]
+
+
+def _read_block(root: str | Path, at: str | None = None) -> tuple[dict[str, Any] | None, bool]:
+    """`block`'s read, with whether `git show` gave the file: False where it exited non-zero, which is no file as
+    much as a git that was killed or refused the checkout, so its None is not one to keep (`block_kept`)."""
     ref = f"{at or 'origin/main'}:{paths.REPO_FILE}"
     try:
         cp = subprocess.run(
@@ -93,8 +99,46 @@ def block(root: str | Path, at: str | None = None) -> dict[str, str] | None:
     except (OSError, subprocess.TimeoutExpired) as e:
         raise ValueError(f"{ref} cannot be read: {type(e).__name__}") from None
     if cp.returncode != 0:
-        return None  # no origin/main yet, or no file at main's head: no block, as for a repo without one
-    return _parse_block(cp.stdout, ref)
+        return None, False  # no origin/main yet, or no file at main's head: no block, as for a repo without one
+    return _parse_block(cp.stdout, ref), True
+
+
+_kept_blocks: dict[str, tuple[tuple[Any, ...], dict[str, str] | None]] = {}  # `block_kept`'s, by root (TD-4825)
+
+
+def _main_stamp(root: str | Path) -> tuple[Any, ...] | None:
+    """What moves when `origin/main` does: the stat of its loose ref and of `packed-refs`, each None where absent
+    (git writes both by a rename). None, so nothing is kept, where that does not tell it: a `.git` that is no
+    directory, or a reftable."""
+    git = Path(root) / ".git"
+    if not git.is_dir() or (git / "reftable").exists():
+        return None
+    out: list[Any] = []
+    for f in (git / "refs" / "remotes" / "origin" / "main", git / "packed-refs"):
+        try:
+            st = f.stat()
+        except FileNotFoundError:
+            out.append(None)
+        except OSError:
+            return None
+        else:
+            out.append((st.st_mtime_ns, st.st_size, st.st_ino))
+    return tuple(out)
+
+
+def block_kept(root: str | Path) -> dict[str, str] | None:
+    """`block(root)` for a page (design §4.5 *The Settings page's own time*, TD-4825): what a `git show` that
+    gave the file read is kept by the ref it was read from, so a page starts no git process for such a repo while
+    its `origin/main` has not moved. A failure is not kept: a ValueError is raised, a `git show` that exited
+    non-zero answers None, and both are asked again."""
+    stamp = _main_stamp(root)  # before the read: a ref that moves during it is read again next time
+    held = _kept_blocks.get(str(root))
+    if stamp is not None and held is not None and held[0] == stamp:
+        return held[1]
+    got, answered = _read_block(root)
+    if stamp is not None and answered:
+        _kept_blocks[str(root)] = (stamp, got)
+    return got
 
 
 def block_at(tree: str | Path) -> dict[str, str] | None:
