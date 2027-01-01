@@ -59,6 +59,7 @@ class Choice:
     flow: Mapping[str, Any] = field(default_factory=dict)
     pr: int | None = None
     aside: frozenset[str] = frozenset()  # the stages a move to which sets the pull request aside
+    waits: int = 0  # a `build-waits` the count of the entry's waits stopped (§4.9c *A build whose entry has to wait*)
 
     def closes(self, move: str) -> bool:
         """Whether an answer making `move` closes the open pull request."""
@@ -98,7 +99,9 @@ def choice(
     required = [CARRY] if blocked else []
     if outcome == "not-needed":
         required += [ARCHIVE, *((key,) if key in keys and key not in (CARRY, ARCHIVE, NOT_YET, MERGE) else ())]
-    if blocked and blocked.get("cap"):
+    if blocked and blocked.get("waits"):
+        why = f"the entry has waited {blocked['waits']} times already"
+    elif blocked and blocked.get("cap"):
         why = f"it has made {doc.get('max-moves', flow3.MAX_MOVES)} moves between stages, the most its flow allows"
     elif blocked:
         did = "sent it back" if outcome in ("changes-wanted", "design-needs-changing") else f"ended it as {said}"
@@ -118,13 +121,17 @@ def choice(
         flow={} if blocked else dict(flow),
         pr=int(pr) if pr else None,
         aside=aside,
+        waits=int(blocked.get("waits") or 0) if blocked else 0,
     )
 
 
 def _moves_told(c: Choice) -> list[str]:
     out = []
     closes = f", and its open pull request #{c.pr} is closed too, which the home adds to the answer" if c.pr else ""
-    if c.stopped:
+    if c.waits:
+        goes = "is merged by the home" if c.stopped == "merge" else f"goes on to its review, the stage {c.stopped}"
+        out.append(f"- `{CARRY}`: the wait {goes}, and the next wait is asked about too")
+    elif c.stopped:
         out.append(
             f"- `{CARRY}`: the move that was stopped, to the stage {c.stopped}, its count started again"
             f"{closes if c.closes(CARRY) else ''}"

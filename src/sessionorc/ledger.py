@@ -1593,6 +1593,27 @@ class Registry:
             self._read[root] = None if led is None else (ids_in(led), _archived(arch), lb.prefixes(led))
         return self._read[root]
 
+    def root_of(self, repo: str) -> Path | None:
+        """The listed checkout `repo` names, or None."""
+        return self._find(repo)
+
+    def entry_text(self, item: str) -> str | None:
+        """The file of the open entry `<repo>#TD-NNN` as this class reads its ledger, None where it cannot be read or
+        the ledger is one file."""
+        m = lb.XREPO_ITEM_RE.match(item)
+        root = None if m is None else self._find(m.group(1))
+        if m is None or root is None or (got := self._repo(root)) is None:
+            return None
+        tid = entryid.spelled(m.group(2), got[0])
+        ref = default_ref(root)
+        path = f"{ledger_path(root)}/{tid}.md"
+        if ref is not None:
+            return _git(root, "show", f"{ref}:{path}")
+        try:
+            return (root / path).read_text(encoding="utf-8")
+        except OSError:
+            return None
+
     def holds(self, root: Path) -> set[str] | None:
         """Every id the checkout at `root` holds, open or archived, as this class reads it; None where its ledger
         cannot be read."""
