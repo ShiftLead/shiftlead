@@ -2,17 +2,18 @@
  "id": "TD-4884",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4884",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4884",
  "pr": 7647,
- "entered_at": "2027-01-01T21:48:57Z",
+ "entered_at": "2027-01-01T21:52:39Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "1f2d3c10ef4f56b2976209a678d2b47be52605ed",
+   "head": "95feec8d1e258f5171327e3219c8dee49e0c668f",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T21:48:57Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready to merge at 95feec8d1e. 5 findings, all minor; none changes what is built. Carry them into TD-4892/TD-4893. 1. minor. Design 4.5 item 6 says the records are live, never a build behind. The pair can stand with no live subscription: RowsKeeper._run calls lost() and sleeps RETRY (5 s) while the builder task still runs, and _put sets down = None whatever the subscription's state. In that window the records are only the last build's. TD-4893 could have the pair not stand for these reads until subscribed again. 2. minor. The cost of adding intake to every build is unmeasured and TD-4893's done-when cannot show it. rows_replay answers from a file (read_ms is not the home's time) and item 5 has capture stand in for intake. The design says the notes are read on a thread, but rpc_intake's views and places (_intake_view, _intake_place per repo) run on the home's loop, which this design is sparing. Only TD-4894 step 5 would see it; time one intake call on the live home in TD-4893. 3. minor. The synopsis's What it assumes says everything was measured or read in code. The design says intake was not timed, and \"a build waits no longer for them\" rests on it. 4. minor. \"Two of the twenty stay over a second\" (synopsis: \"that was two loads in twenty\") counts server time less the slowest read. The bound is click to content, some 0.2 s more on TD-4847's figures: by that, the 858, 894 and 977 ms loads are over too (about 4 of 20 with the title search gone). 5. minor. \"some 58 ms of the loop\" for list (design item 6, and again under What it costs) is not in docs/history/TD-4884.md, which has only list's round trip: median 112, quickest 79 ms. Checked and holding: the read counts (six, five, three), the title walk in entries_review.titles, push and list built by the same view function, and the ping figures against the history's series.",
+   "by": "ao-shiftlead-first-read-td-4884",
+   "to": "second-read",
+   "head": "95feec8d1e258f5171327e3219c8dee49e0c668f",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4884",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T21:49:27Z",
+    "ended": "2027-01-01T21:52:39Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1557370,
+      "cache_write": 157728,
+      "input": 28,
+      "output": 16668,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9534
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 32,
+      "output": 21353,
+      "cache_read": 1784048,
+      "cache_write": 161667,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0387
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T21:52:39Z"
   }
  ],
  "intent": null,
