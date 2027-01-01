@@ -180,8 +180,8 @@ not mix:
   adds). No flow or team sets them. Called a *support seat* until 2026-11-22.
   — *proposed* 2026-11-22 (design §4.9c, §4.9d).
 - **explanation** — the few short parts a session that did not do the work, the **explainer** (a built-in seat), writes on
-  a question that waits on the person: what it is, what matters, the recommendation and why, what waiting costs. It is
-  drawn on the card (*designed, not built*, TD-4168) and changes nothing about the question (design §4.9i, TD-4162). *Not:* the
+  a question that waits on the person: what it is, what matters, the recommendation and why, what waiting costs.
+  It is drawn on the card and changes nothing about the question (design §4.9i, TD-4162). *Not:* the
   question's context, which its asker writes; a synopsis. — *proposed* 2026-12-26.
 - **built-in set** — a name, a model for each **built-in seat** (the sorter's in `default` alone) and a list of logins in order. A repo
   uses one set, `default` unless it names another, and the Built-in seats page sets them. — *proposed* 2026-11-22

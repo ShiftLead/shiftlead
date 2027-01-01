@@ -47,9 +47,15 @@ whole keeps its rows but leaves the move to the next whole one, so a page that r
 readings past the cards under them. Every page's stream is sent `{event: "rows", rev}` when it moves, as `counts` is,
 and a page re-reads on it.
 
+**The Queue's view of the reading** (§4.5 *The Queue's own time* item 4; TD-4824): `of_reading(queue)` is made of the
+build's `queue` reading in its end, on the end's thread, and kept in the pair (`Pair.step`), so a load of the kept
+pair does not make it, nor does the find's index, which is handed it. It is shared and never written. One that raises is
+logged and the pair has none.
+
 **The find's index** (§4.4 *The find's index is made after the rows are kept*; TD-4157) is no part of a build. The
-keeper keeps the build's `queue` reading beside the kept one, and `index(queue, got)` makes from both, on a worker
-thread, what the Queue's find matches against: at an ask (`found`) where the kept reading has none, and, for `IN_USE`
+keeper keeps the build's `queue` reading beside the kept one, and `index(queue, got, step)` makes from them and that
+half, on a worker thread, what the Queue's find matches against: at an ask (`found`) where the kept reading has none,
+and, for `IN_USE`
 after the last ask, after each reading is put in place and its `rows` event sent. A reading put in place drops the old
 index. One is made at a time, by a task apart from the builder's (`_maker`): asks that need the same one wait for it
 together, of the readings put in place meanwhile only the newest is made next, and an ask whose reading was replaced
@@ -315,6 +321,7 @@ class Ended(NamedTuple):
     inbox_moved: bool
     blob: bytes
     ms: float
+    step: Any = None  # `of_reading`'s, of the build's `queue` reading
 
 
 def agent_gone(e: BaseException) -> bool:
@@ -385,6 +392,7 @@ class Pair(NamedTuple):
     stands: bool
     inbox_rev: int
     at: float  # when `got` was put in place (monotonic)
+    step: Any = None  # what `of_reading` made of `queue` at its build, None where there is none
 
 
 class Stamp(NamedTuple):
@@ -415,8 +423,8 @@ class Boxing:
 class Making:
     """A find index to be made, or being made: of the reading `serial` names, the asks that wait sharing `made`."""
 
-    def __init__(self, serial: int, queue: Any, got: Any, made: asyncio.Future[Any]) -> None:
-        self.serial, self.queue, self.got, self.made = serial, queue, got, made
+    def __init__(self, serial: int, queue: Any, got: Any, step: Any, made: asyncio.Future[Any]) -> None:
+        self.serial, self.queue, self.got, self.step, self.made = serial, queue, got, step, made
 
 
 class Heard(NamedTuple):
@@ -471,11 +479,16 @@ class RowsKeeper:
         keep: Callable[[dict[str, Any]], None] | None = None,
         parts: Callable[[dict[str, Any]], tuple[Any, Any]] | None = None,
         present: Callable[[dict[str, Any], Hold], tuple[bool, bool]] | None = None,
-        index: Callable[[Any, dict[str, Any]], Any] | None = None,
+        index: Callable[[Any, dict[str, Any], Any], Any] | None = None,
+        of_reading: Callable[[Any], Any] | None = None,
         boxes_of: Callable[[dict[str, Any], str], Any] | None = None,
         repo_parts: Callable[[dict[str, Any], Any], dict[str, Any]] | None = None,
     ) -> None:
         self._build = build
+        # what of the Queue's view the `queue` reading alone decides, made at each build's end (§4.5 *The Queue's own
+        # time* item 4, TD-4824): shared by every load of the kept pair and never written
+        self._of_reading = of_reading
+        self._step: Any = None
         # a reading's two comparisons (§4.5 *Two revisions*, TD-3262): what moves `rev`, and the Inbox part, which
         # moves `inbox_rev`; without it the reading whole moves `rev` and there is no Inbox part
         self._parts = parts or (lambda got: (got, None))
@@ -620,7 +633,7 @@ class RowsKeeper:
             and self._kept_press >= self.presses
             and readcount.at_or_past(self.counts, at)
         )
-        return Pair(self._queue, self._kept, self.held(), self.rev, stands, self.inbox_rev, self._put_at)
+        return Pair(self._queue, self._kept, self.held(), self.rev, stands, self.inbox_rev, self._put_at, self._step)
 
     def kept_now(self) -> tuple[dict[str, Any], Hold] | None:
         """The kept reading and the rows presses hold out of it, read in one step with no await: shared with every
@@ -657,7 +670,7 @@ class RowsKeeper:
                 return m.made
         older = self._next_making
         made = older.made if older is not None else asyncio.get_running_loop().create_future()
-        self._next_making = Making(self.builds, self._queue, self._kept, made)
+        self._next_making = Making(self.builds, self._queue, self._kept, self._step, made)
         if self._maker_task is None or self._maker_task.done():
             # a context of its own: never the asking request's, whose memo and figures end with it
             self._maker_task = asyncio.get_running_loop().create_task(self._maker(), context=contextvars.Context())
@@ -669,11 +682,11 @@ class RowsKeeper:
             self._making, self._next_making = m, None
             index = None
             try:
-                index = await asyncio.to_thread(self._make_index, m.queue, m.got)  # type: ignore[arg-type]
+                index = await asyncio.to_thread(self._make_index, m.queue, m.got, m.step)  # type: ignore[arg-type]
             except Exception:  # an ask then derives, and says what it meets
                 log.warning("rows: the find's index could not be made", exc_info=True)
-            held = [m.queue, m.got]
-            m.queue = m.got = None
+            held = [m.queue, m.got, m.step]
+            m.queue = m.got = m.step = None
             if m.serial == self.builds:  # a failed one too: not tried again for this reading
                 self._index = (m.serial, index)
             m.made.set_result(index)
@@ -889,8 +902,8 @@ class RowsKeeper:
             facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n", "work", "queue", "records")}
             whole = bool(got.pop("whole", True))
             # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
-            end = await asyncio.to_thread(self._end, got, self._kept_parts, facts.get("queue"))
-            old = [self._kept, self._kept_parts, self._queue, self._index]  # freed below, not in the step
+            end = await asyncio.to_thread(self._end, got, self._kept_parts, facts["queue"])
+            old = [self._kept, self._kept_parts, self._queue, self._step, self._index]  # freed below, not in the step
             numbers = dict(self.repo_revs)
             line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved, began)
         except asyncio.CancelledError:
@@ -925,7 +938,7 @@ class RowsKeeper:
                 await asyncio.to_thread(self._keep, line)
         return True
 
-    def _end(self, got: dict[str, Any], was: tuple[Any, Any] | None, queue: Any = None) -> Ended:
+    def _end(self, got: dict[str, Any], was: tuple[Any, Any] | None, queue: Any) -> Ended:
         """A build's end, on a worker thread (module docstring): nothing here is the keeper's until `_put`."""
         t0 = time.perf_counter()
         rest, inbox = self._parts(got)
@@ -935,7 +948,14 @@ class RowsKeeper:
         last = self._kept_by_repo  # replaced by `_put`, never changed in place
         changed = {n for n, part in by_repo.items() if n not in last or not same(part, last[n])}
         blob = pickled(got)
-        return Ended((rest, inbox), by_repo, changed, moved, inbox_moved, blob, (time.perf_counter() - t0) * 1000)
+        step = None
+        if queue is not None and self._of_reading is not None:
+            try:
+                step = self._of_reading(queue)
+            except Exception:  # a load then makes it itself, and says what it meets
+                log.warning("rows: the Queue's view of the reading could not be made", exc_info=True)
+        ms = (time.perf_counter() - t0) * 1000
+        return Ended((rest, inbox), by_repo, changed, moved, inbox_moved, blob, ms, step)
 
     def _put(  # noqa: C901 — TD-3721
         self,
@@ -997,7 +1017,7 @@ class RowsKeeper:
         self._kept_n, self.builds = facts["repos_n"], self.builds + 1
         timing.RECENT.setdefault("rows", deque(maxlen=timing.KEPT)).append({"build": line["build_ms"]})
         self._kept, self._blob, self.counts = got, end.blob, facts["counts"]
-        self._queue, self._index = facts.get("queue"), None
+        self._queue, self._step, self._index = facts.get("queue"), end.step, None
         self._records = facts.get("records")
         self._put_at = time.monotonic()
         self._kept_parts, self._kept_press = end.parts, press

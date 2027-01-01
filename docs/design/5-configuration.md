@@ -198,8 +198,11 @@ reach:                                        # §4.5b *The setting*: the person
   **`builtins.<set>`** holds a built-in set — `label`, `models` (a model under `tech-lead`, `prompts`,
   `board-answers`, `unheld-pull-requests`, `sweeper`, and `explainer`) and `logins` in order — and `repos.<repo>.builtins` names the
   set a repo uses, `default` where absent; `builtins.default` always exists (§4.9d *The built-in seats and
-  their page*). They are written by the Built-in seats page's own calls and, for `builtins.default`, by the window's move (§4.9e); absent, `default` reads as the package's models and an empty list. `cut_over: <date>`, at the top of the file, is written once by the window
-  (§4.9e) and gates the team page's writes. **`sweep:` after the cut-over** keeps `on`, `every` and each
+  their page*). They are written by the Built-in seats page's own calls and, for `builtins.default`, by a new
+  home's first start where it writes the file whole (§4.9e *A new home, and one of the old shape*); absent,
+  `default` reads as the package's models and an empty list. `cut_over: <date>`, at the top of the file, is
+  written once, by a new home's first start (an older home's was written by the switch-over, §4.9e), and gates
+  the team page's writes. **`sweep:` after the cut-over** keeps `on`, `every` and each
   repo's `repos.<repo>.sweep` switch; **`profile` goes**, the sweeper being a built-in seat that runs
   on the model and a login of the built-in set its repo uses. Whether a team is
   started is not here: it is a mark on the home's `host` record, with when and by whom it was stopped, a
@@ -809,7 +812,9 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
 
 - Org (§4.9): the teams each registered repo defines in its own `.shiftlead.yml`, aggregated with
   the org file, which holds what no one repo can: the project headings over repos, a team kept out of its repo's file, `place:`
-  and the install's `roles:` overlay; `org.yml`, `profiles.yml` (until the switch-over takes it out), `logins.yml` (§4.2b) and `settings.yml` are tracked by a git work tree in `~/.shiftlead/` at the home (§4.9 *The org is an aggregate*, *What is
+  and the install's `roles:` overlay; `org.yml`, `profiles.yml` (where a home still has one), `logins.yml` (§4.2b)
+  and `settings.yml` are tracked by a git work tree in `~/.shiftlead/` at the home (§4.9 *The org is an aggregate*,
+  *What is
   left at the home has a history*).
   The org file: `~/.shiftlead/org.yml` on the UI host — projects, teams, and an org-wide `roles:`
   roster that sits between the package's built-ins and a repo's own, each preset checked key by key
