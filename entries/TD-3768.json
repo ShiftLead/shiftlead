@@ -2,22 +2,29 @@
  "id": "TD-3768",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3768",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3768",
  "pr": 7626,
- "entered_at": "2027-01-01T19:39:08Z",
+ "entered_at": "2027-01-01T19:43:39Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "deafebbde72578634f0bc56cf0f4c6593d90c64e",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T19:39:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at deafebbde7 against the Done when and design 4.9c, 4.4 and 6: the offer and pass hold, answer_over in every answer write, pr_waits and entry_waits all do what the entry says; the five changed test files pass (558) and the precheck is green at this head. Three minor findings. (1) minor: src/sessionorc/queue.py _rest_word gives 'waiting' only for an id. blocked_behind also returns a step (<someone else>), a retired or an unreadable item, so an unclaimed row whose pull request is held on: entry by one of those reads 'ready' (run: _state_word with blocked_by ['step (ann)'] and a green pull request gives 'ready'), though no session is offered; it should read 'waiting'. (2) minor: two Done when lines have no test that walks them: an offered answer's answer_over still holding at a later stage after a move (stage_end leaves the field alone, so it works), and an id taken off Blocked by and put back. (3) minor: the red_prs docstring in src/sessionorc/workorders.py (One entry_waits names...) still lists only the person, a date or an event, not an entry that blocks it.",
+   "by": "ao-shiftlead-review-td-3768",
+   "to": "protected-read",
+   "head": "deafebbde72578634f0bc56cf0f4c6593d90c64e",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3768",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T19:39:57Z",
+    "ended": "2027-01-01T19:43:39Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 326696,
+      "cache_write": 107642,
+      "input": 10,
+      "output": 4655,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0196
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T19:43:39Z"
   }
  ],
  "intent": null,
