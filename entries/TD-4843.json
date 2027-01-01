@@ -2,22 +2,29 @@
  "id": "TD-4843",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4843",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4843",
  "pr": 7600,
- "entered_at": "2027-01-01T10:10:00Z",
+ "entered_at": "2027-01-01T10:12:24Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "699a1bdba451ef01448173228e9bf4e8883e2144",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T10:10:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 699a1bdb. 6 findings, 2 build-changing. The four CSS rules and the five others match a parse of app.css. 1. build-changing: the minute's resend is left out. partsput._due re-puts any part last put 60 s ago, the same or not (RESEND), and app.js syncGroups swaps every summary or line it is sent. So the synopsis's \"a minute passing no longer sends and redraws a team\" is false: only a minute turning inside that minute is saved. It also breaks Worth keeping's third clause (and TD-4851's check of it): on a page open over a minute, a making with a moved repo figure also carries every summary then due, so \"a message over 60 KB that carries a team's summary where only its repo's figures had moved\" happens in normal running. Say what the resend still does; bound the clause (and TD-4849's first Done-when) to parts put under a minute ago. 2. build-changing: a ledger figure does move the summary outside the Repo facet. team_summary.html's TDs in motion facet, for a team with nothing claimed, writes \"N pickable entries wait\" from m.repo.ledger.kind. So design item 3 (\"does not send or draw the team's other two facets\") and TD-4849's Done-when (\"no summary\") are false for such a team. Move that count into the facet part or a part of its own, or say the exception. 3. minor: TD-4848's Done-when asks equal digests an hour apart, but the facet and line carry bare ages in hovers (org.repo_facet's red_title, \"conflicting 2m\"), which the design keeps. Say the reading has no red pull request. 4. minor: TD-4851's Done-when allows \"or the entry that takes them there is filed\", weaker than TD-4843's \"under 300 ms\"; say it is meant, or drop it. 5. minor: the synopsis says the kept script then starts in about 14 ms; the design says three of four loads (73 in the other), and six loads in one had none. It also says \"from the second visit\"; the design says used from the third. 6. minor: design item 3's \"until the facet's next sending, within a minute\" can be near two: the resend is due after 60 s, and a quiet home makes groups only a minute after the last making.",
+   "by": "ao-shiftlead-first-read-td-4843",
+   "to": "design",
+   "head": "699a1bdba451ef01448173228e9bf4e8883e2144",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4843",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T10:10:21Z",
+    "ended": "2027-01-01T10:12:24Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 785993,
+      "cache_write": 112104,
+      "input": 20,
+      "output": 9754,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6246
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T10:12:24Z"
   }
  ],
  "intent": null,
