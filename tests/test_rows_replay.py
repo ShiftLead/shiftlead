@@ -121,6 +121,9 @@ def test_a_builds_end_is_timed_on_the_checkouts_own_keeper(replay, tmp_path, mon
     first, held = asyncio.run(run())
     assert first["end"] >= 0 and held["stall"] >= 190 and held["end"] >= held["stall"] - 10
     assert played.keeper.builds == 2 and played.moved == 2 and gc.isenabled()
+    # the end it times is the app's: each repo's part, the Queue's view, and the rows line's own figure (TD-4842)
+    assert played.keeper._kept_by_repo and played.keeper._of_reading is ui.reading_step
+    assert 0 < first["keep"] <= first["end"]
 
 
 def test_where_two_checkouts_rows_differ_is_said_by_path(replay):

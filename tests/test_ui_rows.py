@@ -1516,6 +1516,35 @@ def test_the_compare_hands_equality_no_container_of_its_first_levels(monkeypatch
     assert not rows.same([1, 2, 3], [0, 2, 3]) and handed == [1, 0], "it stops at the first difference"
 
 
+@pytest.mark.parametrize("depth", range(9))
+def test_the_compare_without_the_clocks_words_answers_as_two_unclocked_copies_do(depth):
+    leaves = [
+        ({"x": 1, "age": "1m"}, {"x": 1, "age": "2m"}),  # a clock's word alone
+        ({"x": 1, "age": "1m"}, {"x": 1}),
+        ({"x": 1, "age": "1m"}, {"x": 2, "age": "1m"}),
+        ({"x": 1}, {"x": 1, "y": 2}),
+        ([{"left": "3h"}], [{"left": "2h"}]),
+        ([{"left": "3h"}], [{"left": "3h"}, {}]),
+        (({"age": 1},), [{"age": 2}]),  # a tuple reads as a list once copied
+        ({"x": 1}, None),
+        ([1, 2], [2, 1]),
+    ]
+    for a, b in leaves:
+        x, y = _nested(depth, a), _nested(depth, b)
+        want = rows.unclocked(x) == rows.unclocked(y)
+        assert rows.same_unclocked(x, y) is want, (depth, a, b)
+        assert rows.same_unclocked(y, x) is want, (depth, b, a)
+
+
+def test_the_compare_without_the_clocks_words_copies_nothing_of_what_stands_equal(monkeypatch):
+    def copied(x):
+        raise AssertionError("a copy of an equal value")
+
+    a = _nested(8, [{"id": "TD-1", "age": "1m"}])
+    monkeypatch.setattr(rows, "unclocked", copied)
+    assert rows.same_unclocked(a, _nested(8, [{"id": "TD-1", "age": "1m"}]))
+
+
 def test_a_reading_put_out_of_place_is_let_go_piece_by_piece_and_never_written():
     """Each container of the first levels is gone before what it holds, and a part shared elsewhere stands as it was."""
 

@@ -12,7 +12,6 @@ from sessionorc.reading import resolved
 
 from ..ending import shells_of
 from .org import team_repo
-from .rows import unclocked
 
 # the record's own fields the Repo page's lists, columns, people and standings read; a delta that moves none of them
 # (a terminal's last line, a context reading) redraws the card alone. Of `git` it is the branch alone, and of `shells`
@@ -139,8 +138,8 @@ def _card_of(card: Mapping[str, Any], name: str) -> Mapping[str, Any]:
 
 def repo_parts(got: Mapping[str, Any], queue: Any, roots: Mapping[str, str], person: str) -> dict[str, Any]:
     """Each repo's part of a rows build, by name (`roots`: name → checkout): its lists' kept part, its open board
-    rows, its group of For you and the Queue's cards that hold an entry of its, in the reading's order. The words a
-    clock moves are left out."""
+    rows, its group of For you and the Queue's cards that hold an entry of its, in the reading's order. The parts hold
+    the build's own objects, and the words a clock moves are the comparison's to leave out (`rows.same_unclocked`)."""
     board = (got.get("board") or ([], ""))[0]
     ledger = (((got.get("people") or {}).get(person)) or {}).get("ledger") or {}
     groups = {str(g.get("repo") or ""): g for g in ledger.get("groups") or () if isinstance(g, Mapping)}
@@ -148,12 +147,10 @@ def repo_parts(got: Mapping[str, Any], queue: Any, roots: Mapping[str, str], per
     out: dict[str, Any] = {}
     for name, root in roots.items():
         want = str(resolved(root))
-        out[name] = unclocked(
-            {
-                "lists": (got.get("lists") or {}).get(root),
-                "board": [b for b in board if str(resolved(str(b.get("root") or ""))) == want],
-                "ledger": groups.get(name),
-                "cards": [_card_of(c, name) for c in cards if name in (c.get("repos") or ())],
-            }
-        )
+        out[name] = {
+            "lists": (got.get("lists") or {}).get(root),
+            "board": [b for b in board if str(resolved(str(b.get("root") or ""))) == want],
+            "ledger": groups.get(name),
+            "cards": [_card_of(c, name) for c in cards if name in (c.get("repos") or ())],
+        }
     return out
