@@ -2,22 +2,29 @@
  "id": "TD-4830",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4830",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4830",
  "pr": 7589,
- "entered_at": "2027-01-01T07:20:12Z",
+ "entered_at": "2027-01-01T07:28:04Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ebfefe497bff3cdb39c1a7a5041a9c0f801213d5",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T07:20:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ebfefe497b. Three minor findings, none blocking. 1. minor: design \u00a74.5 (What a page that has just loaded does...) says a card's load digest goes 'when the Repo page drops it'; app.js's syncGroups (drop) keeps it, and cardLess draws the card because it is not on the page. Same result, and the PR body says so, but the design's list does not: reword it. 2. minor: comments cut from what they describe: in app.js the new sameElement sits between syncGroups' own comment and syncGroups, and in app.css the new .repopage .tgroup rule sits between the 'band of homes' comment and .homesband. 3. minor: templates/repo_line.html's head comment still says the Repo page's 'cards draw none' of the Repo facet; they now carry it, hidden by the style. Checked: 234 UI tests pass; of six mutations of the page's rules in app.js, five each fail a test of test_ui_drawn_sums.py, and the sixth (a gone not spending the digest) changes nothing drawn, since a card off the page is always drawn; the new digest equals the old and took 3.7 ms against 34.9 on a made 364 KB text; the precheck is green on this head; both screenshots show one Repo facet.",
+   "by": "ao-shiftlead-review-td-4830",
+   "to": "protected-read",
+   "head": "ebfefe497bff3cdb39c1a7a5041a9c0f801213d5",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4830",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T07:21:02Z",
+    "ended": "2027-01-01T07:28:04Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 694823,
+      "cache_write": 133920,
+      "input": 16,
+      "output": 11054,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4315
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T07:28:04Z"
   }
  ],
  "intent": null,
