@@ -4,7 +4,7 @@ of a ledger and writes nothing. `queue_review.html` draws the section, `plain_ca
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -55,23 +55,34 @@ def view(reading: Mapping[str, Any], now: datetime, titles: Mapping[str, str] | 
     }
 
 
-def titles(reading: Any) -> dict[str, str]:
-    """Each entry's title by its `<repo>#<id>`, as the Queue reading carries it: best-effort, an entry no card holds
-    is its id alone."""
+def asked(reading: Mapping[str, Any]) -> frozenset[str]:
+    """The entries the section's parts ask *Is this TD-214?* about: the only ones it names a title of (§4.5
+    *Responsiveness*, *The Queue's own time* item 6, TD-4892)."""
+    parts = (p for note in reading.get("notes") or () for p in note["parts"])
+    return frozenset(str(p["seen"]) for p in parts if p["state"] == "clarify" and p.get("seen"))
+
+
+def titles(queue: Any, wanted: Collection[str]) -> dict[str, str]:
+    """The title of each entry in `wanted`, by its `<repo>#<id>`, as the Queue reading carries it: best-effort, an
+    entry no card holds is its id alone. The reading is some 180,000 values, so nothing is walked for no `wanted`, and
+    the one walk ends when it has them all."""
+    return _search(queue, frozenset(wanted)) if wanted else {}
+
+
+def _search(queue: Any, wanted: frozenset[str]) -> dict[str, str]:
     out: dict[str, str] = {}
 
-    def walk(v: Any) -> None:
+    def walk(v: Any) -> bool:  # True once every wanted title is found
         if isinstance(v, Mapping):
             q, t = v.get("qid"), v.get("title")
-            if q and isinstance(t, str) and t:
+            if q and isinstance(t, str) and t and str(q) in wanted:
                 out.setdefault(str(q), t)
-            for x in v.values():
-                walk(x)
-        elif isinstance(v, list):
-            for x in v:
-                walk(x)
+                if len(out) == len(wanted):
+                    return True
+            return any(walk(x) for x in v.values())
+        return isinstance(v, list) and any(walk(x) for x in v)
 
-    walk(reading)
+    walk(queue)
     return out
 
 
