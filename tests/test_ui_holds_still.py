@@ -425,7 +425,11 @@ def test_a_reread_patches_and_only_refresh_and_a_hidden_page_draw_whole():
     assert "lists.innerHTML" not in read
     assert "if (document.hidden || ask.whole) drawWhole({ keepOpen: true, anchor: ask.anchor }); else patch();" in read
     # a reading that fails, or answers without a served Queue, is no reading
-    assert 'if (!fresh || !$("#qcounts", fresh)) { notLive(); return; }' in read
+    assert "if (!fresh || !isReading(fresh)) { notLive(); return; }" in read
+    # …but on a page loaded unserved, where the part saying so draws the sections (TD-3902)
+    said = Q[Q.index("const isReading =") :]
+    said = said[: said.index(";")]
+    assert '$("#qcounts", root)' in said and 'filters.dataset.served === "0" && $("#noqueue", root)' in said
     assert "if (sent < lastMove) return;" in read  # a read that left before the last move is dropped
     assert 'refreshBtn.addEventListener("click"' in Q and "drawWhole({ slide: true });" in Q
 
