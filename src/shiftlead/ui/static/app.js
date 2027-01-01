@@ -358,12 +358,24 @@
   // signature as the row carries it and its entry id. The press is sent as an operation — an `id` made here, the
   // page's wait (150 ms) and `was` — and a press answered *running* is answered here when its operation ends, so what
   // the press draws is what its call's return drew before (rule 0)
-  // §4.5 *The Inbox's own time* (TD-4769): the Inbox holds a box's digest (`data-have`) only while the box is as the
-  // server drew it, so a press of this page's own lets every one go, and the next re-read draws the box again
+  // §4.5 *The Inbox's own time* (TD-4769) and *The Repo page's own time* (TD-4775): those pages hold a box's digest
+  // (`data-have`) only while the box is as the server drew it, so a press of this page's own lets every one go, and the
+  // next re-read draws the box again
   AO.letGoHave = () => {
     if (typeof document === "undefined" || !document.querySelectorAll) return;
-    document.querySelectorAll(".inboxpage [data-have]").forEach((el) => { delete el.dataset.have; delete el.dataset.src; });
+    document.querySelectorAll(".inboxpage [data-have], .repopage [data-have]").forEach((el) => { delete el.dataset.have; delete el.dataset.src; });
   };
+  // a row matching `rows` taken out of a box, or put back, by a script lets that box's digest go
+  AO.letGoMoved = (records, rows) => {
+    records.forEach((m) => {
+      const moved = [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1 && (n.matches(rows) || n.querySelector(rows)));
+      const box = moved && m.target.closest("[data-have]");
+      if (box) { delete box.dataset.have; delete box.dataset.src; }
+    });
+  };
+  // whether a press may still change what is drawn: a box's digest is not sent while one may, so a press that never
+  // landed is undone by the next re-read
+  AO.pressOut = () => AO.keepLive() || Object.values(AO.inflight).some((f) => !f.until || Date.now() <= f.until);
   // oxlint-disable-next-line complexity -- TD-3737
   async function act(id, action, body, press) {
     AO.letGoHave();
@@ -7028,14 +7040,7 @@
   let restAsked = new Set();  // the lists a read of the rest is out for: swapped though the person is in them, having asked
   const inboxCut = () => $$(".inboxmore").some((b) => !b.hidden);
 
-  // a row taken out of a box, or put back, by a script lets that box's digest go
-  function rowsMovedIn(records) {
-    records.forEach((m) => {
-      const moved = [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1 && (n.matches(".mailrow") || n.querySelector(".mailrow")));
-      const box = moved && m.target.closest("[data-have]");
-      if (box) { delete box.dataset.have; delete box.dataset.src; }
-    });
-  }
+  const rowsMovedIn = (records) => AO.letGoMoved(records, ".mailrow");
   function watchBoxes() {
     if (typeof MutationObserver === "undefined") return;
     boxWatch = new MutationObserver(rowsMovedIn);
@@ -7052,8 +7057,7 @@
   // what this read says the page holds: nothing while a press's keep is live, so a press that never landed is undone
   function inboxHave() {
     takeMoves();
-    const live = AO.keepLive() || Object.values(AO.inflight).some((f) => !f.until || Date.now() <= f.until);
-    return live ? "" : IN_BOXES.map(([k, sel]) => { const el = $(sel); return el && el.dataset.have ? `${k}:${el.dataset.have}` : ""; }).filter(Boolean).join(",");
+    return AO.pressOut() ? "" : IN_BOXES.map(([k, sel]) => { const el = $(sel); return el && el.dataset.have ? `${k}:${el.dataset.have}` : ""; }).filter(Boolean).join(",");
   }
   // **+n more**, a pick and a find: these lists read whole. False, said in a toast, where the read did not bring them
   function readInboxRest(secs) {
@@ -8122,10 +8126,10 @@
   };
 
   // A card's move on a Repo page (design §4.4 *A move lands*, TD-901): `own` the repo's own Up next cards,
-  // in the whole order `order`. The neighbours are adjacent among `own`, but ⤒ names as `prev` the
-  // whole-order card just before the repo's first and a move past the repo's last names as `next` the
-  // whole-order card just after it, so a press never leaves the span between the repo's own cards. The
-  // card lands as the flush puts it: just after `prev`, else just before `next`, past other repos' cards.
+  // in the order `order` the page holds. The neighbours are adjacent among `own`: ⤒ names the column's first card
+  // as `next` and no `prev`, a move past the last names that card as `prev` and no `next` (§4.5 *The Repo page's
+  // own time*, TD-4775). The card lands as the flush puts it: just after `prev`, else just before `next`, past
+  // other repos' cards.
   // `{prev, next, order}` or null for a move that leaves the card where it is. Pure, for a test.
   // oxlint-disable-next-line complexity -- TD-3739
   AO.rankMoveScoped = function (order, own, id, how) {
@@ -8140,8 +8144,8 @@
       at = how.before ? j : j + 1;
     }
     if (at < 0 || at > rest.length || at === i || !rest.length) return null;
-    const prev = at > 0 ? rest[at - 1] : (whole[whole.indexOf(rest[0]) - 1] ?? null);
-    const next = at < rest.length ? rest[at] : (whole[whole.indexOf(rest[rest.length - 1]) + 1] ?? null);
+    const prev = at > 0 ? rest[at - 1] : null;
+    const next = at < rest.length ? rest[at] : null;
     const k = prev !== null ? whole.indexOf(prev) + 1 : next !== null ? whole.indexOf(next) : 0;
     return { prev, next, order: [...whole.slice(0, k), id, ...whole.slice(k)] };
   };
@@ -8850,8 +8854,8 @@
   // grip / ⤒ ↑ ↓*; the Queue page, TD-771, and the Repo page's Technical debt, TD-770): a press on a
   // card's header folds or opens it, which this browser remembers; an Up next card moves by its grip or
   // ⤒ ↑ ↓, at once on the page, and back with the home's reason in `#qwhy` when it refuses. Up next's key order is
-  // the box's `data-uprank`, the whole order whatever the page hides; on the Queue its drawn order, the repos taking
-  // turns, is `data-upnext`.
+  // the box's `data-uprank`: on the Queue the whole order whatever the page hides, with its drawn order, the repos
+  // taking turns, in `data-upnext`; on a Repo page that repo's cards alone.
   // `still`, on the Queue page (TD-1761): `latest()` the latest reading's key order, `moved(latest)` told of a move
   // sent and the reading's order with it, `refused()` of a refusal — the Repo page's board passes none; `mates()`
   // the Up next cards and stubs as `AO.qArrow` reads them, whose moves then stay among their repo's cards (TD-3504)
@@ -12305,30 +12309,64 @@
     const loading = () => { const w = wider(loaded(), store.get("win", "day")); return w === loaded() || w === short ? "" : w; };
     let busy = false;
     let inflight = "";
+    // **Only the boxes that moved** (§4.5 *The Repo page's own time*, TD-4775): the digests of the boxes held as the
+    // server drew them are sent back (`have=`), and the answer leaves those out
+    const BOX_ROWS = ".mailrow, .rrow, .brow, .qrow, .qcard, .bclaim, .drow";
+    const watch = typeof MutationObserver === "undefined" ? null : new MutationObserver((r) => AO.letGoMoved(r, BOX_ROWS));
+    if (watch) watch.observe(box, { childList: true, subtree: true });
+    const takeWatched = () => { if (watch) AO.letGoMoved(watch.takeRecords(), BOX_ROWS); };
+    function held() {
+      takeWatched();
+      return AO.pressOut() ? "" : $$("[data-have]", box).map((el) => `${el.dataset.box}:${el.dataset.have}`).join(",");
+    }
+    // the boxes of an answer put in their places, a box inside one with it; false where the page lacks one, so the
+    // whole part is read. The title line and the size line stand outside `#repolists`
+    function swapBoxes(html) {
+      const got = document.createElement("template");
+      got.innerHTML = html;
+      const sent = $$("[data-box]", got.content).filter((el) => !el.parentElement || !el.parentElement.closest("[data-box]"));
+      const pairs = sent.map((el) => [el, $(`[data-box="${CSS.escape(el.dataset.box)}"]`, box)]);
+      if (pairs.some(([el, was]) => !was && el.dataset.box !== "size" && el.dataset.box !== "head")) return false;
+      takeWatched();
+      pairs.forEach(([el, was]) => { if (was) was.replaceWith(el); });
+      if (watch) watch.takeRecords();  // the server's rows are no script's move
+      return true;
+    }
+    // the whole part, as a read that held nothing is answered
+    function swapAll(html) {
+      takeWatched();
+      lists.innerHTML = html;
+      // the title line and the seams come with the lists (`part=1`): swapped in place, above the cards
+      const head = $("#repohead", lists), was = $("#repohead", box);
+      if (head && was && was !== head) was.replaceWith(head);
+      // the size line comes the same way, into the repo's line
+      const size = $("#sizeline", lists), had = $("#sizeline", groups);
+      if (size && had) had.replaceWith(size); else if (size) size.remove();
+      if (watch) watch.takeRecords();
+    }
+    // `told`: an event asked, so what it told of may be newer than a read already out, which is then followed by another
     // oxlint-disable-next-line complexity -- TD-3740
-    async function reread() {
+    async function reread(told) {
       const win = wider(loaded(), store.get("win", "day")), asked = want;
       const q = AO.withPress(new URLSearchParams({ part: "1", win }));
-      const ask = [...opened, ...(asked ? [asked] : [])];
+      const ask = [...new Set([...opened, ...(asked ? [asked] : [])])];
       if (ask.length) q.set("open", ask.join(","));
-      // a read already out for the same rows answers this one too; one for other rows is read after it
-      if (busy) { if (String(q) !== inflight) again = true; return; }
+      // a read already out for the same rows answers a poll's or a pick's too; one for other rows, or one an event
+      // asked for, is read after it
+      if (busy) { if (told === true || String(q) !== inflight) again = true; return; }
       busy = true; inflight = String(q);
       let read = false;
       try {
-        const res = await fetch(`/repo/${encodeURIComponent(repo)}?${q}`);
+        const have = held();
+        const res = await fetch(`/repo/${encodeURIComponent(repo)}?${q}${have ? `&have=${encodeURIComponent(have)}` : ""}`);
         if (res.ok) {
           read = true;
+          const html = await res.text();
           const whys = AO.denyWhys(lists), open = $$(".secinfo:not([hidden])", lists).map((el) => el.id);
           const errs = AO.rowErrs(lists);  // as the Inbox's swap (rule 4, TD-1321)
-          lists.innerHTML = await res.text();
+          if (!have) swapAll(html);
+          else if (!swapBoxes(html)) { AO.letGoHave(); again = true; }
           AO.restoreRowErrs(lists, errs); AO.remarkPresses(lists);
-          // the title line and the seams come with the lists (`part=1`): swapped in place, above the cards
-          const head = $("#repohead", lists), was = $("#repohead", box);
-          if (head && was && was !== head) was.replaceWith(head);
-          // the size line comes the same way, into the repo's line
-          const size = $("#sizeline", lists), had = $("#sizeline", groups);
-          if (size && had) had.replaceWith(size); else if (size) size.remove();
           AO.restoreDenyWhys(lists, whys);
           AO.reopenFolds(lists);  // the board's *not shown* fold, opened for this page view (TD-220)
           open.forEach((id) => { const el = document.getElementById(id); if (el) el.hidden = false; });
@@ -12403,9 +12441,10 @@
         if (at) at.scrollIntoView({ block: at.id === "waiting" ? "start" : "center" });
         return;
       }
-      // a row past its list's fold was not sent: the lists' read fetches its list, then lands on it (TD-882)
+      // a row past its list's fold was not sent: the lists' read fetches its list, then lands on it (TD-882), and every
+      // later read asks for it too, so the landing stands (TD-4775)
       if (!row && AO.TD_ID.test(id) && $("#board", lists) && !sought.has(id)) {
-        sought.add(id); want = id; return reread();
+        sought.add(id); opened.add(id); want = id; return reread();
       }
       if (!row || !box.contains(row)) return;
       const card = row.closest(".qcard");
@@ -12500,23 +12539,21 @@
     AO.refreshInboxPage = () => { reread(); AO.refreshInboxCount(); };
     // the Org's stream, whole: the cards and headers take its deltas (TD-740), and a burst of
     // deltas is one re-read of the lists, a second and a half after the last
-    // Only this repo's news re-reads the lists: its `repos` push, a doing call or a delta of a card on the
-    // page — the full stream carries every repo's — and a burst waits at most five seconds (`first`)
+    // Only what can move these lists re-reads them (§4.5 *The Repo page's own time*, TD-4775): an event whose `lists`
+    // names this repo, or a `rows` event whose `repos` gives it a number other than the one held (`data-rev` at the
+    // load). A burst waits at most five seconds (`first`)
     let soonTimer = null, first = 0;
-    // the repo's reading and the Queue's are drawn from the UI's kept rows: read again on their `rows`, after the
-    // build, never on the `repos` or `queue` event before it (§4.4 *The rows a page draws*, TD-3217)
-    let rowsRev = null;
-    const mine = (ev) => {
-      if (ev.event === "rows") { const moved = rowsRev !== null && ev.rev !== rowsRev; rowsRev = ev.rev; return moved; }
-      return ev.event === "doing" || ((ev.event === "session" || ev.event === "gone") && !!$(`#card-${CSS.escape(String(ev.id || ""))}`));
-    };
+    const onRows = AO.rowsMoved(repo, lists.dataset.rev === undefined ? NaN : Number(lists.dataset.rev));
+    const mine = (ev) => (ev.event === "rows"
+      ? onRows({ event: "rows", [repo]: (ev.repos || {})[repo] })
+      : (ev.lists || []).includes(repo));
     connectEvents((ev) => {
-      const ours = mine(ev);  // before the delta: a card that leaves is still on the page
+      const ours = mine(ev);
       groupsEvent(ev, repo);
-      if (!ours && !((ev.event === "session") && $(`#card-${CSS.escape(String(ev.id || ""))}`))) return;
+      if (!ours) return;
       if (!soonTimer) first = Date.now();
       clearTimeout(soonTimer);
-      soonTimer = setTimeout(() => { soonTimer = null; reread(); }, Math.max(0, Math.min(1500, first + 5000 - Date.now())));
+      soonTimer = setTimeout(() => { soonTimer = null; reread(true); }, Math.max(0, Math.min(1500, first + 5000 - Date.now())));
     });
   };
 

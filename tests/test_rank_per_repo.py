@@ -145,13 +145,13 @@ def test_a_repo_page_move_in_the_browser_names_the_neighbours_the_home_takes():
     assert up == {"prev": "a1", "next": "a3", "order": ["a1", "a5", "b2", "a3", "b4", "b6"]}
     # ⤒: the repo's first is the top of Up next, so no prev
     assert top == {"prev": None, "next": "a1", "order": ["a3", "a1", "b2", "b4", "a5", "b6"]}
-    # ⤒ on b: prev the whole-order card just before b's first
-    assert top_b == {"prev": "a1", "next": "b2", "order": ["a1", "b4", "b2", "a3", "a5", "b6"]}
-    assert down == {"prev": "a5", "next": "b6", "order": ["a1", "b2", "b4", "a5", "a3", "b6"]}
-    # past the repo's last card: next the whole-order card just after it
-    assert last_down == {"prev": "a3", "next": "b4", "order": ["b2", "a3", "a1", "b4", "a5", "b6"]}
+    # ⤒ on b: b's first alone as next, the card landing just before it (TD-4775)
+    assert top_b == {"prev": None, "next": "b2", "order": ["a1", "b4", "b2", "a3", "a5", "b6"]}
+    assert down == {"prev": "a5", "next": None, "order": ["a1", "b2", "b4", "a5", "a3", "b6"]}
+    # past the repo's last card: that card alone as prev (TD-4775)
+    assert last_down == {"prev": "a3", "next": None, "order": ["b2", "a3", "a1", "b4", "a5", "b6"]}
     assert top_first is None and other is None  # where it is; a card the page does not draw
-    assert after == {"prev": "a5", "next": "b6", "order": ["b2", "a3", "b4", "a5", "a1", "b6"]}
+    assert after == {"prev": "a5", "next": None, "order": ["b2", "a3", "b4", "a5", "a1", "b6"]}
 
 
 @pytest.mark.unit

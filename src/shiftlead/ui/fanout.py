@@ -294,8 +294,11 @@ class Run:
         regroup: Callable[[Any], Awaitable[Making | dict[str, Any]]],
         omit: tuple[str, ...] = (),
         clear: Callable[[], Awaitable[None]] | None = None,
+        seeded: Callable[[Run], None] | None = None,
     ) -> None:
         self._open, self._seed, self._step, self._regroup = open_client, seed, step, regroup
+        # told once the seed is in, for the streams that joined before it (TD-4775)
+        self._seeded = seeded or (lambda run: None)
         self._clear = clear  # awaited before the flush reads the groups: a build of the rows goes first (TD-3463)
         self._omit = omit  # what the subscription's `repos` events leave out (TD-754)
         self.streams: list[Stream] = []
@@ -528,6 +531,7 @@ class Run:
                         return
                     self.state = await self._seed()
                     self._at = self._clock()  # the load drew the groups: the first joining's making counts from here
+                    self._seeded(self)
                     beside.append(asyncio.ensure_future(self._flush()))
                     while (ev := await self.waiting.get()) is not None:
                         async with self.lock:
@@ -571,8 +575,9 @@ class Fanout:
         regroup: Callable[[Any], Awaitable[Making | dict[str, Any]]],
         omit: tuple[str, ...] = (),
         clear: Callable[[], Awaitable[None]] | None = None,
+        seeded: Callable[[Run], None] | None = None,
     ) -> None:
-        self._parts = (open_client, seed, step, regroup, omit, clear)
+        self._parts = (open_client, seed, step, regroup, omit, clear, seeded)
         self.run: Run | None = None
 
     def join(self, s: Stream) -> None:

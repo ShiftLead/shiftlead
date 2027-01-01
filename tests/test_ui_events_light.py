@@ -98,12 +98,13 @@ async def drawn(runs: list, timeout: float = 10.0) -> None:
 
 def received(c, path):
     """Every event the stream sent but the Inbox's `counts`, which the keeper pushes on every stream
-    on its own clock (TD-616, `test_ui_counts.py`)."""
+    on its own clock (TD-616, `test_ui_counts.py`), and `joined`, which names a Repo page's repos to read as a full
+    stream joins (TD-4775, `test_ui_repo_lists.py`)."""
     got = []
     with c.websocket_connect(path) as ws:
         try:
             while True:
-                if (ev := json.loads(ws.receive_text())).get("event") != "counts":
+                if (ev := json.loads(ws.receive_text())).get("event") not in ("counts", "joined"):
                     got.append(ev)
         except WebSocketDisconnect:
             pass
@@ -210,7 +211,7 @@ def test_three_pages_share_one_subscription_and_each_delta_is_computed_once(tmp_
     full_alone = received(client(monkeypatch, tmp_path), "/events")
 
     def deltas(evs):  # the groups a join marks may go ahead of the first delta, which then carries none (TD-4743)
-        return [(e["event"], e.get("id")) for e in evs if e["event"] != "groups"]
+        return [(e["event"], e.get("id")) for e in evs if e["event"] not in ("groups", "joined")]
 
     assert deltas(got["a"]) == deltas(full_alone)
 
