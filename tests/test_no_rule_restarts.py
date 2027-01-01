@@ -19,7 +19,10 @@ BOTH = [True, pytest.param(False, marks=pytest.mark.first_shape)]
 # each rule's member, in the state the removed code acted on; a name per rule, so a failure says which came back
 ACTS_ON = {
     "wanted-restart": lambda at: {"restart_wanted": {"at": at, "why": "context bound"}},
-    "new-in-lane": lambda at: {"out_of_work": {"at": at, "why": "nothing pickable"}, "lane_seen": {"at": at, "ids": []}},
+    "new-in-lane": lambda at: {
+        "out_of_work": {"at": at, "why": "nothing pickable"},
+        "lane_seen": {"at": at, "ids": []},
+    },
     "brief-changed": lambda at: {"brief_changed": {"at": at, "paths": ["brief.md"]}},
     "flow-applied": lambda at: {"relaunch": {"at": at}},
 }
