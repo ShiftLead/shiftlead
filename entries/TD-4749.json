@@ -2,19 +2,19 @@
  "id": "TD-4749",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4749",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4749",
  "pr": 7591,
- "entered_at": "2027-01-01T12:45:06Z",
+ "entered_at": "2027-01-01T12:47:41Z",
  "counts": {
   "build:work-pushed": 5,
   "review:changes-wanted": 3,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "b6dd2f8d1488d5ac9be71b3281917c805465acf9",
+   "head": "68479c82280db1b5d3683963e090e309d59f4862",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "protected-read": {
    "head": "8f39d318be8185fdd35aa883cf32cd5e3a7ac9bf",
@@ -506,6 +506,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T12:45:06Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 68479c8228. Every finding of the earlier reviews is fixed: no tick step reads a team as wound down or finished, design 6 keeps rules 8 and 9 as No rule stubs, TD-3902 asks for no team start row, the precheck passed on this commit, and both screenshots match their lines. Three findings, all minor. 1. seats_held, the part of the work_waiting mark this pull request removes, is still named as the home's count: docs/design/6-policies.md:650, docs/design/4.5a-controls.md:109 (held line), src/shiftlead/ui/cards.py:280, src/sessionorc/work.py:227. Nothing writes it now. 2. The header's 'wound down <t> ago' is gone, but docs/design/4.5-ui.md:7796 still gives it as an example and docs/mockups/gen.py:354 and 611 still draw it. 3. The branch conflicts with main since #7609 (TD-4848), in docs/design/4.5a-controls.md alone: main changed the repo line row, this branch the team card fold row beside it. Keep main's repo line row and this branch's fold row.",
+   "by": "ao-shiftlead-review-td-4749",
+   "to": "protected-read",
+   "head": "68479c82280db1b5d3683963e090e309d59f4862",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4749",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T12:45:57Z",
+    "ended": "2027-01-01T12:47:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 269260,
+      "cache_write": 47382,
+      "input": 10,
+      "output": 2362,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4802
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 102,
+      "output": 51823,
+      "cache_read": 8039080,
+      "cache_write": 970125,
+      "turns": 51,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.4057
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T12:47:41Z"
   }
  ],
  "intent": null,
