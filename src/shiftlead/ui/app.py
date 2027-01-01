@@ -684,6 +684,7 @@ from .queue import (
     queue_picks,
     queue_view,
     queue_window,
+    reading_step,
     same_td,
     send_window,
     split_later,
@@ -4025,6 +4026,7 @@ def create_app() -> FastAPI:  # noqa: C901 â€” TD-3731
         omit=REPOS_OMIT_ASK,
         parts=rows_parts,  # `rev` and the Inbox's own `inbox_rev` (TD-3262)
         present=rows_present,  # â€¦and whether a hold that ends leaves its row standing
+        of_reading=reading_step,  # the Queue's view of the `queue` reading, once a build (TD-4824)
         index=rows_index,  # the find's index, made after the rows are kept and only while the find is in use (TD-4157)
         # each build's time, a `rows` line in the home's rows file â€” never the press file, whose presses it would
         # push out â€” its `told_ms` judged by the smoke against two seconds (TD-3581)
@@ -7736,8 +7738,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 â€
         mine = None if pair is None or pair.queue is None else (pair.got.get("people") or {}).get(PERSON)
         rev = None if h.rows.peek() is None else h.rows.rev
         agent_down, got, why = False, None, ""
+        step = None  # the view's half that was made with the kept reading, where that reading is drawn (TD-4824)
         if mine is not None and pair.stands:
-            got = pair.queue
+            got, step = pair.queue, pair.step
         else:
             try:
                 got = await call("queue")
@@ -7789,6 +7792,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 â€
             agent_down=agent_down,
             loading=loading,
             got=got,
+            step=step,
             why=why,
             fleet=fleet,
             said=said,
@@ -7965,7 +7969,15 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 â€
             view = send_window(
                 apply_picks(  # a moved repo's steps in their box first (TD-4092)
                     gather_steps(
-                        queue_view(rd.got, datetime.now(UTC), at.mail, promotes, at.sessions or rd.fleet, draw=False)
+                        queue_view(
+                            rd.got,
+                            datetime.now(UTC),
+                            at.mail,
+                            promotes,
+                            at.sessions or rd.fleet,
+                            draw=False,
+                            step=rd.step,
+                        )
                     ),
                     picks,
                     rd.teams,

@@ -133,9 +133,9 @@ class Spy:
         real = {n: getattr(queue_mod, n) for n in ("_open_card", "_kept_card", "_loose_card", "_line_find")}
         index = queue_mod.card_index
 
-        def opened(c, *a):
-            self.open.append(c["id"])
-            return real["_open_card"](c, *a)
+        def opened(k, *a):
+            self.open.append(k.card["id"])
+            return real["_open_card"](k, *a)
 
         def kept(c, *a):
             got = real["_kept_card"](c, *a)
@@ -168,7 +168,8 @@ class Spy:
     [
         ("s#TD-20", (["s#TD-20"], [], [], 0)),
         ("s#TD-1", ([], [], [], 1)),
-        ("s#TD-3", ([], ["s#TD-3"], [], 0)),
+        # a kept card's completed line is made with the reading's half, which knows no mail (TD-4824), and not drawn
+        ("s#TD-3", ([], ["s#TD-3"], [], 1)),
         ("loose:other#TD-9", ([], [], ["loose:other#TD-009"], 0)),
     ],
 )
