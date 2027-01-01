@@ -2,22 +2,29 @@
  "id": "TD-4832",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4832",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4832",
  "pr": 7635,
- "entered_at": "2027-01-01T19:50:05Z",
+ "entered_at": "2027-01-01T19:53:16Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b6990f96c532afb6a59549e7d7ae245b097b079b",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T19:50:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at b6990f96c5. The medians recompute from the Log (first byte 106, DOM ready 462, total 96.4 ms), and 976099abbc4c holds #7583. My own GETs of the live /settings by curl, at a load of 21 to 23, gave a median first byte of 142 ms over five after one not counted (DOM ready not re-read). All five findings are minor. 1. minor: the PR body says every load's Server-Timing is in the Log and in design \u00a74.5; the design has only medians and the range of total. The per-load figures are in the archived entry alone, though Done when names both places (TD-4781 did the same). 2. minor: design \u00a74.5 \"DOM ready 350 ms after the first byte\": the Log's loads give 373/311/356/347/294, a median of 347; the other medians are given exactly. 3. minor: design \u00a74.5 says of the 416 ms load \"which is the home's loop\" as fact. The section's own rule reads that from the home's account (host's loop), and neither the Log nor the design gives that figure; say likely, or give it. 4. minor: the head of \"The Settings page's own time\" still ends \"cut again by TD-4825\" and does not name the read by TD-4832, as it names TD-4781's. 5. minor: TD-3190's Log, which tracks these budgets, still ends on TD-4781's \"both still over\"; this read is noted on TD-4732 only.",
+   "by": "ao-shiftlead-review-td-4832",
+   "to": "protected-read",
+   "head": "b6990f96c532afb6a59549e7d7ae245b097b079b",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4832",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T19:52:14Z",
+    "ended": "2027-01-01T19:53:16Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 260036,
+      "cache_write": 56301,
+      "input": 10,
+      "output": 3498,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5724
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T19:53:16Z"
   }
  ],
  "intent": null,
