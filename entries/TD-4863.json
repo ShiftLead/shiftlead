@@ -2,22 +2,29 @@
  "id": "TD-4863",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4863",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4863",
  "pr": 7619,
- "entered_at": "2027-01-01T15:35:26Z",
+ "entered_at": "2027-01-01T15:38:04Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "58a9e7d7b8b3150492ec1fb01761cde12ff76da3",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T15:35:26Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 58a9e7d. The choice (the word stays Personal's) and most code claims hold. Three findings, two to fix. 1. build-changing. \u00a74.9f \"The word is Personal's\" says \"A session's request to that repo (ao td add --repo) goes by the repo's name and not by a place, and is untouched.\" \u00a74.7 \"One command adds an entry\" (TD-4707, open) says otherwise: ao td add is an alias of ao entry add sent as intake_add, --repo is a second spelling of --to, and a session's \"--to personal\" is refused (\"Personal is the person's\"). So once TD-4707 lands, no session can ask the question seat of a project whose folder is personal, and a session in it that names no repo is told \"yours is personal\" and then refused. The new passage also has every --to path ending in the word refused where such a repo is barred. The TD-4707 and TD-4865 builders would build different things. Say what a session gets, in \u00a74.9f and \u00a74.7's table, and in TD-4865. 2. build-changing (false statement). \u00a74.9f says \"No stored note changes. A part's place has only ever held personal for Personal, so there is nothing to move\", and history/TD-4863.md says such a repo's entries \"went to Personal by every road\". Not so for a folder named Personal (any capital): agent_intake._place compares the whole argument (want.lower()), so \"--to /x/Personal\" or Fix it with that path misses the word, returns name \"Personal\", stores it and hands it to that repo. rpc_entry_back with --looks Personal stores it too (want in _intake_repos()). Lower-case --looks personal also stores \"personal\" for the project repo. So notes can hold a non-Personal repo under this word; after the build a waiting \"Personal\" part can still be approved and is refused \"no registered repo is 'Personal' any more\". Correct both statements and say what such a part gets. 3. minor. TD-4865's Fix has _place apply the word test to a path's last part, refusing only where a repo is barred. With none barred, an unregistered /any/where/personal (today refused \"no registered repo\") is filed in Personal. \u00a74.9f speaks of the word, not of such a path. Say which, there.",
+   "by": "ao-shiftlead-first-read-td-4863",
+   "to": "design",
+   "head": "58a9e7d7b8b3150492ec1fb01761cde12ff76da3",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4863",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T15:36:18Z",
+    "ended": "2027-01-01T15:38:04Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 284852,
+      "cache_write": 80107,
+      "input": 10,
+      "output": 2445,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3734
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T15:38:04Z"
   }
  ],
  "intent": null,
