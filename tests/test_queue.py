@@ -556,3 +556,34 @@ def test_a_row_that_needs_the_person_still_says_which_home_holds_it(tmp_path):
     assert top["needs"] and top["elsewhere"] == "claimed on laptop"
     got = ticket.under_way({"top": top, "rows": []})  # the ticket card's *Under way* line
     assert got and got["one"] == {"show": "r#TD-001", "word": "claimed on laptop"}
+
+
+def test_a_row_whose_pull_request_waits_reads_the_word_it_reads_with_none_and_never_stalled(tmp_path):
+    """§4.4 *A pull request whose entry waits is no work order*, *The entry's Queue card* (TD-3762)."""
+    root, r = _repo(tmp_path, "r", [
+        _entry(1, "a date", Priority="High"),
+        _entry(2, "the lead's decision, a red PR", Priority="High", Blocked_by="decision (techlead)"),
+        _entry(3, "the lead's decision, no PR", Priority="High", Blocked_by="decision (techlead)"),
+        _entry(4, "a record waiting on the person, no gate yet", Priority="High"),
+    ])  # fmt: skip
+    ents = {e["id"]: e for e in r["ledger"]["entries"]}
+    ents["TD-001"]["waiting"] = {"on": "until", "until": "2026-10-26"}
+    long_red = (NOW - queue.QUEUE_STALL_AFTER - timedelta(minutes=1)).isoformat()
+    r["prs"]["open"] = [
+        {"number": n, "branch": f"td00{t}-x", "checks": "red", "failing": ["test"], "red_since": long_red}
+        for n, t in ((101, 1), (102, 2), (104, 4))
+    ]
+    r["pr_orders"] = {
+        "entry_waits": {
+            "101": {"entry": "TD-001", "on": "until", "why": "TD-001 waits until 2026-10-26"},
+            "102": {"entry": "TD-002", "on": "decision", "why": "TD-002 waits on decision (techlead)"},
+            "104": {"entry": "TD-004", "on": "person", "why": "TD-004 waits on your decision"},
+        }
+    }
+    rows = {x["id"]: x["state"] for c in _cards({root: r})["cards"] for x in [c["top"], *c["rows"]]}
+    assert rows == {
+        "TD-001": "waits until 2026-10-26",
+        "TD-002": "waits on decision (techlead)",
+        "TD-003": "waits on decision (techlead)",
+        "TD-004": "#104 failing",
+    }
