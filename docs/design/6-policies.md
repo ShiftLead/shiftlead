@@ -3510,13 +3510,13 @@ is agent code and needs no grant; a session doing the same work does.
   taken as mid-turn, and the pass waits (no pull, and the note stays). No session at all is idle. A `shell` record running a
   foreground command is `working` and counts: it may be `git` itself. So tracked files move under
   the anchor only while it sits at the composer, which is where a person's own `git pull --ff-only`
-  (cadence §1.10) finds it. **It says nothing**: a pull is routine, so no mail, no state change and
-  no trail line; the outcome is a reading on `host` under `pulls`, one per registered checkout, kept
+  (cadence §1.10) finds it. **A pull says nothing**: it is routine, so no mail, no state change and
+  no trail line (one that keeps not happening is told, *A checkout left behind is told*, below); the outcome is a reading on `host` under `pulls`, one per registered checkout, kept
   beside `promotes` — `{at, outcome, why, from, to, commits, occupant}`, `outcome` one of *current*
   (already at origin's head), *pulled* (with `from`, `to` and `commits`), *waiting* (with the
   `occupant` it waits on, or *unreadable*), *refused* (with git's reason, or *on <branch>*, *a git operation under way*) and *off* — drawn by the Inbox's origin note
   (§4.5 screen 6 *Boards are read against origin*: the *behind* note's tail) and by the Settings
-  page's Repos card (§4.5a), never pushed to anyone. **The switch** is `repos.<repo>.pull` in
+  page's Repos card (§4.5a), never pushed to a phone. **The switch** is `repos.<repo>.pull` in
   `settings.yml` (§5; the Repos card's **pull**), `true` when absent, and `false` leaves the
   checkout to the person, the reading *off*. What it is not: it does not move the live copy (the
   promote stays its own press or policy; that a pull lets the precheck on main start, and so `auto`'s (2) hold, more often is all),
@@ -3529,6 +3529,43 @@ is agent code and needs no grant; a session doing the same work does.
   reading. For a repo whose agents run in a sandbox node (§4.4a *A sandbox node*; *designed, not built*), this pull runs
   with git's hooks off and refuses a commit that would have the home run the repo's code (TD-3886); the node pulls its
   own checkout by this same policy, and the precheck of *Sync* step 4 runs there and not on the home (TD-3880).
+
+  **A checkout left behind is told** (TD-4898; *designed, not built*, TD-4928: today a pull that is refused or waits is
+  only a reading, for however long). A checkout is **left behind** when its last pass read *refused* or *waiting* and
+  the oldest commit it lacks landed more than **`PULL_STALE`** (one day) ago. The Inbox then has one row for the repo,
+  *Inbox row: checkout left behind* (§4.5a), counted, which says why and what to do. The row goes by itself at the first pass
+  that pulls, or that finds nothing lacking.
+  - **The clock is read from git and nothing is stored.** Each reading whose `outcome` is *refused* or *waiting* carries
+    **`behind: {commits, since}`**, or null where the checkout lacks nothing: how many commits of `origin/<default>` `HEAD`
+    does not hold, and the committer time of the oldest of them on origin's first-parent line, as a promote's
+    `ahead_since` is read. It is read for every such outcome, a checkout on another branch and a fetch that failed
+    among them, from the ref as last fetched. So a restart of the home changes nothing, and a second home reads the same.
+  - **One wait for every reason.** Most clear within a day by themselves: a session rests, a person goes back to
+    `main`. A session that never rests and a file nobody removes do not, and both are told after the same day.
+  - **Not told.** A repo whose **pull** is off: the person took the checkout. A fetch that fails while the checkout holds
+    all that was last fetched: nothing is known to be lacking, and that origin cannot be reached is said where a read
+    against origin is drawn (§4.5 screen 6 *Boards are read against origin*). No phone is told, since nothing has
+    stopped, and no note is sent beside the row.
+  - **A home that was off for days**, or a **pull** just turned back on, finds the checkout a day behind at its first
+    pass. Where that pass pulls there is no row; where it waits on a session the row comes at once, is true, and goes with
+    the pull.
+  - **The row reads fields, never the words of `why`.** Such a reading also carries **`cause`**: *lock* (with `lock`, the
+    file's full path, and `lock_at`), *busy* (with `markers`), *branch* (with `branch`, null for a detached `HEAD`), *own*
+    (with `own`, the count of its commits), *session*, or *git* for anything else git refused, a fetch among them.
+
+  **A lock file left behind is the person's to remove** (TD-4898; *designed, not built*, TD-4928). Git keeps
+  `index.lock` while it writes the index, and a `git` that is killed leaves it. The pull leaves the checkout alone for
+  the file whatever its age, as now. **Its age is what tells the two apart**: older than **`LOCK_LEFT`** (one hour), by its
+  modification time, the reading's `why` is *a git lock file left since <date and time>: <its full path>*, in place of
+  *a git operation under way (index.lock)*. Younger, or with its time unreadable, the words are as now; where another marker
+  stands too (`MERGE_HEAD`, a rebase, a cherry-pick), they name both. The words change at an hour; the row still waits for
+  its day.
+  - **The home does not remove it.** An hour does not prove that it was left: `git commit -a` holds the lock for as
+    long as its message is open in an editor. Nor does finding no process with the file open, since git closes the
+    file and keeps the lock by its being there. Removing it under a live `git` can lose what the person had staged,
+    against a cost of one command typed. So the rule stands: the one change the home makes in a person's checkout is
+    a fast-forward. The row gives the command, and says what to look for first.
+  - **No button does it either.** It would be a second kind of change in a person's checkout, for something seen once.
 - **Sync: a mechanical sync PR is merged at the home** (TD-681; steps 1 and 2 built as `sessionorc.sync.check`
   by TD-685 slice 1, and replaced by the bump's check, TD-1015; the pass, the evidence, the gate, the merge and the setting by slice 2, as
   `sessionorc.sync`'s pass functions and `agent_sync`; the Repos card's switch by slice 3; step 4's precheck by TD-1039; Paul,
