@@ -99,12 +99,6 @@ moved = '''
 old = '''
 **A board line you name says when it is due** (design §4.5 screen 6 *The board's horizon*): a summary or a message that names a board line says *on the board, due <date>*, never *left for you* alone — the Inbox draws a line not yet due only as far as the person's own setting reaches, so a line a week out may not be on the page yet. A line the person should see today is dated today (`Due: <today>`, from `date`), not the day after.'''
 
-[heldperson]
-moved = '''
-may also put your state on an entry for the person'''
-old = '''
-may also put you on the board'''
-
 [noteonce]
 moved = '''
 note it once in your entry's Log'''

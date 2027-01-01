@@ -474,10 +474,6 @@ def cmd_status(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
             # the record's restarts, newest first (§4.7, TD-467): the doorbell's says *cache lapsed · idle 5h · 191k*
             if line := restarts_line(s.get("restarts")):
                 print(f"{'':<{w}}      restarts: {line}")
-            # rule 7's mark (§6, TD-217): a file the brief was made from reads otherwise, as merged
-            if (bc := s.get("brief_changed")) and isinstance(bc, dict) and bc.get("at"):
-                names = ", ".join(pathlib.Path(str(p)).name for p in bc.get("paths") or [])
-                print(f"{'':<{w}}      brief:  changed {_age(bc['at'])} ago ({names})")
             # design §4.8 `doing` (TD-074): what the session says it is doing, always with its age —
             # which is what makes a stale line read as stale
             if (doing := s.get("doing")) and doing.get("text"):
@@ -8705,13 +8701,11 @@ def unread_line(args: argparse.Namespace) -> None:
     goes to stderr, so a caller parsing stdout never meets it. A command that never reached the
     agent (`ao --skill`, `ao roles`) has no response to read and prints nothing."""
     m = clientmod.last_mail
-    if not m or not (m.get("unread") or m.get("owed") or m.get("context") or m.get("brief") or m.get("cadence")):
+    if not m or not (m.get("unread") or m.get("owed") or m.get("context") or m.get("cadence")):
         return
     lines = []
-    over = str(m.get("context") or "")  # §6 rule 5 (TD-190): past the role's context bound
-    # §6 rule 7 (TD-217): the brief it was started on changed, as merged — rides as the context clause does
-    # §6 rule 10 (TD-258): an open PR of its own fails the cadence check — rides as they do
-    declare = "; ".join(x for x in (over, str(m.get("brief") or "")) if x)
+    declare = str(m.get("context") or "")  # §6 rule 5 (TD-190): past the role's context bound
+    # §6 rule 10 (TD-258): an open PR of its own fails the cadence check — rides as it does
     over = "; ".join(x for x in (declare, str(m.get("cadence") or "")) if x)
     if n := int(m.get("unread") or 0):
         lines.append(mailmod.unread_line(n))

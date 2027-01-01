@@ -36,18 +36,17 @@ def _marked(rid, root, *refs, state="idle", **marks):
 
 def test_the_reader_words_each_mark_and_reads_an_early_one_only_idle_or_exited():
     w = agent_common.restart_waits
-    assert w(EARLY, None, None, None, "idle") == {"at": EARLY["at"], "word": "restart wanted · early", "lapses": False}
-    assert w(EARLY, None, None, None, "exited")["word"] == "restart wanted · early"
-    assert w(EARLY, None, None, None, "working") is None, "an early mark on a working record is no row"
-    assert w({**EARLY, "repeat": {"ref": "TD-9"}}, None, None, None, "idle")["word"] == "restart wanted · repeats TD-9"
-    assert w({**EARLY, "early": False}, None, None, None, "idle") is None
-    assert w(None, {"at": "a", "count": 3}, None, None, "working")["word"] == "restarts exhausted"
-    assert w(None, {"at": "a", "why": "lost-brief"}, None, None, "idle")["word"] == "brief lost twice"
-    fill = w(None, {"at": "a", "why": "fill", "count": 4}, None, None, "exited")
+    assert w(EARLY, None, None, "idle") == {"at": EARLY["at"], "word": "restart wanted · early", "lapses": False}
+    assert w(EARLY, None, None, "exited")["word"] == "restart wanted · early"
+    assert w(EARLY, None, None, "working") is None, "an early mark on a working record is no row"
+    assert w({**EARLY, "repeat": {"ref": "TD-9"}}, None, None, "idle")["word"] == "restart wanted · repeats TD-9"
+    assert w({**EARLY, "early": False}, None, None, "idle") is None
+    assert w(None, {"at": "a", "count": 3}, None, "working")["word"] == "restarts exhausted"
+    assert w(None, {"at": "a", "why": "lost-brief"}, None, "idle")["word"] == "brief lost twice"
+    fill = w(None, {"at": "a", "why": "fill", "count": 4}, None, "exited")
     assert fill == {"at": "a", "word": "fills exhausted", "lapses": True}, "a plain fill mark is listed, and lapses"
-    assert w(None, {"at": "a", "why": "fill", "held": True}, None, None, "exited")["lapses"] is False
-    assert w(None, None, {"at": "b", "dirty": 2}, None, "idle") == {"at": "b", "word": "restart held", "lapses": False}
-    assert w(EARLY, {"at": "a"}, None, "ao-new", "idle") is None, "a superseded record has no row"
+    assert w(None, {"at": "a", "why": "fill", "held": True}, None, "exited")["lapses"] is False
+    assert w(EARLY, {"at": "a"}, "ao-new", "idle") is None, "a superseded record has no row"
 
 
 def test_the_inbox_row_and_the_told_row_read_the_one_reader():
@@ -55,9 +54,6 @@ def test_the_inbox_row_and_the_told_row_read_the_one_reader():
     v = {"id": "s", "state": "idle", "restart_wanted": {**EARLY, "repeat": {"ref": "TD-9"}, "decided": "repeats TD-9"}}
     assert restart_mark(v)[1].startswith("restart wanted · repeats TD-9")
     assert restart_mark({**v, "state": "working"}) is None
-    assert restart_mark({"id": "s", "restart_blocked": {"at": "b", "dirty": 1, "unpushed": 0}})[1].startswith(
-        "restart held"
-    )
     # the told row: a plain fill mark is never told, whatever the record is
     s = _rec("s", "/r", state="exited")
     s.restart_ceiling = {"at": "a", "why": "fill", "count": 4}
@@ -96,7 +92,6 @@ def test_each_mark_reads_its_word_working_at_its_ceiling_too(tmp_path):
         ),
         (_marked("g", root, "TD-001", restart_ceiling={"at": "a", "count": 3}), "restarts exhausted"),
         (_marked("g", root, "TD-001", restart_ceiling={"at": "a", "why": "lost-brief"}), "brief lost twice"),
-        (_marked("g", root, "TD-001", restart_blocked={"at": "a", "dirty": 1}), "restart held"),
         (_marked("g", root, "TD-001", state="working", restart_ceiling={"at": "a", "count": 3}), "restarts exhausted"),
     ):
         c = _by_id(_cards({root: r}, [rec]))["r#TD-001"]

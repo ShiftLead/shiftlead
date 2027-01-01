@@ -1171,7 +1171,7 @@ def test_the_settings_pages_flow_is_written_and_nothing_more_on_save(world, clie
 def test_a_members_flow_mark_says_what_a_switch_did_or_left_on_it(monkeypatch):
     """§4.5a *flow changed — Apply*'s member marks (§4.9c *Switching*, TD-309): *sits out under
     <flow>* winding down or closed for it, *— close it yourself* on a person's session, *flow changed*
-    on a node member Apply skipped, and the node's own words on an idle one relaunched."""
+    on a node member Apply skipped."""
     from shiftlead.ui import cards
 
     monkeypatch.setattr(cards, "FLOWS", {"t": "build"})
@@ -1187,13 +1187,10 @@ def test_a_members_flow_mark_says_what_a_switch_did_or_left_on_it(monkeypatch):
     del cards.FLOW_ACTS["d"]
     # winding down is what it does, ahead of its doing line; the other marks only where none stands
     v = {"state": "working", "pending": {}, "doing": {"text": "pushing", "age": ""}, "ready_ok": False}
-    v.update(out_of_work=None, restart_wanted=None, waiting=None, open_work=None, seat=None, brief_changed=None)
+    v.update(out_of_work=None, restart_wanted=None, waiting=None, open_work=None, seat=None)
     sat = {"text": "sits out under build", "full": "x", "first": True}
     assert cards.card_slot({**v, "flow_mark": sat})["text"] == "sits out under build"
     assert cards.card_slot({**v, "flow_mark": {"text": "flow changed", "full": "x"}})["text"] == "pushing"
-    assert mark(id="n2@devenv", host="devenv", relaunch={"at": "x"}, state="idle") == cards.NODE_RESTART
-    assert mark(id="n2@devenv", host="devenv", relaunch={"at": "x"}, state="working") is None  # it is told
-    assert mark(id="h", host="kmaster", relaunch={"at": "x"}, state="idle") is None  # the home's tick restarts it
     assert mark(id="h") is None
 
 

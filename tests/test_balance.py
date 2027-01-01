@@ -444,9 +444,7 @@ async def test_none_is_refused_while_the_mark_stands_and_taken_once_it_goes(agen
             assert got["out_of_work"]["why"] == "nothing I may pick" and agent.sessions[g].balance_refused is None
 
 
-async def test_a_refused_member_is_neither_nudged_nor_told_of_its_lane_while_the_mark_stands(
-    agent, tmp_path, monkeypatch
-):
+async def test_a_refused_member_is_not_nudged_while_the_mark_stands(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
     root = str(tmp_path / "repo")
@@ -470,15 +468,7 @@ async def test_a_refused_member_is_neither_nudged_nor_told_of_its_lane_while_the
 
         await agent._idle_nudge(rec, now)
         assert sent == [] and rec.nudged_at is None
-        rec.lane, rec.out_of_work = ["free-pick"], {"at": now.isoformat(), "why": "x"}
-        rec.lane_seen = {"at": now.isoformat(), "ids": []}
-        await agent._lane_news(rec, now)
-        assert notes == [] and rec.lane_seen["ids"] == [], "untold, so it is told once the line clears"
-
         agent._host_rec["teams"].pop("grind")  # the mark went: the field alone holds nothing back
-        await agent._lane_news(rec, now)
-        assert len(notes) == 1 and "TD-002" in notes[0][1]
-        rec.lane, rec.out_of_work, rec.lane_seen = ["TD-001"], None, None
         await agent._idle_nudge(rec, now)
         assert len(sent) == 1 and "TD-001" in sent[0][1]
 

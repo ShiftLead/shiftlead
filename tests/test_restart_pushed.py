@@ -1,8 +1,7 @@
-"""TD-1923, design §4.9a *A pushed commit is new work*, *A run past its context bound is not early*, *What counts
-toward the ceiling* (TD-1900): a restart whose run pushed a commit of its own branch since its record began is not
-early, not the *three runs running* repeat and not counted toward `RESTART_CEILING`, but counts toward
-`RESTART_PUSHED_CEILING`; one declared over the record's context bound with nothing new is not early; a repeat of
-the same `done` stays early whatever the reading."""
+"""TD-1923, design §4.9a *A pushed commit is new work*, *A run past its context bound is not early* (TD-1900): a restart
+whose run pushed a commit of its own branch since its record began is not early and not the *three runs running* repeat;
+one declared over the record's context bound with nothing new is not early; a repeat of the same `done` stays early
+whatever the reading."""
 
 from __future__ import annotations
 
@@ -14,20 +13,10 @@ from pathlib import Path
 import pytest
 from conftest import park_ticks, wait_for
 
-from sessionorc.agent_common import (
-    RESTART_CEILING,
-    RESTART_PUSHED_CEILING,
-    _counted,
-    _restart_reading,
-    pushed_ceiling_words,
-    restart_waits,
-)
-from sessionorc.agent_tick import TickMixin
+from sessionorc.agent_common import _restart_reading
 from sessionorc.client import LocalClient
 from sessionorc.gitinfo import pushed_since
 from sessionorc.models import ProgressEntry, Session
-from shiftlead.ui.cards import restarted_view
-from shiftlead.ui.inbox import restart_mark
 
 NOW = datetime(2026, 11, 15, 23, 11, tzinfo=UTC)
 SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -84,43 +73,7 @@ def test_a_pushed_commit_is_new_work_and_never_the_three_runs_repeat():
     assert _restart_reading(again, NOW, pushed=SHA)["repeat"] == {"ref": "TD-1"}
 
 
-# -- the two ceilings' counts (§4.9a *What counts toward the ceiling*) ----------------------------------------
-
-
-@pytest.mark.unit
-def test_a_pushed_restart_is_left_out_of_the_ceiling_and_counted_toward_its_own():
-    pushed = _entry(30, pushed=SHA)
-    worked = _entry(20, done=[{"ref": "TD-2", "pr": 820}], pushed=SHA)  # a new `done`: neither
-    bare = _entry(10)
-    failed = _entry(5, pushed=SHA, error="create: boom")  # a failed replay counts, as `_counted` counts it
-    assert _counted([pushed, worked, bare, failed], NOW) == [bare, failed]
-    assert _counted([pushed, worked, bare, failed], NOW, pushed=True) == [pushed, bare, failed]
-
-
-@pytest.mark.unit
-def test_four_context_bound_restarts_with_nothing_pushed_reach_the_ceiling():
-    three = [_entry(m) for m in (90, 60, 30)]
-    assert len(_counted(three, NOW)) == RESTART_CEILING and TickMixin._window_full(_rec(restarts=three), NOW)
-
-
-@pytest.mark.unit
-def test_a_grinder_that_merges_and_pushes_each_run_reaches_neither_ceiling():
-    seven = [_entry(105 - 15 * i, done=[{"ref": f"TD-{i}", "pr": 900 + i}], pushed=SHA) for i in range(7)]
-    assert _counted(seven, NOW) == [] and _counted(seven, NOW, pushed=True) == []
-
-
-@pytest.mark.unit
-def test_a_pushed_mark_is_held_by_the_pushed_count():
-    six = [_entry(100 - 15 * i, pushed=SHA) for i in range(RESTART_PUSHED_CEILING)]
-    rec = _rec(restarts=six, restart_ceiling={"at": _iso(NOW), "count": 6, "why": "pushed"})
-    assert TickMixin._window_full(rec, NOW)
-    assert not TickMixin._window_full(rec, NOW + timedelta(minutes=30))  # the oldest left the window
-    assert restart_waits(None, rec.restart_ceiling, None, None, "idle")["word"] == "restarts exhausted"
-
-
-# -- the tick (§6 rule 2) ---------------------------------------------------------------------------------
-
-CLEAN = {"branch": "w", "dirty": 0, "unpushed": 0, "upstream": "origin/w"}
+# -- the declaration ---------------------------------------------------------------------------------
 
 
 async def _member(agent, person, tmp_path, name="w") -> str:
@@ -138,14 +91,9 @@ async def _member(agent, person, tmp_path, name="w") -> str:
     return sid
 
 
-async def _idle(agent, sid: str, now: datetime) -> None:
-    await agent.rpc_hook(sid, state="idle")
-    agent.sessions[sid].since = (now - timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
-
-
 @pytest.mark.first_shape
 @pytest.mark.integration
-async def test_a_run_sent_away_at_its_bound_is_replayed_by_the_next_tick(agent, composerstubs, tmp_path):
+async def test_a_run_sent_away_at_its_bound_is_not_marked_early(agent, composerstubs, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
     async with LocalClient() as person:
@@ -156,19 +104,12 @@ async def test_a_run_sent_away_at_its_bound_is_replayed_by_the_next_tick(agent, 
         async with LocalClient(caller=sid) as w:
             got = await w.call("progress", id=sid, status="restart", why="context bound")
         assert "early" not in got["restart_wanted"] and got["decided"] == "not early: context over its bound"
-        await _idle(agent, sid, now)
-        first.git = dict(CLEAN)
-        await agent._keep_running(now)
-        new = agent.sessions[sid]
-        assert new is not first and new.restarts[-1]["why"] == "wanted"
         await person.call("kill", id=sid)
 
 
 @pytest.mark.first_shape
 @pytest.mark.integration
-async def test_a_pushed_declaration_is_marked_and_its_entry_carries_the_sha(
-    agent, composerstubs, tmp_path, monkeypatch
-):
+async def test_a_pushed_declaration_is_marked_with_the_sha(agent, composerstubs, tmp_path, monkeypatch):
     await park_ticks(agent)
     now = datetime.now(UTC)
     monkeypatch.setattr("sessionorc.agent.pushed_since", lambda d, since, timeout=5.0: SHA)
@@ -180,12 +121,6 @@ async def test_a_pushed_declaration_is_marked_and_its_entry_carries_the_sha(
             got = await w.call("progress", id=sid, status="restart", why="round pushed")
         assert got["restart_wanted"]["pushed"] == SHA and "early" not in got["restart_wanted"]
         assert got["decided"] == "not early: pushed 0123456 this run"
-        await _idle(agent, sid, now)
-        first.git = dict(CLEAN)
-        await agent._keep_running(now)
-        new = agent.sessions[sid]
-        assert new is not first and new.restarts[-1]["pushed"] == SHA
-        assert _counted(new.restarts, now) == []
         await person.call("kill", id=sid)
 
 
@@ -215,34 +150,6 @@ async def test_a_nodes_member_reads_no_push(agent, composerstubs, tmp_path, monk
         assert calls == [], "a node's member's push is never read on the home"
         assert "pushed" not in got["restart_wanted"] and got["restart_wanted"].get("early") is True
         first.host = agent.host
-        await person.call("kill", id=sid)
-
-
-@pytest.mark.first_shape
-@pytest.mark.integration
-async def test_the_seventh_pushed_restart_is_the_persons_and_three_counted_trip_first(agent, composerstubs, tmp_path):
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    async with LocalClient() as person:
-        sid = await _member(agent, person, tmp_path)
-        rec = agent.sessions[sid]
-        await _idle(agent, sid, now)
-        rec.git = dict(CLEAN)
-        rec.restart_wanted = {"at": _iso(now), "why": "context bound", "pushed": SHA}
-        rec.restarts = [
-            {"at": _iso(now - timedelta(minutes=100 - 15 * i)), "why": "wanted", "done": [], "left": [], "pushed": SHA}
-            for i in range(RESTART_PUSHED_CEILING)
-        ]
-        await agent._keep_running(now)
-        assert agent.sessions[sid] is rec
-        assert rec.restart_ceiling["why"] == "pushed" and rec.restart_ceiling["count"] == RESTART_PUSHED_CEILING
-        await agent._keep_running(now + timedelta(minutes=1))
-        assert agent.sessions[sid] is rec, "the mark holds while six remain"
-        # three counted restarts trip `RESTART_CEILING` first, with no `why`
-        rec.restart_ceiling = None
-        rec.restarts = [{"at": _iso(now - timedelta(minutes=m)), "why": "crash"} for m in (50, 30, 10)] + rec.restarts
-        await agent._keep_running(now)
-        assert rec.restart_ceiling == {"at": rec.restart_ceiling["at"], "count": RESTART_CEILING}
         await person.call("kill", id=sid)
 
 
@@ -341,40 +248,3 @@ def test_pushed_since_reads_origin_for_a_branch_tracking_a_local_one(clone: Path
     _git(clone, "push", "-q", "origin", "td2-y")  # no -u: it keeps tracking the local main
     assert _git(clone, "config", "--get", "branch.td2-y.remote") == "."
     assert pushed_since(clone, START) == own
-
-
-# -- the chip and the Inbox row (§4.5a) -------------------------------------------------------------------
-
-
-@pytest.mark.unit
-def test_the_chip_and_the_row_name_the_pushed_count():
-    six = [_entry(100 - 15 * i, pushed=SHA) for i in range(6)]
-    view = restarted_view(six, NOW)
-    assert view["hover"].splitlines()[-1] == "0 of 3 · 6 of 6 pushed in 2 h"
-    plain = restarted_view([_entry(10)], NOW)
-    assert plain["hover"].splitlines()[-1] == "1 of 3 in 2 h"
-    mark = {"at": _iso(NOW), "count": 6, "why": "pushed"}
-    assert restarted_view([], NOW, ceiling=mark) is None
-    words = "restarts exhausted · 6 in 2 h — pushed restarts counted, it restarted six times in two hours"
-    assert pushed_ceiling_words(6) == words
-    assert restart_mark({"restart_ceiling": mark, "state": "idle"}) == (mark["at"], words)
-
-
-@pytest.mark.unit
-def test_the_card_slot_names_a_pushed_ceiling(tmp_path, monkeypatch):
-    """§4.5 row 5 (b): an exited member at the pushed restarts' ceiling reads the pushed words in the card's slot,
-    not the plain ceiling's, and its hover names §4.9a (TD-1941)."""
-    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
-    from shiftlead.ui.app import view
-
-    rec = {
-        "id": "ao-w", "name": "w", "kind": "agent", "adapter": "claude-code", "dir": "/r/.claude/worktrees/w",
-        "repo": "/r", "state": "exited", "exit_code": 1, "since": "2026-11-15T22:00:00Z", "confidence": "hook",
-        "pane": True, "tail": ["done.", "❯ "], "seen_at": "2026-11-15T23:00:00Z", "unattended": True,
-        "git": {"branch": "w", "dirty": 1},
-    }  # fmt: skip
-    pushed = view({**rec, "restart_ceiling": {"at": _iso(NOW), "count": 6, "why": "pushed"}})["slot"]
-    assert pushed["text"] == pushed_ceiling_words(6) and pushed["kind"] == "bad"
-    assert pushed["full"] == f"{pushed_ceiling_words(6)} (design §4.9a) — it is yours now: Resume it, or Forget it"
-    plain = view({**rec, "restart_ceiling": {"at": _iso(NOW), "count": 3}})["slot"]
-    assert plain["text"] == "restarts exhausted · 3 in 2 h"

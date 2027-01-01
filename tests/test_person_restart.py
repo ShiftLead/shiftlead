@@ -74,7 +74,6 @@ async def test_an_early_wanted_member_is_back_in_its_teams_run(agent, composerst
         old = agent.sessions[sid]
         await agent.rpc_hook(sid, state="idle")
         old.restart_wanted = {"at": _iso(now), "why": "context bound", "early": True}
-        old.restart_blocked = {"at": _iso(now), "dirty": 0, "unpushed": 0}
         old.out_of_work = {"at": _iso(now), "why": "x"}
         old.progress = [ProgressEntry(ref="TD-001", status="done", pr=5)]
         old.restarts = [{"at": _iso(now), "why": "wanted", "done": [], "left": []}]
@@ -91,7 +90,7 @@ async def test_an_early_wanted_member_is_back_in_its_teams_run(agent, composerst
         assert new.controllers == [lead] and new.lane == ["TD-001"] and (new.team, new.role) == ("g", "grinder")
         assert [(r["why"], sorted(r)) for r in new.restarts] == [("person", ["at", "prompt", "why"])]
         assert new.restarts[0]["prompt"] == "stored", "a prompt typed whole is replayed as stored"
-        assert new.restart_wanted is None and new.restart_blocked is None and new.restart_ceiling is None
+        assert new.restart_wanted is None and new.restart_ceiling is None
         assert new.out_of_work is None and new.progress == []
         assert [e.id for e in new.inbox] == ["m-1"], "its mail is kept"
         assert await wait_for(lambda: _painted(agent, sid), timeout=5), "it runs on its launch record's prompt"

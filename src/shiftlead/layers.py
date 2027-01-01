@@ -10,7 +10,7 @@ it holds agent-cadence, else under the agent-cadence source checkout among the h
 is not read, and the start says so by name. Read at the home, never on a node.
 
 The brief's part goes to `sessionorc.brief` as the `{person}` slot's `{layers: [...]}`, so a replay reads the
-same files again and rule 7 sees an edit (§6 *Keeping a team running*); `sessionorc` imports nothing of this."""
+same files again and takes an edit (§6 *Keeping a team running*); `sessionorc` imports nothing of this."""
 
 from __future__ import annotations
 

@@ -14255,7 +14255,7 @@
   // over the terminal — one open at a time, the dim under it. A crossing relays the page out in place: the CSS
   // follows `html.phonefocus`, and `relaid` tells the page so it refits once. Drawn on a scheduled record too,
   // which has no terminal. `opened()` is what the grid reads: while a sheet is open none is sent.
-  const SHEET_MARKS = ["#fready", "#fsuspended", "#fstop", "#foow", "#fwait", "#frw", "#fbc", "#frestarted", "#fgated", "#fbrief", "#fnoadapter", "#fneedsok"];
+  const SHEET_MARKS = ["#fready", "#fsuspended", "#fstop", "#foow", "#fwait", "#frw", "#frestarted", "#fgated", "#fbrief", "#fnoadapter", "#fneedsok"];
   // oxlint-disable-next-line complexity -- TD-3741
   AO.phoneFocus = function (s, popped) {
     const root = document.documentElement, body = document.body;
@@ -15843,11 +15843,6 @@
           + (early ? ` — ${r.decided || "early"}, so a controller does not act on it: this one is for a person (design §4.9a)` : "");
         rw.textContent = "restart wanted" + (early ? (r.repeat ? ` · repeats ${r.repeat}` : " · early") : "")
           + (r && r.age ? ` ${r.age}` : "");
-      }
-      const bc = $("#fbc");
-      if (bc) {
-        bc.classList.toggle("hidden", !v.brief_changed);
-        bc.title = (v.brief_changed && v.brief_changed.full) || "";
       }
       const rs = $("#frestarted");  // §4.5a **restarted** chip (TD-487): the view's words, its hover
       if (rs) {

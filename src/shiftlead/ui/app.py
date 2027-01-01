@@ -128,7 +128,6 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     MODE_KEYS,  # noqa: F401
     MODE_VIA_WORDS,  # noqa: F401
     NO_TEAM,  # noqa: F401
-    NODE_RESTART,  # noqa: F401
     SHELL_CMD_CUT,  # noqa: F401
     STARTING_FOR,  # noqa: F401
     STATE_CLASS,  # noqa: F401
@@ -168,7 +167,6 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     alarm_to_view,  # noqa: F401
     alarm_view,  # noqa: F401
     answerable,  # noqa: F401
-    brief_changed_view,  # noqa: F401
     brief_unsent,  # noqa: F401
     card_order,  # noqa: F401
     card_slot,  # noqa: F401
