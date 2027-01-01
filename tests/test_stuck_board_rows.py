@@ -118,7 +118,7 @@ def test_a_stuck_line_the_page_does_not_hold_is_a_row_of_its_own():
         _, secs, _v = sections(stuck(), boards=boards)
         (r,) = [x for x in secs["needs"] if x["row"] == "stuck"]
         assert r["id"] == "board:k1" and r["text"].startswith("stuck 1h 30m: the decided line on s's board — ")
-        assert r["home"] == "inbox"
+        assert r["home"] == "also"
 
 
 @pytest.mark.unit
@@ -164,7 +164,7 @@ def test_a_stale_line_at_waiting_is_no_stuck_item_and_ao_card_prints_its_own_kin
 def test_a_moved_line_homed_on_no_card_is_an_inbox_needs_you_row_counted():
     _, secs, _v = sections(stuck(), boards=[line(refs=())])
     (r,) = secs["needs"]
-    assert r["key"] == "board:k1" and r["home"] == "inbox" and secs["count"] == 1 and secs["queue_n"] == 0
+    assert r["key"] == "board:k1" and r["home"] == "also" and secs["count"] == 1 and secs["queue_n"] == 0
     assert r["stuck"]["text"].startswith("stuck 1h 30m: the Go on s's board — ")
 
 

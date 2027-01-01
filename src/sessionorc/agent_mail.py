@@ -4131,6 +4131,9 @@ class MailMixin:
             # while it owes its outcome, or came back `blocked` — for the row under *Waiting on
             # them*; Dismiss names its id, and its outcome is written on that copy
             "handed": handed_list(self._graph()),
+            # the restart rows that stop someone, as §4.10's list holds them now: the page draws those under
+            # *Alerts* and the other restart rows under *Also for you* (§4.5d *The row's kind says which are alerts*)
+            "stops": sorted(self._notify_restart_rows(self._graph(), {})),
             "threads": {},
             "sends": [],
             "unread": sum(1 for e in self.person_inbox if not e.read_at),

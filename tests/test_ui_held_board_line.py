@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from conftest import queue_needs
 from test_queue import NOW
 
 from shiftlead.ui.queue import asked_entries, split_later
@@ -108,7 +109,8 @@ def _client(tmp_path, monkeypatch, *, due: bool):
 @pytest.mark.parametrize("due", [True, False])
 def test_the_inbox_draws_the_line_and_not_the_held_entrys_row(tmp_path, monkeypatch, due):
     c = _client(tmp_path, monkeypatch, due=due)
-    html = c.get("/inbox").text
+    # due, it needs the person and is under *Also for you*; not due yet, it stays in the Inbox's *Later* (§4.5d)
+    html = queue_needs(c) if due else c.get("/inbox").text
     assert "Say Go or Hold on TD-060" in html, "the line is drawn"
     later = c.get("/api/person/inbox").json()["html"]["ledger"]
     assert "held entry" not in later and ">Keep<" not in later, "the entry's own row is not drawn beside it"

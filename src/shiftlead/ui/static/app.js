@@ -4713,7 +4713,7 @@
   // §4.5a top bar **build** chip (TD-539): *live <MM-DD HH:MM>* in the browser's zone — the year in
   // front only when it is not this one — from `data-at`, then `data-rest`. Drawn at load and again
   // from each Inbox poll's `build_chip`, so a merge shows without a reload. *main +n* is a link to
-  // the Inbox's promote row (`data-link`, `data-href`, TD-581): the chip's one pressable part.
+  // the Queue's promote row or line (`data-link`, `data-href`, TD-581): the chip's one pressable part.
   function buildStamp(at) {
     const d = new Date(Date.parse(at || ""));
     if (isNaN(d)) return "";
@@ -4744,7 +4744,7 @@
     if (link && href && full.endsWith(link)) {
       el.textContent = full.slice(0, -link.length);
       const a = document.createElement("a");
-      a.href = href; a.textContent = link; a.title = "the Inbox's promote row";
+      a.href = href; a.textContent = link; a.title = "the Queue's promote row or line";
       el.appendChild(a);
     } else el.textContent = full;
   }
@@ -7530,19 +7530,22 @@
   };
   AO.qSess = sess;
   AO.entryUrl = (id, back) => `/inbox/${encodeURIComponent(id)}${back ? `?back=${encodeURIComponent(back)}` : ""}`;
+  // a row of *Alerts* or *Also for you* (§4.5d): j / k walk its section's drawn mail, and Back returns to its row
+  // True when the id is one (`#qneeds` is the Queue page's alone, never a card's page's)
+  function openNeedEntry(id) {
+    const need = $$("#qneeds .mailrow[data-msg]").find((r) => r.dataset.msg === id);
+    if (!need) return false;
+    const drawn = $$(".qneed:not(.qoff) .mailrow[data-page]", need.closest(".qneeds")).map((r) => r.dataset.msg);
+    const q = new URLSearchParams(location.search);
+    q.set("row", id);
+    sess.set(ENTRY_ORDER, { back: `/queue?${q}`, ids: drawn });
+    location.href = `${AO.entryUrl(id, `/queue?${q}`)}&held=0`;
+    return true;
+  }
   AO.openEntry = function (id) {
     // the list the row is drawn in: the Inbox's as filtered, or the Queue's cards (TD-771), Back to it
     const queue = !!$(".queuepage"), card = !!$("#cardpage");
-    // a row of *Alerts* or *Also for you* (§4.5d): j / k walk its section's drawn mail, and Back returns to its row
-    const need = queue && !card ? $$("#qneeds .mailrow[data-msg]").find((r) => r.dataset.msg === id) : null;
-    if (need) {
-      const drawn = $$(".qneed:not(.qoff) .mailrow[data-page]", need.closest(".qneeds")).map((r) => r.dataset.msg);
-      const q = new URLSearchParams(location.search);
-      q.set("row", id);
-      sess.set(ENTRY_ORDER, { back: `/queue?${q}`, ids: drawn });
-      location.href = `${AO.entryUrl(id, `/queue?${q}`)}&held=0`;
-      return;
-    }
+    if (openNeedEntry(id)) return;
     // …or a card's page (TD-1762): that one card's items, Back to the page itself (`inbox_entry_page` adds `item=`)
     // on the Queue its own order, Up next's stubs' items among it (`AO.qEntryOrder`, TD-3246)
     const order = queue && !card && AO.qEntryOrder ? AO.qEntryOrder()
@@ -10805,7 +10808,6 @@
     if (soon()) holdingTop(unmark);
   };
 
-  // oxlint-disable-next-line complexity -- TD-3737
   // ---- *Alerts* and *Also for you* (§4.5d, TD-3902) ----
   // Each card is keyed `data-need`, the row's own key; `root` is the box or a reading's copy of it
   AO.ALSO_SHOWN = 3;
@@ -10848,6 +10850,7 @@
     return { alerts: fresh(part("#qalerts")), asks: fresh(part("#qalso")), gone: [...had].filter((k) => !held.has(k)) };
   };
 
+  // oxlint-disable-next-line complexity -- TD-3737
   AO.queue = function () {
     const box = $("#queuepage"); if (!box) return;
     const needsBox = $("#qneeds", box);
@@ -11291,18 +11294,23 @@
     // `?row=<key>` (§4.5d *The links move with the rows*): the row of *Alerts* or *Also for you*, or its promote line,
     // brought into view and marked until the page is left, opening *+n more*, the snoozed line or a folded group, and
     // dropping the picks that hide it; the server has answered a row now on a card, or gone
-    function landNeed() {
-      const key = AO.rowOfKey(new URLSearchParams(location.search).get("row"));
-      if (!key) return;
-      const repo = key.startsWith("promote:") ? key.slice("promote:".length) : "";
+    function needRow(key) {
+      if (key.startsWith("promote:")) return $(`.qpromote[data-qid="${CSS.escape("promote-" + key.slice("promote:".length))}"]`, lists);
       const msg = needsBox && $(`.mailrow[data-msg="${CSS.escape(key)}"]`, needsBox);
-      const at = msg ? msg.closest(".qneed") : repo ? $(`.qpromote[data-qid="${CSS.escape("promote-" + repo)}"]`, lists) : null;
-      if (!at) return;
-      if (at.classList.contains("qoff")) { picks = AO.qPicks(""); if (findbox) findbox.value = ""; apply(); }
+      return msg ? msg.closest(".qneed") : null;
+    }
+    function openNeed(at) {
       const sec = at.closest(".qneeds");
       if (sec && at.classList.contains("qover")) { sec.classList.add("qopen"); const b = $(".qneedmore", sec); if (b) b.hidden = true; }
       if (at.dataset.snoozed !== undefined) { const b = $(".qsnoozeshow", sec); if (b) b.click(); }
       const group = at.closest(".qgroup"); if (group) toggleGroup(group, true);
+    }
+    function landNeed() {
+      const key = AO.rowOfKey(new URLSearchParams(location.search).get("row"));
+      const at = key ? needRow(key) : null;
+      if (!at) return;
+      if (at.classList.contains("qoff")) { picks = AO.qPicks(""); if (findbox) findbox.value = ""; apply(); }
+      openNeed(at);
       at.classList.add("landed");
       at.scrollIntoView({ block: "center" });
     }
@@ -11850,13 +11858,13 @@
         if (!quiet(el) || el.matches(":hover")) { if (recs.get("promote:" + k) !== AO.compared(r)) passed = true; return; }
         if (el.querySelector(".qppress")) recs.delete("promote:" + k);  // a press's drawing is never the reading's
         const n = swapIn(el, r, "promote:" + k);
-        if (n !== el) { AO.qPromoteGone(n, pd.gone.includes(k)); AO.qPromoteRestore(n); }
+        if (n !== el) { AO.qPromoteGone(n, pd.gone.includes(k)); AO.qPromoteRestore(n); AO.reopenFolds(n); }
       });
     }
     // the two sections' cards: a value patched in place, a row the reading dropped *gone — refresh*, one arriving left
     // for Refresh and counted in the bar (§4.5d *The page holds still*)
     function patchNeeds(nd) {
-      const reading = heldReading(), recs = records(), got = new Map();
+      const reading = heldReading(), recs = records(), got = new Map(), errs = AO.rowErrs(needsBox);
       AO.qNeedCards(reading).forEach((r) => { if (!got.has(r.dataset.need)) got.set(r.dataset.need, r); });
       AO.qNeedCards(needsBox).forEach((el) => {
         const k = el.dataset.need, r = got.get(k);
@@ -11870,7 +11878,7 @@
         if (n === el) return;
         n.hidden = el.hidden;
         ["qoff", "qover"].forEach((c) => n.classList.toggle(c, el.classList.contains(c)));
-        AO.remarkPresses(n); AO.reopenFolds(n);
+        AO.restoreRowErrs(n, errs); AO.remarkPresses(n); AO.reopenFolds(n);
       });
       AO.qNeedsPick(needsBox, picks, teams, servedQueue());
     }
@@ -11951,7 +11959,8 @@
       if (picks.find) { findOwed = document.hidden; if (!findOwed) setTimeout(askFind, 0); }
       stayed.forEach((k) => k.node.remove());
       const opened = $$(".qdline .qdbody:not([hidden])", lists).map((el) => el.closest(".qdline").dataset.key);
-      const menus = AO.openMenus(lists);
+      const menus = AO.openMenus(lists), needMenus = AO.openMenus(needsBox);
+      const needErrs = AO.rowErrs(needsBox), needWhys = AO.denyWhys(needsBox);
       const errs = AO.rowErrs(lists), whys = AO.denyWhys(lists), on = document.activeElement;
       const ring = on && on.matches && on.matches(".mailrow[data-msg]") && lists.contains(on) ? on.dataset.msg : "";
       lists.innerHTML = readingHtml;
@@ -11998,7 +12007,10 @@
       AO.reopenMenus(lists, menus);
       AO.qPromoteReapply(lists);  // the promote line's own press (TD-2406)
       apply();
-      if (needsBox) { AO.remarkPresses(needsBox); AO.reopenFolds(needsBox); }
+      if (needsBox) {
+        AO.restoreRowErrs(needsBox, needErrs); AO.remarkPresses(needsBox); AO.reopenFolds(needsBox);
+        AO.restoreDenyWhys(needsBox, needWhys); AO.reopenMenus(needsBox, needMenus);
+      }
       wire();
       if (!stubbed()) history.replaceState(restMark(history.state), "");
       drawing = false; countedWith = countKey();

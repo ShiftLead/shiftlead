@@ -90,3 +90,4 @@ def draw(
 
 # the page draws its boxes itself when a caller did not (a test rendering the template directly, as `rail_counts`)
 templates.env.globals["inbox_boxes"] = draw
+templates.env.globals["inbox_snoozed"] = needs.inbox_snoozed

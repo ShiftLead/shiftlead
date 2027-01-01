@@ -144,7 +144,7 @@ async def test_a_row_is_told_once_to_every_device_with_telegram_off_and_a_410_dr
         (job,) = child.pushes()
         assert {d["id"] for d in job["devices"]} == {push_mod.device_id(EP1), push_mod.device_id(EP2)}
         (p,) = job["payloads"]
-        assert p == {"body": "grinder-x-1 (x-grind) needs you: question", "path": "/inbox?row=ao-x-w1%7Cquestion",
+        assert p == {"body": "grinder-x-1 (x-grind) needs you: question", "path": "/queue?row=ao-x-w1%7Cquestion",
                      "tag": "ao-x-w1|question"}  # fmt: skip
         assert job["sub"] == notify.PUSH_SUB, "no https reach.url: the project's own address"
         assert sent == [], "Telegram is off"
@@ -167,7 +167,7 @@ async def test_both_sends_on_both_channels(agent, tmp_path, child, sent):
     try:
         await _pass(agent, t0 + timedelta(seconds=61))
         assert len(child.pushes()) == 1
-        assert [x[0] for x in sent] == ["home/tg"] and "/inbox?row=" in sent[0][1]
+        assert [x[0] for x in sent] == ["home/tg"] and "/queue?row=" in sent[0][1]
         assert child.calls[-1][0] == "home/push"
     finally:
         agent.sessions.pop(s.id, None)

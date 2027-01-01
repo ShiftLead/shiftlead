@@ -1244,7 +1244,7 @@ def build_chip(info: dict[str, Any] | None) -> dict[str, str] | None:
     live commit — so the chip and the Inbox's Promote row agree — and otherwise main is measured
     here, on the UI's side, as `ao status -v` measures it (§4.4). The page's own `build.info()` is
     named where it differs, and each linked node marked stale. None only when the agent did not
-    answer. *main +n* is a link to the Inbox's promote row (`link`, `href`) when the home's reading
+    answer. *main +n* is a link to the Queue's promote row or line (`link`, `href`) when the home's reading
     names the repo, and under `auto` the hover says when the home will act (TD-581). Runs git: call
     it in a thread."""
     if not info:

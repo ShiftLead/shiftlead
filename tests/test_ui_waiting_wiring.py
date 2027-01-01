@@ -10,6 +10,7 @@ import json
 from datetime import UTC, datetime
 
 import pytest
+from conftest import queue_needs
 from fastapi.testclient import TestClient
 
 pytestmark = pytest.mark.unit
@@ -130,7 +131,7 @@ def test_the_events_streams_heads_and_rollup_read_waiting(tmp_path, monkeypatch)
 def test_the_inbox_state_rows_read_waiting(tmp_path, monkeypatch):
     """`person_states`: each member's *idle · open work* row carries the Org card's pill, *waiting* —
     g1's from the reader holding its claim's open PR (`repos`), g3's from its ask to the person (`waits`)."""
-    html = client(monkeypatch, tmp_path).get("/inbox").text
+    html = queue_needs(client(monkeypatch, tmp_path))
     for sid in ("g1", "g3"):
         row = html[html.index(f'data-msg="{sid}:idle_open"') :]
         row = row[: row.index("</div>")]

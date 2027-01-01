@@ -4,7 +4,7 @@
 {% from "clock_words.html" import said %}
 {% macro promote_lines_html(lines) -%}
 {% if lines %}<div class="qpromotes">{% for p in lines %}<div class="qpromote tkt row gap wrap{% if p.off %} qoff{% endif %}" id="{{ p.qid }}" data-qid="{{ p.qid }}" data-repo="{{ p.repo }}" data-repos="{{ p.repo }}" data-find="{{ p.find }}" data-sha="{{ p.green.sha if p.green else '' }}"><div class="qblock b-{{ p.block.css }}"><span class="qbword">{{ p.block.word }}</span><small>{{ p.block.sub }}</small></div><span class="qptext">{{ said(p.parts) }}
-{%- if p.failed %}<span class="qpfail">failed: promoting {{ (p.failed.sha or '')[:7] }} — {{ p.failed.why }}{% if p.failed.exit is not none %} (exit {{ p.failed.exit }}){% endif %}.{% if p.failed.tail %}<details class="qplog"><summary>log</summary><pre class="body mono promotelog" title="{{ p.failed.log }}">{{ p.failed.tail | join('\n') }}</pre></details>{% endif %}</span>{% endif %}
+{%- if p.failed %}<span class="qpfail">failed: promoting {{ (p.failed.sha or '')[:7] }} — {{ p.failed.why }}{% if p.failed.exit is not none %} (exit {{ p.failed.exit }}){% endif %}.{% if p.failed.tail %}<details class="fold qplog" data-fold="{{ p.qid }}"><summary>log</summary><pre class="body mono promotelog" title="{{ p.failed.log }}">{{ p.failed.tail | join('\n') }}</pre></details>{% endif %}</span>{% endif %}
 {%- if p.unmet %}<span class="qpfail">not now: {{ p.unmet }}</span>{% endif %}</span><span class="grow"></span><span class="qpact">
 {%- if p.flight %}<span class="qsub">{% if p.flight.phase == 'smoke' %}checking {{ (p.flight.sha or '')[:7] }} live{% else %}promoting {{ (p.flight.sha or '')[:7] }} · started <span class="localtime" data-at="{{ p.flight.at }}">{{ p.flight.at }}</span>{% endif %}</span>
 {%- else %}

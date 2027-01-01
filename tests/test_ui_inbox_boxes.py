@@ -62,9 +62,10 @@ class Draws:
 
 
 def _made(monkeypatch, tmp_path, off: dict | None = None):
-    """A home with one open question, its app, and its drawings; `off["own"]` makes every ask draw its own."""
+    """A home with one note, its app, and its drawings; `off["own"]` makes every ask draw its own. The mail is a
+    note, in *FYI*: a question is the Queue's now, and no box of this page draws it (§4.5d, TD-3902)."""
     home = Home(tmp_path)
-    home.entries.append(_mail("m-1"))
+    home.entries.append(_mail("m-1", "note"))
     ui = _app(monkeypatch, tmp_path, home)
     real = ui.Readings.boxes
 
@@ -104,7 +105,7 @@ def _idle(keeper: rows.RowsKeeper) -> None:
 
 
 def _move(c: TestClient, home: Home, mid: str, text: str) -> None:
-    home.entries.append(_mail(mid, text=text))
+    home.entries.append(_mail(mid, "note", text=text))
     home.rev += 1
     rev = ui_rows(c).inbox_rev
     _build(c)
@@ -157,7 +158,7 @@ def test_a_build_that_moves_the_inbox_makes_one_set_which_ten_re_reads_share(tmp
         got = [a.result(10) for a in asks]
         assert draws.n == 2 and not draws.on_loop
         assert all(g["have"] == got[0]["have"] and g["html"] == got[0]["html"] for g in got)
-        assert "which branch?" in got[0]["html"]["needs"]
+        assert "which branch?" in got[0]["html"]["fyi"]
 
 
 def test_a_build_that_moves_nothing_makes_none_under_a_minute_and_one_after(tmp_path, monkeypatch):
@@ -211,7 +212,7 @@ def test_boxes_from_before_a_move_are_never_served_after_it(tmp_path, monkeypatc
             draws.block.set()
         _idle(keeper)
         assert "which branch?" in _page(c)
-        assert "which branch?" in _poll(c)["html"]["needs"]
+        assert "which branch?" in _poll(c)["html"]["fyi"]
         assert draws.n == (3 if meanwhile == "the making raised" else 2)
 
 
@@ -222,7 +223,7 @@ def test_a_load_whose_rows_were_replaced_takes_the_kept_set_only_where_nothing_m
 
     async def replaced(rd):
         if moved:
-            home.entries.append(_mail("m-2", text="which branch?"))
+            home.entries.append(_mail("m-2", "note", text="which branch?"))
             home.rev += 1
             _open(rd.rows)  # its set is made as it is put in place
         assert await rd.rows.build_once()
@@ -245,7 +246,7 @@ def test_a_load_whose_rows_were_replaced_takes_the_kept_set_only_where_nothing_m
 def test_a_row_held_out_by_a_press_is_not_drawn_back(tmp_path, monkeypatch):
     home, ui, draws = _made(monkeypatch, tmp_path)
     monkeypatch.setattr(rows, "WAIT", 0.3)
-    home.entries.append(_mail("m-2", text="which branch?"))
+    home.entries.append(_mail("m-2", "note", text="which branch?"))
     with TestClient(ui.create_app()) as c:
         _settle(c)
         draws.reset()
@@ -254,7 +255,7 @@ def test_a_row_held_out_by_a_press_is_not_drawn_back(tmp_path, monkeypatch):
         ui_rows(c).hold([("id", "m-2")], ui_rows(c).press())
         page, read = _page(c), _poll(c)
         home.gate.set()
-    assert "which branch?" not in page and "which branch?" not in read["html"]["needs"]
+    assert "which branch?" not in page and "which branch?" not in read["html"]["fyi"]
     assert "which mirror?" in page
 
 
@@ -358,7 +359,9 @@ def test_the_keepers_stop_leaves_no_task(tmp_path, monkeypatch):
 
 def test_under_two_addresses_each_pages_links_are_its_own_and_a_build_draws_for_the_last(tmp_path, monkeypatch):
     home, ui, draws = _made(monkeypatch, tmp_path)
-    home.entries.append(_mail("m-2", text="which one?\n\n[a](http://testserver/x) and [b](http://other.example/x)"))
+    home.entries.append(
+        _mail("m-2", "note", text="which one?\n\n[a](http://testserver/x) and [b](http://other.example/x)")
+    )
     with TestClient(ui.create_app()) as c:
         _settle(c)
         draws.reset()

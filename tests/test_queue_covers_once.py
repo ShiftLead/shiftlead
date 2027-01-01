@@ -50,7 +50,7 @@ def ledger_row(n: int, on_card: str = "", **kw) -> dict:
     """A `later` row of `split_later`'s (a `ledger_for_you` row homed on a card)."""
     q = f"r#TD-{n:03d}"
     return {"row": "ledger", "id": f"TD-{n:03d}", "row_id": f"ledger:r:TD-{n:03d}", "name": "r", "why": "decision",
-            "later_section": "later", "home": "queue", "on_card": on_card or q, "on_row": q, **kw}  # fmt: skip
+            "later_section": "later", "home": "card", "on_card": on_card or q, "on_row": q, **kw}  # fmt: skip
 
 
 def drawn(e, sec):
@@ -77,7 +77,7 @@ def test_what_a_line_covers_is_its_context_then_its_parts_then_its_held_members_
 def test_the_line_is_one_item_on_the_parents_card_holding_the_rest_in_order():
     idx = index(("r#TD-050", [50, 51, 52, 53, 54]))
     got = item_home(line(), idx, entries=ENTRIES)
-    assert (got["home"], got["on_card"], got["on_row"]) == ("queue", "r#TD-050", "r#TD-050")
+    assert (got["home"], got["on_card"], got["on_row"]) == ("card", "r#TD-050", "r#TD-050")
     assert [h["show"] for h in got["holds"]] == ["TD-052", "TD-051", "TD-053", "TD-054"]
     assert got["mentions"] == [], "the line's own card names its parts in *holds*, never as a mention"
     one = got["holds"][0]

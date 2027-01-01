@@ -89,9 +89,9 @@ def test_the_inbox_line_draws_go_releases_from_ledger_for_yous_entries(tmp_path)
 
 @pytest.mark.unit
 def test_the_designs_with_you_item_gives_way_to_the_open_line():
-    line = {**_line(), "home": "queue", "on_card": "r#TD-001", "on_row": "r#TD-001", "id": "board:r:aaaa"}
+    line = {**_line(), "home": "card", "on_card": "r#TD-001", "on_row": "r#TD-001", "id": "board:r:aaaa"}
     line["covers"] = ["r#TD-001", "r#TD-002"]
-    design = {"row": "ledger", "name": "r", "id": "TD-001", "home": "queue", "on_card": "r#TD-001",
+    design = {"row": "ledger", "name": "r", "id": "TD-001", "home": "card", "on_card": "r#TD-001",
               "on_row": "r#TD-001", "later_section": "later", "go_builds": ["TD-002"], "row_id": "ledger:r:TD-001",
               "answers": ["Go", "Not yet"]}  # fmt: skip
 
@@ -112,7 +112,7 @@ def test_the_designs_with_you_item_gives_way_to_the_open_line():
 
 @pytest.mark.unit
 def test_the_queue_draws_no_item_for_a_held_build():
-    row = {"row": "ledger", "name": "r", "id": "TD-002", "home": "queue", "on_card": "r#TD-001", "on_row": "r#TD-002",
+    row = {"row": "ledger", "name": "r", "id": "TD-002", "home": "card", "on_card": "r#TD-001", "on_row": "r#TD-002",
            "later_section": "later", "held_by": "r#TD-001", "row_id": "ledger:r:TD-002", "answers": []}  # fmt: skip
     got = attach({}, lambda e, s: "x", [row])["cards"]
     assert not any(m for sec in (got.get("r#TD-001") or {}).values() for m in sec), "no item, no Decide"

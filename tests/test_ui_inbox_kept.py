@@ -217,7 +217,8 @@ def test_a_poll_of_a_kept_home_counts_the_rails_rows_in_no_request(tmp_path, mon
     monkeypatch.setattr(ui, "rail_rows", counted)
     kept = read(True)
     assert kept == read(False)
-    assert kept["heads"]["needs"]["all"] == 2, kept
+    # the permission and the question are the Queue's (§4.5d): the Inbox's rail counts its note alone
+    assert kept["heads"]["needs"]["all"] == 0 and kept["heads"]["fyi"]["all"] == 1, kept
 
 
 def test_the_kept_sections_states_and_counts_are_a_requests_own_derivation(tmp_path, monkeypatch):
@@ -279,7 +280,8 @@ def _drawn(c: TestClient) -> tuple[set[str], int, str]:
     """What every Inbox read draws now: the poll's rows by id, the counts' number (equal to the poll's), the page."""
     got, n = _poll(c), _counts(c)
     assert got["needs"] == n["needs"], (got["needs"], n["needs"])
-    return _rows_ids(got), n["needs"], c.get("/inbox").text
+    # both pages: what needs the person is drawn on the Queue, the rest on the Inbox (§4.5d)
+    return _rows_ids(got), n["needs"], c.get("/queue").text + c.get("/inbox").text
 
 
 PRESSES = [
@@ -782,14 +784,14 @@ def test_the_card_part_moves_rev_and_the_rest_of_the_inbox_part_inbox_rev_alone(
             },
         }
 
-    card = {"id": "s:permission", "home": "queue", "on_card": "c1", "call": "A", "age": "1m"}
+    card = {"id": "s:permission", "home": "card", "on_card": "c1", "call": "A", "age": "1m"}
     a = ui.rows_parts(reading([card]))
     assert a == ui.rows_parts(reading([{**card, "age": "2m"}]))  # a clock's words move neither
     doing = ui.rows_parts(reading([card], doing="b"))
     assert doing[0] == a[0] and doing[1] != a[1]  # a `doing` off the cards: `inbox_rev` alone
     new_call = ui.rows_parts(reading([{**card, "call": "B"}]))
     assert new_call[0] != a[0] and new_call[1] != a[1]  # a new call on a card's row: both
-    asked = ui.rows_parts(reading([card, {"id": "m-1", "home": "queue", "on_card": "c1", "kind": "ask"}]))
+    asked = ui.rows_parts(reading([card, {"id": "m-1", "home": "card", "on_card": "c1", "kind": "ask"}]))
     assert asked[0] != a[0]
 
 
@@ -825,7 +827,8 @@ def test_two_builds_a_minute_apart_move_neither_revision(tmp_path, monkeypatch):
         assert (keeper.rev, keeper.inbox_rev) == (rev, inbox_rev), "a minute moved a revision"
         home.find("s-st")["doing"] = {"text": "reading the log", "at": _iso(NOW)}
         assert await keeper.build_once()
-        assert keeper.rev == rev and keeper.inbox_rev == inbox_rev + 1
+        # the stalled row is the Queue's, under *Also for you* (§4.5d): its words move the Queue's revision too
+        assert keeper.rev == rev + 1 and keeper.inbox_rev == inbox_rev + 1
 
     asyncio.run(run())
 
@@ -883,7 +886,7 @@ def test_the_host_agent_down_marks_the_kept_reading_and_a_failure_otherwise_does
         got = _poll(c)
         assert got["agent_down"] is True and got["needs"] is None and got["html"]
         page = c.get("/inbox").text
-        assert 'class="warn" id="agentdown"' in page and "s-k:permission" in page
+        assert 'class="warn" id="agentdown"' in page and "s-k:permission" in c.get("/queue").text  # the kept rows stand
         assert _counts(c)["agent_down"] is True
         home.down = False
         assert c.portal.call(once) and k.down is None

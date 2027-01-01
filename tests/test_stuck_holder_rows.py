@@ -69,7 +69,7 @@ def test_a_needs_you_actors_decided_line_stays_under_waiting_on_them_its_words_u
 def test_a_stopped_holder_in_the_inbox_takes_the_line_of_a_stuck_ask_homed_there_one_counted_item():
     _, secs = sections(reading(about="", repo="db"), states=[state()])
     (r,) = every(secs)
-    assert r["row"] == "limited" and r["home"] == "inbox" and secs["count"] == 1
+    assert r["row"] == "limited" and r["home"] == "also" and secs["count"] == 1
     assert r["stuck_lines"][0]["text"].startswith("stuck 1h 30m: grinder-2's ask to techlead-1 — techlead-1 is at")
 
 
@@ -77,7 +77,7 @@ def test_a_stopped_holder_in_the_inbox_takes_the_line_of_a_stuck_ask_homed_there
 def test_a_stopped_holder_on_the_same_card_takes_the_line_alone_and_the_card_draws_no_stuck_item():
     q, secs = sections(reading(about="TD-21"), states=[state()], held_on="s#TD-020")
     (r,) = every(secs)
-    assert (r["row"], r["home"], r["on_card"]) == ("limited", "queue", "s#TD-20") and secs["count"] == 1
+    assert (r["row"], r["home"], r["on_card"]) == ("limited", "card", "s#TD-20") and secs["count"] == 1
     assert len(r["stuck_lines"]) == 1
     got = attach(secs, drawn, raw=True)
     v = card_view(q, got, "TD-21", NOW, [], words=False)
@@ -97,7 +97,7 @@ def test_on_two_surfaces_each_row_is_drawn_the_stuck_words_saying_where_the_hold
     # the holder's row in the Inbox, the work on a card
     _, secs = sections(reading(about="TD-21"), states=[state()])
     stuck = next(r for r in secs["needs"] if r["row"] == "stuck")
-    assert stuck["home"] == "queue" and stuck["text"].endswith("— its holder row is in the Inbox")
+    assert stuck["home"] == "card" and stuck["text"].endswith("— its holder row is in the Inbox")
 
 
 @pytest.mark.unit

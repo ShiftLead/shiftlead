@@ -3530,7 +3530,8 @@ def section_counts(out: Mapping[str, Any], today: str) -> dict[str, int]:
     counted = [e for e in out["needs"] if needs.counted(e)]
     return {
         "count": len(counted),
-        "fyi_n": len(out["fyi"]),
+        # a promote row that needs nobody is the Queue's promote line, never the Inbox's (§4.5d, TD-3902)
+        "fyi_n": sum(1 for e in out["fyi"] if e.get("row") != "promote"),
         "overdue_n": sum(1 for e in counted if e.get("row") == "board" and e.get("due") and str(e["due"]) < today),
         "queue_n": sum(1 for e in counted if e.get("home") == needs.CARD),
         "alerts_n": sum(1 for e in counted if e.get("home") == needs.ALERTS),

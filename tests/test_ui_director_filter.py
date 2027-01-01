@@ -11,6 +11,7 @@ import re
 
 import pytest
 import yaml
+from conftest import queue_needs
 from design_doc import section
 from test_ui_queue import NOW, client, mail, queue
 from test_ui_queue_picks import _node
@@ -171,6 +172,9 @@ def test_the_rail_draws_the_director_line_last_in_teams_and_it_picks_the_directo
         now=NOW,
         fleet=[DIRECTOR],
     )
+    # the questions are the Queue's now (§4.5d); the rail's counting is read over them as rows the Inbox draws
+    for e in secs["needs"]:
+        e["home"] = "notes"
     rows = rail_rows(secs)
     rail = rail_counts(rows, rail_picks({}), True)
     assert rail["team_order"] == ["grind", "none", DIRECTOR_PICK]
@@ -232,7 +236,8 @@ def _line(html: str) -> str | None:
 
 def test_the_pages_draw_the_chip_and_the_line_and_the_link_keeps_the_pick(tmp_path, monkeypatch):
     _org(tmp_path, director=True)
-    entries = [_dmail("m1", "TD-30: keep it back?"), _dmail("m2", "a question of no card")]
+    entries = [_dmail("m1", "TD-30: keep it back?"), _dmail("m2", "a question of no card"),
+               _dmail("m3", "fyi", kind="note")]  # fmt: skip
     c = client(monkeypatch, tmp_path, _fake(entries, [DIRECTOR]))
     html = c.get("/queue").text
     chip = _chip(html)
@@ -248,6 +253,8 @@ def test_the_pages_draw_the_chip_and_the_line_and_the_link_keeps_the_pick(tmp_pa
     beside = c.get("/queue?team=@director,dbteam").text
     cards = dict(x[::-1] for x in re.findall(r'<div class="qcard ([^"]*)" data-card="([^"]+)"', beside))
     assert "qoff" not in cards["s#TD-30"] and "qoff" not in cards["db#TD-5"] and "qoff" in cards["s#TD-20"]
+    # the question on no card is under *Alerts* with the mark the Queue's chip picks (§4.5d)
+    assert re.search(r'data-need="m2"[^>]*data-director', queue_needs(c))
     # the Inbox: the Director line in the Teams group, and the row it picks carries the mark
     inbox = c.get("/inbox").text
     line = _line(inbox)
@@ -255,7 +262,7 @@ def test_the_pages_draw_the_chip_and_the_line_and_the_link_keeps_the_pick(tmp_pa
     teams = inbox[inbox.index('id="railteams"') : inbox.index('id="railh-repo"')]
     assert _line(teams), "in the Teams group"
     assert 'aria-pressed="true"' in _line(c.get("/inbox?team=@director").text)
-    assert re.search(r'data-msg="m2"[^>]*data-director', inbox)
+    assert re.search(r'data-msg="m3"[^>]*data-director', inbox)
 
 
 def test_the_chip_and_the_line_go_with_no_director_or_with_work_off_and_no_open_mail(tmp_path, monkeypatch):

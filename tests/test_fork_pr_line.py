@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from conftest import queue_needs
 from fastapi.testclient import TestClient
 
 pytestmark = pytest.mark.unit
@@ -220,8 +221,8 @@ def test_the_inbox_draws_the_fork_row_counted_with_copy_open_and_snooze(tmp_path
         title="no entry named here", precheck_line="cd x && agent-cadence run precheck.py --pr 901 --fork-ok"
     )
     c = client(monkeypatch, tmp_path, fake({root: reading(root, row)}, [rec("g1", root)]))
-    html = c.get("/inbox").text
-    assert "samscrape #901 · fork · CI green · stranger" in html
+    html = queue_needs(c)
+    assert "fork&#39;s PR · samscrape #901" in html and "#901 fork — CI green, yours to precheck" in html
     assert 'data-copy="cd x &amp;&amp; agent-cadence run precheck.py --pr 901 --fork-ok"' in html
     assert 'data-sid="fork_pr:samscrape:901" data-row="fork_pr" data-when="1w"' in html
     assert 'href="https://github.com/eye/samscrape/pull/901/files" target="_blank" rel="noopener"' in html
@@ -260,7 +261,7 @@ def test_the_queue_places_a_fork_row_by_its_title_as_a_do_item_with_no_ref_and_n
     }
     idx = {"s#TD-010": ("s#TD-10", "s#TD-10"), "s#TD-030": ("s#TD-30", "s#TD-30")}
     got = item_home(e, idx)
-    assert (got["home"], got["on_row"]) == ("queue", "s#TD-10"), "its title alone, never a stranger's branch"
+    assert (got["home"], got["on_row"]) == ("card", "s#TD-10"), "its title alone, never a stranger's branch"
     assert want_of(e, "needs") == "do" and item_ref(e) == ""
     secs = {"needs": [{**e, **got}]}
     called = []
@@ -280,7 +281,7 @@ def test_a_card_of_fork_items_alone_counts_no_do_and_draws_no_items_start():
     top = {"qid": q, "id": "TD-10", "repo": "s", "title": "a fix", "priority": "Medium", "needs": "", "state": ""}
     card = {"id": q, "group": "in_progress", "status": "ready", "top": top, "rows": [], "order": [q], "start": q}
     e = {"row": "fork_pr", "id": "fork_pr:s:901", "title": "TD-10 slice 2: a stranger's fix", "branch": "td-30",
-         "home": "queue", "on_card": q, "on_row": q}  # fmt: skip
+         "home": "card", "on_card": q, "on_row": q}  # fmt: skip
     got = attach({"needs": [e]}, lambda x, sec: "", start=lambda c, i: {"x": 1})
     now = datetime(2026, 10, 31, 12, tzinfo=UTC)
     v = queue_view({"at": now.isoformat(), "cards": [card]}, now, got)

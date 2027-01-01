@@ -6,9 +6,13 @@ from __future__ import annotations
 
 import ast
 import inspect
+import json
+import shutil
+import subprocess
 from datetime import UTC, datetime
 
 import pytest
+from test_ui_press_draw import APP_JS, PROBE
 from test_ui_queue import client, fake, queue
 
 from sessionorc import agent_notify, notify
@@ -189,3 +193,120 @@ def test_a_phones_link_is_to_the_queue():
     assert notify.row_path("s|restart") == "/queue?row=s%7Crestart"
     assert notify.MORE.endswith("open the Queue")
     assert needs.row_key("s|restart") == "s:restart" and needs.row_key("work:ao|x") == "work:ao|x"
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"id": "m-1", "kind": "ask", "from": "g1", "from_name": "g1", "text": "Which?", "status": "open"},
+        {"row": "stalled", "id": "g1:stalled", "sid": "g1", "name": "g1", "text": "quiet"},
+        {"row": "red_pr", "id": "red_pr:r:1", "sid": "red_pr:r:1", "name": "r", "text": "red", "url": "u"},
+        {"row": "board", "id": "b1", "kind": "decide", "text": "Ship it?", "board": "b", "key": "board:1"},
+    ],
+    ids=["ask", "stalled", "red_pr", "board"],
+)
+def test_a_card_of_the_two_sections_keeps_its_snooze_and_a_rows_own_card_has_none(row):
+    """§4.5d *Alerts and Also for you*: **Snooze** stays, in these two sections alone, on the kinds that have it."""
+    from shiftlead.ui.app import templates
+
+    one = templates.get_template("queue_mail.html")
+    ctx = {"section": "needs", "origin": "", "board_choices": [], "own": ""}
+    e = {**row, "want": "do"}
+    assert 'data-when="' in one.render(e=e, whole_folds=True, snoozes=True, **ctx)
+    assert 'data-when="' not in one.render(e=e, **ctx)
+
+
+def test_a_promote_row_is_in_no_number_of_the_inbox():
+    """§4.5d *Between this build and TD-3904*: the Inbox draws no promote row, so neither its FYI number nor its
+    *Snoozed (n)* counts one."""
+    from shiftlead.ui import needs
+    from shiftlead.ui.inbox import inbox_sections
+
+    promote = {"row": "promote", "id": "promote:r", "sid": "promote:r", "fyi": True, "at": "", "text": "main +1"}
+    assert inbox_sections([], states=[promote])["fyi_n"] == 0
+    assert needs.inbox_snoozed({"snoozed": [{**promote, "home": "notes"}, {"id": "m-1", "home": "also"}]}) == 0
+
+
+def test_a_running_steer_that_counts_for_nothing_is_under_every_row_that_counts():
+    sections = inbox_sections(
+        [mail("m-s", "steer", bound=864000)], states=[state("s", "stalled", at="2027-01-01T09:00:00+00:00")], now=NOW
+    )
+    rows = needs.card_rows(sections)["also"]
+    assert [e["id"] for _section, e in rows] == ["s:stalled", "m-s"]  # the older counted row, then the steer
+    assert [needs.record(section, e, NOW)["counted"] for section, e in rows] == [True, False]
+
+
+def test_a_repo_whose_promote_row_is_in_also_for_you_has_no_line():
+    sections = inbox_sections([], states=[state("r", "promote", repo="a")], now=NOW)
+    assert needs.card_rows(sections)["also"]
+    assert needs.promote_lines(sections) == []
+
+
+# -- the sections' script, under node ----------------------------------------------------------------------------
+
+CASES = r"""
+global.CSS = { escape: (s) => s };
+const card = (key, attrs) => h("div", "qcard qneed", { "data-need": key, ...attrs });
+const more = () => h("button", "qneedmore", {});
+const foot = () => h("div", "qhiddenline", {}, [h("span", "qhiddenn", {})]);
+const sec = (id, cards, extra) => h("section", "qneeds", { id }, [h("div", "qcards", {}, cards), ...(extra || [])]);
+const box = (alerts, also) =>
+  h("div", "", { id: "qneedsbox" }, [sec("qalerts", alerts), sec("qalso", also, [more(), foot()])]);
+const rows = () => box([card("al", { "data-repos": "b", "data-find": "disk", "data-counted": "" })], [
+  card("a1", { "data-repos": "a", "data-find": "apple", "data-counted": "" }),
+  card("b1", { "data-repos": "b", "data-find": "berry", "data-counted": "" }),
+  card("b2", { "data-repos": "b", "data-find": "berry steer" }),
+  card("b3", { "data-repos": "b", "data-find": "berry", "data-counted": "", "data-snoozed": "" }),
+  card("a2", { "data-repos": "a", "data-find": "apple", "data-counted": "" }),
+  card("a3", { "data-repos": "a", "data-find": "apple", "data-counted": "" }),
+  card("a4", { "data-repos": "a", "data-find": "apple", "data-counted": "" })]);
+const read = (picks, served) => {
+  const r = rows();
+  AO.qNeedsPick(r, { team: [], find: "", filter: "", ...picks }, { ta: "a" }, served);
+  const also = r.querySelector("#qalso");
+  return { off: AO.qNeedCards(r).filter((e) => e.classList.contains("qoff")).map((e) => e.dataset.need),
+    over: AO.qNeedCards(also).filter((e) => e.classList.contains("qover")).map((e) => e.dataset.need),
+    foot: also.querySelector(".qhiddenline").hidden ? 0 : Number(also.querySelector(".qhiddenn").textContent),
+    more: also.querySelector(".qneedmore").hidden ? "" : also.querySelector(".qneedmore").textContent };
+};
+out.none = read({}, true);
+out.team = read({ team: ["ta"] }, true);
+out.find = read({ find: "apple" }, true);
+out.needs = read({ filter: "needs-you" }, true);
+out.unserved = read({ team: ["ta"], find: "apple" }, false);
+out.diff = AO.qNeedsDiff(box([card("al")], [card("a1")]), box([card("al"), card("new")], [card("b1")]));
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.fixture(scope="module")
+def got(tmp_path_factory) -> dict:
+    if shutil.which("node") is None:
+        pytest.skip("node is not installed")
+    probe = tmp_path_factory.mktemp("needs") / "needs_probe.js"
+    probe.write_text(PROBE.split("// ---- fixtures")[0] + "const out = {};\n" + CASES)
+    run = subprocess.run(["node", str(probe), str(APP_JS)], capture_output=True, text=True, timeout=60, check=True)
+    return json.loads(run.stdout.strip().splitlines()[-1])
+
+
+def test_no_chip_find_or_needs_you_hides_an_alert(got):
+    assert not any("al" in got[k]["off"] for k in ("none", "team", "find", "needs"))
+
+
+def test_a_team_picked_hides_the_rest_of_also_and_counts_the_counted_ones(got):
+    assert got["team"]["off"] == ["b1", "b2", "b3"]
+    assert got["team"]["foot"] == 1  # neither the uncounted steer nor the snoozed row
+
+
+def test_a_find_hides_and_counts_nothing_and_needs_you_hides_no_row(got):
+    assert got["find"]["off"] == ["b1", "b2", "b3"] and got["find"]["foot"] == 0
+    assert got["needs"]["off"] == [] and got["needs"]["foot"] == 0
+
+
+def test_also_for_you_folds_past_three_and_no_pick_applies_while_the_queue_is_not_served(got):
+    assert got["none"]["over"] == ["a2", "a3", "a4"] and got["none"]["more"] == "+3 more"
+    assert got["unserved"]["off"] == [] and got["unserved"]["foot"] == 0
+
+
+def test_an_alert_that_arrives_is_told_apart_from_a_new_row_of_also(got):
+    assert got["diff"] == {"alerts": 1, "asks": 1, "gone": ["a1"]}

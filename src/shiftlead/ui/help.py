@@ -977,7 +977,7 @@ HELP: tuple[Help, ...] = (
             "Draws one line across this list at the commit that is live: the closes above it, under not yet "
             "live, are merged on main but not yet in the running copy, and the ones below it are. Read it "
             "when you want to know whether a fix you saw merge is what runs now. It promotes nothing — the "
-            "Inbox's promote row does — and while live cannot be read the list draws no line and says why."
+            "Queue's promote row and line do — and while live cannot be read the list draws no line and says why."
         ),
     ),
     Help(

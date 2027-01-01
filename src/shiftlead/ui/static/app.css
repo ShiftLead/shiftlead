@@ -148,7 +148,7 @@ html.phonefocus body { padding: 0; }
 #buildchip { font-size: var(--t-small); color: var(--topdim); white-space: nowrap; vertical-align: middle; }  /* §4.5a build chip (TD-132 slice 5) */
 #buildchip.behind { color: var(--needs); font-weight: 600; } #buildchip.inflight { color: #9ec5ff; font-weight: 600; }
 #buildchip.held { color: var(--scraped); opacity: .8; } #buildchip.unknown { font-style: italic; }  /* TD-539: dim when live is main */
-#buildchip a { color: inherit; text-decoration: underline dotted; }  /* TD-581: *main +n*, a link to the Inbox's promote row */
+#buildchip a { color: inherit; text-decoration: underline dotted; }  /* TD-581: *main +n*, a link to the Queue's promote row or line */
 #usagemore { cursor: default; }
 /* every control of the bar is a finger high on a phone or a touch screen: two rows are 88 px */
 @media (max-width: 720px), (pointer: coarse) {
@@ -2848,5 +2848,5 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qpfail { display: block; color: var(--muted); }
 .qplog summary { cursor: pointer; }
 .qneedmore[hidden], .qhiddenline[hidden] { display: none; }
-.badge.alerts { background: var(--stalled); color: #fff; }
+.badge.alerts { color: var(--stalled-fg); background: var(--stalled-bg); border-color: var(--stalled); }
 .qneedmore { background: none; border: 0; padding: 6px 2px; cursor: pointer; color: var(--muted); }

@@ -175,6 +175,12 @@ def on_inbox_page(e: Mapping[str, Any]) -> bool:
     return e.get("home") not in (CARD, ALERTS, ALSO) and e.get("row") != "promote"
 
 
+def inbox_snoozed(sections: Mapping[str, Any]) -> int:
+    """The Inbox's *Snoozed (n)*: the rows its fold draws, none of the Queue's (§4.5d *Between this build and
+    TD-3904*)."""
+    return sum(1 for e in sections.get("snoozed") or () if on_inbox_page(e))
+
+
 def on_queue_page(e: Mapping[str, Any]) -> bool:
     """Whether the Queue page draws a row: on a card, in *Alerts* or *Also for you*, or as a promote line (which the
     Queue re-reads on, so its `rev` moves with it)."""

@@ -141,8 +141,8 @@
      soonest first. Each row is drawn by its kind's own macro with every control it has, says when
      it comes back, and its Snooze menu offers *now*; in none of the sections and no count until its
      time — a snooze is a date, never a way to lose mail (§4.10 *Snooze*). #}
-  <details class="fold snoozedbox" id="snoozedbox"{% if not sections.snoozed %} hidden{% endif %}>
-    <summary><span class="boardsubh">Snoozed</span> <span class="meta" id="snoozedlabel">({{ sections.snoozed | length }})</span> <span class="meta">back on their dates · not counted</span></summary>
+  <details class="fold snoozedbox" id="snoozedbox"{% if not inbox_snoozed(sections) %} hidden{% endif %}>
+    <summary><span class="boardsubh">Snoozed</span> <span class="meta" id="snoozedlabel">({{ inbox_snoozed(sections) }})</span> <span class="meta">back on their dates · not counted</span></summary>
     <div class="inboxrows" id="rows-snoozed" data-have="{{ bx.have.snoozed }}">{{ bx.html.snoozed }}</div>
   </details>
   </div>

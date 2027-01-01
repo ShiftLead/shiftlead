@@ -8,6 +8,7 @@ import re
 from datetime import UTC, datetime
 
 import pytest
+from conftest import tab_numbers
 
 from shiftlead.ui.app import load_parts, team_groups, templates
 
@@ -275,6 +276,7 @@ def test_the_top_bar_inbox_opens_the_page_and_shows_its_count_only_above_zero(mo
             volatile=False,
             usage={},
             person_needs=n,
+            person_queue_n=n,
         )
 
     zero, one = render(0), render(1)
@@ -282,9 +284,9 @@ def test_the_top_bar_inbox_opens_the_page_and_shows_its_count_only_above_zero(mo
         assert 'id="personinbox"' in html and 'href="/inbox"' in html
         assert 'id="personbox"' not in html and 'id="personlist"' not in html  # the dialog is gone
         # §4.5a, TD-069 step 2: the two counts say precisely how they differ, not merely that they do
-        assert "the session states the Sessions page counts too" in html and "the states alone" in html
-    assert 'class="badge needs hidden" id="personneeds"></span>' in zero
-    assert 'class="badge needs" id="personneeds">1</span>' in one
+        # the Queue tab's two numbers each say what they count (§4.5d *The tab's two numbers*, TD-3902)
+        assert "alerts: something has stopped until you act" in html and "everything else that needs you" in html
+    assert tab_numbers(zero) == (0, 0) and tab_numbers(one) == (0, 1)
 
 
 def test_ready_to_close_reads_the_agent_itself_first(monkeypatch, tmp_path):

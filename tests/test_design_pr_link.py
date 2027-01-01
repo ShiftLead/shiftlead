@@ -182,7 +182,7 @@ def test_split_later_and_the_sections_carry_it_and_attach_puts_it_on_the_item():
         [mail("m1", "which way?", kind="steer", about="TD-20", bound="2026-10-17T00:00:00+00:00")], now=NOW, cards=idx
     )
     (s,) = secs["steering"]
-    assert s["design_pr"] == 12 and s["home"] == "queue"
+    assert s["design_pr"] == 12 and s["home"] == "card"
     lf = {
         "groups": [
             {

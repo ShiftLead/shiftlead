@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import queue_needs, tab_numbers
 from fastapi.testclient import TestClient
 
 from shiftlead.ui import app as uiapp
@@ -269,6 +270,8 @@ def page(tmp_path, monkeypatch):
             "sessions": {},
         },
         "usage": {},
+        "queue": {},  # the Queue page reads it: no cards here
+        "intake": {},
         "host": {
             "host": "kmaster",
             "home": "kmaster",
@@ -305,7 +308,7 @@ def page(tmp_path, monkeypatch):
 
 def test_the_inbox_draws_the_row_with_promote_and_snooze_and_counts_it(page):
     c, calls, promotes = page
-    html = c.get("/inbox").text
+    html = queue_needs(c)
     assert "shiftlead · live 4444444 · main 9999999, 3 commits ahead · checks green" in html
     assert 'data-act="promote" data-id="person" data-repo="shiftlead"' in html
     assert 'data-row="promote" data-when="1w"' in html and 'data-act="clear_promote"' not in html
@@ -313,7 +316,7 @@ def test_the_inbox_draws_the_row_with_promote_and_snooze_and_counts_it(page):
     promotes["shiftlead"] = reading(
         failed={"sha": MAIN, "at": "t", "why": "it broke", "log": "/l", "exit": 3, "tail": ["boom"]}
     )
-    html = c.get("/inbox").text
+    html = queue_needs(c)
     assert "failed: promoting 9999999 — it broke (exit 3)" in html and 'data-act="clear_promote"' not in html
 
 
@@ -325,12 +328,12 @@ def test_promote_goes_to_the_rpc_with_the_repo_and_dismiss_is_gone(page):
     assert c.post("/api/person/promote", json={}).status_code == 400
 
 
-def test_the_org_top_bar_counts_the_row_as_the_inbox_does(page):
+def test_the_org_top_bar_counts_the_row_as_the_queue_does(page):
     """The review of #668: the Org's first render builds its own count, and it must agree with the
-    Inbox's (the two numbers cannot drift apart, review of PR #251)."""
+    Queue's (the two numbers cannot drift apart, review of PR #251)."""
     c, _calls, _ = page
     got = c.get("/")
-    assert got.status_code == 200 and 'id="personneeds">1<' in got.text
+    assert got.status_code == 200 and tab_numbers(got.text) == (0, 1)
 
 
 def test_every_page_and_the_inbox_poll_draw_the_build_chip(page, monkeypatch):

@@ -526,7 +526,8 @@ def test_the_bar_floats_only_while_something_waits_td2117():
     assert "html:has(.qbar.qwaits) { scroll-padding-top:" in css
     assert "html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top:" in css
     # both pages' bars: on with a part, off when up to date (the same call) and when not live
-    assert js.count("AO.qbarFloat(bar, !!parts.length);") == 2
+    assert js.count("AO.qbarFloat(bar, waiting);") == 1  # the Queue's, an alert waiting too (§4.5d)
+    assert js.count("AO.qbarFloat(bar, !!parts.length);") == 1  # a card page's
     assert js.count('bar.classList.add("notlive");\n      AO.qbarFloat(bar, false);') == 2
     # a card hidden behind the floating bar does not count as in view
     assert "const edge = AO.qbarEdge(bar);" in js and "b.bottom > edge && b.top < window.innerHeight" in js

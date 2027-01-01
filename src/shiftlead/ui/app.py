@@ -1025,7 +1025,7 @@ def counts_of(sections: Mapping[str, Any], build: Any) -> dict[str, Any]:
         # FYI's archive line (§4.5a *Inbox: FYI, the archive line*, TD-2639): the home's count, drawn while above 0
         "archived_week": sections.get("archived_week", 0),
         "overdue_n": sections["overdue_n"],  # the Org rollup's *m overdue* (TD-178)
-        "snoozed_n": len(sections["snoozed"]),
+        "snoozed_n": needs_mod.inbox_snoozed(sections),
         # the counted rows the Queue draws on their cards (§4.5 screen 6 *Where a row is drawn*, TD-771): the
         # Queue tab's number, and `needs` less it the Inbox tab's (§4.5a *the bar's three groups*, TD-932)
         "queue_n": sections.get("queue_n", 0),
@@ -3511,6 +3511,7 @@ class Readings:
                 states=states,
                 trail=got.get("trail") or (),
                 attention_snoozed=got.get("attention_snoozed"),
+                stops=got.get("stops"),
                 handed=got.get("handed") or (),
                 boards=hz["due"] + hz["waiting"],
                 snoozed=hz["snoozed"],
@@ -4161,6 +4162,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         handed: Any,
         id_info: dict[str, Any],
         agent_down: bool,
+        stops: list[str] | None,
     ) -> dict[str, Any] | None:
         """The Inbox's sections made from this load's `inbox`, where the kept rows are not read (§4.5 *The Sessions
         page's own time*); None with nothing to make them from."""
@@ -4190,6 +4192,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 cards=cards,
                 roots=roots,
                 recommended=recommended,
+                stops=stops,
             )
         h.needs_cache["rows"] = secs["needs"]
         return secs
@@ -4258,6 +4261,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 handed=handed,
                 id_info=id_info,
                 agent_down=agent_down,
+                stops=mail.get("stops"),
             )
         # the rollup's *in the Inbox* is the Inbox tab's number (TD-932); *m overdue* still counts both homes
         tabs = (
@@ -7528,6 +7532,7 @@ async def inbox_reading(
             states=states,
             trail=inbox.get("trail") or (),
             attention_snoozed=inbox.get("attention_snoozed"),
+            stops=inbox.get("stops"),
             handed=inbox.get("handed") or (),
             boards=hz["due"] + hz["waiting"],
             snoozed=hz["snoozed"],
@@ -7757,8 +7762,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
                 info = dict(said["host"])
         sections, later, loading, defined, choices = None, None, False, False, None
         # the rows are the Inbox's, not the Queue reading's: *Alerts*, *Also for you* and the promote lines are drawn
-        # while the Queue is not served too (§4.5d *Drawn whatever else fails*)
-        if listed:
+        # while the Queue is not served too (§4.5d *Drawn whatever else fails*), and with the host agent down the kept
+        # rows stand, as the Inbox's do
+        if listed or mine is not None:
             cards_of = got or {}
             if mine is not None:
                 held = pair.held  # the rows a press holds out, dropped into new lists: the kept ones are shared
@@ -9586,6 +9592,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 states=states,
                 trail=got.get("trail") or (),
                 attention_snoozed=got.get("attention_snoozed"),
+                stops=got.get("stops"),
                 handed=got.get("handed") or (),
                 # due rows, and the answered ones that wait on a session (TD-305), with the fleet for
                 # the *waiting on …* words
@@ -9838,6 +9845,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                     states=states,
                     trail=got.get("trail") or (),
                     attention_snoozed=got.get("attention_snoozed"),
+                    stops=got.get("stops"),
                     handed=got.get("handed") or (),
                     fleet=fleet,
                     roots=await h.repo_roots(),
@@ -9895,7 +9903,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
 
         # a row of *Alerts* or *Also for you* opened with no list behind it, as from a phone, goes back to it there
         # (§4.5d *The links move with the rows*)
-        if not back and (ctx["entry"] or {}).get("home") in (needs_mod.ALERTS, needs_mod.ALSO):
+        if not back and (ctx["entry"] or {}).get("home") in (needs_mod.CARD, needs_mod.ALERTS, needs_mod.ALSO):
             ctx["back_url"] = f"/queue?row={quote(mid, safe='')}"
         if read_only:
             ctx["entry"] = read_only_entry(drawn(th["entry"]), th, names, records, now)
@@ -10021,6 +10029,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                     states=states,
                     trail=got.get("trail") or (),
                     attention_snoozed=got.get("attention_snoozed"),
+                    stops=got.get("stops"),
                     handed=got.get("handed") or (),
                     boards=hz["due"] + hz["waiting"],
                     snoozed=hz["snoozed"],
