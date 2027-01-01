@@ -2,22 +2,29 @@
  "id": "TD-4870",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4870",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4870",
  "pr": 7633,
- "entered_at": "2027-01-01T19:21:09Z",
+ "entered_at": "2027-01-01T19:23:26Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "383c7edfbd157cc878bbf44ddb227edac1e95b33",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -66,6 +73,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T19:21:09Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 383c7edfbd. 5 findings, 2 blocking. 1. build-changing: \u00a74.9k, *What is the session's own*, rule 3. A script's text is searched only for runs that start `/`, `~/` or `../`, so a relative path into the repo's own `.git` or the tool's settings is no longer seen. Run against `permits.always_the_person` at this head: a `python3` here-document doing `open('.git/hooks/pre-push','w')` or `open('.claude/settings.local.json','w')` is refused today and would pass under the rule. So does `cat <<'EOF' | bash` with `rm -rf .claude/settings.local.json`, since `cat` takes the text. The section then says `.git` and the tool's settings and hooks stay the person's, and the synopsis says the same of \"your settings\". \"A script can build a path from pieces\" does not cover a path written out plainly. Either the search also finds these relative places (and a body piped to a shell is read as a command line), with cases in TD-4873's Done when, or the section and synopsis say this is given up. 2. build-changing: \u00a74.9k, *How long a prompt can be answered*, and TD-4876. The refusal's words are fixed as \"nobody answered in 30 minutes\", but the wait is not always 30 minutes: a login's own `permission_wait` is used (TD-4876's Done when tests that), and a session launched interactive and then handed back has a 600 s hook (`SHIFTLEAD_PERMISSION_WAIT` is set at launch), so it is refused at 10 minutes and told 30. The trail is said to use the wait's own length; the reason the session reads is not. Say the reason carries the real length, and say what a handed-back or taken-over session's wait is. 3. minor: \u00a74.5a's existing Allow / Deny row still says the *why?* goes back as the hook decision's `reason`, which the session reads. This design says that is false (the field is `message`), and TD-4872's Fix names neither that row nor any other to correct. 4. minor: \"Everything else has ended by 30 minutes\" (\u00a74.9k, *What the phone is told*) and the synopsis's \"No such prompt ... stands longer than 30 minutes\" are not so for a login with `permission_wait` above 1800; and with a wait of 0, or an agent down at the deadline, an unattended prompt falls to a dialog that is not told a second time, though it has no end. The section also says no rule counts on Claude Code's two minutes, then rests the three-minute telling on it. 5. minor: TD-4875 sends `leave` and `advise` as `decide`. For a node's session `_route_act` (src/sessionorc/agent_remote.py) ends the attention row after any `decide` that succeeds, and with `permit` files *Answered for you*. Neither is right for a call that answers nothing; TD-4875 names neither the file nor this.",
+   "by": "ao-shiftlead-first-read-td-4870",
+   "to": "design",
+   "head": "383c7edfbd157cc878bbf44ddb227edac1e95b33",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4870",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T19:21:19Z",
+    "ended": "2027-01-01T19:23:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 704903,
+      "cache_write": 142409,
+      "input": 16,
+      "output": 11464,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7548
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T19:23:26Z"
   }
  ],
  "intent": null,
