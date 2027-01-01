@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from test_stage_build_waits import ONLY
 
 from sessionorc import person_words, teamstore
 from sessionorc.client import AgentError
@@ -723,9 +724,11 @@ def test_a_session_started_by_an_offered_answer_is_told_nothing_of_waiting(answe
 WAIT = "This pull request builds nothing: it makes its entry wait"
 
 
-@pytest.mark.parametrize(("flow", "runs"), [("build", True), ("build-review", False), ("design-wise", False)])
+@pytest.mark.parametrize(
+    ("flow", "runs"), [("build", True), ("only-when", True), ("build-review", False), ("design-wise", False)]
+)
 def test_a_build_stage_is_told_of_build_waits_and_runs_its_review_first_only_where_none_reads_it(world, flow, runs):
-    text = made(world, builtin(flow), "build").launch.prompt
+    text = made(world, ONLY if flow == "only-when" else builtin(flow), "build").launch.prompt
     assert "- `build-waits`: where the entry cannot be built yet" in text
     assert "is for a wait, not for a part of the work" in text and "set its `Kind:` to `live-check`" in text
     assert 'ledger.py note TD-7 "build waits: ' in text and "`Part of: TD-7`" in text

@@ -9,13 +9,15 @@ from typing import Any
 
 import pytest
 from test_stage_end import HEAD, ME, Fake, _pr, _store
-from test_stage_make import act_on, put, store  # noqa: F401 — `store` is the fixture
-from test_stage_merge import READ, go
+from test_stage_make import READY, act_on, put, store  # noqa: F401 — `store` is the fixture
+from test_stage_merge import NOW, READ, go
 from test_stage_merge import put as put_merging
 
 from shiftlead import flow3, stage_end, stage_question, stage_waits
 from shiftlead.stage_acts import Reading, choose
 from shiftlead.stage_end import Refused, end
+from shiftlead.stage_make import offer
+from shiftlead.stage_merge import MERGING, run
 from shiftlead.stage_waits import Around
 from shiftlead.stagerecord import OTHER
 
@@ -37,6 +39,22 @@ TWO_BUILDS = {
         {"name": "Tests", "does": "build", "model": "m", "takes": "any", "work-pushed": "build"},
         {"name": "Build", "does": "build", "model": "m", "work-pushed": "review"},
         {"name": "Review", "does": "review", "model": "m", "ship": "merge", "changes-wanted": {"to": "build"}},
+    ],
+}
+# a build that leads to a review which runs only sometimes, and to no other
+ONLY = {
+    "format": 3,
+    "name": "only",
+    "stages": [
+        {"name": "Build", "does": "build", "model": "sonnet", "takes": "any", "work-pushed": "protected-read"},
+        {
+            "name": "Protected read",
+            "does": "review",
+            "model": "opus",
+            "only-when": "protected-files",
+            "ship": {"to": "merge", "refused": {"to": "build", "limit": 3}},
+            "changes-wanted": {"to": "build", "limit": 3},
+        },
     ],
 }
 LINE = "- 2026-12-2{n}: build waits: TD-8 has to land first\n"
@@ -249,14 +267,25 @@ def test_a_merge_by_anybody_closes_the_record_and_clears_the_homes_question(stor
     assert [a[3] for a in seen] == (["its entry waits behind the blocker its build merged"] if over else [])
 
 
-@pytest.mark.parametrize("doc", [BUILD, WISE])
-def test_two_waits_are_taken_and_the_fourth_goes_to_the_person(doc):
+def test_the_only_when_flow_is_a_flow_whose_build_runs_its_own_review():
+    import yaml
+
+    assert flow3.check_text(yaml.safe_dump(ONLY), place="repo").problems == []
+    assert flow3.independent_review(ONLY) == {"build"}
+
+
+# by flow: where a wait's pull request is on its way to
+ROADS = [(BUILD, "merge"), (WISE, "review"), (ONLY, "protected-read")]
+
+
+@pytest.mark.parametrize(("doc", "to"), ROADS)
+def test_two_waits_are_taken_and_the_fourth_goes_to_the_person(doc, to):
     assert ended(_store(), doc, facts(waits=2))["went"] != "person"
     record = _store()
     assert ended(record, doc, facts(waits=3))["went"] == "person"
     got = record.record
     assert got["blocked"]["waits"] == 3 and got["blocked"]["count"] == "build:build-waits"
-    assert got["blocked"]["to"] == ("merge" if doc is BUILD else "review") and got["stage"] == "build"
+    assert got["blocked"]["to"] == to and got["stage"] == "build"
     assert got["build_waits"] == 9
     assert record.intent["answers"][stage_end.CARRY_ON_WAITS] == {"blocked": True}
     assert stage_end.CARRY_ON not in record.intent["answers"]
@@ -294,7 +323,7 @@ def asked(store, doc, blocked, **over):  # noqa: F811
     )
 
 
-@pytest.mark.parametrize(("doc", "to"), [(BUILD, "merge"), (WISE, "review")])
+@pytest.mark.parametrize(("doc", "to"), ROADS)
 @pytest.mark.parametrize("cap", [False, True])
 def test_words_of_the_persons_own_go_back_to_the_build(store, doc, to, cap):  # noqa: F811
     asked(store, doc, stopped(to, cap))
@@ -302,6 +331,62 @@ def test_words_of_the_persons_own_go_back_to_the_build(store, doc, to, cap):  # 
     got = store.entry("TD-7")
     assert (got["stage"], got["waits"], got["merging"], got["moves"]) == ("build", None, None, 0)
     assert (got["pr"], got["branch"]) == (4, "td7-x") and got["answer"].endswith("build the rest now")
+    offered, started = offer_by(store, doc)
+    assert offered.made
+    ((key, work),) = started
+    assert (key, work.pr, work.branch) == ("build", 4, "td7-x") and work.answer.endswith("build the rest now")
+
+
+@pytest.mark.parametrize("doc", [BUILD, ONLY])
+def test_a_wait_no_review_stage_reads_is_not_merged_without_the_cadences_review(store, doc):  # noqa: F811
+    taken = _store()
+    ended(taken, doc)
+    store.put_entry({**taken.record, "holder": None, "intent": None}, "the wait taken")
+    if doc is ONLY:  # its records match nothing `held:` names: the stage passes, and a passed stage posts no review
+        assert act_on(store, Reading(nothing_to_read=True, head=HEAD), doc).made
+        assert store.entry("TD-7")["verdicts"] == {"protected-read": {"head": HEAD, "passed": True}}
+    landed: list[int] = []
+    # the gate's `review` row is agent-cadence's: it fails a pull request with no `cadence-review:` comment
+    got = run(
+        store,
+        "TD-7",
+        MERGING,
+        READ,
+        doc,
+        "paul",
+        lambda _pr, _head: {"verdict": "fail", "failed": ["review"]},
+        lambda pr, _head: landed.append(pr),
+        NOW,
+    )
+    record = store.entry("TD-7")
+    assert got.made and not landed
+    assert (record["stage"], record["build_waits"], record["merging"]) == ("build", 9, None)
+
+
+def test_the_entry_is_offered_afresh_at_build_once_the_gate_has_lifted(store):  # noqa: F811
+    put(store, holder=None, pr=4, branch="td7-x", build_waits=4, waits="merging", merging={"head": HEAD})
+    assert act_on(store, Reading(pr_state="merged"), WISE).made
+    assert store.entry("TD-7")["closed_at"]
+    assert choose(store.entry("TD-7"), replace(READY, pickable=False)) is None, "not while its gate holds"
+    offered, started = offer_by(store, WISE)
+    assert offered.made
+    ((key, work),) = started
+    assert (key, work.pr, work.branch, work.wait_mark) == ("build", None, None, "")
+    got = store.entry("TD-7")
+    assert got["closed_at"] is None and got.get("build_waits") is None
+
+
+def offer_by(store, doc):  # noqa: F811
+    """One offer of TD-7 under `doc`, once it may start: what `offer` made, and each session it started."""
+    started: list[tuple[str, Any]] = []
+    act = choose(store.entry("TD-7"), READY)
+    assert act is not None and act.name == "offer"
+
+    def start(key, work):
+        started.append((key, work))
+        return "s9"
+
+    return offer(store, "TD-7", act, READY, doc, start, lambda *_a: None, team="t"), started
 
 
 def test_carry_on_takes_the_wait_to_its_review_or_to_the_merge(store):  # noqa: F811
