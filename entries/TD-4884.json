@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4884",
+ "holder": null,
  "branch": "design-td-4884",
  "pr": 7647,
  "entered_at": "2027-01-01T21:56:54Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "95feec8d1e258f5171327e3219c8dee49e0c668f",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "95feec8d1e258f5171327e3219c8dee49e0c668f",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T21:56:54Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ready to merge at 95feec8d1e. 2 findings of my own, both minor; neither changes what is built. 1. minor. The synopsis says 'Nothing is wrong with the questions or with the road between'. Design 4.5 item 6 says the page's own list (580 KB, some 58 ms of the home's loop each time) is part of what holds the reads. The sentence should say no one question is the cause. 2. minor. TD-4884's Not worth keeping if takes a load average, but /api/timing keeps only each load's steps, lag and total (the last 20 per route, in memory, emptied by a UI restart). So TD-4894 has to note the load when it reads them, and it cannot be looked up later. The earlier reads' minors still stand for TD-4892/TD-4893/TD-4894. Checked and holding: the reads counted in queue_read (6, 5, 3); the medians 628 and 368 and the two loads left over a second, recomputed from the history's 20 loads; the ping figures; Entries to review sits outside the part, so an intake change alone can leave the part at 304; no press that takes no press serial changes what the kept usage or gate answers draw (account labels, tools, builtins and flow saves looked at).",
+   "by": "ao-shiftlead-fact-check-td-4884",
+   "to": "merge",
+   "head": "95feec8d1e258f5171327e3219c8dee49e0c668f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4884",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T21:57:44Z",
+    "ended": "2027-01-01T22:00:30Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1340747,
+      "cache_write": 128327,
+      "input": 26,
+      "output": 15508,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8025
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T22:00:30Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "95feec8d1e258f5171327e3219c8dee49e0c668f",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
