@@ -16,11 +16,12 @@ from sessionorc.agent_common import gate_holds
 from sessionorc.instants import instant
 from sessionorc.models import tokens_short, turn_stamp
 
-# the tick's closes (§6): rule 2's, rule 7's two (its brief, its team's flow, §4.9c), rule 3's and a
+# the tick's closes (§6): rule 3's and a
 # sit-out's (§4.9c), a move down the login list (§4.9e), a lost brief's replay (rule 1), an extra's three ends
 # (§4.9 *closed back to held*), the host cap's (§4.9), a retired anchor seat's (§4.9b) a stage act's three and
 # a finished session's (§4.9c, `stage_start.end`, `stage_start.finish`) — and an older record's rule 9 close; every
-# `why` the tick writes has its words (TD-2298)
+# `why` the tick writes has its words (TD-2298). `wanted`, `brief`, `flow` and
+# `cache` are kept for records closed before TD-4750 removed the rules that wrote them
 TICK_WHY = {
     "finished": "team finished",
     "wanted": "for a restart",
@@ -348,10 +349,10 @@ def ending_unnamed(s: Mapping[str, Any], names: Mapping[str, str] | None = None,
 
 
 def restart_words(entry: Mapping[str, Any]) -> str:
-    """One `restarts` entry as `ao status -v` says it (design §4.7, §4.10 *A lapsed cache is started
-    again, not rung*, TD-467): *cache lapsed · idle 5h · 191k* for the doorbell's restart — the hours
-    idle and the context's tokens the entry carries — and the `why` as written for the rest, *· failed*
-    where its close or replay did not take. Never raises: a malformed field is left out."""
+    """One `restarts` entry as `ao status -v` says it (design §4.7, TD-467): *cache lapsed · idle 5h · 191k*
+    for an old record's lapsed-cache restart — the hours idle and the context's tokens the entry carries — and
+    the `why` as written for the rest, *· failed* where its close or replay did not take. Never raises: a
+    malformed field is left out."""
     why = str(entry.get("why") or "") or "restarted"
     words = why
     if why == "cache":

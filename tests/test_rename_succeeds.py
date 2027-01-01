@@ -1,7 +1,7 @@
 """TD-706 slice 2, design §4.9 *A member renamed or removed in the definition*: the home's half. A
 relaunch handing `name` marks the record, and its next replay creates under the new name with
 `succeeds: <old id>` — the old record's mail moved, `superseded_by` written on it, its claims in
-progress and `lane_seen` copied, every record's and launch record's `controllers` naming the old
+progress copied, every record's and launch record's `controllers` naming the old
 address rewritten, its launch record dropped. A removal is the sit-out form with `dropped`, which
 marks a seat too, and rule 3 never fills a sat-out seat."""
 
@@ -23,11 +23,6 @@ AGENT = {**SHELL, "adapter": "agentshell"}  # a session: the person's own shell 
 
 def _launch(address: str) -> dict:
     return json.loads((paths.launch_dir() / f"{address}.json").read_text())
-
-
-def _idle(rec) -> None:
-    rec.state, rec.confidence, rec.pending = "idle", "hook", None
-    rec.git = {"dirty": 0, "unpushed": 0}
 
 
 def _own(tmp_path, n: str) -> str:  # one directory each: the anchor rule (§9 invariant 2)
@@ -56,11 +51,11 @@ async def test_a_renamed_live_member_relaunches_under_the_new_name_with_its_mail
         view = await person.call("relaunch", id=sid, launch={"prompt": "p2", "name": "dc-grinder"})
         assert view["relaunch"]["name"] == "dc-grinder" and _launch(sid)["name"] == "dc-grinder"
         assert _launch(sid)["dir"] == params["dir"]  # the rest of the launch record stands
-        _idle(old)
+        old.state, old.pane, old.exit_code = "exited", True, 1  # a crash: rule 1's replay takes the pending name
         await agent._keep_running(datetime.now(UTC))
         nid = naming.base_id(params["dir"], None, "dc-grinder")
         new = agent.sessions[nid]
-        assert new.name == "dc-grinder" and [r["why"] for r in new.restarts] == ["flow"]
+        assert new.name == "dc-grinder" and [r["why"] for r in new.restarts] == ["crash"]
         assert old.superseded_by == nid and old.state == "closed" and agent.sessions[sid] is old
         assert {"id": sid, "mail": True, "at": new.created} in new.supersedes
         assert [e.id for e in new.inbox] == [note["id"]] and old.inbox == []  # the mail moved
@@ -74,7 +69,7 @@ async def test_a_renamed_live_member_relaunches_under_the_new_name_with_its_mail
 
 
 @pytest.mark.integration
-async def test_a_stopped_teams_renamed_manager_keeps_its_claims_lane_seen_and_members(agent, tmp_path):
+async def test_a_stopped_teams_renamed_manager_keeps_its_claims_and_members(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
         base = {"unattended": True, "supervised": True, "prompt": "p", **SHELL}
@@ -85,14 +80,13 @@ async def test_a_stopped_teams_renamed_manager_keeps_its_claims_lane_seen_and_me
         await person.call("relaunch", id=mgr, launch={"name": "dc-manager"})
         await person.call("kill", id=mgr)
         old = agent.sessions[mgr]
-        old.state, old.lane_seen = "closed", {"at": "2026-10-14T08:00:00Z", "ids": ["TD-001", "TD-002"]}
+        old.state = "closed"
         # a start replays it: the create under the new name succeeds it
         await agent._replay(agent.sessions[mgr], "work", keep_mail=True)
         nid = naming.base_id(_own(tmp_path, "m"), None, "dc-manager")
         assert old.superseded_by == nid
         new = agent.sessions[nid]
         assert [(e.ref, e.status) for e in new.progress] == [("TD-001", "claimed")]  # the lease holds
-        assert new.lane_seen == {"at": "2026-10-14T08:00:00Z", "ids": ["TD-001", "TD-002"]}
         assert nid in agent.sessions[w].controllers and mgr not in agent.sessions[w].controllers
         assert nid in _launch(w)["controllers"] and mgr not in _launch(w)["controllers"]
         await _kill_all(person, agent)

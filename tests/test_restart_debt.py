@@ -1,7 +1,7 @@
-"""TD-1516 (design §4.9a *The third declaration*, §4.10 *Outcomes*, TD-1485): the later of `none` and
-`restart` stands, and an owed outcome rides a restart the tick replays — through the close made for the
-replay, to the next run's `mail.owed` — while a person's Close, a forget and a create that does not carry
-the mail settle it."""
+"""TD-1516 (design §4.9a *The third declaration*, §4.10 *Outcomes*, TD-1485): the later of `none` and `restart` stands,
+a declaration is refused while an outcome is owed, and the debt rides a replay that carries the mail — through the
+close made for the replay, to the next run's `mail.owed` — while a person's Close, a forget and a create that does not
+carry the mail settle it."""
 
 from __future__ import annotations
 
@@ -66,14 +66,12 @@ async def test_the_later_declaration_stands(agent, composerstubs, tmp_path, monk
         sid = await _member(agent, person, tmp_path)
         rec = agent.sessions[sid]
         await _declare(agent, sid, "none", "nothing left")
-        rec.lane_seen = {"at": _iso(datetime.now(UTC)), "ids": []}
         await _declare(agent, sid, "restart", "context bound")
-        assert rec.out_of_work is None and rec.lane_seen is None and rec.restart_wanted["why"] == "context bound"
+        assert rec.out_of_work is None and rec.restart_wanted["why"] == "context bound"
 
-        rec.restart_blocked, rec.restart_blocked_sent_at = {"dirty": 1}, _iso(datetime.now(UTC))
         rec.restart_ceiling = {"at": _iso(datetime.now(UTC)), "count": 3}
         await _declare(agent, sid, "none", "nothing after all")
-        assert rec.restart_wanted is None and rec.restart_blocked is None and rec.restart_blocked_sent_at is None
+        assert rec.restart_wanted is None
         assert rec.restart_ceiling is not None, "the ceiling counts runs, not words"
         assert rec.out_of_work["why"] == "nothing after all"
 
@@ -86,44 +84,38 @@ async def test_the_later_declaration_stands(agent, composerstubs, tmp_path, monk
         await person.call("kill", id=sid)
 
 
-async def test_a_restart_with_an_owed_outcome_is_taken_only_where_the_tick_replays_it(agent, composerstubs, tmp_path):
+def _crash(agent, sid: str) -> None:
+    rec = agent.sessions[sid]
+    rec.state, rec.pane, rec.exit_code = "exited", True, 1
+    agent.store.save(rec)
+
+
+async def test_a_declaration_is_refused_while_an_outcome_is_owed(agent, composerstubs, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
         sid = await _member(agent, person, tmp_path)
         qid = await _owe(agent, person, sid)
         with pytest.raises(RpcError, match="owes 1 outcome.*none is the run with no successor"):
             await _declare(agent, sid, "none")
-        await _declare(agent, sid, "restart", "context bound")
-        assert agent.sessions[sid].restart_wanted
-
-        loose = await _member(agent, person, tmp_path, name="loose", supervised=False)
-        await _owe(agent, person, loose)
-        with pytest.raises(RpcError, match="not a member the tick replays"):
-            await _declare(agent, loose, "restart")
-        seat = await _member(agent, person, tmp_path, name="seat", seat={"trigger": "asks"})
-        await _owe(agent, person, seat)
-        with pytest.raises(RpcError, match="not a member the tick replays"):
-            await _declare(agent, seat, "restart")
+        with pytest.raises(RpcError, match="owes 1 outcome.*no rule replays it with its mail"):
+            await _declare(agent, sid, "restart", "context bound")
+        assert agent.sessions[sid].restart_wanted is None
         assert _person_copy(agent, qid).owes
-        for r in (sid, loose, seat):
-            await person.call("kill", id=r)
+        await person.call("kill", id=sid)
 
 
 @pytest.mark.first_shape
-async def test_rule_2_replay_carries_the_debt_to_the_next_run(agent, composerstubs, tmp_path):
+async def test_a_crash_replay_carries_the_debt_to_the_next_run(agent, composerstubs, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
     async with LocalClient() as person:
         sid = await _member(agent, person, tmp_path)
         qid = await _owe(agent, person, sid)
         rec = agent.sessions[sid]
-        await agent.rpc_hook(sid, state="idle")
-        rec.since = _iso(now - timedelta(minutes=1))
-        rec.restart_wanted = {"at": _iso(now), "why": "context bound"}
-        rec.git = dict(CLEAN)
+        _crash(agent, sid)
         await agent._keep_running(now)
         new = agent.sessions[sid]
-        assert new is not rec and [r["why"] for r in new.restarts] == ["wanted"]
+        assert new is not rec and [r["why"] for r in new.restarts] == ["crash"]
         assert qid in new.owed(), "the replay keeps the mail, and the debt with it"
         assert _person_copy(agent, qid).owes
         with pytest.raises(RpcError, match="owes 1 outcome"):
@@ -136,15 +128,15 @@ async def test_rule_2_replay_carries_the_debt_to_the_next_run(agent, composerstu
 
 @pytest.mark.parametrize("keep", [True, False])
 async def test_a_replays_close_leaves_the_debt_and_any_other_close_settles_it(agent, composerstubs, tmp_path, keep):
-    """The tick's closes before a replay with the mail (rule 2's `wanted`, rule 7's `brief`/`flow`/`cache`,
-    rule 1's lost brief) and a person's Restart's all pass `keep_debt` to `_close`; `rpc_close` never can."""
+    """The tick's closes before a replay with the mail (a lost brief's, a login move's) and a person's Restart's all
+    pass `keep_debt` to `_close`; `rpc_close` never can."""
     await park_ticks(agent)
     async with LocalClient() as person:
         sid = await _member(agent, person, tmp_path)
         qid = await _owe(agent, person, sid)
         await agent.rpc_hook(sid, state="idle")
         if keep:
-            await agent._close(sid, closer={"by": "tick", "why": "wanted"}, reap=False, keep_debt=True)
+            await agent._close(sid, closer={"by": "tick", "why": "lost-brief"}, reap=False, keep_debt=True)
         else:
             await person.call("close", id=sid)
         assert agent.sessions[sid].state == "closed"
@@ -167,7 +159,7 @@ async def test_the_ticks_replay_closes_all_keep_the_debt():
 
     from sessionorc import agent_tick
 
-    for fn in ("_lost_brief", "_wanted_restart", "_brief_restart", "_cache_restart"):
+    for fn in ("_lost_brief", "_move_login"):
         body = inspect.getsource(getattr(agent_tick.TickMixin, fn))
         assert "self._close(" in body and "keep_debt=True" in body, fn
         assert "self.rpc_close(" not in body, fn
@@ -258,25 +250,6 @@ async def test_a_held_seat_with_keep_mail_settles_nothing(agent, composerstubs, 
         assert _person_copy(agent, qid).owes
 
 
-async def test_an_early_restart_with_a_debt_is_taken_and_keeps_it_until_a_person_acts(agent, composerstubs, tmp_path):
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    async with LocalClient() as person:
-        sid = await _member(agent, person, tmp_path)
-        qid = await _owe(agent, person, sid)
-        rec = agent.sessions[sid]
-        await _declare(agent, sid, "restart", "context bound")  # seconds into the run: early
-        assert rec.restart_wanted.get("early") is True
-        await agent.rpc_hook(sid, state="idle")
-        rec.since, rec.git = _iso(now - timedelta(minutes=1)), dict(CLEAN)
-        await agent._keep_running(now)
-        assert agent.sessions[sid] is rec and rec.state == "idle", "the person's, not the tick's"
-        assert qid in rec.owed() and _person_copy(agent, qid).owes
-        await person.call("restart", id=sid)
-        assert agent.sessions[sid] is not rec and qid in agent.sessions[sid].owed()
-        await person.call("kill", id=sid)
-
-
 @pytest.mark.first_shape
 async def test_a_second_restart_carries_the_debt_on(agent, composerstubs, tmp_path):
     await park_ticks(agent)
@@ -286,9 +259,7 @@ async def test_a_second_restart_carries_the_debt_on(agent, composerstubs, tmp_pa
         qid = await _owe(agent, person, sid)
         for n in (1, 2):
             rec = agent.sessions[sid]
-            await agent.rpc_hook(sid, state="idle")
-            rec.since, rec.git = _iso(now - timedelta(minutes=1)), dict(CLEAN)
-            rec.restart_wanted = {"at": _iso(now), "why": "context bound"}
+            _crash(agent, sid)
             await agent._keep_running(now + timedelta(minutes=10 * n))
             assert agent.sessions[sid] is not rec, n
             assert qid in agent.sessions[sid].owed() and _person_copy(agent, qid).owes, n

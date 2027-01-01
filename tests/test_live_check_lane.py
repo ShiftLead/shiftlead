@@ -127,11 +127,8 @@ def test_an_unknown_live_commit_keeps_each_live_checks_last_reading(tmp_path):
     """TD-516, §6 rule 6 *Unknown is not* not live: before the promote's first reading since a start
     (`_read_repos` given `live=None`), a live check keeps the `live` its checkout's last reading gave
     it, for its words; a known reading (`{}` — no live commit for the repo) still reads `no`, and a live
-    check the last reading did not hold reads `no` until the promote is known. Since TD-1452 the reading
-    holds nothing: a lane's news follows the entry's `event (live)` gate, never the reading."""
-    from sessionorc import work
+    check the last reading did not hold reads `no` until the promote is known."""
     from sessionorc.agent_tick import TickMixin
-    from sessionorc.models import Session
 
     root = tmp_path / "r"
     (root / "docs").mkdir(parents=True)
@@ -152,50 +149,15 @@ def test_an_unknown_live_commit_keeps_each_live_checks_last_reading(tmp_path):
 
     before = TickMixin._read_repos([r], {}, {r}, None, {"r": sha})  # the reading saved before the restart
     assert live_of(before) == {"TD-001": "yes"}
-    seat = Session(
-        id="ao-r-c", name="c", kind="interactive", adapter="shell", dir=r, lane=["free-pick", "owner:checker"],
-        lane_seen={"at": "x", "ids": ["TD-001"]},
-    )  # fmt: skip
     (root / "docs" / "technical_debt.md").write_text(text)  # an entry added while the agent was down
     restarted = TickMixin._read_repos([r], before, {r}, None, None)  # `_promotes` empty: unknown
     assert live_of(restarted) == {"TD-001": "yes", "TD-002": "no"}
-    seen, new = work.reread(seat, restarted[r]["ledger"]["entries"])
-    assert new == ["TD-002"], "an ungated live check is the lane's at once, whatever its reading (TD-1452)"
-    seat.lane_seen = {**seen, "ids": [*seen["ids"], *new]}  # told: the caller writes it into the memory
     surveyed = TickMixin._read_repos([r], restarted, {r}, None, {"r": sha})  # the survey lands
     assert live_of(surveyed) == {"TD-001": "yes", "TD-002": "yes"}
-    seen, new = work.reread(seat, surveyed[r]["ledger"]["entries"])
-    assert new == [], "the reading turning yes tells nothing: it holds nothing"
-    # a build the seat saw as a build turns live check, then goes live: told once (TD-407's case, kept)
-    grinder = Session(
-        id="ao-r-g", name="g", kind="interactive", adapter="shell", dir=r, lane=["free-pick", "owner:grinder"],
-        lane_seen={"at": "x", "ids": ["TD-003"]},
-    )  # fmt: skip
-    build = "\n## TD-003: a build\n\n**Priority:** Low\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n"
-    (root / "docs" / "technical_debt.md").write_text(text + build)
-    as_build = TickMixin._read_repos([r], surveyed, {r}, None, {"r": sha})
-    assert work.reread(grinder, as_build[r]["ledger"]["entries"]) == (grinder.lane_seen, [])
-    check = build.replace("build\n**Status:** Open", "live-check #6\n**Status:** Built")
-    (root / "docs" / "technical_debt.md").write_text(text + check + GATE)
-    unknown = TickMixin._read_repos([r], as_build, {r}, None, None)  # a restart before the build is live
-    seen, new = work.reread(grinder, unknown[r]["ledger"]["entries"])
-    assert new == [] and seen["ids"] == [], "a live check behind its gate leaves the lane: pruned"
-    grinder.lane_seen = seen
-    (root / "f6").write_text("6")
-    _git(root, "add", "-A")
-    _git(root, "commit", "-qm", "the second build (#6)")
-    _git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
-    sha6 = _git(root, "rev-parse", "HEAD").strip()
-    went_live = TickMixin._read_repos([r], unknown, {r}, None, {"r": sha6})
-    assert work.reread(grinder, went_live[r]["ledger"]["entries"])[1] == [], "live, its gate standing: no news"
-    (root / "docs" / "technical_debt.md").write_text(text + check)  # the gate lifted
-    lifted = TickMixin._read_repos([r], went_live, {r}, None, {"r": sha6})
-    assert work.reread(grinder, lifted[r]["ledger"]["entries"])[1] == ["TD-003"], "lifted: news, once"
     # known with no live commit for the repo is *not live*, as before
     assert live_of(TickMixin._read_repos([r], before, {r}, None, {})) == {
         "TD-001": "no",
         "TD-002": "no",
-        "TD-003": "no",
     }
 
 

@@ -20,19 +20,16 @@ PER_RECORD = (
     "_scale_down",
     "_crash_restart",
     "_extra_hold",
-    "_wanted_restart",
     "_seat_pass",
     "_sit_out_close",
-    "_brief_restart",
     "_idle_nudge",
     "_idle_open",
     "_context_line",
     "_cadence_line",
     "_held_line",
-    "_lane_news",
 )
 KEPT_FOR_A_SEAT = ("_crash_restart", "_seat_pass", "_sit_out_close", "_idle_nudge", "_idle_open", "_context_line")
-DETACHED = ("_cadence_pass", "_conventions_pass", "_held_pass", "_brief_pass")
+DETACHED = ("_cadence_pass", "_conventions_pass", "_held_pass")
 BOTH = [True, pytest.param(False, marks=pytest.mark.first_shape)]  # after the marker, and before it
 
 
@@ -58,9 +55,9 @@ async def _keep_running(agent) -> None:
     await park_ticks(agent)
     agent._read_cut_over()
     long_ago = datetime(2020, 1, 1, tzinfo=UTC)  # every detached reading is due, so one that stays off is the marker's
-    agent._cadence_read_at = agent._conventions_read_at = agent._held_read_at = agent._brief_read_at = long_ago
+    agent._cadence_read_at = agent._conventions_read_at = agent._held_read_at = long_ago
     await agent._keep_running(datetime.now(UTC))
-    for task in (agent._cadence_task, agent._conventions_task, agent._held_task, agent._brief_task):
+    for task in (agent._cadence_task, agent._conventions_task, agent._held_task):
         if task is not None:
             await task
 

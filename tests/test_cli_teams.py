@@ -2077,7 +2077,7 @@ def test_new_with_an_undefined_team_is_the_badge_alone(world, capsys):
 @pytest.mark.first_shape
 def test_new_with_a_team_and_a_role_names_the_teams_seat_and_manager_in_the_brief(world):
     """TD-253: `ao new --role --team` fills `{techlead}` and `{manager}` as a team start does, and
-    stores them in `prompt_from`, so a replay of the record (§6 rule 7) names both too."""
+    stores them in `prompt_from`, so a replay of the record names both too."""
     tmp_path, state = world
     _reader_org(tmp_path)
     assert cli.main(["new", "grind-9", "--role", "grinder", "--team", "ao-grind", "--unattended"]) == 0

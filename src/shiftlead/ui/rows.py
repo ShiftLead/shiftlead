@@ -148,7 +148,6 @@ ROW_KEYS = (
     "review",
     "restart_wanted",
     "restart_ceiling",
-    "restart_blocked",
     "doing",
     "title",
     "suspended",

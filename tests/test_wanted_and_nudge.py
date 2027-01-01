@@ -1,7 +1,6 @@
-"""TD-103 slice (4), design §6 *Keeping a team running* rules 2 and 4. The wanted restart: a member
-that declared `restart_wanted` is closed and restarted when its work is pushed, sent one line naming
-what is left when it is not, and the Inbox's after `IDLE_NUDGE`. The idle nudge: a member idle for
-`IDLE_NUDGE` with open work is sent one fixed line naming it, once per idle stretch."""
+"""TD-103 slice (4), design §6 *Keeping a team running* rule 4. The idle nudge: a member idle for `IDLE_NUDGE` with open
+work is sent one fixed line naming it, once per idle stretch. And the ticks that follow a restart of the tick's own:
+rule 1's replay leaves one entry, and a person's Close is never undone."""
 
 from __future__ import annotations
 
@@ -10,13 +9,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks, wait_for
 
-from sessionorc.agent import IDLE_NUDGE, RESTART_CEILING
+from sessionorc.agent import IDLE_NUDGE
+from sessionorc.agent_common import FIRST_PROMPT_NO_HOOK
 from sessionorc.client import LocalClient
 from sessionorc.models import MailEntry, ProgressEntry
 
 pytestmark = pytest.mark.integration
-
-CLEAN = {"branch": "w", "dirty": 0, "unpushed": 0, "upstream": "origin/w"}
 
 
 def _iso(t: datetime) -> str:
@@ -269,132 +267,26 @@ async def test_a_member_that_is_no_seat_is_nudged_for_the_questions_waiting_on_i
         await person.call("kill", id=sid)
 
 
-@pytest.mark.first_shape
-async def test_a_wanted_restart_with_its_work_pushed_is_closed_and_restarted(agent, composerstubs, tmp_path):
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    async with LocalClient() as person:
-        sid = await _member(agent, person, tmp_path, lane=["TD-1"])
-        first = agent.sessions[sid]
-        await _idle_for(agent, sid, now, timedelta(minutes=1))
-        first.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        first.git = None
-        await agent._keep_running(now)
-        assert agent.sessions[sid] is first, "an unknown git state is left alone"
-        first.restart_wanted = {**first.restart_wanted, "early": True}
-        first.git = dict(CLEAN)
-        await agent._keep_running(now)
-        assert agent.sessions[sid] is first, "an early one is the person's (§4.9a)"
-        first.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        await agent._keep_running(now)
-        new = agent.sessions[sid]
-        assert new is not first and first.state == "closed"
-        assert [r["why"] for r in new.restarts] == ["wanted"] and new.restart_wanted is None
-        assert new.restarts[0]["said"] == "context is long", "the member's own why, for rule 9's note (TD-468)"
-        assert new.lane == ["TD-001"] and new.supervised
-        await person.call("kill", id=sid)
-
-
-async def test_a_suspended_member_s_wanted_restart_is_never_run(agent, composerstubs, tmp_path):
-    """A suspended record is never restarted (design §4.9a, §4.8a *An alarm's answers*): a clean, idle,
-    supervised member that declared `restart_wanted` and carries `suspended` is neither closed nor
-    replayed by the tick (TD-2937)."""
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    async with LocalClient() as person:
-        sid = await _member(agent, person, tmp_path, lane=["TD-1"])
-        first = agent.sessions[sid]
-        await _idle_for(agent, sid, now, timedelta(minutes=1))
-        first.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        first.git = dict(CLEAN)
-        first.suspended = {"at": _iso(now), "by": "person", "why": "an alarm"}
-        await agent._keep_running(now)
-        assert agent.sessions[sid] is first, "a suspended member is never replayed"
-        assert first.state == "idle" and not first.restarts, "nor closed"
-        assert first.restart_wanted, "its declaration stands for the person"
-        first.suspended = None
-        await person.call("kill", id=sid)
+def _crash(agent, sid: str) -> None:
+    rec = agent.sessions[sid]
+    rec.state, rec.pane, rec.exit_code = "exited", True, 1
+    agent.store.save(rec)
 
 
 @pytest.mark.first_shape
-async def test_a_wanted_restart_with_work_left_is_held_then_runs_once_pushed(agent, composerstubs, tmp_path):
+async def test_a_crash_restart_and_its_next_ticks_leave_one_entry(agent, composerstubs, tmp_path):
+    """TD-186: the run a restart replaced may end after the new one is created under the same id. Its `SessionEnd`,
+    carrying the old run's tool id, is not the new run's exit and is ignored; and a crash read inside `RESTART_SETTLE`
+    of a restart is not judged. So the ticks that follow leave the one entry."""
     await park_ticks(agent)
     now = datetime.now(UTC)
     async with LocalClient() as person:
         sid = await _member(agent, person, tmp_path)
-        rec = agent.sessions[sid]
-        await _idle_for(agent, sid, now, timedelta(minutes=1))
-        rec.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        rec.git = {**CLEAN, "dirty": 2, "unpushed": 1}
-        await agent._keep_running(now)
-        lines = await _submitted(agent, sid)
-        assert len(lines) == 1 and "2 uncommitted and 1 unpushed" in lines[0]
-        assert agent.sessions[sid] is rec and rec.restart_blocked_sent_at and rec.restart_blocked is None
-        await agent._keep_running(now + timedelta(minutes=5))
-        assert len(await _submitted(agent, sid)) == 1, "one send, once"
-        await agent._keep_running(now + IDLE_NUDGE + timedelta(minutes=1))
-        assert rec.restart_blocked == {"at": rec.restart_blocked["at"], "dirty": 2, "unpushed": 1}
-        rec.git = dict(CLEAN)  # someone pushed
-        await agent._keep_running(now + IDLE_NUDGE + timedelta(minutes=2))
-        new = agent.sessions[sid]
-        assert new is not rec and new.restart_blocked is None and [r["why"] for r in new.restarts] == ["wanted"]
-        await person.call("kill", id=sid)
-
-
-@pytest.mark.first_shape
-async def test_a_wanted_restart_counts_toward_the_ceiling_and_a_failed_close_is_retried(
-    agent, composerstubs, tmp_path, monkeypatch
-):
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    async with LocalClient() as person:
-        sid = await _member(agent, person, tmp_path)
-        rec = agent.sessions[sid]
-        await _idle_for(agent, sid, now, timedelta(minutes=1))
-        rec.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        rec.git = dict(CLEAN)
-        rec.restarts = [{"at": _iso(now - timedelta(minutes=m)), "why": "crash"} for m in (50, 30, 10)]
-        await agent._keep_running(now)
-        assert agent.sessions[sid] is rec and rec.restart_ceiling["count"] == RESTART_CEILING
-        # below the ceiling, a close whose tail fails after marking it closed is retried next tick
-        rec.restart_ceiling, rec.restarts = None, []
-        real_close = agent._close
-
-        async def close_then_fail(id, closer=None, reap=True, keep_debt=False):
-            assert reap is False  # a restart keeps the worktree (§4.1, TD-979)
-            assert keep_debt is True  # the replay carries the mail, and the debt with it (§4.9a, TD-1485)
-            await real_close(id, closer=closer, reap=reap, keep_debt=keep_debt)
-            raise RuntimeError("push failed")
-
-        monkeypatch.setattr(agent, "_close", close_then_fail)
-        await agent._keep_running(now)
-        assert agent.sessions[sid] is rec and rec.state == "closed"
-        assert rec.restarts[-1]["why"] == "wanted" and "push failed" in rec.restarts[-1]["error"]
-        monkeypatch.setattr(agent, "_close", real_close)
+        agent.sessions[sid].adapter_id = "old-run"
+        _crash(agent, sid)
         await agent._keep_running(now)
         new = agent.sessions[sid]
-        assert new is not rec and [r["why"] for r in new.restarts] == ["wanted", "wanted"]
-        await person.call("kill", id=sid)
-
-
-@pytest.mark.first_shape
-async def test_a_wanted_restart_and_its_next_ticks_leave_one_entry(agent, composerstubs, tmp_path):
-    """TD-186: the run a wanted restart closed may end after the new one is created under the same
-    id. Its `SessionEnd`, carrying the old run's tool id, is not the new run's exit and is ignored;
-    and a crash read inside `RESTART_SETTLE` of a restart is not judged. So the ticks that follow
-    leave the one `wanted` entry, where they once wrote two failed crash replays and a ceiling."""
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    async with LocalClient() as person:
-        sid = await _member(agent, person, tmp_path)
-        first = agent.sessions[sid]
-        first.adapter_id = "old-run"
-        await _idle_for(agent, sid, now, timedelta(minutes=1))
-        first.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        first.git = dict(CLEAN)
-        await agent._keep_running(now)
-        new = agent.sessions[sid]
-        assert new is not first and [r["why"] for r in new.restarts] == ["wanted"]
+        assert [r["why"] for r in new.restarts] == ["crash"]
         new.adapter_id = "new-run"
         await agent.rpc_hook(sid, state="exited", adapter_id="old-run")  # the old run's late SessionEnd
         assert new.state != "exited" and new.adapter_id == "new-run"
@@ -402,7 +294,7 @@ async def test_a_wanted_restart_and_its_next_ticks_leave_one_entry(agent, compos
         new.state, new.pane = "exited", True
         for tick in (now, now + timedelta(seconds=2), now + timedelta(seconds=4)):
             await agent._keep_running(tick)
-        assert agent.sessions[sid] is new and [r["why"] for r in new.restarts] == ["wanted"]
+        assert agent.sessions[sid] is new and [r["why"] for r in new.restarts] == ["crash"]
         assert new.restart_ceiling is None
         # the run's own exit still lands: same tool id
         new.state, new.pane = "idle", True
@@ -412,202 +304,31 @@ async def test_a_wanted_restart_and_its_next_ticks_leave_one_entry(agent, compos
 
 
 @pytest.mark.first_shape
-async def test_a_ceiling_whose_window_emptied_lets_a_clean_wanted_restart_run(agent, composerstubs, tmp_path):
-    """TD-186: the ceiling guards against a crash loop, not a member that has worked for hours
-    since. Inside the window it holds a clean `restart_wanted`; once the window holds fewer than
-    `RESTART_CEILING` restarts, the declaration is acted on and the new record carries no mark."""
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    async with LocalClient() as person:
-        sid = await _member(agent, person, tmp_path)
-        rec = agent.sessions[sid]
-        stamps = [now - timedelta(minutes=m) for m in (30, 20, 10)]
-        rec.restarts = [{"at": _iso(t), "why": "crash"} for t in stamps]
-        rec.restart_ceiling = {"at": _iso(stamps[-1]), "count": RESTART_CEILING}
-        await _idle_for(agent, sid, now, timedelta(minutes=1))
-        rec.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        rec.git = dict(CLEAN)
-        await agent._keep_running(now)
-        assert agent.sessions[sid] is rec, "three restarts inside two hours: the ceiling holds"
-        later = now + timedelta(hours=2)
-        await _idle_for(agent, sid, later, timedelta(minutes=1))
-        await agent._keep_running(later)
-        new = agent.sessions[sid]
-        assert new is not rec and new.restart_ceiling is None
-        assert [r["why"] for r in new.restarts][-1] == "wanted"
-        await person.call("kill", id=sid)
-
-
-@pytest.mark.first_shape
-async def test_a_person_s_close_after_a_wanted_restart_is_never_undone(agent, composerstubs, tmp_path):
-    """TD-235: a successful wanted restart leaves its `wanted` entry, with no `error`, on the new
-    record. That run declares again and a person closes it: the `closed` record is the person's,
-    and the tick never starts it again (design §6 rule 2)."""
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    async with LocalClient() as person:
-        sid = await _member(agent, person, tmp_path)
-        first = agent.sessions[sid]
-        await _idle_for(agent, sid, now, timedelta(minutes=1))
-        first.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        first.git = dict(CLEAN)
-        await agent._keep_running(now)
-        new = agent.sessions[sid]
-        assert new is not first and [r["why"] for r in new.restarts] == ["wanted"]
-        assert "error" not in new.restarts[-1]
-        later = now + timedelta(hours=1)
-        await _idle_for(agent, sid, later, timedelta(minutes=1))
-        new.restart_wanted = {"at": _iso(later), "why": "context is long again"}
-        new.git = dict(CLEAN)
-        await person.call("close", id=sid)
-        assert new.state == "closed"
-        for tick in (later, later + timedelta(minutes=5)):
-            await agent._keep_running(tick)
-        assert agent.sessions[sid] is new and new.state == "closed"
-        assert [r["why"] for r in new.restarts] == ["wanted"], "a person's Close is never undone"
-
-
-async def test_a_person_s_close_after_a_failed_wanted_restart_is_never_undone(agent, composerstubs, tmp_path):
-    """TD-236: a member whose wanted restart already failed without being closed (a replay that
-    failed on an exited run, a close that failed before it marked the record) carries a `wanted`
-    entry with `error`. A person's Close after that entry is the person's: the tick's own close is
-    stamped before its failure, a person's after it."""
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    async with LocalClient() as person:
-        sid = await _member(agent, person, tmp_path)
-        rec = agent.sessions[sid]
-        await _idle_for(agent, sid, now, timedelta(minutes=1))
-        rec.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        rec.git = dict(CLEAN)
-        rec.restarts = [{"at": _iso(now - timedelta(minutes=5)), "why": "wanted", "error": "create failed"}]
-        await person.call("close", id=sid)
-        assert rec.state == "closed" and rec.closed_at > rec.restarts[-1]["at"]
-        for tick in (now, now + timedelta(minutes=5)):
-            await agent._keep_running(tick)
-        assert agent.sessions[sid] is rec and rec.state == "closed" and len(rec.restarts) == 1
-
-
-@pytest.mark.first_shape
-async def test_the_ticks_own_failed_close_is_marked_and_a_person_s_close_in_the_same_second_clears_it(
+async def test_the_ticks_own_failed_close_is_marked_and_a_person_s_close_clears_it(
     agent, composerstubs, tmp_path, monkeypatch
 ):
-    """TD-237: the tick writes `closed_for` after its own close, so its failed restart is retried; a
-    person's Close clears it, even in the same second as the failed entry, and is never undone."""
+    """TD-235, TD-237: the tick writes `closed_for` after its own close, so its failed restart is retried; a person's
+    Close clears it, even in the same second as the failed entry, and is never undone."""
     await park_ticks(agent)
     now = datetime.now(UTC)
     async with LocalClient() as person:
         sid = await _member(agent, person, tmp_path)
         rec = agent.sessions[sid]
         await _idle_for(agent, sid, now, timedelta(minutes=1))
-        rec.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        rec.git = dict(CLEAN)
+        rec.first_prompt_error = FIRST_PROMPT_NO_HOOK  # a lost brief: a restart that closes first
         real_close = agent._close
 
-        async def close_then_fail(id, closer=None, reap=True, keep_debt=False):
-            assert reap is False  # a restart keeps the worktree (§4.1, TD-979)
-            assert keep_debt is True  # the replay carries the mail, and the debt with it (§4.9a, TD-1485)
-            await real_close(id, closer=closer, reap=reap, keep_debt=keep_debt)
+        async def close_then_fail(id, **kw):
+            await real_close(id, **kw)
             raise RuntimeError("push failed")
 
         monkeypatch.setattr(agent, "_close", close_then_fail)
         await agent._keep_running(now)
         monkeypatch.setattr(agent, "_close", real_close)
-        assert (
-            rec.state == "closed"
-            and rec.closed_for == {"why": "wanted", "closed_at": rec.closed_at}
-            and rec.restarts[-1]["error"]
-        )
+        assert rec.state == "closed" and rec.closed_for == {"why": "lost-brief", "closed_at": rec.closed_at}
+        assert rec.restarts[-1]["error"]
         await person.call("close", id=sid)  # the person's Close, within the second
         assert rec.closed_for is None
         for tick in (now, now + timedelta(minutes=5)):
             await agent._keep_running(tick)
         assert agent.sessions[sid] is rec and rec.state == "closed" and len(rec.restarts) == 1
-
-
-@pytest.mark.first_shape
-async def test_a_close_that_fails_before_marking_the_record_leaves_no_mark(agent, composerstubs, tmp_path, monkeypatch):
-    """TD-237, from the review of #752: a close that raised before it marked the record closed leaves it
-    idle with its `error` entry and no `closed_for`, so a later close some other way is never read as
-    the tick's own; the next tick retries it from `idle`."""
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    async with LocalClient() as person:
-        sid = await _member(agent, person, tmp_path)
-        rec = agent.sessions[sid]
-        await _idle_for(agent, sid, now, timedelta(minutes=1))
-        rec.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        rec.git = dict(CLEAN)
-        real_close = agent._close
-
-        async def fail_at_once(id, closer=None, reap=True, keep_debt=False):
-            raise RuntimeError("kill failed")
-
-        monkeypatch.setattr(agent, "_close", fail_at_once)
-        await agent._keep_running(now)
-        assert rec.state == "idle" and rec.closed_for is None and "kill failed" in rec.restarts[-1]["error"]
-        monkeypatch.setattr(agent, "_close", real_close)
-        await agent._keep_running(now)
-        new = agent.sessions[sid]
-        assert new is not rec and [r["why"] for r in new.restarts] == ["wanted", "wanted"]
-        await person.call("kill", id=sid)
-
-
-@pytest.mark.first_shape
-async def test_a_restart_twenty_minutes_in_is_replayed_with_new_work_and_early_without(agent, composerstubs, tmp_path):
-    """TD-249 slice 7, design §4.9a *Early is decided from the record*: declared twenty minutes into
-    the run, a `restart` whose run reported a new `done` is rule 2's within a tick, and one that
-    reported nothing is early — the person's, and no tick replays it, however long it waits."""
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    async with LocalClient() as person:
-        for name, worked in (("busy", True), ("bare", False)):
-            sid = await _member(agent, person, tmp_path, name=name, lane=["TD-1", "TD-2"])
-            first = agent.sessions[sid]
-            first.created = _iso(now - timedelta(minutes=20))
-            async with LocalClient(caller=sid) as w:
-                if worked:
-                    await w.call("progress", id=sid, ref="TD-1", status="done", pr=812)
-                got = await w.call("progress", id=sid, status="restart", why="context bound")
-            assert bool(got["restart_wanted"].get("early")) is not worked, name
-            await _idle_for(agent, sid, now, timedelta(minutes=1))
-            first.git = dict(CLEAN)
-            await agent._keep_running(now)
-            if worked:
-                new = agent.sessions[sid]
-                assert new is not first and first.state == "closed", "replayed by the very next tick"
-                assert new.restarts[-1]["why"] == "wanted" and new.restarts[-1]["done"] == [
-                    {"ref": "TD-001", "pr": 812}
-                ]
-                assert new.restart_wanted is None
-            else:
-                await agent._keep_running(now + timedelta(hours=3))
-                assert agent.sessions[sid] is first and first.restart_wanted["early"], "early is the person's"
-            await person.call("kill", id=sid)
-
-
-@pytest.mark.first_shape
-async def test_an_exited_wanted_restart_waits_while_its_profile_is_over_the_line(agent, composerstubs, tmp_path):
-    """The gate clears `gated` on an exited record, so rule 2 reads the profile's usage itself (§6 *Usage
-    gate*, TD-2938): a clean member that declared `restart_wanted` and exited on its own is not replayed
-    while the profile's reading is over its reserve's line, and is once the reading is under."""
-    await park_ticks(agent)
-    now = datetime.now(UTC)
-    agent._usage[""] = {"windows": [{"label": "5h", "pct": 85, "resets": None}], "reason": "ok"}
-    async with LocalClient() as person:
-        await person.call("set_settings", profile="", reserves={"5h": 30})
-        sid = await _member(agent, person, tmp_path, lane=["TD-1"])
-        rec = agent.sessions[sid]
-        rec.restart_wanted = {"at": _iso(now), "why": "context is long"}
-        rec.git = dict(CLEAN)
-        rec.state, rec.pane, rec.exit_code, rec.gated = "exited", True, 0, None
-        agent.store.save(rec)
-        assert agent._profile_gated(rec.profile, now, rec.team), "85% is over the profile's 70%"
-        await agent._keep_running(now)
-        assert agent.sessions[sid] is rec and rec.state == "exited" and not rec.restarts, "not restarted into a pause"
-        assert rec.restart_wanted, "its declaration stands for after the pause"
-        agent._usage[""] = {"windows": [{"label": "5h", "pct": 50, "resets": None}], "reason": "ok"}
-        await agent._keep_running(now + timedelta(minutes=1))
-        new = agent.sessions[sid]
-        assert new is not rec and [r["why"] for r in new.restarts] == ["wanted"], "under the line: restarted"
-        await person.call("kill", id=sid)
