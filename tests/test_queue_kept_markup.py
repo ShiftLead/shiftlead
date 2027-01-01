@@ -13,6 +13,9 @@ from test_moved_needs import NOW as MOVED_NOW
 from test_moved_needs import ONE, _moved, ledger_for_you
 from test_queue import _cards
 from test_queue_kept_pair import Home, Ui
+from test_ui_board import item as board_item
+from test_ui_board import report
+from test_ui_clock_words import _prs
 from test_ui_queue import NOW, mail, queue
 
 from shiftlead.ui import cardkeep, inbox, rows
@@ -254,8 +257,25 @@ def test_lines_outside_the_window_are_counted_ordered_and_found_but_not_laid():
     assert outside and all("age" not in x and "later" not in x for x in outside)
 
 
-# every field a clock word is read from, in the mail, ledger, permission, limited and stuck rows a card draws,
-# each drawn by the card's own renderer
+@pytest.mark.parametrize("what", ["a settings write", "another address"])
+def test_a_load_after_either_draws_every_card_again(monkeypatch, tmp_path, drawn, what):
+    ui = started(monkeypatch, tmp_path, Home())
+    ui.get("/queue?part=1")
+    cards = set(drawn)
+    drawn.clear()
+    ui.get("/queue?part=1")
+    assert len(cards) > 1 and len(drawn) == 1  # the piece checked
+    drawn.clear()
+    headers = {}
+    if what == "a settings write":
+        ui.client.portal.call(ui.keeper.settings_changed)
+    else:
+        headers = {"host": "other.example:8000"}
+    assert ui.client.get("/queue?part=1", headers=headers).status_code == 200
+    assert set(drawn) >= cards
+
+
+# every field a clock word is read from, in every kind of row a card draws, each drawn by the card's own renderer
 _AT = "2026-10-16T19:00:00+00:00"
 _MAIL = {"id": "m1", "from": "s-a-1", "from_name": "grinder", "at": _AT, "text": "TD-20: which way?", "on_row": ""}
 _ASKED = {"mid": "m1", "asker": "a", "name": "designer", "kind": "ask", "words": "you answered", "at": _AT}
@@ -323,6 +343,32 @@ _ROWS += [
         "asker_state": "exited",
     },
 ]
+
+
+_WHEN = datetime(2026, 10, 16, 20, tzinfo=UTC)
+_FORK = {"number": 7, "fork": True, "checks": "green", "prechecked": False, "precheck_line": "precheck", "created": _AT}
+_NOTICE = {"key": "pr-7", "job": True, "seat": "reader", "object": "pr:7", "since": _AT}
+# the rows their own builders make, so an age a builder starts to give one is drawn here too
+_ROWS += [
+    *inbox.board_rows(report("/r/s", board_item(9, "which account? Due: 2026-09-20.", "2026-09-20", "2d"))),
+    *inbox.red_pr_rows(_prs(), [], _WHEN),
+    *inbox.login_pr_rows(_prs(), [], "kmaster", _WHEN),
+    *inbox.fork_pr_rows({"/r/s": {"name": "s", "prs": {"open": [_FORK]}}}, [], "kmaster", _WHEN),
+    *inbox.notice_rows({"/r/s": {"name": "s", "notices": [_NOTICE]}}, _WHEN),
+    *inbox.state_rows(
+        [
+            {**_VIEW, "state": "needs-you", "pending": {"kind": "question", "text": "which?"}},
+            {**_VIEW, "state": "needs-you"},
+            {**_VIEW, "state": "stalled?"},
+            {**_VIEW, "state": "working", "restart_blocked": {"at": _AT, "dirty": 1, "unpushed": 1}},
+        ]
+    ),
+]
+
+
+def test_the_rows_below_are_every_kind_a_card_draws():
+    own = {"board", "ledger", "stuck", *queue_mod._PR_REF_ROWS}
+    assert {r.get("row") for r in _ROWS} - {None} == own | set(queue_mod.HOLDER_ROWS)
 
 
 def _drawn_row(row, want: str) -> bytes:
