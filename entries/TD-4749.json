@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4749",
+ "holder": null,
  "branch": "build-td-4749",
  "pr": 7591,
  "entered_at": "2027-01-01T12:47:41Z",
@@ -15,7 +15,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "8f39d318be8185fdd35aa883cf32cd5e3a7ac9bf",
+   "head": "68479c82280db1b5d3683963e090e309d59f4862",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -559,6 +559,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T12:47:41Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 68479c8228. The blocking findings of the earlier reads are fixed: a person's Start refuses a renamed or removed member that is still live, idle ones too, and nothing in design 4.10 lists the removed team start row. No tick step, RPC, row or control of rules 8 and 9 is left, design 6 keeps both numbers as No rule, and TD-3902 asks for no team start row. The 67 changed test files pass here (1832 tests), lint passes, both screenshots match their lines, and a trial merge with main leaves no caller of a removed name. Three findings, all minor, the same three the review before this one gave. 1. seats_held is still named as something the home counts, and nothing writes it now: docs/design/6-policies.md:650, docs/design/4.5a-controls.md:109, src/shiftlead/ui/cards.py:280, src/sessionorc/work.py:227. 2. docs/design/4.5-ui.md:7796 still gives the header's 'wound down 3h ago' as an example, and docs/mockups/gen.py:354 and 611 still draw it; the header says only 'stopped' now. 3. The branch conflicts with main since #7609 (TD-4848), in docs/design/4.5a-controls.md alone, in two neighbouring rows: keep main's repo line row and this branch's team card fold row.",
+   "by": "ao-shiftlead-protected-read-td-4749",
+   "to": "merge",
+   "head": "68479c82280db1b5d3683963e090e309d59f4862",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4749",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T12:48:04Z",
+    "ended": "2027-01-01T12:54:27Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 751832,
+      "cache_write": 213323,
+      "input": 14,
+      "output": 7341,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0038
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 12531,
+      "cache_read": 1723918,
+      "cache_write": 234597,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4723
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T12:54:27Z"
   }
  ],
  "intent": null,
@@ -609,5 +662,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "68479c82280db1b5d3683963e090e309d59f4862",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
