@@ -6,7 +6,7 @@ gate stand in their own tests (`test_stage_merge.py`, `test_sync_pass.py`)."""
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
@@ -56,7 +56,8 @@ async def test_the_tick_reads_no_merged_or_done_pr_of_a_member(agent, monkeypatc
     monkeypatch.setattr(cadence, "head", lambda *a, **k: asked.append(a))
     monkeypatch.setattr(held, "paged_files", lambda *a, **k: asked.append(a) or [])
     earlier = asyncio.all_tasks()
-    await agent._keep_running(datetime.now(UTC))
+    # a day on: the parked loop's own tick has just read, and a pass every five minutes would not be due
+    await agent._keep_running(datetime.now(UTC) + timedelta(days=1))
     # a pass the tick starts is a task of its own: run them all out, or nothing it would ask has been asked yet
     if started := asyncio.all_tasks() - earlier:
         _, running = await asyncio.wait(started, timeout=10)
