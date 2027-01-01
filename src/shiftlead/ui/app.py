@@ -7296,7 +7296,7 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
 
 
 def stop_tail(acted: list[dict[str, Any]], now: bool) -> str:
-    """What a Wind down's or a Stop now's toast says it did (design §4.9a *A wind-down closes its members*,
+    """What a Wind down's or a Stop now's toast says it did (design §4.9a *A Wind down marks its members*,
     TD-1898): *wrap-up sent to N sessions*, N the sessions the wrap-up reached (Stop now's *killed N*), then
     *, m finished and marked*, each *<name> killed (brief not in)* and *, n refused: <name> (<why>)* where there
     are any. A person's session is left alone (§4.9) and named after it by the caller."""

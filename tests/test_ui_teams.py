@@ -475,7 +475,7 @@ def test_stop_now_kills_every_badged_session_in_one_call(world, client):
 
 @pytest.mark.first_shape
 def test_stop_says_who_the_wrap_up_reached_who_was_marked_and_who_refused(world, client, monkeypatch):
-    """§4.9a *A wind-down closes its members* (TD-1898): *wrap-up sent to N* counts only the members the
+    """§4.9a *A Wind down marks its members* (TD-1898): *wrap-up sent to N* counts only the members the
     wrap-up reached, then *, m finished and marked* and *, n refused: <name> (<why>)*; Stop now's toast takes
     the same refused tail."""
     tmp_path, fleet = world

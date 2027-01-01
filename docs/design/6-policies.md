@@ -678,7 +678,7 @@ is agent code and needs no grant; a session doing the same work does.
      alone reads no word, and a held seat is filled on its standing cause on the next pass, its mail intact — a seat the person
      killed, `exited` rather than closed, keeps its mail through the Start as a closed one does (the Start's
      `keep_mail` asks for a held holder in either state).
-     (For a team that is not switched; a switched team's rule is *Schedule*'s *After the cut-over*.)
+     (For a team that is not switched; a switched team's rule is under *Schedule*.)
      A person's Restart or Open of one record of the team makes its crew live, which lifts the hold on its other
      seats too: they fill on their causes, as the person's act says. A seat whose team's last end was
      another's — a crash the restart rules gave up on, a kill by a session, members that finished and were
@@ -1966,23 +1966,20 @@ is agent code and needs no grant; a session doing the same work does.
      reply sent before the close reaches the live record holding the work's context; a close in the moment
      between the merge and the reply drops a claim whose PR merged, harmlessly, the merge having derived the
      entry done (§4.8). The eviction, which takes only extra seats (rule 3), never closes it. While a seat of the team
-     holds its PR's ask it reads *waiting on <reader>: #n* as any member does (§4.9a), and the team is neither
-     wound down nor finished; an open PR nobody was asked about holds the extra open but not the team, and a
-     wind-down closes it held with the rest — accepted: the PR keeps its branch and the entry its PR, which the
-     lane's next member finds as it finds any dropped claim's. At the close a claim of its not `done` is
+     holds its PR's ask it reads *waiting on <reader>: #n* as any member does (§4.9a); an open PR nobody was asked
+     about holds the extra open, and a stop of the team that closes it held with the rest is accepted: the PR keeps
+     its branch and the entry its PR, which the lane's next member finds as it finds any dropped claim's. At the close a claim of its not `done` is
      dropped (*extra closed*), as a succession drops one, so the lane reads its entry as nobody's; mail that
      comes to the held extra after waits in its mailbox for its next fill. Its record stays with its mailbox and its `scale`, never marked sat
      out, so the line's next short event fills it again. An extra is never sent rule 6's *new work* note: out
      of work, it closes, and new work fills whichever extra is held. Its out-of-work declaration ends only its
-     own run: the wound-down and finished readings (`work.wound_down`, `work.finished`; §4.9a) pass over a held
-     extra as they pass over a seat, so a team winds down when its kept members and its live worker extras have
-     declared (a seat's extra counts as a seat does, never declaring), and one with held extras is not kept running by them. A filled extra is otherwise a member:
+     own run. A filled extra is otherwise a member:
      rules 1, 2, 4, 5 and 7 apply to it (rule 1's restart replays the record and is no start of the crew; an
      extra `exited` after declaring out of work is closed held, never restarted — one exited with work left kept as it stands, its claims with it, for a person to read), no start replays it — every start of the team first reconciles its held extras to the merged `max`: a
      person's (`ao team start`, Apply's *starts*) writes the missing and removes the surplus; a replaying start, which reads no definition, only remove the held extras the merged `max` no longer holds (every one
      at `off` or `0`, one whose name's number is past its line's written ceiling; one with unread mail kept), and a
      missing extra waits for the person's next Start or Apply, since its launch record is the one the line's next
-     kept member would get (§4.9 *An extra*) — so a `max` changed while the team was down is read at its next run — and a team that winds down or stops closes it with the rest, held for the next
+     kept member would get (§4.9 *An extra*) — so a `max` changed while the team was down is read at its next run — and a team that stops closes it with the rest, held for the next
      run. Each fill and close writes **`scale.last: {at, did: fill | hold | stopped | unstuck, why}`** on the extra's
      record (*filled: 4 pickable, every grinder claimed*; *back to held: out of work*; *stopped: host full, 30
      live*), which the team card's *td-max* line reads (§4.9).
@@ -3890,7 +3887,7 @@ is agent code and needs no grant; a session doing the same work does.
 ```yaml
 teams:
   ao-grind:
-    schedule: {start: reset, profile: grind, window: week}   # start ao-grind when grind's weekly window resets
+    schedule: {start: reset, login: claude-code:grind, window: week}   # start ao-grind when that account's week resets
 ```
 
   The window is named by its label as the adapter reports it (§4.3), refused when no adapter of that
@@ -3955,7 +3952,7 @@ teams:
   **The stop time writes `stopped: {at, by}` only when it clears a set mark**: an instant that passes on
   a team that is not started is spent and writes nothing, so it never overwrites a stop the person made;
   a Start, the person's or the schedule's, deletes `stopped`. **Who may start a stopped team** is the
-  person, always but while its repo reads unserved (§4.9d), and the schedule by the one rule *Schedule* gives (*After the cut-over*, above). A stop
+  person, always but while its repo reads unserved (§4.9d), and the schedule by the one rule *Schedule* gives, above. A stop
   time is one instant and is spent once it has passed: a Start after it is not stopped by it again
   (§4.9d *Start and Wind down*). A started team holds
   no session while it has no work and takes an entry as soon as one is pickable, so no team winds down

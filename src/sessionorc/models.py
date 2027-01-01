@@ -303,7 +303,7 @@ def is_live(s: Any) -> bool:
 
 
 def winding(s: Any) -> bool:
-    """Whether a record, or its view, is being wound down (design §4.9a *A wind-down closes its members*, TD-1898):
+    """Whether a record, or its view, is being wound down (design §4.9a *A Wind down marks its members*, TD-1898):
     a wrap-up typed (`wrapup_at`), the stop time's sent (`wrapup_sent_at`), or a Wind down's mark (`wind_down`).
     The one reading every pass that holds a stopping record off — the doorbell, the nudges, the restarts — reads."""
     get = s.get if isinstance(s, Mapping) else lambda k: getattr(s, k, None)
@@ -1667,8 +1667,8 @@ class Session:
     seat: dict[str, Any] | None = None
     # An extra of its team's line or seat (design §4.9 *Scaling with the work*, td-max, TD-1545): `{line}`, the
     # member line's or the seat's name, set at create and carried by the launch record and every replay as
-    # `seat` is; the tick adds `last`, its newest fill or close and why (§6 rule 14). Never replayed by rule 8,
-    # never run-only, never counted by the size. The home's.
+    # `seat` is; the tick adds `last`, its newest fill or close and why (§6 rule 14). Never run-only, never counted
+    # by the size. The home's.
     scale: dict[str, Any] | None = None
     # What the tick makes of a seat's trigger (§6 rule 3, TD-103 slice 3). `seat_due` is `{at, by}`,
     # set only once the trigger is met — `by` is what met it: `asks` (a question waiting, cleared
@@ -1749,11 +1749,11 @@ class Session:
     # text. The doorbell never rings while it is set; the next plain send clears it, since a new
     # instruction is a run carrying on.
     wrapup_at: str | None = None
-    # Who sent that wrap-up (design §6 rule 8 *A team that stopped*, TD-781): `person`, or the session's id,
+    # Who sent that wrap-up (design §6 rule 3 *How a team stopped*, TD-781): `person`, or the session's id,
     # read from the caller as `closer` is; set and cleared with `wrapup_at`. A record that leaves on its own
     # after the person's Wind down names nobody at its end, and this is what says the person stopped it.
     wrapup_by: str | None = None
-    # A Wind down's mark (design §4.9a *A wind-down closes its members*, TD-1898): `{at, by, waits}`, stamped by a
+    # A Wind down's mark (design §4.9a *A Wind down marks its members*, TD-1898): `{at, by, waits}`, stamped by a
     # `send(wrapup=True, wind_down=True)` once its prompt is submitted — `by` read from the caller as `wrapup_by`
     # is, `waits` true while the wrap-up's turn is still to run. A person's send moves `at` and sets `waits` (and,
     # on a member's mark, `by` to `person`); a controller's plain send clears it; mail never touches it. It holds

@@ -64,9 +64,8 @@ def test_a_wanted_restart_with_nothing_new_counts():
 
 
 @pytest.mark.unit
-def test_outside_the_window_nothing_counts_and_a_fill_counts_unless_left_out():
+def test_outside_the_window_nothing_counts_and_a_fill_counts():
     gone = _entry(int(RESTART_WINDOW.total_seconds() // 60) + 1, "crash")
     fill = _entry(10, "fill")
     brief = _entry(5, "brief", done=[("TD-2", 820)])  # only a `wanted` restart is excused by its work
     assert _counted([gone, fill, brief, "junk"], NOW) == [fill, brief]
-    assert _counted([gone, fill, brief], NOW, fills=False) == [brief]

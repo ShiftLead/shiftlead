@@ -2109,7 +2109,7 @@ def stop_members(call: Call, org: orgmod.Org, name: str, *, now: bool = False, c
         if not now and s.get("out_of_work") and s["state"] in SETTLED:
             # Finished (§4.9a): it declared, and it is not mid-turn. There is nothing to wrap up, and
             # a prompt would only start a turn that `--close` could then land in the middle of. It is marked
-            # instead, closed once it settles, its unread mail kept for the name's next start (§4.9, TD-1898)
+            # instead; `--close` closes it once it settles, its mail kept for the name's next start (§4.9, TD-1898)
             st.acted.append(_mark_finished(call, s))
             continue
         st.acted.append(_stop_one(call, s, "member", now=now))
@@ -2189,9 +2189,9 @@ def _own_end(lead: dict[str, Any]) -> dict[str, Any]:
 
 
 def _mark_finished(call: Call, s: dict[str, Any]) -> dict[str, Any]:
-    """A finished member's entry in a Wind down (design §4.9a *A wind-down closes its members*, TD-1898): it
-    declared and is not mid-turn, so nothing is typed, and the `mark_wind_down` call marks it, so the stop closes it
-    once it settles, its unread mail kept for the name's next start. A seat is never marked, and keeps the old
+    """A finished member's entry in a Wind down (design §4.9a *A Wind down marks its members*, TD-1898): it
+    declared and is not mid-turn, so nothing is typed, and the `mark_wind_down` call marks it. Only `--close` closes
+    it, once it settles, its unread mail kept for the name's next start. A seat is never marked, and keeps the old
     words (a seat with unread mail is rung for it); a refused mark is this entry's outcome, as a refused send is."""
     n = int(s.get("unread") or 0)
     entry = {**_entry(s, "member"), "state": s["state"], "unread": n}
@@ -2204,11 +2204,7 @@ def _mark_finished(call: Call, s: dict[str, Any]) -> dict[str, Any]:
         call("mark_wind_down", id=s["id"])
     except Exception as e:  # noqa: BLE001 — the transport's error is the reason, whichever it is
         return {**entry, "action": f"refused: {e}", "refused": True}
-    action = (
-        f"out of work, {n} unread — marked, closed once it settles, mail kept"
-        if n
-        else "finished (out of work), marked"
-    )
+    action = f"out of work, {n} unread — marked, mail kept" if n else "finished (out of work), marked"
     return {**entry, "action": action, "marked": True}
 
 
@@ -2217,7 +2213,7 @@ def _stop_one(call: Call, s: dict[str, Any], role: str, *, now: bool) -> dict[st
     — is this entry's outcome, not the stop's: the rest of the team is still wrapped up, and the
     refused one is named with the reason (TD-057 step 4a, the 3b leftover).
 
-    A member's wrap-up carries `wind_down` (§4.9a *A wind-down closes its members*, TD-1898), so the record is
+    A member's wrap-up carries `wind_down` (§4.9a *A Wind down marks its members*, TD-1898), so the record is
     marked once it is submitted — never the lead's, a seat's, or a kill's. A member whose brief was not in is
     killed by the send itself and reads *killed (brief not in)*, never *wrap-up sent*."""
     sent: Any = None

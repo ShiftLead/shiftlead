@@ -12446,7 +12446,7 @@
     // as on the Queue page (`AO.qcards`)
     const qc = AO.qcards(box);
     const applyFolds = qc.applyFolds, toggleSec = qc.toggleFold;
-    // A link to an entry (`/repo/<name>#TD-227`, the Inbox's team start row) names a row its list may
+    // A link to an entry (`/repo/<name>#TD-227`) names a row its list may
     // have folded, and a hidden row cannot be scrolled to: unfold that list, then go to the row. On the
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
     // oxlint-disable-next-line complexity -- TD-3737

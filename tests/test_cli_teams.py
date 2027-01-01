@@ -833,14 +833,14 @@ def test_a_finished_member_gets_no_wrap_up_prompt_and_is_closed(world, capsys, m
     assert cli.main(["team", "stop", "ao-grind", "--timeout", "0", "--close"]) == 0
     assert [p["id"] for m, p in state["calls"] if m == "send"] == ["ao-shiftlead-grind-2", "ao-shiftlead-hunt"]
     assert "ao-shiftlead-grind-1" in [p["id"] for m, p in state["calls"] if m == "close"]
-    # a Wind down marks it, so rule 9 closes it once it settles (§4.9a *A wind-down closes its members*, TD-1898)
+    # a Wind down marks it, and --close closes it once it settles (§4.9a *A Wind down marks its members*, TD-1898)
     assert [p["id"] for m, p in state["calls"] if m == "mark_wind_down"] == ["ao-shiftlead-grind-1"]
     assert "finished (out of work), marked, closed" in capsys.readouterr().out
 
 
 @pytest.mark.first_shape
 def test_a_wind_down_names_a_brief_kill_and_a_refused_mark_apart(world, capsys, monkeypatch):
-    """§4.9a *A wind-down closes its members* (TD-1898): a member whose brief was not in is killed by the
+    """§4.9a *A Wind down marks its members* (TD-1898): a member whose brief was not in is killed by the
     send itself and reads *killed (brief not in)*, never *wrap-up sent*; a finished member whose mark is
     refused is named *refused: <why>*, and the rest of the team is still wound down."""
     tmp_path, state = world
@@ -895,7 +895,7 @@ def test_an_out_of_work_member_with_unread_mail_is_not_called_finished(world, ca
     if close:
         assert "closed with 2 unread, kept for the name's next start" in out
     else:
-        assert "out of work, 2 unread — marked, closed once it settles, mail kept" in out
+        assert "out of work, 2 unread — marked, mail kept" in out
     assert [p["id"] for m, p in state["calls"] if m == "mark_wind_down"] == ["ao-shiftlead-grind-1"]
 
 

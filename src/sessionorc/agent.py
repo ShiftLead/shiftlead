@@ -4789,7 +4789,7 @@ class HostAgent(
         same caller within `SEND_KEY_SECONDS` answers as that send did, before anything else here.
         `wind_down` (with `wrapup`) is a Wind down's member send, which marks the record once the prompt is
         submitted, and `manager` the home's reading of the team's manager, handed to a node (`_wind_down_after`,
-        §4.9a *A wind-down closes its members*, TD-1898)."""
+        §4.9a *A Wind down marks its members*, TD-1898)."""
         s = self._get(id)
         if wrapup and text == WRAPUP_PROMPT:
             text = await asyncio.to_thread(self._wrapup_for, s)  # in the words of its repo (§4.4b)
@@ -4886,7 +4886,7 @@ class HostAgent(
         return s.view()
 
     def _wind_down_after(self, s: Session, caller: Any, *, wrapup: bool, wind_down: bool, manager: Any) -> None:
-        """A submitted send's effect on the Wind down's mark (design §4.9a *A wind-down closes its members*,
+        """A submitted send's effect on the Wind down's mark (design §4.9a *A Wind down marks its members*,
         TD-1898), stamped only once `_submit` returned, so a refused or failed send leaves the mark as it was.
         A Wind down's member send (`wrapup` and `wind_down`, never on a seat) writes `{at, by, waits: true}`,
         `by` the caller's as `wrapup_by` is, a `person` already there kept. On a record already marked: a
@@ -4915,7 +4915,7 @@ class HostAgent(
     async def rpc_mark_wind_down(self, id: str, caller: Any = None) -> dict[str, Any]:
         """A Wind down's mark on a finished member it sends nothing (design §4.9a *A wind-down closes its
         members*, TD-1898): declared and settled, so no wrap-up is typed, and `{at, by, waits: false}` is
-        written: the stop closes it once it settles. An acting call (`mail.ACTING_RPCS`), so the gate
+        written; the home closes nothing for it. An acting call (`mail.ACTING_RPCS`), so the gate
         checks it as `send`'s; routed to a node's member as `send` is. `by` is the caller's, as `closer_of`
         reads it, a `person` already there kept; on a record already marked `at` stays, since it moves only where a
         new wrap-up is sent. Only an unattended record is marked, never a seat."""
@@ -4936,8 +4936,8 @@ class HostAgent(
         return s.view()
 
     def _team_manager(self, team: str | None) -> str | None:
-        """The address of the record `work.manager_of` reads as `team`'s manager, over the team's records as
-        rule 9 reads them (unattended, not superseded), at the home; None where there is none."""
+        """The address of the record `work.manager_of` reads as `team`'s manager, over the team's records
+        (unattended, not superseded), at the home; None where there is none."""
         if not team:
             return None
         mine = [r for r in self._graph().values() if r.team == team and r.unattended and not r.superseded_by]

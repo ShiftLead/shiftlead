@@ -1419,7 +1419,7 @@ def _new_done(done: Any, earlier: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [d for d in (done or []) if isinstance(d, dict) and not seen(d)]
 
 
-def _counted(restarts: list[Any], now: datetime, fills: bool = True, pushed: bool = False) -> list[dict[str, Any]]:
+def _counted(restarts: list[Any], now: datetime, pushed: bool = False) -> list[dict[str, Any]]:
     """The `restarts` entries that count toward `RESTART_CEILING` now (design §4.9a *What counts
     toward the ceiling*, §6 rule 1; TD-249 slice 3): those inside `RESTART_WINDOW`, leaving out a
     `wanted` restart that carried new work — its `done` holds something no entry in the window
@@ -1427,14 +1427,14 @@ def _counted(restarts: list[Any], now: datetime, fills: bool = True, pushed: boo
     (an early one a person let run, a repeat) count; an entry written before the fields has no
     `done` and counts. A `person` entry — the one a person's Restart leaves — never counts,
     nor a `login-move` that launched (§4.9e *A session moves down the list*).
-    `fills=False` leaves a seat's `fill` entries out, as rule 8's reading does. A `wanted` entry carrying a
+    A `wanted` entry carrying a
     `pushed` sha (§4.9a *A pushed commit is new work*, TD-1900) carried new work too and is left out; with
     `pushed=True` the count is `RESTART_PUSHED_CEILING`'s: this one's entries and, beside them, those left out
     only for a push — a `pushed` sha and no new `done` (one with a new `done` counts toward neither)."""
     entries = [r for r in restarts if isinstance(r, dict)]
     out = []
     for i, r in enumerate(entries):
-        if not _recent(r.get("at"), now, RESTART_WINDOW) or (r.get("why") == "fill" and not fills):
+        if not _recent(r.get("at"), now, RESTART_WINDOW):
             continue
         if r.get("why") == "person":
             continue  # a person's Restart never counts toward the ceiling it lifts (§6 rule 2, TD-250)

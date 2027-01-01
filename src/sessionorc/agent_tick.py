@@ -2717,9 +2717,8 @@ class TickMixin:
         PR is open — the claim's `pr`, not read closed, or its `review_pr` — **and** whose next move is
         someone else's: the person inbox holds an open `ask` or `steer` of `s`'s about the reference
         (`work.waiting_of`), or a record's `prs_waiting.asks` holds `s`'s ask for that PR. Read for
-        rules 4 and 5 and the replay's carry alone; rule 9 reads the held-ask half itself
-        (`work.held_asks`, TD-854), and rule 3, the flow's restart and §4.10 still read every claim as
-        in progress."""
+        rules 4 and 5 and the replay's carry alone; rule 3, the flow's restart and §4.10 still read every claim
+        as in progress."""
         claims = [
             e
             for e in s.progress
@@ -3502,7 +3501,7 @@ class TickMixin:
     def _ledger_then(self, s: Session, root: str, rel: str, at: datetime) -> tuple[Any, str, Any]:
         """The ledger's entries as `origin/<default>` held them before `at`, what was read, and its tip read as
         the checkout's reading is (`(None, why, None)` where the history cannot be read) — rule 6's first write
-        at a declaration (TD-227) and rule 8's baseline at a record's end (TD-781). Blocking: git is read."""
+        at a declaration (TD-227). Blocking: git is read."""
         resolve = ledger_mod.Registry(hosts.local_host().repos())
         # a live check stood in the lane at `at` when its `event (live…)` gates were lifted then: the gate
         # alone holds, its `live` reading never (§4.9b *The `Kind:` line names the build; it holds nothing*,
@@ -3620,7 +3619,7 @@ class TickMixin:
     def _schedule_switched(
         self, team: str, rule: dict[str, Any], rec: dict[str, Any], doc: dict[str, Any], now: datetime
     ) -> None:
-        """A switched team's schedule on one tick (§6 *Schedule*, *After the cut-over*; §4.9d *When it runs*,
+        """A switched team's schedule on one tick (§6 *Schedule*; §4.9d *When it runs*,
         TD-2065), in `_schedules`' once-per-reset bookkeeping: the rule's login while it is in the team's list,
         else the first (`_schedule_login`), and that login's account's reset. Nothing is waited for where the list is
         empty or the login is metered. At the reset the started mark is set on a team that is not started and either
@@ -4057,7 +4056,7 @@ class TickMixin:
         so the count survives the restart it counts. A replay that fails keeps its entry with `error`
         and counts all the same, save a node's refusal of a built-in seat's or the director's list before anything
         is made (`_node_list_refused`), which writes no entry and counts toward no ceiling (§4.9d *How each one
-        runs*). `mark` adds to the entry (rule 8's `ids`, what a start was for).
+        runs*). `mark` adds to the entry (what a start was for).
         `closing` is a line the prompt ends with, after it is filled again or stored (a manager on
         call's cause, `filled_for`, TD-410; a login move's handoff, §4.9e); no other replay adds one.
         `held` writes the record alone, `closed` with no pane (`create` with `held`), for rule 3 to
