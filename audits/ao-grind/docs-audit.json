@@ -7,14 +7,9 @@
   "reason": "One wording finding, fixed in #7614 (design 4.4: finished-team tick passes are gone). No code finding; no entry filed."
  },
  "fix_pr": 7614,
- "handed": [
-  {
-   "pr": 5909,
-   "read_from": "4cbf26f0f5e48d773cfa59d0e22073aea03292f1"
-  }
- ],
+ "given_back": 5909,
  "holder": null,
  "offers": 1,
- "read_from": "a978f580ed26d04c5fd15a6ecfc07c3fec053e9c",
+ "read_from": "4cbf26f0f5e48d773cfa59d0e22073aea03292f1",
  "started_at": "2027-01-01T14:32:20Z"
 }
