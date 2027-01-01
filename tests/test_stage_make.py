@@ -18,7 +18,16 @@ from shiftlead.stage_end import ARCHIVE
 from shiftlead.stage_make import _offer_again, make, offer, sweep_closed
 from shiftlead.stage_start import Work
 from shiftlead.stage_work import EntryWork
-from shiftlead.stagerecord import OTHER, StageStore, StateError, flow_version, new_record, run_of
+from shiftlead.stagerecord import (
+    NOT_YET_ANSWER,
+    OTHER,
+    OTHER_ANSWER,
+    StageStore,
+    StateError,
+    flow_version,
+    new_record,
+    run_of,
+)
 
 TID = "TD-7"
 FLOW: dict[str, Any] = {
@@ -619,6 +628,7 @@ def test_a_second_loss_goes_to_the_person_with_the_stage_to_start_again(store):
     record = store.entry(TID)
     assert record["holder"] is None and record["offers"] == 2
     assert "Back to build — a session starts this stage again" in record["intent"]["answers"]
+    assert list(record["intent"]["answers"])[-2:] == [NOT_YET_ANSWER, OTHER_ANSWER]
 
 
 def commits_since(store: StageStore, tip: str | None) -> int:
@@ -1133,6 +1143,7 @@ def test_a_question_the_home_asks_writes_an_ask_row_with_the_cleared_holders_run
     assert (row["to"], row["outcome"], row["by"], row["reason"]) == ("person", "ask", "home", case)
     _run_is_s1(row)
     assert record["intent"] and record["holder"] is None and _commits(store) == before + 1
+    assert list(record["intent"]["answers"])[-2:] == [NOT_YET_ANSWER, OTHER_ANSWER]
 
 
 @pytest.mark.parametrize("case", list(QUESTIONS))
@@ -1199,6 +1210,7 @@ def test_an_answer_naming_a_stage_gone_asks_with_the_kept_holders_run(store):
     record = store.entry(TID)
     (row,) = record["history"]
     assert (row["outcome"], row["reason"]) == ("ask", "answer-stage-gone") and record["intent"]
+    assert list(record["intent"]["answers"])[-2:] == [NOT_YET_ANSWER, OTHER_ANSWER]
     _run_is_s1(row)
 
 

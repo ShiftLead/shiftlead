@@ -290,6 +290,7 @@ def test_an_end_that_goes_to_the_person_is_refused_without_its_question(store, o
         _ended(store, outcome, doc=doc, facts=facts)
     said = str(e.value)
     assert words in said and "--question <file>" in said and "recommend:" in said and "`not-yet`" in said
+    assert "The home adds it where none of your answers makes this move" in said
     assert store.record == was and store.writes == 0 and facts.posted == []
 
 

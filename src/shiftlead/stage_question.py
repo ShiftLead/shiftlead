@@ -131,7 +131,10 @@ def _moves_told(c: Choice) -> list[str]:
         )
     out += [f"- `{k}`: the entry goes to that stage{closes if c.closes(k) else ''}" for k in c.stages]
     out.append(f"- `{ARCHIVE}`: the work is dropped: the home archives the entry{closes}")
-    out.append(f"- `{NOT_YET}`: nobody works on it and they are asked again in 30 days; its label is *Not yet*")
+    out.append(
+        f"- `{NOT_YET}`: nobody works on it and they are asked again in 30 days; its label is *Not yet*. The home adds "
+        "it where none of your answers makes this move, so give it only to recommend it or to say it in your own words"
+    )
     return out
 
 

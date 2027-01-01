@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 import subprocess
 import threading
 from pathlib import Path
@@ -18,7 +19,9 @@ from _v3board import write_board
 from sessionorc import board, gatesweep, ledgerboard
 from sessionorc import ledger as ledger_mod
 from shiftlead import stagerecord
+from shiftlead.stage_acts import Reading, choose
 from shiftlead.stagerecord import (
+    NOT_YET_ANSWER,
     OTHER_ANSWER,
     StageStore,
     StateError,
@@ -473,6 +476,7 @@ def test_only_the_stage_end_call_and_a_flows_save_read_the_store_so_far():
         "stage_notices.py",
         "stage_pass.py",
         "stage_question.py",  # its rounds' words and the home's on an archive answer, never the store
+        "stage_start.py",  # the head of *Something else*, never the store
         "stage_tick.py",
         "statebranch.py",  # names the store's module and reads nothing
         "team_show.py",
@@ -1196,3 +1200,53 @@ def test_a_file_that_is_empty_or_no_json_reads_through_seen_as_through_entries(r
     for _ in range(2):
         assert read(store.seen) == read(store.entries)
         assert read(store.seen_jobs) == read(store.jobs)
+
+
+def _answers_of(entry: str) -> list[str]:
+    line = re.search(r"^\*\*Answers:\*\* (.*)$", entry, re.MULTILINE).group(1)
+    return [a.split(" — ")[0] for a in line.split(" | ")]
+
+
+def test_every_question_offers_not_yet_second_to_last_and_it_lifts_nothing(repo):
+    store = StageStore(repo)
+    _asked(store)
+    store.land_intent("TD-190")
+    entry = _on_main(repo, "TD-190")
+    assert _answers_of(entry) == ["Try again", "Back to design", "Not yet", "Something else: <what>"]
+    assert NOT_YET_ANSWER in entry and "**Lifts:** Try again | Back to design | Something else: <what>" in entry
+    assert "Not yet" not in store.entry("TD-190")["answers"]
+
+
+@pytest.mark.parametrize("pick", [None, "Not yet"])
+def test_a_sessions_own_not_yet_is_kept_once_in_its_words_and_place(repo, pick):
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-190", "f", "build"), "entered")
+    answers = {"Go — a session builds it": "build", "Not yet — I decide on Monday": dict(stagerecord.WAIT)}
+    answers["Drop it — the home archives it"] = {"archive": True}
+    parts = {"about": "A window.", "because": "It is early.", "recommend": pick}
+    got = store.record_intent("TD-190", "paul", "Build it or drop it?", "x", answers, parts=parts)
+    offered = list(got["intent"]["answers"])
+    mine, rest = "Not yet — I decide on Monday", ["Go — a session builds it", "Drop it — the home archives it"]
+    assert offered == ([mine, *rest] if pick else [rest[0], mine, rest[1]]) + [OTHER_ANSWER]
+
+
+def test_a_question_set_again_gains_not_yet_before_something_else_which_stays_last(repo):
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-190", "f", "build"), "entered")
+    old = {"Back to design — a session designs it again": "design", OTHER_ANSWER: None}
+    got = store.record_intent("TD-190", "paul", "Build ended as other. What next?", "x", old)
+    assert list(got["intent"]["answers"]) == [next(iter(old)), NOT_YET_ANSWER, OTHER_ANSWER]
+    again = store.record_intent("TD-190", "paul", "Build ended as other. What next?", "x", got["intent"]["answers"])
+    assert list(again["intent"]["answers"]) == list(got["intent"]["answers"])
+
+
+def test_not_yet_pressed_on_the_item_leaves_the_gate_and_the_record_waiting(repo):
+    store = StageStore(repo)
+    _asked(store)
+    got = store.land_intent("TD-190")
+    board.write_back(repo, None, "", "decide", key=got["key"], answer="Not yet")
+    assert "**Blocked by:** decision (paul)" in _on_main(repo, "TD-190")
+    record = store.entry("TD-190")
+    assert record["waits"] == "person" and choose(record, Reading(gate=True)) is None
