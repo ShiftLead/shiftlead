@@ -2,22 +2,29 @@
  "id": "TD-4842",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4842",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4842",
  "pr": 7601,
- "entered_at": "2027-01-01T11:39:23Z",
+ "entered_at": "2027-01-01T11:45:16Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "96837c706a320c15e9fcbabb60e45bbab8efd778",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T11:39:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 96837c706a. Checked: 233 related tests pass; on a fresh capture at load 27, scripts/rows_replay.py end beside the merge base gave keep_ms 281 ms against 547 and a loop stall of 7.7 ms against 11.3; on six builds the new compare named the same changed repos as comparing two unclocked copies, in 5 to 16 ms against about 300. The parts now share the kept reading's objects, which its readers are documented never to write. Findings, both minor: (1) docs/design/4.4-host-agent.md, the new TD-4842 bullet, tells in the past tense how the compare was first built and what keep_ms went from and to on the live copy; AGENTS.md puts that record in docs/history/TD-4842.md, which lacks the 250 to 704 ms live figure. (2) src/shiftlead/ui/rows.py:922, the comment was cut from 'freed below, not in the step' to 'freed', which loses what it was there to say.",
+   "by": "ao-shiftlead-review-td-4842",
+   "to": "protected-read",
+   "head": "96837c706a320c15e9fcbabb60e45bbab8efd778",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4842",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T11:40:16Z",
+    "ended": "2027-01-01T11:45:16Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 301965,
+      "cache_write": 82072,
+      "input": 10,
+      "output": 2944,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7759
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T11:45:16Z"
   }
  ],
  "intent": null,
