@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from functools import cached_property, partial
 from itertools import chain
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import quote
 
 from sessionorc import board as board_mod
@@ -2395,78 +2395,136 @@ def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
     return out
 
 
-def _completed_card_lines(
-    completed: Any, kept_ids: set[str], one_repo: bool, now: datetime, live: Callable[[str, Any], str]
-) -> list[dict[str, Any]]:
-    """A line per completed card that is not kept."""
-    lines: list[dict[str, Any]] = []
-    for c in completed:
-        if str(c.get("id")) in kept_ids:
-            continue  # a kept card is drawn as a card, outside the window's count, until its item closes (TD-1468)
-        ents = [e for e in c.get("entries") or [] if isinstance(e, Mapping)]
-        at = _when(c.get("at") or c.get("closed"), now)
-        top = next((e for e in ents if e.get("qid") == c.get("id")), ents[0] if ents else {})
-        lines.append(
-            {
-                "kind": "card",
-                # the card's own id and its entries', which a card's page and the Queue's find match (TD-1762)
-                "id": str(c.get("id") or ""),
-                "ids": [str(e.get("qid") or "") for e in ents if e.get("qid")],
-                "repo": str(c.get("id") or "").partition("#")[0],
-                "find": _line_find([*ents, {"qid": c.get("id"), "title": top.get("title")}]),
-                "at": at,
-                "age": _aged(c.get("at") or c.get("closed"), at, now),
-                "since": _aged_from(c.get("at") or c.get("closed"), at),
-                "show": entryid.show(str(c.get("id") or ""), one_repo=one_repo),
-                "priority": str(top.get("priority") or "").lower(),
-                "title": str(top.get("title") or (c.get("titles") or {}).get(c.get("id")) or ""),
-                "n": len(c.get("ids") or ents) or 1,
-                "later": partial(_card_entries, ents, one_repo),
-                "wins": _wins(c.get("at") or c.get("closed"), at, now),
-                "live": live(str(c.get("id") or "").partition("#")[0], (ents[0] if ents else {}).get("sha")),
-            }
-        )
+class _Line(NamedTuple):
+    """A *Recently completed* line as the `queue` reading alone decides it (`fields`), with what a load's clock and
+    promote reading make the rest of it from (`_laid`). Never written: a load lays a copy."""
+
+    fields: dict[str, Any]
+    closed: Any
+    at: datetime | None  # a `Resolved:` date alone: the end of its day, which a load holds to its now
+    dated: bool
+    repo: str
+    sha: Any
+
+
+def _line(fields: dict[str, Any], closed: Any, repo: str, sha: Any) -> _Line:
+    text = str(closed or "")
+    dated = DATE_ONLY.fullmatch(text) is not None
+    at = instant(text + "T23:59:59+00:00") if dated else instant(text)
+    # the instant the page's tick counts the age from, none for a date alone (`_aged_from`)
+    fields["since"] = _aged_from(closed, at)
+    return _Line(fields, closed, at, dated, repo, sha)
+
+
+def _laid(line: _Line, now: datetime, live: Callable[[str, Any], str]) -> dict[str, Any] | None:
+    """The line a load draws from `line`, its age, windows and live mark by this load's clock and promote reading; None
+    where it falls in no window."""
+    at = min(line.at, now) if line.dated and line.at else line.at
+    wins = _wins(line.closed, at, now)
+    if not wins:
+        return None
+    age = _aged(line.closed, at, now)
+    return {**line.fields, "at": at, "age": age, "wins": wins, "live": live(line.repo, line.sha)}
+
+
+def _completed_card_line(c: Mapping[str, Any], one_repo: bool) -> _Line:
+    """A completed card's line."""
+    ents = [e for e in c.get("entries") or [] if isinstance(e, Mapping)]
+    top = next((e for e in ents if e.get("qid") == c.get("id")), ents[0] if ents else {})
+    fields = {
+        "kind": "card",
+        # the card's own id and its entries', which a card's page and the Queue's find match (TD-1762)
+        "id": str(c.get("id") or ""),
+        "ids": [str(e.get("qid") or "") for e in ents if e.get("qid")],
+        "repo": str(c.get("id") or "").partition("#")[0],
+        "find": _line_find([*ents, {"qid": c.get("id"), "title": top.get("title")}]),
+        "show": entryid.show(str(c.get("id") or ""), one_repo=one_repo),
+        "priority": str(top.get("priority") or "").lower(),
+        "title": str(top.get("title") or (c.get("titles") or {}).get(c.get("id")) or ""),
+        "n": len(c.get("ids") or ents) or 1,
+        "later": partial(_card_entries, ents, one_repo),
+    }
+    return _line(fields, c.get("at") or c.get("closed"), fields["repo"], (ents[0] if ents else {}).get("sha"))
+
+
+def _archived_row_lines(top: Mapping[str, Any], rows: list[Mapping[str, Any]], one_repo: bool) -> list[_Line]:
+    """A line per archived row of an open card."""
+    lines: list[_Line] = []
+    for r in rows:
+        if not r.get("archived"):
+            continue
+        q_ = str(r.get("qid") or "")
+        repo = str(r.get("repo") or q_.partition("#")[0])
+        show = entryid.show(q_, one_repo=one_repo)
+        on = str(top.get("qid") or "")
+        fields = {
+            "kind": "row",
+            "ids": [q_] if q_ else [],  # the Queue's find matches it (TD-1762)
+            "repo": repo,
+            "find": _line_find([r]),
+            "show": show,
+            "priority": str(r.get("priority") or "").lower(),
+            "title": r.get("title") or "",
+            "n": 1,
+            "on": entryid.show(on, one_repo=one_repo),
+            "on_id": on,
+            "later": partial(_row_entries, r, show),
+        }
+        lines.append(_line(fields, r.get("closed"), repo, r.get("sha")))
     return lines
 
 
-def _archived_row_lines(
-    cards: list[dict[str, Any]], one_repo: bool, now: datetime, live: Callable[[str, Any], str]
-) -> list[dict[str, Any]]:
-    """A line per open card's row archived within the month."""
-    lines: list[dict[str, Any]] = []
+class _Card(NamedTuple):
+    """An open card as the `queue` reading alone decides it: its rows in the order it draws them, its find text and
+    its archived rows' lines."""
+
+    card: Mapping[str, Any]
+    rows: list[Mapping[str, Any]]
+    find: str
+    lines: list[_Line]
+
+
+class ReadingStep(NamedTuple):
+    """What of the view's first step the `queue` reading alone decides (§4.5 screen 12 *The Queue's own time* item 4,
+    TD-4824): no mail, no clock, no promote or fleet reading, so the rows' keeper makes it once a build and every load
+    of that kept reading lays its own on it (`queue_view`). Shared between loads and never written."""
+
+    cards: tuple[_Card, ...]
+    completed: tuple[tuple[str, Mapping[str, Any], _Line], ...]  # (card id, the completed card, its line)
+    other: list[dict[str, Any]]
+    repos: frozenset[str]
+    one_repo: bool
+    served: bool
+
+
+def reading_step(queue: Mapping[str, Any] | None, only: Collection[str] | None = None) -> ReadingStep:
+    """`ReadingStep` of a `queue` reading. With `only`, a set of card ids, no other card is shaped and no archived
+    row's line is made; `repos`, `one_repo` and `served` are still read from the whole reading."""
+    q = queue or {}
+    cards = [c for c in q.get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
+    repos = {str(r) for c in cards for r in c.get("repos") or ()}
+    repos |= {
+        str(e.get("qid") or "").partition("#")[0] for c in q.get("completed") or [] for e in c.get("entries") or ()
+    }
+    one_repo = len(repos - {""}) <= 1
+    served = q.get("at") is not None or bool(cards)
+    completed = [c for c in q.get("completed") or [] if isinstance(c, Mapping)]
+    if only is not None:  # a card's page and `ao card`: every card shaped beside theirs was most of what a read cost
+        cards = [c for c in cards if str(c.get("id")) in only]
+        completed = [c for c in completed if str(c.get("id") or "") in only]
+    shaped = []
     for c in cards:
-        for r in c["rows"]:
-            if not r.get("archived"):
-                continue
-            at = _when(r.get("closed"), now)
-            if not at or now - at > WINDOWS["month"]:
-                continue
-            q_ = str(r.get("qid") or "")
-            repo = str(r.get("repo") or q_.partition("#")[0])
-            show = entryid.show(q_, one_repo=one_repo)
-            priority = str(r.get("priority") or "").lower()
-            on = str(c["top"].get("qid") or "")
-            lines.append(
-                {
-                    "kind": "row",
-                    "ids": [q_] if q_ else [],  # the Queue's find matches it (TD-1762)
-                    "repo": repo,
-                    "find": _line_find([r]),
-                    "at": at,
-                    "age": _aged(r.get("closed"), at, now),
-                    "since": _aged_from(r.get("closed"), at),
-                    "show": show,
-                    "priority": priority,
-                    "title": r.get("title") or "",
-                    "n": 1,
-                    "on": entryid.show(on, one_repo=one_repo),
-                    "on_id": on,
-                    "later": partial(_row_entries, r, show),
-                    "wins": _wins(r.get("closed"), at, now),
-                    "live": live(repo, r.get("sha")),
-                }
-            )
-    return lines
+        rows = _ordered(c)
+        lines = _archived_row_lines(c["top"], rows, one_repo) if only is None else []  # a card alone has none
+        shaped.append(_Card(c, rows, _find_text([c["top"], *rows]), lines))
+    return ReadingStep(
+        tuple(shaped),
+        tuple((str(c.get("id")), c, _completed_card_line(c, one_repo)) for c in completed),
+        _other_work(q.get("other_work")),
+        frozenset(repos),
+        one_repo,
+        served,
+    )
 
 
 def _other_work(holds: Any) -> list[dict[str, Any]]:
@@ -2489,6 +2547,7 @@ def queue_view(
     fleet: Fleet = None,
     only: Collection[str] | None = None,
     draw: bool = True,
+    step: ReadingStep | None = None,
 ) -> dict[str, Any]:
     """The page's groups from the `queue` reading (§4.5 screen 12 *Groups*):
 
@@ -2522,30 +2581,30 @@ def queue_view(
     counts, the order, the picks, the find, the grouped steps and a stub read: its `top` and `rows` as the reading has
     them, its `wants` with no item drawn, and each completed line without its `entries`. The second, `draw_card`'s, is
     the rows as drawn, the card's session, each item's markup and Start session, `items_n` and a line's `entries` with
-    who closed each. With `draw=False` only the first is made, and the caller draws what it sends (`draw_view`)."""
+    who closed each. With `draw=False` only the first is made, and the caller draws what it sends (`draw_view`).
+
+    **The first step has two halves** (item 4, TD-4824): what the reading alone decides (`reading_step`), and what this
+    load lays on it, its mail, clock, promote and fleet readings. `step` is the first half as made already, the
+    `queue` reading's own; with `only` it is made here, for those cards."""
     sessions = as_sessions(fleet)
-    q = queue or {}
-    cards = [c for c in q.get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
-    repos = {str(r) for c in cards for r in c.get("repos") or ()}
-    repos |= {
-        str(e.get("qid") or "").partition("#")[0] for c in q.get("completed") or [] for e in c.get("entries") or ()
-    }
-    one_repo = len(repos - {""}) <= 1
-    served = q.get("at") is not None or bool(cards)
+    read = step if step is not None and only is None else reading_step(queue, only)
+    one_repo = read.one_repo
     mentioned = (mail or {}).get("mentioned") or {}
     attached = (mail or {}).get("cards") or {}
-    completed = [c for c in q.get("completed") or [] if isinstance(c, Mapping)]
-    if only is not None:  # a card's page and `ao card`: every card shaped beside theirs was most of what a read cost
-        cards = [c for c in cards if str(c.get("id")) in only]
-        completed = [c for c in completed if str(c.get("id") or "") in only]
+    if only is not None:
         attached = {cid: got for cid, got in attached.items() if cid in only}
-    shaped = [_open_card(c, attached.get(str(c["id"])), one_repo, mentioned, now, sessions) for c in cards]
+    shaped = [_open_card(k, attached.get(str(k.card["id"])), one_repo, mentioned, now, sessions) for k in read.cards]
     in_progress = [c for c in shaped if c.get("group") == "in_progress"]
     waiting = [c for c in shaped if c.get("group") == "waiting"]
     # Up next as it is drawn, the repos taking turns, and its key order (§4.5 screen 12 *The repos take turns*)
     keyed = [c for c in shaped if c.get("group") == "up_next"]
     up_next = rank_mod.in_turns(keyed)
-    kept = [k for c in completed if (k := _kept_card(c, attached.get(str(c.get("id"))), one_repo, mentioned))]
+    # a completed card is kept as a card only by an item attached to it, so one with none is not asked
+    kept = [
+        k
+        for cid, c, _ in read.completed
+        if cid in attached and (k := _kept_card(c, attached[cid], one_repo, mentioned))
+    ]
     # a loose card is drawn while an item that needs the person is attached to it (TD-1468)
     loose = [_loose_card(cid, got, one_repo) for cid, got in sorted(attached.items()) if cid.startswith(LOOSE)]
     loose = [c for c in loose if c["wants"]["n"]["decide"] or c["wants"]["n"]["do"]]
@@ -2558,14 +2617,16 @@ def queue_view(
             readings[repo] = promote_reading(promotes, name=repo)
         return close_state(readings[repo], sha)
 
-    lines = _completed_card_lines(completed, kept_ids, one_repo, now, live)
-    rowed = in_progress + waiting + up_next if only is None else []  # a card alone is drawn with no row line
-    lines += _archived_row_lines(rowed, one_repo, now, live)
-    lines = [ln for ln in lines if ln["wins"]]
+    # a kept card is drawn as a card, outside the window's count, until its item closes (TD-1468)
+    unlaid = [ln for cid, _, ln in read.completed if cid not in kept_ids]
+    if only is None:  # the archived rows' lines in the order their cards are drawn
+        rows_of = {str(k.card["id"]): k.lines for k in read.cards}
+        unlaid += [ln for c in in_progress + waiting + up_next for ln in rows_of[str(c["id"])]]
+    lines = [laid for ln in unlaid if (laid := _laid(ln, now, live))]
     lines.sort(key=lambda ln: ln["at"], reverse=True)
     counts = {w: sum(ln["n"] for ln in lines if w in ln["wins"]) for w in WINDOWS}
 
-    other = _other_work(q.get("other_work"))
+    other = [dict(o) for o in read.other]  # the picks mark each
 
     n = {
         "cards": len(shaped) + len(kept) + len(loose),
@@ -2589,8 +2650,8 @@ def queue_view(
         "waits": [str(c["id"]) for c in waiting],
         "n": n,
         "one_repo": one_repo,
-        "repos": sorted(repos - {""}),
-        "served": served,
+        "repos": sorted(read.repos - {""}),
+        "served": read.served,
     }
     if draw:
         draw_view(view)
@@ -2610,7 +2671,7 @@ def _ordered(c: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 
 def _open_card(
-    c: Mapping[str, Any],
+    k: _Card,
     got: Mapping[str, list[Any]] | None,
     one_repo: bool,
     mentioned: Mapping[str, Any],
@@ -2618,10 +2679,10 @@ def _open_card(
     sessions: Sessions,
 ) -> dict[str, Any]:
     """An open card's first step (`queue_view`), its second in `later`."""
+    c = k.card
     top = c["top"]
     wants = card_wants(got, str(top.get("qid") or ""), one_repo)
     status = _mail_status(str(c.get("status") or ""), wants)
-    rows = _ordered(c)
 
     def later(card: dict[str, Any]) -> None:
         head = _row(top, one_repo, mentioned, now)
@@ -2648,12 +2709,12 @@ def _open_card(
         "lneed": str(c.get("status") or "") == "needs you",
         "edge": card_edge(str(c.get("group") or ""), status, wants),
         "top": top,
-        "rows": rows,
+        "rows": k.rows,
         "wants": wants,
         "ids": list(c.get("order") or [c["id"]]),
         # the number per repo, each with its chip, where the home reads more than one (TD-901)
         "chips": not one_repo,
-        "find": _find_text([top, *rows]),
+        "find": k.find,
         "later": later,
     }
 

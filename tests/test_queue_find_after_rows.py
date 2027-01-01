@@ -40,7 +40,7 @@ class _Home:
             "queue": {"n": self.builds, "rows": list(self.rows)},
         }
 
-    def index(self, queue, got):
+    def index(self, queue, got, step):
         self.began.set()
         if self.hold is not None:
             assert self.hold.wait(10)
@@ -195,9 +195,9 @@ def _counted_index(monkeypatch) -> list[int]:
     made: list[int] = []
     real = ui.rows_index
 
-    def run(queue, got):
+    def run(queue, got, step):
         made.append(1)
-        return real(queue, got)
+        return real(queue, got, step)
 
     monkeypatch.setattr(ui, "rows_index", run)
     return made
@@ -236,10 +236,10 @@ def test_making_the_index_writes_into_neither_the_queue_reading_nor_the_sections
     seen: list[tuple] = []
     real = ui.rows_index
 
-    def run(queue, got):
+    def run(queue, got, step):
         mine = got["people"][ui.PERSON]
         before = copy.deepcopy((queue, mine["sections"], mine["later"]))
-        out = real(queue, got)
+        out = real(queue, got, step)
         seen.append((before, (queue, mine["sections"], mine["later"])))
         return out
 
@@ -266,7 +266,7 @@ def test_an_ask_with_no_words_derives_nothing_where_there_is_no_index_to_make(tm
 def test_an_index_that_raises_leaves_the_ask_to_derive_the_same(tmp_path, monkeypatch):
     warned = _warned(monkeypatch)
 
-    def broken(queue, got):
+    def broken(queue, got, step):
         raise ValueError("no index")
 
     monkeypatch.setattr(ui, "rows_index", broken)
