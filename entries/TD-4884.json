@@ -2,22 +2,29 @@
  "id": "TD-4884",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4884",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4884",
  "pr": 7647,
- "entered_at": "2027-01-01T21:28:26Z",
+ "entered_at": "2027-01-01T21:32:04Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "1f2d3c10ef4f56b2976209a678d2b47be52605ed",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T21:28:26Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4884 first read of #7647 at 1f2d3c10ef. The measurements, the walk, the records as pushed, whoami and intake events hold against the code. Three things to fix, four minor. Blocking (build-changing): 1. TD-4893 Done when asks that \"rev, inbox_rev and the part's ETag do not move when only these answers do\", and one of them is host's. The part draws from host's promote reading: the live mark (templates/queue_part.html:42) and the \"ready to go live\" lines with their button (:31), and the ETag is the digest of that markup (common.py part_etag). So the test cannot pass, or a builder passes it by keeping the marks out of the ETag and an open page gets 304 and never shows them. Say the ETag moves when what is drawn moves; name the ready-to-go-live lines beside the chips, live mark and banner as up to a build behind (design 4.5 item 6). 2. \"Six reads ... for each load and for each re-read of every open Queue and card page\" is false (design 4.5 item 6, What it takes off the home; TD-4884 Worth keeping, Replaces; also \"take all six\" for all four addresses). queue_read asks a part=1 re-read three (whoami, list, host), a card page load five (no intake), and only /queue six. 3. design 4.8a (docs/design/4.8a-identity.md:246) still says \"The UI asks it [whoami] as it draws each page\". Item 6 ends that for the Queue and a card's page; the PR does not change 4.8a and TD-4893's Done when names only 4.5 and 4.4, so it would stay false after the build. Minor: 4. Synopsis, What you will see: a load passes a second \"when the dashboard is rebuilding its copy\". The design says the UI's loop was late and cards or view ran long; no rebuild is named or recorded for those two loads. 5. Synopsis: the figures and marks \"may be up to a minute old\" and an old copy \"is never passed off as new\". The design lets a kept reading stand for two minutes with a hung home, with nothing on the page saying so. 6. Synopsis, What it assumes: the one bullet is filler, since neither way it turns out changes the design. 7. \"Asks the home nothing\" has one exception not named: queue_read calls h.defs(), and org_here asks host_repos for a team placed on another host once PLACE_TTL lapses (common.py repos_of). TD-4893's \"counts no call to the home\" would not see it unless the test places a team.",
+   "by": "ao-shiftlead-first-read-td-4884",
+   "to": "design",
+   "head": "1f2d3c10ef4f56b2976209a678d2b47be52605ed",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4884",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T21:28:55Z",
+    "ended": "2027-01-01T21:32:04Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1263650,
+      "cache_write": 148660,
+      "input": 26,
+      "output": 16274,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8838
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T21:32:04Z"
   }
  ],
  "intent": null,
