@@ -150,4 +150,4 @@ def test_the_pick_is_stored_per_team_and_wins_over_the_default():
     assert json.loads(out.stdout) == ["completed", "completed", "motion", "completed"]
     js = (UI / "static" / "app.js").read_text()
     assert 'else if (pick === "motion") store.set("motion:" + sum.dataset.team, v);' in js
-    assert '$$(".mv", sum).forEach((el) => AO.put(el, "hidden", el.dataset.mv !== st.motion));' in js
+    assert '$$(".mv", into).forEach((el) => AO.put(el, "hidden", el.dataset.mv !== st.motion));' in js

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from test_ui_repo_page import client, fake
-from test_ui_team_summary import NOW, member
+from test_ui_team_summary import NOW, drawn, member
 
 from sessionorc import ledger
 from shiftlead.ui import app as ui
@@ -127,7 +127,7 @@ def test_one_entry_of_each_kind_and_the_residue_flagged():
 def test_the_kind_bar_draws_the_seven_kinds_in_order_with_a_legend(fifth):
     r = _reading("/r/samscrape")
     s = ui.team_summary("grind", [member("g1", "idle")], {"/r/samscrape": r}, {}, now=NOW)
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     bar = html[html.index('aria-label="open entries by kind"') :]
     bar = bar[: bar.index("</div>")]
     keys = ["pickable", "design", "for-you", "live-check", "blocked", "evaluation", "other"]
@@ -154,7 +154,7 @@ def test_a_priority_segment_keeps_its_word_apart_so_a_narrow_one_drops_it():
     r = _reading("/r/samscrape")
     r["ledger"]["by_priority"] = {"high": 4, "medium": 26, "low": 34}
     s = ui.team_summary("grind", [member("g1", "idle")], {"/r/samscrape": r}, {}, now=NOW)
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     bar = html[html.index('aria-label="open entries by priority"') :]
     bar = bar[: bar.index("</div>")]
     assert 'title="4 High">4<span class="bw"> High</span></a>' in bar

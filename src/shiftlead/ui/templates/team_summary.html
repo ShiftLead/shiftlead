@@ -3,13 +3,15 @@
    needed / Doing. Every variant a selector can show is rendered here and the client picks one by
    the section's data attributes (`data-led`, `data-win`, `data-face`), so a selector never asks
    the server. Rendered on page load, and sent with the groups only where it differs from what
-   the page was last sent (§4.5 *What an open page is sent*); the client swaps it whole, as it swaps the header. A team with
-   nothing live draws only the facets that hold something (`m.drawn`, TD-418). #}
+   the page was last sent (§4.5 *What an open page is sent*); the client swaps it whole, as it swaps the header, keeping or
+   filling the Repo facet's place. A team with nothing live draws only the facets that hold something (`m.drawn`,
+   TD-418). #}
 {% set m = g.summary %}
 {%- set drawn = m.drawn if m.drawn is defined else ('repo', 'motion', 'face') %}
 <div class="tsum" id="tsum-{{ g.team }}" data-team="{{ g.team }}" data-face-default="{{ m.face }}" data-motion-default="{{ m.motion_face or 'motion' }}" data-answer-key="{{ m.answer_key }}">
-  {# -- Repo (§4.5a *team card: Repo facet*, TD-1189): first, with no name row — the repo's line above says it -- #}
-  {% if 'repo' in drawn %}{% set on_line = true %}{% include "repo_facet.html" %}{% endif %}
+  {# -- Repo (§4.5a *team card: Repo facet*, TD-1189): first. Its place alone: the facet is a part of its own
+        (`repo_facet.html`, TD-4849), put in by `org_item.html` at the load and by the client after it -- #}
+  {% if 'repo' in drawn %}<div data-slot="facet"></div>{% endif %}
   {# -- TDs in motion (§4.5a *team card: TDs in motion*) -- #}
   {# **Columns** (§4.5a, TD-252): stage chip (§4.9c, TD-704) · priority · reference · title · holders · PR on one grid, every
      track but the title's a fixed width — the reference's, the holders' and the PR's the server's (`ref_w`,
