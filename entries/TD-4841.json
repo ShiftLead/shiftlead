@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4841",
+ "holder": null,
  "branch": "design-td-4841",
  "pr": 7597,
  "entered_at": "2027-01-01T09:47:31Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "fa2972efce7838040f85b2d72453aafea6ea167c",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "fa2972efce7838040f85b2d72453aafea6ea167c",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T09:47:31Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at fa2972efc. Four minor, none blocking. The clock words (a board answer's age in two places, the unseen mark's hover), the date-dependent words, the repos registry, /api/timing's twenty loads and the table's sum hold. (1) item 5's card value does not name the editor's host name (hosts.yml) or the checkout's remote (review.repo_web, a design row's synopsis link); TD-4846's Fix step 1 would find them. (2) TD-4846's Done-when 'with a field left out of the value on purpose, the piece checked differs' cannot be met as written where the card is drawn from the value alone; say left out of the digest. (3) the synopsis's 'Showing a card that is behind by a few minutes to save time' matches nothing the design weighs directly; reword to the age-based redraw or the build-behind lists. (4) 'some two fifths' of laying for the completed lines' windows: the history's two medians are 3.7 of 9.2 and 5.2 of 9.6, 40 and 54 per cent, so the expected sum could be some 160 ms rather than 155.",
+   "by": "ao-shiftlead-fact-check-td-4841",
+   "to": "merge",
+   "head": "fa2972efce7838040f85b2d72453aafea6ea167c",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4841",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T09:47:45Z",
+    "ended": "2027-01-01T09:49:45Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1009692,
+      "cache_write": 125524,
+      "input": 22,
+      "output": 9027,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6934
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T09:49:45Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "fa2972efce7838040f85b2d72453aafea6ea167c",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
