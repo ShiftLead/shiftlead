@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4859",
+ "holder": null,
  "branch": "design-td-4859",
  "pr": 7623,
  "entered_at": "2027-01-01T18:50:28Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "2c4f2a826a6b05430e5e7b41fd160c168fb13eb5",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "2c4f2a826a6b05430e5e7b41fd160c168fb13eb5",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T18:50:28Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check read at 2c4f2a826a. Ship; three minor, none changes what TD-4867 builds. Checked in the code: ui/ticket._words matches a 'red PR' prefix that queue._red_word never writes; queue._left_red takes every repo's live records while workorders.holds_pr compares only number and branch; rule 13 skips drafts and forks; 90 of the last 1,000 PRs are on a branch beginning with an entry id. 1 minor: \u00a74.5 'Three kinds ask the person' places a stuck PR's row by branch else title, but one a stage record carries is placed by that record's entry first (ui/queue._stuck_home). 2 minor: Worth keeping's 'Not worth keeping if' can be looked up but in practice cannot come out true, and such a branch is needed, not enough, for either word to be drawn. 3 minor: the synopsis reads as if all 27 of 31 broken PRs were on build and design stage branches; the history says only other branches.",
+   "by": "ao-shiftlead-fact-check-td-4859",
+   "to": "merge",
+   "head": "2c4f2a826a6b05430e5e7b41fd160c168fb13eb5",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4859",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T18:50:40Z",
+    "ended": "2027-01-01T18:52:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1213120,
+      "cache_write": 119551,
+      "input": 26,
+      "output": 7870,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6783
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T18:52:46Z"
   }
  ],
  "intent": null,
@@ -611,6 +657,10 @@
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "2c4f2a826a6b05430e5e7b41fd160c168fb13eb5",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
