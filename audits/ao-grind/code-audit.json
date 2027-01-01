@@ -1,48 +1,24 @@
 {
- "base": "da0d4418c04ed60f1d6c6ad624bda9d9ef726670",
- "ended": {
-  "at": "2026-12-30T18:41:42Z",
-  "by": "ao-shiftlead-audit-ao-grind-code-audit",
-  "outcome": "findings-filed",
-  "reason": "TD-4687, TD-4688, TD-4689, TD-4690, TD-4691, TD-4692, TD-4693, TD-4694, TD-4695, TD-4696, TD-4697, TD-4698 filed; TD-4596 added to"
- },
- "filing": 7401,
- "filing_gate": {
-  "at": "2026-12-30T19:42:57Z",
-  "outcome": "unread",
-  "reason": "no reading for an hour: the merge gate gave no reading"
- },
- "filing_head": "79a5b6638c9e53831c448c4feb80d182ab4cf28a",
- "holder": null,
+ "base": "c3017e0ba1211759d5e2bf42b37390148ebdf845",
+ "ended": null,
+ "holder": "ao-shiftlead-audit-ao-grind-code-audit",
  "offers": 1,
  "read_from": "da0d4418c04ed60f1d6c6ad624bda9d9ef726670",
  "size": {
-  "base": "da0d4418c04ed60f1d6c6ad624bda9d9ef726670",
-  "day": "2026-12-30",
+  "base": "c3017e0ba1211759d5e2bf42b37390148ebdf845",
+  "day": "2027-01-01",
   "grew": [
    {
-    "by": 5335,
-    "lines": 16468,
+    "by": 5946,
+    "lines": 17081,
     "new": false,
     "path": "src/shiftlead/ui/static/app.js"
    },
    {
-    "by": 2721,
-    "lines": 10227,
+    "by": 3692,
+    "lines": 11208,
     "new": false,
     "path": "src/shiftlead/ui/app.py"
-   },
-   {
-    "by": 2030,
-    "lines": 11178,
-    "new": false,
-    "path": "src/sessionorc/agent_tick.py"
-   },
-   {
-    "by": 1644,
-    "lines": 5449,
-    "new": false,
-    "path": "src/shiftlead/ui/inbox.py"
    },
    {
     "by": 1584,
@@ -51,154 +27,166 @@
     "path": "src/shiftlead/homes.py"
    },
    {
-    "by": 1557,
-    "lines": 9212,
+    "by": 1404,
+    "lines": 3611,
     "new": false,
-    "path": "src/shiftlead/cli.py"
+    "path": "src/shiftlead/ui/queue.py"
    },
    {
-    "by": 1212,
-    "lines": 6951,
+    "by": 1357,
+    "lines": 4440,
+    "new": false,
+    "path": "src/sessionorc/agent_mail.py"
+   },
+   {
+    "by": 1180,
+    "lines": 4985,
+    "new": false,
+    "path": "src/shiftlead/ui/inbox.py"
+   },
+   {
+    "by": 1168,
+    "lines": 1168,
+    "new": true,
+    "path": "src/shiftlead/ui/rows.py"
+   },
+   {
+    "by": 1109,
+    "lines": 6864,
     "new": false,
     "path": "src/sessionorc/agent.py"
    },
    {
-    "by": 1057,
-    "lines": 2813,
+    "by": 1086,
+    "lines": 2842,
     "new": false,
     "path": "src/shiftlead/ui/static/app.css"
    },
    {
-    "by": 1045,
-    "lines": 1045,
-    "new": true,
-    "path": "src/shiftlead/ui/find.py"
-   },
-   {
-    "by": 978,
-    "lines": 1420,
+    "by": 1076,
+    "lines": 8731,
     "new": false,
-    "path": "src/shiftlead/stage_tick.py"
+    "path": "src/shiftlead/cli.py"
    }
   ],
   "largest": [
    {
-    "lines": 16468,
+    "lines": 17081,
     "path": "src/shiftlead/ui/static/app.js"
    },
    {
-    "lines": 11178,
-    "path": "src/sessionorc/agent_tick.py"
-   },
-   {
-    "lines": 10227,
+    "lines": 11208,
     "path": "src/shiftlead/ui/app.py"
    },
    {
-    "lines": 9212,
+    "lines": 9944,
+    "path": "src/sessionorc/agent_tick.py"
+   },
+   {
+    "lines": 8731,
     "path": "src/shiftlead/cli.py"
    },
    {
-    "lines": 6951,
+    "lines": 6864,
     "path": "src/sessionorc/agent.py"
    },
    {
-    "lines": 5449,
+    "lines": 4985,
     "path": "src/shiftlead/ui/inbox.py"
    },
    {
-    "lines": 4016,
+    "lines": 4440,
     "path": "src/sessionorc/agent_mail.py"
    },
    {
-    "lines": 3166,
+    "lines": 3611,
+    "path": "src/shiftlead/ui/queue.py"
+   },
+   {
+    "lines": 3555,
     "path": "src/sessionorc/queue.py"
    },
    {
-    "lines": 3153,
+    "lines": 2934,
     "path": "src/shiftlead/teamrun.py"
-   },
-   {
-    "lines": 2962,
-    "path": "src/sessionorc/agent_inbox.py"
    }
   ],
-  "read_from": "d3cb9e7d9fc0b0da3c804d7fb7c29171a425f711",
+  "read_from": "da0d4418c04ed60f1d6c6ad624bda9d9ef726670",
   "run": {
    "source": {
-    "added": 23164,
-    "removed": 3111
+    "added": 13862,
+    "removed": 12121
    },
    "tests": {
-    "added": 30877,
-    "removed": 1227
+    "added": 14614,
+    "removed": 11074
    }
   },
-  "since": "82b03244812d269829f2c2aa0f676dbb13e212ec",
+  "since": "f0bc22014bb63ee313d5d2192e8e3f689f91303e",
   "source": {
-   "added": 77056,
-   "now": 220626,
-   "removed": 10387,
-   "then": 153957
+   "added": 88591,
+   "now": 222367,
+   "removed": 20579,
+   "then": 154355
   },
   "tests": {
-   "added": 121548,
-   "now": 328959,
-   "removed": 4545,
-   "then": 211956
+   "added": 134462,
+   "now": 332499,
+   "removed": 14831,
+   "then": 212868
   },
   "touched": [
    {
-    "lines": 10227,
-    "merges": 145,
+    "lines": 11208,
+    "merges": 170,
     "path": "src/shiftlead/ui/app.py"
    },
    {
-    "lines": 16468,
-    "merges": 110,
+    "lines": 17081,
+    "merges": 126,
     "path": "src/shiftlead/ui/static/app.js"
    },
    {
-    "lines": 6951,
-    "merges": 96,
-    "path": "src/sessionorc/agent.py"
-   },
-   {
-    "lines": 9212,
-    "merges": 94,
+    "lines": 8731,
+    "merges": 100,
     "path": "src/shiftlead/cli.py"
    },
    {
-    "lines": 11178,
-    "merges": 89,
+    "lines": 6864,
+    "merges": 97,
+    "path": "src/sessionorc/agent.py"
+   },
+   {
+    "lines": 9944,
+    "merges": 92,
     "path": "src/sessionorc/agent_tick.py"
    },
    {
-    "lines": 2813,
-    "merges": 83,
+    "lines": 2842,
+    "merges": 90,
     "path": "src/shiftlead/ui/static/app.css"
    },
    {
-    "lines": 5449,
-    "merges": 60,
+    "lines": 4985,
+    "merges": 64,
     "path": "src/shiftlead/ui/inbox.py"
    },
    {
-    "lines": 2333,
-    "merges": 43,
+    "lines": 2275,
+    "merges": 47,
     "path": "src/shiftlead/ui/templates/inbox_row.html"
    },
    {
-    "lines": 4016,
-    "merges": 38,
-    "path": "src/sessionorc/agent_mail.py"
+    "lines": 3611,
+    "merges": 46,
+    "path": "src/shiftlead/ui/queue.py"
    },
    {
-    "lines": 1420,
-    "merges": 38,
-    "path": "src/shiftlead/stage_tick.py"
+    "lines": 4440,
+    "merges": 42,
+    "path": "src/sessionorc/agent_mail.py"
    }
   ]
  },
- "started_at": "2026-12-30T18:09:42Z"
+ "started_at": "2027-01-01T14:32:20Z"
 }
