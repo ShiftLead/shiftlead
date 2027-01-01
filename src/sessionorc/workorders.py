@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import entryid, gitinfo, ledger, ledgerboard, paths, reports, yamltext
+from sessionorc import entryid, gitinfo, ledger, ledgerboard, paths, prmatch, reports, yamltext
 from sessionorc import reading as reading_mod
 from sessionorc.instants import instant, must
 from sessionorc.models import is_live
@@ -903,6 +903,15 @@ def show(root: str | Path, want: str, *, fetch: bool = True) -> dict[str, Any] |
 # -- a red PR nobody holds (design §4.4 *A red PR nobody holds is a work order*, TD-613) -----------
 
 
+def decisions(entry: Mapping[str, Any]) -> list[str]:
+    """Who each `decision (<who>)` in an entry's `Blocked by:` names."""
+    return [
+        b[len("decision (") : -1].strip()
+        for b in (str(b) for b in entry.get("blocked_by") or [])
+        if b.startswith("decision (") and b.endswith(")")
+    ]
+
+
 def gate_wait(entry: Mapping[str, Any], person: str, today: date) -> dict[str, str] | None:
     """What an entry's gates keep it waiting for, or None (design §4.4 *A pull request whose entry waits is no work
     order*, *Which waits*, and §4.9c *An entry that waits is offered no session*, TD-3763): `{on, why}`, `on` one of
@@ -910,11 +919,7 @@ def gate_wait(entry: Mapping[str, Any], person: str, today: date) -> dict[str, s
     the repo reading's ledger entries, `person` the repo's and `today` the home's UTC day. It reads the gates, never
     the `waiting` mark, which is absent where another blocker stands beside a date."""
     tid = str(entry.get("id") or "")
-    who = [
-        b[len("decision (") : -1].strip()
-        for b in (str(b) for b in entry.get("blocked_by") or [])
-        if b.startswith("decision (") and b.endswith(")")
-    ]
+    who = decisions(entry)
     if any(person and w.lower() == person.lower() for w in who):
         return {"on": "person", "why": f"{tid} waits on your decision"}
     if who:
@@ -926,6 +931,39 @@ def gate_wait(entry: Mapping[str, Any], person: str, today: date) -> dict[str, s
         if name := str(event.get("name") or ""):
             return {"on": "event", "why": f"{tid} waits on event ({name})"}
     return None
+
+
+def entry_wait(
+    pr: dict[str, Any],
+    entries: Iterable[Mapping[str, Any]],
+    waits: Mapping[str, Mapping[str, Any]],
+    *,
+    today: date,
+    repo: str | None = None,
+    person: str = ledger.PERSON_OWNER,
+) -> dict[str, str] | None:
+    """What an open pull request's entry waits for, or None (design §4.4 *A pull request whose entry waits is no work
+    order*): `{entry, on, why}`. `entries` are the repo reading's ledger entries, `waits` what the stage pass left of
+    each pull request (`pr_waits`, §6 rule 13, by number as text), `repo` the repo's name, whose prefixes a branch is
+    read by, and `today` the home's UTC day. A stage record's pull request is held by the record's number while it waits
+    on the person or on its entry's gate, whatever the branch is called; else the entry is the one id the branch holds.
+    Never a sync's, a fork's, a filing one, one on a head the gate sweep opens, nor one the person handed over."""
+    if not prmatch.may_be_work(pr) or handed_row(pr):
+        return None
+    record = waits.get(str(pr["number"])) or {}
+    if record.get("by") == "stage":
+        tid = str(record.get("entry") or "")
+        if record.get("why") == "person":
+            return {"entry": tid, "on": "person", "why": f"{tid} waits on your decision"}
+        if record.get("why") == "gate":
+            return {"entry": tid, "on": str(record.get("on") or ""), "why": str(record.get("words") or "")}
+    rows = {str(e["id"]): e for e in entries if isinstance(e, Mapping) and e.get("id")}
+    ids = prmatch.branch_ids(pr.get("branch"), entryid.prefixes_of(repo), rows)
+    if len(ids) != 1:
+        return None
+    (tid,) = ids
+    wait = gate_wait(rows[tid], person, today) if tid in rows else None
+    return {"entry": tid, **wait} if wait else None
 
 
 def holds_pr(record: Any, pr: dict[str, Any]) -> bool:
@@ -1344,6 +1382,7 @@ def red_prs(  # noqa: C901 — TD-3722
     key: list[str] | None = None,
     reads: dict[str, list[dict[str, Any]]] | None = None,
     elsewhere: Callable[[dict[str, Any]], bool] = lambda _pr: False,
+    entry_waits: Mapping[str, Mapping[str, str]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, str]], list[tuple[str, dict[str, Any]]]]:
     """A repo's red PRs read against its live records: the `pr:<n>` orders, the memory of whom was
     told (`{n: {red_since, at}}`, one per red spell), and the notes to send now `(record id, pr)`.
@@ -1365,6 +1404,10 @@ def red_prs(  # noqa: C901 — TD-3722
     A draft (the reading's `draft`) that `is_sync_order` does not order is no order and no note, however
     long it is red (design §4.4 *A draft is no work order*, TD-745); its spell's memory is kept, so a PR
     marked ready red past `after` is an order at once and a holder told before the draft is not told again.
+
+    One `entry_waits` names (by number as text, `entry_wait`), whose entry waits for the person, a date or an event, is
+    no order and no note, its spell's memory kept as a draft's is (§4.4 *A pull request whose entry waits is no work
+    order*, TD-3762).
 
     One `elsewhere` names, which a live session of another home holds (§4.4c *A claim no team made*), is no order:
     that home's session is at work on it. A holder here is told as of any it holds, and with none here nothing is
@@ -1410,6 +1453,8 @@ def red_prs(  # noqa: C901 — TD-3722
             kept[num] = was  # this red spell's memory stays while it lasts
         if pr.get("draft") and not sync:
             continue  # a draft is no order and no note, its memory kept for when it is ready (TD-745)
+        if entry_waits and num in entry_waits:
+            continue  # its entry waits: no order and no note, its memory kept for when the wait ends (TD-3762)
         if theirs(pr) and not sync:
             continue  # outside the org's: no order and no note, its precheck the person's (TD-1285, TD-3150)
         if handed and not is_handed_order(pr):

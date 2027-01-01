@@ -173,6 +173,21 @@ def _holder_block(c: Mapping[str, Any], out: dict[str, Any]) -> dict[str, Any] |
     return None
 
 
+def _parked_block(c: Mapping[str, Any], out: dict[str, Any]) -> dict[str, Any] | None:
+    """An In progress card nobody holds whose pull request waits on its entry's date, event or another's decision:
+    what a Waiting card would say, and the pull request (§4.5 screen 12 *The block*, TD-3762)."""
+    row = next((r for r in _open(c) if r.get("parked")), None)
+    if row is None or str(c.get("group") or "") != "in_progress":
+        return None
+    on = str(row["parked"].get("on") or "")
+    phrase = str(row["parked"].get("why") or "").removeprefix(f"{row.get('id')} ")
+    word, said = ("Event" if on == "event" else "Blocked"), phrase
+    if day := str(row["parked"].get("column") or ""):  # an `until` gate's, as a Waiting card's
+        word, said = day, "waits until then"
+    lines = [_line(said), *([_line(_pr(row))] if _pr(row) else [])]
+    return {**out, "css": "waiting", "word": word, "lines": lines, "read": str(row.get("qid") or "")}
+
+
 def _group_block(c: Mapping[str, Any], out: dict[str, Any]) -> dict[str, Any]:
     """Where nothing above holds, the card's group: waiting, working, or its place Up next."""
     group = str(c.get("group") or "")
@@ -200,7 +215,10 @@ def block(c: Mapping[str, Any]) -> dict[str, Any]:
     `{css, word, lines, title, read}` — `lines` its small print (`{text, href, title}`), `read` the qid of the entry
     the words are read from, "" where they are read from none."""
     out: dict[str, Any] = {"css": "", "word": "", "lines": [], "title": "", "read": ""}
-    return _you_block(c, out) or _stalled_block(c, out) or _holder_block(c, out) or _group_block(c, out)
+    for held in (_you_block, _stalled_block, _holder_block, _parked_block):
+        if got := held(c, out):
+            return got
+    return _group_block(c, out)
 
 
 def answered_block(c: Mapping[str, Any]) -> dict[str, str]:
