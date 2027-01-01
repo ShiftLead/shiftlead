@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4749",
+ "holder": null,
  "branch": "build-td-4749",
  "pr": 7591,
  "entered_at": "2027-01-01T14:13:11Z",
@@ -16,7 +16,7 @@
  },
  "moves": 14,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "68479c82280db1b5d3683963e090e309d59f4862",
+   "head": "c45df2e76a7b52477275f5c9e5bf3556beb4ee46",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -724,6 +724,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T14:13:11Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c45df2e76a. Rules 8 and 9 are gone: no tick step, RPC, row or control of theirs is left, nothing in a trial merge with main calls a removed name, design 6 keeps both numbers as No rule, 4.5a has no row of theirs, and TD-3902 asks for no team start row. The findings of the earlier reads are fixed. The precheck passed on this commit; the changed test files (1832 tests) and lint pass here, both screenshots match their lines, and it merges clean with main. Two findings, both minor, code left with no caller. 1. _replay's held parameter (src/sessionorc/agent_tick.py:4050 or so, with its docstring 'a start of a seat, TD-660'): its only two callers, the schedule's and rule 8's replays, are removed here, so only tests/test_builtin_fill_login.py:782 and tests/test_work_start.py:45 pass it. The former's docstring still gives rule 8's held work write as live. TD-4840 does not name it: add it there. 2. settings.ON_WORK_DEFAULT (src/sessionorc/settings.py:693) is read by nothing; TD-4759 can take it with the key.",
+   "by": "ao-shiftlead-protected-read-td-4749",
+   "to": "merge",
+   "head": "c45df2e76a7b52477275f5c9e5bf3556beb4ee46",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4749",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T14:14:02Z",
+    "ended": "2027-01-01T14:19:39Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1306597,
+      "cache_write": 181748,
+      "input": 22,
+      "output": 7082,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.857
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 42,
+      "output": 21987,
+      "cache_read": 3193957,
+      "cache_write": 460499,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.7627
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T14:19:39Z"
   }
  ],
  "intent": null,
@@ -775,5 +828,9 @@
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "c45df2e76a7b52477275f5c9e5bf3556beb4ee46",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
