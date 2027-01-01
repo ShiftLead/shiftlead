@@ -7,6 +7,7 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from jinja2 import ChoiceLoader, DictLoader
 from markupsafe import Markup
 from test_moved_grouped_steps import _step
 from test_moved_needs import NOW as MOVED_NOW
@@ -366,6 +367,54 @@ _ROWS += [
 ]
 
 
+# mail: a handed entry and a director's act have macros of their own, and other mail is drawn by the section it is
+# in, named here as `sec` (a row with none is under *Needs you*). A digest is about no entry, so no card draws one
+_DOING = {"text": "the tests", "at": _AT}
+_ASKER = {"id": "g1", "name": "g1", "state": "exited", "doing": _DOING}
+_BLOCKED = {"state": "blocked", "text": "no key", "at": _AT, "replied": {"at": _AT}}
+_HANDED = {**_MAIL, "kind": "ask", "holder": "g1", "holder_name": "g1"}
+_NOTE = {**_MAIL, "kind": "note", "age": "1m"}
+_STEER = {**_MAIL, "kind": "steer", "default": "a", "age": "1m"}
+_ROWS += [
+    *({**r, "sec": "waiting"} for r in inbox.handed_rows([_HANDED], {"g1": _ASKER}, _WHEN)),
+    *inbox.handed_rows([{**_HANDED, "outcome": _BLOCKED}], {"g1": _ASKER}, _WHEN),
+    {
+        **inbox.handed_rows([_HANDED], {"g1": _ASKER}, _WHEN)[0],
+        "stuck": {"text": "stuck", "parts": ["for ", {"since": _AT, "age": "1m"}]},
+    },
+    {**_STEER, "bound": _LATER, "left": "2h 1m", "sec": "steering"},
+    {**_STEER, "orphaned": True},
+    {**_NOTE, "kind": "ask", "answer_given": "a", "asker_doing": {**_DOING, "age": "1m"}, "sec": "waiting"},
+    {**_NOTE, "answered": {"question": "which?", "asker": "a", "answerer": "b", "source": "s"}, "sec": "answered"},
+    {
+        **_NOTE,
+        "outcome": {"state": "done", "text": "built", "at": _AT},
+        "outcome_age": "1m",
+        "was_blocked": {"text": "no", "replied": True, "replied_at": _AT, "replied_age": "1m"},
+        "sec": "fyi",
+    },
+    {**_NOTE, "shows": "act", "sec": "fyi"},
+    {**_NOTE, "shows": "act", "review": "each"},
+]
+
+
+def test_the_rows_below_reach_every_way_a_card_draws_mail():
+    source = templates.env.loader.get_source(templates.env, "inbox_row.html")[0]
+    mail_branch = source[source.index("{%- if e.handed_row %}") : source.rindex("{%- endcall %}")]
+    ways = set(re.findall(r"\{\{ (\w+)\(e, section\) \}\}", mail_branch))
+    assert {"handed", "director_act", "ask"} <= ways
+    # each of those macros saying its name as it draws
+    marked = re.sub(r"\{% macro (\w+)\(e, section\) -%\}", lambda m: m[0] + (f"<i data-way={m[1]}></i>" if m[1] in ways else ""), source)
+    env = templates.env.overlay(loader=ChoiceLoader([DictLoader({"inbox_row.html": marked}), templates.env.loader]))
+    one = env.get_template("queue_mail.html")
+    reached = set()
+    for row in _ROWS:
+        if not row.get("row"):
+            markup = one.render(e={**row, "want": "decide"}, section=row.get("sec", "needs"), own="s")
+            reached |= set(re.findall(r"<i data-way=(\w+)>", markup))
+    assert reached == ways
+
+
 def test_the_rows_below_are_every_kind_a_card_draws():
     own = {"board", "ledger", "stuck", *queue_mod._PR_REF_ROWS}
     assert {r.get("row") for r in _ROWS} - {None} == own | set(queue_mod.HOLDER_ROWS)
@@ -374,7 +423,7 @@ def test_the_rows_below_are_every_kind_a_card_draws():
 def _drawn_row(row, want: str) -> bytes:
     one = templates.get_template("queue_mail.html")
     e = {**row, "want": want}
-    return one.render(e=e, section="needs", origin="http://x", board_choices=[], own="s").encode()
+    return one.render(e=e, section=row.get("sec", "needs"), origin="http://x", board_choices=[], own="s").encode()
 
 
 def _moved_word(x, key: str):
