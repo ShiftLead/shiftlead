@@ -2,17 +2,17 @@
  "id": "TD-4859",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4859",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4859",
  "pr": 7623,
- "entered_at": "2027-01-01T17:06:17Z",
+ "entered_at": "2027-01-01T17:08:33Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "cfb2e283340b91f0b3b54597628db650d90e21d5",
+   "head": "82e02f359c6049803323d7b3d640cdd41c6fa071",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T17:06:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 82e02f359c. The three findings of the earlier first read are answered in the text; these remain. 1. build-changing: another login's pull request reads You, not Conflicting or Failing. \u00a74.5, paragraph \"A red pull request nobody is mending is not Working\", says a draft, a fork's and another login's not handed over are no order, so \"its card reads Conflicting or Failing, then Stalled\". The synopsis (\"What you will see\") says the same. But an open, non-draft PR of another login has \"Inbox row: another login's PR\" whatever its checks, placed on the entry's card by the id in its branch (\u00a74.5a; ui/queue.py _pr_refs). Its want is \"do\" (want_of, cardtext.PR_KINDS has login_pr), so ui/ticket._you_block, the first row of the block table, gives You. A builder testing the sentence as written gets You. Fix: in \u00a74.5 and the synopsis, say such a card is You (it asks whether to hand the PR over); keep Conflicting/Failing for drafts and forks. TD-4867's Done when already names only the draft and the fork. 2. minor: \"Where no team services the repo, an order is itself an item that asks the person, and the card is You\" (\u00a74.5, and the synopsis's grey bullet) holds only where the PR's title names the entry. A red_pr row is placed by title alone (ui/queue.py _pr_refs; \u00a74.5a \"Inbox row: red PR\"), while the Queue row takes the PR by branch or claim (queue._repo_prs). With a title that names no entry the item stays on the Inbox and the card reads Conflicting. 3. minor: the synopsis says the block \"names the session that is mending it\" and \"What it assumes: Nothing that could not be checked\". \u00a74.4 accepts that a session which reported the PR done and now works on something else still holds it, so the card names it and reads Working. That is a choice the person would weigh, and the synopsis leaves it out. 4. minor: TD-4859 \"Worth keeping\", third line, asks for a count \"over a week of the Queue's readings\". The design names no place where past readings are kept, so a later reader cannot look this up.",
+   "by": "ao-shiftlead-first-read-td-4859",
+   "to": "design",
+   "head": "82e02f359c6049803323d7b3d640cdd41c6fa071",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4859",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T17:07:00Z",
+    "ended": "2027-01-01T17:08:33Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 584471,
+      "cache_write": 94075,
+      "input": 16,
+      "output": 3730,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4721
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 10321,
+      "cache_read": 1486450,
+      "cache_write": 134746,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7909
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T17:08:33Z"
   }
  ],
  "intent": null,
