@@ -2,17 +2,17 @@
  "id": "TD-3902",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3902",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3902",
  "pr": 7634,
- "entered_at": "2027-01-01T23:27:26Z",
+ "entered_at": "2027-01-01T23:37:13Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "76caf0eae76c467e7edb82c93b73b793389b11c6",
+   "head": "f1ba83c40d459b1f0889c00d7896e51457a62924",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T23:27:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f1ba83c40d459b1f0889c00d7896e51457a62924. The findings of the two earlier reviews are fixed. Two rules of \u00a74.5d for the new cards are not built, though \u00a74.5d and \u00a74.5a now say \"built by TD-3902\"; neither was raised before. Both were seen in the cards /queue renders from a fake home. 1. build-changing: a mail row in Alerts or Also for you has no Details button. \u00a74.5d (The buttons): \"Details is on a row that is mail and opens its message page\"; \u00a74.5a's row \"Queue page, Alerts and Also for you\" lists Details as a control. An open question's card there draws its answers, Not clear, Answer\u2026, Open where its asker is live, Snooze and \u22ef (Delete), and no Details; the PR's own alerts.png shows the same. needs.py, queue_needs.html and inbox_row.html add none for these rows. Draw it on every mail row of the two sections, with a test. 2. build-changing: controls that are no recommended answer are drawn filled. \u00a74.5d: \"A recommended answer alone is filled; no other control is, so nothing urges an Allow\". A permission's Allow under Alerts is `btn sm primary` (inbox_row.html:1159) and so is Promote under Also for you (:1521, :1523); no rule in app.css undoes the fill in these sections. also-for-you.png shows Promote and a board item's Done filled. Hand back, the push's reopening and the preferences' Accept carry the same class in that template. Draw them outlined in the two sections, with a test on Allow. 3. minor: text on other pages still sends the person to the Inbox for rows that moved: a stuck row's \"its holder row is in the Inbox\" (inbox.py:2004, with \u00a76 rule 13 and two tests), Settings' \"off, the Inbox offers the press\", \"a proposal waits on your Inbox\" and \"proposes them on your Inbox\" (settings.html:210, 345, 347), \"a digest in your Inbox\" (settings_page.py:1095), find.py:297, the identity badge's hover (card.html:67), and help.py:354 and :423. 4. minor: docs/design/4.5-ui.md:345 still gives the rollup's total as \"q on the Queue and i in the Inbox\"; rollup.html now draws one number, \"n on the Queue\". 5. minor: in Also for you an uncounted board line asked early is sorted among the counted rows (needs.py, _also_order looks only at the section), so it can push a counted row under \"+n more\". \u00a74.5d: \"what counts comes before what does not\". Shown by calling card_rows and pick with such a row, not met on a page. Checked: the precheck is green on this head, and 434 tests in 14 test files around this change passed here; the whole suite was not run here. The screenshots match the lines that cite them.",
+   "by": "ao-shiftlead-review-td-3902",
+   "to": "build",
+   "head": "f1ba83c40d459b1f0889c00d7896e51457a62924",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3902",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T23:28:03Z",
+    "ended": "2027-01-01T23:37:13Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2251339,
+      "cache_write": 203882,
+      "input": 30,
+      "output": 15128,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.384
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 82,
+      "output": 37517,
+      "cache_read": 6585168,
+      "cache_write": 455479,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.7115
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-01T23:37:13Z"
   }
  ],
  "intent": null,
