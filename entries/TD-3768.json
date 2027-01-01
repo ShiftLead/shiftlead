@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3768",
+ "holder": null,
  "branch": "build-td-3768",
  "pr": 7626,
  "entered_at": "2027-01-01T19:43:39Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "deafebbde72578634f0bc56cf0f4c6593d90c64e",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "deafebbde72578634f0bc56cf0f4c6593d90c64e",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T19:43:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at deafebbde7, against the Done when and design 4.9c, 4.4 and 6. The offer and the pass hold on blocked_behind less answer_over; every write that applies an answer sets it (the move, the merge tried again, the wait merged, an adopted Go); merging, held and person records read as before; the pull request is on: entry for orders, rule 13 and the Queue. The five changed test files pass (558), and with the source of stage_read, stage_make and stage_job_tick put back their new tests fail. Precheck green at this head; it merges cleanly with main. Three minor findings, all the first review's, confirmed here, none new. (1) minor: src/sessionorc/queue.py _rest_word says waiting only for an id, so an unclaimed row held on: entry by another's step or a retired item reads ready (run: blocked_by ['step (ann)'] with a green pull request), where design 4.9c says waiting. (2) minor: no test walks answer_over holding through a later stage's move, nor an id taken off Blocked by and put back; the code does both, since stage_end never touches the field and nothing prunes it. (3) minor: the red_prs docstring in src/sessionorc/workorders.py still lists only the person, a date or an event as an entry_waits hold, not an entry.",
+   "by": "ao-shiftlead-protected-read-td-3768",
+   "to": "merge",
+   "head": "deafebbde72578634f0bc56cf0f4c6593d90c64e",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3768",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T19:44:05Z",
+    "ended": "2027-01-01T19:48:55Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 332023,
+      "cache_write": 100199,
+      "input": 10,
+      "output": 4310,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9542
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T19:48:55Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "deafebbde72578634f0bc56cf0f4c6593d90c64e",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
