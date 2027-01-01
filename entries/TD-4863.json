@@ -2,18 +2,19 @@
  "id": "TD-4863",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4863",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4863",
  "pr": 7619,
- "entered_at": "2027-01-01T15:57:25Z",
+ "entered_at": "2027-01-01T16:00:04Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "996c6f74baa1a9517a12368ed3505ac1b31a084f",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "996c6f74baa1a9517a12368ed3505ac1b31a084f",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T15:57:25Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ship at 996c6f74, read against agent_intake.py, sorting.py, personal.py, cli.py and agent_settings.py; two minor findings, both the first read's, confirmed. (1) minor: the ao repo add refusal (\u00a74.9f, synopsis) offers 'or set it as your Personal repo on the Settings page', but personal.check refuses a checkout that holds agent-cadence ('it takes its changes by pull request'), so that half is true only for a plain checkout met at the offer; TD-4865 should word the line so. (2) minor: TD-4865's Location omits src/shiftlead/ui/entries_review.py and templates/plain_card.html, where Fix it's 'Pick a place' is drawn and which its Fix changes. Checked and true: _place takes the word before the repos and returns a capital folder's path as 'Personal'; the sorter folds case; entry back --looks personal stores the word; every list of places reads _intake_repos; ao msg --repo goes by the repo's name; Worth keeping has its three answers and stores nothing; no work is given to a model.",
+   "by": "ao-shiftlead-second-read-td-4863",
+   "to": "fact-check",
+   "head": "996c6f74baa1a9517a12368ed3505ac1b31a084f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4863",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T15:57:53Z",
+    "ended": "2027-01-01T16:00:04Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 737708,
+      "cache_write": 81903,
+      "input": 20,
+      "output": 5513,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6787
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T16:00:04Z"
   }
  ],
  "intent": null,
