@@ -1,19 +1,6 @@
 {
- "base": "b569858569858027037cdeed1aa7a4543dbb0b75",
- "ended": {
-  "at": "2026-12-31T18:52:56Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "findings-filed",
-  "reason": "Filed TD-4816; added a finding to TD-4498. Wording fixes for the explainer seat, page reads and renamed queue functions are in the fix pull request."
- },
- "filing": 7537,
- "filing_gate": {
-  "at": "2026-12-31T18:52:42Z",
-  "outcome": "merged",
-  "reason": "merged at 4afda4435446"
- },
- "filing_head": "4afda44354462f73c14453407e32eeea929887e8",
- "fix_pr": 7535,
+ "base": "f9e3a8dceaaddc4ef07e59ebb84b1854fe9dbcd1",
+ "ended": null,
  "handed": [
   {
    "pr": 5909,
@@ -24,8 +11,8 @@
    "read_from": "feb42c2b9495ba445d2624980179fa66237de772"
   }
  ],
- "holder": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
  "read_from": "b569858569858027037cdeed1aa7a4543dbb0b75",
- "started_at": "2026-12-31T18:26:03Z"
+ "started_at": "2027-01-01T04:00:34Z"
 }
