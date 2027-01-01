@@ -2,17 +2,17 @@
  "id": "TD-4870",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4870",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4870",
  "pr": 7633,
- "entered_at": "2027-01-01T19:41:16Z",
+ "entered_at": "2027-01-01T19:44:29Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "383c7edfbd157cc878bbf44ddb227edac1e95b33",
+   "head": "d8dcd1c941d4cf70497a5c46c0568e8171fee503",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -185,6 +185,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T19:41:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at d8dcd1c9. Four things to fix (build-changing), five minor. 1. build-changing. \u00a74.9k rule 4 (and rule 3, TD-4873): \"a path only where its first folder is one this machine has\" lets a glob or brace first folder through. `rm -rf /*`, `rm -rf /h*/<user>/x` and `rm -rf /{home,srv}/x` are each refused by today's permits.always_the_person (run at this head) and would name no place under the rule. Say that a first folder holding a pattern or brace is a place (the person's), and add the cases to TD-4873's Done when. 2. build-changing. Rule 3 against a script that is written and then run (`cat > x.sh <<'EOF' \u2026 EOF; bash x.sh`, or `python3 - <<'EOF'`): the body is only searched for places. A lone `~` or `/` is \"none there\", and `$HOME/Documents` starts with neither `/` nor `~/`, so `rm -rf ~`, `rm -rf /` and `rm -rf $HOME/Documents` in such a body pass. Today all three forms are refused. `$HOME/.claude/settings.json` reads as a relative .claude path under the worktree unless HOME is substituted, and the design does not say rule 2 applies to script text, so two builders would differ. \"A path written out whole in a script is found\" is false as written, and TD-4873's cases do not cover write-then-run. 3. build-changing. The phone tells at three minutes, but a main thread's prompt is ended by Claude Code at about two (\u00a74.9k's own figure). So a main-thread prompt that the seat leaves, or that meets `off` or no seat, is never told; today it is told at one minute. \"With no login that can do it: prompts go to the person, told at three minutes, and are refused when the wait ends\", the pick's \"prompts come to you\" (\u00a74.5a) and TD-4870's \"reaches the person with the seat's reason\" do not hold for these. Tell such a prompt before it ends, or say plainly that main-thread prompts are no longer told, in the design and the synopsis. 4. build-changing. \u00a74.9k and TD-4874 make `prompt_input` \"a read gated by nobody as the transcript is\". The transcript is gated for the sorter: identity.SORTER_GATED refuses its pane and transcript to a session (\u00a74.8, \u00a74.9f). Built as written, `ao prompt` would give any session the sorter's tool input. It needs the same gate. 5. minor. Rule 2 reads \"a name the same command sets before its use\": in `D=<worktree> rm -rf \"$D/etc\"` the shell expands $D before that assignment, so the real target is /etc. Also say what `a && D=\u2026`, `printf -v D` and `D+=` make of a name. 6. minor. `ao prompt` prints up to 60,000 characters, but Claude Code hands a command output this large to the model as a short preview and a saved file (about 30,000 by default). \"The seat is given one command\" holds only if director.md says to read that file whole, or the cut is lower. 7. minor. Worth keeping: \"Stores or adds\" leaves out Pending's `wait` and `terminal_since`, the trail keeping them and the second `notified` key. The wait's \"found to have left work undone and unsaid\" has no count or place to look. 8. minor. Synopsis: other folders, settings and the rest of your home \"come to you wherever a command or a script names them\" is not so for script text (see 2, and the next bullet's links and pieces). \"Nearly all were one of these\" two causes is 31 of 39. 9. minor. docs/history/TD-4870.md has no entry under \u00a74.2a, \u00a74.3, \u00a74.7, \u00a74.8 or \u00a75, which this pull request changes.",
+   "by": "ao-shiftlead-first-read-td-4870",
+   "to": "design",
+   "head": "d8dcd1c941d4cf70497a5c46c0568e8171fee503",
+   "findings": {
+    "all": 9,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4870",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T19:42:02Z",
+    "ended": "2027-01-01T19:44:29Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 703268,
+      "cache_write": 106980,
+      "input": 16,
+      "output": 10885,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6072
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 20,
+      "output": 15018,
+      "cache_read": 1035478,
+      "cache_write": 153064,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.866
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T19:44:29Z"
   }
  ],
  "intent": null,
