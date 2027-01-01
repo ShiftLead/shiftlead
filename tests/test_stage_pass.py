@@ -1646,3 +1646,36 @@ def test_a_waiting_entrys_lost_holder_is_cleared_and_counted_and_its_fresh_start
     assert (got.act.name, got.act.case) == ("offer-again", "lost") and world.ended == ["s1"]
     assert (store.entry(TID)["holder"], store.entry(TID)["offers"]) == (None, 2)
     assert step(store, store.entry(TID), waiting, world.reach).act is None
+
+
+@pytest.mark.parametrize(("stage", "act"), [("build", "offer"), ("review", "pass")])
+def test_a_record_behind_an_entry_takes_no_act_until_the_entry_is_done(store, monkeypatch, stage, act):
+    """§4.9c *An entry that still blocks it holds the offer too* (TD-3768): no act, no write and no place taken, in an
+    `only-when` stage with nothing to read as in any; the blocker done, the reading leaves it out and the record is
+    taken up at its own stage."""
+    blocked = {**row("TD-7"), "blocked_by": ["TD-3507"]}
+    doc = {**FLOW, "stages": [FLOW["stages"][0], {**FLOW["stages"][1], "only-when": "protected-files"}]}
+    entry = blocked
+
+    def facts_of(_repo: Any, tid: str, _record: Any) -> EntryFacts:
+        return replace(
+            offerable(tid),
+            entry=entry if tid == TID else row(tid),
+            doc=doc,
+            within_size=tid == TID,
+            rows=[{"number": 4, "state": "open", "head": "abc", "branch": "fix"}],
+            read_at="abc",
+            files=("docs/x.md",),
+            protected=("src/**",),
+        )
+
+    monkeypatch.setattr(stage_pass, "facts_on", facts_of)
+    before = put(store, stage=stage, pr=4, branch="fix")
+    world, one = World(), stage_size.Limits({stage: 1})
+    got = stage_pass.team_pass(store, limited(store, one, blocked), no_sessions(), world.reach, local="home")
+    assert [(s.tid, s.act) for s in got.steps] == [(TID, None)]
+    assert store.entry(TID) == before
+
+    entry = row("TD-7")
+    got = step(store, store.entry(TID), facts_of(None, TID, None), world.reach)
+    assert got.act.name == act

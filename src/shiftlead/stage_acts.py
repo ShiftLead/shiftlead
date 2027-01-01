@@ -172,9 +172,12 @@ class Reading:
     holder: Holder | None = None
     may_start: bool = False  # the team is started, inside its schedule and not held by the usage gate
     within_size: bool = False
-    # its gates keep it waiting, so a record with no holder takes no *Pass* and no *Offer* (§4.9c *An entry that waits
-    # is offered no session*)
+    # its gates, or an entry that still blocks it and the record's `answer_over` does not hold, keep it waiting, so a
+    # record with no holder takes no *Pass* and no *Offer* (§4.9c *An entry that waits is offered no session*)
     entry_waits: bool = False
+    # what of its `Blocked by:` still blocks it besides gates and decisions (`workorders.blocked_behind`), which an
+    # offered answer writes on the record as `answer_over`
+    behind: tuple[str, ...] = ()
     holds_new: bool = False  # the team is over a Balance line, so no entry without a stage record is offered (§4.9d)
     pickable: bool = False
     work: EntryWork = EntryWork("none")

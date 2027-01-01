@@ -180,6 +180,56 @@ def test_the_card_of_a_green_pull_request_whose_entry_waits_says_the_wait(tmp_pa
     assert (b["word"], [x["text"] for x in b["lines"]], b["css"]) == (word, [said, "#5"], "waiting")
 
 
+@pytest.mark.parametrize(
+    "pr",
+    [
+        {"checks": "green"},
+        {"checks": "green", "conflicting": True},
+        {"checks": "green", "conflicting": True, "red_since": "2026-10-01T00:00:00Z"},
+    ],
+    ids=["green", "conflicting", "for more than a day"],
+)
+def test_the_row_of_a_record_behind_an_entry_reads_waiting_whatever_its_pull_request(tmp_path, pr):
+    wait = {"entry": "TD-663", "on": "entry", "why": "TD-663 waits for TD-3507"}
+    entries = [_entry_text(663, "a change", Blocked_by="TD-3507"), _entry_text(3507, "a design")]
+    root, r = _repo(tmp_path, "r", entries)
+    r["prs"]["open"] = [{"number": 5, "branch": "td663-x", **pr}]
+    r["pr_orders"] = {"entry_waits": {"5": wait}}
+
+    def row() -> dict:
+        cards = _cards({root: r}, [])["cards"]
+        return next(x for c in cards for x in c["rows"] if x["id"] == "TD-663")
+
+    got = row()
+    assert got["state"] == "waiting" and "TD-3507" in str(got["after"])
+    # an answer went past the blocker: the tick holds nothing, and the row reads by its pull request
+    r["pr_orders"] = {"entry_waits": {}}
+    assert row()["state"] != "waiting"
+
+
+async def test_a_conflicting_pull_request_of_a_record_behind_an_entry_is_no_order(agent, tmp_path):
+    """§4.4 (TD-3768): held by the record's number, on a branch that holds no id."""
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    root = str(tmp_path / "repo")
+    why = "TD-3343 waits for TD-3507"
+    entry = {"id": "TD-3343", "blocked_by": ["TD-3507"]}
+    agent._pr_waits = {"repo": {"5": {"by": "stage", "why": "gate", "on": "entry", "words": why, "entry": "TD-3343"}}}
+    row = _row(branch="fix", conflicting=True)
+    agent._repos[root] = {"name": "repo", "root": root, "prs": {"open": [row]}, "ledger": {"entries": [entry]}}
+    await agent._red_prs(T0 + 2 * HOUR)
+    po = agent._repos[root]["pr_orders"]
+    assert po["orders"] == [] and po["entry_waits"]["5"] == {"entry": "TD-3343", "on": "entry", "why": why}
+    (got,) = teamrun.red_prs({"root": root, "prs": {"open": [row]}, "pr_orders": po}, [], T0 + 2 * HOUR)
+    assert got["whose"] == f"no order: {why}"
+
+
+def test_a_pull_request_no_record_names_behind_an_entry_stays_an_order():
+    entry = {"id": "TD-663", "blocked_by": ["TD-3507"]}
+    assert _wait(_row(), entry) is None
+
+
 def test_a_claimed_entrys_card_reads_in_review_as_before(tmp_path):
     wait = {"entry": "TD-663", "on": "until", "why": "TD-663 waits until 2027-01-10"}
     assert ticket.block(_card_of(tmp_path, wait, "", claimed=True))["word"] == "In review"
