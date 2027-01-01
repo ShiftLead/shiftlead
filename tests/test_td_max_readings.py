@@ -14,47 +14,14 @@ from test_mail import _mk
 
 from sessionorc import paths, work
 from sessionorc.client import LocalClient
-from sessionorc.models import Session
 
 EXTRA = {"line": "g"}
-SAID = {"at": "2026-11-11T05:00:00Z", "why": "nothing pickable"}
-
-
-def _rec(name: str, state: str, **kw) -> Session:
-    return Session(
-        id=f"ao-{name}", name=name, kind="agent", adapter="shell", dir="/x", state=state, unattended=True, **kw
-    )
 
 
 @pytest.mark.unit
-def test_a_held_extra_is_passed_over_as_a_seat_is():
+def test_a_held_extra_is_one_closed_or_exited_under_scale():
     assert work.held_extra({"scale": EXTRA, "state": "closed"}) and work.held_extra({"scale": EXTRA, "state": "exited"})
     assert not work.held_extra({"scale": EXTRA, "state": "idle"}) and not work.held_extra({"state": "closed"})
-    kept = _rec("g-1", "closed", out_of_work=SAID)
-    never = _rec("g-4", "closed", scale=EXTRA)  # held, never filled: it declared nothing
-    assert work.team_wound_down([kept, never]) == SAID["at"], "a held extra keeps no team from reading wound down"
-    assert work.wound_down([{"name": "g-1", "out_of_work": SAID}, {"name": "g-4", "scale": EXTRA, "state": "closed"}])
-    # one declared on an older run and closed held: its old word is no part of the reading
-    old = _rec("g-5", "closed", scale=EXTRA, out_of_work={"at": "2026-11-12T00:00:00Z"})
-    assert work.team_wound_down([kept, old]) == SAID["at"]
-
-
-@pytest.mark.unit
-def test_finished_counts_a_live_worker_extra_and_passes_over_a_held_one():
-    idle = {"name": "g-1", "state": "idle", "unattended": True, "out_of_work": SAID}
-    held = {"name": "g-4", "state": "closed", "unattended": True, "scale": EXTRA, "restart_wanted": {"at": "x"}}
-    got = work.finished([idle, held])
-    assert got is not None and got["why"] == [] and got["restart"] is False, "a held extra blocks nothing"
-    live = {"name": "g-5", "state": "idle", "unattended": True, "scale": EXTRA}
-    assert work.finished([idle, live])["why"] == ["g-5 idle, not declared"], "a live worker extra is a member"
-
-
-@pytest.mark.unit
-def test_finished_alone_never_names_an_extra():
-    up = _rec("g-1", "idle")
-    member = _rec("g-2", "closed", out_of_work=SAID)
-    extra = _rec("g-4", "closed", out_of_work=SAID, scale=EXTRA)
-    assert [r.name for r in work.finished_alone([up, member, extra])] == ["g-2"]
 
 
 @pytest.mark.integration

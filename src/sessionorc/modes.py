@@ -39,10 +39,6 @@ from sessionorc.mail import as_person, self_decide_refusal
 # **`set_settings`** (§4.4a *Settings, replicated*, TD-147): `settings.yml` is the home's, and a node
 # holds the replica the home last sent, which the next frame overwrites. **`set_reach`** (§4.7 `ao connect`,
 # TD-648) writes the same file's `reach:` key, and the route is the home's.
-# **`clear_work`** (§6 rule 8, TD-227): Dismiss writes the members' `lane_seen` and the home's own
-# `host` record, where `work_waiting` lives; at a node both would be the replica's. **`work_start`**
-# (§6 rule 8, TD-466): Start on a running team's row replays its finished members from the home's
-# launch records and writes the same `host` record.
 # **`commit_defs`** (§4.9 *What is left at the home has a history*, TD-229): the tracked files and
 # their work tree are the home's; a node's `settings.yml` is a replica nobody commits.
 # **`restart`** (§6 rule 2 *A person's restart*, TD-250): the launch record it replays and the marks it
@@ -89,8 +85,6 @@ HOME_EDITS = frozenset(
         "board_reply_hand",
         "ledger_decide",
         "ledger_lift_reply",
-        "clear_work",
-        "work_start",
         "clear_mark",
         "commit_defs",
         "restart",
@@ -317,8 +311,6 @@ FORWARDED = frozenset(
         "board_reply_hand",
         "ledger_decide",
         "ledger_lift_reply",
-        "clear_work",
-        "work_start",
         "clear_mark",
         "killed_dismiss",
         "notice_offer",

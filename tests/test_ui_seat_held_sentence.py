@@ -38,10 +38,10 @@ def test_an_until_hold_reads_at_its_stop_time():
     assert "is stopped (at its stop time)" in view(s, [_member()], seats=SEATS)["read_when"]["ask"]
 
 
-def test_a_wound_down_team_reads_wound_down():
+def test_a_team_whose_members_finished_reads_stopped():
     s = _seat(stop_held={"at": "2026-11-11T06:00:00Z", "by": "person", "team": "g"})
     done = _member(out_of_work={"at": "2026-11-11T05:50:00Z", "why": "nothing left"})
-    assert "its team g is wound down (by you)" in view(s, [done], seats=SEATS)["read_when"]["ask"]
+    assert "its team g is stopped (by you)" in view(s, [done], seats=SEATS)["read_when"]["ask"]
     # another team's out-of-work member is not this team's reading
     other = _member(id="ao-h-w", team="h", out_of_work={"at": "2026-11-11T05:50:00Z", "why": "x"})
     assert "its team g is stopped (by you)" in view(s, [_member(), other], seats=SEATS)["read_when"]["ask"]
@@ -53,12 +53,12 @@ def test_a_seat_with_no_stop_held_keeps_the_on_call_row():
     assert "Start" not in rw["ask"]
 
 
-def test_a_persons_own_record_and_the_other_seats_leave_the_wound_down_reading_alone():
+def test_a_persons_own_record_and_the_other_seats_leave_the_stopped_reading_alone():
     s = _seat(stop_held={"at": "2026-11-11T06:00:00Z", "by": "person", "team": "g"})
     done = _member(out_of_work={"at": "2026-11-11T05:50:00Z", "why": "nothing left"})
     own = _member(id="ao-g-me", name="me", unattended=False)  # a person's own session never declares
     fc = _seat(id="ao-g-fc", name="fc")  # another seat of the team: a seat never declares either
-    assert "its team g is wound down (by you)" in view(s, [done, own, fc], seats=SEATS)["read_when"]["ask"]
+    assert "its team g is stopped (by you)" in view(s, [done, own, fc], seats=SEATS)["read_when"]["ask"]
 
 
 def test_a_mark_naming_no_team_keeps_the_on_call_row():

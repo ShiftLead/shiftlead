@@ -780,32 +780,16 @@ def test_a_team_card_sets_the_stop_time_and_priority(client, subprocess_agent):
             "ok"
         ]
         assert "sett-team" not in (call_sync("settings")["teams"] or {})
-        # **when work appears** (§4.5a, §6 rule 8, TD-227 slice 3): *start the team* is the default while the
-        # key is absent (TD-457, TD-466), the pick is written as `on_work`, and anything else is refused
-        page = client.get("/teams/sett-team").text
-        assert 'name="on_work" data-was="start"' in page and "start the team (default)" in page
-        assert client.post("/api/settings/teams", json={"team": "sett-team", "on_work": "start"}).json()["ok"]
-        assert call_sync("settings")["teams"]["sett-team"] == {"on_work": "start"}
-        page = client.get("/teams/sett-team").text
-        assert 'data-was="start"' in page and '<option value="start" selected>' in page
-        assert "start the team (default)" not in page and "the home starts it" in page
-        # the note says all three choices, the picked one first (TD-286)
-        note = re.search(r'<span class="note setonwork">([^<]*)</span>', page)[1]
-        assert note.startswith("wound down — start the team: the home starts it · ask me: an Inbox row")
-        assert note.endswith("do nothing: it waits for Start or its schedule")
         # the definition's file at the card's head, not a foot under Save (TD-286)
         # the Settings card keeps the file and links the page; the rows are the team page's alone (TD-2059)
         settings = client.get("/settings").text
         card = settings[settings.index('data-team="sett-team"') :]
         card = card[: card.index("</form>")]
         assert 'defined in <span class="mono">org.yml</span>' in card and 'href="/teams/sett-team"' in card
-        for row in ('name="until"', 'name="reserve"', 'name="on_work"', 'name="balance_on"', 'name="schedule_on"'):
+        for row in ('name="until"', 'name="reserve"', 'name="balance_on"', 'name="schedule_on"'):
             assert row not in card and row in page
         assert 'class="on" aria-current="page">Teams</a>' in page and "+ New team" in page
         assert "setfoot" not in card
-        bad = client.post("/api/settings/teams", json={"team": "sett-team", "on_work": "maybe"})
-        assert bad.status_code == 400 and "ask, start or off" in bad.json()["detail"]
-        assert call_sync("settings")["teams"]["sett-team"] == {"on_work": "start"}
     finally:
         org.unlink()
         call_sync("set_settings", teams={"sett-team": None})

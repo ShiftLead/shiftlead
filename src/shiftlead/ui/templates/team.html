@@ -62,16 +62,6 @@
         <span class="setpicks"><select class="input setin" name="stops" data-was="{{ 'at' if t.until else 'never' }}"><option value="never"{% if not t.until %} selected{% endif %}>never</option><option value="at"{% if t.until %} selected{% endif %}>at</option></select>
         <input class="input setin" name="until" value="" placeholder="06:00, +8h or ISO" autocomplete="off" spellcheck="false" aria-label="stop time"{% if not t.until %} hidden{% endif %}></span>
         <span class="note">{% if t.until %}{{ t.until }}{% if t.passed %} (passed) <button class="btn sm ghost" type="button" data-clear="until">Clear</button>{% endif %} · {{ "every session of the team" if is_switched else "every member and seat" }}{% else %}no stop time{% endif %}</span></div>
-      {# **when work appears** (§4.5a, §6 rule 8, TD-227): `teams.<team>.on_work`, written only when the pick moves #}
-      {% if not is_switched %}<label class="setrow"><span class="setlabel">When work appears</span>
-        <select class="input setin" name="on_work" data-was="{{ t.on_work }}"{{ help_attr('on-work') }}>
-          <option value="ask"{% if t.on_work == "ask" %} selected{% endif %}>ask me</option>
-          <option value="start"{% if t.on_work == "start" %} selected{% endif %}>start the team{% if not t.on_work_set %} (default){% endif %}</option>
-          <option value="off"{% if t.on_work == "off" %} selected{% endif %}>do nothing</option>
-        </select>
-        {#- the note says all three, the picked one first (TD-286) -#}
-        {%- set says = {"ask": "ask me: an Inbox row asks when its lanes gain entries", "start": "start the team: the home starts it", "off": "do nothing: it waits for Start or its schedule"} %}
-        <span class="note setonwork">wound down — {{ says[t.on_work] if t.on_work in says else says.start }}{% for k in ["ask", "start", "off"] if k != (t.on_work if t.on_work in says else "start") %} · {{ says[k] }}{% endfor %}</span></label>{% endif %}
       <label class="setrow"><span class="setlabel">Reserve priority</span>
         <input class="input setin" name="reserve" data-was="{{ t.reserve or '' }}" value="{{ t.reserve or '' }}" placeholder="0" inputmode="numeric" autocomplete="off">
         <span class="note">{% if t.reserve %}+{{ t.reserve }} on {{ "each login's account's" if is_switched else "the profile's" }} reserve for this team's sessions{% else %}none — {{ "the account's line" if is_switched else "the profile's line" }}{% endif %}</span></label>

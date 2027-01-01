@@ -903,8 +903,6 @@ class ServeMixin:
                 if name == "ops" and params.get("ids"):
                     return await self._node_ops(rid, params, caller)
             self._gate(caller, str(name), params)
-            if name == "create" and params.pop("team_start", False) is True and params.get("unattended"):
-                self._mark_team_start(str(params.get("team") or ""))  # §4.9a, TD-468: the home's, wherever it lands
             if (target := self._act_host(str(name), params)) is not None:
                 if name == "create" and params.get("intake_part"):
                     return {"id": rid, "result": await self._create_on_node_for_part(params, caller, target)}

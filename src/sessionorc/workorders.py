@@ -2,7 +2,7 @@
 *decided* item of a repo's attention board, listed by the repo reading beside the ledger's entries
 as **`board:<8 hex>`** — the last eight hex digits of the item's id (`YYYY-MM-DD-<8 hex>`, ledgerboard v3.0,
 TD-1881), which a snooze, a reply and the decide itself leave unchanged, and which a split v2 item keeps from its
-old `board:<key>` — pickable, High, in every `free-pick` lane of a team servicing the repo, and counted by rule 8,
+old `board:<key>` — pickable, High, in every `free-pick` lane of a team servicing the repo,
 until a session closes the item.
 
 The board is read in-process through the vendored package `sessionorc.ledgerboard` (design §8 *Which side a thing

@@ -121,26 +121,3 @@ def test_exit_words_read_a_wind_downs_mark_as_after_wrap_up():
     after = {**view, "wind_down": _mark("person", T0 + timedelta(minutes=1))}
     assert not ending.exit_words(after).endswith("· after wrap-up")
     assert not ending.exit_words({**view, "wind_down": "junk"}).endswith("· after wrap-up")
-
-
-def _alone(*extra: Session) -> list[str]:
-    seat = _rec("fc", state="idle", seat="fact-check")
-    finished = _rec("g1", closer=_closer("tick", "finished"), out_of_work=OUT)
-    return [r.name for r in work.finished_alone([seat, finished, *extra])]
-
-
-def test_finished_alone_passes_over_a_wind_downs_close_and_its_marks():
-    assert _alone() == ["g1"]
-    assert _alone(_rec("g2", closer=_closer("tick", "wind_down"), out_of_work=OUT, wind_down=_mark("person"))) == ["g1"]
-    gone = _rec("g2", state="exited", pane=None, ended={"how": "tool", "at": _iso(T0)}, out_of_work=OUT,
-                wind_down=_mark("ao-t-m"))  # fmt: skip
-    assert _alone(gone) == ["g1"]
-    # a wind_down close with no mark left on the record is still the team's ending
-    assert _alone(_rec("g2", closer=_closer("tick", "wind_down"), out_of_work=OUT)) == ["g1"]
-
-
-def test_finished_alone_returns_none_while_the_crew_winds_down():
-    for field in ({"wind_down": _mark("person")}, {"wrapup_at": _iso(T0)}, {"wrapup_sent_at": _iso(T0)}):
-        assert _alone(_rec("g2", state="idle", **field)) == [], field
-    # once none reads winding, the team runs on as today
-    assert _alone(_rec("g2", state="idle")) == ["g1"]

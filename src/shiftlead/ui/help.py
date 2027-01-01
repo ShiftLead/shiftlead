@@ -41,14 +41,11 @@ HELP: tuple[Help, ...] = (
         "Start",
         "team card",
         (
-            "Runs the team again from its definition: every check first, then the concluded sessions closed under the "
-            "wrap-up's own safety check, then the members, each started on its brief, and the manager written closed "
-            "when it is on call or started when it stands. Press it to run the team again — after a wind-down, or when "
-            "a run has concluded and you want the next. A seat still busy — answering, running a command, or holding "
-            "work it has not pushed — is left running, and the start says so, as it says each entry no lane will take "
-            "and why. It is not a message: a running session "
-            "is mailed with Message…, and a session holding uncommitted or unpushed work refuses the start instead of "
-            "being closed."
+            "Runs the team again from its definition: every check first, then the members, each started on its brief, "
+            "and the manager written closed when it is on call or started when it stands. Press it to run the team "
+            "again after a wind-down or a stop. The start says each entry no lane will take and why. It is not a "
+            "message: a running session is mailed with Message…, and a live session under one of the team's names "
+            "refuses the start."
         ),
     ),
     Help(
@@ -56,11 +53,10 @@ HELP: tuple[Help, ...] = (
         "Wind down",
         "team card",
         (
-            "Sends the wrap-up to every member and then to the manager: each finishes what it holds and pushes, "
-            "and the home closes each member once it settles; one on a dialog stays open, in the Inbox. "
-            "Press it when the team should stop after the work in hand, not in the middle of it. "
-            "It kills nothing — Stop now does — but for a member whose brief is not in yet, which it stops, "
-            "and forgets nothing."
+            "Sends the wrap-up to every member and then to the manager: each finishes what it holds and pushes. Press "
+            "it when the team should stop after the work in hand, not in the middle of it. It kills and closes nothing "
+            "— Stop now kills, and a settled session is closed by its own Close — but for a member whose brief is not "
+            "in yet, which it stops, and forgets nothing."
         ),
     ),
     Help(
@@ -139,19 +135,6 @@ HELP: tuple[Help, ...] = (
             "team a repo defines is changed by a pull request to that repo, so its Members… opens with Add "
             "member and Remove disabled, the reason beside them, and only its − / + live. Since the switch-over a "
             "team is shaped on its team page instead, and Members… refuses a change."
-        ),
-    ),
-    Help(
-        "not-concluded",
-        "not concluded",
-        "a live team's help panel, its Definition line",
-        (
-            "Says why this team cannot be started yet: one clause for each session that keeps it from reading "
-            "concluded — one that is working, one idle that has not declared, one that crashed or wants a "
-            "restart, one waiting on your answer to its question. Read it to see what to wait for, or which "
-            "session to message or close, before the team can be started again. It is read from the sessions' "
-            "records and your Inbox each time the page is drawn and is nothing "
-            "to press: Wind down and Stop now, on the team's header, are the controls for it."
         ),
     ),
     Help(
@@ -567,40 +550,6 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
-        "work-start",
-        "Start",
-        "Inbox row: team start",
-        (
-            "Starts this team from its definition, exactly as the Start on its card does: every check first, then the "
-            "members with their briefs, and the manager written closed when it is on call or started when it stands. "
-            "When the team is running and the row names members that finished, it starts those members alone, each on "
-            "its brief. Press it when the entries the row names are work you want the team to take now. It is refused, "
-            "in words, where the card's Start would be or where a bound holds the members back, and it hands no entry "
-            "to anyone: each member takes from its lane's shared list."
-        ),
-    ),
-    Help(
-        "work-snooze",
-        "Snooze ▾",
-        "Inbox row: team start",
-        (
-            "Sets this row aside until the time you pick: +1 day, +1 week or a date. Press it when the "
-            "entries can wait and you want to be asked again then. It changes nothing at the home: the "
-            "entries stay waiting, and more of them meanwhile do not bring the row back early."
-        ),
-    ),
-    Help(
-        "work-dismiss",
-        "Dismiss",
-        "Inbox row: team start",
-        (
-            "Marks the entries this row names as seen by the team's members, so they do not ask again. "
-            "Press it when those entries are not a reason to start the team. It starts nothing and removes "
-            "no entry from the ledger, and an entry filed later raises a new row. Questions waiting on a "
-            "held seat stay on the row until the Start."
-        ),
-    ),
-    Help(
         "ci-open",
         "Open",
         "Inbox row: CI not starting",
@@ -720,20 +669,6 @@ HELP: tuple[Help, ...] = (
             "Opens the session the stuck work waits on, in Focus. Press it to see why that session is not acting — at "
             "its usage cap, stalled, or idle with the work open — and to act there. It answers nothing and hands "
             "the work to no other session: the row goes once a session acts on the work."
-        ),
-    ),
-    Help(
-        "on-work",
-        "when work appears",
-        "Team page: When it runs, a team not switched",
-        (
-            "Says what the home does when this team has wound down and its lanes then gain entries: ask you with a row"
-            " in the Inbox, start the team itself, or nothing. While the team runs on, a member that finished and was "
-            "closed is started alone when its lane gains an entry. Start the team is the default; pick ask me where "
-            "you want to look first. A start it would make is still held back, the row saying why, by the usage line, "
-            "a passed stop time, three starts in a day that found no work, a start in the last thirty minutes, or "
-            "the team's balance line. A team that stopped is never started for its work; the Inbox says its lanes "
-            "gained it — under Later if you stopped it yourself."
         ),
     ),
     Help(
@@ -1461,7 +1396,6 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "wind-down",
         "stop-now",
         "definition",
-        "not-concluded",
         "forget-all",
         "fold",
         "plus",
@@ -1471,8 +1405,8 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "message",
         "who-for-what",
     ),
-    # a switched team's card (§4.9d *Start and Wind down*, TD-2717): its own Start and Wind down, and neither
-    # Stop now nor the *not concluded* line, since its card draws neither
+    # a switched team's card (§4.9d *Start and Wind down*, TD-2717): its own Start and Wind down, and no
+    # Stop now, since its card draws none
     "team-mark": (
         "start-mark",
         "wind-down-mark",
@@ -1505,7 +1439,6 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "wind-down-mark",
             "fold",
             "definition",
-            "not-concluded",
             "forget-all",
             "plus",
             "forget",
@@ -1550,9 +1483,6 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "promote-now",
             "promote-green",
             "promote-snooze",
-            "work-start",
-            "work-snooze",
-            "work-dismiss",
             "ci-open",
             "ci-rerun",
             "ci-snooze",
@@ -1648,7 +1578,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "tools-withdraw",
         ),
     ),
-    ("team-page", "Team page", ("schedule", "balance", "on-work")),
+    ("team-page", "Team page", ("schedule", "balance")),
 )
 
 

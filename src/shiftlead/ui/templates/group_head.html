@@ -6,10 +6,8 @@
    line). *No repo* is headed by its count and nothing else, a repo's no-team strip by *n sessions, no
    team* (TD-725). Rendered on page load and re-rendered
    per delta on /events — the client swaps the header's contents, never composes them. A team with
-   nothing live keeps its card (2026-09-18): the header then reads *stopped* / *wound down*, carries
-   Start, and folds the cards. A **concluded** team — live, every live session idle and declared
-   (TD-099) — is drawn the same way (`g.stopped`), reading *concluded <t> ago*, and its Start's
-   confirm names the sessions it closes first. #}
+   nothing live keeps its card (2026-09-18): the header then reads *stopped*, carries
+   Start, and folds the cards. #}
 {#- a repo's no-team strip is headed *n sessions, no team* and nothing else (§4.9 *The Sessions page*, TD-725) #}
 {% if g.kind == 'strip' %}<span class="meta">{{ g.label }}</span>
 {% else %}<span class="h2"{% if g.source %} title="defined in {{ g.source }}"{% endif %}>{{ g.label }}</span>{% endif %}
@@ -58,34 +56,25 @@
 {% if g.team and g.taken %}<span class="meta tkocount" title="{{ g.taken | join(', ') }} — taken over and not handed back; each card says since when">{{ g.taken | length }} taken over</span>{% endif %}
 {% if g.needs %}<span class="pill s-needs"><span class="dot"></span>{{ g.needs }} needs you</span>{% endif %}
 <span class="grow"></span>
-{% if g.team and g.concluded %}<span class="meta" title="every session still here is idle, and every member has declared its run over ({{ 'one asks for a restart' if g.concluded.restart else 'out of work' }}) — Start closes them and starts the team again">concluded{% if g.concluded_age %} {{ g.concluded_age }} ago{% endif %} · {{ 'restart wanted' if g.concluded.restart else 'out of work' }}</span>
-{% elif g.team and g.live and g.run is boolean and not g.run %}<span class="meta" title="wound down: the home starts no new session for the team's entries or audits, and each running one ends its stage">stopped · {{ g.live }} finishing</span>
-{% elif g.team and not g.live %}{% if g.wound_down and not (g.run is boolean and g.run) %}<span class="meta" title="every session that carried this team's badge declared it was out of work — Start is the restart">wound down{% if g.wound_down_age %} {{ g.wound_down_age }} ago{% endif %}{% if g.wound_after %}<span title="the run, from its first start to its last close, was under ten minutes"> · after {{ g.wound_after }}</span>{% endif %}{% if g.by_tick %}<span title="the host agent wound it down: its members had all declared and its manager had not, so the tick closed them and told you (design §6 rule 9)"> · by the tick</span>{% elif g.closed_by %} · by {{ g.closed_by }}{% endif %}{% if g.manager_why %}<span title="the manager's own declaration, its first line"> — {{ g.manager_why }}</span>{% endif %}</span>
-{% elif g.run is boolean and g.run %}<span class="meta" title="started: the home starts a session when the team has work, and its tech lead and the repo's seats as they are needed">running · no session now</span>
+{% if g.team and g.live and g.run is boolean and not g.run %}<span class="meta" title="wound down: the home starts no new session for the team's entries or audits, and each running one ends its stage">stopped · {{ g.live }} finishing</span>
+{% elif g.team and not g.live %}{% if g.run is boolean and g.run %}<span class="meta" title="started: the home starts a session when the team has work, and its tech lead and the repo's seats as they are needed">running · no session now</span>
 {% else %}<span class="meta">stopped</span>{% endif %}
 {#- design §4.5a team card **starts** note (§6 *Schedule*, TD-133): display only, the rule is set by ao schedule or Settings #}
 {% if g.starts_note %}<span class="meta startsnote" title="the home starts this team again at its usage window's reset (design §6 Schedule) · ao schedule">· {{ g.starts_note }}</span>{% endif %}
-{#- design §4.5a team card **work waiting** note (§6 rule 8, TD-227): display only, beside *wound down* or *stopped* (TD-781) — the press is Start, here or on the Inbox row #}
-{% if g.work_note %}{% if g.work_note.n %}<span class="meta workwaiting" title="{{ g.work_note.title }}">· {{ g.work_note.n }} entr{{ 'y' if g.work_note.n == 1 else 'ies' }} waiting since <span title="{{ g.work_note.at }}">{{ g.work_note.age ~ ' ago' if g.work_note.age else g.work_note.at }}</span></span>{% endif %}
-{#- …and each held seat's questions (§6 rule 3 *A stopped team's seats are held*, TD-1564): they wait for the Start #}
-{%- for sh in g.work_note.seats %}<span class="meta workwaiting heldseat" title="its team is stopped: these questions wait in {{ sh.name }}'s mailbox until the team's Start (design §6 rule 3)">· {{ sh.words }}</span>{% endfor %}
-{#- …and a defined team with no record, what its lanes hold (§6 rule 8 *A team with no record*, TD-781) #}
-{% elif g.lanes_hold %}<span class="meta lanesheld" title="{{ g.lanes_line }}">· its lanes hold {{ g.lanes_hold }} entr{{ 'y' if g.lanes_hold == 1 else 'ies' }}</span>{% endif %}{% endif %}
+{% endif %}
 {# Start, or Wind down / Stop now, on the team's own card (design §4.5a, 2026-09-16 and 2026-09-18): the
-   control sits on the thing it acts on, and only a team with a definition has either. A team whose start
-   would leave a busy seat running (`startable`, §4.9a *A busy seat is left alone*, TD-1569) draws all three,
-   whatever its *stopped* reading, Start's confirm and closes read from `startable`, never `concluded`. #}
-{% if g.team and (g.defined or g.run is boolean) %}{% if g.stopped or g.startable %}{#- design §4.5a *flow changed — Apply* on a stopped team (§4.9 *A member renamed or removed*,
-    TD-703): its renames and removals, beside Start, since rule 8 replays its ended records -#}
-{% if g.flow_changed and not g.live %}<span class="meta flowchanged" title="{% for d in g.flow_changed %}{{ d.line }}&#10;{% endfor %}until Apply or Start, a start by the tick brings back the old names">definition changed</span><button class="btn sm ghost" data-flow-apply="{{ g.team }}" title="apply the definition to the stopped team, as ao team flow {{ g.team }} --apply: a member renamed takes its new name at its next start, one removed is marked sat out — until Apply or Start, a start by the tick brings back the old names" data-confirm="Apply the definition to {{ g.team }}? {{ g.flow_changed | map(attribute='line') | join('; ') }}.">Apply</button>{% endif %}
+   control sits on the thing it acts on, and only a team with a definition has either. #}
+{% if g.team and (g.defined or g.run is boolean) %}{% if g.stopped %}{#- design §4.5a *flow changed — Apply* on a stopped team (§4.9 *A member renamed or removed*,
+    TD-703): its renames and removals, beside Start, which replays its ended records -#}
+{% if g.flow_changed and not g.live %}<span class="meta flowchanged" title="{% for d in g.flow_changed %}{{ d.line }}&#10;{% endfor %}">definition changed</span><button class="btn sm ghost" data-flow-apply="{{ g.team }}" title="apply the definition to the stopped team, as ao team flow {{ g.team }} --apply: a member renamed takes its new name at its next start, one removed is marked sat out" data-confirm="Apply the definition to {{ g.team }}? {{ g.flow_changed | map(attribute='line') | join('; ') }}.">Apply</button>{% endif %}
 {% endif %}
 {% include "team_press.html" %}
-{% if g.run is not boolean and (not g.stopped or g.startable) %}<button class="btn sm ghost stop" data-team-act="stopnow" data-team="{{ g.team }}"{{ help_attr('stop-now') }}{% if g.stays %} data-confirm="Stop {{ g.team }} now? {{ g.stays | join('; ') }}."{% endif %}>Stop now</button>
+{% if g.run is not boolean and not g.stopped %}<button class="btn sm ghost stop" data-team-act="stopnow" data-team="{{ g.team }}"{{ help_attr('stop-now') }}{% if g.stays %} data-confirm="Stop {{ g.team }} now? {{ g.stays | join('; ') }}."{% endif %}>Stop now</button>
 {% endif %}{% endif %}
 {# the fold (design §4.5a *team card: fold*, TD-156 (f), TD-194): any team with sessions folds, and
    the control sits beside Start or Wind down, a chevron and the count — the keyboard's and the
    screen reader's press, which a click on the header's row grows to the mouse; the client keeps
-   the choice per team, opens a live or concluded team and folds one with nothing live until a
+   the choice per team, opens a live team and folds one with nothing live until a
    choice is made, and sets the glyph, `aria-expanded` and `aria-controls` #}
 {% if g.team and g.members %}<button class="btn sm ghost fold" data-fold="{{ g.team }}" data-n="{{ g.members | length }}" data-live="{{ g.fold_live }}" data-ended="{{ g.fold_ended }}" aria-expanded="{{ 'true' if g.live else 'false' }}"{{ help_attr('fold') }}>{{ '▾' if g.live else '▸' }} {{ fold_label(g.fold_live, g.fold_ended) }}</button>{% endif %}
 {# design §4.5a team card **Forget all** (TD-071 item 1; beside Start and the fold since TD-156 (f)): on a team with nothing live, one confirm,
@@ -115,16 +104,12 @@
     `teams.<team>.until`, by the card's stops formatter — once here, and on a member's compact line
     only where its own differs; display only, the time is moved on the Settings page #}
 {% if g.stops_note %}<div class="meta stopsnote" title="every member and seat stops here · Settings">{{ g.stops_note }}</div>{% endif %}
-{#- …and on a live team the start the rule made (§4.5a **work waiting** note): the header's second line #}
-{% if g.work_started %}<div class="meta workstarted" title="the home started this team because its lanes gained work while it was wound down (design §6 rule 8, on_work: start)">started <span title="{{ g.work_started.at }}">{{ g.work_started.age ~ ' ago' if g.work_started.age else g.work_started.at }}</span>{% if g.work_started.first %} for {{ g.work_started.first }}{% if g.work_started.more %} and {{ g.work_started.more }} more{% endif %}{% endif %}{% if g.work_started.failed %}<span class="warn" title="a replay that failed is on that record's restarts entry, with its error (ao status -v); Start on its card, or the team's Start once it winds down, brings it back"> · {{ g.work_started.n }} of {{ g.work_started.of }} records started — {{ g.work_started.failed | join(', ') }} did not</span>{% endif %}</div>{% endif %}
 {#- the team's *i* panel opens on its **Definition** line (§4.5a ***i*** mark, TD-418, built by TD-428):
     **Members…** (§4.9, TD-163, built by TD-172; on a team a repo defines it opens with Add member and
     Remove disabled, its reason beside it — a press that committed to a repo's default branch would go
     round the repo's review, TD-229 — and its − / + live, a setting, TD-1165),
     **Open file** on the definition's source through the person's `open_in`, *Flow on Settings →*, and
-    on a live, defined team that is not concluded the ***not concluded:*** line (§6 rule 9, TD-240,
-    built by TD-241) — why there is no Start, one clause per unattended session that keeps it from the
-    home's reading. **Who for what** (§4.8, TD-171) is in the panel too, not on the header (TD-252) #}
+    **Who for what** (§4.8, TD-171) is in the panel too, not on the header (TD-252) #}
 {#- the panel's body is written once, for both groups (TD-2717) -#}
 {% macro definition_body(g) %}
 <div class="defline"><b>Definition</b>
@@ -133,7 +118,6 @@
 {% endif %}
 {%- set ed = editor_file_link(g.source) if g.source else None %}{% if ed %}{% from "file_link.html" import file_link %} {{ file_link(ed, "Open file", "open " ~ g.source ~ " in " ~ ed.label, "btn sm ghost") }}{% endif %}
  <a class="btn sm ghost" href="/settings#team-{{ g.team }}" title="this team's card on the Settings page, where its flow is picked">Flow on Settings →</a></div>
-{% if g.not_concluded %}<div class="meta notconcluded"{{ help_attr('not-concluded') }}>not concluded: {{ g.not_concluded | join(' · ') }}</div>{% endif %}
 {% endmacro %}
 {% if g.team and g.defined %}{% import "help_mark.html" as hm2 %}
 {%- if g.run is boolean %}{% call hm2.panel('team-mark', 'team-' ~ g.team, g.who) %}{{ definition_body(g) }}{% endcall %}

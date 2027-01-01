@@ -2196,7 +2196,7 @@ def test_a_switched_teams_card_is_titled_and_explained_by_its_own_start_and_wind
         assert "<b>Definition</b>" in panel(html)
     assert 'data-tip="wind-down"' in on["first"] and 'data-tip="stop-now"' in on["first"]
     assert 'data-help="team"' in on["first"] and "Runs the team again" in panel(on["first"])
-    assert "not concluded: first-a is working" in on["first"] and "-mark" not in on["first"]
+    assert "not concluded" not in on["first"] and "-mark" not in on["first"]
     stopped = {g["team"]: head.render(g=g) for g in team_groups([], rows, team_marks={})}
     assert 'data-tip="start">Start</button>' in stopped["first"]
     finishing = (

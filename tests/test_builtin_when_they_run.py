@@ -173,7 +173,7 @@ async def test_a_prompts_seat_is_held_once_the_org_has_a_director(agent):
 
 async def test_a_held_built_in_seat_s_reply_line_reads_when_they_run(agent):
     """§4.10's reply line for a held seat (TD-2065): after the cut-over a built-in seat's `held` is its §4.9d hold, so a
-    tech lead whose team is started reads no hold however its first-shape crew reads, and one wound down says so."""
+    tech lead whose team is started reads no hold however its first-shape crew reads, and one stopped says so."""
     from sessionorc import mail
 
     await _cut(agent, a=STARTED)
@@ -181,9 +181,9 @@ async def test_a_held_built_in_seat_s_reply_line_reads_when_they_run(agent):
     assert agent._held_words(lead, [lead]) is None and not agent._seat_held(lead, [lead])
     agent._host_rec["teams"]["a"] = _stopped()
     held = agent._held_words(lead, [lead])
-    assert held == {"by": "person", "team": "a", "wound": True, "repo": False} and agent._seat_held(lead, [lead])
+    assert held == {"by": "person", "team": "a", "repo": False} and agent._seat_held(lead, [lead])
     line = mail.read_when(lead, "ask", datetime.now(UTC), held=held)
-    assert line.startswith("waits in the seat's mailbox: its team a is wound down (by you)")
+    assert line.startswith("waits in the seat's mailbox: its team a is stopped (by you)")
     agent._host_rec["teams"]["a"] = _stopped("until")
     assert "its team a is stopped (at its stop time)" in mail.read_when(
         lead, "ask", datetime.now(UTC), held=agent._held_words(lead, [lead])

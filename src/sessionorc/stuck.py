@@ -129,9 +129,7 @@ class Actor:
 def comes_back(reason: Mapping[str, Any] | None, r: Session | None = None) -> datetime | None:
     """The instant a not-acting actor's reason names for its own end (§6 rule 13 *A reason that names its own end
     waits*), read from the actor's own reading: `scheduled`'s `start_at`, `limited`'s `limited_reset` on the record,
-    `gated`'s `gate.resets`; a team's held `early` (its last start plus `WORK_EARLY`) and `usage` with a `resets`.
-    None for any other reason, `usage` with no `resets` and `until` among them: that is a need — rule 8 holds a team
-    `until` only once its stop time has passed, and it holds until the person clears it or starts the team."""
+    `gated`'s `gate.resets`. None for any other reason."""
     reason = reason or {}
     state = reason.get("state")
     if state == "scheduled":
@@ -140,14 +138,6 @@ def comes_back(reason: Mapping[str, Any] | None, r: Session | None = None) -> da
         return instant(r.limited_reset) if r is not None else None
     if state == "gated":
         return instant((reason.get("gate") or {}).get("resets"))
-    held = reason.get("held") if state == "team" else None
-    if not isinstance(held, Mapping):
-        return None
-    if held.get("why") == "early":
-        start = instant(held.get("started"))
-        return start + agent_common.WORK_EARLY if start is not None else None
-    if held.get("why") == "usage":
-        return instant(held.get("resets"))
     return None
 
 
@@ -652,36 +642,6 @@ def pr_reason(wait: Mapping[str, Any], repo: str) -> dict[str, Any]:
         out["entry"] = str(entry)
         if why == "next" and wait.get("stage"):
             out["stage"] = str(wait["stage"])
-    return out
-
-
-def _has_lane_ids(mark: Any) -> bool:
-    members = mark.get("members") if isinstance(mark, Mapping) else None
-    return isinstance(members, Mapping) and any(isinstance(ids, list) and ids for ids in members.values())
-
-
-def team_reason(team: str, records: Iterable[Session], mark: Any, key: str) -> dict[str, Any] | None:
-    """A team read whole for a work order (§6 rule 13 *The work it reads*): none of its crew live and the team
-    wound down (`work.team_wound_down`) or stopped (`work.team_stopped`, by the person or its stop time) — its
-    reason `{state: team, team, held}` from its `work_waiting` (rule 8): `held` as rule 8 writes it; none for a
-    mark with no `held` (*waits for your Start*); `{why: wound_down}` where the team wound down with the line in
-    its members' `lane_seen`; `{why: stopped}` for no mark otherwise (*is not running*). A held-only mark (no lane
-    ids) reads as no mark. None for a team that is not read whole: its members are read each by its own state."""
-    mine = [r for r in records if not r.superseded_by]
-    if any(r.state not in work.DEAD for r in work.crew(mine)):
-        return None
-    wound = work.team_wound_down(mine) is not None
-    # stopped by the person or its stop time; a crew that ended otherwise (`by: other` — a crash, a restart
-    # ceiling) keeps each member's own state as its reason, the cure's name
-    if not wound and (work.team_stopped(mine) or {}).get("by") not in ("person", "until"):
-        return None
-    out: dict[str, Any] = {"state": "team", "team": team}
-    if _has_lane_ids(mark):
-        if isinstance(mark.get("held"), Mapping):
-            out["held"] = dict(mark["held"])
-        return out
-    seen = any(key in ((r.lane_seen or {}).get("ids") or ()) for r in mine)
-    out["held"] = {"why": "wound_down" if wound and seen else "stopped"}
     return out
 
 

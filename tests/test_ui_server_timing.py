@@ -681,7 +681,6 @@ def test_the_page_times_a_press_from_its_send_to_its_answer_drawn(tmp_path):
 UNTIMED_SENDS = {
     ("app.js", 'fetch(id === "person" ? `/api/person/${action}`'): "act: the handler's channel and `clock.sent`'s",
     ("app.js", 'fetch(url, { method: "POST", body: fd })'): "an Attach's upload: timed at the server alone",
-    ("app.js", "fetch(`/api/teams/${encodeURIComponent(team)}/start`"): "the handler's work_start, after `pressed`",
     ("app.js", 'fetch("/api/ledger/start"'): "the handler's ledger_start, after `pressed`",
     ("app.js", "fetch(`/api/sessions/${encodeURIComponent(id)}/paths`"): "a read: the paths a screen names",
     ("app.js", 'fetch("/api/paths"'): "a read: the paths a screen names",

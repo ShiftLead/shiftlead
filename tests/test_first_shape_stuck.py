@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import contextlib
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock
 
 import pytest
 from conftest import park_ticks
@@ -78,58 +77,12 @@ def test_a_line_someone_holds_is_still_read_against_its_holder(agent, marked):
     assert agent._stuck_order({"ao-t-w": _rec()}, {}, "/r", order, ["ao-t-w"], NOW - timedelta(hours=3), NOW)
 
 
-async def test_a_schedule_replays_nobody_after_the_marker(agent, monkeypatch):
-    _mark("cut_over: 2026-12-01\nteams:\n  g:\n    schedule: {start: reset, profile: p, window: week}\n")
-    agent._read_cut_over()
-    spy = AsyncMock()
-    monkeypatch.setattr(agent, "_schedule_team", spy)
-    await agent._schedules(NOW)
-    assert spy.await_count == 0
-
-
-@pytest.mark.first_shape
-async def test_a_schedule_is_read_before_the_marker(agent, monkeypatch):
-    _mark("teams:\n  g:\n    schedule: {start: reset, profile: p, window: week}\n")
-    agent._read_cut_over()
-    spy = AsyncMock()
-    monkeypatch.setattr(agent, "_schedule_team", spy)
-    await agent._schedules(NOW)
-    assert spy.await_count == 1
-
-
 def test_the_marker_date_survives_a_restart_with_an_unreadable_file(agent):
     _mark()
     agent._read_cut_over()
     _mark("cut_over: [unclosed\n")
     again = type(agent)(tmux=agent.tmux)
     assert again._first_shape_off and again._first_shape_cut == "2026-12-01"
-
-
-def test_the_page_draws_no_concluded_after_the_marker(world, client):  # noqa: F811
-    tmp_path, fleet = world
-    write_org(tmp_path, org_doc(tmp_path))
-    out = {"at": "2026-11-12T08:00:00Z", "why": "nothing pickable"}
-    fleet.sessions = [
-        {**badged("orc-ao", "ao-grind", state="idle"), "tail": [], "out_of_work": out},
-        {**badged("grind-1", "ao-grind", state="idle"), "tail": [], "out_of_work": out},
-    ]
-
-    _mark()
-    (row,) = [r for r in client.get("/api/teams").json()["teams"] if r["name"] == "ao-grind"]
-    assert row["concluded"] is None and row["not_concluded"] == []
-
-
-@pytest.mark.first_shape
-def test_the_page_draws_concluded_before_the_marker(world, client):  # noqa: F811
-    tmp_path, fleet = world
-    write_org(tmp_path, org_doc(tmp_path))
-    out = {"at": "2026-11-12T08:00:00Z", "why": "nothing pickable"}
-    fleet.sessions = [
-        {**badged("orc-ao", "ao-grind", state="idle"), "tail": [], "out_of_work": out},
-        {**badged("grind-1", "ao-grind", state="idle"), "tail": [], "out_of_work": out},
-    ]
-    (row,) = [r for r in client.get("/api/teams").json()["teams"] if r["name"] == "ao-grind"]
-    assert row["concluded"] is not None
 
 
 @pytest.mark.integration

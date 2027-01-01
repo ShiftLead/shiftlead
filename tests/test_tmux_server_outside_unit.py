@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 from conftest import kill_private_server, private_socket_name
@@ -179,82 +179,6 @@ REFUSED = "the tmux server's unit shiftlead-tmux.service is installed and not ru
 def _refusing(agent, monkeypatch, why: list[str | None]):
     """The server's refusal stood in for, by the list's one item: a string refuses, None lets the start go."""
     monkeypatch.setattr(agent, "_server_refusal", lambda: why[0])
-
-
-@pytest.mark.first_shape
-async def test_a_schedules_reset_under_a_refusal_waits_and_fires_once_the_unit_runs(agent, monkeypatch):
-    import test_schedule as ts
-
-    from sessionorc.agent_common import SCHEDULE_LATE
-
-    replays = await ts._setup(agent, monkeypatch, ts._rec("grinder-ao-1"))
-    why: list[str | None] = [REFUSED]
-    _refusing(agent, monkeypatch, why)
-    now = datetime.now(UTC)
-    past = now - timedelta(minutes=2)
-    ts._reading(agent, past + timedelta(days=7))
-    agent._host_rec.setdefault("teams", {})["g"] = {
-        "schedule_next": {"profile": "grind", "window": "week", "at": ts._iso(past)},
-        "work_waiting": {"at": "x", "members": {}},
-    }
-    await agent._schedules(now)
-    rec = ts._rec_of(agent)
-    assert replays.calls == [] and "schedule_fired" not in rec, "a refused start is no start"
-    assert rec["schedule_next"]["at"] == ts._iso(past) and rec["schedule_next"]["held"] == "tmux"
-    # the wait's why reaches both surfaces in its own words, never a node's link (§6 *Schedule*, §4.5a starts note)
-    starts = agent._schedule_starts("g", {"start": "reset", "profile": "grind", "window": "week"}, now)
-    assert starts == {"at": ts._iso(past), "held": "tmux"}
-    from shiftlead import cli
-    from shiftlead.ui import uiconf
-
-    rule = {"start": "reset", "profile": "grind", "window": "week"}
-    assert cli._schedule_words({"schedule": rule, "starts": starts}).endswith(" (held for the tmux server's unit)")
-    monkeypatch.setattr(uiconf, "_read", {"person": {}, "migrate": [], "teams": {}})
-    uiconf.set_read({"teams": {"g": {"schedule": rule, "starts": starts}}})
-    assert uiconf.team_starts("g").endswith(" · held for the tmux server's unit")
-    rec["schedule_next"]["held"] = True  # a record written before the why: a link, as it was
-    assert agent._schedule_starts("g", rule, now)["held"] == "link"
-    rec["schedule_next"]["held"] = "tmux"
-    assert "work_waiting" in rec, "rule 8's mark stays while nothing started"
-    await agent._schedules(now + SCHEDULE_LATE + timedelta(minutes=5))
-    assert replays.calls == [] and "schedule_fired" not in ts._rec_of(agent), "a held reset is never counted late"
-    why[0] = None  # the unit's server answers: the same reset fires
-    await agent._schedules(now + SCHEDULE_LATE + timedelta(minutes=6))
-    assert [c[0] for c in replays.calls] == ["grinder-ao-1"] and ts._rec_of(agent)["schedule_fired"] == ts._iso(past)
-
-
-@pytest.mark.first_shape
-async def test_rule_8s_start_under_a_refusal_is_held_and_counts_no_start(agent, tmp_path, monkeypatch):
-    import test_work_start as tw
-    from conftest import park_ticks
-
-    from sessionorc import settings as settings_mod
-
-    await park_ticks(agent)
-    settings_mod.save({"teams": {"g": {"on_work": "start"}}})
-    replays = tw._Replays()
-    monkeypatch.setattr(agent, "_replay", replays)
-    why: list[str | None] = [REFUSED]
-    _refusing(agent, monkeypatch, why)
-    later = await tw._settled(agent, tmp_path, tw._rec("grinder-ao-1"))
-    for _ in range(4):  # an hour of ticks with the unit down: more than WORK_STARTS_DAY, each spaced past WORK_EARLY
-        await agent._work_marks(later)
-        later += timedelta(minutes=31)
-    rec = tw._team_rec(agent)
-    assert replays.calls == [] and rec["work_waiting"]["held"] == {"why": "tmux"}
-    assert "work_started" not in rec, "a start the server refused is counted toward no daily cap"
-    why[0] = None
-    await agent._work_marks(later)
-    assert [c[0] for c in replays.calls] == ["grinder-ao-1"] and len(tw._team_rec(agent)["work_started"]) == 1
-
-
-def test_the_tmux_hold_has_words_on_the_start_row_and_the_stuck_row():
-    from shiftlead.ui import inbox
-
-    assert inbox._stuck_team_words({"team": "g", "held": {"why": "tmux"}}, datetime.now(UTC)) == (
-        "g waits for the tmux server's unit to run"
-    )
-    assert inbox.work_held({"why": "tmux"}, datetime.now(UTC)) == "the tmux server's unit is not running"
 
 
 async def test_the_tick_says_the_refusal_once_and_no_restart_line(agent, tmp_path, monkeypatch, caplog):
@@ -472,33 +396,3 @@ async def test_an_agent_started_with_the_unit_installed_and_down_serves_and_refu
 
 # TD-2848: a team's start is held only where a record it would replay here makes a pane (design §4.1, §6 *Schedule*).
 # An unattended seat is written held, with none: a team whose only records here are seats starts under a refusal.
-
-
-@pytest.mark.first_shape
-async def test_a_team_whose_records_here_are_unattended_seats_alone_starts_under_a_refusal(agent, monkeypatch):
-    import json
-
-    import test_schedule as ts
-
-    from sessionorc import paths
-
-    seats = [ts._rec(f"{r}-ao", seat={"trigger": "asks"}, out_of_work=None, lane=[]) for r in ("techlead", "reader")]
-    far = ts._rec("grinder-ao-1")  # a wound-down team needs a declared member: it runs on a linked node
-    replays = await ts._setup(agent, monkeypatch, *seats, far)
-    far.host = "far"
-    (paths.launch_dir() / f"{agent._address(far)}.json").write_text(json.dumps({"name": far.id}), encoding="utf-8")
-    agent._link_muxes["far"] = object()
-    _refusing(agent, monkeypatch, [REFUSED])
-    here = ts._rec("grinder-ao-2")
-    here.host = agent.host
-    assert await agent._team_refused([*seats, here]) == REFUSED, "a record here that makes a pane is refused"
-    now = datetime.now(UTC)
-    past = now - timedelta(minutes=2)
-    ts._reading(agent, past + timedelta(days=7))
-    agent._host_rec.setdefault("teams", {})["g"] = {
-        "schedule_next": {"profile": "grind", "window": "week", "at": ts._iso(past)}
-    }
-    await agent._schedules(now)
-    got = {c[0]: c[3].get("held") for c in replays.calls}
-    assert got == {"techlead-ao": True, "reader-ao": True, "grinder-ao-1": False}, "a held seat held the start"
-    assert ts._rec_of(agent)["schedule_fired"] == ts._iso(past)

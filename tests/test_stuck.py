@@ -342,29 +342,6 @@ def test_board_read_and_opened_follow_the_clock():
     assert stuck.opened({**first, "asked": True}, "fx", None, NOW, asked=True)["asked"] is True
 
 
-@pytest.mark.unit
-def test_team_reason_reads_a_team_none_of_whose_crew_is_live():
-    done = {"at": _z(NOW)}
-    a = member("a", "exited", out_of_work=done, lane_seen={"ids": [KEY]})
-    b = member("b", "exited", out_of_work=done)
-    by_person = member("p", "closed", closer={"by": "person", "at": _z(NOW)})
-    assert stuck.team_reason("beta", [by_person], None, KEY)["held"] == {"why": "stopped"}, "a person's Stop"
-    assert stuck.team_reason("beta", [a, b], None, KEY) == {
-        "state": "team",
-        "team": "beta",
-        "held": {"why": "wound_down"},
-    }, "wound down with the line seen and unpicked"
-    assert stuck.team_reason("beta", [a, b], None, "board:zz")["held"] == {"why": "stopped"}, "not running"
-    mark = {"members": {"a": [KEY]}, "held": {"why": "day", "count": 3}}
-    assert stuck.team_reason("beta", [a, b], mark, KEY)["held"] == {"why": "day", "count": 3}
-    assert "held" not in stuck.team_reason("beta", [a, b], {"members": {"a": [KEY]}}, KEY), "waits for your Start"
-    held_only = {"members": {}, "seats_held": {"ao-rv": 1}}
-    assert stuck.team_reason("beta", [a, b], held_only, KEY)["held"] == {"why": "wound_down"}, "a held-only mark"
-    crashed = member("c", "exited", ended={"why": "crash"})
-    assert stuck.team_reason("beta", [crashed], None, KEY) is None, "crashed out: each member's own state"
-    assert stuck.team_reason("beta", [a, member("live")], None, KEY) is None, "a live member: read each"
-
-
 @pytest.mark.integration
 async def test_an_idle_claimant_reads_its_own_idle_start_while_the_clock_keeps_its_claim(home):
     claim = NOW - timedelta(minutes=30)
@@ -450,22 +427,12 @@ async def test_a_released_line_is_clocked_from_the_release_and_goes_back_to_its_
     assert "holder" not in home._host_rec["stuck_open"][KEY], "a lease past LEASE_TTL holds nothing"
 
 
-@pytest.mark.first_shape
 @pytest.mark.integration
-async def test_a_team_held_at_day_reads_that_reason_and_a_line_no_lane_takes_reads_no_lane(home):
-    done = {"at": _z(NOW - timedelta(hours=4))}
-    put(home, member("a", "exited", out_of_work=done), member("b", "exited", out_of_work=done))
-    home._host_rec.setdefault("teams", {})["beta"] = {
-        "work_waiting": {"members": {"a": [KEY]}, "held": {"why": "day", "count": 3}}
-    }
+async def test_a_line_no_lane_takes_reads_no_lane(home):
+    home._first_shape_off = False  # no lane is read after the cut-over (§4.9e)
+    put(home, rec("solo", repo="/repos/other", lane=["free-pick"]))
     await home._stuck_pass(NOW)
     await home._stuck_pass(NOW + OWAIT + timedelta(minutes=1))
-    row = home._host_rec["stuck"][KEY]
-    assert row["reason"] == {"state": "team", "team": "beta", "held": {"why": "day", "count": 3}}
-    assert "actor" not in row, "a team's names no actor"
-    home._host_rec["teams"].pop("beta")
-    put(home, rec("solo", repo="/repos/other", lane=["free-pick"]))
-    await home._stuck_pass(NOW + OWAIT + timedelta(minutes=2))
     assert home._host_rec["stuck"][KEY]["reason"] == {"state": "no_lane"}
 
 
@@ -644,13 +611,6 @@ def test_waiting_until_is_the_earliest_instant_when_every_actor_names_one():
     assert stuck.comes_back({"state": "limited"}, rec("l2", "limited")) is None, "no reset known"
     assert stuck.comes_back({"state": "scheduled", "start_at": _z(soon)}) == soon
     assert stuck.comes_back({"state": "gated", "gate": {"profile": "p", "resets": _z(soon)}}) == soon
-    started = NOW - timedelta(minutes=20)
-    early = {"state": "team", "team": "beta", "held": {"why": "early", "started": _z(started)}}
-    assert stuck.comes_back(early) == started + timedelta(minutes=30)
-    assert stuck.comes_back({"state": "team", "held": {"why": "usage", "profile": "p"}}) is None, "usage, no resets"
-    # rule 8 writes `until` only once the team's stop time has passed: its instant is behind, and the person clears it
-    for at in (NOW - timedelta(minutes=5), soon):
-        assert stuck.comes_back({"state": "team", "held": {"why": "until", "until": _z(at)}}) is None, "until: a need"
     assert stuck.comes_back({"state": "idle"}) is None
 
 
@@ -827,34 +787,6 @@ async def test_a_registry_name_unlike_its_directory_mutes_that_repos_line(home):
         assert home._host_rec["stuck"][KEY]["repo"] == "fx", "read, not dropped as off the roster"
     finally:
         home.person_inbox[:] = [e for e in home.person_inbox if e.id != "m-k"]
-
-
-@pytest.mark.first_shape
-@pytest.mark.integration
-async def test_a_team_held_early_waits_and_its_flip_is_pushed(home):
-    done = {"at": _z(NOW)}
-    put(home, member("a", "exited", out_of_work=done, lane_seen={"ids": []}))
-    started = NOW - timedelta(minutes=20)
-    mark = {"members": {"a": [KEY]}, "held": {"why": "early", "started": _z(started)}}
-    home._host_rec["teams"] = {"beta": {"work_waiting": mark}}
-    home._host_rec["stuck_open"] = {KEY: {"at": _z(NOW - timedelta(hours=3)), "repo": "fx"}}
-    try:
-        await home._stuck_pass(NOW)
-        assert home._host_rec["stuck"][KEY]["reason"]["held"]["why"] == "early"
-        assert (await home.rpc_host())["stuck"][KEY]["waiting_until"] == _z(started + timedelta(minutes=30))
-        pushes = []
-        real = home._push_changes
-
-        async def counted():
-            pushes.append(1)
-            await real()
-
-        home._push_changes = counted
-        await home._stuck_pass(started + timedelta(minutes=31))  # its instant passed: a need again, nothing stored
-        assert "waiting_until" not in (await home.rpc_host())["stuck"][KEY] and pushes == [1], "the flip is pushed"
-    finally:
-        home._host_rec.pop("teams", None)
-        home.__dict__.pop("_push_changes", None)
 
 
 @pytest.mark.integration

@@ -5,12 +5,10 @@ record, and rule 8 never replays a record carrying it."""
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 
 import pytest
-from conftest import park_ticks, wait_for
+from conftest import park_ticks
 from test_anchor_retired import _shell
-from test_person_restart import _member, _state
 
 from sessionorc import agent_common, models, paths
 from sessionorc.client import AgentError, LocalClient
@@ -46,16 +44,3 @@ async def test_a_held_create_writes_an_extra_closed_with_its_mark_on_the_record_
         live = (await person.call("create", **_shell(tmp_path, "g-5", scale={"line": "g"})))["id"]
         assert agent.sessions[live].scale == {"line": "g"}
         await person.call("kill", id=live)
-
-
-@pytest.mark.integration
-async def test_rule_8_never_replays_an_extra(agent, composerstubs, tmp_path):
-    await park_ticks(agent)
-    async with LocalClient() as person:
-        kept = await _member(agent, person, tmp_path, name="kept", team="g")
-        extra = await _member(agent, person, tmp_path, name="kept-4", team="g", scale={"line": "kept"})
-        for sid in (kept, extra):
-            await person.call("kill", id=sid)
-            assert await wait_for(lambda sid=sid: _state(agent, sid, "exited"), timeout=5)
-    got = [r.id for r in agent._work_replays(list(agent.sessions.values()), datetime.now(UTC))]
-    assert got == [kept], "an extra is filled at the work by rules 3 and 14, never replayed by a start"

@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks, wait_for
 
-from sessionorc import naming, work
+from sessionorc import naming
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import PR_CLOSED, MailEntry, ProgressEntry
 
@@ -245,14 +245,3 @@ async def test_a_renamed_replay_renews_the_carried_claim_once(agent, tmp_path):
         assert carried.ref == "TD-001" and carried.at == new.restarts[-1]["at"] != then
         for i in (sid, new.id):
             await person.call("kill", id=i)
-
-
-def test_a_member_that_declared_none_beside_a_waiting_claim_reads_unfinished():
-    rec = {
-        "id": "w", "name": "w", "state": "idle", "unattended": True,
-        "out_of_work": {"at": "2026-10-17T20:00:00Z", "why": "only waiting claims"},
-        "progress": [{"ref": "TD-001", "status": "claimed", "review_pr": 11, "source": "declared"}],
-    }  # fmt: skip
-    asked = work.waiting_of([_steer("w", "TD-001")])
-    got = work.finished([rec], waiting=asked)
-    assert got and got["why"] == ["w waiting on the person: TD-001, until " + work.bound_words(asked["w"][0]["bound"])]

@@ -1,7 +1,7 @@
 """Told on Telegram when nobody is looking (design §4.10, TD-319 slices 1 and 2): the home's pass over
 the rows that newly stop a session or a team — a state row `permission`, `question` or `needs`, an
 identity alarm, an open `ask` in the person inbox, an outcome reported `blocked`, a record the tick
-could not restart, a wound-down team whose lanes gained work under `on_work: ask`, an account whose CI
+could not restart, an account whose CI
 never starts (TD-687) — telling each once
 it has stood `notify.HOLD`, is still there, is not snoozed and was not on a visible page, bounded by
 `notify.BURST`; the send, a detached child under Doppler; and `notify_test`. A mixin `HostAgent`
@@ -25,7 +25,6 @@ from sessionorc import killed as killed_mod
 from sessionorc import push as push_mod
 from sessionorc import queue as queue_mod
 from sessionorc import settings as settings_mod
-from sessionorc import work as work_mod
 from sessionorc.agent_common import RpcError, _parse, log
 from sessionorc.mail import PERSON
 from sessionorc.models import Session, now_iso, reference_of
@@ -69,13 +68,6 @@ def _card(
     return queue_mod.mail_card(e.about, words, index, askers.get(e.id), needs, getattr(e, "pr", None))
 
 
-def _work_ids(mark: dict[str, Any]) -> list[str]:
-    members = mark.get("members") if isinstance(mark.get("members"), dict) else {}
-    ids = [str(i) for v in members.values() if isinstance(v, list) for i in v]
-    ids += [str(q.get("ref")) for q in mark.get("questions") or [] if isinstance(q, dict) and q.get("ref")]
-    return list(dict.fromkeys(ids))
-
-
 def _person_rows(
     e: Any, graph: Mapping[str, Session], index: dict[str, tuple[str, str]], askers: Mapping[str, str]
 ) -> dict[str, _Row]:
@@ -99,46 +91,6 @@ def _person_rows(
     return rows
 
 
-def _held_rows(team: str, mark: dict[str, Any], graph: Mapping[str, Session]) -> dict[str, _Row]:
-    """The questions on seats a team's stop time held (§6 rule 8, TD-1564): a row of their own, with lane ids or
-    without, whatever `on_work` and its bound — told once from `seats_held_at`, never again for a rising count or a
-    second seat; its link and snooze the team-start row's. A person's stop: never."""
-    held = mark.get("seats_held")
-    if not (isinstance(held, dict) and held and mark.get("seats_held_by") == "until"):
-        return {}
-    k = f"work:{team}"
-    seats = [(graph[a].name or a) if a in graph else a for a in held]
-    n = sum(v for v in held.values() if isinstance(v, int))
-    line = notify.held_line(team, n, seats)
-    return {f"held:{team}": _Row(str(mark.get("seats_held_at") or ""), line, k, f"{k}|work")}
-
-
-def _work_rows(team: str, mark: dict[str, Any], graph: Mapping[str, Session], on_work: str) -> dict[str, _Row]:
-    """The row of a team whose lanes gained work (§6 rule 8), where there is one to tell."""
-    stopped = mark.get("stopped") if isinstance(mark.get("stopped"), dict) else None
-    if stopped is not None:
-        # a stopped team is never started, so its row is told under `ask` and `start` alike — unless the
-        # person stopped it, which is a fact kept in view, not a question (§6 rule 8, TD-781)
-        if stopped.get("by") == "person":
-            return {}
-    elif mark.get("held") or on_work != "ask":
-        return {}  # under `on_work: start` a held mark is the home's own wait, and nobody's stop
-    ids = _work_ids(mark)
-    if not ids:
-        return {}
-    k = f"work:{team}"
-    if stopped is not None:
-        line = notify.work_line(team, len(ids), stopped=True)
-    else:
-        # a team that runs on names its finished members (TD-466): the home wrote the mark for them alone
-        # *runs on* as the home reads it: its crew alone, a person's session in it keeps nothing live
-        crew = work_mod.crew(r for r in graph.values() if r.team == team)
-        live = any(r.state not in work_mod.DEAD for r in crew)
-        finished = [str(m) for m in mark.get("members") or {}] if live else None  # keyed by name
-        line = notify.work_line(team, len(ids), finished)
-    return {k: _Row(str(mark.get("at") or ""), line, k, f"{k}|work")}
-
-
 class NotifyMixin:
     def _notify_rows(self) -> dict[str, _Row]:
         """Every row standing now that is told when it stops someone, by a key of its own; each `line`
@@ -148,7 +100,6 @@ class NotifyMixin:
         rows = self._notify_state_rows(graph, index)
         rows.update(self._notify_restart_rows(graph, index))
         rows.update(self._notify_mail_rows(graph, index))
-        rows.update(self._notify_team_rows(graph))
         rows.update(self._notify_spell_rows(datetime.now(UTC)))
         rows.update(self._notify_killed_rows())
         return rows
@@ -213,21 +164,6 @@ class NotifyMixin:
                         until=e.snoozed_until,
                         card=_card(e, index, askers),
                     )
-        return rows
-
-    def _notify_team_rows(self, graph: Mapping[str, Session]) -> dict[str, _Row]:
-        """A wound-down or stopped team whose lanes gained work, and the questions its stop time held."""
-        doc = settings_mod.load()
-        on_work = {
-            name: (t or {}).get("on_work", settings_mod.ON_WORK_DEFAULT) for name, t in settings_mod.teams(doc).items()
-        }
-        rows: dict[str, _Row] = {}
-        for team, rec in (self._host_rec.get("teams") or {}).items():
-            mark = rec.get("work_waiting") if isinstance(rec, dict) else None
-            if not isinstance(mark, dict):
-                continue
-            rows.update(_held_rows(team, mark, graph))
-            rows.update(_work_rows(team, mark, graph, on_work.get(team, settings_mod.ON_WORK_DEFAULT)))
         return rows
 
     def _notify_spells(self, name: str) -> list[tuple[str, dict[str, Any]]]:

@@ -914,17 +914,6 @@ CATALOGUE: tuple[Setting, ...] = (
         when=ONE_TEAM,
     ),
     _s(
-        "team-onwork",
-        "/teams",
-        "When it runs",
-        "When work appears",
-        '[name="on_work"]',
-        fallback=("#teamhead",),
-        keywords="auto start ask wake new entries",
-        helps=("on-work",),
-        when=BEFORE,
-    ),
-    _s(
         "team-reserve",
         "/teams",
         "When it runs",

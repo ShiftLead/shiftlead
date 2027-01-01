@@ -136,17 +136,6 @@ def test_a_sentences_parts_worded_from_one_now_are_its_text():
         assert sum(any(isinstance(p, dict) for p in r["parts"]) for r in rows) >= 9
 
 
-@pytest.mark.unit
-def test_a_held_start_says_its_reset_and_its_last_start_in_its_parts():
-    held = {"why": "usage", "profile": "p", "resets": left(hours=2)}
-    assert ib.work_held(held, T0) == "p is over its line, resets in 2h 0m"
-    assert ib.work_held(held, T0 + timedelta(hours=3)) == "p is over its line"
-    assert ib.work_held_said(held, T0)[1]["until"] == held["resets"]
-    early = ib.work_held_said({"why": "early", "started": ago(minutes=5)}, T0)
-    assert common.said_text(early) == "started 5m ago and wound down again" and early[1]["since"] == ago(minutes=5)
-    assert ib.work_held({"why": "early"}, T0) == "started just now and wound down again"
-
-
 COMPARE = r"""
 import json, sys
 from playwright.sync_api import sync_playwright

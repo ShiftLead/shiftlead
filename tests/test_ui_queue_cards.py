@@ -301,7 +301,7 @@ def test_every_snooze_in_the_row_renderer_is_the_inboxs_alone():
     so a kind added later is caught here too."""
     src = (TEMPLATES / "inbox_row.html").read_text()
     menus = [m.start() for m in re.finditer(r"<summary[^>]*>Snooze", src)]
-    assert len(menus) == 13
+    assert len(menus) == 12
     for at in menus:
         assert src[:at].rstrip().rsplit("\n", 2)[-2].strip() == "{%- if not drawn_on_queue %}", src[at - 200 : at]
     assert "{% set drawn_on_queue = true %}" in (TEMPLATES / "queue_mail.html").read_text()

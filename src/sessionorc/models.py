@@ -217,7 +217,6 @@ HOME_OWNED = frozenset(
         "fill_lapsed",
         "stop_held",
         "closed_for",
-        "finished_sent_at",
         "restart_blocked",
         "restart_blocked_sent_at",
         "nudged_at",
@@ -1607,9 +1606,9 @@ class Session:
     # replaced reported `done` since its `created` and what it claimed and did not close (§4.9a,
     # TD-249: the new record keeps none of the old one's `progress`), and `error` the text of a
     # replay that failed, which counts all the same (save a node's refusal of a built-in seat's or the director's
-    # list, which writes no entry, §4.9d *How each one runs*), and `said` a `wanted` one's own why (rule 9's
-    # note, TD-468) — carried across the tick's own supersede so the count survives the restart it
-    # counts, and empty on any other create (a
+    # list, which writes no entry, §4.9d *How each one runs*), and `said` a `wanted` one's own why (TD-468) —
+    # carried across the tick's own supersede so the count survives the restart it counts, and empty on any other
+    # create (a
     # person's Resume starts it again; a person's Restart leaves the one entry `{at, why: person}`,
     # which never counts — §6 rule 2, TD-250). `restart_ceiling` is `{at, count}` once `RESTART_CEILING` is
     # reached: the tick stops and the session is a person's. Both the home's (§4.4a).
@@ -1632,9 +1631,6 @@ class Session:
     # longer matches: what tells the tick's failed restart from a person's Close (§6 rule 2, TD-237,
     # TD-238). The home's, so an older node is sent nothing new.
     closed_for: dict[str, Any] | None = None
-    # Rule 9's (§6, TD-241): when the home typed the fixed *your team is finished* line at this
-    # record, the team's manager; from then its close waits `WRAPUP_GRACE`. The home's.
-    finished_sent_at: str | None = None
     # Rule 2, the wanted restart (§6, TD-103 slice 4): a `restart_wanted` with work left is not
     # restarted. `restart_blocked_sent_at` is when the one fixed send naming what is left was typed,
     # and `restart_blocked` is `{at, dirty, unpushed}` once the git fields still show work

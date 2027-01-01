@@ -183,8 +183,7 @@ is agent code and needs no grant; a session doing the same work does.
   *When they run*; the sorter's record it writes whether or not any team is started, §4.9d) — the person's standing
   word, given by a Start or a schedule — and it writes the director's record wherever `org.yml` has a `director:`. Under
   the first shape the host agent starts nothing new by itself, and what it starts again without a press at the time is a
-  person's standing word — a schedule, or rule 8's `on_work: start`, which starts the team, or one member of a team that
-  runs on, or a team's `max` (§4.9 *Scaling with the work*, TD-1529), which fills an **extra** a Start (`ao team start`,
+  person's standing word — a schedule, or a team's `max` (§4.9 *Scaling with the work*, TD-1529), which fills an **extra** a Start (`ao team start`,
   Apply's *starts*) already wrote held under a `max` not written `off`, as a Start writes a manager on call; a schedule
   is a person's to turn on and is off by default, and a `max` is on by default only for a team defined after td-max
   lands (§4.9 *On by default*). A restart re-creates a session the person or `ao team start` already chose to run, or
@@ -306,11 +305,10 @@ is agent code and needs no grant; a session doing the same work does.
      and did not close, from the old record's `progress`, and a wanted restart's `pushed: <sha>` where its
      mark carried one (§4.9a *A pushed commit is new work*, TD-1900), which the new record does not keep but for
      its waiting claims, rule 5);
-     **the mail is kept**: every replay of the tick's — this rule's, rule 2's, rule 7's and
-     rule 8's — is a `create` with `keep_mail` (§4.9b), so the closed run's inbox and outbox move
+     **the mail is kept**: every replay of the tick's — this rule's, rule 2's, rule 7's — is a `create` with `keep_mail` (§4.9b), so the closed run's inbox and outbox move
      to the new record and a reply to an `ask` the run before sent — a reader's to a held PR's,
      rule 11 — lands on a thread the new record holds; `why` is `crash`, `wanted` or `fill` (and
-     `start`, `schedule`, rule 7's `brief` and rule 8's `work`, each named where it is written),
+     `start`, `schedule`, rule 7's `brief`, each named where it is written),
      and a replay that failed keeps its `why` and adds `error` (the text), so a failed entry still
      says what it was trying. **A lost brief** (§4.1 *A launch whose hook never comes is recovered*, TD-717): a supervised record marked *no hook since launch*, a seat included, is closed by the tick and replayed once on the next tick with `why: lost-brief`, counted in `RESTART_CEILING` and not in the fill ceiling, a seat's replay repeating its fill's context (the sorter's is never replayed, but filled afresh: §4.9f *A fill that ends with no answer*, *Built by TD-3636*); a record that came from such a replay and loses its brief again is not replayed and is the person's (*Inbox row: restart*, *brief lost twice*). At the ceiling the policy stops, writes `restart_ceiling: {at, count}`
      on the record, and the session is a person's: the card's slot says *restarts exhausted · 3 in
@@ -577,8 +575,7 @@ is agent code and needs no grant; a session doing the same work does.
      something already due fills at once** — a question in the mail a Start keeps (`keep_mail`;
      the held create moves the mail as a fill does), a member `needs-you` from the first minute —
      by this rule and no Start-time case: the Start itself is never a cause.
-     **A replay of the team writes its seats the same way**: rule 8's start and §6 *Schedule*'s
-     replay at a reset hand every seat record they replay — the manager on call, the techlead, any seat with a trigger — to `create` with `held` and `keep_mail`: `closed`, no
+     **A replay of the team writes its seats the same way**: a replay hands every seat record they replay — the manager on call, the techlead, any seat with a trigger — to `create` with `held` and `keep_mail`: `closed`, no
      pane, the launch record, the mail moved, `closer: {by: start, why: held}`, its `restarts` entry
      the replay's (`why: work` or `schedule`, the start's `ids`, `start` and `of`) with **`held:
      true`**. A replayed seat is on call again with its trigger standing, and the first tick fills it
@@ -652,7 +649,7 @@ is agent code and needs no grant; a session doing the same work does.
      or the stop time's**: among the team's current crew records (not superseded, not sat out, not run-only),
      leaving out a record whose end is rule 3's own close of a seat (the end `record_end` reads: no `ended`, and
      `closer.why` `seat`, the tick closing a seat between questions),
-     the newest end and those within `FINISHED_SETTLE` of it are read as rule 8 reads a stopped team's
+     the newest end and those within `FINISHED_SETTLE` of it are read as *How a team stopped* below says
      (`_how_stopped`: the person's Stop, Close, Kill or a Wind down left undeclared is `person`; the team's stop
      time is `until`), and the seat is held where they say `person` or `until` — one helper,
      `work.seats_held_by(records) -> {by, at} | None`; and one predicate over it, `work.held_for(r, records)` — a
@@ -676,19 +673,14 @@ is agent code and needs no grant; a session doing the same work does.
      waiting on a held seat lapses at its bound and a `steer` takes its default, as on any closed seat. The
      next **Start** lifts it: `create` replaces each closed record in place with a fresh one carrying no
      `stop_held`, its members and its `asks` seat started live (or `scheduled`, a start time's, which is not
-     `DEAD`) and a seat rule 8's start, or the schedule's (`_schedule_start`), replays held carrying the start's
-     own closer (`{by: start, why: held}`),
+     `DEAD`) and a seat a start replays held carrying the start's own closer (`{by: start, why: held}`),
      which `_how_stopped` reads as neither word — so a team with members has someone live, a team of seats
      alone reads no word, and a held seat is filled on its standing cause on the next pass, its mail intact — a seat the person
      killed, `exited` rather than closed, keeps its mail through the Start as a closed one does (the Start's
      `keep_mail` asks for a held holder in either state).
      (For a team that is not switched; a switched team's rule is *Schedule*'s *After the cut-over*.)
-     A team stopped by its stop time is not started again by its schedule (`_schedule_start` starts only a team
-     that reads wound down), so its seats hold until the person's Start, while one that wound down by its stop
-     time is started by the schedule at a reset, which lifts the hold; a wound-down team is started by rule 8 for lane news
-     under `start`, which lifts the hold as a Start does, but **never for a held seat's questions alone** (a
-     mark with no lane ids starts nothing). A person's Restart or Open of one record of the team makes its crew
-     live, which lifts the hold on its other seats too: they fill on their causes, as the person's act says. A seat whose team's last end was
+     A person's Restart or Open of one record of the team makes its crew live, which lifts the hold on its other
+     seats too: they fill on their causes, as the person's act says. A seat whose team's last end was
      another's — a crash the restart rules gave up on, a kill by a session, members that finished and were
      closed, or none but rule 3's own closes (a team of seats alone between questions) — is filled as above,
      as TD-1128 made it (*whatever its team*, §4.10 *A team or a repo as the address*): running out of work is
@@ -696,6 +688,41 @@ is agent code and needs no grant; a session doing the same work does.
      finishing, is a Stop like any other, so a team of seats alone whose idle seat the person closed holds until a
      Start. So a Stop the home undoes is no longer possible, and cross-repo filing keeps its seat-only and
      wound-down teams.
+     **How a team stopped** (`work.stopped_by`; TD-781) is read over the team's **current** crew records (not
+     superseded, not sat out, not run-only), as `{by, at}`:
+     - A record's **end** is its `ended.at` where `ended` stands, else `closer.at`, else
+       `closed_at` (a record closed before those fields existed). A Close that tidies an exited
+       card later does not move it. `at` is the newest end among those records, rule 3's own seat
+       closes included, so a team of seats alone keeps its instant.
+     - `by` is read from **the team's ending** alone: leaving out rule 3's own seat closes (the end
+       `record_end` reads is a `closer` with `why: seat`, TD-1564, the filter the hold above reads), the
+       records whose end falls within `FINISHED_SETTLE` of the newest end that remains (`other` where none
+       remains). A member the person closed a day earlier, while other members ran
+       on and ended later, does not decide how the team stopped; where the team ran on only on its seats
+       after that Close, rule 3's closes are left out and that Close is its ending — the person's (TD-1564).
+       It is `person` where one of the window's records was ended by the person:
+       - its `ended.by`, or for a record with no `ended` its `closer.by`, names the person (Stop
+         now, a Close, a Kill); or
+       - it left on its own after a wrap-up the person sent (Wind down, Wrap up). Such a record's
+         end names nobody, so the wrap-up send stamps **`wrapup_by`** beside `wrapup_at`, read
+         from the caller as `closer` is; or
+       - an older record was closed by the tick after the person wound it down: its closer's `by` is `tick`, its
+         `why` `wind_down`, and its `wind_down.by` or `wrapup_by`, as the record holds it, is the
+         person (TD-1895); or
+       - it closed itself (its closer's `by` its own id) after the person's wrap-up, or, marked, left on
+         its own naming nobody after the person wound it down, its `wind_down.by` the person where a
+         later send of the person's cleared its `wrapup_by`, read by its `wind_down.at` against the stop
+         time's stamp as `wrapup_at` is (TD-1895). The manager (`work.manager_of`) carries no member's mark
+         (§4.9a *The manager is not marked*; an inert one changes nothing here) and reads by its `wrapup_by`.
+         A tick's close for any other cause names nobody; such a close after a session's wind-down reads as
+         that session's, `other`.
+
+       A record written before TD-4749 may hold `wound_down_by: person` on a finished close, and reads as the
+       person's by it. Otherwise it is `until` where one's `ended.why` or `closer.why` is the stop time's own
+       word, `stop time`, as the tick writes it when it ends a record at its `run_until`, or where one
+       whose end names nobody carries `wrapup_sent_at`, the stop time's own wrap-up stamp (§4.4a),
+       as `wrapup_by` (or, where a person's send cleared it, a marked record's `wind_down.by`) is the
+       person's. Otherwise it is `other`.
   4. **The idle nudge.** A supervised member that has been hook-confirmed `idle` for `IDLE_NUDGE`
      (twenty minutes) with **open work on its record** — a `lane` reference with no `done` or
      `dropped` entry, a declared `claimed` entry with no `done` or `dropped` that is not a waiting
@@ -768,7 +795,7 @@ is agent code and needs no grant; a session doing the same work does.
   judgement the seat is for; a second list in `org.yml` would be the same rule in two places, and
   the host agent matching a prompt's text is a policy acting on text (this section's first rule).
   The second reading of the ledger goes with the round: rule 6 tells a dropped lease and an entry
-  that became pickable, rule 8 a team that wound down, and the member's own `none --why` names
+  that became pickable, and the member's own `none --why` names
   what it saw and left. **On call is the default**: a definition with no `on_call` means the seat
   for a manager of the `manager` role (§4.9: the template with a seat's shape is that role's, so
   another role's manager stands unless its definition says `on_call: true`), and every team takes
@@ -780,11 +807,7 @@ is agent code and needs no grant; a session doing the same work does.
   *first reads* under the readings that need them. A switched team has no manager, and this repo
   keeps no supplement for one (§4.9d *Where a switched team's repo rules are named*, TD-2522). The standing manager's brief
   (`manager.md`, 4,200 words, reading §4.8 and §6 whole and the cadence's rules, §4.8 *A brief carries its role's guide to the cadence*) is `on_call: false`'s
-  alone. The wind-down is rule 9's whichever shape the manager has: a manager on call that is
-  closed is not live, so the reading holds without it, the home closes the members and writes the
-  announcement, and the seat is not filled for a finished team — every act the manager's last
-  round made (the declaration, the note, the board lines) is a row or a note the home already
-  writes: an orphaned question, a member left open, a refused start. With the four rules on the
+  alone. With the four rules on the
   tick a standing manager's round is the fallback timer alone — `ao wait` on an hour, not ten
   minutes. The briefs carry none of the four rules — a brief is read at team start, so a team
   started before a change keeps the old words until its next start — and the restart ceiling, the
@@ -806,7 +829,7 @@ is agent code and needs no grant; a session doing the same work does.
      member is still idle and over. **A seat is never sent the line**: an `auditor`, `sweeper` or `fact-checker` seat keeps
      the bound its preset writes, and it shows on its card and on its `ao` replies, but a seat is not a member and ends by
      its own outcome. **A waiting claim is not in progress, for this rule and rule 4**
-     (TD-820; and for rule 7's boundary, TD-1485; rules 9 and 3, the flow's restart (§4.9c) and §4.10 still count it as in progress):
+     (TD-820; and for rule 7's boundary, TD-1485; rule 3, the flow's restart (§4.9c) and §4.10 still count it as in progress):
      a claim whose PR is open (the claim's `pr` or `review_pr`, TD-814) **and**
      whose next move is someone else's — the *waiting* reading of §4.2: an open `ask` or `steer` of
      the member's about that reference, or its ask held in a seat's `prs_waiting.asks`. A designer's
@@ -849,7 +872,7 @@ is agent code and needs no grant; a session doing the same work does.
      the ids of the entries in its repo's ledger reading (§4.4 *Repo facts*) that **match its
      lane**, and cleared with `out_of_work`. An entry that settles (§4.4 *A new entry settles
      before it is pickable*, TD-707) matches no lane until it has settled, so it is
-     told when a member may take it, and rule 8's news, reading the same lanes, waits the same. An entry marked `waiting` (§4.4 *An entry says what it waits for*, TD-715) is withheld the same way, and told when its `until` day comes or its gate is lifted. **The first write is the ledger as it stood at the
+     told when a member may take it, An entry marked `waiting` (§4.4 *An entry says what it waits for*, TD-715) is withheld the same way, and told when its `until` day comes or its gate is lifted. **The first write is the ledger as it stood at the
      declaration**: the ledger (a file or a directory, §4.4 *Either layout*) as the last commit of `origin/<default>` before
      `out_of_work.at` held it, read from the checkout's history, so an entry merged between the
      declaration and the first tick that looks is new and is told; an entry the checkout's reading
@@ -908,10 +931,7 @@ is agent code and needs no grant; a session doing the same work does.
      work*), of a team servicing the repo, whose `lane` takes the routed order (`lane_matches`: `design-first` in it,
      whatever else it holds, and any `owner:<word>` naming TD-n's `Owner:`, so a design owned by `techlead` and only
      `[design-first, owner:designer]` lanes leave the line `free-pick`'s), that is live (suspended, or with a
-     wrap-up asked, it still counts: the line waits for it as an entry in its lane does) or that rule 8 would
-     start for work (its team wound down and not stopped by the person, or it finished while its team runs on —
-     not sat out and not run-only, rule 8's crew, `work.sat_out`;
-     under `on_work: ask` the answer then waits on the Inbox's team-start row, with no `free-pick` fallback) — and
+     wrap-up asked, it still counts: the line waits for it as an entry in its lane does) — and
      in `free-pick` as before where there is none. The answer is a design's next step (*Go*, *One more round*,
      *Hold: <note>*), its designer knows the round, and a grinder that took it could only carry it to a
      design-first entry, or a *Go* on a line naming no gate to a new `decide` item on the design's gate
@@ -919,17 +939,17 @@ is agent code and needs no grant; a session doing the same work does.
      narrowed by a lane's `owner:<word>` as an entry is. **The design's own designer first**: of the designers to
      reach, the one whose own `progress` names TD-n in its latest word (`claimed` or `done`, the design PR's merge
      being a `done`; never `dropped`), the newest such word winning, is the order's `for` — and the line matches that
-     record's lane alone — rule 6 and rule 8 tell or start it and no other designer; with no such record it
+     record's lane alone — rule 6 tells it and no other designer; with no such record it
      matches every designer's lane. A designer whose record carries a `released` mark for the line (its own drop,
      above) is not *to reach* for that line while the line's `Decided:` equals the mark's `at_drop`, so a repo whose
      only designer dropped it sends it to `free-pick`; once the person answers again it differs, the designer is *to
      reach* once more and stays so (`at_drop` does not move) until it drops the line again, and the line is told to
      it once, as above, if it is then the line's `for` or the line has none. A designer that carries a mark for a line
-     that has no `for` still has a lane that takes the line, so the team card and rules 8 and 13 count it, while
-     rule 6 tells it nothing, accepted; rule 8 may start that designer's wound-down team for the line, and a
-     restart that keeps its name carries no mark, so the started designer is *to reach* and told, with no loop. The mark is read on the current record alone: a restart that keeps
+     that has no `for` still has a lane that takes the line, so the team card and rule 13 count it, while
+     rule 6 tells it nothing, accepted; a restart that keeps its name carries no mark, so the started designer is
+     *to reach* and told, with no loop. The mark is read on the current record alone: a restart that keeps
      its name carries none. **Across a restart** a superseded
-     record (one carrying `superseded_by`: rule 8's start, rule 2's, a resume) never counts: its words **on TD-n**
+     record (one carrying `superseded_by`: rule 2's start, a resume) never counts: its words **on TD-n**
      that decide `for` are read along the record's line of successors (`superseded_by`), the newest record of that
      line standing for it, since a restart carries only `claimed` words and the `done` on TD-n stays on the ended
      record. Once an ended record is removed (at its keep, §4.4 *An ended unattended record goes by how it ended*, TD-3025; §4.10) its words go with it and
@@ -943,7 +963,7 @@ is agent code and needs no grant; a session doing the same work does.
      ever sees a routed line unjoined (the refresh's static readers hand the orders back, and each site that stores
      them — the tick's refresh and a press's re-read of the board — joins them first, before it stores them and before
      the refresh's comparison of old and new). When
-     `for` changes (that record gone past rule 8's reach, its word on TD-n a `drop`, its `released` mark for the line
+     `for` changes (that record gone past every start's reach, its word on TD-n a `drop`, its `released` mark for the line
      written) the line matches the lanes it now matches and is news to each, as an entry that enters a lane is
      (`lane_seen` is the lane's memory, below). The line's lane is the repo reading's, written on its work order
      (`lane: design-first`, `design: TD-n`, `owner` from TD-n, and `for: <record address>` where one is — `id@host`
@@ -952,7 +972,7 @@ is agent code and needs no grant; a session doing the same work does.
      repo reading's `work_orders` by the tick's refresh (every reader reads it there, none recomputes), and read by
      `lane_matches` beside the lane's own record address — called with none, an order with a `for` matches no
      lane, so every caller passes the address of the record whose lane it reads, a team's count included; so the team card, `ao repo`, the Repo page's column, the
-     Inbox's *pickable by <team>* (§4.5 screen 6), rule 8 and rule 13 (whose orders are the stored ones, never re-derived from the board) read the one answer. An order with a `lane` is in no
+     Inbox's *pickable by <team>* (§4.5 screen 6) and rule 13 (whose orders are the stored ones, never re-derived from the board) read the one answer. An order with a `lane` is in no
      team's `rest` (§4.4 *In a team's lanes*). A grinder's claim of the line, taken while it was still
      `free-pick`'s, is a lease like any other and stands when the line leaves its lane: it does the fallback's
      work (§4.9a), carrying *One more round* or *Hold*, never dropping it. The line is still `High` and still a work
@@ -984,7 +1004,7 @@ is agent code and needs no grant; a session doing the same work does.
      lifted, a `Blocked by` that reopened and cleared, an `Owner:` that moved away and back; an id
      the reading does not hold is kept, since an entry absent from the ledger reading is archived
      or origin's moment, not the lane's. The reading is one function (`sessionorc.work`),
-     the memory pruned and the news read in one pass, so rule 6 and rule 8 never disagree on what is new; it keys on the id alone, since
+     the memory pruned and the news read in one pass, so its readers never disagree on what is new; it keys on the id alone, since
      *matches the lane now and did not when last seen* is what being news means, and no kind or
      workability is written beside the id. The promote tells nobody itself: it is one of the ways
      an entry comes back, and the reading sees them all. **Unknown is not *not live***: until the
@@ -1011,10 +1031,7 @@ is agent code and needs no grant; a session doing the same work does.
      lease that lapses unreleased is not (TD-899; under a format-3 flow the lane is told nothing either: the home
      itself offers the entry again to a fresh session of its stage, §4.9c *The home acts only where no session will*); an entry that came off the board is *has become
      pickable*, above, already. **An exited or closed member is not written to**, and its
-     `lane_seen` is kept all the same: what its lane gains while it is gone is rule 8's once its
-     team has wound down. A finished member closed while the team runs on — by rule 9's pass, by
-     its manager, or by itself — is rule 8's *A member that finished while its team runs on*: told
-     nothing where it sits, it is started again alone for what its lane gained. The ledger read is
+     `lane_seen` is kept all the same: nothing is started for what its lane gained. The ledger read is
      against origin (§4.4 *The ledger is read against origin, as the board is*), the checkout's only for an
      entry only the checkout holds, so an entry counts from the moment either holds it.
   7. **Brief changed.** A member reads its brief once, at its start; a restart replays the brief's
@@ -1082,483 +1099,13 @@ is agent code and needs no grant; a session doing the same work does.
      merged text. `org.yml` is not a brief's file: a changed lane, profile or member is a person's
      Start or **Members…**.
 
-  8. **Work for a team that wound down.** A team that winds down closes its members, so rule 6 has
-     nobody to tell. A member the current flow sits out (`closed_for: {why: sit_out}`, §4.9c) is
-     passed over: no lane of it is watched, and `wound_down` skips it as it skips a `finished` one.
-     **A run-only member** (`run_only: true`, §4.9 *A member started from the form*, TD-1149) is
-     never replayed, an exited one included, and a record marked `closed_for: {why: run_ended}` is
-     passed over as a sat-out one is: the home writes that mark on any Close of a run-only record but a
-     person's Restart's own (§4.9; rule 2),
-     when rule 9 concludes its team, and, when the team winds down or is stopped, on every dead
-     run-only crew record not yet marked. While it is live it is a member like any other: `crew` holds
-     it, so it keeps its team from reading wound down, and rule 9 counts it — the team concludes only
-     once it too is finished. The readings below that leave run-only records out (a stopped team's
-     lanes, the `work_waiting` mark's crew) are of a team with nobody live, and leave it out only of
-     what is replayed and watched.
-     The tick keeps `lane_seen` for a member that is gone as it does for a live one, and reads a
-     team as **wound down** as its card does (§4.5a *wound down* note), over the team's
-     **unattended** sessions as the card's reading is (§4.9 *A person in the team*): none of them
-     live, and every one that is not a seat — the record's `seat` field, since the policy, `sessionorc`'s own code, reads no
-     definition — having declared `out_of_work`; a member killed or closed by a person makes it
-     *stopped*, which this rule never starts but still reads (*A team that stopped*, below), and a person's own session in the team changes
-     nothing. The reading is written once (`sessionorc.work`), and the card's is the same function
-     given the definition's seat names. When a wound-down team's member's lane holds a matching id
-     its `lane_seen` does not — the memory pruned as rule 6 prunes it for a member that is gone, so
-     an entry that left the lane before the wind-down and came back after it is this rule's news —
-     and `WORK_SETTLE` (ten minutes) has passed since the home first read the newest of them — a
-     time the home keeps in memory, so a restart of the home starts the settle again — the home
-     writes **`work_waiting: {at, repo, members: {<name>: [ids]}}`**, `repo` being the ledger's, on
-     its own `host` record under the team's name — for its repo, the one registry root its records name (a team works
-     one repo, §4.9, TD-722). It is removed when every
-     member it names is live again (a wound-down team's: any crew session live again), when no id is
-     new, and under `off`; a member's ledger that cannot be read removes nothing, since *could not
-     look* is not *no id new*: what stands stands, its `at` and the settle's memory kept; while more
-     ids settle, what stands stands, its `at` kept, its ids possibly stale until the settle ends.
-     What follows is the team's setting, **`teams.<team>.on_work`** (§5 `settings.yml`), a person's
-     alone:
-     - **`ask`**: the **Inbox row: team start** (§4.5a) under *Needs you* — *ao-grind · wound down
-       00:56 · its lanes gained 3 entries: TD-213, TD-214, TD-223* — whose **Start** is the team
-       card's. Nothing starts until the press.
-     - **`start`**, and what a team with no key has (`ON_WORK_DEFAULT`; TD-466 slice 2): a person's standing press, as a schedule is. The home
-       replays the team: the launch record of every record carrying the badge that ended by the
-       team's own ending, as §6 *Schedule* replays at the reset and under its rules (seats included,
-       each written on call by rule 3's held create and never filled by the start, no launch record no start, a suspended record or one at its ceiling left out — a seat's
-       fills, which rule 3 never counts toward `RESTART_CEILING`, not counted here either), `why:
-       work`, each entry carrying the `ids` it was started for, the start's instant as `start` and
-       `of`, how many records the start set out to replay (so a start whose replays partly fail is
-       still one start, removes the mark, and is counted *n of m* from the records), the records
-       other ones name as a controller first so the lead is up before its members, and every
-       record's mail kept, as a fill's and a Restart's is (§4.10 *The name coming back adopts it*).
-       It starts **the whole team**, a member whose lane gained nothing included: each member picks
-       from its own lane, nobody hands it an entry, and a member with nothing to pick declares `none`
-       again at the cost of one short run. Five bounds, each
-       read before the first replay and each leaving the row of `ask` in its place, saying which: a
-       profile of any member **over its usage line** (§6 *Usage gate*); the team's **stop time**
-       passed and not cleared; **`WORK_STARTS_DAY`** (three) **idle starts** of that team by this rule
-       in the last twenty-four hours, a start being one instant however many records it replayed (the
-       home keeps `work_started: [at]` beside `work_waiting`) — **a start the team worked counts for
-       nothing** (TD-1441; Paul, 2026-11-06: on a day of his answers the cap held a team his Go had
-       just unblocked). A start is *worked* once a record it replayed — one whose newest `restarts` entry is
-       the start's own (`why: work`, `start` equal to its instant) — holds a progress entry it
-       declared itself (`source: declared`, never `derived` from a branch) reading `claimed` or
-       `done`, stamped after that entry's `at`. A member the start did not replay never credits it,
-       nor does a run a later restart of the record began (a person's Start, a schedule's, rule 2's),
-       whose entry is then the newest, nor an unattended seat, which a start replays held and rule 3 fills for a cause
-       (its fill is the newer entry: a cause's fill is not the lanes' work; a seat the start replays
-       live is read as a member is); and the claims the replay renewed (rule 5's waiting claims,
-       TD-820, which `_replay` restamps with its entry's `at`) count for nothing until they move or are declared again — the rule reads
-       the stamp, not the substance, so a member that re-declares a carried reference credits the start,
-       the lenient side and bounded as below. The tick reads it for each start of
-       the day not yet worked, as its own step immediately before `_keep_running` in the tick, ahead of every pass that
-       replays — a replay supersedes the record in place and its progress with it, which is why the
-       reading is kept; so a member that claims and then crashes or restarts itself between two ticks
-       is read before its record is replaced, and one a person restarts by hand inside that interval
-       reads idle (accepted: the error is a start counted, never one spared); a node member's record is
-       read from the home's copy, so a down link reads the last snapshot, and the start stays counted
-       until the link brings the claim — and writes the
-       start's instant into **`work_worked: [at]`** beside `work_started` the tick it first holds, so a record pruned later takes nothing back; both lists
-       drop an instant past the day together, pruned by the same reading. The cap counts `work_started` less `work_worked`; a
-       start not yet read worked — the team still at it — counts, so a team never has more than
-       `WORK_STARTS_DAY` starts on the day it has not yet shown work for. A runaway — a team started
-       into lanes nobody can pick from, wound down, started again — claims nothing, so every one of
-       its starts counts, and the cap holds it as before; one that does work is bounded by
-       `WORK_EARLY`, at most two starts an hour, and before that by `RESTART_CEILING`, since a `why:
-       work` entry is a counted restart: a record with three in two hours is left out of the replay, and
-       a start with none left holds as `nothing` (*no record to start*) — a ceiling, not the expectation: the home writes a
-       member's lane ids into its `lane_seen` on the first tick after its `none` (rule 6), so the same entries are no news
-       again and start nothing. Rule 9's wind-down is unchanged: a team whose
-       lanes hold only entries gated on the person still winds down (rule 9 holds no wind-down on a lane: that would make it a second reader of the lane, below), and
-       the person's answer starts it again, a start its members then work; a start by this rule inside the last
-       **`WORK_EARLY`** (thirty minutes); and its repo **over the team's balance line** (§6
-       *Balance*), read here by the rule itself, since the mark goes with the team's last live
-       member: the team's `balance` against the registry root its records name — one, since a team works
-       one repo (§4.9, TD-722) — and `review` against the queue its ended seats keep. A reading
-       that cannot be told writes no new hold and lifts none, and a standing hold whose repo, lines
-       and limits are unchanged is kept as it stands, so its numbers are the crossing's. A standing
-       balance hold that an earlier bound displaces is kept beside it, as `held.balance`, and read
-       as the standing hold once that bound lifts, so a reading that fails at that moment does not
-       start a team that was over its line. Under `on_work: ask` the rule starts nothing, so it
-       holds nothing back: the mark drops every hold, the balance one with it, and a later `start`
-       reads the line afresh, a failed reading writing no new hold. A person's turn of `on_work` is
-       the person's own start or stop, and is read so. A bound that holds writes
-       **`held: {why}`** on `work_waiting` — `usage` with the `profile` and, when the reading has
-       one, the window's `resets`, `until` with the instant, `day` with the `count` of idle starts, `early` with
-       the last start, `balance` with the `repo` and the `crossed` lines in the mark's shape —
-       re-read on every tick, so the start follows on the tick the bound lifts; a team with no
-       record left to replay is held as `nothing`, and one with a member on a node whose link is
-       down as `link` with every down host as `hosts` (and `host`, the first, for a page before it),
-       the whole start waiting for a tick the links are up; one with a member to replay live whose adapter its host does
-       not have (§4.3, TD-3443) as `adapter` with the `adapter` and the `host`, waiting in the same way, and one with a
-       member to replay live on a tool that needs the person's OK (§4.3 *Unattended work needs a usage reading and a
-       limit*; TD-3522) as `ok` with the same two; one with a record to replay live on this home while
-       the tmux server is not the unit's (§4.1, TD-2514) is held as `tmux`, asked before `work_started` is
-       written, so the start it could not make counts toward no `WORK_STARTS_DAY` and is made on the tick
-       the unit's server answers. The row is drawn from `held`.
-     - **`off`**: nothing is written and nothing drawn; the team waits for Start or its schedule.
-
-     Dismiss — `clear_work {team}`, a person's own RPC and the home's alone (`modes.HOME_EDITS`: a
-     node forwards it and refuses it offline) — adds the ids to each member's `lane_seen`; a start
-     needs no such write, since the records it makes begin with no `lane_seen` and rule 6 writes
-     theirs at their next declaration. A person's Start, a schedule's, or Dismiss clears
-     `work_waiting` — Dismiss all but a held part, `seats_held`, which stays until the Start or the questions
-     close (*A team that stopped*, below, TD-1564); lane news that comes to a mark holding no lane ids and no
-     `questions` (a held-only one, or one Dismiss left) takes the tick's own instant as its `at`, so its row is
-     aged, and told, from the news, never from the held part's instant (which is `seats_held_at`). The note on the team card (§4.5a *work waiting* note) says which of the two
-     happened: *3 entries waiting since 14:02* or *started 14:12 for TD-213 and 2 more*. **With no
-     key the home starts the team** (Paul's decision, 2026-10-08, TD-457): `ask` and `off` are written
-     only by `set_settings`, which a session cannot call. Not on a node yet, as rule 4 is not; a team with
-     no lane that matches by header (a lane of references) never has work waiting by this rule.
-     **A member that finished while its team runs on.** A team is not wound down while a seat or a
-     member is live, and a closed member is written to by no rule, so an entry merged into a
-     finished member's lane would wait for a wind-down a long seat never gives. So this rule reads
-     **member by member** as well. A crew member — not a seat, not the manager — that is `closed` or
-     `exited` after declaring `out_of_work` (closed by rule 9's pass, by its manager, or by itself;
-     one a person closed — its `closer` names the person, §4.7 — or anyone killed — a kill writes no
-     closer and destroys the pane, `pane: false` — is *stopped* and left unread while its team
-     runs on — *A team that stopped*, below, reads only a team with nobody live; one closed `why:
-     wind_down`, or any ended record carrying a member's mark, is the presser's ending and left unread too, and
-     none is read while any live record of the crew reads `winding`, TD-1895, after which a live seat or member is a team that runs on), while a seat or a member of its team is live (nobody live and not wound down is
-     *stopped*), whose lane holds a matching id its `lane_seen` lacks while its team is not wound
-     down, is this rule's news as a wound-down team's member is: after `WORK_SETTLE` the home writes
-     the same `work_waiting` mark, `members` naming it, and the team's `on_work` follows. **What a
-     start replays is read at the start**: a wound-down team is replayed whole, as above; a team
-     that runs on has only the members the mark names replayed, each alone — its launch record,
-     `why: work` with its `ids`, `start` and `of` counting the members replayed, its mail kept —
-     under the same five bounds, the usage line read for its profile, one such start counting as one
-     of the team's `WORK_STARTS_DAY` while idle, read worked as a whole-team start is; a named member at its ceiling, suspended, sat out, run-only, or
-     without a launch record is left, and a mark naming only such members holds as `nothing`. Under `ask`
-     the row reads *ao-grind · grinder-ao-1 finished 00:56 · its lane gained TD-428* (§4.5a **Inbox
-     row: team start**), and its
-     **Start** replays the named members and not the team, which is running — `work_start {team}`, a
-     person's own RPC and the home's alone (`modes.HOME_EDITS`), the same replay under the same
-     bounds, refused in the row's words when one holds; `off` writes nothing. The member started
-     again reads the ledger at its start and finds the entry, as any start does: nothing is typed at
-     it, and rule 6 tells it nothing it has not read. **A seat still holds a wind-down**: a team whose seat is at work is running; what changed is that a member's lane no longer waits for
-     that reading. **Rule 9's race** — a member closed as finished on the tick before the checkout's
-     reading held the entry merged into its lane — needs no hold on the finished pass: the closed
-     member is this reading's on the next tick, and the miss costs one restart rather than a day.
-     **A question's end is work.** A member closed with a question out — a `steer` or an `ask` to
-     the person about a reference, orphaned at the close (§4.10 *A question about a reference
-     outlives its asker*) — meant to act on the answer, and the lapse of its `steer` is an answer
-     too (§4.10 *An orphaned `steer` lapses to its default*). So when the asker's team is **wound
-     down** by this rule's reading, the lapse, or the person's Reply, suggested answer or *Go with
-     it* on the orphaned entry, writes `work_waiting` for the team as a lane's new id does —
-     `members[<orphaned.name>]` gaining `orphaned.ref`, `repo` being `orphaned.repo`, and
-     **`questions: [{id, ref, name, how, kind}]`** beside `members`, `how` one of `lapsed`,
-     `answered`, `kind` the entry's (`steer`, `ask`) — with no settle; a mark already standing gains
-     the question and keeps its `at`. What follows is the team's `on_work` as above, under the same
-     five bounds: `ask` draws the Inbox row *team start* saying what ended — *designer-ao-1's steer
-     about TD-222 lapsed to its default*, *designer-ao-1's ask about TD-222 was answered* — and
-     `start` replays the team, where the create that puts a record under the asker's name keeps the
-     closed record's mail (§4.10 *The name coming back adopts it*), so the successor reads the lapse
-     note or the `handed` answer at its first `ao inbox` and owes the outcome. A **seat's** orphaned question goes under
-     `questions` alone and its name gains no `members[]` row — a seat holds no lane, and rule 3's *answer waiting*
-     fills it for the answer (§4.9b, TD-1051). Dismiss clears the
-     mark (all but a held part, TD-1564); a question ends once, so nothing is added to `lane_seen` for it. A team that is *stopped*
-     rather than wound down — a stop time, a person's Stop — is never started for it: the note
-     waits in the mailbox for the person's Start, which keeps it the same way, while the team's
-     lanes are read (*A team that stopped*, below). A member
-     whose team is live when its question ends is not this rule's: it is waiting (§4.9a *Waiting is
-     read, never declared*), and the answer or the lapse rings it where it sits. A `steer` whose
-     asker merely `exited` is not orphaned (§4.10), and one whose bound passes inside the
-     wind-down's settle lapses as any does, its note waiting in the mailbox for the next Start: the
-     window is `FINISHED_SETTLE` wide and is left as it is.
-     **A team that stopped** (TD-781). A team with **nobody live** that is not wound down is
-     *stopped*: a person's Stop, Wind down, Close or Kill, its stop time, a kill by a session, a
-     crash the restart rules gave up on, or a member that ended without declaring. This rule
-     **starts none of them**, under any `on_work`, since each stop is someone's word or a rule's
-     judgement already made. **It reads their lanes all the same**, so work that arrives at a
-     stopped team is said rather than left to wait in silence (Paul, 2026-10-16: dc-grind stood
-     seven hours, nothing drawn, with TD-119, the Queue's first build, the one pickable entry of
-     its ledger).
-
-     **How the lanes are read.** The tick reads a stopped team's records exactly as it reads a
-     wound-down team's: the crew less its seats, superseded records, run-only records and members the flow sat out,
-     the manager included where its role carries a lane. It uses the same reading of ledger
-     entries and the repo's work orders, the same `gained`, the same `WORK_SETTLE`. **A baseline**
-     is added for both kinds of team:
-     - A record that this pass reads and whose `lane_seen` is None has never been read for news,
-       because rule 6 writes the memory only at a supervised member's declaration. Today that is a
-       member stopped before it declared, a manager with a lane (rule 9 closes it without one), or
-       an unsupervised member.
-     - Such a record gets one, **`lane_seen: {at, ids, base: true}`**, on the first tick that reads
-       it. It is written as rule 6 writes its first: the ledger's entries as `origin/<default>` held
-       them before the record's end (`ledger.entries_before` at the record's **end**:
-       its `ended.at` where `ended` stands, else `closer.at`, else `closed_at` — so a Close that
-       tidies an exited card later does not move its end), with the work orders standing at the reading, since
-       orders keep no history, and, as rule 6's first write does, the entries the checkout's reading
-       holds and that ref's tip does not, seen untold. An entry filed after the record ended is news, even if the home was
-       down in between. The work it held when it stopped, and the decided lines and red PRs
-       standing then, are not news. A ledger that cannot be read at that commit writes nothing,
-       and the next tick tries again.
-     - A `base` memory older than the record's `created` is written again the same way. That is a
-       baseline a supersede carried onto a run that ended without declaring (`lane_seen` holds
-       across the name, §4.9 *A member renamed or removed in the definition*, TD-706). A declaration writes rule 6's memory, which has no `base`.
-     - `_work_mark` writes the memory pruned as `reread` prunes it, since rule 6 never prunes a
-       record with no `out_of_work`.
-
-     **A finished member stays out of it.** A member a person closed, or anyone killed, while its
-     team runs on stays unread, as *A member that finished while its team runs on* says. This
-     reading is for a team with nobody live.
-
-     **The mark** is the same `work_waiting`, with **`stopped: {by, at}`** beside `members`, read
-     over the team's **current** crew records (not superseded, not sat out, not run-only):
-     - A record's **end** is its `ended.at` where `ended` stands, else `closer.at`, else
-       `closed_at` (a record closed before those fields existed). A Close that tidies an exited
-       card later does not move it. `at` is the newest end among those records, rule 3's own seat
-       closes included, so a team of seats alone keeps its instant.
-     - `by` is read from **the team's ending** alone: leaving out rule 3's own seat closes (the end
-       `record_end` reads is a `closer` with `why: seat`, TD-1564, the filter rule 3's hold reads), the
-       records whose end falls within `FINISHED_SETTLE` of the newest end that remains (`other` where none
-       remains). A member the person closed a day earlier, while other members ran
-       on and ended later, does not decide how the team stopped; where the team ran on only on its seats
-       after that Close, rule 3's closes are left out and that Close is its ending — the person's (TD-1564). The
-       manager's rule 9 close after a wind-down is read by the `wound_down_by` that close carries, and a manager
-       rule 9 finds closed after its line by its `closed_for`'s (rule 9 *A wind-down's close*, §4.9a *The manager
-       is not marked*), so a manager with no `wrapup_by`, restarted or its
-       wrap-up refused, still reads the person's where the person wound the run down. Otherwise it is `person` where one of the window's records was
-       ended by the person:
-       - its `ended.by`, or for a record with no `ended` its `closer.by`, names the person (Stop
-         now, a Close, a Kill); or
-       - it left on its own after a wrap-up the person sent (Wind down, Wrap up). Such a record's
-         end names nobody, so the wrap-up send stamps **`wrapup_by`** beside `wrapup_at`, read
-         from the caller as `closer` is.
-       - it was closed by the tick after the person wound it down: its closer's `by` is `tick`, its
-         `why` `wind_down` or `finished`, and its `wind_down.by` or `wrapup_by`, as the record holds it,
-         is the person — a member's `wind_down` close, and a manager's rule 9 close after the person's
-         Wind down sent it the wrap-up (TD-1895, rule 9 *A wind-down's close*); or
-       - it closed itself (its closer's `by` its own id) after the person's wrap-up, or, marked, left on
-         its own naming nobody after the person wound it down, its `wind_down.by` the person where a
-         later send of the person's cleared its `wrapup_by`, read by its `wind_down.at` against the stop
-         time's stamp as `wrapup_at` is (TD-1895). The manager (`work.manager_of`) carries no member's mark
-         (§4.9a *The manager is not marked*; an inert one changes nothing here) and reads by its `wrapup_by`; an unmarked record reads as before. A tick's close for any
-         other cause names nobody, as before; such a close after a session's wind-down reads as that
-         session's, `other`.
-
-       Otherwise it is `until` where one's `ended.why` or `closer.why` is the stop time's own word,
-       `stop time`, as the tick writes it when it ends a record at its `run_until`, or where one
-       whose end names nobody carries `wrapup_sent_at`, the stop time's own wrap-up stamp (§4.4a),
-       as `wrapup_by` (or, where a person's send cleared it, a marked record's `wind_down.by`) is the
-       person's. Otherwise it is `other`.
-
-     It is removed as a wound-down team's is: by a crew session live again, by no id new, by `off`,
-     by Start or by Dismiss — save a held part, `seats_held`, which no id new or Dismiss removes (below). A team whose reading turns *wound down* has its mark rewritten without
-     `stopped`, its ids kept, and the rule above follows.
-
-     **What follows** is the same under `ask` and `start`: the Inbox row *team start*, never a
-     start.
-     - For `until` and `other` the row is under *Needs you*, counted, and told on Telegram as the
-       `ask` row is (§4.10), since no start follows under either setting.
-     - For `person` it is under *Later*, uncounted and never told. The person's own Stop is not a
-       question the home asks back, only a fact it keeps in view.
-     - `off` writes nothing.
-
-     A question's end on a stopped team still waits in the mailbox for the person's Start, as
-     above, while the team's lanes are read. So does a question to a held seat (rule 3 *A stopped team's seats
-     are held*, TD-1564: its team's last end the person's or the stop time's, whether the team reads stopped
-     or wound down): the team's mark carries **`seats_held: {<seat id>: n}`**, keyed only by a seat
-     `work.held_for` holds this pass (never the stored `stop_held`, a pass behind) with `n` at least 1, beside
-     **`seats_held_by`** (`person` or `until`, the helper's word) and **`seats_held_at`** (the instant its first
-     key was written, dropped with its last, kept through Dismiss), `n` the seat's `asks_waiting(home=…)`, the count rule 3's `asks` cause reads (a key of its
-     own: the mark's `held` is rule 8's bound that held a start back, and the strip that drops `held` unless a
-     start is due leaves `seats_held` standing). `seats_held` is recomputed and attached on **every** return of
-     the mark's reading — lane news, a question's end, a ledger the pass could not read (the old mark kept),
-     news still inside `WORK_SETTLE` — and where the reading would return none, a held seat with questions
-     makes a **held-only** mark: `members` empty, `seats_held` alone, `repo` the seat record's, no settle, `at`
-     the standing mark's where one stands, else the first tick that read a question waiting; stamped as any
-     mark is (`_stamped`), so a stopped team's carries `stopped` and a wound-down team's does not. It is written
-     under `ask` and `start`; under `off` nothing is written and the seat's card says it alone. The row and the
-     team card's note add *· n questions wait on <seat name>* per key, the name resolved from the records
-     the page or the graph holds (the seat's id where none is found; `work_note` is given the records). It makes the row no more pressing than
-     the team's word does: `stopped.by` is read over the same ends as the hold (`work.stopped_by` leaves rule
-     3's own seat closes out as `seats_held_by` does — one filter, TD-1564), so the two agree; a row with lane ids
-     sits as it does without `seats_held` — by `stopped.by`, a wound-down one under *Needs you* — and only a
-     **held-only** row reads the mark's own `seats_held_by` (a wound-down team's mark carries no `stopped`): for
-     `person` under *Later*, uncounted and never told; for `until` under *Needs you*, counted. The questions of
-     an `until` hold are told once on **Telegram** — for any mark carrying `seats_held`,
-     with lane ids or without, whatever `on_work` says and whatever bound `held` names — on a notify row of
-     their own, `held:<team>`, apart from the lanes' `work:<team>`, whose `began` is `seats_held_at`, its link
-     and its snooze the team-start row's (`work:<team>`, `work:<team>|work`), so a snooze before the telling
-     holds it (*<team> · stopped at its
-     stop time · n questions wait on <seat name>* — *stopped* whatever the team reads, as the `held` stamp's
-     words, since it says who ended the team; *n* the total and the seats joined by *and* where several
-     are held), never again for a rising count or a second seat. A held-only mark never starts the team, under
-     any `on_work` — neither the tick's start nor `work_start` with no lane ids, which answers `started: false` before it
-     refuses a stopped mark and before it takes the mark away (the row's **Start** for a team with nobody live
-     is the team card's Start, run by the client, which starts the team and lifts the hold; only `work_start`,
-     the runs-on path, is guarded) — and under `start` its row ends *· not started: questions alone start no team*.
-     **Dismiss** clears a row's entries and leaves its held part — the mark becomes `{at, repo, members: {},
-     seats_held, seats_held_by, seats_held_at}` with `stopped` kept where it stood and `questions` dropped — which no press but the Start, or the
-     questions closing, takes away (`clear_work` on a held-only mark answers `cleared: false` and leaves it) —
-     the questions still wait, so a dismissed count would only come back on the next tick; a held-only row
-     draws **Start** and **Snooze** alone, no Dismiss.
-
-     **A team with no record** carrying its badge (defined and never started, or every record
-     Forgotten) has no lane on any record. `sessionorc`'s own code reads no definition, so the home cannot read
-     that team's lanes; the client, which reads the definitions, says what they hold.
-     - Its reading is `teamrun.lanes` (§4.5a team card **Start**, *What the lanes hold, before the
-       start*), with *n* the **distinct** ids its lanes match (an entry two roles take counts
-       once). It is read at most once in `DEFS_TTL` on the page, and once per run of
-       `ao team list`.
-     - It draws the team card's note, `ao team list`'s line, and, under `ask` and `start`, an Inbox
-       row under *Later*, uncounted and never told: *dc-grind · stopped · its lanes hold 1 entry:
-       TD-119*. That row has **Start** and **Snooze** (kept in the attention store as a new row
-       kind, `lanes`, its `sid` `lanes:<team>` as the mark's row's is `work:<team>`, which
-       `attention_snooze` accepts as it accepts `work`) and no Dismiss, since nothing is stored to clear.
-       It leaves when an **unattended** record carries the badge; a person's own session in the
-       team does not take it away.
-     - It makes no start. There was no earlier reading for an entry to be new against, and a first
-       start from a definition is a person's press (§4.9 *A member renamed or removed in the
-       definition*).
-
-     A team whose members were renamed still has records under the old names. So it is a stopped
-     or a wound-down team as its records read, and not this case. TD-781's own incident (records
-     gone after the Start that rewrote them) is read either way: as a stopped team if its records
-     stood, or by this row if none did.
-  9. **Finished is the home's reading** (`sessionorc.work.finished`, which the page's *concluded*
-     returns; the tick's `_finished_pass`). Whether a team had finished was the manager's judgement
-     (§4.9a *The manager runs the stop itself*), and a manager judges from what it remembers; every
-     fact it needs is on the records, so the home reads it: a team is **finished** when every
-     unattended live session carrying its badge that is not a seat and not the manager is finished
-     as §4.9a defines it — `out_of_work` on the record and `idle`, `exited` or `closed` — none of
-     them carries `restart_wanted` (that one is rule 2's, and a team with a restart wanted is not
-     finished), its seats are `idle` or gone, and its manager, when live, is `idle`, declared or
-     not — where `idle` in this rule is an idle record with no live subagent and no live background shell (§4.2 *Working on its
-     own*, TD-734, TD-761). A team whose only unattended live sessions are its seats and its manager is finished too:
-     nobody is working and nobody has anything to take. An interactive session in the team is a
-     person's and counts for nothing, as everywhere (§4.9 *A person in the team*). **The reading is
-     made from the records and nothing else**, since the policy, `sessionorc`'s own code, reads no definition (§5
-*Who reads them*): a seat is
-     a record with `seat`, the manager is the record the team's other records list in
-     `controllers` and that holds `control` — as `team_groups` finds it — a person's is
-     `unattended: false`, and a team with no such manager (a person leads it) is read with nobody
-     to tell. It is **derived on every tick from the records and never stored as a fact**, and it
-     is the one the page's *concluded* draws (§4.5a *team groups*): one function, `finished`, in
-     `sessionorc`, answering `{at, restart, names, why}` — it holds when `why` is empty, and `at` is
-     the latest declaration counted, none where nobody declared — or nothing for a team with no
-     unattended session live, the clients calling it with the same records, so the card and the
-     tick never disagree. Where a lead under the manager also holds `control` and is listed
-     (manager → lead → worker), the manager is the one no other such record controls, and the
-     lead is a member. **Which members count.** An ended (`closed` or `exited`) record carrying a member's `wind_down` mark (on a record that is not the one `work.manager_of` names; a `wind_down` on the manager's record is inert here, read only by the one-record readings, §4.9a *The manager is not marked*) is passed over,
-     as a sat-out one is, and a live one is a clause, *<name> winding down*, so the reading holds only
-     once every marked member is gone (§4.9a *A wind-down closes its members*, TD-1895). A live member with `out_of_work` is finished; a
-     `closed` or `exited` one with `out_of_work` is finished too; a member `exited` with `pane`
-     true and no declaration (rule 1's crash), or `exited` or `closed` with `restart_wanted` (rule
-     2's), **blocks the reading** until that rule has acted, since a team about to have a member
-     back is not finished; a live member that is **waiting** on the person (§4.9a *Waiting is read,
-     never declared*) — the person inbox holds an open `ask` or `steer` from it about a reference —
-     **blocks it too**, declared or not, its clause naming the reference and the bound, so
-     `finished` reads the person inbox's open entries beside the records; so does a live member
-     holding a **waiting claim on a reader** (rule 5's second kind, TD-854): a claim declared on its
-     own record, still `claimed`, whose `pr` or `review_pr` is the PR of an `ask` of its own that a
-     seat of the team holds in `prs_waiting.asks` (§4.9b *The reader*) — read from the records,
-     the seat's asks and the member's claims, which the tick's view of a record carries as the
-     page's does, so the page and the tick still read one thing — its clause *grinder-ao-1 waiting
-     on techlead-ao-1: #2049*; and the wind-down taken back after the manager was told (below) reads
-     the same wait as the person's. A wind-down under it would
-     close the reader with the team, and nothing starts a wound-down team for a held PR or its
-     findings — rule 8 starts one on lane news alone — so the PR would sit with nobody to read it
-     and nobody to fix what the reader finds; any other dead record is
-     passed over, as *concluded* passes it over; and a record the current flow sat out
-     (`closed_for: {why: sit_out}`, §4.9c), or whose run ended with it (`run_ended`, §4.9), is passed over whatever it declared — rules 1, 2 and 7
-     never recreate it, so a `restart_wanted` on it would otherwise block the reading for good.
-     `restart` is true when any counted member carries `restart_wanted`: the page reads
-     *concluded · restart wanted* then, mixed with declarations of `out_of_work` or not, and **the
-     tick winds down only a team whose `restart` is false** — one that wants another run is rule
-     2's. **What the tick does with it.** When the reading has held for **`FINISHED_SETTLE`** (ten
-     minutes, a clock the home keeps in memory per team from the tick the reading first held,
-     dropped the tick it stops holding, so a restart of the home starts it again as rule 8's
-     `WORK_SETTLE` does: a finished member may claim again on rule 6's news, and a standing manager
-     whose round has the wind-down in hand makes it) the home **winds the team down itself** — and it
-     **holds no wind-down for an entry a declared member has not been told of**: rule 6 tells on
-     the tick an entry matches, inside this rule's settle, and the cases it does not tell in —
-     gated, wrapping up, past its stop, suspended, over its balance line — are each a reason the
-     member is not to be started into it, and leave the id out of `lane_seen`, so the wound-down
-     team finds it by rule 8; a hold would make this rule a second reader of the lane —: the
-     members' half is `ao team stop --close`'s (§4.9a) — each finished member is closed under the
-     wrap-up's own safety check, one with uncommitted or unpushed work left open and the Inbox row
-     it is after any wrap-up — and the manager's half is this rule's own. The manager, if live and
-     on the home, gets **one** send of fixed text, *[shiftlead] your team is finished: every member
-     has declared. Make your last acts — `ao progress none`, the note to the person — then `ao
-     close` yourself*, typed only into an idle composer as rule 4's line is, and
-     `finished_sent_at` on its record says it landed (§4.3's list of the home's fields). From that
-     send on the reading is no longer asked of the manager, whose last acts are work:
-     `WRAPUP_GRACE` after `finished_sent_at` it is closed once `idle` and clean, with
-     `closed_for: {why: finished, closed_at}` on its record as rule 2 marks its close; one that is
-     never idle, or is `needs-you` or `limited`, is left as it is and is the Inbox row *manager did
-     not close*, under *Needs you* — drawn from `finished_sent_at` past its grace on a live record,
-     nothing more stored. A manager that closed itself, as the line asks (`closed`; one that
-     `exited` is rule 1's or a person's kill, and is left) gets the same mark on the tick that
-     finds it gone, by a step that runs ahead of rule 3's fill in the tick (§4.9a *The manager is not
-     marked*), so the team reads *wound down* without its declaration. **A member live and
-     not finished after the send takes the wind-down back** — one working, one that never
-     declared, one that now wants a restart, or one now waiting — on the person, or on a reader for
-     its own PR (above) —: `finished_sent_at` is removed and the reading is
-     asked afresh; a member left open with work is still finished, and is closed the tick its work
-     reads pushed, its manager live or already closed, with nothing said again: a team whose
-     manager carries the mark was announced. A manager on a node gets no line and the close alone,
-     routed as rule 2 routes one, and waits for the link. **The announcement the manager did not
-     make** the home makes: one `system` note to the person with the two lines §4.9a asks of the
-     manager, and the lines §4.9a *The home's note says more* adds — the pull requests in the
-     members' `progress` entries reported `done` with a `pr` since the team's start, the start
-     being the earliest `created` among the team's records that are neither superseded nor
-     forgotten (§4.9a's own list is the manager's, from `gh`; this window is wider than a mark's
-     run, §4.9a *A mark counts for its run only*, and is kept so: an earlier run's records only
-     add pull requests to the list, never hide one), and each member's `out_of_work.why`
-     — written on the tick the manager is closed or found closed (for a team with no live manager,
-     the tick that closes its last member; where one was left open with work, the tick that finds
-     the last one gone, whoever closed it — that the note is owed is kept in memory per team from
-     the settle, as the settle's clock is, and dropped the tick a member is at work again), and
-     only when no `note` from the manager reached the person inbox after the reading first held, so
-     a team that dissolves is never quiet and never told twice, whoever ended it. **Then the card
-     reads *wound down <t> ago · by the tick*** — `wound_down` and rule 8's reading skip the
-     manager as they skip a seat when its `closed_for` says `finished`, since the premise of this
-     rule is a manager that never declared — and rule 8 watches its lanes as after any wind-down. The same conclusion's closes mark each of the
-     team's run-only records, the finished live ones it closes and any dead one not yet marked,
-     `closed_for: {why: run_ended}` (rule 8, TD-1149).
-     Seats are not this rule's to close: an idle seat closes under rule 3's grace, and a Start
-     closes it. An interactive manager, or member, is a person's: never typed at, never closed,
-     and not counted (§9 invariant 5). Not while a member is gated: a paused member has declared
-     nothing, so the team is not finished, and nothing here reads the gate. A node's member is
-     closed as rule 2 closes one, routed over the link, and waits for the link. **What this leaves
-     the manager**: a manager on call has no cause in a finished team but a question to it,
-     which fills it as any seat's does, so the wind-down is the tick's alone; a standing manager's round still ends the team
-     when it sees the same reading first — the
-     sequence is one code path — and its brief says the reading is the records' each round
-     (`ao team status --json`, §4.9) and never an earlier round's; what it may not do is keep a
-     finished team live by not saying so.
-     **A wind-down's close** (TD-1895, §4.9a *A wind-down closes its members*). The same pass closes,
-     on every tick at the home, each live unattended record carrying a member's **`wind_down`** mark (stamped by
-     a Wind down's wrap-up send once submitted, or by `mark_wind_down` on a finished member sent nothing — a person's
-     press or a session's), that is not a seat and not its team's manager, once it has settled — `idle`
-     as this rule reads idle, and the mark's `waits` false, or a turn ended after the mark (`turn_at`,
-     the same clock) with the record idle since for `SEND_STALL_SECONDS` (measured on the home's clock
-     from the first tick that read it idle after that turn, and started again by any tick that reads it not idle), or `WRAPUP_GRACE` past the mark (on the home's clock, from the first tick that read the mark) — under `_finished_close`'s check, with closer `{by: tick, why: wind_down}`, **whether or not
-     it declared and whether or not the reading holds**: the presser's word is the ending (§4.9a). It
-     runs **first** in the team's pass, and the members and their views are read again after it, so a
-     member it just closed is never read as one at work. One left open with work is closed the tick its
-     work reads pushed; one on a dialog is left open and named, never killed. It needs no
-     `FINISHED_SETTLE` (the press is not a reading that could stop holding) and is never taken back by
-     a member at work (that member is simply not settled yet). Where any member of the team carries a
-     mark of this run (§4.9a *A mark counts for its run only*) whose `by` is the person, this rule writes no note, and owes none (`_finished_owed` is not
-     written for such a team). Where only a session pressed it, `_finished_tell` writes the note in a
-     wound-down team's words (§4.9a gives them) where it writes today — at the manager's close, this rule's or
-     one found after the line, and, with no live manager, on the tick whose `wind_down` close leaves no live
-     marked member, seats not counted — under its check that no `note` from the manager has come since `since`,
-     its `since` the earliest `wind_down.at` among this run's marks; `_finished_owed` is never written for a
-     team with a member's mark of this run, and an entry written before the press is dropped once the pass
-     finds one; where the last marked member is closed by another hand (a `--close`, a person's Close) none is
-     written. With no live manager, the reading-held path writes nothing for a team with a member's mark of this
-     run, so a declared member the press did not reach, closed by this rule after, brings no second note. While a marked member stays open the reading carries its clause and a live
-     manager is neither told nor closed. A manager the reading then finds alone is told and closed as
-     above — `FINISHED_SETTLE` from the last member's close, then `WRAPUP_GRACE` — the line in a
-     wound-down team's words — *your team was wound down by <presser>; its members are closed*, `<presser>`
-     from this run's marks (§4.9a) — since its members may have closed undeclared, and its close carries
-     `wound_down_by` (§4.9a *The manager is not marked*); after the line, the check that takes the manager's
-     wind-down back passes over a marked member. Every pass that holds off a record under a wrap-up
-     reads one predicate, `winding` (`wrapup_at`, `wrapup_sent_at` or a `wind_down`), rule 7's changed-brief restart
-     (`_brief_restart`), rule 1's lost-brief replay (`_lost_brief`) and its restart (`_crashed`), and rule 2's
-     wanted restart (`_wanted_restart`) among them, so none of them restarts a marked record.
+  8. **No rule.** No team is started, and no row drawn, for work that reaches a team with nobody live: a team
+     is started by the person or by its schedule (§4.9d). The number stays, since the rules below are cited by theirs.
+  9. **No rule.** The home reads no team as finished, and closes none: a member's close is its lead's, the person's,
+     or the stage's it held (§4.9c). A record under a wrap-up — `winding` (`wrapup_at`, `wrapup_sent_at` or a
+     `wind_down`) — is restarted by no rule: rule 7's changed-brief restart (`_brief_restart`), rule 1's lost-brief
+     replay (`_lost_brief`) and its restart (`_crashed`), and rule 2's wanted restart (`_wanted_restart`) all pass
+     over it. The number stays, as rule 8's does.
 
   10. **The cadence check** (`sessionorc.cadence`; the Inbox row from `ui/inbox.py`
      `cadence_marks`). The script's verdict needs no reader, so the home runs it, not the
@@ -1828,11 +1375,8 @@ is agent code and needs no grant; a session doing the same work does.
          (`workorders.join`), so an order rule 6 routes to the design-first lanes, or to one designer, is
          that lane's and never the free-pick lanes' (TD-1900) — open while
          its line is open. Its actors are the records of every lane that takes it (a seat has no lane,
-         §4.9b, so none is an order's actor, nor is a member its flow sat out, `work.sat_out`); a team none of
-         whose members is live and that `work.team_wound_down` reads wound down, or `work.team_stopped`
-         stopped, is read whole, by its `work_waiting` (rule 8) — one whose members ended otherwise (a
-         crash, a restart ceiling) keeps each member's own state as its reason, the cure's name — where two teams' lanes
-         take it, each team's, the reason the first's in `teams` order. A line no team's lane takes reads
+         §4.9b, so none is an order's actor, nor is a member its flow sat out, `work.sat_out`), each with its own state as
+         its reason; where two teams' lanes take it, each team's, the reason the first's in `teams` order. A line no team's lane takes reads
          *no lane takes it* once past the wait. While the line has a **holder**, its holders are its only
          actors: each record that `mail.lease_holders(f"board:{key}", records, now)` returns over the
          records of the board reading's repo (as the lanes' peers are read) — a declared `claimed` entry on
@@ -2124,19 +1668,8 @@ is agent code and needs no grant; a session doing the same work does.
        them; making it act stays rule 4's and rule 6's, and this rule only says so once the wait is
        past). A **`needs_you`** actor is waiting on the person's own pending row (a permission, a
        question on its pane): the work is read as stuck as any, but its words are a line under that row
-       wherever it is drawn, never a row of their own. A work order whose team is read whole (wound down or stopped, above) reads its team's
-       `work_waiting.held` (rule 8), in words that are this rule's: `day` *<team> is held by its daily
-       start cap: <count> idle starts today*; `usage` *<team> is held by the usage gate on `<profile>`
-       until <resets>* (with no `resets`, *until its usage reading resets*); `until` *<team> is held until <instant>*; `early` *<team> started at <last> and
-       waits to start again*; `balance` *<team> is over its balance line on <repo>*; `link` *<team> waits
-       for <hosts> to answer*; `tmux` *<team> waits for the tmux server's unit to run*; `adapter` *<team> waits for the codex adapter on kmaster*; `ok` *<team> waits for your OK for Grok on Tools*; `nothing` *<team> has no record left to start*. A `work_waiting` with no
-       `held` (`on_work: ask`) reads *<team> waits for your Start* — a held-only mark (`seats_held` and no
-       lane ids, TD-1564) reads as no mark here, since it names no lane work; none at all (`on_work: off`, a
-       team stopped), *<team> is not running*; none where the team wound down with the line in its
-       members' `lane_seen` (rule 8 writes no mark for a seen id), *<team> wound down with it seen and
-       unpicked* (its cure the team's Start). Its members are the team's records that no newer record
-       supersedes, as the lanes read them; these team words take the place of the members' own `ended`
-       or `not_filled`.
+       wherever it is drawn, never a row of their own. Its members are the team's records that no newer record
+       supersedes, as the lanes read them.
      - **Never stuck.** Work whose only actors are the person's own live sessions (`unattended: false`
        and no member — `by_person`, §4.4 *The card's status*, TD-1281): the person is already there; beside
        other actors, a person's own session is passed over: not in the acting test, nor `since`, nor the
@@ -2239,8 +1772,7 @@ is agent code and needs no grant; a session doing the same work does.
        the first actor's `unanswered` stamp — `needs_you` among the
        reasons, its words a line under its pending row — as `read` gives it (with its
        `since`, `start_at`, `gate`, `ended` and the rest), rule 13's own as `{state: "stalled" | "idle",
-       since}` or `{state: "restart", word, since}` (TD-1900), a team's as `{state: "team", team, held}` (`held` as rule 8 writes it, none for *waits
-       for your Start*, `{why: "stopped"}` and `{why: "wound_down"}` for the other two), *no lane takes
+       since}` or `{state: "restart", word, since}` (TD-1900), *no lane takes
        it* as `{state: "no_lane"}`, and after the cut-over a line's job's reasons as `{state: "job", why}`
        (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539; and `failing` with its `since`,
        *designed, not built*, TD-4621), a pull request's the first five
@@ -2303,9 +1835,7 @@ is agent code and needs no grant; a session doing the same work does.
        carries an instant when it comes back — `scheduled`'s `start_at` (one waiting for its account, *Start time*, is
        read as a paused session is, by the bullet above; *designed, not built*, TD-3810), `limited`'s `limited_reset` on
        the record, `gated`'s `gate.resets` (the `unanswered` stamp's, from the profile's usage row; a paused
-       session's reason waits with none, above), a team held `early` (its last start
-       plus `WORK_EARLY`) or `usage` with a `resets` (one without is a need; a team held `until` is one too, its stop time
-       already passed and held until the person clears it or starts the team) — and the **earliest** of them
+       session's reason waits with none, above) — and the **earliest** of them
        (any one actor is enough) is ahead of now by no more than the kind's wait, the stuck work is drawn
        at *waiting* (§4.4 *The card's status*; on the card under *Waiting on them*, in no number), its
        words the same; one actor whose reason carries no instant makes it a need, as does the earliest
@@ -2396,7 +1926,7 @@ is agent code and needs no grant; a session doing the same work does.
      **short** at the events that change the answer, never on a timer: **an entry becoming pickable** in the
      line's lane (filed, or its block dropped — the team's lane reading — `ledger.in_lanes` (§4.4 *In a
      team's lanes*), read home-side as the shape reads it — gaining an id it did not hold, a reading of its
-     own beside rule 8's `lane_seen`), and **a member of the line claiming** (`ao progress claim`, §4.8) while that lane
+     own beside rule 6's `lane_seen`), and **a member of the line claiming** (`ao progress claim`, §4.8) while that lane
      still holds a pickable entry nobody holds; and the events that clear what held a fill back — a start of the
      team or a raised `max`, an extra closing, a session closing on the host, the balance mark or the usage gate
      lifting, the guard's ten minutes passing — which the tick reads as it passes: while a line is short with
@@ -2421,7 +1951,7 @@ is agent code and needs no grant; a session doing the same work does.
      ago (`SCALE_STEP`) with no claim no longer holds the guard — that is a start that stuck, not a reason to
      wait, and its `scale.last` says so (`did: unstuck`, *not claimed in 10 min*) — so the line's next event may fill another. **It fills nothing** for a team its
      balance mark holds (*Balance*, below: the team takes no new work), on a profile the usage gate pauses or
-     would pause, while the line has no live member (*unstaffed* is rule 8's and a Start's, not this rule's:
+     would pause, while the line has no live member (*unstaffed* is a Start's, not this rule's:
      the line's kept members come first), while the team winds down (§4.9a), or while the extra's host is at
      **`scale.live`** (§4.9 *The bounds*: every live session on the host; a node's at the node's host), where
      the home first closes an idle extra seat to make room (rule 3) and, with none, writes *+0: host full, 30
@@ -2448,10 +1978,8 @@ is agent code and needs no grant; a session doing the same work does.
      extra as they pass over a seat, so a team winds down when its kept members and its live worker extras have
      declared (a seat's extra counts as a seat does, never declaring), and one with held extras is not kept running by them. A filled extra is otherwise a member:
      rules 1, 2, 4, 5 and 7 apply to it (rule 1's restart replays the record and is no start of the crew; an
-     extra `exited` after declaring out of work is closed held, never restarted — one exited with work left kept as it stands, its claims with it, for a person to read), rule 8 and a schedule's start never replay it (`_work_replays` skips a
-     record carrying `scale`) — every start of the team first reconciles its held extras to the merged `max`: a
-     person's (`ao team start`, Apply's *starts*) writes the missing and removes the surplus; rule 8's and a
-     schedule's, which read no definition, only remove the held extras the merged `max` no longer holds (every one
+     extra `exited` after declaring out of work is closed held, never restarted — one exited with work left kept as it stands, its claims with it, for a person to read), no start replays it — every start of the team first reconciles its held extras to the merged `max`: a
+     person's (`ao team start`, Apply's *starts*) writes the missing and removes the surplus; a replaying start, which reads no definition, only remove the held extras the merged `max` no longer holds (every one
      at `off` or `0`, one whose name's number is past its line's written ceiling; one with unread mail kept), and a
      missing extra waits for the person's next Start or Apply, since its launch record is the one the line's next
      kept member would get (§4.9 *An extra*) — so a `max` changed while the team was down is read at its next run — and a team that winds down or stops closes it with the rest, held for the next
@@ -4365,39 +3893,16 @@ teams:
 
   The window is named by its label as the adapter reports it (§4.3), refused when no adapter of that
   profile reports it, as `ao gate` refuses; the instant is that window's `resets` in the account's
-  reading (§4.2a), so nothing here knows a tool's week by name. **A scheduled start is a replay,
-  never a definition re-read** (*Keeping a team running*: a restart replays the launch record, and
-  the policy, `sessionorc`'s own code, does not read `org.yml`). At the reset, for every record carrying that team's badge
-  that is `exited` or `closed` **by the team's own ending** — an `out_of_work` declaration, or the
-  manager's own close after a wind-down (§4.9a) — not suspended and not at a restart ceiling, the
-  tick replays its launch record as rule 2 does for a wanted restart, `why: schedule`, under
-  `RESTART_CEILING` as every restart is, the seats included (a replayed seat is on call again, its
-  trigger standing: written held by rule 3's create, no pane, filled only for a cause), each entry
-  carrying the start's instant as `start` and `of`, as rule 8's do, and rule 8's `work_waiting` mark goes
-  (only with a start: a team left alone keeps it).
+  reading (§4.2a), so nothing here knows a tool's week by name. **A scheduled start sets the team's started mark** (§4.9d *When it runs*, TD-1153) and replays nothing.
   **Once per reset**: the home keeps on its host record, under the team, `schedule_next` (the upcoming
-  reset last read, with the profile and window it was read for) and `schedule_fired` (the reset last
+  reset last read, with the login and window it was read for) and `schedule_fired` (the reset last
   acted on), so a reading that has already rolled to the next week still fires the reset that passed,
   and a restart of the agent never fires one twice (instants compared parsed, so one reset spelled two
   ways is one); with no reading nothing fires, said once in the log. A reset found more than
   **`SCHEDULE_LATE`** (an hour) after it passed — a stale reading when the schedule is set, the agent
-  down across it — is counted and starts nothing: a team starts at a reset, never at an arbitrary hour. A member on a node
-  whose link is down holds the start to the next tick, the same reset, however long the link stays
-  down (a held reset is never counted late), and so does a tmux server that is not the unit's (§4.1,
-  TD-2514) where a record would be replayed live on this home, or a member to be replayed live whose adapter its host does not
-  have (§4.3, TD-3443), or whose tool needs the person's OK (§4.3 *Unattended work needs a usage reading and a limit*;
-  TD-3522): nothing is written until it is. A switched team's start is held the same way while the homes' branch
-  cannot be read or written, while the home's ten minutes' check of another machine runs (§4.4c; TD-3956), and while a
-  take-over of this home's work is not yet handled (TD-4457, kept as `branch`). The held reset
-  keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter`, `ok` (with `adapter`, the tool waited for), `branch` or `check`; an older record's `true` reads as
-  `link`), and the `settings` read's `starts` carries it, so the team card and `ao schedule` say which wait it is. A team with anything live at the
-  reset is left alone, and so is one a person stopped (it did not end by its own ending); either way the
-  reset counts as fired. One with no launch
-  records — never started by a person on this home, or its cards forgotten, which deletes them —
-  starts nothing: **a schedule restarts a team a person once started and never invents one**, so the
-  briefs a scheduled team runs are the ones its last person-pressed start read, and a brief change
-  is a person's `ao team start`. **After the cut-over** (§4.9d *When it runs*, TD-1153) this paragraph
-  holds for a team that is not switched, and a switched team has one rule, stated here and nowhere
+  down across it — is counted and starts nothing: a team starts at a reset, never at an arbitrary hour.
+  A held reset keeps its why on the home's record (`schedule_next.held`: `branch` or `check`), so the team card and
+  `ao schedule` say which wait it is. There is one rule, stated here and nowhere
   else: at the reset the schedule sets the started mark of a team that is **not started** and either
   **has no `stopped` record** (it was never started: a switched team has no launch records to replay,
   and its flow and briefs are read at each session's start, so nothing is invented by starting it) or
@@ -4415,11 +3920,9 @@ teams:
   read or written, a take-over of this home's work is not yet handled, or the ten minutes' check runs on a home not
   standing aside, and **the same reset is held to the
   next tick**, as above, counted as fired only once one of the first two answers. In every case but that held one the
-  reset counts as
-  fired. A kill or a person's Close is never undone, as rule 1 says. With
-  the ledger still empty each member runs once, declares `none`, and the team winds down again. The
+  reset counts as fired. A kill or a person's Close is never undone, as rule 1 says. The
   team card says it (§4.5a *starts* note); `ao schedule` (§4.7) and the Settings page's **schedule**
-  field set and clear it (the field's shape is §4.5a *Settings page: Teams*; TD-1346). A rule on a **metered** profile (§4.2a) waits on that profile's own spend reading, which has no account to fall back on and is kept only while some session — anyone's — runs under that profile, so with none running a wound-down team's rule has no reset to wait for and fires nothing; the field offers no such profile. A start time for one session is **Start time**,
+  field set and clear it (the field's shape is §4.5a *Settings page: Teams*; TD-1346). A rule on a **metered** profile (§4.2a) waits on that profile's own spend reading, which has no account to fall back on and is kept only while some session — anyone's — runs under that profile, so with none running such a rule has no reset to wait for and fires nothing; the field offers no such profile. A start time for one session is **Start time**,
   above. Window overrides with an expiry, calendar-shaped windows and one-off runs were dropped on the
   person's scope answer of 2026-09-25: none is designed or to be built.
   **There is no preset for a known window of extra usage** (TD-3537): no named set of numbers that is applied together
@@ -4452,10 +3955,9 @@ teams:
   a Start, the person's or the schedule's, deletes `stopped`. **Who may start a stopped team** is the
   person, always but while its repo reads unserved (§4.9d), and the schedule by the one rule *Schedule* gives (*After the cut-over*, above). A stop
   time is one instant and is spent once it has passed: a Start after it is not stopped by it again
-  (§4.9d *Start and Wind down*). **Rule 8's start for work and
-  `teams.<team>.on_work` are the first shape's and go at the cut-over**: a started format-3 team holds
+  (§4.9d *Start and Wind down*). A started team holds
   no session while it has no work and takes an entry as soon as one is pickable, so no team winds down
-  for lack of work and nothing is left for the setting to decide. **Wind down** is the softer stop: it clears the mark and ends
+  for lack of work. **Wind down** is the softer stop: it clears the mark and ends
   no session. **Run window** (Not built — phase 3, the tdgrind port): start missing workers inside the
   window; wrap-up-then-kill outside, by setting a stop time.
   **Usage gate** (per account's reserve, applied to each profile's sessions): pause every unattended session on a profile (on an adapter whose start hooks core runs, a pause line waits for a brief not yet in, §4.3 *The repo's start hooks*) when **any** of its
@@ -4463,7 +3965,7 @@ teams:
   its line — the windows being the **account's** reading (reported or asked, §4.4 *Usage*), the one
   poll every profile on that account shares (§4.2a), read against its account's lines (*A reserve is the account's*, below) — a
   profile no live session runs under, which keeps no copy of the reading, reads its account's, so a
-  start under a wound-down team's profile is gated by the reading a person's session keeps fresh,
+  start under a stopped team's profile is gated by the reading a person's session keeps fresh,
   and `ao gate` prints it with its age and source; a fetch failure never pauses — the last good
   reading stands, as the chip's does (§4.5a).
   **A reading the gate can no longer trust** (`usage.project` is the one reader; `_gate_windows`
@@ -4667,7 +4169,7 @@ teams:
   down** and **Stop now** (§4.5a), and a wind-down sent to a paused member is a person's act, lands
   as one and ends it; whether a paused manager should also *declare* is open (TD-099). The run
   window's wrap-up-then-kill is **not** used here: a pause that killed would need a start, and a
-  start is a person's act, a schedule's (off by default) or rule 8's where the person set it.
+  start is a person's act or a schedule's (off by default).
   Interactive sessions are never paused and carry no line: at 100% they show `limited`. The
   reserves are the person's, per account, in the host's `settings.yml` (§5), read on every tick and
   changed by `ao gate` (§4.7) or the Settings page — on a switched host the Tools page's *keep back* field for
@@ -4740,7 +4242,7 @@ teams:
   `review` can mark it (with `repo` empty) — never *cannot be told*, which would keep a mark
   standing for as long as the repo stays out of the registry. A crossing writes **`balance:
   {since, repo, crossed: [{line, value, limit}]}`** on the home's own `host` record under the
-  team's name — the record rule 8 designs for `work_waiting`, which is `host.json` in the home,
+  team's name — which is `host.json` in the home,
   `{teams: {<team>: {balance}}}`, kept across a restart so a mark keeps its `since` — served with
   the `repos` reading, each checkout's reading carrying `balance: {<team>: mark}` for the marks
   whose `repo` it is, so a client and a session's `ao repo` read it there, and on the home's `host`
@@ -4773,10 +4275,7 @@ teams:
   (`ref` null for `none`) — only when the member itself asked; a person's `--id` claim on its
   record is refused alike and leaves nothing to ring — so the clearing can ring it; a claim or a
   `none` taken once the mark has gone removes it. While the mark stands the idle nudge and rule 6's
-  lane news pass a record carrying it by — an entry left untold is told once the line clears — and
-  rule 8 holds a start back with *its repo is over its line* as a fifth bound, reading the lines
-  itself against the repos the team's records name, since the mark went with the team's last live
-  member. Never a pause, never a wrap-up, never a kill: work in hand goes on, which is what clears
+  lane news pass a record carrying it by — an entry left untold is told once the line clears —. Never a pause, never a wrap-up, never a kill: work in hand goes on, which is what clears
   the line.
 
   **Who is told**, once per crossing and once when it clears — a mark that comes and goes
@@ -4797,8 +4296,7 @@ teams:
   is sent a clearing. A switched team's mark outlives its sessions (*Who reads it*), so it is told with
   none: the person alone, where no manager is read from its records, and in the words of what the mark does
   after the cut-over — *no new entry is offered to it until it clears; entries in hand go on*, and on the
-  clearing *new entries are offered to it again* (TD-2540). A switched team that stops loses its mark as one
-  that wound down does, told nothing. The manager is the controller the team's unattended, non-seat members share,
+  clearing *new entries are offered to it again* (TD-2540). A switched team that stops loses its mark the same way, told nothing. The manager is the controller the team's unattended, non-seat members share,
   read from those that control no teammate, each address in the home's form (a node's member's is
   `id@host`); a team a person leads has none, and only the person is told. No team holds
   another (§4.9, TD-722), so this reading is one layer deep: a team in which a member leads members of its

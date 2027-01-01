@@ -3274,13 +3274,13 @@ class MailMixin:
         """`mail.read_when`'s `held` for a record (§4.10, §6 rule 3 *A stopped team's seats are held*, TD-1564): at
         the home, `work.held_words` over the graph's records of its team, never the stored mark, so the first send
         after a Stop is told and none after a Restart; at a node, which holds neither the team's other records nor
-        its wound-down reading, the pushed `stop_held` of a seat of its own, saying *stopped* — or, for a mark `by:
+        the pushed `stop_held` of a seat of its own — or, for a mark `by:
         unserved`, its `repo` and `lack` (§4.9d *A team whose repo is unserved is not started*, TD-2936)."""
         if self.mode == "node":
             mark = r.stop_held if isinstance(r.stop_held, dict) else None
             if mark and mark.get("by") == "unserved":
                 return _unserved_held(mark, r)
-            return {"by": mark.get("by"), "team": mark.get("team") or r.team, "wound": False} if mark else None
+            return {"by": mark.get("by"), "team": mark.get("team") or r.team} if mark else None
         if records is None:
             records = self._graph().values()
         elif isinstance(records, dict):
@@ -3292,7 +3292,7 @@ class MailMixin:
             by = hold.get("by")
             if by == "unserved":
                 return _unserved_held(hold, r)
-            return {"by": by, "team": hold.get("team") or r.team, "wound": by == "person", "repo": not r.team}
+            return {"by": by, "team": hold.get("team") or r.team, "repo": not r.team}
         return work_mod.held_words(r, list(records))
 
     def _builtin_held(self, r: Session, records: list[Session]) -> dict[str, Any] | None:

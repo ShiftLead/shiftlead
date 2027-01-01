@@ -1,7 +1,7 @@
 """The person's own bookkeeping on their inbox (TD-108 step 1): design §4.10 and TD-069 step 0 — snooze,
 dismiss, pause, resume, go with it, the attention store — as a mixin `HostAgent` inherits (delete is mail's,
-`agent_mail.py`), and the person's Dismiss on the Inbox's work-waiting and mark rows (`rpc_clear_work`,
-`rpc_clear_mark`, from `agent_wake.py` in TD-317 slice 2). Moved as written; the state it reads is the agent's.
+`agent_mail.py`), and the person's Dismiss on the Inbox's mark rows (`rpc_clear_mark`, from `agent_wake.py` in TD-317
+slice 2). Moved as written; the state it reads is the agent's.
 """
 
 from __future__ import annotations
@@ -39,7 +39,6 @@ from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import queue as queue_mod
 from sessionorc import seams as seams_mod
-from sessionorc import settings as settings_mod
 from sessionorc.agent_common import (
     ENTRY_PRIORITIES,
     ENTRY_TYPES,
@@ -307,9 +306,7 @@ class InboxMixin(OpsMixin):
         other. No `until` clears it. A person's only, as every act on the person's Inbox is."""
         agent_common.person_only(caller, "snooze the person's rows", "§4.10", self._graph())
         # `promote` (§4.5a *Inbox row: promote*, TD-132): keyed `promote:<repo>`, a repo and not a
-        # record, so Snooze is by time alone and a later merge does not wake the row; `work`
-        # (§4.5a *Inbox row: team start*, §6 rule 8) the same way, keyed `work:<team>`, and `lanes` — a defined
-        # team with no record (§6 rule 8 *A team with no record*, TD-781) — keyed `lanes:<team>`
+        # record, so Snooze is by time alone and a later merge does not wake the row
         # `idle_open` (§4.5a *Inbox row: idle · open work*, TD-259): a record's row, keyed as `stalled` is
         # `held_mail` (§4.5a *Inbox row: held · mail waiting*, TD-1440) the same way; not `held`, which is
         # *merged without its read*'s
@@ -1500,7 +1497,6 @@ class InboxMixin(OpsMixin):
         left, asker_refused = await hand([asker]) if asker else ([], "")
         at = now_iso()
         self._close_entry(e.id, reason, at)
-        self._question_end(e, "answered")  # work for the asker's team, if it wound down (§6 rule 8)
         # Nobody is left to report what became of it: the entry's own debt is settled here, and the
         # handed note carries it on to whoever holds the work (§4.10 *Outcomes*).
         on = f"on {done['id']}" if moved else "on the board"
@@ -1601,7 +1597,7 @@ class InboxMixin(OpsMixin):
         """Any other answer to an orphaned build stage's look (§4.10 *A build stage's look is read by a job*, TD-2562):
         one **decided** line, as the answer to a ledger entry is (`board.add_decided`) — its title the question's first
         paragraph, its `Context:` the reference, its answers and default the question's, `Decided:` the answer — so the
-        board-answers job carries it out. Nobody is mailed, and no team's `work_waiting` is written: the line is the
+        board-answers job carries it out. Nobody is mailed: the line is the
         work. A refused write refuses the press and touches nothing."""
         read = mail.read_answers({"answers": list(e.answers), "default": e.default, "kind": e.kind})
         labels = [str(a) for a in read.get("answers") or ()]
@@ -2635,9 +2631,6 @@ class InboxMixin(OpsMixin):
         for e in list(self.person_inbox):  # a `steer` to the person lapses on its bound; an `ask` has none
             if e.open and not e.paused_at and e.bound and _parse(e.bound) <= now:
                 self._lapse_or_expire(e, stamp)
-        if self._question_ended:  # rule 8's mark, written by a lapse (§6, TD-274)
-            self._question_ended = False
-            await self._push_changes()
         # the person inbox sheds its own FYIs whether or not retention is set (§4.10 rule 3, TD-2639)
         self._age_person_inbox(now)
         if mail.MAIL_RETENTION is None:
@@ -2735,8 +2728,6 @@ class InboxMixin(OpsMixin):
             if e.adopted_at or e.orphaned:
                 text = f'steer {e.id} about {e.about} lapsed: the default was "{e.default}"'
             self._system_note(e.from_, text, wake="uncharged", ends=e)
-            if e.orphaned:  # nobody is left to act on the default: work for the asker's team (§6 rule 8)
-                self._question_end(e, "lapsed")
         else:
             self._close_entry(e.id, "expired", stamp)
 
@@ -2814,109 +2805,6 @@ class InboxMixin(OpsMixin):
             return True
         return _parse(since) + mail.MAIL_RETENTION > now
 
-    async def rpc_clear_work(self, team: str = "", caller: Any = None) -> dict[str, Any]:  # noqa: C901 — TD-3722
-        """Dismiss's half of the **Inbox row: team start** (design §6 rule 8, §4.5a, TD-227): the ids
-        of the team's `work_waiting` are added to each named member's `lane_seen`, so those entries
-        do not ask again and a later one does, and the mark is removed. A person's own, refused to a
-        session as `set_settings` is, and the home's alone (`modes.HOME_EDITS`). `{team, cleared,
-        ids}`: `cleared` false when no work was waiting. A mark's **held part** (`seats_held`, §6 rule 8 *A team
-        that stopped*, TD-1564) stays: a held-only mark answers `cleared: false` and is left, and a mixed one
-        becomes `{at, repo, members: {}, seats_held, seats_held_by, seats_held_at}`, `stopped` kept where it stood."""
-        agent_common.person_only(caller, "clear a team's waiting work", "§6 rule 8", self._graph())
-        if self.mode != "home":
-            raise RpcError("clear_work runs at the home (design §6 rule 8): this host is a node")
-        team = str(team or "").strip()
-        if not team:
-            raise RpcError("clear_work needs the team whose work to dismiss")
-        teams = self._host_rec.get("teams") or {}
-        rec = teams.get(team) or {}
-        mark = rec.get("work_waiting")
-        if not isinstance(mark, dict):
-            return {"team": team, "cleared": False, "ids": []}
-        named = mark.get("members") if isinstance(mark.get("members"), dict) else {}
-        kept = mark.get("seats_held")
-        if kept and not any(isinstance(v, list) and v for v in named.values()):
-            # a held-only mark (§6 rule 8 *A team that stopped*, TD-1564): its questions still wait, so a dismissed
-            # count would only come back on the next tick — no press but the Start, or the questions closing, clears it
-            return {"team": team, "cleared": False, "ids": []}
-        # a question ends once (§6 rule 8 *A question's end is work*, TD-274): its reference is not
-        # lane news, and is not written to `lane_seen`
-        asked = {(str(q.get("name")), str(q.get("ref"))) for q in mark.get("questions") or [] if isinstance(q, dict)}
-        for r in self._graph().values():
-            ids = named.get(r.name)
-            if r.team != team or r.superseded_by or r.lane_seen is None or not isinstance(ids, list):
-                continue
-            held = list(r.lane_seen.get("ids") or [])
-            if add := [str(i) for i in ids if str(i) not in held and (r.name, str(i)) not in asked]:
-                r.lane_seen = {**r.lane_seen, "at": now_iso(), "ids": [*held, *add]}
-                self._save(r)
-        if kept:  # Dismiss leaves the held part, `stopped` with it where it stood, its questions dropped (TD-1564)
-            keys = ("at", "repo", "stopped", "seats_held", "seats_held_by", "seats_held_at")
-            rec["work_waiting"] = {**{k: mark[k] for k in keys if k in mark}, "members": {}}
-        else:
-            rec.pop("work_waiting", None)
-        if not rec:
-            teams.pop(team, None)
-        try:
-            self.host_store.save(self._host_rec)
-        except OSError:
-            log.exception("writing the home's host record failed")
-        await self._push_changes()
-        ids = sorted({str(i) for v in named.values() if isinstance(v, list) for i in v})
-        log.info("rule 8: %s's work waiting dismissed by the person: %s", team, ", ".join(ids))
-        return {"team": team, "cleared": True, "ids": ids}
-
-    async def rpc_work_start(self, team: str = "", caller: Any = None) -> dict[str, Any]:
-        """Start's half of the **Inbox row: team start** for a team that runs on (design §6 rule 8 *A
-        member that finished while its team runs on*, §4.5a, TD-466): the members the team's
-        `work_waiting` names are replayed, each alone, under the five bounds — rule 8's own start
-        (`_work_start`), which reads at the start whether the team is wound down and replays it whole
-        if it is. A person's own, and the home's alone (`modes.HOME_EDITS`). `{team, started, ids,
-        held}`: `started` false and `held` the mark's `{why, …}` when a bound holds the start back,
-        which the page says in the row's words; false with no `held` when no work was waiting. Under
-        `on_work: off` the tick writes no mark, so there is nothing for it to start."""
-        agent_common.person_only(caller, "start a team's waiting members", "§6 rule 8", self._graph())
-        if self.mode != "home":
-            raise RpcError("work_start runs at the home (design §6 rule 8): this host is a node")
-        team = str(team or "").strip()
-        if not team:
-            raise RpcError("work_start needs the team whose members to start")
-        if self._first_shape_off:  # rule 8 starts no team for work after the cut-over (§4.9e)
-            return {"team": team, "started": False, "ids": [], "held": None}
-        teams = self._host_rec.setdefault("teams", {})
-        rec = teams.get(team) or {}
-        mark = rec.get("work_waiting")
-        if not isinstance(mark, dict):
-            return {"team": team, "started": False, "ids": [], "held": None}
-        if not any(isinstance(v, list) and v for v in (mark.get("members") or {}).values()):
-            # a held-only mark (§6 rule 8, TD-1564): questions alone start no team, and the mark stays — asked
-            # before a stopped mark is refused and before the mark is taken away
-            return {"team": team, "started": False, "ids": [], "held": None}
-        if mark.get("stopped"):
-            raise RpcError(
-                f"{team} stopped: rule 8 never starts a stopped team — Start it from its card (design §6 rule 8 "
-                "*A team that stopped*)"
-            )
-        ids = sorted({str(i) for v in (mark.get("members") or {}).values() if isinstance(v, list) for i in v})
-        records = [r for r in self._graph().values() if r.team == team]
-        conf = settings_mod.teams(settings_mod.load()).get(team) or {}
-        new = await self._work_start(team, mark, rec, records, conf, datetime.now(UTC))
-        if new is None:
-            rec.pop("work_waiting", None)
-        else:
-            rec["work_waiting"] = new
-        teams[team] = rec
-        try:
-            self.host_store.save(self._host_rec)
-        except OSError:
-            log.exception("writing the home's host record failed")
-        await self._push_changes()
-        held = (new or {}).get("held")
-        log.info(
-            "rule 8: %s's waiting members started by the person: %s%s", team, ", ".join(ids), " (held)" if held else ""
-        )
-        return {"team": team, "started": new is None, "ids": ids, "held": held}
-
     async def rpc_clear_mark(
         self, id: str, kind: str = "", pr: int | None = None, caller: Any = None
     ) -> dict[str, Any]:
@@ -2925,7 +2813,7 @@ class InboxMixin(OpsMixin):
         stays as the record of the read, and a fail read later, at a new head or after a new `done`, is the row again —
         and the row's snooze with it; `kind: held` marks every standing `held_missed` entry
         `dismissed`, kept so that its PR is never read as a crossing again. A person's own,
-        refused to a session as `clear_work` is, and the home's alone (`modes.HOME_EDITS`): both
+        refused to a session as `set_settings` is, and the home's alone (`modes.HOME_EDITS`): both
         fields are home-owned, a node's member's too. `{id, kind, cleared}`: `cleared` the PRs
         whose mark went, empty when none stood."""
         agent_common.person_only(caller, "dismiss a mark", "§4.5a", self._graph())

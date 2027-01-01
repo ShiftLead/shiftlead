@@ -228,46 +228,6 @@ async def test_no_restart_is_made_until_the_ok(agent, tmp_path, monkeypatch: pyt
     await asyncio.to_thread(agent.tmux.kill_session, s.id)
 
 
-@pytest.mark.first_shape
-async def test_a_schedule_and_rule_8_wait_whole_as_ok(agent, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import test_schedule as ts
-    import test_work_start as tw
-    from conftest import park_ticks
-
-    await park_ticks(agent)
-    _stub(monkeypatch, gaps=LACKS_BOTH)
-    rec = ts._rec("grinder-ao-1")
-    rec.adapter, rec.unattended = "agentshell", True
-    replays = await ts._setup(agent, monkeypatch, rec)
-    now = datetime.now(UTC)
-    past = now - timedelta(minutes=2)
-    ts._reading(agent, past + timedelta(days=7))
-    agent._host_rec.setdefault("teams", {})["g"] = {
-        "schedule_next": {"profile": "grind", "window": "week", "at": ts._iso(past)}
-    }
-    await agent._schedules(now)
-    nxt = ts._rec_of(agent)["schedule_next"]
-    assert replays.calls == [] and nxt["held"] == "ok" and nxt["adapter"] == "agentshell"
-    starts = agent._schedule_starts("g", {"start": "reset", "profile": "grind", "window": "week"}, now)
-    assert starts == {"at": ts._iso(past), "held": "ok", "adapter": "agentshell"}
-    from shiftlead import cli
-
-    assert cli._schedule_words({"schedule": {"window": "week"}, "starts": starts}).endswith(
-        "(held for your OK on Shell)"
-    )
-
-    settings.save({"teams": {"h": {"on_work": "start"}}})
-    member = tw._rec("grinder-ao-2")
-    member.team, member.adapter, member.unattended = "h", "agentshell", True
-    works = tw._Replays()
-    monkeypatch.setattr(agent, "_replay", works)
-    later = await tw._settled(agent, tmp_path, member)
-    await agent._work_marks(later)
-    held = agent._host_rec["teams"]["h"]["work_waiting"]["held"]
-    assert works.calls == [] and held["why"] == "ok" and held["adapter"] == "agentshell"
-    assert "work_started" not in agent._host_rec["teams"]["h"]
-
-
 async def test_a_fill_a_scheduled_start_and_a_move_make_nothing(
     agent, tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -677,20 +637,13 @@ async def test_the_view_says_it_only_where_wanted(agent, tmp_path, monkeypatch: 
     assert "needs_ok" not in agent._view(s)
 
 
-def test_the_cure_links_to_the_tools_line_and_the_inbox_rows_have_words() -> None:
-    from datetime import UTC, datetime
-
-    from shiftlead.ui import inbox
+def test_the_cure_links_to_the_tools_line() -> None:
     from shiftlead.ui.common import templates
 
     cure_t = templates.get_template("cure.html").module
     found = teamstore.login_rows(_read("kmaster", {}), {})
     got = cure.read(["gemini:g"], "pro", teamstore.HostLogins("kmaster", found, {"host": "kmaster"}), node=False)
     assert 'href="/tools#unattended-gemini"' in str(cure_t.cure(got, "#teamadd"))
-    held = {"why": "ok", "adapter": "gemini", "host": "kmaster"}
-    assert inbox.work_held(held, datetime.now(UTC)) == "Gemini needs your OK on Tools"
-    said = inbox._stuck_team_words({"team": "night", "held": held}, datetime.now(UTC))
-    assert said == "night waits for your OK for Gemini on Tools"
 
 
 _NEEDS = {"adapter": "gemini", "host": "kmaster", "unattended": True, "needs_ok": ["usage"]}

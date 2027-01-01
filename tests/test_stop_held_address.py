@@ -32,7 +32,7 @@ def _seat_rec(**kw) -> Session:
 
 
 def test_the_held_row_names_the_team_whose_word_and_the_start_and_carries_the_bound():
-    held = {"by": "person", "team": "ao-grind", "wound": False}
+    held = {"by": "person", "team": "ao-grind"}
     s = _seat_rec()
     line = mail.read_when(s, "ask", NOW, person=False, held=held)
     assert line.startswith(
@@ -40,9 +40,9 @@ def test_the_held_row_names_the_team_whose_word_and_the_start_and_carries_the_bo
         " — `ao msg person` if it cannot wait"
     )
     assert "an ask takes the default bound" in line, "with the bound's tail the other on-call rows carry"
-    mine = mail.read_when(s, "note", NOW, person=True, held={**held, "by": "until", "wound": True})
+    mine = mail.read_when(s, "note", NOW, person=True, held={**held, "by": "until"})
     assert mine == (
-        "waits in the seat's mailbox: its team ao-grind is wound down (at its stop time), and the seat is filled at"
+        "waits in the seat's mailbox: its team ao-grind is stopped (at its stop time), and the seat is filled at"
         " its next Start — Start the team to have it read"
     )
     assert mail.read_when(s, "ask", NOW, unreachable=True, held=held).startswith("lands at the home; its host"), (
@@ -110,8 +110,7 @@ async def test_an_ask_by_team_lands_on_the_held_seat_and_its_reply_line_says_so_
         assert got["delivered"] == [seat], "not routed around: its questions land and wait"
         line = got["read_when"][seat]
         assert (
-            line.startswith("waits in the seat's mailbox: its team beta is wound down (by you)")
-            and "msg person" in line
+            line.startswith("waits in the seat's mailbox: its team beta is stopped (by you)") and "msg person" in line
         )
         await agent._keep_running(datetime.now(UTC))
         assert agent.sessions[seat].stop_held and not agent.sessions[seat].superseded_by, "held, not filled"
@@ -153,7 +152,7 @@ async def test_a_blank_pick_passes_a_held_seat_and_the_tick_moves_one_off_it(age
         # both held: the first team's seat takes it and waits, saying so
         _person_closed(agent, b)
         waits = await person.call("entry_add", repo="shiftlead", type="debt", text="waits", teams=teams)
-        assert waits["to"] == a and "is wound down (by you)" in waits["read_when"]
+        assert waits["to"] == a and "is stopped (by you)" in waits["read_when"]
         # team B's techlead live again: the tick moves the blank pick off held A, `routed.why` saying why
         agent.sessions[b].state, agent.sessions[b].closer = "idle", None
         agent._host_rec["teams"]["team-b"] = {"started": {"since": _z(datetime.now(UTC)), "by": "person"}}

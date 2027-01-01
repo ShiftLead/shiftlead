@@ -6,15 +6,14 @@ ended*, and rule 8 replays no run-only record at all."""
 
 from __future__ import annotations
 
-import dataclasses
-from datetime import UTC, datetime
+from datetime import datetime
 
 import pytest
 from conftest import park_ticks, wait_for
 from test_cli_teams import creates, started, world  # noqa: F401 — the fixture, by name
-from test_person_restart import CLEAN, _member, _painted, _state
+from test_person_restart import CLEAN, _member, _painted
 
-from sessionorc import agent_common, work
+from sessionorc import work
 from sessionorc.client import AgentError, LocalClient
 from shiftlead import cli
 from shiftlead.ui import cards
@@ -97,19 +96,6 @@ async def test_a_persons_restart_keeps_a_run_only_member_run_only_and_refuses_on
             await person.call("relaunch", id=sid, launch={"prompt": "x"})  # Apply's words are not the flow's
 
 
-@pytest.mark.integration
-async def test_rule_8_never_replays_a_run_only_member_an_exited_one_included(agent, composerstubs, tmp_path):
-    await park_ticks(agent)
-    async with LocalClient() as person:
-        kept = await _member(agent, person, tmp_path, name="kept", team="g")
-        extra = await _member(agent, person, tmp_path, name="extra", team="g", run_only=True)
-        for sid in (kept, extra):
-            await person.call("kill", id=sid)
-            assert await wait_for(lambda sid=sid: _state(agent, sid, "exited"), timeout=5)
-    got = [r.id for r in agent._work_replays(list(agent.sessions.values()), datetime.now(UTC))]
-    assert got == [kept], "an exited run-only member, which no Close reached, is never replayed"
-
-
 class Node:
     """A node's link that takes a close and answers as the node's `_close` does."""
 
@@ -156,15 +142,9 @@ def _team(lead: str = "idle", **extra):
 
 
 @pytest.mark.unit
-def test_a_live_run_only_member_is_crew_and_alone_keeps_its_team_from_winding_down_or_concluding():
+def test_a_live_run_only_member_is_crew():
     g1, extra, manager = _team(out_of_work=None, state="working")
-    g1.set_state("closed", confidence="scraped")
     assert extra in work.crew([g1, extra, manager])
-    assert work.team_wound_down([g1, extra, manager]) is None
-    reading = work.finished([g1, extra, manager])
-    assert reading is not None and "extra working" in reading["why"], "rule 9 counts it as any member"
-    extra.out_of_work, extra.state = {"at": "2026-09-28T07:00:00Z"}, "idle"
-    assert work.finished([g1, extra, manager])["why"] == [], "concluded once it too has finished"
 
 
 async def test_the_team_s_shape_samples_a_live_run_only_member(agent, tmp_path):
@@ -181,51 +161,12 @@ async def test_the_team_s_shape_samples_a_live_run_only_member(agent, tmp_path):
     assert extra.id in agent._shape["days"][now.date().isoformat()]["g"]["records"]
 
 
-@pytest.mark.first_shape
-async def test_a_team_with_nobody_live_marks_its_dead_run_only_records_and_rule_8_passes_them_over(agent):
-    await park_ticks(agent)
-    g1, extra, manager = _team()
-    gone = _team()[1]
-    gone.id, gone.name, gone.superseded_by, gone.state = "ao-t-gone", "gone", "ao-t-extra", "closed"
-    for r in (g1, extra, manager, gone):
-        r.host = agent.host
-        agent.sessions[r.id] = r
-    extra.set_state("exited", confidence="scraped")
-    now = datetime.now(UTC)
-    await agent._work_marks(now)
-    assert extra.closed_for is None, "its team still runs: an exited run-only member waits for the run's end"
-    g1.set_state("closed", confidence="scraped")
-    manager.set_state("closed", confidence="scraped")
-    agent._mark_closed(manager, "wanted")  # mid-restart: never its run's end
-    manager.run_only = True
-    await agent._work_marks(now)
-    assert _ended(extra) and extra.closed_for["closed_at"] == extra.since, "an exit: the time it exited"
-    assert g1.closed_for is None and gone.closed_for is None, "a kept member, and a superseded record, unmarked"
-    assert manager.closed_for["why"] == "wanted", "the tick's restart mark stands"
-    assert extra not in agent._work_replays(list(agent.sessions.values()), now)
-    assert cards.flow_mark(extra.view())["text"] == "run ended"
+@pytest.mark.unit
+def test_a_run_only_records_end_is_not_the_teams():
+    g1, extra, _ = _team()
     g1.closed_at, extra.closed_at = "2026-09-28T07:00:00+00:00", "2026-09-28T09:00:00+00:00"
-    unmarked = dataclasses.replace(extra, closed_for=None)
-    assert work.stopped_by([g1, unmarked])["at"] == g1.closed_at, "a run-only record's end is not the team's"
-
-
-@pytest.mark.first_shape
-async def test_rule_9_s_conclusion_marks_an_exited_run_only_member(agent, monkeypatch):
-    from test_finished_tick import _Home
-
-    await park_ticks(agent)
-    g1, extra, manager = _team()
-    home = _Home(agent, monkeypatch, g1, extra, manager)
-    late = _team()[1]
-    late.id, late.name = "ao-t-late", "late"
-    late.host = agent.host
-    late.set_state("exited", confidence="scraped")
-    agent.sessions[late.id] = late
-    now = datetime.now(UTC)
-    await agent._finished_pass(now)
-    await agent._finished_pass(now + agent_common.FINISHED_SETTLE)
-    assert home.closed == ["g1", "extra"] and manager.state == "idle", "the manager is told, still live"
-    assert _ended(late), "the conclusion marks the dead run-only record no Close reached"
+    g1.state = extra.state = "closed"
+    assert work.stopped_by([g1, extra])["at"] == g1.closed_at
 
 
 def _plan():

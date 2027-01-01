@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import park_ticks, wait_for_sync
 
-from sessionorc import adapters, agent_common, identity, reports, work
+from sessionorc import adapters, agent_common, identity, reports
 from sessionorc.agent import IDLE_NUDGE, SEAT_IDLE_GRACE, SHELL_WAIT
 from sessionorc.client import LocalClient
 from sessionorc.identity import Proc
@@ -121,15 +121,6 @@ def test_shells_live_reads_since_within_the_wait():
     assert agent_common.idle_from(rec) == (now - timedelta(minutes=1)).replace(microsecond=0)
 
 
-def test_a_team_whose_member_has_a_live_shell_is_not_finished():
-    said = {"at": "2026-10-15T10:00:00Z", "why": "nothing open"}
-    member = {"id": "a", "name": "grinder-dc-1", "state": "idle", "unattended": True, "out_of_work": said}
-    seat = {"id": "s", "name": "techlead", "state": "idle", "unattended": True, "seat": {"trigger": "asks"}}
-    assert work.finished([{**member, "shells_live": True}, seat])["why"] == ["grinder-dc-1 idle, shell live"]
-    assert work.finished([member, {**seat, "shells_live": True}])["why"] == ["techlead idle, shell live"]
-    assert work.finished([member, seat])["why"] == []
-
-
 # -- the tick ---------------------------------------------------------------------------------------
 
 
@@ -195,7 +186,7 @@ async def test_the_tick_writes_an_idle_records_shells_and_keeps_them_otherwise(
         assert background.pids == [4242], "read with the pane's pid"
         assert rec.shells == [{"pid": 7, "start": 70, "cmd": "gh pr checks 1893", "since": now.isoformat()}]
         assert rec.shells_at == now.isoformat() and pushes == [1]
-        assert agent._view(rec)["shells_live"] is True and agent._finished_view(rec, now)["shells_live"] is True
+        assert agent._view(rec)["shells_live"] is True
         # the same task a tick later: `since` kept, `shells_at` moves, nothing pushed
         later = now + timedelta(seconds=2)
         await agent._refresh_shells(later, panes)

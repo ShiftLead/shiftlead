@@ -1711,8 +1711,6 @@ def cmd_team_start(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
         return fail(args, str(e), 1)
 
     def prose() -> None:
-        for c in result.get("closed", []):  # a concluded team's sessions, closed before the creates (TD-099)
-            print(f"{c['id']}  closed (concluded)")
         for line in result.get("moved", []):  # the definition's renames and removals (§4.9, TD-706)
             print(line)
         for b in result.get("left_running", []):  # a busy seat a person's start leaves alone (§4.9a, TD-1569)
@@ -1799,8 +1797,7 @@ def cmd_team_status(args: argparse.Namespace) -> int:
     carrying the badge with its state, lane and report line, the lead first, and every name the
     definition expects that is not running said to be so. Under `--json` each row also carries
     `unattended`, `seat`, `out_of_work` and `restart_wanted` as the record has them, and `person` — a
-    person's own session in the team, which holds no seat and the text marks *person's* — and the reply
-    `finished`, the home's reading of the team (§6 rule 9, TD-241)."""
+    person's own session in the team, which holds no seat and the text marks *person's*."""
     org, expected = orgmod.Org(), []
     try:
         org = _org_here()
@@ -1813,8 +1810,7 @@ def cmd_team_status(args: argparse.Namespace) -> int:
             print(str(e), file=sys.stderr)
     found = teamrun.badged(args.name, call_sync("list"))
     lead, members = teamrun.split(args.name, found, org)
-    # what the home's reading reads, as the record has it (§6 rule 9, TD-241): a manager's round
-    # takes these from here every round, never from an earlier one
+    # as the record has them: a manager's round takes these from here every round, never from an earlier one
     record = ("unattended", "seat", "out_of_work", "restart_wanted")
     rows = [
         {
@@ -1847,16 +1843,12 @@ def cmd_team_status(args: argparse.Namespace) -> int:
             mark = "  person's" if r["person"] else ""
             print(f"{str(r['id'] or r['name']):<{w}}  {r['state']:<11}{lane}{report}{mark}")
 
-    # the home's reading of the team, the one the tick and the page take: it holds when `why` is empty
-    team = org.teams.get(args.name)
-    # …and what each member waits on, the home's reading of the person inbox (§4.9a, TD-274): a
-    # member with a question out is not finished, whatever it declared
-    asked: teamrun.Waiting = {}
+    # what each member waits on, the home's reading of the person inbox (§4.9a, TD-274); an agent without it says none
+    asked: dict[str, list[dict[str, Any]]] = {}
     with contextlib.suppress(AgentError, AgentUnavailable):
-        asked = teamrun.waiting_of_home(call_sync)
-    finished = teamrun.finished(found, teamrun.seat_names(team, found) if team is not None else (), asked)
+        asked = call_sync("host").get("waiting") or {}
     waiting = {str(s.get("name") or s["id"]): asked[str(s["id"])] for s in found if str(s.get("id")) in asked}
-    return emit(args, {"team": args.name, "sessions": rows, "finished": finished, "waiting": waiting}, prose)
+    return emit(args, {"team": args.name, "sessions": rows, "waiting": waiting}, prose)
 
 
 _WAITS = {"person": " (waits on you)", "parts": " (waits on its parts)", "merging": " (merging)"}
@@ -2047,29 +2039,16 @@ def cmd_team_list(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
         org = _org_here()
     except ValueError as e:
         return fail(args, str(e), 1)
-    asked: teamrun.Waiting = {}
-    with contextlib.suppress(AgentError, AgentUnavailable):
-        asked = teamrun.waiting_of_home(call_sync)  # a member waiting on the person is not concluded (TD-274)
     sessions = call_sync("list")
-    rows = teamrun.rows(org, sessions, asked)
-    # the home's `work_waiting` marks (§6 rule 8), as ids per team; an agent without the reading has none
-    waiting: dict[str, int] = {}
+    rows = teamrun.rows(org, sessions)
     home: dict[str, Any] = {}
     with contextlib.suppress(AgentError, AgentUnavailable):
         home = call_sync("host")
-        for team, mark in (home.get("work") or {}).items():
-            members = mark.get("members") if isinstance(mark, dict) and isinstance(mark.get("members"), dict) else {}
-            waiting[team] = len({str(i) for ids in members.values() if isinstance(ids, list) for i in ids})
     here = hosts.local_host().name
     held = (settings_mod.read() or {}).get("teams")
     for r in rows:
         # its label where it has one, the name beside it (§4.7, §4.9d; TD-2465): `settings.yml` `teams.<team>.label`
         r["label"] = _team_label(held, r["name"])
-        # beside *wound down*, or a stopped team's *stopped* (§6 rule 8 *A team that stopped*, TD-781)
-        r["work_waiting"] = waiting.get(r["name"], 0) if not r["live"] else 0
-        # a team with no record: what its lanes hold, each id once (*A team with no record*, TD-781); None unread
-        got = teamrun.lanes(call_sync, org, r["name"], here) if not r["records"] else None
-        r["lanes_hold"] = len(got["ids"]) if got and not any(x["n"] is None for x in got["roles"].values()) else None
     # the home's `balance` marks (§6 *Balance*), from the `repos` reading and the `host` read, which alone
     # carries a mark with no repo (TD-330); an agent without either has none
     marks: dict[str, dict[str, Any]] = {}
@@ -2105,25 +2084,9 @@ def cmd_team_list(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
         names = [*shown.values(), *(_shown_as(r["name"], r.get("label")) for r in switched), *other.values()]
         w = max((len(n) for n in names), default=0)
         for r in rows:
-            # *stopped* and *wound down* are different facts about a team (§4.9a, TD-053 step 6),
-            # and the strip says which — so this does too, from the same rows, or the page and the
-            # CLI would disagree about the same definition. A live team whose every live session is
-            # idle and declared is *concluded* on both (TD-099).
-            live = f"{r['live']} live" if r["live"] else ("wound down" if r["wound_down"] else "stopped")
-            if not r["live"] and r["wound_down"] and (ago := _age(str(r["wound_down"]))) != "?":
-                live += f" {ago} ago"  # *wound down 9h 13m ago*, as the card says it (TD-296 #7)
-            # *work waiting: n entries* beside *wound down* or *stopped* (§4.7, §6 rule 8), from the home's
-            # `work_waiting`; a team with no record, *lanes hold n entries* (TD-781)
-            if not r["live"] and (n := r.get("work_waiting")):
-                live += f", work waiting: {n} entr{'y' if n == 1 else 'ies'}"
-            elif not r["live"] and (n := r.get("lanes_hold")):
-                live += f", lanes hold {n} entr{'y' if n == 1 else 'ies'}"
-            if r.get("concluded"):
-                live += ", concluded"
+            live = f"{r['live']} live" if r["live"] else "stopped"
             if r.get("balance"):  # the team card's note, in its words (§4.5a, §4.7)
                 live += f", {teamrun.balance_note(r['balance'])}"
-            if not r["live"] and r["wound_down"]:  # who, how soon and why, the card's words (§4.5a, TD-265)
-                live += teamrun.wound_down_words(r)
             name = shown[r["name"]]
             print(
                 f"{name:<{w}}  {live:<10}  manager: {r['manager']}{' (on call)' if r.get('on_call') else ''}  "
@@ -3476,10 +3439,6 @@ def _setting_team(args: argparse.Namespace, org: orgmod.Org) -> tuple[str, str |
     raise AgentError(f"no team {args.name!r}: the org defines {', '.join(defined) or 'none'} (design §4.9)")
 
 
-# `teams.<team>.on_work` in the page's words (§4.5a *Settings page: Teams*, **when work appears**)
-ON_WORK_WORDS = {"ask": "ask me", "start": "start the team", "off": "do nothing"}
-
-
 def _team_setting_line(
     name: str, t: dict[str, Any], team: orgmod.TeamDef | None = None, org: orgmod.Org | None = None
 ) -> str:
@@ -3494,8 +3453,6 @@ def _team_setting_line(
         parts.append(_schedule_words(t))
     if t.get("balance"):  # §6 *Balance*: off until a person sets it
         parts.append(f"balance {_balance_words(t['balance'])}")
-    if t.get("on_work"):  # §6 rule 8: said only where the file holds the key; absent, the team starts (TD-457)
-        parts.append(f"when work appears: {ON_WORK_WORDS.get(t['on_work'], t['on_work'])}")
     if words := teamrun.size_words(t.get("size"), team):  # §4.9 *A team's size*: a line its size differs on
         parts.append("size " + ", ".join(words))
     parts += [f"max.{key} set aside: {why}" for key, why in _max_set_aside(t, team, org)]
@@ -3641,22 +3598,6 @@ def cmd_team_reserve(args: argparse.Namespace) -> int:
     except ValueError as e:
         return fail(args, str(e), 1)
     got = call_sync("set_settings", teams={name: {"reserve": args.n or None}})
-    t = (got.get("teams") or {}).get(name) or {}
-    return emit(args, got, lambda: print(_team_setting_line(name, t, org.teams.get(name), org)))
-
-
-def cmd_team_on_work(args: argparse.Namespace) -> int:
-    """`ao team on-work <team> ask|start|off` (design §4.7, §6 rule 8, TD-227): what the home does
-    when the team has wound down and its lanes gain work — the Inbox row, the start itself, or
-    nothing — written to `teams.<team>.on_work` through `set_settings`, a person's own."""
-    if (gone := _first_shape_gone(args)) is not None:
-        return gone
-    try:
-        org = _org_here()
-        name = _defined_team(args, org)
-    except ValueError as e:
-        return fail(args, str(e), 1)
-    got = call_sync("set_settings", teams={name: {"on_work": args.what}})
     t = (got.get("teams") or {}).get(name) or {}
     return emit(args, got, lambda: print(_team_setting_line(name, t, org.teams.get(name), org)))
 
@@ -7653,11 +7594,6 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: C901 — TD-3718
     q.add_argument("name")
     q.add_argument("n", type=int, help="a whole percent, 0–100; 0 clears it")
     q.set_defaults(fn=cmd_team_reserve)
-
-    q = add_team("on-work", help="what a wound-down team does when its lanes gain work: ask, start or off (§6 rule 8)")
-    q.add_argument("name")
-    q.add_argument("what", choices=settings_mod.ON_WORK, help="ask: an Inbox row (the default); start: the home starts")
-    q.set_defaults(fn=cmd_team_on_work)
 
     q = add_team("size", help="how many sessions a member line runs, over its count: (§4.9 A team's size)")
     q.add_argument("name")

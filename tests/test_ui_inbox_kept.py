@@ -373,7 +373,7 @@ def test_an_allow_draws_the_next_permission_in_place_and_a_deny_of_it_none(tmp_p
 
 def test_a_refusal_and_a_start_held_back_hold_nothing(tmp_path, monkeypatch):
     home = _rich(tmp_path)
-    home.refuse = {"kill", "work_start"}
+    home.refuse = {"kill"}
     ui = _app(monkeypatch, tmp_path, home)
     monkeypatch.setattr(rows, "WAIT", 0.3)
     with TestClient(ui.create_app()) as c:
@@ -381,7 +381,6 @@ def test_a_refusal_and_a_start_held_back_hold_nothing(tmp_path, monkeypatch):
         gate = _held(home)
         try:
             assert c.post("/api/sessions/s-k/kill").status_code == 400
-            assert c.post("/api/person/work_start", json={"team": "grind"}).status_code >= 400
             assert "s-k:permission" in _rows_ids(_poll(c))
             assert not ui_rows(c).held()
         finally:
@@ -518,9 +517,6 @@ HELD = [
     ("person/killed_dismiss", {}, {"key": "k1"}, {"row": "killed", "sid": "k1", "id": "k1"}),
     ("person/notice_offer", {}, {"root": "/r", "key": "pr-7"}, {"row": "notice", "root": "/r", "key": "pr-7"}),
     ("person/notice_dismiss", {}, {"root": "/r", "key": "pr-7"}, {"row": "notice", "root": "/r", "key": "pr-7"}),
-    ("person/work_start", {}, {"team": "grind"}, {"row": "work", "sid": "", "id": "work:grind"}),
-    ("person/clear_work", {}, {"team": "grind"}, {"row": "lanes", "sid": "", "id": "lanes:grind"}),
-    ("/api/teams/{name}/start", {"name": "grind"}, {}, {"row": "lanes", "sid": "", "id": "lanes:grind"}),
     ("person/pr_hand", {}, {"repo": "r", "n": 4}, {"row": "login_pr", "sid": "", "id": "login_pr:r:4"}),
     ("person/dismiss", {}, {"msg": ["m-1"]}, {"id": "m-1", "kind": "note"}),
     ("person/unmail", {}, {"msg": "m-1"}, {"id": "m-1", "kind": "note"}),

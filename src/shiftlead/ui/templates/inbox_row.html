@@ -1104,13 +1104,6 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <span class="grow"></span>
   {{ open_btn(e, 'Open') }}
   <button class="btn sm ghost" data-act="clear_mark" data-id="person" data-sid="{{ e.sid }}" data-kind="held"{{ help_attr('held-missed') }}>Dismiss</button>
-  {%- elif e.row == 'unclosed' %}
-  {#- §4.5a **Inbox row: manager did not close** (§6 rule 9, TD-241): the tick told the manager its
-      team had finished and could not close it. **Open** alone: nothing is stored for the row, so
-      there is nowhere to keep a Snooze or a Dismiss, and the close is Focus's own. -#}
-  <span class="st">every member is closed or declared — look at what holds it, and close it from its Focus</span>
-  <span class="grow"></span>
-  {{ open_btn(e, 'Open') }}
   {%- elif e.row == 'unpushed' %}
   {#- §4.5a **Inbox row: state** (TD-081): the row had only **Details**, which is not an answer to
       it. **Reopen and push** is the one-press Resume with a first prompt **the page wrote** —
@@ -1155,8 +1148,6 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <span class="st"{{ help_attr('cadence-failed') }}>cadence check failed — the host agent told the member once; what is left is yours to judge</span>
   {%- elif e.mark == 'held' %}
   <span class="st"{{ help_attr('held-missed') }}>merged without its read — the host agent undoes nothing: a revert is your word</span>
-  {%- elif e.row == 'unclosed' %}
-  <span class="st">every member is closed or declared — look at what holds it, and close it from its Focus</span>
   {%- elif e.row == 'unpushed' %}
   <span class="st">exited with work that is only here — the row goes when it is pushed, or the session is forgotten</span>
   {%- else %}
@@ -1931,57 +1922,6 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- endif %}
 {%- endmacro %}
 
-{# ── design §4.5a **Inbox row: team start** (§6 rule 8, TD-227 slice 3) ─────────────────────────
-   One row per wound-down or stopped team whose lanes gained work, every part a structured reading of the
-   home's (`work_waiting`, `work` on `host`): the team, when it wound down, the ids — each a link
-   to the Repo page's entry — and, under `on_work: start`, the bound that held the start back.
-   **Start** is the team card's Start (`/api/teams/<team>/start`, every check the client makes,
-   refused in its words); **Snooze ▾** by time alone; **Dismiss** is `clear_work`. A defined team with
-   no record (`lanes`, §6 rule 8 *A team with no record*, TD-781) is the client's own reading of its
-   lanes (`teamrun.lanes`): *stopped · its lanes hold n entries*, Snooze kept under `lanes:<team>`, and
-   no Dismiss, since nothing is stored to clear. #}
-{% macro work_row(e, section) -%}
-<div class="row gap wrap mhead">
-  <span class="ref" title="{{ e.team }}: {{ 'defined, with no record, and its lanes hold work — only Start starts it' if e.row == 'lanes' else ('running, and a member that finished has new work in its lane' if e.running else ('stopped, and its lanes gained work since — the rule never starts a stopped team' if e.stopped else 'wound down, and its lanes gained work since')) }} (design §6 rule 8)">{{ e.team }}</span>
-  <span class="badge kindmark k-promote">{% call cap() %}team start{% endcall %}</span>
-  <span class="grow"></span>
-  {%- if e.at %} <span class="st age" data-since="{{ e.at }}" title="since the entries were read as waiting">{{ e.age or '' }}</span>{% endif %}
-</div>
-{{ subj(e) }}
-<div class="body">{{ e.team }} ·
-  {%- if e.row == 'lanes' %} stopped
-  {%- elif e.running %}{% for f in e.finished %} {{ f.name }} finished{% if f.at %} <span class="localtime" data-at="{{ f.at }}" title="{{ f.at }}">{{ f.at }}</span>{% endif %}{{ ',' if not loop.last }}{% endfor %}
-  {%- else %} {% if e.stopped %}stopped{{ e.stopped_words }}{% else %}wound down{% endif %}{% if e.wound_down %} <span class="localtime" data-at="{{ e.wound_down }}" title="{{ e.wound_down }}">{{ e.wound_down }}</span>{% endif %}{% endif %} ·
-  {%- for q in e.questions %} {{ q.name }}'s {{ q.kind }} about {% if e.repo %}<a class="mono" href="/repo/{{ e.repo }}#{{ q.ref }}">{{ q.ref }}</a>{% else %}<span class="mono">{{ q.ref }}</span>{% endif %} {{ 'lapsed to its default' if q.how == 'lapsed' else 'was answered' }}{{ ';' if not loop.last or e.n }}{% endfor %}
-  {%- if e.n %} {{ e.lanes or 'its lanes' }} {{ 'hold' if e.row == 'lanes' else 'gained' }} {{ e.n }} entr{{ 'y' if e.n == 1 else 'ies' }}:
-  {%- for i in e.ids %} {% if e.repo %}<a class="mono" href="/repo/{{ e.repo }}#{{ i }}">{{ i }}</a>{% else %}<span class="mono">{{ i }}</span>{% endif %}{{ ',' if not loop.last }}{% endfor %}{% if e.more %} and {{ e.more }} more{% endif %}{% endif %}
-  {#- each held seat's questions (§6 rule 3 *A stopped team's seats are held*, TD-1564), after the entries #}
-  {%- for sh in e.seats_held %}{{ ' ·' if e.n or e.questions or not loop.first }} {{ sh.words }}{% endfor %}</div>
-{%- if e.held %}
-<div class="st">not started: {{ said(e.held_parts or [e.held]) }}</div>
-{%- endif %}
-<div class="row gap wrap mfoot">
-  {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}
-  <span class="grow"></span>
-  <button class="btn sm primary" data-act="work_start" data-id="person" data-team="{{ e.team }}"{% if e.running %} data-running="1"{% endif %}{{ help_attr('work-start') }}>Start</button>
-  {%- if not drawn_on_queue %}
-  <details class="more"><summary class="btn sm ghost"{{ help_attr('work-snooze') }}>Snooze ▾</summary>
-    <div class="menu">
-      {%- if e.snoozed_until %}
-      <button data-act="attention_snooze" data-id="person" data-sid="{{ e.sid }}" data-row="{{ e.row }}" data-when="now" title="clear the snooze: back in its section">now</button>
-      {%- endif %}
-      <button data-act="attention_snooze" data-id="person" data-sid="{{ e.sid }}" data-row="{{ e.row }}" data-when="1d">+1 day</button>
-      <button data-act="attention_snooze" data-id="person" data-sid="{{ e.sid }}" data-row="{{ e.row }}" data-when="1w">+1 week</button>
-      <button data-act="attention_snooze" data-id="person" data-sid="{{ e.sid }}" data-row="{{ e.row }}" data-when="pick">pick a date…</button>
-    </div>
-  </details>
-  {%- endif %}
-  {%- if e.row == 'work' and not e.held_only %}
-  <button class="btn sm ghost" data-act="clear_work" data-id="person" data-team="{{ e.team }}"{{ help_attr('work-dismiss') }}>Dismiss</button>
-  {%- endif %}
-</div>
-{%- endmacro %}
-
 {# ── design §4.5a **Inbox row: ledger entry** (§4.5 screen 6 *The ledger's entries that wait on you*,
    TD-565) ─────────────────────────────────────────────────────────────────────────────────────
    One entry the home's repo facts sort *for you*, in *Later*, drawn in a mail row's shape: its kind
@@ -2290,7 +2230,6 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- elif e.row %}
 <div class="mailrow staterow" tabindex="0"{% if e.row == 'promote' %} id="promote-{{ e.repo }}"{% endif %} data-msg="{{ rk[0] }}" data-at="{{ e.at or '' }}" data-kind="state" data-rkind="states" data-row="{{ e.row }}" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not (drawn_on_queue or on_repo) %} data-find="{{ row_find(e, section) }}"{{ refs_attr(e, section) }}{% endif %}>
 {%- if e.row == 'promote' %}{{ promote_row(e, section) }}
-{%- elif e.row in ('work', 'lanes') %}{{ work_row(e, section) }}
 {%- elif e.row == 'red_pr' %}{{ red_pr_row(e, section) }}
 {%- elif e.row == 'fork_pr' %}{{ fork_pr_row(e, section) }}
 {%- elif e.row == 'login_pr' %}{{ login_pr_row(e, section) }}

@@ -59,9 +59,9 @@ def test_the_settings_line_says_each_key_set_aside(world, capsys):  # noqa: F811
     tmp_path, state = world
     _file(tmp_path, {"grind": 4, **REFUSED})
     state["teams"] = {"ao-grind": {"max": {"grind": 4, **REFUSED}}}
-    assert cli.main(["team", "on-work", "ao-grind", "start"]) == 0
+    assert cli.main(["team", "until", "ao-grind", "+8h"]) == 0
     line = capsys.readouterr().out.strip()
-    assert line.startswith("ao-grind: ") and "when work appears: start the team" in line
+    assert line.startswith("ao-grind: ")
     for key, why in SAYS.items():
         assert f"max.{key} set aside: {why}" in line
     assert "max.grind" not in line
@@ -137,7 +137,7 @@ HUNT = "max.hunt set aside: hunt's lane is in no stage: its lane has no queue to
 )
 def test_until_and_reserve_say_a_key_set_aside_by_the_plan(world, capsys, argv):  # noqa: F811
     """TD-1622: `ao team until` and `ao team reserve` pass the org, so the lane case (read from the plan) is said
-    as `ao team on-work` says it (#3349)."""
+    as every team setting verb says it (#3349)."""
     tmp_path, state = world
     _file(tmp_path, {"grind": 4, "hunt": 3})
     state["teams"] = {"ao-grind": {"max": {"grind": 4, "hunt": 3}}}

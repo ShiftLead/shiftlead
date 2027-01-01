@@ -14,7 +14,6 @@ from test_finished_tick import _Home, _manager, _rec
 from test_seat_policy import seats_run
 
 from sessionorc import work
-from sessionorc.agent_common import FINISHED_SETTLE, WRAPUP_GRACE
 from sessionorc.client import LocalClient
 
 
@@ -85,41 +84,11 @@ async def test_a_question_to_a_closed_seat_survives_a_refused_fill_and_is_there_
             await person.call("kill", id=sid)
 
 
-def test_a_closed_manager_on_call_is_still_the_manager_and_its_team_reads_without_it():
-    """`work.manager_of` reads `control` and `controllers`, whatever `seat` says, and `work.finished`
-    passes over a dead manager: the team's reading holds with the seat empty."""
+def test_a_closed_manager_on_call_is_still_the_manager():
+    """`work.manager_of` reads `control` and `controllers`, whatever `seat` says."""
     gone = _manager(state="closed", seat=ON_CALL)
     g1, g2 = _rec("g1"), _rec("g2")
     assert work.manager_of([g1, gone, g2]) is gone
-    got = work.finished([gone, g1, g2])
-    assert got["why"] == [] and got["names"] == ["g1", "g2"] and got["restart"] is False
-    assert work.finished([gone, g1, _rec("g2", out_of_work=None)])["why"] == ["g2 idle, not declared"]
-    assert work.finished([gone, g1, _rec("g2", state="working")])["why"] == ["g2 working"]
-    # filled, it is read as a manager and as a seat alike: idle or not, never asked to declare
-    assert work.finished([_manager(seat=ON_CALL), g1, g2])["why"] == []
-    assert work.finished([_manager(state="working", seat=ON_CALL), g1, g2])["why"] == ["manager working"]
-
-
-@pytest.mark.first_shape
-async def test_rule_nine_winds_down_a_team_whose_manager_on_call_is_closed(agent, monkeypatch):
-    """The members are closed and the person told; the closed seat gets no line, is not filled for
-    it, and is never the *manager did not close* row, which reads `finished_sent_at`."""
-    await park_ticks(agent)
-    manager = _manager(state="closed", seat=ON_CALL)
-    g1, g2 = _rec("g1"), _rec("g2")
-    home = _Home(agent, monkeypatch, g1, g2, manager)
-    now = datetime.now(UTC)
-    await agent._finished_pass(now)
-    await agent._finished_pass(now + FINISHED_SETTLE)
-    assert home.closed == ["g1", "g2"] and home.sent == []
-    assert len(home.notes()) == 1 and "g finished and the host agent wound it down" in home.notes()[0]
-    later = now + FINISHED_SETTLE + WRAPUP_GRACE + timedelta(minutes=1)
-    await agent._keep_running(later)
-    await agent._finished_pass(later)
-    assert agent.sessions[manager.id] is manager and manager.state == "closed" and manager.restarts == []
-    assert manager.finished_sent_at is None and manager.seat_due is None and manager.closed_for is None
-    assert len(home.notes()) == 1, "told once"
-    assert work.team_wound_down([manager, g1, g2]) == "2026-09-28T06:56:00Z", "a seat never declares"
 
 
 async def test_rule_one_leaves_an_exited_manager_on_call_to_rule_three(agent, monkeypatch):

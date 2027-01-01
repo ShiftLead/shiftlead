@@ -1725,10 +1725,8 @@ class SettingsMixin:
             by = stopped.get("by") if isinstance(stopped, dict) else None
             return {"word": "stopped", "sessions": live, "by": by, **({"finishing": live} if live else {})}
         live = sum(r.state not in work_mod.DEAD for r in work_mod.crew(records))
-        wound = work_mod.team_wound_down(records) is not None
-        stopped = None if wound else work_mod.team_stopped(records)
-        word = "running" if live else "wound down" if wound else "stopped"
-        return {"word": word, "sessions": live, "by": (stopped or {}).get("by")}
+        stopped = None if live else work_mod.stopped_by(records)
+        return {"word": "running" if live else "stopped", "sessions": live, "by": (stopped or {}).get("by")}
 
     def _projected(self, accounts: dict[str, Any], doc: dict[str, Any], now: datetime) -> dict[str, Any]:
         """The `gate` reply's accounts with every window as the gate would read it at a launch (`usage.project`): the

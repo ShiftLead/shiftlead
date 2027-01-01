@@ -33,19 +33,21 @@ from sessionorc.agent_common import ORPHAN_AFTER
 from sessionorc.client import AgentError
 from sessionorc.gitinfo import work_left
 from sessionorc.instants import instant
-from sessionorc.models import DEAD, is_ended
+from sessionorc.models import DEAD, is_ended, winding
 from sessionorc.shape import lane_stage
 from sessionorc.work import (
-    closed_finished,
-    finished,
     sat_out,
-    wound_down,
 )  # one reading each for the card and the home (rules 8, 9)
 from shiftlead import flowdefs, repoconfig, teams
 from shiftlead import org as orgmod
 
 Call = Callable[..., Any]
 Waiting = dict[str, list[dict[str, Any]]]  # sender id → its open questions (`work.waiting_of`, TD-274)
+
+
+SETTLED = ("idle", "exited", "closed")  # what "wrapped up" looks like from outside (design §4.2)
+WRAPUP_POLL = 2.0  # seconds between reads while a stop waits for the members to settle
+STOP_TIMEOUT = 300.0  # the default wrap-up window (§4.9)
 
 
 def waiting_of_home(call: Call, *, strict: bool = False) -> Waiting:
@@ -62,14 +64,6 @@ def waiting_of_home(call: Call, *, strict: bool = False) -> Waiting:
     return {str(k): list(v) for k, v in got.items() if isinstance(v, list)} if isinstance(got, dict) else {}
 
 
-SETTLED = ("idle", "exited", "closed")  # what "wrapped up" looks like from outside (design §4.2)
-WRAPUP_POLL = 2.0  # seconds between reads while a stop waits for the members to settle
-STOP_TIMEOUT = 300.0  # the default wrap-up window (§4.9)
-# a run under this many seconds, first start to last close, says *after 40 s* on the wound-down note
-# (§4.5a, TD-262): a start that ended at once is the thing to notice
-SHORT_RUN = 600
-
-
 class NamesHeld(teams.TeamError):
     """§4.1's rule refused a start: one or more names are held by a live session, or by a record a
     person **suspended** over an identity alarm (§4.8a, TD-077 a2 — the same refusal, since the
@@ -78,7 +72,7 @@ class NamesHeld(teams.TeamError):
 
     def __init__(self, team: str, holders: list[dict[str, Any]]):
         self.team, self.holders = team, holders
-        # each holder with its clause and its own cure, put there by `_close_concluded` (§4.9a *A refused start
+        # each holder with its clause and its own cure, put there by `start` (§4.9a *A refused start
         # says why*, TD-1569); a holder without one keeps today's words
         names = "; ".join(
             f"{v['clause']} — {v['cure']}"
@@ -120,7 +114,7 @@ class Stopping:
 
 def persons(s: dict[str, Any]) -> bool:
     """A person's own session (design §4.9 *A person in the team*): one whose record says
-    `unattended: false`. A team's own facts — live, concluded, wound down, what a stop reaches —
+    `unattended: false`. A team's own facts — whether it is live, what a stop reaches —
     read the others. Every record carries the field; one that lacks it is read as a worker's, which
     is what every badged session was before TD-173."""
     return s.get("unattended") is False
@@ -132,7 +126,7 @@ def badged(name: str, sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def crew(name: str, sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The sessions carrying a team's badge that are not a person's (`persons`): what a team's own
-    facts and acts read — whether it is live or concluded, whom a stop or a concluded Start closes,
+    facts and acts read — whether it is live, whom a stop reaches,
     whether Add member starts the new one now (design §4.9 *A person in the team*)."""
     return [s for s in badged(name, sessions) if not persons(s)]
 
@@ -389,32 +383,6 @@ def split(name: str, sessions: list[dict[str, Any]], org: orgmod.Org) -> tuple[d
     return lead, sorted((s for s in sessions if s is not lead), key=lambda s: s.get("name") or s["id"])
 
 
-def concluded(
-    sessions: list[dict[str, Any]], seats: Collection[str] = (), waiting: Waiting | None = None
-) -> dict[str, Any] | None:
-    """When a live team has said everything it has to say (design §4.5a **team groups**, §4.9a
-    *A person's Start on a concluded team*, TD-099): the home's reading of *finished* (§6 rule 9,
-    `sessionorc.work.finished`, TD-241) where it holds — every live member `idle` and declared,
-    `out_of_work` or `restart_wanted`, its seats not there or `idle`, and its manager `idle`,
-    declared or not. Then `{at, restart, names}`: the latest declaration's instant (None where only
-    seats and the manager are left), whether any of them asks for a restart, and the live sessions
-    a Start would close first. Else None — and None for a team with nothing live, which is
-    `wound_down`'s.
-
-    *Concluded* is the team's word, not a member's *finished*: it takes either declaration, since
-    either says the run is over. The state is part of the test because a declaration is cleared only
-    by a later declared claim — a session that declared and then took a turn is `working` with the
-    word still on its record, and its team is not concluded while it is. A seat never declares; one
-    that is `working` is answering somebody. `seats` are the definition's names for them, beside
-    the record's own `seat` field. `waiting` is the home's `host` reading's (`waiting_of` over the
-    person inbox, §4.9a *Waiting is read, never declared*, TD-274): a live member with a question
-    about a reference out to the person is not concluded, whatever it declared."""
-    f = finished(sessions, seats, waiting)
-    if f is None or f["why"]:
-        return None
-    return {"at": f["at"], "restart": f["restart"], "names": f["names"]}
-
-
 def _seat_whens(team: orgmod.TeamDef) -> dict[str, str]:
     """Every seat the definition names — the techlead, each seat with a trigger (§4.9b, TD-098) and
     a manager on call (§4.9, TD-259) — with what would make it come, in the card's words
@@ -495,27 +463,15 @@ def _sweep_record(team: orgmod.TeamDef, s: Mapping[str, Any]) -> bool:
     return s.get("name") == f"sweep-{team.name}" or (isinstance(mark, Mapping) and mark.get("by") == "settings")
 
 
-def busy_reading(
-    team: orgmod.TeamDef,
-    crew_rows: list[dict[str, Any]],
-    waiting: Waiting | None,
-    skip: Collection[str] | None = None,
-) -> dict[str, Any]:
-    """The one reading of a team's busy seats (design §4.9a *A busy seat is left alone*, TD-1569), which the
-    card's `rows`, the start and `_close_concluded` each take: `{busy, orphans, closes, why}`.
-
-    **busy** — `[{id, name, state}]`: each record `finished` treats as a seat (`seat` set, or its name in
-    `seat_names`; the on-call manager and a filled extra among them, never a standing manager nor the sweep
-    seat) that is live, not suspended, named exactly a seat name — or carrying `scale` with one once its
-    suffix is stripped — and not idle with nothing running and clean and pushed (`_safe_idle`). **orphans**
-    — the live, unsuspended records with `seat` set, no sweep mark and no mark `_pairing` passes over, whose
-    name `seat_names` does not hold. **closes** — what a start would close: `finished`'s names with the busy
-    skipped, where the team then reads concluded; **why** — that call's. A given `skip` (ids) replaces the
-    computed busy for `closes` and `why`."""
+def busy_seats(team: orgmod.TeamDef, crew_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The seats a person's start leaves running (design §4.9a *A busy seat is left alone*, TD-1569): `[{id, name,
+    state}]`, each record that is a seat (`seat` set, or its name in `seat_names`; the on-call manager and a filled
+    extra among them, never a standing manager nor the sweep seat) and is live, not suspended, named exactly a seat
+    name — or carrying `scale` with one once its suffix is stripped — and not idle with nothing running and clean and
+    pushed (`_safe_idle`)."""
     seats = seat_names(team, crew_rows)
     bases = set(_seat_whens(team))
     busy: list[dict[str, Any]] = []
-    orphans: list[dict[str, Any]] = []
     for s in live(crew_rows):
         if s.get("suspended") or s.get("superseded_by"):
             continue
@@ -523,20 +479,10 @@ def busy_reading(
         is_seat = isinstance(s.get("seat"), Mapping) or name in seats
         if not is_seat or _sweep_record(team, s):
             continue
-        if name not in seats and not (sat_out(s) or s.get("sit_out") or s.get("scale") or s.get("run_only")):
-            orphans.append(s)
-            continue
         named = name in bases or (bool(s.get("scale")) and re.sub(r"-\d+$", "", name) in bases)
         if named and not _safe_idle(s):
             busy.append({"id": str(s["id"]), "name": name, "state": state_words(s)})
-    skipped = {b["id"] for b in busy} if skip is None else {str(x) for x in skip}
-    f = finished(crew_rows, seats, waiting, skip=skipped)
-    return {
-        "busy": busy,
-        "orphans": orphans,
-        "closes": list(f["names"]) if f and not f["why"] else [],
-        "why": list(f["why"]) if f else [],
-    }
+    return busy
 
 
 def seat_ids(org: orgmod.Org, sessions: list[dict[str, Any]]) -> dict[str, str]:
@@ -602,84 +548,18 @@ def role_holders(t: orgmod.TeamDef) -> list[dict[str, Any]]:
     return list(out.values())
 
 
-def wound_down_note(t: orgmod.TeamDef, mine: list[dict[str, Any]], names: dict[str, str]) -> dict[str, Any]:
-    """**Who, how soon, and why** on a wound-down team's note (design §4.5a *wound down* note, TD-262,
-    built by TD-265): `closed_by` from the run's records' closer — the manager's name when it closed
-    any member, else the first member's closer (*you*, *the tick*, a session's name) — `run_seconds`
-    from the run's first `created` to its last `closed_at`, `after` set only under `SHORT_RUN`, and
-    `manager_why`, the first line of the manager's own `out_of_work.why` (none when it closed without
-    declaring). The run is the records not superseded by a later start; anything unreadable is left
-    out, never guessed."""
-    run = [s for s in mine if not s.get("superseded_by")]
-    mgr_name = t.manager.name if t.manager.role != orgmod.PERSON else ""
-    mgr = next((s for s in run if mgr_name and s.get("name") == mgr_name), None)
-    closers = [
-        (s, str(c["by"])) for s in run if s is not mgr and isinstance(c := s.get("closer"), dict) and c.get("by")
-    ]
-    closed_by = ""
-    if mgr and any(by == mgr.get("id") for _, by in closers):
-        closed_by = mgr_name
-    elif closers:
-        s, by = closers[0]
-        closed_by = {"person": "you", "tick": "the tick"}.get(by) or names.get(by) or by
-    starts = [w for s in run if (w := instant(s.get("created")))]
-    ends = [w for s in run if (w := instant(s.get("closed_at")))]
-    secs = int((max(ends) - min(starts)).total_seconds()) if starts and ends else None
-    after = ""
-    if secs is not None and 0 <= secs < SHORT_RUN:
-        after = f"{secs} s" if secs < 60 else f"{secs // 60} min"
-    oow = mgr.get("out_of_work") if mgr else None
-    why = str(oow.get("why") or "").strip() if isinstance(oow, dict) else ""
-    return {"closed_by": closed_by, "run_seconds": secs, "after": after, "manager_why": why.split("\n", 1)[0]}
-
-
-def wound_down_words(r: dict[str, Any]) -> str:
-    """The note's tail after *wound down <t>*, as the card and `ao team list` both say it:
-    * · after 40 s · by manager-dc-1 — nothing pickable*. *by the tick* where rule 9 ended it."""
-    by = "the tick" if r.get("by_tick") else r.get("closed_by")
-    return (
-        (f" · after {r['after']}" if r.get("after") else "")
-        + (f" · by {by}" if by else "")
-        + (f" — {r['manager_why']}" if r.get("manager_why") else "")
-    )
-
-
-def rows(org: orgmod.Org, sessions: list[dict[str, Any]], waiting: Waiting | None = None) -> list[dict[str, Any]]:
+def rows(org: orgmod.Org, sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """One row per definition for `ao team list` and the Sessions page's **Teams** strip (design §4.5a):
-    the name, the file it came from, its repo and project, how many sessions it starts, how many carrying
-    its badge are live, and — when none are and every one of them said why — when it wound down;
-    when some are and every one is idle and declared, when it concluded (TD-099), or else why it
-    has not (`not_concluded`, the reading's `why`; TD-241).
-    There is no team record — a team that is stopped is only its definition, so both are counted
-    across the fleet on every call. `waiting`: the home's (`waiting_of_home`), so a member with a
-    question out keeps its team from *concluded* as it keeps it from the tick's wind-down (TD-274)."""
+    the name, the file it came from, its repo and project, how many sessions it starts and how many carrying
+    its badge are live. There is no team record — a team that is stopped is only its definition, so the count is
+    taken across the fleet on every call."""
     # a team's own facts read its **unattended** sessions: a person's session in the team keeps
-    # nothing live and never winds it down (design §4.9 *A person in the team*, TD-173)
+    # nothing live (design §4.9 *A person in the team*, TD-173)
     crew = [s for s in sessions if not persons(s)]
     up = live(crew)
-    names = {str(s.get("id")): str(s.get("name") or "") for s in sessions}
-    first_shape_off = teamstore.first_shape_off()  # no *concluded* after it (§4.9e)
     rows_out = []
     for t in org.teams.values():
-        mine = badged(t.name, crew)
         n_live = len(badged(t.name, up))
-        down = None if n_live else wound_down(mine, seat_names(t, mine))
-        # the home's reading (§6 rule 9), asked once: it holds when `why` is empty
-        f = finished(mine, seat_names(t, mine), waiting) if n_live and not first_shape_off else None
-        # the busy seats a person's start leaves running, and whether it may start so (§4.9a, TD-1569): no
-        # orphan, a waiting reading given, and the crew less its busy seats has nothing live or reads concluded
-        reading = busy_reading(t, mine, waiting) if n_live else None
-        busy = [{"name": b["name"], "state": b["state"]} for b in reading["busy"]] if reading else []
-        startable = (
-            {"closes": reading["closes"], "leaves": busy}
-            if reading
-            and busy
-            and not first_shape_off  # its `closes` is the *concluded* reading, drawn for no team after the marker
-            and not reading["orphans"]
-            and waiting is not None
-            and not reading["why"]
-            else None
-        )
         rows_out.append(
             {
                 "name": t.name,
@@ -715,21 +595,6 @@ def rows(org: orgmod.Org, sessions: list[dict[str, Any]], waiting: Waiting | Non
                 # *who for what* lines (design §4.5a ***i*** mark, TD-171)
                 "roles": role_holders(t),
                 "live": n_live,
-                # how many crew records carry its badge: none is *a team with no record* (§6 rule 8, TD-781)
-                "records": len(mine),
-                # only when nothing is live: a team still running is described by what it is doing
-                "wound_down": down,
-                # …who closed it, how soon and why (§4.5a *wound down* note, TD-265): only when it did
-                **(wound_down_note(t, mine, names) if down else {}),
-                # …and whether rule 9 ended it: its manager carries the tick's mark (§6, TD-241)
-                "by_tick": not n_live and any(closed_finished(s) and not s.get("superseded_by") for s in mine),
-                # …and when something is live but every live session is idle and declared (TD-099)
-                "concluded": {k: f[k] for k in ("at", "restart", "names")} if f and not f["why"] else None,
-                # …and when it is not, what keeps it from the reading, a clause per session (TD-241)
-                "not_concluded": list(f["why"]) if f else [],
-                # …and its busy seats, and the Start that leaves them running (§4.9a, TD-1569)
-                "busy": busy,
-                "startable": startable,
             }
         )
     return rows_out
@@ -801,7 +666,7 @@ def lanes(call: Call, org: orgmod.Org, name: str, host: str, *, no_lane: bool = 
     pickable, 1 live check · designer: 0*. Returns `{line, empty, roles}`, `roles` as `{role: {n,
     by_kind}}` — `n` None for a ledger that cannot be read, which is *unknown*, never empty — and `ids`,
     the distinct ids every lane read matched, each once (a team with no record says *its lanes hold n
-    entries* from it, §6 rule 8 *A team with no record*, TD-781). `empty`
+    entries* from it). `empty`
     only when every lane was read and none matched; `unserved`, the start's refusal, for a team of an
     unserved repo, whose lanes read empty (§5 *The seams*, TD-1011). None when there is nothing to
     say: no launch has a lane, or the plan itself fails, which the start reports in its own words.
@@ -861,9 +726,9 @@ def start_no_lane(call: Call, readings: Mapping[str, Any], holders: list[Any], n
     """What no lane will take once the team starts (design §4.5a team card **Start**, *what no lane will take*,
     TD-1573): for each repo a role of the start works, each open entry `ledger.lane_gap` finds no lane for, read
     against the lanes the start creates there and every other record of the repo (one `list`), the team's ended
-    records aside since the start replaces them (a live one — a busy seat it leaves running, or a concluded one
-    it closes for a member of the same lane — is read); an unserved repo, or one whose ledger cannot be read,
-    says nothing, and records that cannot be read say nothing at all. `[{repo, id, why}]`, in ledger order per
+    records aside since the start replaces them (a live one, a busy seat it leaves running, is read); an unserved
+    repo, or one whose ledger cannot be read, says nothing, and records that cannot be read say nothing at all.
+    `[{repo, id, why}]`, in ledger order per
     repo, `repo` the checkout's name, `n_repos` on each the repos read, for the clause's *<repo>:*."""
     dirs: dict[str, list[tuple[list[str], str]]] = {}
     for x in holders:
@@ -911,11 +776,10 @@ def no_lane_clause(gaps: list[dict[str, Any]]) -> str:
 
 
 def keep_mail_for(
-    call: Call, verdicts: Mapping[str, Mapping[str, Any]], caller: str | None, *, concluded: bool = True
+    call: Call, verdicts: Mapping[str, Mapping[str, Any]], caller: str | None
 ) -> tuple[set[str], list[str]]:
     """The members whose create asks `keep_mail` (§4.10 *The name coming back adopts it*, TD-274):
-    each whose name a **closed** record holds — or, with `concluded`, a live one a Start on a
-    concluded team closes first — so a lapse note or an answer left there while the name was gone
+    each whose name a **closed** record holds — so a lapse note or an answer left there while the name was gone
     is the successor's. Asked only where the host agent grants it, a person or one of that record's
     controllers (§4.9b, §9 invariant 9), so the start stays all or nothing; anyone else's member
     starts empty, as §4.1 has it, and a note names it and why. An **exited** holder carrying `stop_held` — a
@@ -928,8 +792,6 @@ def keep_mail_for(
     exited = {
         n: v for n, v in verdicts.items() if v.get("verdict") == "supersede" and v.get("holder_state") == "exited"
     }
-    if concluded:
-        closed |= {n: v for n, v in verdicts.items() if v.get("verdict") == "live"}
     rows = list(call("list")) if exited or (closed and caller is not None) else []
     held = {str(s.get("id")) for s in rows if isinstance(s.get("stop_held"), Mapping)}
     closed |= {n: v for n, v in exited.items() if str(v.get("holder") or "") in held}
@@ -1060,14 +922,14 @@ def write_extras(  # noqa: C901 — TD-3726
                 )
                 continue
             verdicts[x.name] = v
-        keeps, notes_kept = keep_mail_for(call, verdicts, caller, concluded=False)
+        keeps, notes_kept = keep_mail_for(call, verdicts, caller)
     except Exception as e:  # noqa: BLE001 — whatever the transport raised, the answer is the same
         return [], [f"no extras written — the home could not be read: {e}"]
     notes += notes_kept
     for x in plan.extras:
         if x.name not in verdicts:
             continue
-        params = {**x.create_params(controllers), "team_start": True, "held": True}
+        params = {**x.create_params(controllers), "held": True}
         if x.name in keeps:
             params["keep_mail"] = True
         try:
@@ -1132,7 +994,7 @@ def start(  # noqa: C901 — TD-3726
     member's mail is kept (`keep_mail_for`).
 
     A member the definition renamed or dropped (§4.9 *A member renamed or removed in the definition*,
-    TD-706) is read as Apply reads it (`renames`), after the checks and a concluded team's closes:
+    TD-706) is read as Apply reads it (`renames`), after the checks:
     each removal is marked sat out (`relaunch {sit_out, dropped}`) and each newcomer paired with an
     orphan — or held by one an Apply marked — is created succeeding it (`succeeds`), so no definition
     name is left with two records; `moved` lists them. A person's act, as both calls are: a session's
@@ -1170,8 +1032,7 @@ def start(  # noqa: C901 — TD-3726
     team = org.teams.get(name)
     busy: list[dict[str, Any]] = []
     if caller is None and team is not None and live(crew(name, listed)):
-        busy = busy_reading(team, crew(name, listed), None)["busy"]
-    skip = [b["id"] for b in busy]
+        busy = busy_seats(team, crew(name, listed))
     busy_ids = {b["name"]: b["id"] for b in busy if b["name"] in {x.name for x in plan.launches}}
     # §4.1's rule, asked of the agent rather than reimplemented here (`name_check`, the same verdict
     # `create` and the New session form use), for every session before any of them exists.
@@ -1192,14 +1053,12 @@ def start(  # noqa: C901 — TD-3726
         for x in plan.launches
         if x.name not in busy_ids
     }
-    # the tmux server's refusal on the host it starts on (§4.1, TD-2514), asked with the names and before a concluded
-    # team's sessions are closed, so a refused Start leaves the team as it stood
+    # the tmux server's refusal on the host it starts on (§4.1, TD-2514), asked with the names, so a refused Start
+    # leaves the team as it stood
     if refused := next((str(v["refused"]) for v in verdicts.values() if v.get("refused")), None):
         raise teams.TeamError(f"team {name} was not started — nothing closed or created: {refused}")
     held = [v for v in verdicts.values() if v.get("verdict") in ("live", "suspended")]
-    # Only when a name is held: a concluded team's declared sessions hold its members' names, so a
-    # concluded team whose names are all free would be one whose definition renamed every member.
-    # who asks a closed member's mail kept, decided before anything is closed or created (TD-274)
+    # who asks a closed member's mail kept, decided before anything is created (TD-274)
     keeps, notes = keep_mail_for(call, verdicts, caller)
     if (succeeds or removals) and caller is not None:
         gone = ", ".join(str(r.get("name")) for r in [*succeeds.values(), *removals])
@@ -1207,7 +1066,7 @@ def start(  # noqa: C901 — TD-3726
             f"team {name} was not started — its definition renamed or removed {gone}: a person's Start or Apply "
             "takes those, never a session's (design §4.9 A member renamed or removed in the definition)"
         )
-    # a renamed or removed record still at work refuses before anything is closed, in Apply's words (TD-1569)
+    # a renamed or removed record still at work refuses, in Apply's words (TD-1569)
     early = [
         str(r.get("name")) for r in [*succeeds.values(), *removals] if r.get("state") not in DEAD and not _safe_idle(r)
     ]
@@ -1216,15 +1075,11 @@ def start(  # noqa: C901 — TD-3726
             f"team {name} was not started — {', '.join(early)} still running: a live team takes a rename or a "
             "removal by Apply (design §4.9 A member renamed or removed in the definition)"
         )
-    closed = _close_concluded(call, org, name, held, skip=skip) if held or succeeds or removals else []
-    if succeeds or removals:
-        succeeds, removals = _start_moves(plan, call("list"))  # read again: the closes ended some
-        up = [str(r.get("name")) for r in [*succeeds.values(), *removals] if r.get("state") not in DEAD]
-        if up:
-            raise teams.TeamError(
-                f"team {name} was not started — {', '.join(up)} still running: a live team takes a rename or a "
-                "removal by Apply (design §4.9 A member renamed or removed in the definition)"
-            )
+    if held:
+        by_id = {str(r.get("id")): r for r in call("list")}
+        for v in held:
+            v["clause"], v["cure"] = _holder_words(name, v, by_id.get(str(v.get("holder") or "")))
+        raise NamesHeld(name, held)
     moved = [f"{r.get('name')} → {n}" for n, r in succeeds.items()]
     for r in removals:
         try:
@@ -1237,11 +1092,10 @@ def start(  # noqa: C901 — TD-3726
         moved.append(f"{r.get('name')} removed")
 
     def params(x: teams.Launch, controllers: list[str]) -> dict[str, Any]:
-        # `team_start`: the home keeps the start's usage reading for rule 9's note (§4.9a, TD-468); a
-        # newcomer succeeds its orphan, which moves the mail, so it never asks `keep_mail` beside it
+        # a newcomer succeeds its orphan, which moves the mail, so it never asks `keep_mail` beside it
         if x.name in succeeds:
-            return {**x.create_params(controllers), "team_start": True, "succeeds": str(succeeds[x.name]["id"])}
-        return {**x.create_params(controllers), "team_start": True, **({"keep_mail": True} if x.name in keeps else {})}
+            return {**x.create_params(controllers), "succeeds": str(succeeds[x.name]["id"])}
+        return {**x.create_params(controllers), **({"keep_mail": True} if x.name in keeps else {})}
 
     created: list[dict[str, Any]] = []
     notes += plan.notes  # said, and the start goes ahead (a seat without its primer, §4.9b)
@@ -1296,7 +1150,6 @@ def start(  # noqa: C901 — TD-3726
     # prose and the judgement is the author's — but it is said out loud, like `out_of_reach`.
     return plan, {
         "team": name,
-        "closed": closed,  # the concluded sessions closed before the creates (§4.9a, TD-099)
         # the busy seats a person's start left running (§4.9a *A busy seat is left alone*, TD-1569)
         "left_running": [{"name": b["name"], "state": b["state"]} for b in busy],
         "moved": moved,  # the definition's renames and removals (§4.9, TD-706): *grind-1 → mill-1*, *hunt removed*
@@ -1373,7 +1226,7 @@ class Difference:
 
 
 # the acts a definition's rename or removal reads as (§4.9 *A member renamed or removed*, TD-703): the
-# one difference read on a team with nothing live, since rule 8 replays its ended records
+# one difference read on a team with nothing live, since a start replays its ended records
 MOVED = ("rename", "removed")
 
 
@@ -2090,7 +1943,7 @@ def apply(call: Call, org: orgmod.Org, name: str, host: str, *, caller: str | No
     (`stays_with`); nothing but the definition's renames and removals applied for a stopped team, whose
     next start compiles the flow. A rename (§4.9 *A member renamed or removed in the definition*,
     TD-706) is a relaunch whose launch carries the newcomer's `name`, taken at the record's next replay;
-    a removal is the sit-out form with `dropped` — on a stopped team too, since rule 8 replays its ended
+    a removal is the sit-out form with `dropped` — on a stopped team too, since a start replays its ended
     records."""
     team = teams.find(org, name)
     director = write_director(call, org, caller)  # the org's, whatever the team's state (TD-642)
@@ -2144,7 +1997,7 @@ def apply(call: Call, org: orgmod.Org, name: str, host: str, *, caller: str | No
                 verdict = call("name_check", dir=str(x.dir), name=x.name, repo=str(x.dir), **on)
                 if verdict.get("verdict") in ("live", "suspended"):
                     raise teams.TeamError(f"held by a live session ({verdict.get('id') or x.name})")
-                keeps, said = keep_mail_for(call, {x.name: verdict}, caller, concluded=False)
+                keeps, said = keep_mail_for(call, {x.name: verdict}, caller)
                 keep = {"keep_mail": True} if keeps else {}
                 ctl = [lead_id] if lead_id and x is not plan.lead else []
                 gate = on_call_gate(x) if x is plan.lead else pool_gate(x)
@@ -2182,48 +2035,32 @@ def witness_press(call: Call, word: str, target: str, dir: str = "") -> None:
         call("witness_press", word=word, target=target, **({"dir": dir} if dir else {}))
 
 
-def _holder_words(  # noqa: C901 — TD-3726
-    team: str, v: dict[str, Any], rec: dict[str, Any] | None, reading: dict[str, Any] | None
-) -> tuple[str, str]:
-    """A holder's `clause` and `cure` (design §4.9a *A refused start says why*, TD-1569): the clause from the
-    reading's `why` that begins with its record's name, *finished* for an idle member or seat with none of
-    its own, else its own words; the cure its one session's — Close, what to settle first, what it waits on,
-    or Kill that one session — never a team stop."""
+def _holder_words(team: str, v: dict[str, Any], rec: dict[str, Any] | None) -> tuple[str, str]:
+    """A holder's `clause` and `cure` (design §4.9a *A refused start says why*, TD-1569): what its record is doing,
+    and the cure its one session's — Close, what to settle first, or Kill that one session — never a team stop."""
     hid = str(v.get("holder") or "")
+    kill = f"let it finish, or Kill that one session (`ao kill {hid}`, or Kill on its card)"
     if v.get("verdict") == "suspended":
         return f"{v.get('name')} is suspended as {hid}", "a person lifts it"
     if rec is None:
-        return f"{v.get('name')} {v.get('holder_state', 'running')}", (
-            f"let it finish, or Kill that one session (`ao kill {hid}`, or Kill on its card)"
-        )
-    name, state = str(rec.get("name") or hid), str(rec.get("state") or "")
+        return f"{v.get('name')} {v.get('holder_state', 'running')}", kill
+    name = str(rec.get("name") or hid)
     if persons(rec):
         return f"your session {name}", "close it yourself"
     if sat_out(rec) or rec.get("sit_out"):
-        return f"{name} sat out by its flow, still {state}", "let it wrap up, or Close it once idle"
-    why = list((reading or {}).get("why") or [])
-    own = next((c for c in why if c.startswith(name + " ")), None)
-    settled = own == f"{name} idle, not declared"
-    quiet = state == "idle" and not rec.get("subagents_live") and not rec.get("shells_live")
-    if own is None and rec.get("team") == team and quiet and why:
-        own, settled = f"{name} finished — the team is not concluded: {', '.join(why)}", True
-    if settled:
-        unsafe = _unsafe_to_close(rec)
-        if unsafe is None:
-            return str(own), f"Close it (`ao close {hid}`, or Close on its card)"
-        return str(own), f"settle what it holds ({unsafe}) before its Close"
-    if own is None:
-        return f"{name} {state}", f"let it finish, or Kill that one session (`ao kill {hid}`, or Kill on its card)"
-    if own == f"{name} winding down":
-        return own, _winding_down_cure(rec, team)
-    if " waiting on " in own:
-        return own, f"it waits on {own.split(' waiting on ', 1)[1]}: answer that, or let it finish"
-    return own, f"let it finish, or Kill that one session (`ao kill {hid}`, or Kill on its card)"
+        return f"{name} sat out by its flow, still {rec.get('state')}", "let it wrap up, or Close it once idle"
+    if winding(rec):
+        return f"{name} winding down", _winding_down_cure(rec, team)
+    if rec.get("state") != "idle" or rec.get("subagents_live") or rec.get("shells_live"):
+        return f"{name} {state_words(rec)}", kill
+    if (unsafe := _unsafe_to_close(rec)) is not None:
+        return f"{name} idle", f"settle what it holds ({unsafe}) before its Close"
+    return f"{name} idle", f"Close it (`ao close {hid}`, or Close on its card)"
 
 
 def _winding_down_cure(rec: dict[str, Any], team: str) -> str:
-    """A marked member's cure while it winds down (design §4.9a *A refused start says why*, TD-2712): the home closes
-    it once it settles, then Start again; held open by a dialog, unpushed work or a live background shell or
+    """A marked member's cure while it winds down (design §4.9a *A refused start says why*, TD-2712): close it
+    once it settles, then Start again; held open by a dialog, unpushed work or a live background shell or
     subagent, what holds it and the act that frees it, or Stop now. Never Kill: a dialog may guard its work."""
     held: list[str] = []
     if rec.get("state") == "needs-you" or rec.get("pending"):
@@ -2234,50 +2071,10 @@ def _winding_down_cure(rec: dict[str, Any], team: str) -> str:
         held.append("let its background shell finish")
     if rec.get("subagents_live"):
         held.append("let its subagent finish")
-    cure = "the home closes it once it settles, then press Start again"
+    cure = "close it once it settles, then press Start again"
     if held:
         cure += f"; held open: {', '.join(held)}, or Stop now (`ao team stop {team} --now`)"
     return cure
-
-
-def _close_concluded(
-    call: Call, org: orgmod.Org, name: str, held: list[dict[str, Any]], skip: Collection[str] = ()
-) -> list[dict[str, Any]]:
-    """A person's Start on a **concluded** team (design §4.9a, §4.5a *team groups*, TD-099): the
-    names `held` are refused as on any start unless the team is concluded and every holder is one
-    of its concluded sessions. Then each of those sessions is closed — all of them, not only the
-    ones holding a name — under the wrap-up's own check, so one with uncommitted or unpushed work
-    refuses the whole start by name, and nothing is closed until every one has passed it. Returns
-    what was closed; raises `NamesHeld` or `TeamError` before anything is closed or created.
-
-    `skip`: the busy seats the start's first reading leaves running (§4.9a *A busy seat is left alone*,
-    TD-1569), read out of the team before it is judged concluded, so the first read's busy governs; a refused
-    holder carries its `clause` and `cure` (*A refused start says why*)."""
-    team = org.teams.get(name)
-    rows = call("list")
-    mine = crew(name, rows)  # a person's session beside a concluded team neither blocks nor is closed
-    # a member waiting on the person's answer is not concluded, so a Start never closes it (TD-274)
-    reading = busy_reading(team, mine, waiting_of_home(call, strict=True), skip=skip) if team is not None else None
-    skipped = {str(x) for x in skip}
-    done = reading is not None and bool(reading["closes"])
-    up = {str(s["id"]): s for s in live(mine) if str(s["id"]) not in skipped} if done else {}
-    still = [v for v in held if v.get("verdict") != "live" or str(v.get("holder")) not in up]
-    if still:
-        by_id = {str(r.get("id")): r for r in rows}
-        for v in still:
-            v["clause"], v["cure"] = _holder_words(name, v, by_id.get(str(v.get("holder") or "")), reading)
-        raise NamesHeld(name, still)
-    unsafe = [f"{s.get('name') or i} has {why}" for i, s in up.items() if (why := _unsafe_to_close(s))]
-    if unsafe:
-        raise teams.TeamError(
-            f"team {name} was not started — it is concluded, but a session it would close first is not "
-            f"clean and pushed: {'; '.join(unsafe)}"
-        )
-    out = []
-    for i, s in up.items():
-        call("close", id=i)
-        out.append({**_entry(s, "concluded"), "action": "closed", "state": "closed"})
-    return out
 
 
 # ── stop ──────────────────────────────────────────────────────────────────────────────────────
@@ -2348,11 +2145,6 @@ def stop_lead(call: Call, st: Stopping, *, timeout: float = STOP_TIMEOUT, close:
 
 def _close_settled(call: Call, entry: dict[str, Any], record: dict[str, Any] | None) -> None:
     if record is not None and record["state"] == "closed":
-        closer = record.get("closer")
-        if isinstance(closer, dict) and closer.get("by") == "tick" and closer.get("why") == "wind_down":
-            # rule 9 came first: that close stands, and is said (§4.9a *What it leaves*, TD-1898)
-            entry["action"] = "closed by the tick after the wind-down"
-            entry["state"] = "closed"
         return
     if record is None:
         return
@@ -2398,7 +2190,7 @@ def _own_end(lead: dict[str, Any]) -> dict[str, Any]:
 
 def _mark_finished(call: Call, s: dict[str, Any]) -> dict[str, Any]:
     """A finished member's entry in a Wind down (design §4.9a *A wind-down closes its members*, TD-1898): it
-    declared and is not mid-turn, so nothing is typed, and the `mark_wind_down` call marks it for rule 9 to close
+    declared and is not mid-turn, so nothing is typed, and the `mark_wind_down` call marks it, so the stop closes it
     once it settles, its unread mail kept for the name's next start. A seat is never marked, and keeps the old
     words (a seat with unread mail is rung for it); a refused mark is this entry's outcome, as a refused send is."""
     n = int(s.get("unread") or 0)
@@ -2663,7 +2455,7 @@ def _create_member(
     verdict = call("name_check", dir=str(x.dir), name=x.name, repo=str(x.dir))
     if verdict.get("verdict") in ("live", "suspended"):
         return None, []
-    keeps, said = keep_mail_for(call, {x.name: verdict}, caller, concluded=False)
+    keeps, said = keep_mail_for(call, {x.name: verdict}, caller)
     keep = {"keep_mail": True} if keeps else {}
     extra = {**keep, **({"run_only": True} if run_only else {})}
     return call("create", **x.create_params([lead_id] if lead_id else []), **extra), said
@@ -3113,7 +2905,7 @@ def remove_member(call: Call, path: Path, name: str, *, index: int, role: str, h
     Remove keep the definition's share*, TD-1165), and each session it held takes the sit-out form a removal
     from the definition takes (`relaunch {sit_out, dropped}`, §4.9 *A member renamed or removed in the
     definition*, TD-706): a live one wound down by the home — the wrap-up, never a kill — and an ended one
-    marked as it stands, so rule 8 never replays it; its record stays a card until Forget. A name another
+    marked as it stands, so no start replays it; its record stays a card until Forget. A name another
     entry still holds runs on (TD-268), and a run-only member ends with its run. Under a team that lists
     flows, the last members of a role a listed flow's stage needs are refused, naming the flow (§4.9c), the
     file untouched; `host` is where the team's checkout is read."""

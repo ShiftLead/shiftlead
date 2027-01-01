@@ -252,13 +252,12 @@ def record_editor(s: dict[str, Any]) -> tuple[dict[str, str] | None, str]:
     return (editor_link(str(s.get("dir") or ""), reach) if here or reach else None), reach
 
 
-def _held_words(s: Mapping[str, Any], fleet: Collection[Mapping[str, Any]]) -> dict[str, Any] | None:
+def _held_words(s: Mapping[str, Any]) -> dict[str, Any] | None:
     """What the seat card's composer sentence tells `mail.read_when` of a held seat (§4.10 *When it is read*, the
     held row; §6 rule 3 *A stopped team's seats are held*, TD-1564): the view's `stop_held` — `{by, team}`, display
-    only — with the team's wound-down reading (`work.wound_down` over its crew's records, a person's own and its seats
-    left out, as the team's card reads it); None where the record carries no `stop_held`, or one naming no team. A
-    mark `by: unserved` gives `{by, team, unserved: {repo, lack}}` from the mark itself, a team-less one too, with no
-    `wound` read (§4.9d *A team whose repo is unserved is not started*, TD-2936)."""
+    only; None where the record carries no `stop_held`, or one naming no team. A
+    mark `by: unserved` gives `{by, team, unserved: {repo, lack}}` from the mark itself, a team-less one too
+    (§4.9d *A team whose repo is unserved is not started*, TD-2936)."""
     mark = s.get("stop_held")
     if not isinstance(mark, Mapping):
         return None
@@ -272,22 +271,15 @@ def _held_words(s: Mapping[str, Any], fleet: Collection[Mapping[str, Any]]) -> d
     team = str(mark.get("team") or s.get("team") or "")
     if not team:
         return None  # a mark naming no team has no sentence to give: the seat's own row stands
-    mine = {
-        str(r.get("id")): dict(r)
-        for r in (*fleet, s)
-        if isinstance(r, Mapping) and r.get("team") == team and r.get("unattended") is not False
-    }
-    seats = {str(r.get("name") or "") for r in mine.values() if r.get("seat")}
-    wound = bool(mine) and work.wound_down(list(mine.values()), seats) is not None
-    return {"by": mark.get("by"), "team": team, "wound": wound}
+    return {"by": mark.get("by"), "team": team}
 
 
-def stop_held_line(s: Mapping[str, Any], fleet: Collection[Mapping[str, Any]]) -> str:
+def stop_held_line(s: Mapping[str, Any]) -> str:
     """§4.5a card **held** line (§6 rule 3 *A stopped team's seats are held*, TD-1564): on a seat whose view carries
     `stop_held`, *held: team stopped (by you | at its stop time) — n questions wait for Start*, `n` the view's
-    `asks_waiting` as the home's `seats_held` counts it, *held: team stopped — waits for Start* with none waiting,
-    and *wound down* in place of *stopped* where the team reads so (`_held_words`); "" without the mark."""
-    words = _held_words(s, fleet)
+    `asks_waiting` as the home's `seats_held` counts it, *held: team stopped — waits for Start* with none
+    waiting; "" without the mark."""
+    words = _held_words(s)
     if words is None:
         return ""
     try:
@@ -299,11 +291,10 @@ def stop_held_line(s: Mapping[str, Any], fleet: Collection[Mapping[str, Any]]) -
         if n < 1:
             return f"{held} — waits until it is cured"
         return f"{held} — {n} question{'' if n == 1 else 's'} wait{'s' if n == 1 else ''} until it is cured"
-    how = "wound down" if words["wound"] else "stopped"
     if n < 1:
-        return f"held: team {how} — waits for Start"
+        return "held: team stopped — waits for Start"
     by = {"person": " (by you)", "until": " (at its stop time)"}.get(str(words.get("by") or ""), "")
-    return f"held: team {how}{by} — {n} question{'' if n == 1 else 's'} wait{'s' if n == 1 else ''} for Start"
+    return f"held: team stopped{by} — {n} question{'' if n == 1 else 's'} wait{'s' if n == 1 else ''} for Start"
 
 
 def stop_held_title(s: Mapping[str, Any], line: str) -> str:
@@ -373,7 +364,7 @@ def _presence_fields(
     # the seat's from here (`mail.read_when` is the one function either way)
     rw = s.get("read_when") if isinstance(s.get("read_when"), dict) else {}
     if d["seat"]:
-        held = _held_words(s, fleet or ())
+        held = _held_words(s)
         rw = {k: mail.read_when(None, k, now, seat=True, held=held) for k in ("ask", "note")}
     d["read_when"] = {k: str(rw.get(k) or "") for k in ("ask", "note")}
     d["age"] = _age(s.get("since"), now)
@@ -746,7 +737,7 @@ def _line_fields(d: dict[str, Any], s: Mapping[str, Any], fleet: list[dict[str, 
     d["routed_to"] = mail.seat_routed_to_line(s.get("seat_routed_to") if s.get("seat_unable") else None)
     d["routed_why"] = str(s.get("seat_unable") or "")
     # §4.5a card **held** line (§6 rule 3, TD-1564): a seat its team's stop holds says what waits for its Start
-    d["stop_held_line"] = stop_held_line(s, fleet or ())
+    d["stop_held_line"] = stop_held_line(s)
     d["stop_held_title"] = stop_held_title(s, d["stop_held_line"])
     d["adapter_missing"] = adapter_missing(s)  # §4.5a **adapter not available** (TD-3443): a line, never the slot's
     # §4.5a **needs your OK** line (§4.3, TD-3613): not beside *adapter not available*, which wins
@@ -1215,7 +1206,6 @@ def flow_mark(s: Mapping[str, Any], here: str = "") -> dict[str, str] | None:
     if act == "rename" and (to := FLOW_RENAMES.get(str(s.get("id") or ""))):
         text = f"{s.get('name')} → {to}: renamed"
         why = "the definition names it anew — Apply or Start on the team card"
-        why += "; until then a start by the tick brings back the old name"
         return {"text": text, "full": f"{text}: {why}"}
     if act == "removed":
         text = "removed from the definition"
