@@ -2850,7 +2850,7 @@ class CardDrawing:
 
 
 class Painter:
-    """An item's renderer inside a value: how it is drawn and no part of what from (`cardkeep._plain`)."""
+    """An item's renderer inside a value: how it is drawn and no part of what from (`cardkeep._clockless`)."""
 
     __slots__ = ("paint",)
 

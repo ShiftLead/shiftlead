@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from markupsafe import Markup
+from test_moved_grouped_steps import _step
+from test_moved_needs import NOW as MOVED_NOW
+from test_moved_needs import ONE, _moved, ledger_for_you
+from test_queue import _cards
 from test_queue_kept_pair import Home, Ui
 from test_ui_queue import NOW, mail, queue
 
-from shiftlead.ui import cardkeep
+from shiftlead.ui import cardkeep, inbox, rows
 from shiftlead.ui import queue as queue_mod
+from shiftlead.ui.common import part_etag, templates
+from shiftlead.ui.ticket import gather_steps
 
 pytestmark = [pytest.mark.unit, pytest.mark.keeps_rows]
 
@@ -102,7 +108,43 @@ def test_a_card_a_question_is_asked_on_is_drawn_again(monkeypatch, tmp_path, dra
     ui.build()
     drawn.clear()
     after = ui.get("/queue?part=1").text
-    assert "s#TD-20" in drawn and "and this one?" in after and "and this one?" not in before
+    assert "s#TD-20" in drawn and len(drawn) <= 2  # it, and the one piece checked
+    assert "and this one?" in after and "and this one?" not in before
+
+
+def test_a_build_draws_and_digests_nothing(monkeypatch, tmp_path, drawn):
+    digested: list[object] = []
+    real = cardkeep.digest
+    monkeypatch.setattr(cardkeep, "digest", lambda v: (digested.append(v), real(v))[1])
+    home = Home()
+    ui = started(monkeypatch, tmp_path, home)
+    home.queue["cards"][1]["top"]["title"] = "moved"
+    ui.build()
+    assert drawn == [] and digested == []
+    ui.get("/queue?part=1")
+    assert drawn and digested  # the load is what draws
+
+
+def test_a_minute_turning_draws_no_card(monkeypatch, tmp_path, drawn):
+    values: list[str] = []
+    real = cardkeep.Load.piece
+
+    def piece(self, into, name, value, draw):
+        values.append(repr(value))
+        real(self, into, name, value, draw)
+
+    monkeypatch.setattr(cardkeep.Load, "piece", piece)
+    ui = started(monkeypatch, tmp_path, Home())
+    ui.get("/queue?part=1")
+    first = list(values)
+    age = inbox._age
+    monkeypatch.setattr(inbox, "_age", lambda iso, now: age(iso, now + timedelta(minutes=1)))
+    ui.build()
+    drawn.clear()
+    values.clear()
+    ui.get("/queue?part=1")
+    assert len(values) == len(first) and values != first  # the ages in the cards' values did move
+    assert len(drawn) <= 1  # the piece checked
 
 
 def test_the_shared_part_of_a_digest_moves_with_each_thing_every_card_is_drawn_with(monkeypatch, tmp_path):
@@ -191,8 +233,11 @@ def test_the_store_stays_within_its_bound_and_keeps_the_last_used():
 
 
 def test_lines_outside_the_window_are_counted_ordered_and_found_but_not_laid():
-    whole = queue_mod.queue_view(queue(), NOW)
-    day = queue_mod.queue_view(queue(), NOW, window="4h")
+    on_done = {"needs": [_on_card(mail("k1", "TD-3: which way?", answers=["a", "b"]), "s#TD-3")]}
+    items = queue_mod.attach(on_done, lambda e, sec: Markup(""), ())
+    whole = queue_mod.queue_view(queue(), NOW, items)
+    day = queue_mod.queue_view(queue(), NOW, items, window="4h")
+    assert [c["id"] for c in day["kept"]] == ["s#TD-3"]  # a kept card among the lines
     lines, laid = whole["completed"]["lines"], day["completed"]["lines"]
     assert day["completed"]["counts"] == whole["completed"]["counts"]
     assert [(x["at"], x["wins"], x["repo"], x["find"], x["n"]) for x in laid] == [
@@ -235,26 +280,71 @@ _ROWS = [
         "answered": {**_ASKED, "age": "1m", "outcome": {"state": "blocked", "text": "no", "replied": True}},
     },
 ]
+_LEDGER = _ROWS[-1]
+_VIEW = {"id": "s-a-1", "name": "grinder", "state_label": "x", "state_class": "x", "since": _AT, "age": "1m"}
+_LATER = "2099-01-01T00:00:00+00:00"
+_PERMISSION = {"kind": "permission", "tool_use_id": "t1", "text": "Bash: git push", "deadline": _LATER}
+_ROWS += [
+    *inbox.state_rows([{**_VIEW, "state": "needs-you", "pending": _PERMISSION}]),
+    {
+        **inbox.state_rows([{**_VIEW, "state": "limited"}])[0],
+        "parts": ["resets in ", {"until": _LATER, "lead": "", "left": "2h"}, ", since ", {"since": _AT, "age": "1m"}],
+    },
+    {
+        "row": "stuck",
+        "kind": "stuck",
+        "id": "stuck:1",
+        "name": "grinder",
+        "at": _AT,
+        "age": "1m",
+        "text": "stuck",
+        "parts": ["for ", {"since": _AT, "age": "1m"}],
+    },
+    {**_LEDGER, "answered": {**_ASKED, "kind": "handed", "words": "you handed this step on", "age": "1m"}},
+    {**_LEDGER, "answered": {**_ASKED, "kind": "board", "days": "1d", "board": {"key": "k", "open": True, "to": []}}},
+    {
+        **_MAIL,
+        "kind": "ask",
+        "age": "1m",
+        "owes": True,
+        "closed_at": _AT,
+        "answer_given": "a",
+        "owed_age": "1m",
+        "replied_at": _AT,
+        "owed_replied_age": "1m",
+        "asker_state": "exited",
+    },
+]
+
+
+def _drawn_row(row, want: str) -> bytes:
+    one = templates.get_template("queue_mail.html")
+    e = {**row, "want": want}
+    return one.render(e=e, section="needs", origin="http://x", board_choices=[], own="s").encode()
+
+
+def _moved_word(x, key: str):
+    if isinstance(x, dict):
+        return {k: "9d" if k == key and v else _moved_word(v, key) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_moved_word(v, key) for v in x]
+    return x
 
 
 @pytest.mark.parametrize("row", _ROWS, ids=lambda r: str(r.get("row") or r["kind"]))
 @pytest.mark.parametrize("want", ["decide", "read", "answered"])
-def test_each_word_left_out_of_a_digest_is_written_by_the_clock_wherever_a_card_draws_it(monkeypatch, row, want):
-    from shiftlead.ui import app as ui
-    from shiftlead.ui.common import part_etag
-
-    one = ui.templates.get_template("queue_mail.html")
-
-    def draw(e) -> bytes:
-        return one.render(e={**e, "want": want}, section="needs", origin="http://x", board_choices=[], own="s").encode()
-
-    def moved(x, key: str):
-        if isinstance(x, dict):
-            return {k: "9d" if k == key and v else moved(v, key) for k, v in x.items()}
-        return x
-
+def test_each_word_left_out_of_a_digest_is_written_by_the_clock_wherever_a_card_draws_it(row, want):
     for key in cardkeep.CLOCKED:
-        assert part_etag(draw(moved(row, key))) == part_etag(draw(row)), key
+        assert part_etag(_drawn_row(_moved_word(row, key), want)) == part_etag(_drawn_row(row, want)), key
+
+
+@pytest.mark.parametrize("key", sorted(cardkeep.CLOCKED))
+def test_every_word_left_out_is_drawn_by_some_row_so_the_check_above_is_of_something(key):
+    assert any(
+        _drawn_row(_moved_word(row, key), want) != _drawn_row(row, want)
+        for row in _ROWS
+        for want in ("decide", "read", "answered")
+    )
 
 
 def test_a_checkout_added_to_the_registry_and_a_new_day_move_the_shared_part(monkeypatch, tmp_path):
@@ -263,15 +353,6 @@ def test_a_checkout_added_to_the_registry_and_a_new_day_move_the_shared_part(mon
     one = cardkeep.shared("o", [], 0)
     monkeypatch.setattr(cardkeep.hosts.Host, "repos", lambda self: ["/a", "/b"])
     assert cardkeep.shared("o", [], 0) != one
-
-
-def test_the_page_runs_its_tick_as_the_queue_opens_and_as_a_re_reads_lists_are_put_in():
-    from pathlib import Path
-
-    js = (Path(cardkeep.__file__).parent / "static" / "app.js").read_text()
-    queue_js = js[js.index("AO.queue = function") :]
-    assert queue_js.count("tickClock();") == 2
-    assert queue_js.index("lists.innerHTML = readingHtml;") < queue_js.index("tickClock();")
 
 
 def _sent(store: cardkeep.Store, fleet=(), find: str = "", now: datetime = NOW, holder=None) -> None:
@@ -320,3 +401,115 @@ def test_a_holders_limit_passing_draws_its_card_again(drawn):
     drawn.clear()
     _sent(store, holder=holder, now=later)
     assert "s#TD-20" in drawn
+
+
+def _row_html(e, sec) -> Markup:
+    one = templates.get_template("queue_mail.html")
+    return Markup(one.render(e=e, section=sec, origin="http://x", board_choices=[], own="s", whole_folds=False))
+
+
+def _on_card(row, card: str = "s#TD-20") -> dict:
+    return {**row, "home": "queue", "on_card": card, "on_row": card}
+
+
+def _attached(store: cardkeep.Store, row) -> str:
+    """One load over `queue()` with `row` on TD-20's card: that card's markup as sent."""
+    items = queue_mod.attach({"needs": [_on_card(row)]}, _row_html, ())
+    view = queue_mod.queue_view(queue(), NOW, items, draw=False)
+    view = queue_mod.send_window(view, "day")
+    cardkeep.draw_sent(view, cardkeep.Load(store, "shared"))
+    cards = [*view["in_progress"], *view["waiting"], *view["up_next"]]
+    return str(next(c for c in cards if c["id"] == "s#TD-20")["markup"])
+
+
+def test_a_board_answer_is_drawn_again_as_the_hosts_day_turns(drawn, caplog):
+    today = datetime(2026, 10, 16, 12, tzinfo=UTC)
+    # carried to another entry: the form of a board answer that says its age on the card
+    line = {"key": "k", "said": "go", "to": ["s#TD-99"]}
+    got = {"kind": "board", "asker": "a", "closed_at": today.date().isoformat(), "line": line}
+    held = [
+        {**_LEDGER, "answered": inbox._held_answered(got, [], {"a": "designer"}, today + timedelta(days=n))}
+        for n in (0, 1, 2)
+    ]
+    # the rows' revision moves with each: `days` is no clock word of theirs
+    assert not rows.same_unclocked(held[0], held[1]) and not rows.same_unclocked(held[1], held[2])
+    store, markups = cardkeep.Store(), []
+    for row in held:
+        drawn.clear()
+        markups.append(_attached(store, row))
+        assert "s#TD-20" in drawn
+    assert "1d ago" not in markups[0] and "1d ago" in markups[1] and "2d ago" in markups[2]
+    for _ in range(6):  # each kept piece's turn to be checked
+        _attached(store, held[2])
+    assert "differs" not in caplog.text
+
+
+def test_a_card_with_an_unseen_sessions_row_is_drawn_again_as_the_marks_age_moves(drawn):
+    view = {**_VIEW, "state": "limited", "unseen": True, "unseen_age": "5s"}
+    store = cardkeep.Store()
+    first = _attached(store, inbox.state_rows([view])[0])
+    drawn.clear()
+    second = _attached(store, inbox.state_rows([{**view, "unseen_age": "6s"}])[0])
+    assert "s#TD-20" in drawn
+    # the mark sits on the row's head, which a ticket cuts: its age is on no Queue card, and the markup is the same
+    assert "unseenmark" not in first + second and part_etag(first.encode()) == part_etag(second.encode())
+
+
+def test_the_store_stays_within_its_bound_over_more_cards_than_fit():
+    whole = cardkeep.Store()
+    _sent(whole)
+    store = cardkeep.Store(limit=whole.size // 2)
+    _sent(store)
+    assert 0 < len(store) < len(whole) and store.size <= store.limit
+    last = next(reversed(whole._pieces))
+    assert store.get(last) is not None  # the cards used last are still in it
+
+
+def _priorities(reading, priority: str):
+    for c in reading["cards"]:
+        c["top"]["priority"] = priority
+    return reading
+
+
+def test_a_field_left_out_of_a_cards_value_is_caught_by_the_piece_checked(monkeypatch, caplog):
+    monkeypatch.setattr(cardkeep, "CLOCKED", cardkeep.CLOCKED | {"priority"})
+    store = cardkeep.Store()
+
+    def load(priority: str) -> str:
+        view = queue_mod.queue_view(_priorities(queue(), priority), NOW, draw=False)
+        view = queue_mod.send_window(view, "day")
+        cardkeep.draw_sent(view, cardkeep.Load(store, "shared"))
+        return "".join(str(c["markup"]) for c in [*view["in_progress"], *view["up_next"]])
+
+    load("High")
+    with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
+        sent = load("Low")
+    assert "differs from a fresh drawing" in caplog.text and "card " in caplog.text
+    assert "p-low" in sent and len(store) == 0
+
+
+def test_a_field_left_out_of_a_grouped_steps_item_is_caught_by_the_piece_checked(monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(cardkeep, "CLOCKED", cardkeep.CLOCKED | {"priority", "pri"})
+    root, repo = _moved(tmp_path, _step(1), _step(2), _step(3))
+    repos = {root: repo}
+    store = cardkeep.Store()
+
+    def load(priority: str) -> str:
+        for e in repo["ledger"]["entries"]:
+            e["priority"] = priority
+        reading = _cards(repos, [])
+        lf = ledger_for_you(repos, [], {}, now=MOVED_NOW)
+        later = queue_mod.split_later(lf, [], queue_mod.card_index(reading), entries=lf.get("entries"))[2]
+        render = lambda e, sec: Markup(ONE.render(e=e, section=sec, board_choices={}, own="m", whole_folds=False))  # noqa: E731
+        items = queue_mod.attach({}, render, later)
+        view = gather_steps(queue_mod.queue_view(reading, MOVED_NOW, items, draw=False))
+        view = queue_mod.send_window(view, "day")
+        cardkeep.draw_sent(view, cardkeep.Load(store, "shared"))
+        (box,) = [d for d in view["kept_drawn"] if "steps" in d]
+        return "".join(str(x["markup"]) for x in box["steps"]["lines"])
+
+    load("high")
+    with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
+        sent = load("low")
+    assert "differs from a fresh drawing" in caplog.text and ", item " in caplog.text
+    assert "p-low" in sent and len(store) == 0

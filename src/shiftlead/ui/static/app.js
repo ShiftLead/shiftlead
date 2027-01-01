@@ -11739,6 +11739,10 @@
       wire();
       countedWith = countKey();
       drawBar(diff);
+      // a card swapped in may carry the ages of a much earlier drawing: written now, not at the next second (§4.5
+      // screen 12 *The Queue's own time* item 5)
+      tickClock();
+      showDoingAges(lists);
     }
     // Recently completed's lines (`data-key`) and the *other work* lines (`.qother`, keyed by the hold's ref) patch
     // as values by key: each keeps its window's `hidden`, the picks' `qoff` and its opened body. A line arriving or
@@ -12215,7 +12219,8 @@
     lists.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) AO.qLayRest(); else layOne(e); }, true);
     lists.addEventListener("click", (e) => { if (e.target.closest('a[href^="#"]')) AO.qLayRest(); }, true);
     // a card the server kept from an earlier load carries its ages as it was drawn then: written at once, not up to a
-    // second later, here and as a re-read's lists are put in (§4.5 screen 12 *The Queue's own time* item 5)
+    // second later, here and after every draw of a re-read, whole or patched (§4.5 screen 12 *The Queue's own time*
+    // item 5)
     tickClock();
     showDoingAges(lists);
     // the page as served is the first reading (TD-1761)
