@@ -7732,7 +7732,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 â€
         rows kept, taken before the RPC is asked, with no second wait. Where no rows are kept, or the pair has no
         `queue` reading, the whole road is the RPC and then the rows at or past it. `rev` is that of the rows drawn,
         None where none are kept. The other reads are asked at once: `list` and `host`, and for a whole page `usage`,
-        `gate` and `also`; each comes back as its answer or the failure it met."""
+        `gate` and `also`; each comes back as its answer or the failure it met. `choices`, the boards a row may be put
+        on, are the kept rows' where rows are drawn from them (*The card page's own time*, TD-4819), None where this
+        read came by none."""
         repos_omit(REPOS_OMIT_INBOX)
         with timing.step("rows"):
             pair = await h.pair()
@@ -7772,11 +7774,13 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 â€
                 held = pair.held  # the rows a press holds out, dropped into new lists: the kept ones are shared
                 sections = sections_held(mine["sections"], held, datetime.now(UTC)) if held else mine["sections"]
                 later = mine["later"]
+                choices = pair.got.get("choices")  # the build's, shared and only read
             else:
                 with contextlib.suppress(HTTPException), timing.step("rows"):
                     kept = await h.mine()
                     if kept is not None:
                         sections, later, loading = kept["sections"], kept["later"], bool(kept.get("loading"))
+                        choices = kept.get("choices")  # None while the rows are still loading
                     else:  # no keeper: derived, as before it
                         # once for the request, the drawing and the page's dialog taking these; off the loop
                         choices = await asyncio.to_thread(board_choices)
@@ -7807,8 +7811,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 â€
     def queue_attached(request: Request, rd: SimpleNamespace) -> SimpleNamespace:
         """What is attached to each card (Â§4.5 screen 12, TD-771, TD-828) from `queue_read`'s rows, each row drawn by
         the Inbox's own renderer when its card is (`queue_view`'s second step), with the sessions' index, the top
-        bar's numbers, whether the **Director** chip is drawn and the boards it read (`choices`, None where it read
-        none). It reads the kept rows and writes none of them."""
+        bar's numbers, whether the **Director** chip is drawn and the boards it drew with (`choices`, the kept rows' or,
+        where there are none, read here; None with no rows to draw). It reads the kept rows and writes none of them."""
         none = SimpleNamespace(mail={}, sessions=None, tabs={}, director=False, choices=rd.choices)
         if rd.sections is None:
             return none
@@ -8068,7 +8072,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 â€
         drawn = await draw_page(request, rd, partial(card_draw, request, cid, rd))
         more: dict[str, Any] = {}
         if not request.query_params.get("part"):
-            # **Put on the board**'s boards: those the view read, else (no rows, the home down) read for the dialog
+            # **Put on the board**'s boards: those the view drew with, else (no rows, the home down) read for the dialog
             more["board_choices"] = (
                 drawn.choices if drawn.choices is not None else await asyncio.to_thread(board_choices)
             )
