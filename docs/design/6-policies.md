@@ -3438,8 +3438,9 @@ is agent code and needs no grant; a session doing the same work does.
       the two pages in turn, each after a load that is not read, one browser context a page so its cache is warm. A read
       is a Playwright trace of one load up to five seconds after its first paint, not ten: no unasked re-read is sent
       before that, so it holds the load's own tasks, and the hidden document (above), on which a re-read draws whole,
-      does not change it. A page that says its rows are still loading is not read. The log has a line a page, its median
-      by processor time and by the clock, the size of the largest task of any read and the load (the median of the
+      does not change it. Each page is to be read from a profile on disk, loaded three times unread before its first
+      read (TD-4850, *designed, not built*; *How the figure is read*). A page that says its rows are still loading is
+      not read. The log has a line a page, its median by processor time and by the clock, the size of the largest task of any read and the load (the median of the
       one-minute loads as the reads started): *tasks Queue /queue · 176 ms of processor time (427 by the clock),
       largest 98 · load 30.1 on 24 CPUs*. Over 300 ms at a load the rule judges at, the promote's note has a line,
       *Queue keeps the browser busy: 340 ms of tasks over 300 ms after the first paint — load 30.1 on 24 CPUs* (*Queue,

@@ -23,8 +23,8 @@ person inbox, about open entries of the readings.
 
 `end` times what comes after a build (TD-3411): the checkout's own `RowsKeeper` is handed each reading, the largest
 repo's `n` moved, and from there until it has kept it a heartbeat asks the loop to wake every 2 ms. It prints the
-longest **stall** of the loop, the most a wake came late, and the end's own time, each its median and its longest over
-the runs, with the garbage collector off while it reads. `--other` is as for `time`.
+longest **stall** of the loop, the most a wake came late, the time to the rows kept, what follows the end's thread
+included, and the end's own time, the rows line's `keep_ms`, each its median and its longest over the runs, with the garbage collector off while it reads. `--other` is as for `time`.
 """
 
 from __future__ import annotations
@@ -175,6 +175,7 @@ class Replay:
         self.largest = max(repos, key=lambda root: len(json.dumps(repos[root])))
         self.moved, self.edited, self.copied, self.rows = 0, 0, 0.0, None
         self.parts: dict[str, float] = {}
+        self.lines: list[dict[str, Any]] = []  # the keeper's `rows` lines
         self.missing: set[str] = set()
         self.keeper: Any = None  # the checkout's own, made at the first `end`
         self.handed = 0.0  # when it was handed the reading whose end is timed
@@ -243,7 +244,18 @@ class Replay:
                 return got  # type: ignore[return-value]
 
             ui = self.ui
-            self.keeper = rows.RowsKeeper(handed, parts=ui.rows_parts, present=ui.rows_present)
+            # what the app hands the keeper that its end runs, each where this checkout's keeper takes it
+            takes = inspect.signature(rows.RowsKeeper).parameters
+            ends: dict[str, Any] = {}
+            if "of_reading" in takes:
+                ends["of_reading"] = ui.reading_step
+            if "repo_parts" in takes:
+                ends["repo_parts"] = lambda got, queue: ui.listnews.repo_parts(
+                    got, queue, got.get("roots") or {}, ui.PERSON
+                )
+            if "keep" in takes:  # the keeper's `rows` line, for the end's own time as the home's rows file says it
+                ends["keep"] = self.lines.append
+            self.keeper = rows.RowsKeeper(handed, parts=ui.rows_parts, present=ui.rows_present, **ends)
         await self.build(CASES[1])
         wakes: list[tuple[float, float]] = []  # (when, how late)
 
@@ -268,7 +280,8 @@ class Replay:
             gc.enable()
             heart.cancel()
         stall = max(late for at, late in wakes if at >= self.handed)
-        return {"stall": stall * 1e3, "end": (ended - self.handed) * 1e3}
+        keep = self.lines[-1].get("keep_ms") if self.lines else None
+        return {"stall": stall * 1e3, "end": (ended - self.handed) * 1e3} | ({} if keep is None else {"keep": keep})
 
     def drawn(self) -> Any:
         """The last build's rows as data, without what it says of itself and the words a clock moves."""
@@ -369,10 +382,10 @@ def ended(path: Path, runs: int, mail: int, other: Path | None) -> int:
             side.end()
     header(srcs, sides, runs, mail, loads)
     print(f"\n{"a build's end":22}{'':8}{'median':>10}{'longest':>10}")
-    for figure, said in (("stall", "the loop's stall"), ("end", "the end's time")):
+    for figure, said in (("stall", "the loop's stall"), ("end", "to the rows kept"), ("keep", "keep_ms")):
         for name in srcs:
-            took = [r[figure] for r in got[name]]
-            print(f"{said:22}{name:8}{statistics.median(took):10.1f}{max(took):10.1f}")
+            if took := [r[figure] for r in got[name] if figure in r]:
+                print(f"{said:22}{name:8}{statistics.median(took):10.1f}{max(took):10.1f}")
     return 0
 
 
