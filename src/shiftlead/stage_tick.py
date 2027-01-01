@@ -584,6 +584,7 @@ def run(  # noqa: C901 — TD-3724
         local,
         call,
         now,
+        person=person,
         started=started,
         held=got.held,
         elsewhere=homes.record_elsewhere(home, branch_of_homes, now),
@@ -840,6 +841,7 @@ def _pr_waits(
     call: Callable[..., Any],
     now: datetime,
     *,
+    person: str,
     started: Collection[str],
     held: Collection[Mapping[str, Any]],
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
@@ -877,6 +879,7 @@ def _pr_waits(
                 docs=docs,
             ),
             entries=entries,
+            person=person,
             orders=pr_orders,
             repo=root.name,
             limits={t: stage_size.limits(e) for t, e in teams.items()},
@@ -1170,6 +1173,7 @@ def unteamed_pr_waits(
     root: str | Path,
     prs: Mapping[str, Any] | None,
     orders: Iterable[Mapping[str, Any]],
+    entries: Iterable[Mapping[str, Any]] = (),
     *,
     local: str,
     now: datetime | None = None,
@@ -1179,9 +1183,9 @@ def unteamed_pr_waits(
 ) -> dict[str, dict[str, Any]] | None:
     """What each open pull request's work waits on in a repo no team of `settings.yml` names (§6 rule 13 *An open pull
     request, after the cut-over*, TD-3152), as `unteamed_waits` reads its decided lines: its records read with no team
-    started. `held_prs` are those a session here holds, which this home reads whoever does the shared work (§4.4c
-    *Stuck work another home has*, 2). None where the records or the pull requests cannot be read: the home keeps its
-    last reading."""
+    started, and `entries` the reading's ledger entries, whose gates park a record's pull request. `held_prs` are those
+    a session here holds, which this home reads whoever does the shared work (§4.4c *Stuck work another home has*, 2).
+    None where the records or the pull requests cannot be read: the home keeps its last reading."""
     rows = rows_of(prs, (), lambda _n: None)
     if rows is None:
         return None
@@ -1191,11 +1195,18 @@ def unteamed_pr_waits(
         log.exception("the stage records of %s could not be read for rule 13", root)
         return None
     f = stage_job_pass.JobFacts(now=now or datetime.now(UTC), live=(), rows=rows)
+    try:
+        person = stage_end._person_of(Path(root))
+    except stage_end.Refused as e:
+        log.warning("rule 13's reading of %s: %s, so a decision is not told from another's", root, e)
+        person = ""
     return stage_job_tick.pr_waits(
         records,
         jobs,
         audits,
         f,
+        entries=entries,
+        person=person,
         orders=orders,
         local=local,
         cannot=lambda: None,

@@ -3273,8 +3273,8 @@ class MailMixin:
     def _held_words(self, r: Session, records: Any = None) -> dict[str, Any] | None:
         """`mail.read_when`'s `held` for a record (§4.10, §6 rule 3 *A stopped team's seats are held*, TD-1564): at
         the home, `work.held_words` over the graph's records of its team, never the stored mark, so the first send
-        after a Stop is told and none after a Restart; at a node, which holds neither the team's other records nor
-        the pushed `stop_held` of a seat of its own — or, for a mark `by:
+        after a Stop is told and none after a Restart; at a node, which holds none of the team's other records, the
+        pushed `stop_held` of a seat of its own — or, for a mark `by:
         unserved`, its `repo` and `lack` (§4.9d *A team whose repo is unserved is not started*, TD-2936)."""
         if self.mode == "node":
             mark = r.stop_held if isinstance(r.stop_held, dict) else None

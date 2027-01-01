@@ -143,7 +143,7 @@ def test_a_seat_that_turns_busy_after_the_read_refuses_with_its_clause(world):  
         nonlocal lists
         if method == "list":
             lists += 1
-            if lists == 2:  # `_close_concluded`'s own read: the seat was rung meanwhile
+            if lists == 2:  # the read behind `_holder_words`: the seat was rung meanwhile
                 state["sessions"][4]["state"] = "working"
         return real(method, **params)
 
@@ -162,6 +162,20 @@ def test_a_renamed_record_still_at_work_refuses_before_anything_is_closed(world)
     with pytest.raises(teamrun.teams.TeamError, match="dig still running: a live team takes a rename"):
         teamrun.start(cli.call_sync, cli._org_here(), "ao-grind", "kmaster")
     assert not [m for m, _ in state["calls"] if m in ("close", "create")]
+
+
+@pytest.mark.parametrize("renamed", [False, True])
+def test_a_renamed_or_removed_record_live_and_idle_refuses_too(world, renamed):  # noqa: F811
+    tmp_path, state = world
+    state["host"] = {"host": "local"}
+    _seated(tmp_path)
+    _team(state, members="exited", seat={"state": "exited"})
+    if renamed:  # `hunt` has no record yet, so `dig` pairs with it
+        state["sessions"] = [s for s in state["sessions"] if s["name"] != "hunt"]
+    state["sessions"].append(_rec("dig", "idle", role="hunter"))  # nothing closes it for the start
+    with pytest.raises(teamrun.teams.TeamError, match="dig still running: a live team takes a rename"):
+        teamrun.start(cli.call_sync, cli._org_here(), "ao-grind", "kmaster")
+    assert not [m for m, _ in state["calls"] if m in ("close", "create", "relaunch")]
 
 
 # ---- the busy seats ----

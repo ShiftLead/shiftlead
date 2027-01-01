@@ -141,16 +141,17 @@ def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]] | None:
 
 
 def pr_readings(reading: Mapping[str, Any]) -> dict[str, Any] | None:
-    """A repo reading's pull requests and their orders, as copies, for rule 13's reading of a repo no team names (§6
-    rule 13 *An open pull request, after the cut-over*, TD-3152). None for an unserved repo, and for pull requests or
-    orders missing or failed: the last reading stands. A repo never red has no `pr_orders` key."""
+    """A repo reading's pull requests, their orders and its ledger entries, as copies, for rule 13's reading of a repo
+    no team names (§6 rule 13 *An open pull request, after the cut-over*, TD-3152). None for an unserved repo, and for
+    pull requests or orders missing or failed: the last reading stands. A repo never red has no `pr_orders` key."""
     if seams.unserved(reading):
         return None
     prs, pos = reading.get("prs"), reading.get("pr_orders", {})
     if not all(isinstance(x, Mapping) and "error" not in x for x in (prs, pos)):
         return None
     orders = [copy.deepcopy(dict(o)) for o in pos.get("orders") or () if isinstance(o, Mapping) and o.get("id")]
-    return {"prs": copy.deepcopy(dict(prs)), "orders": orders}  # type: ignore[arg-type]
+    entries = copy.deepcopy((reading.get("ledger") or {}).get("entries") or [])
+    return {"prs": copy.deepcopy(dict(prs)), "orders": orders, "entries": entries}  # type: ignore[arg-type]
 
 
 def _named(path: Any, name: str) -> bool:
@@ -654,7 +655,7 @@ class StageMixin:
             (
                 "_pr_waits",
                 getattr(calls, "unteamed_pr_waits", None),
-                None if prs is None else (prs["prs"], prs["orders"]),
+                None if prs is None else (prs["prs"], prs["orders"], prs["entries"]),
             ),
         ):
             if call is None or args is None:

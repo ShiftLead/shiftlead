@@ -171,6 +171,9 @@ class Reading:
     holder: Holder | None = None
     may_start: bool = False  # the team is started, inside its schedule and not held by the usage gate
     within_size: bool = False
+    # its gates keep it waiting, so a record with no holder takes no *Pass* and no *Offer* (§4.9c *An entry that waits
+    # is offered no session*)
+    entry_waits: bool = False
     holds_new: bool = False  # the team is over a Balance line, so no entry without a stage record is offered (§4.9d)
     pickable: bool = False
     work: EntryWork = EntryWork("none")
@@ -380,6 +383,8 @@ def choose(record: Mapping[str, Any] | None, s: Reading) -> Act | None:
         return Act("answer") if _lifted(record, s) is not None else None
     holder = s.holder if record.get("holder") else None
     if holder is None and not record.get("holder") and waits is None:
+        if s.entry_waits:
+            return None
         if s.nothing_to_read:
             return Act("pass")
         return Act("offer") if s.may_start and s.within_size and not s.pr_theirs else None

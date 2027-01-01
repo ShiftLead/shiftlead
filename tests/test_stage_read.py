@@ -872,3 +872,22 @@ def test_a_kill_pressed_counts_as_a_stop_never_a_free_kill():
 def test_a_gone_record_and_a_live_holder_are_not_killed():
     assert not holder_on(None, "TD-7", NOW).killed
     assert not holder_on(session(ended={"how": "gone", "at": "x"}), "TD-7", NOW).killed  # not ended: a stale mark
+
+
+@pytest.mark.parametrize(
+    ("row", "waits"),
+    [
+        ({"gates": {"until": ["2999-01-01"], "events": []}, "blocked_by": ["until 2999-01-01"]}, True),
+        ({"gates": {"until": ["2999-01-01"], "events": []}, "blocked_by": ["TD-2", "until 2999-01-01"]}, True),
+        ({"gates": {"until": [], "events": [{"name": "live", "why": ""}]}, "blocked_by": ["event (live)"]}, True),
+        ({"blocked_by": ["decision (techlead)"]}, True),
+        ({"blocked_by": ["decision (paul)"]}, True),
+        ({"gates": {"until": [READ_AT.date().isoformat()], "events": []}, "blocked_by": []}, False),
+        ({"blocked_by": ["TD-2"]}, False),
+        ({"blocked_by": [], "parts_open": ["TD-2"]}, False),
+    ],
+    ids=["until", "until beside an id", "event", "another's decision", "the person's", "the day come", "id", "part"],
+)
+def test_the_reading_says_whether_the_entrys_gates_keep_it_waiting(row, waits):
+    got = reading_on(None, facts(entry={"id": "TD-9", **row}))
+    assert got is not None and got.entry_waits is waits

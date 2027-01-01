@@ -1061,10 +1061,8 @@ def start(  # noqa: C901 — TD-3726
             f"team {name} was not started — its definition renamed or removed {gone}: a person's Start or Apply "
             "takes those, never a session's (design §4.9 A member renamed or removed in the definition)"
         )
-    # a renamed or removed record still at work refuses, in Apply's words (TD-1569)
-    early = [
-        str(r.get("name")) for r in [*succeeds.values(), *removals] if r.get("state") not in DEAD and not _safe_idle(r)
-    ]
+    # a renamed or removed record still live, idle ones too, refuses in Apply's words (TD-1569)
+    early = [str(r.get("name")) for r in [*succeeds.values(), *removals] if r.get("state") not in DEAD]
     if early:
         raise teams.TeamError(
             f"team {name} was not started — {', '.join(early)} still running: a live team takes a rename or a "

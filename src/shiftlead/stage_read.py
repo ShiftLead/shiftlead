@@ -564,6 +564,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         "sent_backs": sum(1 for x in ledgerboard.log_lines(f.text) if x["kind"] == "sent-back"),
         "within_size": f.within_size,
         "holds_new": f.holds_new,
+        "entry_waits": f.entry is not None and workorders.gate_wait(f.entry, f.person, f.now.date()) is not None,
     }
     if live is None:
         # what the record **Back to design…** closed set aside is no work of the entry's (§4.4b)

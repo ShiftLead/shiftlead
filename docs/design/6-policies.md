@@ -865,7 +865,7 @@ is agent code and needs no grant; a session doing the same work does.
      the ids of the entries in its repo's ledger reading (§4.4 *Repo facts*) that **match its
      lane**, and cleared with `out_of_work`. An entry that settles (§4.4 *A new entry settles
      before it is pickable*, TD-707) matches no lane until it has settled, so it is
-     told when a member may take it, An entry marked `waiting` (§4.4 *An entry says what it waits for*, TD-715) is withheld the same way, and told when its `until` day comes or its gate is lifted. **The first write is the ledger as it stood at the
+     told when a member may take it. An entry marked `waiting` (§4.4 *An entry says what it waits for*, TD-715) is withheld the same way, and told when its `until` day comes or its gate is lifted. **The first write is the ledger as it stood at the
      declaration**: the ledger (a file or a directory, §4.4 *Either layout*) as the last commit of `origin/<default>` before
      `out_of_work.at` held it, read from the checkout's history, so an entry merged between the
      declaration and the first tick that looks is new and is told; an entry the checkout's reading
@@ -1429,7 +1429,7 @@ is agent code and needs no grant; a session doing the same work does.
              the pull request, so it reads *<TD-n> waits for its parts, and nothing takes its pull request*
              (`parts`);
            - **its entry waits** for a date, an event or a decision, on a stage record with no holder (`gate`, with the
-             wait's words; §4.9c *An entry that waits is offered no session*; *designed, not built*, TD-3763), or
+             wait's words; §4.9c *An entry that waits is offered no session*), or
              behind an entry that still blocks it (*designed, not built*, TD-3768): not
              read, whether its team is started or not, since nothing is to act until the wait ends. The same holds while
              its record waits for another pull request (`gate` with `on: pr`, *TD-465 waits for #437*; §4.9c *A finished
@@ -1498,7 +1498,7 @@ is agent code and needs no grant; a session doing the same work does.
            entry's work here: one the seat has an order for reads *no team of <repo> is started*, and any other
            the last, which is as true of it.
 
-         **One whose entry waits is not read** (*designed, not built*, TD-3762; one a stage record carries, TD-3763). A pull request no record carries that
+         **One whose entry waits is not read** (*designed, not built*, TD-3762; one a stage record carries is read as its record's `gate` is). A pull request no record carries that
          the reading's `pr_orders.entry_waits` names (§4.4 *A pull request whose entry waits is no work order*), held by
          a session or not, whatever its checks, is parked until its entry's gate lifts. It would otherwise read
          *no session holds it and no flow carries it* and make the card *needs you* over a date the person set. Its
@@ -2954,8 +2954,9 @@ is agent code and needs no grant; a session doing the same work does.
       the two pages in turn, each after a load that is not read, one browser context a page so its cache is warm. A read
       is a Playwright trace of one load up to five seconds after its first paint, not ten: no unasked re-read is sent
       before that, so it holds the load's own tasks, and the hidden document (above), on which a re-read draws whole,
-      does not change it. A page that says its rows are still loading is not read. The log has a line a page, its median
-      by processor time and by the clock, the size of the largest task of any read and the load (the median of the
+      does not change it. Each page is to be read from a profile on disk, loaded three times unread before its first
+      read (TD-4850, *designed, not built*; *How the figure is read*). A page that says its rows are still loading is
+      not read. The log has a line a page, its median by processor time and by the clock, the size of the largest task of any read and the load (the median of the
       one-minute loads as the reads started): *tasks Queue /queue · 176 ms of processor time (427 by the clock),
       largest 98 · load 30.1 on 24 CPUs*. Over 300 ms at a load the rule judges at, the promote's note has a line,
       *Queue keeps the browser busy: 340 ms of tasks over 300 ms after the first paint — load 30.1 on 24 CPUs* (*Queue,

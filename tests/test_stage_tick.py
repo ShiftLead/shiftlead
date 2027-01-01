@@ -1313,6 +1313,17 @@ def test_a_repo_no_team_names_reads_its_pull_requests_work_with_no_team_started(
 
 
 @pytest.mark.unit
+def test_a_repo_no_team_names_reads_a_waiting_entrys_record_as_gate(root: Path) -> None:
+    """§4.9c *An entry that waits is offered no session* (TD-3763): the reading's ledger entries hold it there too."""
+    store = StageStore(root)
+    store.put_entry({**new_record("TD-7", "build-review", "build", team="t"), "pr": 5}, "test")
+    prs = {"open": [{"number": 5, "state": "open"}], "recent": []}
+    entries = [{"id": "TD-7", "blocked_by": ["event (live)"], "gates": {"events": [{"name": "live"}]}}]
+    got = stage_tick.unteamed_pr_waits(root, prs, [], entries, local="h")
+    assert got is not None and (got["5"]["why"], got["5"]["on"]) == ("gate", "event")
+
+
+@pytest.mark.unit
 def test_a_team_that_cannot_run_is_worded_as_its_page_words_it() -> None:
     asked: list[Any] = []
 

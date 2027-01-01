@@ -903,6 +903,31 @@ def show(root: str | Path, want: str, *, fetch: bool = True) -> dict[str, Any] |
 # -- a red PR nobody holds (design §4.4 *A red PR nobody holds is a work order*, TD-613) -----------
 
 
+def gate_wait(entry: Mapping[str, Any], person: str, today: date) -> dict[str, str] | None:
+    """What an entry's gates keep it waiting for, or None (design §4.4 *A pull request whose entry waits is no work
+    order*, *Which waits*, and §4.9c *An entry that waits is offered no session*, TD-3763): `{on, why}`, `on` one of
+    `person`, `decision`, `until` and `event`, the first of that order that stands, `why` its words. `entry` is a row of
+    the repo reading's ledger entries, `person` the repo's and `today` the home's UTC day. It reads the gates, never
+    the `waiting` mark, which is absent where another blocker stands beside a date."""
+    tid = str(entry.get("id") or "")
+    who = [
+        b[len("decision (") : -1].strip()
+        for b in (str(b) for b in entry.get("blocked_by") or [])
+        if b.startswith("decision (") and b.endswith(")")
+    ]
+    if any(person and w.lower() == person.lower() for w in who):
+        return {"on": "person", "why": f"{tid} waits on your decision"}
+    if who:
+        return {"on": "decision", "why": f"{tid} waits on decision ({who[0]})"}
+    gates = entry.get("gates") or {}
+    if days := [str(d) for d in gates.get("until") or () if str(d) > today.isoformat()]:
+        return {"on": "until", "why": f"{tid} waits until {max(days)}"}  # the latest is the day the wait ends
+    for event in gates.get("events") or ():
+        if name := str(event.get("name") or ""):
+            return {"on": "event", "why": f"{tid} waits on event ({name})"}
+    return None
+
+
 def holds_pr(record: Any, pr: dict[str, Any]) -> bool:
     """Whether a live record holds an open PR: not `exited` or `closed`, not superseded, no
     `out_of_work`, and either a `progress` entry names it (`pr:<n>`, its `pr`, claimed or done, or the
