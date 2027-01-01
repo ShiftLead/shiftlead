@@ -138,25 +138,36 @@ def write_limit(n: int, d: Path | None = None) -> Path:
     return path
 
 
-def _records(pattern: str, d: Path | None = None) -> list[dict[str, Any]]:
+def _records(prefix: str, d: Path | None = None) -> list[dict[str, Any]]:
+    """The slot files named `prefix`… whose holder lives. A `wait-<pid>` file names its process, and agent-cadence
+    leaves those of runs that ended, by the hundred: one whose pid is gone is passed over unread, and the names are
+    sorted as text, no path made for a file that is not read (TD-4825: every settings read asks this)."""
+    d = d or slot_dir()
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return []
     out = []
-    for p in sorted((d or slot_dir()).glob(pattern)):
+    for name in sorted(n for n in names if n.startswith(prefix)):
+        pid = name.removeprefix("wait-")
+        if pid != name and pid.isdigit() and not os.path.exists(f"/proc/{pid}"):
+            continue
         try:
-            rec = json.loads(p.read_text(encoding="utf-8"))
+            rec = json.loads((d / name).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if isinstance(rec, dict) and isinstance(rec.get("pid"), int) and proc_start(rec["pid"]) == rec.get("start"):
-            out.append({**rec, "file": p.name})
+            out.append({**rec, "file": name})
     return out
 
 
 def holders(d: Path | None = None) -> list[dict[str, Any]]:
     """The live holders, slot by slot: a slot whose holder is gone, or whose text is empty or half-written, is free."""
-    return _records("slot-*", d)
+    return _records("slot-", d)
 
 
 def waiters(d: Path | None = None) -> list[dict[str, Any]]:
-    return _records("wait-*", d)
+    return _records("wait-", d)
 
 
 def who(rec: dict[str, Any], now: float | None = None) -> str:

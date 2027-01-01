@@ -97,6 +97,43 @@ def block(root: str | Path, at: str | None = None) -> dict[str, str] | None:
     return _parse_block(cp.stdout, ref)
 
 
+_kept_blocks: dict[str, tuple[tuple[Any, ...], dict[str, str] | None]] = {}  # `block_kept`'s, by root (TD-4825)
+
+
+def _main_stamp(root: str | Path) -> tuple[Any, ...] | None:
+    """What moves when `origin/main` does: the stat of its loose ref and of `packed-refs`, each None where absent
+    (git writes both by a rename). None, so nothing is kept, where that does not tell it: a `.git` that is no
+    directory, or a reftable."""
+    git = Path(root) / ".git"
+    if not git.is_dir() or (git / "reftable").exists():
+        return None
+    out: list[Any] = []
+    for f in (git / "refs" / "remotes" / "origin" / "main", git / "packed-refs"):
+        try:
+            st = f.stat()
+        except FileNotFoundError:
+            out.append(None)
+        except OSError:
+            return None
+        else:
+            out.append((st.st_mtime_ns, st.st_size, st.st_ino))
+    return tuple(out)
+
+
+def block_kept(root: str | Path) -> dict[str, str] | None:
+    """`block(root)` for a page (design §4.5 *The Settings page's own time*, TD-4825): what it answered is kept by
+    the ref it was read from, so a page starts no git process for a repo whose `origin/main` has not moved. A
+    failure is not kept: it is raised, and asked again."""
+    stamp = _main_stamp(root)  # before the read: a ref that moves during it is read again next time
+    held = _kept_blocks.get(str(root))
+    if stamp is not None and held is not None and held[0] == stamp:
+        return held[1]
+    got = block(root)
+    if stamp is not None:
+        _kept_blocks[str(root)] = (stamp, got)
+    return got
+
+
 def block_at(tree: str | Path) -> dict[str, str] | None:
     """The `promote:` block of the file in `tree` itself, read by path: a run's own tree, whose `run` a
     promote starts and whose `smoke` it runs (§6 *How it reaches `run`*, *The smoke*). As `block`."""

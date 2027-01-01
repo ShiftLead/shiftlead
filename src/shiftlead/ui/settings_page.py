@@ -999,7 +999,7 @@ def repo_cards(
         card["sync"] = sync_on
         card["sync_reading"] = sync_reading(reading, sync_on)
         try:
-            block = promote_mod.block(root)  # main's head's, as the home reads it (§6 *Promote*, TD-2339)
+            block = promote_mod.block_kept(root)  # main's head's, as the home reads it (§6 *Promote*, TD-2339)
         except ValueError as e:
             block, card["promote_error"] = None, str(e)
         auto = (((settings_repos or {}).get(name) or {}).get("promote") or {}).get("auto")
