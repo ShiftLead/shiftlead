@@ -15,7 +15,7 @@
  "waits": null,
  "verdicts": {},
  "history": [],
- "closed_at": null,
+ "closed_at": "2027-01-01T03:47:29Z",
  "due": "2027-01-01T03:22:33Z",
  "question": "4548440869fc3615",
  "words": {
@@ -55,5 +55,6 @@
    "TD-4731, 2026-12-31: The third first read of #7482's two findings answered: a page that joins the kept events run is sent what moved since it was asked for, on every page (TD-4774), and the repos whose lists moved meanwhile (TD-4775); a column heading's waiting word is said to wait for the 30 s poll.",
    "TD-4731, 2026-12-31: The fourth first read of #7482's two findings answered: \u00a74.4's sentence that the Repo page never re-reads on a repos event is marked with TD-4775's rule and what then holds of rows and readings, and \u00a74.5's rule 1 points at it; a description edited by hand in settings.yml waits for the repo's next event, while setting the Personal repo is to send one (TD-4774)."
   ]
- }
+ },
+ "closed_holder": null
 }
