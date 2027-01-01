@@ -2,17 +2,18 @@
  "id": "TD-4847",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4847",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4847",
  "pr": 7639,
- "entered_at": "2027-01-01T20:32:47Z",
+ "entered_at": "2027-01-01T20:34:53Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "ff355b1a72d30408fe2498063a469bf0b830c0ee",
+   "head": "ad413f36e167f32113087441b3dd2a138f5bb7a1",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T20:32:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ad413f36e1. Both findings of the first read are answered. Recomputed from the saved twenty loads: every median and range, 8 of 10 slow loads at 340 ms or more against 319 at most, the step-less time 108 to 403 ms (median 139; 172 slow, 115 fast), the 239 ms of the four steps. The UI's journal has no differing or undigestable kept card. Merges cleanly with main; the precheck is green.",
+   "by": "ao-shiftlead-review-td-4847",
+   "to": "protected-read",
+   "head": "ad413f36e167f32113087441b3dd2a138f5bb7a1",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4847",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T20:33:25Z",
+    "ended": "2027-01-01T20:34:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 79888,
+      "cache_write": 34698,
+      "input": 4,
+      "output": 617,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3059
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 14,
+      "output": 6032,
+      "cache_read": 473227,
+      "cache_write": 77821,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8379
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T20:34:53Z"
   }
  ],
  "intent": null,
