@@ -2,17 +2,18 @@
  "id": "TD-4827",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4827",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4827",
  "pr": 7580,
- "entered_at": "2027-01-01T04:40:34Z",
+ "entered_at": "2027-01-01T04:43:49Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "25158122b1b798bf6ee4f3d91e2523da17f14fc7",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "25158122b1b798bf6ee4f3d91e2523da17f14fc7",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T04:40:34Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 25158122b1. Ready: every figure works out from TD-4787's five loads (combined 181, 454, 509, 311, 305; item 1 alone median 465; item 2 alone 416; DOM ready some 680; 596 is 0.9 of 662), and each name TD-4833 cites is in app.py and queue.py at the head and does what the design says. Worth keeping is answered, stores nothing, and both tests can be looked up. No control, model work or UI file changes. 5 minor findings, for TD-4833 and TD-4834 to carry. 1. minor: the synopsis rules out 'Allowing this page more time', which the design nowhere weighs or rejects; it says something the design does not. 2. minor (first read's, confirmed): CardPageElsewhere.draws finds a row= or r: unit's loose card through card_page_ids over the attached cards (queue.py:2818), so that loose card must be attached too; the design and TD-4833 Fix 1 speak only of an item's cards. 3. minor (confirmed): the Not worth keeping if is read at a load of up to 25, TD-4834 step 1 judges at up to 36. 4. minor (confirmed): '(item 2 above)' points at TD-4786's list, not this one. 5. minor (confirmed): the synopsis leaves out the assumption that whoami asked beside the other reads does not lengthen them.",
+   "by": "ao-shiftlead-second-read-td-4827",
+   "to": "fact-check",
+   "head": "25158122b1b798bf6ee4f3d91e2523da17f14fc7",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4827",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T04:41:40Z",
+    "ended": "2027-01-01T04:43:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 576089,
+      "cache_write": 87024,
+      "input": 16,
+      "output": 6876,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7828
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T04:43:49Z"
   }
  ],
  "intent": null,
