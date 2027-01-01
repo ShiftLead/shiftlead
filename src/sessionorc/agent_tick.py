@@ -1059,6 +1059,7 @@ class TickMixin:
             "name": name,
             "names": self._kept.pr_entries(root, name, reading.get("prs")),
             "lifts": self._lifts_entries(name, reading),
+            "entry_waits": (reading.get("pr_orders") or {}).get("entry_waits") or {},
             "questions": stuck_mod.person_questions(self.person_inbox, at, roots, now),
             "entries": entries | stuck_mod.asked_refs(self.person_inbox, at, roots, now),
             "prs": numbers
@@ -1106,6 +1107,7 @@ class TickMixin:
             why in ("person", "elsewhere", "gate")
             or (bool(entry) and entry in facts["entries"])
             or n in facts["prs"]
+            or (not carried and str(n) in facts["entry_waits"])  # parked until its entry's gate lifts (TD-3762)
             or reports.another_login(row)
             or any(stuck_mod.about_pr(e, n) for e in facts["questions"])
             or (holder is not None and stuck_mod.own_question(holder, entry, n))
@@ -5637,6 +5639,16 @@ class TickMixin:
                 # what another home's live session holds is no order here (§4.4c *A claim no team made*)
                 theirs = functools.partial(self._homes_elsewhere(dirname).holds_pr, repo=dirname)  # type: ignore[attr-defined]
                 person: list[dict[str, Any]] = []
+                # what each open PR's entry waits for, read once here: none in an unserved repo (§4.4, TD-3762)
+                stage_waits = self._pr_waits.get(dirname) or {}
+                entry_waits = {} if unserved else {
+                    str(p["number"]): got
+                    for p in prs
+                    if isinstance(p, dict) and isinstance(p.get("number"), int)
+                    if (got := workorders.entry_wait(
+                        p, entries, stage_waits, today=now.astimezone(UTC).date(), repo=dirname
+                    ))
+                }  # fmt: skip
                 if unserved:  # no order in an unserved repo but the gate sweep's, the person's (§5, TD-1011, TD-1854)
                     got, got_told, got_notes = workorders.red_prs(
                         prs, mine, now, told_was, ORPHAN_AFTER, prio, key=key, reads=pr_reads, elsewhere=theirs
@@ -5652,7 +5664,7 @@ class TickMixin:
                 else:
                     orders, told, notes = workorders.red_prs(
                         prs, mine, now, told_was, ORPHAN_AFTER, prio,
-                        filing_after=filing_after, key=key, reads=pr_reads, elsewhere=theirs,
+                        filing_after=filing_after, key=key, reads=pr_reads, elsewhere=theirs, entry_waits=entry_waits,
                     )  # fmt: skip
                 by_id = {x.id: x for x in mine}
                 for sid, pr in notes:
@@ -5688,7 +5700,7 @@ class TickMixin:
                 reads = held_mod.merge_reads(fresh.get(root) or {}, old.get("reads") or {}, held_ids, numbers)
                 new = {
                     "orders": orders, "told": told, "held": held, "asked": asked, "unasked": unasked, "reads": reads,
-                    "filing": filing, "gate": gate, "person": person,
+                    "filing": filing, "gate": gate, "person": person, "entry_waits": entry_waits,
                 }  # fmt: skip
                 if new == {
                     "orders": old.get("orders") or [],
@@ -5700,6 +5712,7 @@ class TickMixin:
                     "filing": old.get("filing") or [],
                     "gate": old.get("gate") or [],
                     "person": old.get("person") or [],
+                    "entry_waits": old.get("entry_waits") or {},
                 }:
                     continue
                 if (cur := self._repos.get(root)) is None:

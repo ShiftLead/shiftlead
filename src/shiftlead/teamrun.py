@@ -1731,6 +1731,7 @@ def serviced(root: str | Path, sessions: Collection[Mapping[str, Any]], homes: M
 
 
 DRAFT_WHOSE = "no order while a draft"  # §4.4 *A draft is no work order*, TD-745
+WAIT_WHOSE = "no order: "  # §4.4 *A pull request whose entry waits is no work order*, TD-3762
 FORK_WHOSE = "its author's"  # §4.4 *A fork's PR is no work order*, TD-1285
 
 
@@ -1771,7 +1772,9 @@ def red_prs(  # noqa: C901 — TD-3726
     — past `ORPHAN_AFTER`, *nobody's — the grinders' order* for one the reading lists as an order
     (*nobody's* where no team services the repo: its row is the Inbox's), *held by <names>* for one a
     live record of the repo holds, as the reading names them (`pr_orders.held`, TD-652), *no order while
-    a draft* for a draft (not a sync PR) nobody holds (TD-745), *its author's* for a fork's PR nobody holds, a draft
+    a draft* for a draft (not a sync PR) nobody holds (TD-745), *no order: <why>* for one nobody holds whose entry
+    waits (`pr_orders.entry_waits`, TD-3762; after the two before it, which hold once the wait ends), *its author's* for
+    a fork's PR nobody holds, a draft
     included (TD-1292), and for another login's not handed over (TD-3151); before it, ''.
     Each row's `since` is the stamp its age reads.
     A filing PR the reading lists in `pr_orders.filing` (§4.4 *A filing PR nobody holds is a work order*, TD-1811)
@@ -1792,6 +1795,7 @@ def red_prs(  # noqa: C901 — TD-3726
     mine = in_repo(sessions, str(r.get("root") or "")) if r.get("root") else []
     orders = {e.get("pr") for e in pr_orders(r)}
     holders = ((r.get("pr_orders") or {}).get("held")) or {}
+    waits = ((r.get("pr_orders") or {}).get("entry_waits")) or {}
     nobody = "nobody's — the grinders' order" if any(s.get("team") for s in mine) else "nobody's"
     filing = {n for n in ((r.get("pr_orders") or {}).get("filing") or []) if isinstance(n, int)}
     gate = {n for n in ((r.get("pr_orders") or {}).get("gate") or []) if isinstance(n, int)}
@@ -1872,6 +1876,8 @@ def red_prs(  # noqa: C901 — TD-3726
                 whose = FORK_WHOSE  # no order: its cure is its author's (TD-1285, TD-1292; another login's, TD-3151)
             elif not whose and p.get("draft") and not p.get("sync"):
                 whose = DRAFT_WHOSE  # a draft is no order (TD-745); a sync draft waits as any sync PR does
+            elif not whose and (wait := waits.get(str(p["number"]))):
+                whose = f"{WAIT_WHOSE}{wait['why']}"
         out.append(
             {
                 "number": p["number"],

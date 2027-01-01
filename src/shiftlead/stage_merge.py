@@ -221,7 +221,7 @@ def _refused(
         stage = _stage_or_none(doc, key) if s.stage_known else None
         if stage is None:
             return _to_person(store, record, s, doc, person, f"The merge was refused: {why}.", "merge-stage-gone")
-        raw = destination(stage, outcome).get("refused", "person")
+        raw = destination(stage, outcome, doc).get("refused", "person")
         where = destination({"refused": raw}, "refused")
         if where["to"] == "person":
             context = f"The merge was refused: {why}."

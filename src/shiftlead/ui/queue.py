@@ -20,7 +20,7 @@ from typing import Any, NamedTuple
 from urllib.parse import quote
 
 from sessionorc import board as board_mod
-from sessionorc import entryid, workorders
+from sessionorc import entryid, prmatch, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
@@ -55,7 +55,6 @@ from sessionorc.queue import (  # noqa: F401 — the home's
 )
 from sessionorc.queue import refs as _refs
 from shiftlead import review as review_mod
-from shiftlead import stage_work
 from shiftlead.cardtext import CARD_NOT_MAIL, PR_KINDS
 from shiftlead.ending import limit_words
 from shiftlead.org import DIRECTOR_TRIGGER
@@ -250,7 +249,7 @@ def _pr_refs(e: Mapping[str, Any], index: Mapping[str, tuple[str, str]]) -> tupl
     elif kind == "login_pr":
         # another login's PR (TD-3151): by the one entry id its branch holds, since that entry waits on it (§4.9e *Work
         # in flight*), and by its title only where the branch holds none
-        ids = stage_work.branch_ids(e.get("branch"), entryid.prefixes_of(e.get("repo")), entryid.held_of(e.get("repo")))
+        ids = prmatch.branch_ids(e.get("branch"), entryid.prefixes_of(e.get("repo")), entryid.held_of(e.get("repo")))
         named_in = str(e.get("title") or "") if not ids else " ".join(ids) if len(ids) == 1 else ""
         refs, by = own_refs(_refs(named_in, e.get("repo")), e.get("repo")), "pr"
     elif kind == "notice":

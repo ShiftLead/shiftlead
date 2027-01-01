@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from sessionorc import entryid, queue, reports
-from shiftlead.stage_work import branch_ids
+from sessionorc.prmatch import branch_ids
 from shiftlead.ui.queue import _find_word, _finds
 
 JS = Path(__file__).resolve().parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js"

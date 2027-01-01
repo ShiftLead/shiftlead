@@ -380,6 +380,7 @@ class StageMixin:
         body = functools.partial(
             calls.call,
             claimed=claimed,
+            repos=await asyncio.to_thread(lambda: hosts.local_host().repos()),
             root=root,
             directory=s.dir,
             team=s.team,

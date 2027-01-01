@@ -2157,6 +2157,7 @@ class _Facts(NamedTuple):
     restart_homes: set[str]
     designs: Mapping[str, Mapping[str, Any]]
     origins: Mapping[str, str]
+    entry_waits: Mapping[str, Mapping[str, Mapping[str, str]]]  # each repo's `pr_orders.entry_waits`, by name
 
 
 class _Word(NamedTuple):
@@ -2285,7 +2286,9 @@ def _row_lift(f: _Facts, q: str, w: _Word) -> bool:
 def _open_row(f: _Facts, q: str) -> dict[str, Any]:
     """An open entry's row."""
     e = f.open_[q]
-    st, needs, hold, restart = _state(e, f.held.get(q, []), f.prs.get(q), f.recs, f.now, f.waits, f.disk_full)
+    pr = f.prs.get(q)
+    parked = f.entry_waits.get(e["repo"], {}).get(str(pr["number"])) if pr else None
+    st, needs, hold, restart = _state(e, f.held.get(q, []), pr, f.recs, f.now, f.waits, f.disk_full, parked)
     w = _row_word(f, q, st, needs, hold)
     lift = _row_lift(f, q, w)
     on = _elsewhere(e)
@@ -2293,7 +2296,9 @@ def _open_row(f: _Facts, q: str) -> dict[str, Any]:
     # `needs` as `_state` gave it: a press's mark ends the row's need and keeps the line
     said = ledger_mod.answer_line(e.get("need"), f.now.astimezone(UTC).date()) if moved and needs else ""
     claim = f.held.get(q)
+    mark = _parked_mark(e, claim or [], pr, parked)
     return {
+        **({"parked": dict(mark)} if mark else {}),  # the ticket card's block reads it (TD-3762)
         # the row field, where the held word stands alone: a row that yields carries none (TD-2026)
         **({"held_by": w.design} if w.design else {}),
         # another home's words, kept where the row's state says something else of the entry (TD-3960)
@@ -2550,6 +2555,7 @@ def reading(
         restart_homes=_restart_homes(recs, holds, open_),
         designs=designs,
         origins=rs.origins,
+        entry_waits={n: (r.get("pr_orders") or {}).get("entry_waits") or {} for n, r in rs.by_name.items()},
     )
     row = functools.partial(_row, facts, archived, closed_at)
     cards = [_card(members, open_, edges.blockers, edges.parts, edges.up, edges.touch, row) for members in comps]
@@ -2925,6 +2931,7 @@ def _state(
     now: datetime,
     waits: Waits = NO_WAITS,
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
+    parked: Mapping[str, str] | None = None,
 ) -> tuple[str, str | None, dict[str, Any] | None, dict[str, Any] | None]:
     """A row's one state word, the first that applies (§4.4 *A row's state*), what it needs of the person —
     `owner` (`Owner: paul`) or `decision` (`decision (paul)`) — when it waits on them, which draws no word, and
@@ -2945,7 +2952,7 @@ def _state(
     if not own and (marked := _restart_holder(claims)):  # before *stalled* (§4.4, TD-1856)
         rec, mark = marked
         return mark["word"], None, _holder(rec), mark
-    word = _state_word(e, claims, pr, recs, now, waits, own=own[0] if own else None)
+    word = _state_word(e, claims, pr, recs, now, waits, own=own[0] if own else None, parked=parked)
     if own:
         return word, None, _holder(own[0]), None
     if word == "limited":
@@ -3031,6 +3038,31 @@ def _red_word(
     return word + (" · being fixed" if fixing else "")
 
 
+def _others_decision(e: Mapping[str, Any]) -> str:
+    """Who else than the person an entry's `decision (<who>)` names, '' for none (§4.4 *A row's state*)."""
+    me = ledger_mod.PERSON_OWNER.lower()
+    return next((w for w in workorders.decisions(e) if w.lower() != me), "")
+
+
+def _parked_mark(
+    e: Mapping[str, Any],
+    claims: list[tuple[Any, Any]],
+    pr: Mapping[str, Any] | None,
+    parked: Mapping[str, str] | None,
+) -> Mapping[str, str] | None:
+    """What holds a row's pull request while nobody claims the entry, `{on, why}`, or None: a date, an event or
+    another's decision (§4.4 *A pull request whose entry waits is no work order*). The row then reads the word it
+    reads with no pull request, and the ticket card's block reads the wait (§4.5 screen 12 *The block*)."""
+    if claims or pr is None:
+        return None
+    if parked and parked.get("on") != "person":
+        day = DATE.search(str(parked.get("why") or "")) if parked.get("on") == "until" else None
+        return {**parked, "column": _day_words(day.group(0))} if day else parked
+    if who := _others_decision(e):
+        return {"on": "decision", "why": f"{e['id']} waits on decision ({who})"}
+    return None
+
+
 def _rest_word(e: Mapping[str, Any]) -> str:
     """The word of a row with no holder and no PR: what it waits for, else *ready*."""
     if e.get("settling"):
@@ -3038,6 +3070,8 @@ def _rest_word(e: Mapping[str, Any]) -> str:
     w = e.get("waiting")
     if isinstance(w, Mapping):
         return f"waits until {w.get('until')}" if w.get("on") == "until" else "waits on an event"
+    if who := _others_decision(e):
+        return f"waits on decision ({who})"
     opened = [b for b in e.get("blocked_by") or [] if re.fullmatch(rf"(?:[\w./-]+#)?{entryid.ID}", b)]
     if opened or e.get("parts_open"):  # an open blocker or an open part; the row's `after` names the blockers
         return "waiting"
@@ -3052,17 +3086,23 @@ def _state_word(
     now: datetime,
     waits: Waits = NO_WAITS,
     own: Any = None,
+    parked: Mapping[str, str] | None = None,
 ) -> str:
     """The state word of a row that needs nothing of the person, the first that applies (§4.4). `own`, the
     person's own session claiming it (TD-1567): the row is never *stalled*, and reads *with you in <name>* where
-    it would read *held by <name>*; a red PR is *· being fixed* only while some claim's record is at work."""
+    it would read *held by <name>*; a red PR is *· being fixed* only while some claim's record is at work. `parked`
+    is what `pr_orders.entry_waits` says of the row's PR (§4.4 *A pull request whose entry waits is no work order*,
+    TD-3762): such a PR never makes the row *stalled*, and on a row nobody claims, held on a date, an event or
+    another's decision, the word is the one it reads with no PR."""
     red = pr is not None and (pr.get("conflicting") or pr.get("checks") == "red" or pr.get("failing"))
     if own is None and any(_holder_stuck(rec, now, waits, on_row(e, pr, p)) for rec, p in claims):
         return "stalled"
     if own is None and claims and all(limit_holds(rec, now) for rec, _ in claims):
         return "limited"  # before the PR words and *held by*: nobody can act while the limit holds (TD-3209)
+    if _parked_mark(e, claims, pr, parked):
+        return _rest_word(e)
     if red:
-        if not claims and _left_red(pr, recs, now):
+        if not claims and not parked and _left_red(pr, recs, now):
             return "stalled"
         return _red_word(e, claims, pr, now, waits, own)
     if pr is not None:
@@ -3321,14 +3361,19 @@ def _of_its_own(e: Mapping[str, Any]) -> bool:
     return bool(e.get("waiting") or e.get("settling")) or _far(e)
 
 
+def _day_words(day: str) -> str:
+    """An ISO day as a Waiting card names it, *Jan 10*."""
+    d = date.fromisoformat(day)
+    return f"{d:%b} {d.day}"
+
+
 def _gate_wait(q: str, e: Mapping[str, Any]) -> dict[str, str] | None:
     """What the `until` or `event` gate of the member `q` says the card waits for."""
     w = e.get("waiting")
     if not isinstance(w, Mapping):
         return None
     if w.get("on") == "until" and DATE.fullmatch(str(w.get("until") or "")):
-        day = date.fromisoformat(str(w["until"]))
-        words = f"{day:%b} {day.day}"
+        words = _day_words(str(w["until"]))
         said = "asks you again" if w.get("asks") else "waits until"  # put off is not `until` (§4.4b)
         return {"column": words, "phrase": f"{said} {words}", "id": q}
     why = str(w.get("why") or "")  # the Event line's words (TD-1395)
