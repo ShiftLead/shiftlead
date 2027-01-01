@@ -2,18 +2,19 @@
  "id": "TD-4773",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4773",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4773",
  "pr": 7595,
- "entered_at": "2027-01-01T09:32:37Z",
+ "entered_at": "2027-01-01T09:36:19Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "e8be7576b00e72ff6590f84a476ee4e963729fd1",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e8be7576b00e72ff6590f84a476ee4e963729fd1",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T09:32:37Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at e8be7576 against the code at that head. The design holds: every writer of a part goes through a road it names (each act, Approve all, the clock's pass, the sorter, both create roads), and its claims about the code are true. Four minor findings, none blocking. (1) TD-4844 Done when: the default premise 'a part whose push landed with its answer lost' cannot hold where a create is held open and then lands, or a whole or a team's part is named, since the look would refuse it or no push exists; and no test holds that a part whose push was sent but is not at origin does start. (2) Not worth keeping if counts ledger entries or board items recording a refused press, but a refusal is a toast and nothing has anyone write one, so an empty count in 180 days shows little. (3) \u00a74.9f says the New session form 'may stand open for an hour': nothing bounds it at an hour (a draft folder lives a day, DRAFT_IDLE_S), so it reads as a limit that does not exist; the synopsis's 'a long while' is the true wording. (4) \u00a74.9f says a marked item is put in no new fill, but TD-4844 step 5 leaves it out only in _sorter_pass: _sorter_fill awaits the login read and the launch before it writes its items, so a create that starts in that gap has its part taken; harmless, since the answer is then held.",
+   "by": "ao-shiftlead-second-read-td-4773",
+   "to": "fact-check",
+   "head": "e8be7576b00e72ff6590f84a476ee4e963729fd1",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4773",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T09:33:26Z",
+    "ended": "2027-01-01T09:36:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 975828,
+      "cache_write": 94701,
+      "input": 24,
+      "output": 12451,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2086
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T09:36:19Z"
   }
  ],
  "intent": null,
