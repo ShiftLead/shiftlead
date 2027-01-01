@@ -69,6 +69,7 @@ README = (
 WAITS = (None, "person", "parts", "merging")
 OTHER = "Something else: <what>"
 OTHER_ANSWER = f"{OTHER} — a session takes your words back to the stage that asked"
+NOT_YET_ANSWER = "Not yet — nobody works on it, and you are asked again in 30 days"
 
 _ID = re.compile(entryid.ID)
 CLOSED = "closed"
@@ -1085,8 +1086,10 @@ class StageStore:
     ) -> dict[str, Any]:
         """The first of the move's three writes: that the entry is to go to the person, with the answer map (each
         offered `<label> — <consequence>` to the move it makes) and what was `blocked`. Returns at once; the tick
-        lands it. *Something else* is always offered, its move the record's default. `base` is the record as a caller
-        holding the lock has already changed it, so the move and its intent are one commit.
+        lands it. Every question offers *Not yet* and then *Something else*, last (§4.9c *Every question can be told
+        to wait*): the store adds *Not yet* where no answer handed in makes its move, and *Something else*, whose
+        move is the record's default, where it is not among them. `base` is the record as a caller holding the lock
+        has already changed it, so the move and its intent are one commit.
         `after_merge`: the question is asked knowing the pull request has merged, so that merge does not make its
         answer one applied to nothing. `kept`: the question is set again in place of a standing decision the record
         adopted, so its wait stays the gate's (§4.9c *A decision already standing is adopted*, TD-3029).
@@ -1097,7 +1100,10 @@ class StageStore:
         if record is None:
             raise StateError(f"{tid} has no stage record")
         offered = {str(k): v for k, v in answers.items()}
-        offered.setdefault(OTHER_ANSWER, None)
+        other = offered.pop(OTHER_ANSWER, None)
+        if not any(waits_on(move) for move in offered.values()):
+            offered[NOT_YET_ANSWER] = dict(WAIT)
+        offered[OTHER_ANSWER] = other
         got = dict(parts) if parts is not None else fallback_parts(record, context)
         got = {k: got.get(k) for k in PART_KEYS}
         pick = got["recommend"]

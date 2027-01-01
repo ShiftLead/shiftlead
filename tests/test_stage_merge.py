@@ -19,7 +19,7 @@ from shiftlead.stage_fetch import rows_of, with_merging
 from shiftlead.stage_make import make
 from shiftlead.stage_merge import CONFLICT, MERGING, NO_READING_FOR, conflicts, gate_and_land, run
 from shiftlead.stage_read import forge_on
-from shiftlead.stagerecord import StageStore, new_record
+from shiftlead.stagerecord import NOT_YET_ANSWER, OTHER_ANSWER, StageStore, new_record
 
 TID = "TD-7"
 HEAD = "a" * 40
@@ -120,6 +120,7 @@ def test_a_failed_row_no_list_sorts_goes_to_the_person_and_spends_no_limit(store
     made, landed = go(store, {"verdict": "fail", "failed": failed})
     r = store.entry(TID)
     assert made.made and not landed and r["intent"]["answers"][TRY_AGAIN] == {"merge": True}
+    assert list(r["intent"]["answers"])[-2:] == [NOT_YET_ANSWER, OTHER_ANSWER]
     assert not r.get("counts") and r["stage"] == "review"
 
 
@@ -273,6 +274,7 @@ def test_a_row_only_a_person_can_cure_asks_with_try_again_and_spends_no_limit(st
     made, landed = go(store, {"verdict": "fail", "failed": ["ci", row]})
     r = store.entry(TID)
     assert made.made and not landed and r["intent"]["answers"][TRY_AGAIN] == {"merge": True}
+    assert list(r["intent"]["answers"])[-2:] == [NOT_YET_ANSWER, OTHER_ANSWER]
     assert not r.get("counts") and r["stage"] == "review" and r["merging"]["head"] == HEAD
 
 
@@ -298,6 +300,7 @@ def test_no_reading_stays_merging_and_goes_to_the_person_after_an_hour(store, go
     made, _ = go(store, got, now=NOW + NO_READING_FOR)
     r = store.entry(TID)
     assert made.made and r["intent"]["answers"][TRY_AGAIN] == {"merge": True} and not r.get("counts")
+    assert list(r["intent"]["answers"])[-2:] == [NOT_YET_ANSWER, OTHER_ANSWER]
 
 
 def test_a_gate_that_raises_is_no_reading(store):
