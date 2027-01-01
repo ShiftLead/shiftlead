@@ -2,17 +2,18 @@
  "id": "TD-4787",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4787",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4787",
  "pr": 7570,
- "entered_at": "2027-01-01T03:13:51Z",
+ "entered_at": "2027-01-01T03:15:31Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "9fa2276f3f34f20b57abebcda415868210817202",
+   "head": "c4d21c9434591b91fa0adfd803e733727291e6c7",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -176,6 +177,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T03:13:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c4d21c9434. Both findings of the last read are cured: \"some 390\" is now \"some 300\" (304) in the design and TD-4827, and `view` is named as the step to cut first. Every median rechecks against docs/history/TD-4787.md (first byte 662, DOM ready 926, total 564, view 191, render 40, lag 6, wait on the home 199; view halved 483; settings and whoami asked beside the other reads 585), promote/live is 7084ce86c2, and whoami and settings are asked ahead of the card route in app.py. 1. minor: TD-4787's last medians line in its Log, and the PR body, say that cutting `view` by about half would alone bring the median first byte under 500 ms \"and the wait on the home would not\". That holds only for asking settings and whoami beside the other reads (585 ms), as the design and TD-4827 correctly say. Cut by the same half, the whole wait on the home (434+13+87, 11+148, 130+65, 60+2+137, 17+205) leaves a median of 418 ms, lower than view's 483. This comes from the wording the last review proposed. No rework needed for the merge: whoever takes TD-4827 should weigh both parts, since a real cut in the home's wait reaches the budget too.",
+   "by": "ao-shiftlead-review-td-4787",
+   "to": "protected-read",
+   "head": "c4d21c9434591b91fa0adfd803e733727291e6c7",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4787",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T03:14:30Z",
+    "ended": "2027-01-01T03:15:31Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 142842,
+      "cache_write": 51396,
+      "input": 6,
+      "output": 3514,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.51
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 44,
+      "output": 13688,
+      "cache_read": 1756116,
+      "cache_write": 183100,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.09
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T03:15:31Z"
   }
  ],
  "intent": null,
