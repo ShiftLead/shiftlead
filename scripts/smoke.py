@@ -76,7 +76,8 @@ HTTP half alone judges.
 
 `--tasks` reads the installed UI's two Queue pages (or those of an address given after it) the same way by hand,
 `--reads` reads of each over `--window` seconds, prints each read and the medians, and exits; `--page /` (repeatable)
-reads the pages named in their place. The page stays seen, so a re-read draws as a person's does, and every request but a GET is answered in the page (`smoke_tasks.SILENT`).
+reads the pages named in their place. The page stays seen, so a re-read draws as a person's does, and every request
+but a GET is answered in the page (`smoke_tasks.SILENT`).
 """
 
 from __future__ import annotations
@@ -1326,7 +1327,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--once", action="store_true", help=argparse.SUPPRESS)  # `--before`'s browser half
     ap.add_argument("--tasks-left", type=float, default=None, help=argparse.SUPPRESS)
     ap.add_argument("--tasks", nargs="?", const="", metavar="URL", help="read the Queue's long tasks, then exit")
-    ap.add_argument("--page", action="append", metavar="ROUTE", help="with --tasks: a page to read in the Queue's place")
+    ap.add_argument(
+        "--page", action="append", metavar="ROUTE", help="with --tasks: a page to read in the Queue's place"
+    )
     ap.add_argument("--profiles", default=None, help=argparse.SUPPRESS)
     ap.add_argument("--reads", type=int, default=smoke_tasks.HAND_READS, help="with --tasks: reads of each page")
     window = smoke_tasks.HAND_WINDOW

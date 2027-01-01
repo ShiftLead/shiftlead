@@ -3437,8 +3437,10 @@ is agent code and needs no grant; a session doing the same work does.
       `/queue?filter=needs-you` as §4.5 *Responsiveness* rule 4 (*How the figure is read*) says, three reads of each,
       the two pages in turn, each after a load that is not read. Each page is read in a browser of its own with a profile
       on disk, in a temporary folder removed after the run however it ended (the smoke makes that folder, so a child it
-      cuts leaves none behind), and three loads that are not read come before a page's first read (built by TD-4850;
-      *How the figure is read*). A read
+      cuts leaves none behind: a cut child's browser runs on for a moment, writing to its profile, so the removal first
+      waits, up to `GONE_BOUND` (10 seconds), for every process whose command line names the folder to end; one still
+      there is said, and the folder removed all the same), and three loads that are not read come before a
+      page's first read (built by TD-4850; *How the figure is read*). A read
       is a Playwright trace of one load up to five seconds after its first paint, not ten: no unasked re-read is sent
       before that, so it holds the load's own tasks, and the hidden document (above), on which a re-read draws whole,
       does not change it. A page that says its rows are still loading is not read, and a read whose trace does not show
@@ -3636,7 +3638,7 @@ is agent code and needs no grant; a session doing the same work does.
       start, two under `SMOKE_BOUND`: a load, a read or a retry whose bound would end past it is not
       started. The browser half's own timeout grows for the retries, to every load it may make at its
       bound (a page's two loads and its one retry with the pause before it, five pages, then the Queue's task reads
-      above, and a minute: 765 seconds; and what is left of `SETTLE`), and is cut to what is left of `DEADLINE`. A child
+      above, and a minute: 845 seconds; and what is left of `SETTLE`), and is cut to what is left of `DEADLINE`. A child
       that outlasts the uncut timeout before the task reads have begun has hung outside any load, and fails as *the
       browser half did not finish*; one cut in those reads fails nothing; one cut short by `DEADLINE` has
       the pages it reported judged as ever and the rest unreached. What the deadline leaves unreached (a

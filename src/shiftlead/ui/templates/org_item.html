@@ -8,7 +8,7 @@
 {% else %}
 <section class="tgroup" data-team="{{ g.team }}" data-key="{{ g.key }}" data-repo="{{ g.repo }}" data-project="{{ g.project }}" data-manager="{{ g.manager }}" data-live="{{ g.live }}">
   <div class="row gap wrap ghead">{{ g.html | safe }}</div>
-  {{ g.summary | safe }}
+  {{ g.summary | replace('<div data-slot="facet"></div>', g.facet | default('')) | safe }}
   <div class="grid">{% for id in g.ids %}{{ cards[id] | safe }}{% endfor %}{{ g.plus | safe }}</div>
 </section>
 {% endif %}

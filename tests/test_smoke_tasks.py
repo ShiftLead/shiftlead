@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -245,6 +246,53 @@ def test_the_childs_profiles_are_in_a_folder_the_smoke_removes_even_where_it_cut
     monkeypatch.setattr(sm.subprocess, "run", run)
     sm.browser(tmp_path / "python", "http://ui")
     assert got and not got[0].exists()
+
+
+# a browser that outlives the child that started it: a session of its own, its profile on its command line, writing
+# to the profile for a while and then ending
+_WRITER = """
+import sys, time
+from pathlib import Path
+profile = Path(sys.argv[1].removeprefix("--user-data-dir="))
+(profile / "up").parent.mkdir(parents=True, exist_ok=True)
+(profile / "up").touch()
+end = time.monotonic() + 1.5
+while time.monotonic() < end:
+    profile.mkdir(parents=True, exist_ok=True)
+    (profile / str(time.monotonic_ns())).touch()
+    time.sleep(0.01)
+"""
+
+
+def test_a_browser_still_writing_when_the_child_is_cut_leaves_no_profile_behind(tmp_path, monkeypatch):
+    got, writers = [], []
+
+    def run(argv, *a, **kw):
+        got.append(folder := Path(argv[argv.index("--profiles") + 1]))
+        profile = folder / "smoke-profiles-x" / "0"
+        argv2 = [sys.executable, "-c", _WRITER, f"--user-data-dir={profile}"]
+        writers.append(subprocess.Popen(argv2, start_new_session=True))
+        until = time.monotonic() + 10
+        while not (profile / "up").exists() and time.monotonic() < until:
+            time.sleep(0.01)
+        assert (profile / "up").exists()
+        raise subprocess.TimeoutExpired(argv, kw["timeout"])
+
+    monkeypatch.setattr(sm.subprocess, "run", run)
+    try:
+        sm.browser(tmp_path / "python", "http://ui")
+    finally:
+        for w in writers:
+            w.wait(timeout=10)
+    assert writers and not got[0].exists()
+
+
+def test_a_process_that_never_lets_go_is_said_and_the_folder_removed_all_the_same(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(tasks, "GONE_BOUND", 0.2)
+    monkeypatch.setattr(tasks, "_named", lambda folder: True)
+    with tasks.profiles(tmp_path) as folder:
+        pass
+    assert not folder.exists() and f"left behind: {folder}: a process still names it" in capsys.readouterr().err
 
 
 def test_a_read_that_compiled_app_js_afresh_is_said_and_not_judged(capsys):

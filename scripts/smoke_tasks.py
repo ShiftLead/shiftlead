@@ -10,6 +10,7 @@ nothing. Playwright is imported by `smoke.py`'s child alone: nothing here needs 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import statistics
 import sys
@@ -28,6 +29,8 @@ WINDOW = 5.0  # seconds after the first paint a promote reads: no unasked re-rea
 HAND_READS = 9  # `--tasks`'
 HAND_WINDOW = 10.0  # rule 4's whole window, a re-read that lands counted
 BUSY_WAIT = 10.0  # the longest a read waits, past its window, for the main thread to end the task it is in
+GONE_BOUND = 10.0  # the longest the profiles' removal waits for a browser still running on them
+PROC = Path("/proc")
 TASK_MS = 50.0
 BUDGET_MS = 300.0
 LOAD_PER_CPU = 1.5  # the one-minute load a CPU up to which the figure is judged
@@ -179,14 +182,34 @@ def reads_bound(bound: float) -> float:
     return len(PAGES) * (worst(bound, unread=WARM) + (READS - 1) * worst(bound))
 
 
+def _named(folder: Path) -> bool:
+    """Whether a process's command line names `folder`, as a browser's does its profile; False where none can be
+    read."""
+    want = os.fsencode(folder)
+    for cmdline in PROC.glob("[0-9]*/cmdline"):
+        try:
+            if want in cmdline.read_bytes():
+                return True
+        except OSError:  # it ended between the listing and the read, or is not ours to read
+            pass
+    return False
+
+
 @contextmanager
 def profiles(root: str | Path | None = None) -> Iterator[Path]:
     """A new folder for a run's browser profiles (in `root`, else the temp directory), removed after the run however
-    it ended; what cannot be removed is said."""
+    it ended; what cannot be removed is said. A child that was cut leaves its browser running for a moment, writing to
+    its profile, so the removal waits up to `GONE_BOUND` for every process naming the folder to end."""
     folder = Path(tempfile.mkdtemp(prefix="smoke-profiles-", dir=root))
     try:
         yield folder
     finally:
+        until = time.monotonic() + GONE_BOUND
+        while _named(folder):
+            if time.monotonic() >= until:
+                print(f"left behind: {folder}: a process still names it after {GONE_BOUND:g} s", file=sys.stderr)
+                break
+            time.sleep(0.1)
         shutil.rmtree(folder, onexc=lambda _f, path, e: print(f"left behind: {path}: {e}", file=sys.stderr))
 
 
@@ -272,8 +295,8 @@ def _uncached(read: dict[str, Any]) -> str | None:
 
 def judge(rows: list[dict[str, Any]], cpus: int | None) -> tuple[list[str], list[str]]:
     """What the smoke says of the browser half's read rows: `(a log line a page, the note's lines)`. A page is judged
-    from `READS` figures of loads that took `app.js` from the cache, at a median load of up to `LOAD_PER_CPU` a CPU; over `BUDGET_MS` there is a line for the
-    note, which fails nothing."""
+    from `READS` figures of loads that took `app.js` from the cache, at a median load of up to `LOAD_PER_CPU` a CPU;
+    over `BUDGET_MS` there is a line for the note, which fails nothing."""
     lines, note = [], []
     for name, route in PAGES:
         mine = [r for r in rows if r.get("tasks") and r.get("route") == route]
