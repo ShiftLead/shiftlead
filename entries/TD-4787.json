@@ -2,19 +2,19 @@
  "id": "TD-4787",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4787",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4787",
  "pr": 7570,
- "entered_at": "2027-01-01T03:39:59Z",
+ "entered_at": "2027-01-01T03:41:02Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c4d21c9434591b91fa0adfd803e733727291e6c7",
+   "head": "e791c13ba835423d1e632f2d3989212f4cc5af58",
    "stage": "review",
    "outcome": "ship"
   },
@@ -302,6 +302,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T03:39:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at e791c13ba8. Since the last read (SHIP at c4d21c9434) the branch merged main and added one Log line to TD-4827; the rest of the pull request's diff is unchanged. The one conflict, in TD-3190's Log, keeps both sides' lines, and the head merges with main cleanly. The last read's minor finding is answered: TD-4827's Log and the PR body now say that halving the whole wait on the home also brings the page within budget. Worked out again from docs/history/TD-4787.md: first byte 662 ms, DOM ready 926, total 564, view 191, render 40, lag 6, wait on the home 199; view halved 483, no view 304, wait halved 418, settings and whoami beside the other reads 585. The Done when is met: figures in the Log and the design, noted on TD-3190, the step named, TD-4827 filed, and Not worth keeping if answered from #7503's processor times. No new findings.",
+   "by": "ao-shiftlead-review-td-4787",
+   "to": "protected-read",
+   "head": "e791c13ba835423d1e632f2d3989212f4cc5af58",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4787",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T03:40:12Z",
+    "ended": "2027-01-01T03:41:02Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 54,
+      "output": 18202,
+      "cache_read": 2058838,
+      "cache_write": 238584,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6847
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T03:41:02Z"
   }
  ],
  "intent": null,
