@@ -2,19 +2,19 @@
  "id": "TD-4846",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4846",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4846",
  "pr": 7605,
- "entered_at": "2027-01-01T14:11:56Z",
+ "entered_at": "2027-01-01T14:29:19Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "38ffd6fa013e4d9e0d96b305e1e7bcd57febee66",
+   "head": "cbed95ea5c47a505cca69ccd776cbb99a00dd668",
    "stage": "review",
    "outcome": "ship"
   },
@@ -278,6 +278,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T14:11:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at cbed95ea5c. The four minor findings of the last read are dealt with: /queue's data-etag is compared and a process that keeps nothing is compared on every path, the CLOCK_KEYS passage is corrected, the design names the row kinds its test checks, and the untested rows and the page-level settings and address test are filed as TD-4858. Checked here: an item's drawing mode follows from its row, so the digest holds it; the shared part holds the settings, the address, the boards, the prefixes, the repos registry and the day; the merge with main keeps TD-4848's write-only-where-the-words-differ in tickClock. The tests nearest the change and the other Queue and card tests pass (the kept-markup tests, its browser test and some 80 further files). One finding, not blocking. 1. minor: src/shiftlead/ui/cardkeep.py, the comment on CLOCKED, still says a test changes each word 'in every kind of row a card draws'; the test and the design now say mail, ledger, permission, limited and stuck rows. TD-4858 can correct it, or make it true.",
+   "by": "ao-shiftlead-review-td-4846",
+   "to": "protected-read",
+   "head": "cbed95ea5c47a505cca69ccd776cbb99a00dd668",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4846",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T14:12:54Z",
+    "ended": "2027-01-01T14:29:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 852623,
+      "cache_write": 124844,
+      "input": 18,
+      "output": 7461,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3186
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 70,
+      "output": 35538,
+      "cache_read": 5144083,
+      "cache_write": 393686,
+      "turns": 34,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.8893
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T14:29:19Z"
   }
  ],
  "intent": null,
