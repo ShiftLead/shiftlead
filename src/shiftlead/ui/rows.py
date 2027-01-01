@@ -49,11 +49,13 @@ and a page re-reads on it.
 
 **The Queue's view of the reading** (§4.5 *The Queue's own time* item 4; TD-4824): `of_reading(queue)` is made of the
 build's `queue` reading in its end, on the end's thread, and kept in the pair (`Pair.step`), so a load of the kept
-pair does not make it. It is shared and never written. One that raises is logged and the pair has none.
+pair does not make it, nor does the find's index, which is handed it. It is shared and never written. One that raises is
+logged and the pair has none.
 
 **The find's index** (§4.4 *The find's index is made after the rows are kept*; TD-4157) is no part of a build. The
-keeper keeps the build's `queue` reading beside the kept one, and `index(queue, got)` makes from both, on a worker
-thread, what the Queue's find matches against: at an ask (`found`) where the kept reading has none, and, for `IN_USE`
+keeper keeps the build's `queue` reading beside the kept one, and `index(queue, got, step)` makes from them and that
+half, on a worker thread, what the Queue's find matches against: at an ask (`found`) where the kept reading has none,
+and, for `IN_USE`
 after the last ask, after each reading is put in place and its `rows` event sent. A reading put in place drops the old
 index. One is made at a time, by a task apart from the builder's (`_maker`): asks that need the same one wait for it
 together, of the readings put in place meanwhile only the newest is made next, and an ask whose reading was replaced
@@ -382,8 +384,8 @@ class Pair(NamedTuple):
 class Making:
     """A find index to be made, or being made: of the reading `serial` names, the asks that wait sharing `made`."""
 
-    def __init__(self, serial: int, queue: Any, got: Any, made: asyncio.Future[Any]) -> None:
-        self.serial, self.queue, self.got, self.made = serial, queue, got, made
+    def __init__(self, serial: int, queue: Any, got: Any, step: Any, made: asyncio.Future[Any]) -> None:
+        self.serial, self.queue, self.got, self.step, self.made = serial, queue, got, step, made
 
 
 class Heard(NamedTuple):
@@ -437,12 +439,12 @@ class RowsKeeper:
         keep: Callable[[dict[str, Any]], None] | None = None,
         parts: Callable[[dict[str, Any]], tuple[Any, Any]] | None = None,
         present: Callable[[dict[str, Any], Hold], tuple[bool, bool]] | None = None,
-        index: Callable[[Any, dict[str, Any]], Any] | None = None,
+        index: Callable[[Any, dict[str, Any], Any], Any] | None = None,
         of_reading: Callable[[Any], Any] | None = None,
     ) -> None:
         self._build = build
         # what of the Queue's view the `queue` reading alone decides, made at each build's end (§4.5 *The Queue's own
-        # time* item 3, TD-4824): shared by every load of the kept pair and never written
+        # time* item 4, TD-4824): shared by every load of the kept pair and never written
         self._of_reading = of_reading
         self._step: Any = None
         # a reading's two comparisons (§4.5 *Two revisions*, TD-3262): what moves `rev`, and the Inbox part, which
@@ -604,7 +606,7 @@ class RowsKeeper:
                 return m.made
         older = self._next_making
         made = older.made if older is not None else asyncio.get_running_loop().create_future()
-        self._next_making = Making(self.builds, self._queue, self._kept, made)
+        self._next_making = Making(self.builds, self._queue, self._kept, self._step, made)
         if self._maker_task is None or self._maker_task.done():
             # a context of its own: never the asking request's, whose memo and figures end with it
             self._maker_task = asyncio.get_running_loop().create_task(self._maker(), context=contextvars.Context())
@@ -616,11 +618,11 @@ class RowsKeeper:
             self._making, self._next_making = m, None
             index = None
             try:
-                index = await asyncio.to_thread(self._make_index, m.queue, m.got)  # type: ignore[arg-type]
+                index = await asyncio.to_thread(self._make_index, m.queue, m.got, m.step)  # type: ignore[arg-type]
             except Exception:  # an ask then derives, and says what it meets
                 log.warning("rows: the find's index could not be made", exc_info=True)
-            held = [m.queue, m.got]
-            m.queue = m.got = None
+            held = [m.queue, m.got, m.step]
+            m.queue = m.got = m.step = None
             if m.serial == self.builds:  # a failed one too: not tried again for this reading
                 self._index = (m.serial, index)
             m.made.set_result(index)

@@ -1,5 +1,5 @@
 """The half of the Queue's view the `queue` reading alone decides is made once a build and shared by every load of it
-(design §4.5 screen 12 *The Queue's own time* item 3, TD-4824): a load that draws a standing kept pair does not make
+(design §4.5 screen 12 *The Queue's own time* item 4, TD-4824): a load that draws a standing kept pair does not make
 it, and draws what it would have drawn making it."""
 
 from __future__ import annotations
@@ -59,6 +59,13 @@ def test_a_load_of_a_standing_pair_does_not_make_the_readings_half(ui, monkeypat
     monkeypatch.setattr(ui.keeper, "_step", None)
     assert got == {p: text(ui, p) for p in LOADS}
     assert len(calls) == len(LOADS)
+
+
+def test_the_finds_index_of_the_kept_reading_does_not_make_the_half_again(ui, monkeypatch):
+    calls = made(monkeypatch)
+    got = ui.client.get("/api/queue/find", params={"q": "a"})
+    assert got.status_code == 200 and "index;dur=" in got.headers["server-timing"]
+    assert calls == []
 
 
 def test_a_load_that_reads_the_queue_rpc_makes_its_own(ui, monkeypatch):

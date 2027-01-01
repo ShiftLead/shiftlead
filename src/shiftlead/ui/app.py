@@ -656,6 +656,7 @@ from .queue import (
     WINDOW_WORD,
     CardPageElsewhere,
     Fleet,
+    ReadingStep,
     Sessions,
     apply_picks,
     as_sessions,
@@ -7485,22 +7486,25 @@ def attach_cards(
     )
 
 
-def rows_index(queue: Mapping[str, Any], got: Mapping[str, Any]) -> cardfind.Index:
+def rows_index(queue: Mapping[str, Any], got: Mapping[str, Any], step: ReadingStep | None = None) -> cardfind.Index:
     """The find's index of one kept reading (§4.4 *The find's index is made after the rows are kept*, TD-4157): its
     `queue` reading and the person's sections and *Later*, none of them written. A reading of its own
-    (`reading.one_reading`): what it reads for every card is read once."""
+    (`reading.one_reading`): what it reads for every card is read once. `step` is the half of the view made of that
+    reading at its build (`reading_step`), which this then does not make."""
     mine = got["people"][PERSON]
     with reading_mod.one_reading():
-        return find_index(queue, mine["sections"], mine["later"])
+        return find_index(queue, mine["sections"], mine["later"], step)
 
 
-def find_index(queue: Mapping[str, Any], sections: Mapping[str, Any], later: Any) -> cardfind.Index:
+def find_index(
+    queue: Mapping[str, Any], sections: Mapping[str, Any], later: Any, step: ReadingStep | None = None
+) -> cardfind.Index:
     """What the Queue's find matches against (§4.5 screen 12 *The read*, TD-3942): the Queue's view over the `queue`
     reading and the cards' mail read raw, and each card's and completed line's words by place. No Start session is
     read, and no fleet names a session: the reading alone does."""
     cards = [*(queue.get("cards") or ()), *(queue.get("completed") or ())]
     mail = attach_cards(sections, later, [], cards, lambda e, sec: "", raw=True, starts=False)
-    return cardfind.index(queue_view(queue, datetime.now(UTC), mail))
+    return cardfind.index(queue_view(queue, datetime.now(UTC), mail, step=step))
 
 
 async def mail_reading(

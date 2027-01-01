@@ -114,7 +114,7 @@ def test_an_ask_while_a_press_holds_a_row_waits_for_a_build_begun_after_it():
                 await gate.wait()
             return {"board": ([], ""), "counts": {"n": {}, "rev": 1, "rank": None}, "queue": n["builds"]}
 
-        keeper = rows.RowsKeeper(build, client=lambda: (_ for _ in ()).throw(ConnectionError()), index=lambda q, _: q)
+        keeper = rows.RowsKeeper(build, client=lambda: (_ for _ in ()).throw(ConnectionError()), index=lambda q, *_: q)
         assert await keeper.found() == (1, True)
         press = keeper.press()
         asked = asyncio.ensure_future(keeper.found(press=press))
@@ -141,7 +141,7 @@ def test_an_ask_that_sends_no_press_still_waits_past_a_press_that_holds_a_row():
                 await gate.wait()
             return {"board": ([], ""), "counts": {"n": {}, "rev": 1, "rank": None}, "queue": n["builds"]}
 
-        keeper = rows.RowsKeeper(build, client=lambda: (_ for _ in ()).throw(ConnectionError()), index=lambda q, _: q)
+        keeper = rows.RowsKeeper(build, client=lambda: (_ for _ in ()).throw(ConnectionError()), index=lambda q, *_: q)
         readings = ui.Readings()
         readings.rows = keeper
         assert await readings.found() == (1, False)

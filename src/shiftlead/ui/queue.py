@@ -2485,7 +2485,7 @@ class _Card(NamedTuple):
 
 
 class ReadingStep(NamedTuple):
-    """What of the view's first step the `queue` reading alone decides (§4.5 screen 12 *The Queue's own time* item 3,
+    """What of the view's first step the `queue` reading alone decides (§4.5 screen 12 *The Queue's own time* item 4,
     TD-4824): no mail, no clock, no promote or fleet reading, so the rows' keeper makes it once a build and every load
     of that kept reading lays its own on it (`queue_view`). Shared between loads and never written."""
 
@@ -2583,7 +2583,7 @@ def queue_view(
     the rows as drawn, the card's session, each item's markup and Start session, `items_n` and a line's `entries` with
     who closed each. With `draw=False` only the first is made, and the caller draws what it sends (`draw_view`).
 
-    **The first step has two halves** (item 3, TD-4824): what the reading alone decides (`reading_step`), and what this
+    **The first step has two halves** (item 4, TD-4824): what the reading alone decides (`reading_step`), and what this
     load lays on it, its mail, clock, promote and fleet readings. `step` is the first half as made already, the
     `queue` reading's own; with `only` it is made here, for those cards."""
     sessions = as_sessions(fleet)
