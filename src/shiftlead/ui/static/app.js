@@ -1946,7 +1946,7 @@
     form.append(h, say);
     const list = document.createElement("div"); list.className = "spchoices"; list.setAttribute("role", "radiogroup");
     (got.choices || []).forEach((c, i) => {
-      const lab = document.createElement("label"); lab.className = "row gap";
+      const lab = document.createElement("label"); lab.className = "row gap ticklabel";
       const inp = document.createElement("input"); inp.type = "radio"; inp.name = "spick"; inp.value = c.key; inp.checked = i === 0;
       const span = document.createElement("span"); span.textContent = c.label;
       lab.append(inp, span); list.append(lab);
@@ -4747,7 +4747,7 @@
     if (!el) return;
     if (c || buildTitle === null) buildTitle = (c ? c.title : el.title) || "";
     if (c) {
-      el.className = `mono ${c.cls || ""}`; el.title = c.title || "";
+      el.className = `mono reading ${c.cls || ""}`; el.title = c.title || "";
       if (c.at) { el.dataset.at = c.at; el.dataset.rest = c.rest || ""; } else { delete el.dataset.at; delete el.dataset.rest; }
       if (c.href && c.link) { el.dataset.href = c.href; el.dataset.link = c.link; } else { delete el.dataset.href; delete el.dataset.link; }
     }
@@ -4868,7 +4868,11 @@
   }
   AO.takenTitles = takenTitles;
   setInterval(() => {
-    $$(".age[data-since]").forEach((el) => (el.textContent = fmtAge(el.dataset.since)));
+    // an age is written only where its words differ: a write is a change to the page, whatever it writes
+    $$(".age[data-since]").forEach((el) => {
+      const words = fmtAge(el.dataset.since);
+      if (el.textContent !== words) el.textContent = words;
+    });
     takenTitles();
     $$(".countdown[data-deadline]").forEach((el) => {
       if (!el.dataset.deadline) return;
@@ -9083,7 +9087,7 @@
     // the lists a Queue card is dragged over: the whole of them, a faded card included
     const lists = () => $("#queuelists", box) || box;
     const endFade = () => {
-      lists().classList.remove("qdg");
+      $$(".qfaded", box).forEach((c) => c.classList.remove("qfaded"));
       $$(".qcard.qmate", box).forEach((c) => c.classList.remove("qmate"));
     };
     // what a drag of `dragged` reads: its moving repo, its number there, and `others`, that repo's mates drawn in turn
@@ -9103,7 +9107,16 @@
     function fade(card) {
       const mine = new Set([card.dataset.card, ...drag().others]);
       upCards().forEach((c) => c.classList.toggle("qmate", mine.has(c.dataset.card)));
-      lists().classList.add("qdg");
+      fadeBeside(lists());
+    }
+    // all that is no mate and holds none, marked element by element: a rule that found it for itself would make the
+    // browser restyle the page for every element that arrives (§4.5 *Responsiveness*, TD-4848)
+    function fadeBeside(el) {
+      for (const c of el.children) {
+        if (c.classList.contains("qmate")) continue;
+        if (c.querySelector(".qmate")) fadeBeside(c);
+        else c.classList.add("qfaded");
+      }
     }
     box.addEventListener("dragstart", (e) => {
       const g = e.target.closest && e.target.closest(".qgrip[draggable]"); if (!g) return;
@@ -9165,7 +9178,7 @@
     // a draw, a patch, a pick or a move changes which arrows have a mate: elements arriving and leaving, the picks'
     // `qoff` and the stubs, never a clock's words, nor the classes a drag puts on and takes off as the pointer moves
     if (mates && typeof MutationObserver === "function") {
-      const DRAG = ["dragging", "dropbefore", "dropafter", "qmate", "qdg"];
+      const DRAG = ["dragging", "dropbefore", "dropafter", "qmate", "qfaded"];
       const rest = (names) => (names || "").split(/\s+/).filter((n) => n && !DRAG.includes(n)).join(" ");
       const changes = (m) => m.type !== "attributes"
         ? [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1)

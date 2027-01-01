@@ -3,6 +3,7 @@
    Sessions page (a part of its own, in the place `team_summary.html` holds for it, TD-1189, TD-4849), and on the repo's line (`repo_line.html`, §4.9 *The Sessions
    page*), which only the Repo page shows — the Sessions page's line draws the compact facet (TD-1240);
    `m.repo` is the facet, set by whoever includes it. #}
+{% from "clock_words.html" import age_of %}
   <div class="facet frepo">
     {% if not m.repo %}
     <div class="fhead"><span class="kind">Repo</span></div>
@@ -41,7 +42,7 @@
       <div class="blocks"><a class="blk opened" href="{{ r.url }}#prs-opened" style="flex-basis: {{ b.opct }}%;"><b>{{ b.opened }}</b> opened</a><a class="blk closed" href="{{ r.url }}#prs-closed" style="flex-basis: {{ 100 - b.opct }}%;"><b>{{ b.closed }}</b> closed</a></div>
     </div>
     {% endfor %}{% endif %}
-    <div class="meta{% if p.error %} dim{% endif %}"{% if p.error %} title="the last read failed: {{ p.error }}"{% endif %}>{% if p.oldest %}oldest {{ p.oldest }} · {% endif %}{% if p.waiting %}{{ p.waiting.n }} waiting on review · {% endif %}{% if p.error %}could not look — {% endif %}read {{ r.read }} ago</div>
+    <div class="meta{% if p.error %} dim{% endif %}"{% if p.error %} title="the last read failed: {{ p.error }}"{% endif %}>{% if p.oldest %}oldest {{ age_of(p.oldest_at, p.oldest) }} · {% endif %}{% if p.waiting %}{{ p.waiting.n }} waiting on review · {% endif %}{% if p.error %}could not look — {% endif %}read {{ age_of(r.read_at, r.read) }} ago</div>
     {% endif %}
     {% endif %}
   </div>

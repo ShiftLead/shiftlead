@@ -333,6 +333,16 @@ MOUSE = (
     over("b#TD-9", 0.5)  # a faded card, between the mates a#TD-8 and a#TD-10
     out["fade"] = [pg.evaluate(FADED, CARD(i)) for i in ("a#TD-10", "a#TD-8", "b#TD-9", "c#TD-99")]
     out["fade_heading"] = pg.evaluate(FADED, "#qupnext .qghead")
+    # what the script marked is what the rule it replaced found for itself: all that is no mate and holds none
+    out["fade_as_ruled"] = pg.evaluate(
+        "() => { const q = document.querySelector('#queuelists'), all = [...q.querySelectorAll('*')];"
+        " const no = ':not(.qmate):not(:has(.qmate))';"
+        " q.classList.add('qdg');"
+        " const old = '#queuelists.qdg > ' + no + ', #queuelists.qdg :has(.qmate) > ' + no;"
+        " const ruled = all.filter((e) => e.matches(old));"
+        " q.classList.remove('qdg');"
+        " const marked = all.filter((e) => e.classList.contains('qfaded'));"
+        " return [ruled.length > 0, ruled.length === marked.length && ruled.every((e, i) => e === marked[i])]; }")
     out["line"] = pg.evaluate("[...document.querySelectorAll('.dropbefore, .dropafter')]"
                               ".map((c) => [c.dataset.card, c.classList.contains('dropbefore'), c.dataset.dropn])")
     pg.mouse.up()
@@ -340,7 +350,7 @@ MOUSE = (
     out["dropped"] = sent[:]
     out["numbers"] = [pg.inner_text(CARD(i) + " > .qblock .qbword") for i in ("a#TD-12", "a#TD-10")]
     out["drawn"] = pg.evaluate(ORDER)[10:14]
-    out["after_drop"] = [pg.evaluate(FADED, CARD("b#TD-9")), pg.locator(".qdg, .qmate").count()]
+    out["after_drop"] = [pg.evaluate(FADED, CARD("b#TD-9")), pg.locator(".qfaded, .qmate").count()]
 
     # where letting go would leave it among its mates as it is: no line, nothing sent
     sent.clear()
@@ -357,7 +367,7 @@ MOUSE = (
     pg.keyboard.press("Escape")
     pg.mouse.up()
     pg.wait_for_timeout(400)
-    out["escaped"] = [pg.evaluate(FADED, CARD("b#TD-9")), pg.locator(".qdg, .qmate, .dragging").count(), sent[:]]
+    out["escaped"] = [pg.evaluate(FADED, CARD("b#TD-9")), pg.locator(".qfaded, .qmate, .dragging").count(), sent[:]]
     b.close()
 print(json.dumps(out))
 """
@@ -450,6 +460,7 @@ def test_the_arrows_focus_and_the_drag_with_a_mouse(served, browser_python):
     assert got["refused"][2], "both orders are put back"
     assert got["fade"][0] == got["fade"][1] == 1 and all(o < 0.4 for o in got["fade"][2:]), got["fade"]
     assert got["fade_heading"] < 0.4
+    assert got["fade_as_ruled"] == [True, True], "the marked elements are those the replaced rule faded"
     assert got["line"] == [["a#TD-10", True, "6 in a"]], "the one line, before the mate it passes, with its number"
     assert [(m.get("prev"), m.get("next"), m["scope"]) for m in got["dropped"]] == [(None, "a#TD-10", "a")]
     # the card takes the number the line said, drawn where the card it passed stood, and the turns are counted again

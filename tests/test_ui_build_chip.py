@@ -97,7 +97,7 @@ def test_each_inbox_poll_redraws_the_chip_with_the_year_only_when_it_is_not_this
     y = got["year"]
     assert got["lastYear"] == {
         "text": f"live {y - 1}-03-04 00:06 · main +1",  # 05:06Z is 00:06 EST: the year in front
-        "cls": "mono behind",
+        "cls": "mono reading behind",
         "title": "a\nb",
         "at": f"{y - 1}-03-04T05:06:00Z",
         "rest": " · main +1",
@@ -108,7 +108,7 @@ def test_each_inbox_poll_redraws_the_chip_with_the_year_only_when_it_is_not_this
 
 def test_a_chip_with_no_instant_keeps_its_text_and_a_poll_with_no_chip_changes_nothing():
     got = _probe()
-    assert got["noAt"] == {"text": "build unknown", "cls": "mono ", "title": "host agent: build unknown"}
+    assert got["noAt"] == {"text": "build unknown", "cls": "mono reading ", "title": "host agent: build unknown"}
     assert got["noChip"] == got["noAt"]  # the agent did not answer: the chip keeps what it showed
 
 

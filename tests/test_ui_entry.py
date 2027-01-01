@@ -319,7 +319,8 @@ def test_the_session_card_draws_told_at_start_folded_escaped_and_only_on_a_recor
     html = page(start_context=told)
     assert 'id="toldcard"' not in html and 'data-side="told"' not in html  # the side-panel card is gone
     row = re.search(
-        r'<dt>started</dt><dd>[^<]*</dd>\s*<dt>told at start</dt><dd><details class="toldfold"><summary>3 lines'
+        r'<dt>started</dt><dd>[^<]*</dd>\s*<dt>told at start</dt><dd class="toldrow">'
+        r'<details class="toldfold"><summary>3 lines'
         r'</summary></details></dd>\s*<dd class="told"[^>]*>(.*?)</dd>',
         html,
         re.S,
