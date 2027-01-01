@@ -359,7 +359,8 @@ def repo_facet(
     led, prs = r.get("ledger") or {}, r.get("prs") or {}
     entries = led.get("entries")
     open_ = prs.get("open")
-    oldest = _age(open_[0].get("created"), now) if open_ else ""
+    oldest_at = str(open_[0].get("created") or "") if open_ else ""
+    oldest = _age(oldest_at, now)
     # a filing PR's row is no red PR, nor a gate sweep's lifts or sweep PR: the facet's count and its hover leave
     # them out (§4.4, TD-1811, TD-1854)
     red = [
@@ -397,6 +398,7 @@ def repo_facet(
             "error": prs.get("error") or "",
             "windows": {w: _blocks((prs.get("windows") or {}).get(w)) for w in WINDOWS} if prs.get("windows") else None,
             "oldest": oldest,
+            "oldest_at": oldest_at,
             "waiting": waiting,
             "red": red,
             "not_run": len(not_run),

@@ -8,6 +8,7 @@
    *repo:<name>*, the key the client stores it under); the compact one has no selector and no key. A stop
    in the ring, before the repo's team cards (§4.5a *Sessions: keys*). Rendered on page load, and sent with
    the groups only where it differs from what the page was last sent (§4.5 *What an open page is sent*). #}
+{% from "clock_words.html" import age_of %}
 <div class="rline{% if g.heading %} rhead{% endif %}" data-key="{{ g.key }}" data-repo="{{ g.repo }}" data-project="{{ g.project }}" tabindex="0">
   <div class="row gap wrap rname"><a class="{{ 'h2' if g.heading else 'strong' }}" href="{{ g.url }}">{{ g.repo }}</a><span class="grow"></span><a class="meta" href="{{ g.url }}">open →</a></div>
   {% if g.facet %}{% set m = {"repo": g.facet} %}{% set on_line = true %}
@@ -23,7 +24,7 @@
       <a class="cfig" href="{{ r.url }}#prs"><b>{{ p.n }}</b> open</a>
       {%- if p.red %}<a class="cfig prred" href="{{ r.url }}#prs" title="{{ p.red_title }}">· {{ p.red | length }} red</a>{% endif %}
       {%- if p.not_run %}<a class="cfig prnotrun" href="{{ r.url }}#prs" title="{{ p.not_run_title }}">· {{ p.not_run }} CI never ran</a>{% endif %}
-      <span class="meta{% if p.error %} dim{% endif %}"{% if p.error %} title="the last read failed: {{ p.error }}"{% endif %}>{% if p.oldest %}· oldest {{ p.oldest }} {% endif %}{% if p.waiting %}· {{ p.waiting.n }} waiting on review {% endif %}{% if p.error %}· could not look {% endif %}· read {{ r.read }} ago</span>{% endif %}</div>
+      <span class="meta{% if p.error %} dim{% endif %}"{% if p.error %} title="the last read failed: {{ p.error }}"{% endif %}>{% if p.oldest %}· oldest {{ age_of(p.oldest_at, p.oldest) }} {% endif %}{% if p.waiting %}· {{ p.waiting.n }} waiting on review {% endif %}{% if p.error %}· could not look {% endif %}· read {{ age_of(r.read_at, r.read) }} ago</span>{% endif %}</div>
   </div>
   {% else %}<div class="meta" title="this host's repos registry lists no checkout of this name, so its numbers are not read here (design §4.4 Repo facts)">not read on this host</div>{% endif %}
 </div>

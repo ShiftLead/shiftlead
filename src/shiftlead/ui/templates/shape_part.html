@@ -40,7 +40,7 @@
 <div class="sptable"><table>
   <thead><tr><th>stage</th><th>mean</th><th>largest</th><th>oldest</th><th>non-empty</th><th>backed up</th><th>unstaffed</th></tr></thead>
   <tbody>
-  {% for q in t.queues %}<tr>
+  {% for q in t.queues %}<tr class="sprow">
     <td>{{ q.stage }}</td>
     <td class="mono" data-l="mean">{{ q.mean }}</td>
     <td class="mono" data-l="largest">{{ q.max }}</td>
@@ -48,7 +48,7 @@
     <td class="mono" data-l="non-empty">{{ q.nonempty }}</td>
     <td class="mono" data-l="backed up">{{ q.backed_up }}</td>
     <td class="mono" data-l="unstaffed">{{ q.unstaffed }}{% if q.past_bound %} · past bound {{ q.past_bound }}{% endif %}</td>
-  </tr>{% else %}<tr><td colspan="7" class="note">no queue sampled {{ v.period }}</td></tr>{% endfor %}
+  </tr>{% else %}<tr class="sprow"><td colspan="7" class="note">no queue sampled {{ v.period }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
 </div>

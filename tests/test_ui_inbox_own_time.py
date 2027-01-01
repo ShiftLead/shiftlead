@@ -201,7 +201,7 @@ def test_a_chip_read_that_fails_is_that_chips_absence(tmp_path, monkeypatch, fai
         r = c.get("/inbox")
     assert r.status_code == 200 and "which mirror?" in r.text
     assert ('data-account="Claude · paul"' in r.text) is (failing != "usage")
-    assert ('class="mono hidden" id="buildchip"' in r.text) is (failing == "host")
+    assert ('class="mono reading hidden" id="buildchip"' in r.text) is (failing == "host")
 
 
 def test_a_build_reads_the_boards_once_off_the_loop_and_a_new_checkout_shows_after_the_next(tmp_path, monkeypatch):
