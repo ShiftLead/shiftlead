@@ -2,22 +2,29 @@
  "id": "TD-4773",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4773",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4773",
  "pr": 7595,
- "entered_at": "2027-01-01T08:40:29Z",
+ "entered_at": "2027-01-01T08:42:33Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "0e15666c5c766e8ca88f0f7acb9b062c384cd084",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T08:40:29Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 0e15666c5c. The design's choice holds against the code; one build instruction must change, and four smaller points. 1. build-changing. TD-4844 Fix 3 puts the \"a session is being started on it\" refusal in _intake_send. But _intake_fix (a place named, no words; agent_intake.py:455-457) and _intake_answer (a place or as-is answer; :508-510) save the part first and only then call _intake_send. Built as written, the press says it was refused while the new place, the cleared question and state `ready` are already saved. \u00a74.9f says such a press is refused, so nothing of it should change. Fix: TD-4844 says to refuse before either road writes the part, and Done when holds Fix it with a place and a sending answer on a marked part, asserting the part is unchanged (its list has only Try again, Approve and a second create). 2. minor. \"While such a create runs, nothing sends its part\" does not hold for a whole part (<note>.0, which has Start session under Not sorted yet). The sorter's answer can land mid-create (sorting.apply_answer) and replace it with unmarked .1, .2; on a note that named Personal the clock files them, and _intake_started then only logs that .0 is gone. Either hold the answer for a marked whole part, or say this is not covered. 3. minor. The log line each look writes (part, what asked, result; it also changes Fix it and Drop it) is only in TD-4844 Fix 4. \u00a74.9f does not name it, though Worth keeping counts from it. 4. minor. Worth keeping's \"Not worth keeping if\" fires only when unreachable looks outnumber finds. A look that never finds anything and is never unreachable (0 and 0), the plainest sign it was not worth keeping, does not fire it. 5. minor. Synopsis, What it rules out: \"You can still open an ordinary session and paste the words\" is not in the design, and it leads to the second copy the design exists to prevent; drop it or say that risk.",
+   "by": "ao-shiftlead-first-read-td-4773",
+   "to": "design",
+   "head": "0e15666c5c766e8ca88f0f7acb9b062c384cd084",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4773",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T08:40:58Z",
+    "ended": "2027-01-01T08:42:33Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 497917,
+      "cache_write": 104036,
+      "input": 14,
+      "output": 4367,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5096
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T08:42:33Z"
   }
  ],
  "intent": null,
