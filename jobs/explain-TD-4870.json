@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-4870",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-01T20:29:56Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2027-01-01T20:29:56Z",
  "question": "8beedc96d68f2fca",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "A design so that sessions stopped at a permission prompt are answered by a seat that reads the whole command, or refused after 30 minutes, instead of waiting hours for you. The open fault is the order its parts are built in.",
+  "matters": "As ordered, the home loosens its check on scripts before the seat can see past a command's first 200 characters. Until the next build lands, a harmful line further down could be allowed unread. The seat is told to leave what it cannot read, but nothing enforces that.",
+  "weigh": [
+   "Sessions set to ask you would also be refused after 30 minutes, where today you can answer hours later. The summary does not say so.",
+   "Paths outside the session's folders, written out in full in a script, would still be caught. The gap is narrower than any script passing unread."
+  ],
+  "recommend": "Send it back once",
+  "because": "Builders follow the written order, so a known gap would go live unless someone remembers it. Going back also gets the 30-minute refusal of sessions set to ask you spelled out before you rely on it.",
+  "wait": "Nothing here is built until the design passes, so sessions keep stopping for hours at prompts the seat cannot allow. Sending it back costs one short edit and another read."
+ },
+ "explained": "2027-01-01T20:31:47Z",
  "items": [],
  "given_up": null,
  "asked": {
