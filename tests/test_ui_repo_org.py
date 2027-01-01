@@ -42,7 +42,9 @@ def test_a_repo_two_teams_service_draws_both_teams_whole_cards_and_the_repo_face
     root = str(tmp_path / "samscrape")
     html = client(monkeypatch, tmp_path, fake({root: reading(root)}, two_teams(root))).get("/repo/samscrape").text
     t = top(html)
-    assert t.count('class="facet frepo"') == 1 and t.index('data-key="repo:samscrape"') < t.index('data-key="team:')
+    # the line's, and each team's summary's as the making draws it, which the page's style hides (TD-4830)
+    line = t[t.index('data-key="repo:samscrape"') : t.index('data-key="team:')]
+    assert line.count('class="facet frepo"') == 1 and t.count('class="facet frepo"') == 3
     for team, ids in (("db", ["db-1"]), ("grind", ["grind-1", "grind-2"])):
         sec = t[t.index(f'data-key="team:{team}"') :]
         sec = sec[: sec.index("</section>")]

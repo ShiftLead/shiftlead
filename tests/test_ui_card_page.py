@@ -113,7 +113,7 @@ def test_card_page_find_reads_the_view():
     assert card_page_find(v, "s#TD-020")["card"]["id"] == "s#TD-20"  # spelled, as `_refs` writes it
     assert card_page_find(v, "s#TD-21") is None
     assert card_page_find(v, "s#TD-3")["group"] == "completed"
-    assert CardPageElsewhere(queue(), {}, lambda ids: v).goto("", "") == ""
+    assert CardPageElsewhere(queue(), {}, (), lambda ids: v).goto("", "") == ""
 
 
 def test_the_client_reads_the_card_page_and_the_bar_words():

@@ -1,0 +1,4 @@
+{# What this load drew, a digest a part (`partsput.load_sums`): the page leaves drawn each part its stream's first
+   message brings with the same one (§4.5 *What a page that has just loaded does with its stream's first message*,
+   TD-4830; `app.js`'s `leaveDrawn`). #}
+<script type="application/json" id="drawnsums">{{ sums | default({}) | tojson }}</script>

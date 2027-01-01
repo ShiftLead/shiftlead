@@ -818,7 +818,7 @@ def test_the_repo_page_takes_its_asked_rows_by_the_same_function_as_the_heads(ho
     groups = ui.team_groups
 
     def keep(*a, **k):
-        if k.get("repo_page"):
+        if k.get("only"):
             needs.append([e["id"] for e in a[7]])
         return groups(*a, **k)
 

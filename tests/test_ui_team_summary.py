@@ -491,7 +491,8 @@ def test_a_stopped_team_draws_only_the_facets_that_hold_something():
     g = stopped(member("c", repo="/elsewhere"))
     assert g["summary"]["drawn"] == []
     page = ui.templates.get_template("org.html").render(
-        sessions=g["members"], groups=[g], counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
+        sessions=g["members"], groups=[g], **ui.load_parts([g]),
+        counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
         strip={"teams": [{"name": "grind"}], "source": "", "notes": []}, host="h", active="Sessions",
         agent_down=False, volatile=False, usage={},
     )  # fmt: skip
@@ -874,7 +875,7 @@ def test_sync_groups_patches_every_members_lane_count_from_the_groups_payload():
     block = block[: block.index("});")]
     assert "const pill = $(`#card-${CSS.escape(id)} .r1 .pill`); if (!pill) return;" in block
     assert 'const old = $(".lanecount", pill);' in block
-    assert "if (old && old.outerHTML === html) return;" in block
+    assert "if (old ? old.outerHTML === html || sameElement(old, html) : !html) return;" in block
     assert "if (old) old.remove();" in block
     assert 'if (html) pill.insertAdjacentHTML("beforeend", html);' in block
 

@@ -82,12 +82,13 @@ def shape(items) -> list[str]:
 
 
 def page(items) -> str:
-    from shiftlead.ui.app import templates
+    from shiftlead.ui.app import load_parts, templates
 
     sessions = [m for it in items for m in it.get("members") or []]
     return templates.get_template("org.html").render(
         sessions=sessions,
         groups=items,
+        **load_parts(items),
         counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
         strip={"teams": [], "source": "", "notes": []},
         host="kmaster",
