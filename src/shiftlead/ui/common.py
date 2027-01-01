@@ -689,17 +689,14 @@ templates.env.globals["own_repo"] = own_repo
 templates.env.globals["cap_first"] = cap_first
 templates.env.globals["plain"] = rendermod.plain
 templates.env.filters["plain"] = rendermod.plain
-# design §4.5a Sessions top bar **Inbox** and **Queue** tab (TD-931, built by TD-932): each tab's number says on
-# hover what it counts and that the other tab's holds the rest — the two add up to what waits on a person
+# design §4.5a top bar **Queue** tab: its two numbers (§4.5d *The tab's two numbers*, TD-3902): each says on hover what
+# it counts, and that a ledger entry's own need is in neither (§4.4 *The card's status*)
 TOPBAR_TITLES = {
-    "inbox": "needs you, drawn in the Inbox: the session states the Sessions page counts too (a pending permission or "
-    "question, limited, stalled?, an exited session with unpushed work, an identity alarm), plus open questions "
-    "sessions asked you and steering you paused, minus anything snoozed — the Sessions page's needs-you count is the "
-    "states alone. What needs you about an entry on a Queue card is the Queue tab's number; the two add up to what "
-    "waits on you",
-    "queue": "needs you, drawn on the Queue's cards: questions and lines about an entry a card holds, one per item. "
-    "The rest is the Inbox tab's number; the two add up to what waits on you. The Queue's Needs you filter "
-    "counts cards, so the two can differ",
+    "alerts": "alerts: something has stopped until you act — a question, a permission, a blocked outcome, a warning of "
+    "the machine's — drawn at the head of the Queue. A ledger entry's own need is in neither number",
+    "queue": "everything else that needs you: the items on the Queue's cards and what is under Also for you. With the "
+    "alerts it is what waits on you. A ledger entry's own need is in neither number, and the Needs you filter counts "
+    "cards, so the two can differ",
 }
 templates.env.globals["topbar_titles"] = TOPBAR_TITLES
 # design §4.5a *The help text* (TD-167): a control's `title` is its paragraph's first sentence, and a
@@ -1282,8 +1279,9 @@ def build_chip(info: dict[str, Any] | None) -> dict[str, str] | None:
     chip = build.chip(b, str(info.get("started_at") or ""), a, **more)
     elsewhere = ((info.get("promotes") or {}).get(repo) or {}).get("elsewhere")  # no row to link to (§4.4c)
     if repo and elsewhere is None and chip.get("cls") == "behind":
-        # *main +n* links to the Inbox's promote row, the chip's one pressable part: the press is the row's (TD-581)
-        chip["link"], chip["href"] = f"main +{a['ahead']}", f"/inbox#promote-{quote(str(repo))}"
+        # *main +n* links to the repo's promote row or line on the Queue, the chip's one pressable part: the press is
+        # the row's (TD-581, §4.5d)
+        chip["link"], chip["href"] = f"main +{a['ahead']}", f"/queue#promote-{quote(str(repo))}"
     return chip
 
 

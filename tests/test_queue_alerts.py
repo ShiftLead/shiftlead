@@ -1,0 +1,191 @@
+"""TD-3902, design §4.5d *Alerts and Also for you*: what needs the person and no card holds is on the Queue, under
+**Alerts** (something has stopped until they act) or **Also for you**; the rows' places, their words, the counts, the
+links to them."""
+
+from __future__ import annotations
+
+import ast
+import inspect
+from datetime import UTC, datetime
+
+import pytest
+from test_ui_queue import client, fake, queue
+
+from sessionorc import agent_notify, notify
+from shiftlead.ui import needs
+from shiftlead.ui.inbox import NEEDS_YOU_ROWS, inbox_sections
+
+pytestmark = pytest.mark.unit
+
+NOW = datetime(2027, 1, 1, 12, 0, tzinfo=UTC)
+AT = "2027-01-01T11:00:00+00:00"
+
+
+def mail(mid: str, kind: str = "ask", **kw) -> dict:
+    return {"id": mid, "from": "s1", "to": "person", "at": AT, "kind": kind, "text": "which one?", **kw}
+
+
+def state(sid: str, row: str, **kw) -> dict:
+    return {"id": f"{sid}:{row}", "sid": sid, "row": row, "at": AT, "text": row, "name": sid, **kw}
+
+
+def placed(e: dict, section: str = "needs", stops: list[str] | None = None) -> str:
+    out = {"needs": [], "steering": [], "fyi": [], "snoozed": []}
+    out[section] = [dict(e)]
+    needs.place(out, stops)
+    (got,) = [x for rows in out.values() for x in rows]
+    return got["home"]
+
+
+# -- *Where each thing goes*, a test a line of the table ---------------------------------------------------------
+
+ALERTS_LINES = [
+    state("s", "permission"),
+    state("s", "question"),
+    state("s", "needs"),
+    mail("m1"),
+    mail("m2", outcome={"state": "blocked"}),
+    mail("m3", "note", handed_row=True, outcome={"state": "blocked"}),
+    state("s", "alarm"),
+    state("h", "alarm_host"),
+    state("h", "disk_low"),
+    state("h", "memory_low"),
+    state("h", "left_behind"),
+    state("h", "room_wait"),
+    state("h", "killed"),
+    state("o", "ci_not_run"),
+]
+ALSO_LINES = [
+    state("s", "stalled"),
+    state("s", "limited"),
+    state("s", "unpushed"),
+    state("s", "idle_open"),
+    state("s", "held_mail"),
+    state("s", "cadence:lint"),
+    state("s", "held"),
+    state("r", "red_pr"),
+    state("r", "fork_pr"),
+    state("r", "login_pr"),
+    state("r", "promote"),
+    state("s", "notice"),
+    state("t", "stuck"),
+    state("p", "prefs"),
+    {"id": "board:r:x", "row": "board", "kind": "todo", "at": AT},
+    mail("m4", "note", owes=True),
+]
+
+
+@pytest.mark.parametrize("e", ALERTS_LINES, ids=lambda e: e.get("row") or e["id"])
+def test_a_row_that_stops_someone_is_an_alert_from_the_first_draw(e):
+    assert placed(e) == needs.ALERTS
+    assert needs.BLOCK_WORDS[needs.kind_of(e)]
+
+
+@pytest.mark.parametrize("e", ALSO_LINES, ids=lambda e: e.get("row") or e["id"])
+def test_a_row_that_needs_the_person_otherwise_is_under_also_for_you(e):
+    assert placed(e) == needs.ALSO
+    assert needs.BLOCK_WORDS[needs.kind_of(e)]
+
+
+def test_a_running_steer_is_under_also_for_you_and_a_paused_one_counted_there():
+    assert placed(mail("m", "steer", bound="2027-01-02T00:00:00+00:00"), "steering") == needs.ALSO
+    assert placed(mail("m", "steer", paused_at=AT)) == needs.ALSO
+
+
+def test_a_card_keeps_its_rows_and_a_watch_item_on_none_is_fyi():
+    assert placed({**state("s", "permission"), "home": needs.CARD}) == needs.CARD
+    out = {"needs": [{"id": "b", "row": "board", "kind": "watch", "at": AT}], "steering": [], "fyi": [], "snoozed": []}
+    needs.place(out, None)
+    assert out["needs"] == [] and [e["id"] for e in out["fyi"]] == ["b"] and out["fyi"][0]["home"] == needs.NOTES
+
+
+def test_a_restart_is_an_alert_only_while_in_stops_and_a_home_with_none_hides_nothing():
+    e = {**state("s", "restart"), "id": "s:restart"}
+    assert placed(e, stops=["s|restart"]) == needs.ALERTS
+    assert placed(e, stops=[]) == needs.ALSO
+    assert placed(e, stops=None) == needs.ALERTS
+
+
+def test_a_snoozed_row_is_in_the_section_it_would_be_in():
+    assert placed(state("s", "permission"), "snoozed") == needs.ALERTS
+    assert placed(state("s", "stalled"), "snoozed") == needs.ALSO
+    assert placed({**state("r", "promote"), "fyi": True}, "snoozed") == needs.NOTES
+
+
+def test_every_kind_either_section_can_hold_has_a_word():
+    assert set(NEEDS_YOU_ROWS) | needs.ALERT_KINDS | needs.SPLIT_KINDS <= set(needs.BLOCK_WORDS)
+    assert needs.BLOCK_WORDS["permission"] == "Permission" and needs.BLOCK_WORDS["promote"] == "Go live"
+
+
+def test_every_kind_the_phone_is_told_of_is_an_alert_or_the_split_one():
+    """A new way of making a told row fails here until its kind is placed (§4.5d *What a phone is told of is always an
+    alert, or on a card*)."""
+    tree = ast.parse(inspect.getsource(agent_notify))
+    makers, spells = set(), set()
+    for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+        for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)):
+            if call.func.id == "_Row":
+                makers.add(fn.name)
+            elif call.func.id == "row" and fn.name == "_notify_spell_rows":
+                spells.add(call.args[3].value)
+    assert makers == {
+        "_notify_state_rows", "_notify_restart_rows", "_notify_mail_rows", "_person_rows", "_notify_spell_rows",
+        "row", "_notify_killed_rows",
+    }  # fmt: skip
+    told = set(notify.STATE_KINDS) | spells | {"alarm", "ask", "blocked", "killed"}
+    assert told <= needs.ALERT_KINDS
+    assert {"restart"} == needs.SPLIT_KINDS
+
+
+def test_the_numbers_add_up_to_count():
+    sections = inbox_sections(
+        [mail("m1"), mail("m2", "steer", paused_at=AT), mail("m3", "steer", bound="2027-01-02T00:00:00+00:00")],
+        now=NOW,
+        states=[state("s", "permission"), state("s", "stalled")],
+    )
+    assert sections["count"] == sections["alerts_n"] + sections["also_n"] + sections["queue_n"]
+    assert sections["alerts_n"] == 2, "the ask and the permission"
+    assert sections["also_n"] == 2, "the paused steer and stalled?; the running steer is in no number"
+
+
+def test_a_snoozed_row_is_in_no_number():
+    sections = inbox_sections([mail("m1", snoozed_until="2027-01-03T00:00:00+00:00")], now=NOW)
+    assert (sections["count"], sections["alerts_n"], sections["also_n"]) == (0, 0, 0)
+    assert needs.card_rows(sections)["snoozed"]
+
+
+# -- the page and the links --------------------------------------------------------------------------------------
+
+
+def app(monkeypatch, tmp_path, entries, q=None):
+    return client(monkeypatch, tmp_path, fake(queue() if q is None else q, entries))
+
+
+def test_the_sections_are_drawn_on_the_queue_and_the_rows_are_not_on_the_inbox(tmp_path, monkeypatch):
+    c = app(monkeypatch, tmp_path, [mail("m-1", text="which database?")])
+    page = c.get("/queue").text
+    assert 'id="qalerts"' in page and 'data-need="m-1"' in page and "which database?" in page
+    assert 'data-msg="m-1"' not in c.get("/inbox").text
+
+
+def test_the_sections_are_drawn_while_the_queue_is_not_served(tmp_path, monkeypatch):
+    c = client(monkeypatch, tmp_path, fake(None, [mail("m-1")]))
+    assert 'data-need="m-1"' in c.get("/queue").text
+
+
+def test_the_old_inbox_row_link_redirects_to_the_queue(tmp_path, monkeypatch):
+    c = app(monkeypatch, tmp_path, [mail("m-1")])
+    got = c.get("/inbox?row=m-1", follow_redirects=False)
+    assert got.status_code == 303 and got.headers["location"] == "/queue?row=m-1"
+
+
+def test_that_row_is_gone_is_read_only_where_it_ended(tmp_path, monkeypatch):
+    c = app(monkeypatch, tmp_path, [mail("m-1")])
+    assert "that row is gone" not in c.get("/queue?row=m-1").text
+    assert "that row is gone" in c.get("/queue?row=m-9").text
+
+
+def test_a_phones_link_is_to_the_queue():
+    assert notify.row_path("s|restart") == "/queue?row=s%7Crestart"
+    assert notify.MORE.endswith("open the Queue")
+    assert needs.row_key("s|restart") == "s:restart" and needs.row_key("work:ao|x") == "work:ao|x"

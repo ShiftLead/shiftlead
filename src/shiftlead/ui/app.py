@@ -42,6 +42,7 @@ from sessionorc import (
     logins,
     mail,
     naming,
+    notify,
     paths,
     person_words,
     readcount,
@@ -106,6 +107,7 @@ from . import cards as cards_mod
 from . import find as find_mod
 from . import help as helpmod
 from . import inbox as inbox_mod
+from . import needs as needs_mod
 from . import ops as opsmod
 from . import render as rendermod
 from . import rows as rows_mod
@@ -645,7 +647,6 @@ from .org import (  # re-exported: routes, templates and tests read these from t
 )
 from .partsput import Card, Making, load_sums
 from .queue import (
-    CARD_SECTIONS,
     GROUP_WORD,
     WANTS,
     WINDOW_LABEL,
@@ -967,6 +968,8 @@ INBOX_COUNTS = (
     "overdue_n",
     "snoozed_n",
     "queue_n",
+    "alerts_n",
+    "also_n",
     "answered_marks",
     "build_chip",
     "agent_down",
@@ -998,10 +1001,16 @@ def json_answer(body: bytes, gz: bool) -> Response:
 
 
 def tab_counts(sections: Mapping[str, Any]) -> dict[str, int]:
-    """The top bar's numbers at first paint (§4.5a *the bar's three groups*, TD-932): the Inbox tab's, the needs-you
-    rows the Inbox draws, and the Queue tab's, those drawn on its cards — together `count`, what waits on a person."""
-    queue_n = sections.get("queue_n", 0)
-    return {"person_needs": sections["count"] - queue_n, "person_queue_n": queue_n, "person_fyi": sections["fyi_n"]}
+    """The top bar's numbers at first paint (§4.5d *The tab's two numbers*, TD-3902): the Queue tab's alerts and
+    everything else that needs the person (its cards' and the counted rows of *Also for you*), which add up to `count`,
+    what waits on a person (`person_needs`, the rollup's total), and the Inbox tab's FYI number."""
+    alerts = sections.get("alerts_n", 0)
+    return {
+        "person_needs": sections["count"],
+        "person_alerts_n": alerts,
+        "person_queue_n": sections["count"] - alerts,
+        "person_fyi": sections["fyi_n"],
+    }
 
 
 def counts_of(sections: Mapping[str, Any], build: Any) -> dict[str, Any]:
@@ -1020,6 +1029,9 @@ def counts_of(sections: Mapping[str, Any], build: Any) -> dict[str, Any]:
         # the counted rows the Queue draws on their cards (§4.5 screen 6 *Where a row is drawn*, TD-771): the
         # Queue tab's number, and `needs` less it the Inbox tab's (§4.5a *the bar's three groups*, TD-932)
         "queue_n": sections.get("queue_n", 0),
+        # …the alerts and *Also for you*'s counted rows (§4.5d *The tab's two numbers*, TD-3902): the three add up
+        "alerts_n": sections.get("alerts_n", 0),
+        "also_n": sections.get("also_n", 0),
         # §4.5a **team header** → *answered for you* count (§4.9b, TD-075): each row's team and
         # time, and nothing it says — the browser counts those newer than it last opened the group
         # (that memory is the browser's, as FYI's *new* mark is), so the home keeps no read state
@@ -2130,7 +2142,7 @@ def rows_parts(got: Mapping[str, Any]) -> tuple[Any, Any]:
     for name, mine in (got.get("people") or {}).items():
         sections = mine.get("sections") or {}
         card = {
-            "rows": [(sec, e) for sec in CARD_SECTIONS for e in sections.get(sec) or () if e.get("home") == "queue"],
+            "rows": [(sec, e) for sec in INBOX_SECTIONS for e in sections.get(sec) or () if needs_mod.on_queue_page(e)],
             "later": mine.get("later"),
             "director_open": sections.get("director_open"),
         }
@@ -2400,7 +2412,7 @@ def rows_present(got: Mapping[str, Any], keys: Any) -> tuple[bool, bool]:
         for e in sections.get(sec) or ():
             if isinstance(e, Mapping) and held_row(e, keys):
                 in_inbox = True
-                in_card = in_card or (sec in CARD_SECTIONS and e.get("home") == "queue")
+                in_card = in_card or needs_mod.on_queue_page(e)
     return in_inbox, in_card
 
 
@@ -4248,7 +4260,11 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 agent_down=agent_down,
             )
         # the rollup's *in the Inbox* is the Inbox tab's number (TD-932); *m overdue* still counts both homes
-        tabs = tab_counts(secs) if secs else {"person_needs": 0, "person_queue_n": 0, "person_fyi": 0}
+        tabs = (
+            tab_counts(secs)
+            if secs
+            else dict.fromkeys(("person_needs", "person_alerts_n", "person_queue_n", "person_fyi"), 0)
+        )
         needs = secs["needs"] if secs else []
         overdue = secs["overdue_n"] if secs else 0
 
@@ -4293,6 +4309,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                         "usage": usage,
                         "person_needs": tabs["person_needs"],
                         "person_queue_n": tabs["person_queue_n"],
+                        "person_alerts_n": tabs["person_alerts_n"],
                         "person_overdue": overdue,
                         "person_fyi": tabs["person_fyi"],
                         "node_banner": node_banner(info),
@@ -4304,7 +4321,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                         "migrate_note": uiconf.migrate_note(),
                     }
                 with timing.step("render"):
-                    numbers = {k: context[k] for k in ("person_needs", "person_queue_n", "person_overdue")}
+                    numbers = {k: context[k] for k in ("person_needs", "person_overdue")}
                     context.update(load_parts(layout, cards_drawn, ro, numbers))
                 return templates.TemplateResponse(request, "org.html", context)
 
@@ -7705,11 +7722,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         repos_omit(REPOS_OMIT_INBOX)
         with timing.step("rows"):
             pair = await h.pair()
-        mine = None if pair is None or pair.queue is None else (pair.got.get("people") or {}).get(PERSON)
+        mine = None if pair is None else (pair.got.get("people") or {}).get(PERSON)
         rev = None if h.rows.peek() is None else h.rows.rev
         agent_down, got, why = False, None, ""
         step = None  # the view's half that was made with the kept reading, where that reading is drawn (TD-4824)
-        if mine is not None and pair.stands:
+        if mine is not None and pair.queue is not None and pair.stands:
             got, step = pair.queue, pair.step
         else:
             try:
@@ -7739,7 +7756,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             if not agent_down and not isinstance(said["host"], BaseException):
                 info = dict(said["host"])
         sections, later, loading, defined, choices = None, None, False, False, None
-        if got is not None and listed:
+        # the rows are the Inbox's, not the Queue reading's: *Alerts*, *Also for you* and the promote lines are drawn
+        # while the Queue is not served too (§4.5d *Drawn whatever else fails*)
+        if listed:
+            cards_of = got or {}
             if mine is not None:
                 held = pair.held  # the rows a press holds out, dropped into new lists: the kept ones are shared
                 sections = sections_held(mine["sections"], held, datetime.now(UTC)) if held else mine["sections"]
@@ -7754,7 +7774,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
                     else:  # no keeper: derived, as before it
                         # once for the request, the drawing and the page's dialog taking these; off the loop
                         choices = await asyncio.to_thread(board_choices)
-                        sections, later = await mail_reading(h, fleet, card_index(got), choices)
+                        sections, later = await mail_reading(h, fleet, card_index(cards_of), choices)
         if sections is not None:
             defined = await director_defined(h)  # the Director chip (§4.9b *The Director filter*, TD-1935)
         teams: dict[str, str] = {}
@@ -7786,7 +7806,13 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         where there are none, read here; None with no rows to draw). It reads the kept rows and writes none of them.
         With `wanted`, those cards' rows alone are attached (TD-4833); `attach(ids)` attaches other cards' besides."""
         none = SimpleNamespace(
-            mail={}, attach=lambda ids: {}, sessions=None, tabs={}, director=False, choices=rd.choices
+            need_row=None,
+            mail={},
+            attach=lambda ids: {},
+            sessions=None,
+            tabs={},
+            director=False,
+            choices=rd.choices,
         )
         if rd.sections is None:
             return none
@@ -7805,7 +7831,15 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             )
 
         # a kept card's items start sessions too (TD-1618): its id must be in `attach_cards`' cards
-        cards = [*(rd.got.get("cards") or ()), *(rd.got.get("completed") or ())]
+        cards = [*((rd.got or {}).get("cards") or ()), *((rd.got or {}).get("completed") or ())]
+
+        def need_row(e: Mapping[str, Any], sec: str) -> Markup:
+            # a row of *Alerts* or *Also for you* (§4.5d): the card renderer, with Snooze and its folds whole
+            return Markup(
+                one.render(
+                    e=e, section=sec, origin=origin, board_choices=choices, own="", whole_folds=True, snoozes=True
+                )
+            )
 
         def attached(ids: Collection[str] | None) -> dict[str, Any]:
             mail = attach_cards(rd.sections, rd.later, sessions, cards, row, raw=False, starts=True, wanted=ids)
@@ -7815,6 +7849,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
 
         director = director_shown(rd.defined, rd.sections)
         return SimpleNamespace(
+            need_row=need_row,
             mail=attached(wanted),
             attach=attached,
             sessions=sessions,
@@ -7879,7 +7914,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             drawn.answer.headers["ETag"] = drawn.tag
             return drawn.answer
         page = {**drawn.ctx, **page_chrome(drawn.tabs, "Queue"), **drawn.chips, **more}
-        page["part_html"] = Markup(drawn.answer.body.decode())
+        body = drawn.answer.body.decode()
+        # the sections stand above *Entries to review*, which the lists' re-read leaves alone (§4.5d)
+        head, mark, tail = body.partition(needs_mod.PART_END)
+        page["needs_html"] = Markup(head if mark else "")
+        page["part_html"] = Markup(tail if mark else body)
         page["part_etag"] = drawn.tag
         page["rows_rev"] = rd.rev
         return templates.TemplateResponse(request, page_name, page)
@@ -7935,8 +7974,18 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             keep = urlencode([(k, qp[k]) for k in ("row", "item") if qp.get(k)])
             return RedirectResponse(f"/card/{quote(qp['card'], safe='')}{'?' + keep if keep else ''}", status_code=303)
         rd = await queue_read(request, "intake")
+        # `?row=<key>` (§4.5d *The links move with the rows*): a row now on a card opens that card's page, one that
+        # has ended says so above the sections; the rest the page's script brings into view
+        gone, key = False, needs_mod.row_key(qp.get("row") or "")
+        if key and not qp.get("part") and rd.sections is not None and not rd.loading:
+            where, e = needs_mod.landing(rd.sections, key)
+            if where == "card" and e is not None:
+                return RedirectResponse(notify.queue_path(str(e["on_card"]), None, str(e["id"])), status_code=303)
+            if where == "mail":
+                return RedirectResponse(notify.mail_path(key), status_code=303)
+            gone = where == "gone"
         drawn = await draw_page(request, rd, partial(queue_draw, request, rd))
-        return await part_page(request, rd, drawn, "queue.html", **drawn.more)
+        return await part_page(request, rd, drawn, "queue.html", row_gone=gone, **drawn.more)
 
     card_markup = cardkeep.Store()  # the sent cards' markup, beside the kept rows and shared by every load
 
@@ -7985,12 +8034,15 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             view = bound_queue(
                 view, picks, rd.teams, whole="up_next" in opened or (not part and bool(picks["find"])), load=not part
             )
+        with timing.step("needs"):
+            needs_part = needs_draw(rd, at, view, picks)
         with timing.step("cards"):
             # the settings' count the keeper holds: a write moves what a row draws (TD-4820)
             drawn_with = cardkeep.shared(page_origin(request), at.choices, h.rows.settings)
             cardkeep.draw_sent(view, cardkeep.Load(card_markup, drawn_with))
         ctx = {
             "q": view,
+            "needs": needs_part,
             "picks": picks,
             "pq": picks_query,
             "chips": filter_chips(rd.teams, view["repos"], picks["team"], at.director),
@@ -8012,6 +8064,44 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             review, review_tag = review_draw(request, got, why, rd.got)
             more = {"review_html": Markup(review.body.decode()), "review_etag": review_tag}
         return SimpleNamespace(answer=answer, tag=tag, ctx=ctx, tabs=at.tabs, more=more)
+
+    def needs_draw(rd: SimpleNamespace, at: SimpleNamespace, view: dict[str, Any], picks: Mapping[str, Any]) -> Any:
+        """*Alerts* and *Also for you* (§4.5d, TD-3902) from the Inbox's rows, with the promote lines put on `view`.
+        No chip applies while the Queue is not served."""
+        sections = rd.sections or {}
+        now = datetime.now(UTC)
+        lines = needs_mod.promote_lines(sections)
+        rows = needs_mod.card_rows(sections)
+        cards: list[dict[str, Any]] = []
+        for section, e in [*rows[needs_mod.ALERTS], *rows[needs_mod.ALSO], *rows["snoozed"]]:
+            card = needs_mod.record(section, e, now, find=row_find(e, section), repo=row_repo(e), teams=rd.teams)
+            card["html"] = at.need_row(card["e"], section) if at.need_row else ""
+            cards.append(card)
+        served = bool(view.get("served")) and not rd.agent_down
+        got = needs_mod.pick(
+            cards, lines, picks if served else {**picks, "team": [], "find": "", "filter": ""}, rd.teams
+        )
+        view["promote"] = lines
+
+        def part(home: str, hidden: int = 0) -> dict[str, Any]:
+            mine = [c for c in cards if c["home"] == home]
+            snoozed = [c for c in mine if c["snoozed_until"]]
+            return {
+                "cards": [c for c in mine if not c["snoozed_until"]],
+                "snoozed": snoozed,
+                "back": needs_mod.back_words(snoozed) if snoozed else "",
+                "more": got["more"] if home == needs_mod.ALSO else 0,
+                "hidden": hidden,
+                "all": picks_query(picks, team=[]),
+            }
+
+        alerts, also = part(needs_mod.ALERTS), part(needs_mod.ALSO, got["hidden"])
+        drawn = bool(cards)
+        return {
+            "alerts": alerts,
+            "also": also,
+            "empty_note": drawn and (not view.get("served") or not (view.get("n") or {}).get("cards")),
+        }
 
     def review_draw(request: Request, got: Any, why: str, queue: Any) -> tuple[Any, str]:
         """*Entries to review* drawn from the home's `intake` reading (§4.9f, TD-3639), and its digest; `why` is why
@@ -9419,7 +9509,10 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
     async def inbox_page(request: Request):
         """design §4.5 screen 6 / §4.5a **Inbox page** (TD-069 steps 1 and 2): full width, the
         person inbox and the sessions' states in three sections, and the count that means *what is
-        waiting on a person*. From step 3 the due board items join **Needs you** too."""
+        waiting on a person*. From step 3 the due board items join **Needs you** too. `?row=<key>`, what a phone was
+        sent before the rows moved, redirects to the Queue (§4.5d *The links move with the rows*, TD-3902)."""
+        if row := request.query_params.get("row"):
+            return RedirectResponse(f"/queue?row={quote(row, safe='')}", status_code=303)
         repos_omit(REPOS_OMIT_INBOX)
         agent_down, fleet = False, []
         picks = rail_picks(request.query_params)
@@ -9800,6 +9893,10 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 "age": _age(t.get("at"), now),
             }
 
+        # a row of *Alerts* or *Also for you* opened with no list behind it, as from a phone, goes back to it there
+        # (§4.5d *The links move with the rows*)
+        if not back and (ctx["entry"] or {}).get("home") in (needs_mod.ALERTS, needs_mod.ALSO):
+            ctx["back_url"] = f"/queue?row={quote(mid, safe='')}"
         if read_only:
             ctx["entry"] = read_only_entry(drawn(th["entry"]), th, names, records, now)
             ctx["readonly"] = read_only_line(th)

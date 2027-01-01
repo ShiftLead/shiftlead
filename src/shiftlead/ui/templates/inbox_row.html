@@ -262,7 +262,7 @@
     never on a *ledger · yours* row nor an Inbox *Later* row -#}
 {% macro hold_stays(e, i=none) -%}
 {%- if e.moved %}written on {{ e.id }} in {{ e.name }}'s ledger{% if i is not none and i < (e.lifts|length) %}; {{ 'it lifts the hold' if e.lifts[i] else 'the hold stays' }}{% endif %}
-{%- else %}the hold stays{% if e.home == 'queue' and e.lift_item %}; {{ 'Go now' if e.go_builds else 'Lift the hold' }} lifts it{% endif %}
+{%- else %}the hold stays{% if e.home == 'card' and e.lift_item %}; {{ 'Go now' if e.go_builds else 'Lift the hold' }} lifts it{% endif %}
 {%- endif %}
 {%- endmacro %}
 
@@ -358,10 +358,10 @@
   {%- endif %}{% endfor %}
   {%- endif %}
   {%- if gwi %}<button class="btn sm ghost" type="button" data-act="gowithit" data-id="person" data-msg="{{ e.id }}" title="{{ gwi }}">Go with it</button>{% endif %}
-  {%- if how == 'ledger' and e.why == 'yours' and not e.look and (e.home == 'queue' or (e.moved and e.step)) %}
+  {%- if how == 'ledger' and e.why == 'yours' and not e.look and (e.home == 'card' or (e.moved and e.step)) %}
   {{ ledger_done(e, 'btn sm ghost') }}
   {{ ledger_session(e, 'btn sm answer') }}
-  {%- elif how == 'ledger' and e.home == 'queue' and e.lift_item %}
+  {%- elif how == 'ledger' and e.home == 'card' and e.lift_item %}
   <button class="btn sm ghost" type="button" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-words="go ahead" data-answer="go ahead" data-lift="1" {{ qrow.go_attrs(e.id, e.go_builds) }}>{{ go_now(e.id, e.go_builds).label }}</button>
   {%- endif %}
   {#- an `act` line is a Do (TD-1066): **Done**, the write-back's check-off, is its one answer, outlined, and its
@@ -437,7 +437,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {# §4.5a **Snooze** on an `ask`: 1 h · tomorrow 08:00 · a date. The person's own bookkeeping — the
    sender is never told (§4.10 *Snooze*). A `steer` has Pause instead and is offered no Snooze. #}
 {% macro snooze_btn(e) -%}
-{%- if not drawn_on_queue %}
+{%- if snoozes or not drawn_on_queue %}
 <details class="more"><summary class="btn sm ghost" title="set it aside until later">Snooze</summary>
   <div class="menu">
     {%- if e.snoozed_until or e.snoozed_for %}
@@ -996,7 +996,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
    question and `limited` are never offered one: something is waiting on the tool's own clock. #}
 {% macro state_snooze(e) -%}
 {%- if e.row in ('stalled', 'unpushed', 'restart', 'idle_open', 'held_mail') or e.mark == 'cadence' %}
-{%- if not drawn_on_queue %}
+{%- if snoozes or not drawn_on_queue %}
 <details class="more"><summary class="btn sm ghost" title="set this row aside until later; the state itself is untouched">Snooze</summary>
   <div class="menu">
     {%- if e.snoozed_until %}
@@ -1440,7 +1440,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 </div>
 {%- else %}
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}  {#- the fold's line (§4.5a, TD-1349) #}
-  {%- if waits or drawn_on_queue %}{# a waiting line, or the Queue, has no Snooze (screen 12) #}
+  {%- if waits or (drawn_on_queue and not snoozes) %}{# a waiting line, or the Queue, has no Snooze (screen 12) #}
   <span class="st">on the board — Reply writes on its line and Done checks it off, each one edit landed on {{ e.repo_name or e.repo }}'s origin by shiftlead's own pull request</span>
   {%- else %}
   <span class="st">on the board — Reply writes on its line, Snooze hides it until a date and Done checks it off, each one edit landed on {{ e.repo_name or e.repo }}'s origin by shiftlead's own pull request</span>
@@ -1453,7 +1453,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
       steer row's words and place; the one press records the default — the same `decide`. -#}
   {%- if gwi %}<button class="btn sm ghost boardgo" data-act="board" data-id="person" data-board-act="decide" data-answer="{{ e.default }}" data-answers='{{ e.answers|tojson }}' data-board="{{ e.board }}" data-key="{{ e.key or '' }}"{% if e.line is not none %} data-line="{{ e.line }}"{% endif %}{{ help_attr('board-go-with-it') }}>Go with it</button>{% endif %}
   {%- if not waits %}
-  {%- if not drawn_on_queue %}
+  {%- if snoozes or not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost" title="hide it until a date: its Hide until: on the board, its Due: left as it is">Snooze</summary>
     <div class="menu">
       {#- *now* first in the fold (§4.5a, TD-1349): the write-back with no date, which shows the line again -#}
@@ -1519,7 +1519,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
       after Promote or Promote now; `promote` with `green` and the commit drawn, never main's head #}
   {%- if e.green %}{{ promote_green(e.repo, e.green) }}{% endif %}
   {%- if not e.inflight %}
-  {%- if not drawn_on_queue %}
+  {%- if snoozes or not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost"{{ help_attr('promote-snooze') }}>Snooze ▾</summary>
     <div class="menu">
       {%- if e.snoozed_until %}
@@ -1554,7 +1554,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="row gap wrap mfoot">
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}
   <span class="grow"></span>
-  {%- if not drawn_on_queue %}
+  {%- if snoozes or not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost" title="set this row aside until a day you pick; the PR is untouched">Snooze ▾</summary>
     <div class="menu">
       {%- if e.snoozed_until %}
@@ -1591,7 +1591,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="row gap wrap mfoot">
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}
   <span class="grow"></span>
-  {%- if not drawn_on_queue %}
+  {%- if snoozes or not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost" title="set this row aside until a day you pick; the PR is untouched">Snooze ▾</summary>
     <div class="menu">
       {%- if e.snoozed_until %}
@@ -1635,7 +1635,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="row gap wrap mfoot">
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}
   <span class="grow"></span>
-  {%- if not drawn_on_queue %}
+  {%- if snoozes or not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost" title="set this row aside until a day you pick; the PR is untouched">Snooze ▾</summary>
     <div class="menu">
       {%- if e.snoozed_until %}
@@ -1672,7 +1672,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="row gap wrap mfoot">
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}
   <span class="grow"></span>
-  {%- if not drawn_on_queue %}
+  {%- if snoozes or not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost"{{ help_attr('ci-snooze') }}>Snooze ▾</summary>
     <div class="menu">
       {%- if e.snoozed_until %}
@@ -1729,7 +1729,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="row gap wrap mfoot">
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}
   <span class="grow"></span>
-  {%- if not drawn_on_queue %}
+  {%- if snoozes or not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost"{{ help_attr('disk-low-snooze') }}>Snooze ▾</summary>
     <div class="menu">
       {%- if e.snoozed_until %}
@@ -1759,7 +1759,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="row gap wrap mfoot">
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}
   <span class="grow"></span>
-  {%- if not drawn_on_queue %}
+  {%- if snoozes or not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost"{{ help_attr('left-behind-snooze') }}>Snooze ▾</summary>
     <div class="menu">
       {%- if e.snoozed_until %}
@@ -1789,7 +1789,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="row gap wrap mfoot">
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}
   <span class="grow"></span>
-  {%- if not drawn_on_queue %}
+  {%- if snoozes or not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost"{{ help_attr('room-wait-snooze') }}>Snooze ▾</summary>
     <div class="menu">
       {%- if e.snoozed_until %}
@@ -1819,7 +1819,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="row gap wrap mfoot">
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}
   <span class="grow"></span>
-  {%- if not drawn_on_queue %}
+  {%- if snoozes or not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost"{{ help_attr('memory-low-snooze') }}>Snooze ▾</summary>
     <div class="menu">
       {%- if e.snoozed_until %}
@@ -2033,7 +2033,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- elif ans %} <span class="st qans">answered — waiting on {{ ans.name }}</span>
   {%- elif then %} <span class="st qans">waiting, then yours</span>
   {%- elif e.held_by %} <span class="st qans">{{ e.held_word }}</span>{# a held build's word, no answers (TD-2026) #}
-  {%- elif e.home == 'queue' %} <span class="st qneed">{% if with_you %}with you in {{ e.with_you }}{% elif e.why == 'yours' %}yours to do{% else %}held until {{ e.until or 'your decision' }}{% endif %}</span>{% endif %}
+  {%- elif e.home == 'card' %} <span class="st qneed">{% if with_you %}with you in {{ e.with_you }}{% elif e.why == 'yours' %}yours to do{% else %}held until {{ e.until or 'your decision' }}{% endif %}</span>{% endif %}
   {{- design_link(e) }}
   <span class="grow"></span>
   <span class="st" title="Added: {{ e.at or 'not written' }} · Priority: {{ e.pri }}">{% if e.added %}{{ e.added }} · {% endif %}{{ e.pri }}</span>
@@ -2132,16 +2132,16 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
       TD-771): **Done** on *yours to do* and **Lift the hold** on a decision, each the Reply road with its
       fixed words — one decided board line, `Context: TD-n`, its session's work order; a decision there has
       no Start session -#}
-  {%- if (e.home == 'queue' or e.step) and e.why == 'yours' and not e.look %}
+  {%- if (e.home == 'card' or e.step) and e.why == 'yours' and not e.look %}
   {{ ledger_done(e, 'btn sm ghost') }}
   {{ ledger_session(e, 'btn sm ghost') }}
-  {%- elif e.home == 'queue' and e.lift_item %}
+  {%- elif e.home == 'card' and e.lift_item %}
   <button class="btn sm ghost" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-words="go ahead" data-answer="go ahead" data-lift="1" {{ qrow.go_attrs(e.id, e.go_builds) }}>{{ go_now(e.id, e.go_builds).label }}</button>
   {%- endif %}
   {%- endif %}
   {%- if e.moved %}{{ not_yet(e, 'btn sm ghost') }}{% endif %}
   {#- on a card Start session is the card's, once, in its header (§4.5 screen 12 *Three verbs: Start session*) -#}
-  {%- if mode == 'card' or (e.home == 'queue' and e.why != 'yours') %}
+  {%- if mode == 'card' or (e.home == 'card' and e.why != 'yours') %}
   {#- **Open session** while a live record holds it, or the person's own `with-td-` session of it lives (TD-1984):
       to the person's own first (`e.own`), else the holder's Focus -#}
   {%- elif e.held or e.own %}
@@ -2151,7 +2151,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- endif %}
   {#- the row's controls, the Queue row's one macro (§4.5 screen 12 *any open row*, TD-905); on a Queue card
       its row draws them, so the card's Needs-you block does not draw them twice -#}
-  {%- if e.home != 'queue' %}{{ qrow.controls({'id': e.id, 'title': e.title, 'repo': e.name, 'needs': 'owner' if e.why == 'yours' else 'decision', 'state': '', 'page': e.page, 'blocked_open': e.blocked_open, 'builds_open': e.builds_open, 'moved': e.moved}, e.root) }}{% endif %}
+  {%- if e.home != 'card' %}{{ qrow.controls({'id': e.id, 'title': e.title, 'repo': e.name, 'needs': 'owner' if e.why == 'yours' else 'decision', 'state': '', 'page': e.page, 'blocked_open': e.blocked_open, 'builds_open': e.builds_open, 'moved': e.moved}, e.root) }}{% endif %}
   <a class="btn sm ghost" href="{{ e.url }}" title="{{ e.id }} on the {{ e.name }} Repo page">Open</a>
   {%- endif %}
   {%- endif %}

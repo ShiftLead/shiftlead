@@ -1,0 +1,26 @@
+{#- The Queue's **Alerts** and **Also for you** (design §4.5d *Alerts and Also for you*; TD-3902, §4.5a *Queue page,
+    Alerts and Also for you*): what needs the person and is on no card, as cards at the head of the page, made from the
+    Inbox's rows and so drawn whatever the Queue reading is. Each card's body is the row's own renderer, its controls the
+    Inbox row's by the same calls. Nothing hides an alert. -#}
+{% macro one(c) -%}
+<div class="qcard tkt qplain qneed b-{{ c.css }}{% if c.off %} qoff{% endif %}{% if c.over %} qover{% endif %}" data-need="{{ c.key }}" data-repos="{{ c.repos | join(' ') }}" data-find="{{ c.find }}"{% if c.director %} data-director{% endif %}{% if c.counted %} data-counted{% endif %}{% if c.snoozed_until %} data-snoozed hidden{% endif %}>
+  <div class="qblock b-{{ c.css }}"><span class="qbword">{{ c.word }}</span>{% if c.sub.text %}<small>{% if c.sub.href %}<a href="{{ c.sub.href }}">{{ c.sub.text }}</a>{% else %}{{ c.sub.text }}{% endif %}</small>{% endif %}</div>
+  <div class="qbody">{{ c.html }}</div>
+</div>
+{%- endmacro %}
+{% macro section(id, title, part) -%}
+{%- if part.cards or part.snoozed %}
+<section class="rsec qneeds" id="{{ id }}">
+  <div class="row gap rsh"><span class="h2">{{ title }}</span>{% if part.cards %} <span class="meta qneedn">({{ part.cards | length }})</span>{% endif %}</div>
+  <div class="qcards">{% for c in part.cards %}{{ one(c) }}{% endfor %}{% for c in part.snoozed %}{{ one(c) }}{% endfor %}</div>
+  {%- if id == 'qalso' %}<button type="button" class="rrow meta mono more qneedmore"{% if not part.more %} hidden{% endif %}>+{{ part.more }} more</button>{% endif %}
+  {%- if part.snoozed %}<div class="qnote qsnoozed">{{ part.back }} <button type="button" class="btn sm ghost qsnoozeshow" aria-expanded="false">show</button></div>{% endif %}
+  {%- if id == 'qalso' %}<div class="qnote qhiddenline"{% if not part.hidden %} hidden{% endif %}><span class="qhiddenn">{{ part.hidden }}</span> more hidden by the teams picked: <a class="qf" data-k="all" href="{{ part.all }}">show all</a></div>{% endif %}
+</section>
+{%- endif %}
+{%- endmacro %}
+<div id="qneedsbox">
+{{- section('qalerts', 'Alerts', needs.alerts) }}
+{{- section('qalso', 'Also for you', needs.also) }}
+{%- if needs.empty_note %}<div class="qnote">No entries yet</div>{% endif %}
+</div><!--/qneeds-->

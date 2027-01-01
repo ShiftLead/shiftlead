@@ -4687,12 +4687,12 @@
     countsRev = typeof got.rev === "number" && !got.agent_down ? got.rev : null;
     // `needs: null` is *not known* — the host agent is down — and a chip that read 0 would be a
     // lie in the one place a person looks to see whether anything is waiting (TD-069).
-    // Two numbers, one per tab (§4.5a *the bar's three groups*, TD-932): the Queue's is the needs-you rows its
-    // cards draw (`queue_n`), the Inbox's the rest — they add up to `needs`, what waits on a person
+    // The Queue tab's two numbers (§4.5d *The tab's two numbers*, TD-3902): the alerts, then everything else that
+    // needs the person — they add up to `needs`, what waits on a person. The Inbox tab keeps its FYI number alone.
     if (got.needs !== null && got.needs !== undefined) {
-      const q = typeof got.queue_n === "number" ? got.queue_n : 0;
-      AO.drawTabCount($("#personneeds"), (got.needs || 0) - q);
-      AO.drawTabCount($("#queueneeds"), q);
+      const alerts = typeof got.alerts_n === "number" ? got.alerts_n : 0;
+      AO.drawTabCount($("#queuealerts"), alerts);
+      AO.drawTabCount($("#queueneeds"), (got.needs || 0) - alerts);
     }
     if (typeof document.dispatchEvent === "function" && typeof CustomEvent === "function") document.dispatchEvent(new CustomEvent("ao:counts", { detail: got }));
     // §4.10 *The Inbox is a queue* (TD-079 step 2): FYI's own quiet number, *Inbox 1 · 5*, never
@@ -4749,7 +4749,7 @@
     } else el.textContent = full;
   }
   drawBuildChip(null);
-  if ($("#personneeds")) {
+  if ($("#personinbox")) {
     // the Sessions page and the Inbox page render the count server-side; every other page reads it at
     // load. On the Inbox page the poll is the page's own, which refreshes the rows as well.
     // The Org reads it at load too: its number is server-rendered, but the team headers' *answered
@@ -5984,17 +5984,15 @@
     });
   }
   function syncRollup() {
-    // the rollup's window picker is the same one value (§4.5a *Sessions: rollup*), and its *in the
-    // Inbox* is the top bar's count
+    // the rollup's window picker is the same one value (§4.5a *Sessions: rollup*), and its *on the
+    // Queue* is the top bar's two numbers
     const ro = $("#rollup .rollup");
     if (ro) {
       const win = store.get("win", "day");
       $$(".wv", ro).forEach((el) => AO.put(el, "hidden", el.dataset.wv !== win));
       $$(".seg[data-pick=win] button", ro).forEach((b) => AO.putAttr(b, "aria-pressed", b.dataset.v === win ? "true" : "false"));
-      const n = $("#personneeds"), into = $("[data-inbox-needs]", ro);
-      if (n && into) AO.put(into, "textContent", n.textContent.trim() || "0");
-      const q = $("#queueneeds"), qinto = $("[data-queue-needs]", ro);  // *q on the Queue*: the tab's number
-      if (q && qinto) AO.put(qinto, "textContent", q.textContent.trim() || "0");
+      const a = $("#queuealerts"), q = $("#queueneeds"), into = $("[data-queue-needs]", ro);  // *n on the Queue*
+      if (a && q && into) AO.put(into, "textContent", String(Number(a.textContent) + Number(q.textContent)));
       // …and *m overdue* beside it (§4.5 screen 1, TD-178), from the last poll; unknown keeps what it showed
       const od = $("[data-inbox-overdue]", ro);
       if (od && overdueN !== null) { AO.put(od, "textContent", String(overdueN)); od.parentElement.classList.toggle("hidden", !overdueN); }
@@ -6194,7 +6192,6 @@
   // What lives in the browser is what belongs to this browser — the filter, the FYI fold — exactly
   // as the Org's filter and team folds do.
   const IN_SECS = ["needs", "steering", "waiting", "answered", "fyi", "snoozed"];
-  let landed = "";  // the row a `?row=` link landed on: marked until the page is left, across the poll's swaps
 
   // §4.5a **Snooze**: 1 h · tomorrow 08:00 · a date. Returned as a UTC instant, whole seconds,
   // which is what the entry stores; the prompt is in the person's own clock.
@@ -6255,20 +6252,6 @@
       b.addEventListener("focus", () => { if (para.hidden && b.matches(":focus-visible")) para.classList.add("peek"); });
       b.addEventListener("blur", () => para.classList.remove("peek"));
     });
-  }
-  // §4.10 *Told on Telegram when nobody is looking* (TD-319 slice 3): `/inbox?row=<key>` scrolls to that
-  // row and marks it — the rail cleared first when its picks hide it, a snoozed row's box opened — and
-  // says *that row is gone — it was answered* when the page has no such row
-  function landOn(id) {
-    const find = () => $$(".inboxpage .mailrow").find((r) => r.dataset.msg === id);
-    let r = find();
-    if (r && r.hidden && $("#railclear")) { $("#railclear").click(); r = find(); }
-    const gone = $("#landgone");
-    if (!r) { if (gone) gone.classList.remove("hidden"); return; }
-    landed = id;
-    const box = r.closest("details"); if (box) box.open = true;
-    r.classList.add("landed");
-    r.focus({ preventScroll: true }); r.scrollIntoView({ block: "center" });
   }
   // §4.10: **Dismiss all** — the entries this browser has **on screen**, by id, never
   // *everything FYI holds now*: mail that arrived after the page was drawn is what must not go
@@ -6338,7 +6321,6 @@
     // the browser's last picks and writes them back into the URL, so a link copied from the bar is
     // always the page as seen; a press is a history entry, so Back undoes it; typing is not.
     const fromUrl = AO.railPicks(location.search);
-    const landing = AO.rowOfKey(new URLSearchParams(location.search).get("row"));  // read before the picks rewrite the URL
     const any = (p) => !!(p.team.length || p.repo.length || p.sec.length || p.kind.length || p.find);
     rail = any(fromUrl) ? fromUrl : AO.railPicks(store.get("inboxpicks", ""));
     const save = (push) => {
@@ -6410,17 +6392,15 @@
     AO.dismissOnScreen($("#dismissanswered"), "#rows-answered .mailrow", "no answers on screen to dismiss", AO.DISMISS_ASK.answered, refreshInbox);
     AO.refreshInboxPage = refreshInbox;
     inboxFilter();
-    // back from an entry's page: the list rings the row it came from (`#<id>`). A row a `?row=`, a `#<id>` or the
-    // browser's last picks name may not have been sent: read the rest first (TD-4769). `#promote-<repo>` is an
-    // element's own id, and its row is always sent
+    // back from an entry's page: the list rings the row it came from (`#<id>`). A row a `#<id>` or the browser's last
+    // picks name may not have been sent: read the rest first (TD-4769). A `?row=` link is the Queue's (§4.5d)
     const from = location.hash.slice(1);
     const rowFor = (id) => $$(".inboxpage .mailrow").find((r) => r.dataset.msg === id);
     const land = () => {
       const row = from && rowFor(from);
       if (row && !row.hidden) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: "center" }); }
-      if (landing) landOn(landing);
     };
-    const notSent = (landing && !rowFor(landing)) || (from && !rowFor(from) && !document.getElementById(from));
+    const notSent = from && !rowFor(from) && !document.getElementById(from);
     if (inboxCut() && (any(rail) || notSent)) {
       readInboxRest(LONG).then((ok) => {
         // unmade in the page's address alone: a read that failed once does not forget the browser's picks
@@ -7180,7 +7160,6 @@
         AO.restoreDenyWhys(el, kept);
         AO.restoreRowErrs(el, errs); AO.remarkPresses(el);
         AO.reopenFolds(el);
-        if (landed) $$(".mailrow", el).forEach((r) => r.classList.toggle("landed", r.dataset.msg === landed));
         if (ring) {
           const rows = $$(".mailrow", el), back = rows.find((r) => r.dataset.msg === ring.dataset.msg) || rows[at] || rows[rows.length - 1];
           if (back) back.focus({ preventScroll: true });
@@ -7522,7 +7501,8 @@
       const sec = $("#sec-" + k); if (!sec) return;
       sec.classList.toggle("railout", picks.sec.length > 0 && !picks.sec.includes(k));
       const h = c.heads[k];
-      $("#n-" + k).textContent = c.filtered ? num(h, true) : h.all ? `${h.all}` : "";
+      const n = $("#n-" + k);  // *Needs you* and *Steering* are one line with no number (§4.5d)
+      if (n) n.textContent = c.filtered ? num(h, true) : h.all ? `${h.all}` : "";
       // *Later* says it is empty only when a pick emptied it: unfiltered, a fold and a line are not nothing; and
       // before the first build of the rows no section is empty, only still loading (§4.4 *The rows a page draws*)
       const empty = $(".note.empty", sec);
@@ -7553,6 +7533,16 @@
   AO.openEntry = function (id) {
     // the list the row is drawn in: the Inbox's as filtered, or the Queue's cards (TD-771), Back to it
     const queue = !!$(".queuepage"), card = !!$("#cardpage");
+    // a row of *Alerts* or *Also for you* (§4.5d): j / k walk its section's drawn mail, and Back returns to its row
+    const need = queue && !card ? $$("#qneeds .mailrow[data-msg]").find((r) => r.dataset.msg === id) : null;
+    if (need) {
+      const drawn = $$(".qneed:not(.qoff) .mailrow[data-page]", need.closest(".qneeds")).map((r) => r.dataset.msg);
+      const q = new URLSearchParams(location.search);
+      q.set("row", id);
+      sess.set(ENTRY_ORDER, { back: `/queue?${q}`, ids: drawn });
+      location.href = `${AO.entryUrl(id, `/queue?${q}`)}&held=0`;
+      return;
+    }
     // …or a card's page (TD-1762): that one card's items, Back to the page itself (`inbox_entry_page` adds `item=`)
     // on the Queue its own order, Up next's stubs' items among it (`AO.qEntryOrder`, TD-3246)
     const order = queue && !card && AO.qEntryOrder ? AO.qEntryOrder()
@@ -10816,10 +10806,55 @@
   };
 
   // oxlint-disable-next-line complexity -- TD-3737
+  // ---- *Alerts* and *Also for you* (§4.5d, TD-3902) ----
+  // Each card is keyed `data-need`, the row's own key; `root` is the box or a reading's copy of it
+  AO.ALSO_SHOWN = 3;
+  AO.qNeedCards = (root) => (root ? [...root.querySelectorAll(".qneed[data-need]")] : []);
+  // what the chips and the find hide of Also for you (nothing hides an alert; **Needs you** keeps it), its *+n more*
+  // and the line saying what the chips alone hide; `served` false draws with no pick (§4.5d *The filters*)
+  AO.qNeedsPick = function (root, picks, teams, served) {
+    const p = served ? { ...picks, filter: "" } : { team: [], find: "", filter: "" };
+    const chips = { ...p, find: "" };
+    const item = (el) => ({ kind: "line", repos: (el.dataset.repos || "").split(" ").filter(Boolean),
+      find: el.dataset.find || "", director: el.dataset.director !== undefined });
+    const also = root && root.querySelector("#qalso");
+    if (!also) return;
+    let shown = 0, more = 0, hidden = 0;
+    AO.qNeedCards(also).forEach((el) => {
+      const it = item(el), off = !AO.qPass(it, p, teams);
+      el.classList.toggle("qoff", off);
+      if (el.dataset.snoozed !== undefined) return;
+      if (off) {
+        el.classList.remove("qover");
+        if (!AO.qPass(it, chips, teams) && el.dataset.counted !== undefined) hidden++;
+        return;
+      }
+      const over = shown++ >= AO.ALSO_SHOWN;
+      el.classList.toggle("qover", over);
+      if (over) more++;
+    });
+    const btn = also.querySelector(".qneedmore");
+    if (btn) { btn.hidden = !more || also.classList.contains("qopen"); btn.textContent = `+${more} more`; }
+    const line = also.querySelector(".qhiddenline");
+    if (line) { line.hidden = !hidden; const n = line.querySelector(".qhiddenn"); if (n) n.textContent = String(hidden); }
+  };
+  // what arrived and what ended since the drawn copy: `alerts` new alerts, `asks` new rows of Also for you, `gone`
+  // the drawn keys the reading no longer holds
+  AO.qNeedsDiff = function (drawn, reading) {
+    const keys = (root) => new Set(AO.qNeedCards(root).map((el) => el.dataset.need));
+    const had = keys(drawn), held = keys(reading);
+    const part = (id) => reading && reading.querySelector(id);
+    const fresh = (root) => AO.qNeedCards(root).filter((el) => !had.has(el.dataset.need) && el.dataset.snoozed === undefined).length;
+    return { alerts: fresh(part("#qalerts")), asks: fresh(part("#qalso")), gone: [...had].filter((k) => !held.has(k)) };
+  };
+
   AO.queue = function () {
     const box = $("#queuepage"); if (!box) return;
+    const needsBox = $("#qneeds", box);
+    const servedQueue = () => (($("#qfilters", box) || { dataset: {} }).dataset.served || "0") === "1";
     const lists = $("#queuelists", box);
-    const servedHtml = lists.innerHTML;  // before this browser's stored folds are written on it: the first reading's
+    // before this browser's stored folds are written on it: the first reading's, its two sections with it
+    const servedHtml = (needsBox ? needsBox.innerHTML : "") + lists.innerHTML;
     // the latest reading's Up next, which a rank move names its neighbours from and moves too (TD-1761)
     const qc = AO.qcards(box, {
       latest: () => { const r = heldReading(); return r ? AO.qModel(r).uprank : null; },
@@ -11040,6 +11075,9 @@
     function applyPicks() {
       const filtered = AO.qFiltered(picks);
       $$(".qgroup .qcard", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass(card(el), picks, teams)));
+      AO.qNeedsPick(needsBox, picks, teams, servedQueue());
+      $$(".qpromote[data-qid]", lists).forEach((el) => el.classList.toggle("qoff", servedQueue()
+        && !AO.qPass({ kind: "line", repos: (el.dataset.repos || "").split(" "), find: el.dataset.find || "" }, picks, teams)));
       drawMatches();
       AO.qStepsDraw(lists);  // the grouped steps count the lines the picks leave (TD-3497)
       // a find that passes a line under the grouped steps' *n more* opens it, to show what it found (TD-3497)
@@ -11250,6 +11288,24 @@
         hashMiss(n); reveal(n, true);
       } catch (err) { asked.delete(raw); }
     }
+    // `?row=<key>` (§4.5d *The links move with the rows*): the row of *Alerts* or *Also for you*, or its promote line,
+    // brought into view and marked until the page is left, opening *+n more*, the snoozed line or a folded group, and
+    // dropping the picks that hide it; the server has answered a row now on a card, or gone
+    function landNeed() {
+      const key = AO.rowOfKey(new URLSearchParams(location.search).get("row"));
+      if (!key) return;
+      const repo = key.startsWith("promote:") ? key.slice("promote:".length) : "";
+      const msg = needsBox && $(`.mailrow[data-msg="${CSS.escape(key)}"]`, needsBox);
+      const at = msg ? msg.closest(".qneed") : repo ? $(`.qpromote[data-qid="${CSS.escape("promote-" + repo)}"]`, lists) : null;
+      if (!at) return;
+      if (at.classList.contains("qoff")) { picks = AO.qPicks(""); if (findbox) findbox.value = ""; apply(); }
+      const sec = at.closest(".qneeds");
+      if (sec && at.classList.contains("qover")) { sec.classList.add("qopen"); const b = $(".qneedmore", sec); if (b) b.hidden = true; }
+      if (at.dataset.snoozed !== undefined) { const b = $(".qsnoozeshow", sec); if (b) b.click(); }
+      const group = at.closest(".qgroup"); if (group) toggleGroup(group, true);
+      at.classList.add("landed");
+      at.scrollIntoView({ block: "center" });
+    }
     // oxlint-disable-next-line complexity -- TD-3740
     function showHash() {
       const raw = AO.hashId(location.hash);
@@ -11311,7 +11367,17 @@
       // *+n more up next*, *+n more waiting*: the page's rest, every group's (TD-3246, TD-3330)
       // …and *+n more completed* (TD-3331)
       if (e.target.closest("#qmore, #qwmore, #qdmore")) { restFailed = false; readRest(); return; }
-      const f = e.target.closest("#qfilters a.qf[data-k]");
+      // *+n more*, a section's snoozed **show** (§4.5d *How many*, *Snooze stays*)
+      const more = e.target.closest(".qneedmore");
+      if (more) { more.closest(".qneeds").classList.add("qopen"); more.hidden = true; return; }
+      const show = e.target.closest(".qsnoozeshow");
+      if (show) {
+        const on = show.getAttribute("aria-expanded") !== "true";
+        $$(".qneed[data-snoozed]", show.closest(".qneeds")).forEach((el) => { el.hidden = !on; });
+        show.setAttribute("aria-expanded", on ? "true" : "false"); show.textContent = on ? "hide" : "show";
+        return;
+      }
+      const f = e.target.closest("#qfilters a.qf[data-k], #qneeds a.qf[data-k]");
       if (f && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) {
         e.preventDefault();
         // **All** clears the chips alone: the switch and the find keep their state (TD-1287)
@@ -11641,7 +11707,9 @@
       const diff = AO.qDiff(AO.qModel(lists, stubOff), rm, folded, AO.qOwn, AO.qOwnLive);
       const pd = AO.qPromoteDiff(lists, reading, folded.has("completed"), own);
       diff.new += pd.new; diff.done += pd.done;
-      return { folded, rm, diff, pd };
+      const nd = AO.qNeedsDiff(needsBox, reading);
+      diff.alerts = nd.alerts; diff.asks += nd.asks;
+      return { folded, rm, diff, pd, nd };
     }
     const countKey = () => JSON.stringify([$$(".qgroup.qgfolded", lists).map((g) => g.dataset.group), picks]);
     // a fold or a pick changes what the bar leaves out, with no read: recounted from the held reading, nothing drawn
@@ -11663,7 +11731,7 @@
       AO.answersRead(reading, false);
       passed = false;
       const own = AO.qPromoteSettle(lists, reading);
-      const { rm, diff, pd } = count(own);
+      const { rm, diff, pd, nd } = count(own);
       const errs = AO.rowErrs(lists), byId = new Map();
       $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!byId.has(c.dataset.card)) byId.set(c.dataset.card, c); });
       const readPast = AO.qPast(lists), past = readPast && readPast.map((x) => ({ ...x }));  // this patch writes into its own
@@ -11737,6 +11805,7 @@
       });
       patchLines();
       patchPromote(pd, own);
+      patchNeeds(nd);
       qc.applyFolds();
       if (AO.qRecount) AO.qRecount();
       wire();
@@ -11784,22 +11853,51 @@
         if (n !== el) { AO.qPromoteGone(n, pd.gone.includes(k)); AO.qPromoteRestore(n); }
       });
     }
+    // the two sections' cards: a value patched in place, a row the reading dropped *gone — refresh*, one arriving left
+    // for Refresh and counted in the bar (§4.5d *The page holds still*)
+    function patchNeeds(nd) {
+      const reading = heldReading(), recs = records(), got = new Map();
+      AO.qNeedCards(reading).forEach((r) => { if (!got.has(r.dataset.need)) got.set(r.dataset.need, r); });
+      AO.qNeedCards(needsBox).forEach((el) => {
+        const k = el.dataset.need, r = got.get(k);
+        AO.qPromoteGone(el, nd.gone.includes(k));
+        if (!r) return;
+        if (!quiet(el) || el.matches(":hover") || el.querySelector(AO.qBoxed)) {
+          if (recs.get("need:" + k) !== AO.compared(r)) passed = true;
+          return;
+        }
+        const n = swapIn(el, r, "need:" + k);
+        if (n === el) return;
+        n.hidden = el.hidden;
+        ["qoff", "qover"].forEach((c) => n.classList.toggle(c, el.classList.contains(c)));
+        AO.remarkPresses(n); AO.reopenFolds(n);
+      });
+      AO.qNeedsPick(needsBox, picks, teams, servedQueue());
+    }
     function drawBar(diff) {
       if (!bar) return;
       const parts = diff ? AO.qBarParts(diff) : [];
       bar.classList.remove("notlive");
       $(".qbarlive", bar).textContent = "● live";
       barWords.innerHTML = "";
-      if (!parts.length) barWords.textContent = "· up to date";
+      const alerts = (diff && diff.alerts) || 0;
+      if (!parts.length && !alerts) barWords.textContent = "· up to date";
+      if (alerts) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "btn sm qalertbtn"; b.textContent = `${alerts} new alert${alerts === 1 ? "" : "s"}`;
+        b.addEventListener("click", () => { refreshBtn.click(); const a = $("#qalerts", needsBox); if (a) a.scrollIntoView({ block: "start" }); });
+        barWords.appendChild(b);
+      }
       parts.forEach((t) => {
         const sp = document.createElement("span");
         sp.textContent = "· " + t + " ";
         if (t.includes("new ask")) sp.className = "qbarask";
         barWords.appendChild(sp);
       });
-      refreshBtn.hidden = !parts.length;
+      const waiting = !!(parts.length || alerts);
+      refreshBtn.hidden = !waiting;
       AO.sayHold();
-      AO.qbarFloat(bar, !!parts.length);
+      AO.qbarFloat(bar, waiting);
     }
     // a reading that fails is not a reading: the bar says how old the last one is, and nothing is drawn
     function notLive() {
@@ -11857,6 +11955,12 @@
       const errs = AO.rowErrs(lists), whys = AO.denyWhys(lists), on = document.activeElement;
       const ring = on && on.matches && on.matches(".mailrow[data-msg]") && lists.contains(on) ? on.dataset.msg : "";
       lists.innerHTML = readingHtml;
+      const fresh = $("#qneedsbox", lists);  // the two sections stand above *Entries to review*
+      if (fresh && needsBox) {
+        const open = !!$("#qalso.qopen", needsBox);
+        needsBox.replaceChildren(fresh);
+        if (open && $("#qalso", needsBox)) $("#qalso", needsBox).classList.add("qopen");
+      }
       hold(parse(readingHtml));  // before the tick: the reading is compared as the server wrote it
       tickClock();
       showDoingAges(lists);
@@ -11894,6 +11998,7 @@
       AO.reopenMenus(lists, menus);
       AO.qPromoteReapply(lists);  // the promote line's own press (TD-2406)
       apply();
+      if (needsBox) { AO.remarkPresses(needsBox); AO.reopenFolds(needsBox); }
       wire();
       if (!stubbed()) history.replaceState(restMark(history.state), "");
       drawing = false; countedWith = countKey();
@@ -11939,7 +12044,8 @@
       setTimeout(() => moving.forEach((c) => { c.style.transition = ""; }), SLIDE_MS + 20);
     }
     if (refreshBtn) refreshBtn.addEventListener("click", () => {
-      if ($(AO.qBoxed, lists)) return;  // Refresh cannot be pressed while a box or a held answer is there
+      // Refresh cannot be pressed while a box or a held answer is there
+      if ($(AO.qBoxed, lists) || (needsBox && $(AO.qBoxed, needsBox))) return;
       $$("details.more[open], details.qdots[open]", lists).forEach((d) => { d.open = false; });  // Refresh closes menus first
       drawWhole({ slide: true });
     });
@@ -12257,6 +12363,7 @@
     countedWith = countKey();
     wire();
     showHash();
+    landNeed();
     setInterval(() => { if (!streamsUp) gate.poll(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     // an Inbox item drawn on a card opens its message page as the Inbox's does: Back returns here, and j / k
     // step through the items this page draws (§4.5 screen 6 *Where a row is drawn*)

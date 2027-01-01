@@ -137,12 +137,12 @@ with sync_playwright() as p:
         pg.evaluate("() => { document.querySelectorAll('#rows-needs details:not(.fold)').forEach(d => d.open = false); document.activeElement.blur(); }")
         read()
         out["brought"] = gone.count()
-    elif name in ("row", "hash", "stored"):
+    elif name in ("hash", "stored"):
         if name == "stored":
             pg.goto(base + "/settings"); pg.evaluate("() => localStorage.setItem('ao.inboxpicks', '\"?find=note+25\"')")
-        go({"row": "/inbox?row=m-note-25", "hash": "/inbox#m-note-25", "stored": "/inbox"}[name])
-        row = pg.locator('.mailrow[data-msg="m-note-25"]')  # `#<id>` rings it where FYI stands open; `?row=` opens it
-        out["found"] = [row.count() == 1 and not row.evaluate("r => r.hidden"), pg.locator("#landgone").is_visible(), len(reads)]
+        go({"hash": "/inbox#m-note-25", "stored": "/inbox"}[name])
+        row = pg.locator('.mailrow[data-msg="m-note-25"]')  # `#<id>` rings it where FYI stands open
+        out["found"] = [row.count() == 1 and not row.evaluate("r => r.hidden"), len(reads)]
     elif name == "fails":
         go()
         pg.click("#sec-fyi > summary .h2")
@@ -195,9 +195,8 @@ EXPECTED = {
         "back": 11,
     },
     "find": {"found": [True, 31, 30]},
-    "row": {"found": [True, False, 1]},
-    "hash": {"found": [True, False, 1]},
-    "stored": {"found": [True, False, 1]},
+    "hash": {"found": [True, 1]},
+    "stored": {"found": [True, 1]},
     "fails": {"left": [11, True, True], "unmade": [True, "false"], "find": ["", "", True, 11, True]},
     "team": {"cut": 0, "found": [["m-note-25"], 31]},
     "dismiss": {"ask": "Dismiss the 10 answers on screen", "dismissed": [10, True]},

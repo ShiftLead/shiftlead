@@ -2,10 +2,27 @@
 {% from "queue_row.html" import pbadge, holder %}
 {% from "promote_green.html" import promote_green %}
 {% from "clock_words.html" import said %}
+{% macro promote_lines_html(lines) -%}
+{% if lines %}<div class="qpromotes">{% for p in lines %}<div class="qpromote tkt row gap wrap{% if p.off %} qoff{% endif %}" id="{{ p.qid }}" data-qid="{{ p.qid }}" data-repo="{{ p.repo }}" data-repos="{{ p.repo }}" data-find="{{ p.find }}" data-sha="{{ p.green.sha if p.green else '' }}"><div class="qblock b-{{ p.block.css }}"><span class="qbword">{{ p.block.word }}</span><small>{{ p.block.sub }}</small></div><span class="qptext">{{ said(p.parts) }}
+{%- if p.failed %}<span class="qpfail">failed: promoting {{ (p.failed.sha or '')[:7] }} — {{ p.failed.why }}{% if p.failed.exit is not none %} (exit {{ p.failed.exit }}){% endif %}.{% if p.failed.tail %}<details class="qplog"><summary>log</summary><pre class="body mono promotelog" title="{{ p.failed.log }}">{{ p.failed.tail | join('\n') }}</pre></details>{% endif %}</span>{% endif %}
+{%- if p.unmet %}<span class="qpfail">not now: {{ p.unmet }}</span>{% endif %}</span><span class="grow"></span><span class="qpact">
+{%- if p.flight %}<span class="qsub">{% if p.flight.phase == 'smoke' %}checking {{ (p.flight.sha or '')[:7] }} live{% else %}promoting {{ (p.flight.sha or '')[:7] }} · started <span class="localtime" data-at="{{ p.flight.at }}">{{ p.flight.at }}</span>{% endif %}</span>
+{%- else %}
+{%- if p.button == 'now' %}<button class="btn sm" type="button" data-act="promote" data-id="person" data-repo="{{ p.repo }}"{{ help_attr('promote-now') }}>Promote now</button>{% else %}<button class="btn sm" type="button" data-act="promote" data-id="person" data-repo="{{ p.repo }}"{{ help_attr('promote') }}>Promote</button>{% endif %}
+{%- if p.green %} {{ promote_green(p.repo, p.green) }}{% endif %}
+{%- endif %}</span></div>{% endfor %}</div>{% endif %}
+{%- endmacro %}
 {# The Queue page's lists (design §4.5 screen 12; TD-771), re-read whole with `?part=1` #}
+{% include "queue_needs.html" %}
 {% if agent_down %}<div class="warn">the host agent is not answering — nothing to draw</div>
 {% elif rows_loading %}<div class="note" data-rows-loading>{{ rows_loading_note }}</div>
 {% elif not q.served %}<div class="warn" id="noqueue">{{ why or 'the home serves no Queue yet: a node, or a home before its first tick' }}</div>
+{%- if q.promote %}
+<section class="rsec qgroup" id="qcompleted" data-group="completed">
+  <div class="row gap rsh"><span class="h2">Recently completed</span></div>
+  {{ promote_lines_html(q.promote) }}
+</section>
+{%- endif %}
 {% else %}
 
 {# the Queue served: its presence shows the top section's parts after the heading, which the page keeps outside
@@ -26,9 +43,9 @@
     <span class="grow"></span>
     <span class="qwins" role="group" aria-label="the window">{% for w, label in labels.items() %}<button type="button" class="qwin" data-win="{{ w }}" aria-pressed="{{ 'true' if w == 'day' else 'false' }}">{{ label }} ({{ q.completed.counts[w] }})</button>{% endfor %}</span>
   </div>
-  {#- the promote lines (§4.5a *promote line*, TD-2406): one per repo whose promote reading carries `green`, at the
-      head of the panel above any kept card, whatever the picks and the find, in no count; keyed `promote-<repo>` #}
-  {% if q.promote %}<div class="qpromotes">{% for p in q.promote %}<div class="qpromote tkt row gap wrap" data-qid="{{ p.qid }}" data-repo="{{ p.repo }}" data-sha="{{ p.green.sha }}"><div class="qblock b-done"><span class="qbword">{{ p.ready or '' }}</span><small>ready to go live</small></div><span class="qptext">{{ said(p.parts) }}</span><span class="grow"></span><span class="qpact">{{ promote_green(p.repo, p.green) }}</span></div>{% endfor %}</div>{% endif %}
+  {#- the promote lines (§4.5a *promote line*, §4.5d *The promote line*): one per repo whose promote row needs nobody,
+      at the head of the panel above any kept card, in no count; keyed `promote-<repo>` #}
+  {{ promote_lines_html(q.promote) }}
   {#- a kept card (TD-1468): a completed card an open item that needs the person is attached to, drawn as a card at
       the head of the group whatever the window, outside its count, until the item closes #}
   {% if q.kept %}<div class="qcards qkepts">{% for d in q.kept_drawn %}{% if d.steps %}{{ tk.steps(d.steps) }}{% else %}{{ d.card.markup }}{% endif %}{% endfor %}</div>{% endif %}
