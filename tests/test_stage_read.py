@@ -919,3 +919,10 @@ def test_an_answer_gone_past_a_blocker_does_not_go_past_a_date():
     row = {"id": "TD-9", "blocked_by": ["TD-2", "until 2999-01-01"], "gates": {"until": ["2999-01-01"], "events": []}}
     got = reading_on(record, facts(entry=row))
     assert got is not None and got.entry_waits and got.behind == ("TD-2",)
+
+
+@pytest.mark.parametrize(("stage", "review"), [("second-read", True), ("build", False)])
+def test_a_record_says_whether_its_stage_is_a_review(stage, review):
+    # what reconcile needs to move a review with nothing to read (design §4.9c *An end that hands nothing over …*)
+    got = reading_on({**LIVE, "stage": stage, "pr": None}, facts(doc=FLOW, rows=()))
+    assert got.at_review is review
