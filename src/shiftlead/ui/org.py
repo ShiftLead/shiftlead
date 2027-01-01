@@ -882,7 +882,6 @@ def team_summary(
     needs: Collection[dict[str, Any]] = (),
     fleet: list[dict[str, Any]] | None = None,
     repo: str = "",
-    shown_only: bool = False,
 ) -> dict[str, Any]:
     """A team's **summary** (§4.5a *team card: summary*): the Repo facet, TDs in motion, and Answer
     needed / Doing — the facet opening on *answer* while any member waits on one. A team with nothing
@@ -892,8 +891,8 @@ def team_summary(
     team's, else the one its members sit in (`team_repo`, a badge no definition holds). Every Sessions
     card that draws a summary draws the Repo facet first, with the team's lanes; the Repo page's cards draw
     none (`team_groups`' `repo_page`, TD-1189), and the rollup reads it here.
-    `shown_only` shapes only the Doing rows the card sends and counts the rest (§4.5 *The Sessions page's own time*,
-    TD-4743); the Repo page, which reads them all on its *+n more*, takes every one."""
+    Only the Doing rows the card sends are shaped, the rest counted (§4.5 *The Sessions page's own time*, TD-4743);
+    the Repo page, which reads them all on its *+n more*, takes the log's own entries (`called`, TD-4774)."""
     now = now or datetime.now(UTC)
     r = repo_named(repo, repos or {}) if repo else None
     r = r or team_repo(members, repos or {})
@@ -904,7 +903,7 @@ def team_summary(
     ids = {str(m.get("id") or "") for m in members}
     called = doing_entries(team, doing)
     member_names = {m["id"]: str(m.get("name") or m["id"]) for m in members}
-    drows = doing_rows(doing_shown(called, ids) if shown_only else called, member_names, now)
+    drows = doing_rows(doing_shown(called, ids), member_names, now)
     return {
         "team": team,
         "repo": repo_facet(
@@ -938,6 +937,9 @@ def team_summary(
         # the team's open asks to the person, one line under the facet's head in either face (TD-354)
         "asked": asked_line(members, needs, now),
         "doing": drows,
+        # the whole log, newest first, and its doers' names: what the Repo page's Doing is read from
+        "called": called,
+        "doer_names": member_names,
         # the doer column's width, set here from every name in the list so a filter moves no column (§4.5a)
         "doer_w": min(
             max((len(member_names.get(str(e.get("id") or ""), str(e.get("id") or ""))) for e in called), default=1),

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import re
 import time
 from datetime import datetime
 from urllib.parse import quote
@@ -98,9 +99,13 @@ def test_the_one_card_draws_as_it_does_among_them_all(ui, monkeypatch):
     paths = [url(c, part) for c in CARD_IDS for part in (False, True)]
     paths += [url(c, True, a) for c in NO_CARD + ["s#TD-20"] for a in ASKS]
     paths += [url(c, True, units(UNITS)) for c in CARD_IDS + NO_CARD]
-    narrow = {p: ui.get(p).text for p in paths}
+
+    def text(path: str) -> str:  # less the instant each page was asked for (TD-4774)
+        return re.sub(r' data-asked="[^"]*"', "", ui.get(path).text)
+
+    narrow = {p: text(p) for p in paths}
     monkeypatch.setattr(ui.ui, "card_page_ids", lambda *a: None)  # every card shaped
-    assert narrow == {p: ui.get(p).text for p in paths}
+    assert narrow == {p: text(p) for p in paths}
     for group in ("in_progress", "waiting", "up_next", "kept", "loose", "completed"):
         assert any(f'data-group="{group}"' in t for t in narrow.values()), group
     assert any('data-goto="/card/' in t for t in narrow.values())

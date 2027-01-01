@@ -191,7 +191,7 @@ def test_a_page_draws_from_the_omitted_reading_what_it_drew_from_the_whole_one(t
         assert r.status_code == 200
         pages.append(r.text)
     # the two renders are a moment apart: an age in seconds (*read 0s ago*) may cross a second between them
-    first, second = (re.sub(r"\b\d+s ago", "Ns ago", p) for p in pages)
+    first, second = (re.sub(r' data-asked="[^"]*"', "", re.sub(r"\b\d+s ago", "Ns ago", p)) for p in pages)
     assert first == second
     # the page drew the parts of the reading an omit could have cost it
     drawn = {

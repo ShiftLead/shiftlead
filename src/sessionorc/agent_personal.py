@@ -154,7 +154,10 @@ class PersonalMixin:
         return next((team for n in sorted(names) for team in by_repo.get(n) or ()), "")
 
     async def _personal_write(self, path: str) -> None:
-        """The setting written, its checkout on the roster; one the home added for an earlier setting leaves it."""
+        """The setting written, its checkout on the roster; one the home added for an earlier setting leaves it. Where
+        it moved, the reading of the checkout that was the Personal repo and of the one that is are sent again: which
+        one it is is read from `settings.yml` as a reading answers, and nothing else would send it (§4.5 *The Repo
+        page's own time*, TD-4774)."""
         held = settings_mod.load().get("personal")  # this key alone is read before the roster's writes
         was = held if isinstance(held, dict) else {}
         roster = hosts.local_host().repos()
@@ -172,6 +175,13 @@ class PersonalMixin:
             doc.pop("personal", None)
         settings_mod.save(doc)
         log.info("personal_set: %s", path or "cleared")
+        if not same:
+            moved = [str(p) for p in (was.get("repo"), path) if p]
+            for root, _ in list(self._repos.items()):  # type: ignore[attr-defined]
+                if any(settings_mod.same_checkout(root, p) for p in moved):
+                    self._repos.bump(root)  # type: ignore[attr-defined]
+                    event = {"event": "repos", "root": root, "repo": self._repo_view(root)}  # type: ignore[attr-defined]
+                    await self._broadcast(event)  # type: ignore[attr-defined]
         await self._intake_touch()
 
     async def _intake_touch(self) -> None:

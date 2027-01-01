@@ -40,6 +40,7 @@ from .org import (
     _https,
     compact_line,
     completed_in,
+    doing_rows,
     doing_shown,
     drawn_facets,
     lane_count,
@@ -744,15 +745,24 @@ def waiting_sent(
     return due, {**hz, **counts, "ahead": ahead, "hidden": [], "more": more, "unsent": bool(hidden)}
 
 
+def doing_aged(rows: Collection[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+    """`repo_doing`'s rows as the page draws them, each shaped as the card's (`doing_rows`)."""
+    return [{**d, **doing_rows([d], {d["id"]: d["name"]}, now)[0]} for d in rows]
+
+
 def repo_doing(items: Collection[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
     """The Repo page's **Doing** (§4.5 screen 11 item 5): every servicing team's kept calls, each
-    row carrying its `team`, newest first, and the doer column's width across them."""
-    rows = [
-        {**d, "team": g["team"]}
-        for g in items
-        if g.get("kind") == "team" and g.get("summary")
-        for d in g["summary"].get("doing") or []
-    ]
+    row carrying its `team`, newest first, and the doer column's width across them. The rows are the log's own
+    entries, unshaped: `doing_aged` shapes those sent (§4.5 *The Repo page's own time*, TD-4774)."""
+    rows = []
+    for g in items:
+        if g.get("kind") != "team" or not (summary := g.get("summary")):
+            continue
+        names = summary.get("doer_names") or {}
+        for e in summary.get("called") or []:
+            sid = str(e.get("id") or "")
+            name, text = names.get(sid, sid), str(e.get("text") or "")
+            rows.append({"team": g["team"], "at": str(e.get("at") or ""), "id": sid, "name": name, "text": text})
     rows.sort(key=lambda d: d.get("at") or "", reverse=True)  # ISO instants: the text sorts as the time
     width = max((int(g["summary"].get("doer_w") or 1) for g in items if g.get("summary")), default=1)
     return rows, width
@@ -867,6 +877,7 @@ def team_groups(  # noqa: C901 — TD-3721
     spend: Mapping[str, Any] | None = None,
     repo_page: bool = False,
     team_marks: Mapping[str, Any] | None = None,
+    only: str | None = None,
 ) -> list[dict[str, Any]] | None:
     """Design §4.5a Sessions **team groups** (§4.9, §9 invariant 9): the grid grouped by the `team` badge,
     derived from the views on every render and every delta, never stored. `rows` is the definitions
@@ -897,6 +908,9 @@ def team_groups(  # noqa: C901 — TD-3721
     `work` is the home's `work_waiting` marks by team (`host`'s `work`, §6 rule 8): a wound-down
     team's header says *n entries waiting since <t>* from its mark, and a live one *started <t> for
     …* from its records' `restarts` (§4.5a team card **work waiting** note).
+
+    `only` is the repo the Repo page draws (§4.5 *The Repo page's own time*, TD-4774): a team of another repo has no
+    summary made. Groups, managers, orders and members are made over the whole fleet as ever.
 
     `flows` is each team's `teamrun.flow_view`, read when the page was drawn and not per delta
     (§4.9c *What this replaces*, the first shape's "What is shown"): the header's flow and strip, the lines under it
@@ -977,10 +991,8 @@ def team_groups(  # noqa: C901 — TD-3721
         if team != NO_TEAM and not repo_name:
             repo_name = str((team_repo(members, repos or {}) or {}).get("name") or "")
         summary = (
-            team_summary(
-                team, members, repos, doing, waiting, needs=needs, fleet=views, repo=repo_name, shown_only=not repo_page
-            )
-            if team != NO_TEAM
+            team_summary(team, members, repos, doing, waiting, needs=needs, fleet=views, repo=repo_name)
+            if team != NO_TEAM and (only is None or repo_name == only)
             else None
         )
         if summary:
@@ -1182,6 +1194,7 @@ def org_layout(  # noqa: C901 — TD-3721
     projects: Collection[orgmod.Project] = (),
     fleet: Collection[dict[str, Any]] = (),
     now: datetime | None = None,
+    only: str | None = None,
 ) -> list[dict[str, Any]] | None:
     """The Sessions page down from the rollup (§4.9 *The Sessions page*, §4.5a *team groups*, TD-725), from
     `team_groups`' groups: **project → repo → team**. The headings are in the org file's order — each
@@ -1200,7 +1213,8 @@ def org_layout(  # noqa: C901 — TD-3721
     repos (§4.9 *The Sessions page*, §4.9b *The director seat*, TD-642).
 
     Each item carries `kind` (`director`, `heading`, `repo`, `team`, `strip`, `norepo`) and `key`, which the
-    client keys its elements on. None for the flat page."""
+    client keys its elements on. None for the flat page. `only` is the repo the Repo page draws: a line of another
+    repo has no facet made (TD-4774)."""
     if groups is None:
         return None
     now = now or datetime.now(UTC)
@@ -1253,7 +1267,7 @@ def org_layout(  # noqa: C901 — TD-3721
                     "heading": len(names) == 1,  # the repo's line is the heading (§4.9)
                     "url": f"/repo/{n}",
                     "root": roots.get(n, ""),
-                    "facet": repo_line(n, readings.get(n), here, fleet, now),
+                    "facet": repo_line(n, readings.get(n), here, fleet, now) if only in (None, n) else None,
                 }
             )
             out += [{**g, "kind": "team", "key": TEAM_KEY + g["team"], "project": key} for g in here]

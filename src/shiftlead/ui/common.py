@@ -13,6 +13,7 @@ import logging
 import math
 import os
 import re
+import secrets
 import threading
 import time
 from collections.abc import Collection, Iterable, Mapping
@@ -50,10 +51,32 @@ HERE = Path(__file__).parent
 log = logging.getLogger("uvicorn.error")  # the logger uvicorn already shows on the console
 
 
+# this process's word in a page's `data-asked`: its instants are by this process's own monotonic clock (TD-4774)
+_PROCESS_WORD = secrets.token_hex(4)
+
+
+def asked_now() -> str:
+    """A page's `data-asked`: the instant its request began, with this process's word (§4.5 *The Repo page's own
+    time*)."""
+    return f"{_PROCESS_WORD}:{time.monotonic()}"
+
+
+def asked_at(raw: str) -> float | None:
+    """The instant a stream gives back, None where it is another process's or does not parse."""
+    word, _, at = raw.partition(":")
+    if word != _PROCESS_WORD:
+        return None
+    try:
+        got = float(at)
+    except ValueError:
+        return None
+    return got if math.isfinite(got) else None
+
+
 def _who_ctx(request: Request) -> dict[str, Any]:
-    """Every page's `who_note` (design §4.8a *The UI must not run under a pane*, TD-2456), as the app's
-    middleware left it on the request."""
-    return {"who_note": getattr(request.state, "who_note", "")}
+    """Every page's `who_note` (design §4.8a *The UI must not run under a pane*, TD-2456) and `asked` (TD-4774), as
+    the app's middleware left them on the request."""
+    return {"who_note": getattr(request.state, "who_note", ""), "asked": getattr(request.state, "asked", "")}
 
 
 class _Templates(Jinja2Templates):
