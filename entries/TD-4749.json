@@ -2,20 +2,20 @@
  "id": "TD-4749",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4749",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4749",
  "pr": 7591,
- "entered_at": "2027-01-01T14:06:41Z",
+ "entered_at": "2027-01-01T14:13:11Z",
  "counts": {
   "build:work-pushed": 6,
   "review:changes-wanted": 3,
-  "review:ship": 2,
+  "review:ship": 3,
   "protected-read:changes-wanted": 1,
   "protected-read:refused": 1
  },
- "moves": 13,
- "offers": 1,
+ "moves": 14,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "68479c82280db1b5d3683963e090e309d59f4862",
+   "head": "c45df2e76a7b52477275f5c9e5bf3556beb4ee46",
    "stage": "review",
    "outcome": "ship"
   },
@@ -671,6 +671,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T14:06:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c45df2e76a. The three minor findings of the last two reviews are fixed: nothing names seats_held, the header example and the mockups say only stopped, and the conflict with main in docs/design/4.5a-controls.md is resolved with main's repo line row and this branch's fold row. No tick step, RPC, row or control of rules 8 and 9 is left, design 6 keeps both numbers as No rule, and TD-3902 asks for no team start row. The precheck passed on this commit; the changed test files (1832 tests) and lint pass here too, both screenshots match their lines, and it merges clean with main. No findings.",
+   "by": "ao-shiftlead-review-td-4749",
+   "to": "protected-read",
+   "head": "c45df2e76a7b52477275f5c9e5bf3556beb4ee46",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4749",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T14:06:55Z",
+    "ended": "2027-01-01T14:13:11Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 406212,
+      "cache_write": 101139,
+      "input": 12,
+      "output": 5006,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9905
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 126,
+      "output": 59759,
+      "cache_read": 9308139,
+      "cache_write": 1140617,
+      "turns": 63,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 12.1823
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T14:13:11Z"
   }
  ],
  "intent": null,
