@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4336",
+ "holder": null,
  "branch": "build-td-4336",
  "pr": 7624,
  "entered_at": "2027-01-01T18:13:48Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "ba514db2dd072dde62b031d67fb3af5ee33641c8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ba514db2dd072dde62b031d67fb3af5ee33641c8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T18:13:48Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at ba514db2dd by refs; I ran no tests, the precheck is green there. I read the outcome's facts, its road, the fourth wait and its answers, the merge that closes the record, and what build and review stages are told, against design \u00a74.9c and the Done when: they agree, and the tests hold the cases it names. The live-deploy refusal is left to TD-4725, still open, whose Fix takes it. Two minors, both seen by the last review too and neither needing a change here. (1) minor: the gates are read in two places, stage_end._holding for check-waits and stage_waits.no_wait for build-waits, where the Fix asks for one function; and the shared _records_alone checks the precheck itself, while TD-4337's Fix says the shared reading leaves the precheck to its callers, so TD-4337 has both to rearrange. (2) minor: stage_end.end answers an unknown outcome on a build stage with flow3.OUTCOMES and other alone, so a mistyped build-waits gets a list that leaves build-waits out (check-waits was left out already).",
+   "by": "ao-shiftlead-protected-read-td-4336",
+   "to": "merge",
+   "head": "ba514db2dd072dde62b031d67fb3af5ee33641c8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4336",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T18:14:38Z",
+    "ended": "2027-01-01T18:16:05Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 136148,
+      "cache_write": 83144,
+      "input": 6,
+      "output": 1656,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7255
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T18:16:05Z"
   }
  ],
  "intent": null,
@@ -244,5 +290,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "ba514db2dd072dde62b031d67fb3af5ee33641c8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
