@@ -2,17 +2,18 @@
  "id": "TD-4811",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4811",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4811",
  "pr": 7553,
- "entered_at": "2027-01-01T01:13:58Z",
+ "entered_at": "2027-01-01T01:24:56Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "43dd88ee4a679031b20e9ac7ab365f09459b15ca",
+   "head": "5c216ab014232d794a48bb6abd76e5b3d1f3f81e",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T01:13:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 5c216ab014. The change does what the entry and \u00a74.5 *What an open page is sent* item 2 say. Eleven of its rules were broken one at a time (the redraw, the lane count, the forgetting, the minute, the kept header, summary, +, line, the Repo page's list and placing) and the new tests failed each time. 1. minor: src/shiftlead/ui/fanout.py:9 names the memory's module `sent.py`; it is `partsput.py`, and a `ui/sent.py` exists for another job (TD-4343), so the pointer misleads. 2. minor: comments left stale: src/shiftlead/ui/app.py:1410-1411 (*every delta patches every pill*), app.py `defs` (*re-renders every header on every delta*) and static/app.js:6915 (*The team summary is swapped whole on every delta*). Lanes and summaries now go only where they differ.",
+   "by": "ao-shiftlead-review-td-4811",
+   "to": "protected-read",
+   "head": "5c216ab014232d794a48bb6abd76e5b3d1f3f81e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4811",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T01:14:33Z",
+    "ended": "2027-01-01T01:24:56Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 840471,
+      "cache_write": 132989,
+      "input": 18,
+      "output": 13145,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.495
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 24,
+      "output": 14930,
+      "cache_read": 1437026,
+      "cache_write": 150299,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7885
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T01:24:56Z"
   }
  ],
  "intent": null,
