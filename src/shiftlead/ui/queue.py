@@ -2475,7 +2475,7 @@ def _laid(
 
 def _completed_card_line(c: Mapping[str, Any], one_repo: bool) -> _Line:
     """A completed card's line."""
-    ents = [e for e in c.get("entries") or [] if isinstance(e, Mapping)]
+    ents = _card_ents(c)
     top = next((e for e in ents if e.get("qid") == c.get("id")), ents[0] if ents else {})
     fields = {
         "kind": "card",
@@ -2541,11 +2541,17 @@ class ReadingStep(NamedTuple):
     repos: frozenset[str]
     one_repo: bool
     served: bool
+    prefixes: Mapping[str, list[str]]  # `entryid.prefix_map()` as the completed lines were written under it
 
 
-def reading_step(queue: Mapping[str, Any] | None, only: Collection[str] | None = None) -> ReadingStep:
+def reading_step(
+    queue: Mapping[str, Any] | None, only: Collection[str] | None = None, last: ReadingStep | None = None
+) -> ReadingStep:
     """`ReadingStep` of a `queue` reading. With `only`, a set of card ids, no other card is shaped and no archived
-    row's line is made; `repos`, `one_repo` and `served` are still read from the whole reading."""
+    row's line is made; `repos`, `one_repo` and `served` are still read from the whole reading.
+
+    `last` is the step of the reading before: a completed card equal to the one it was made of keeps that line's words,
+    which are most of what a step costs (§4.5 screen 12 *The Queue's own time* item 4, TD-4885)."""
     q = queue or {}
     cards = [c for c in q.get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
     repos = {str(r) for c in cards for r in c.get("repos") or ()}
@@ -2563,14 +2569,33 @@ def reading_step(queue: Mapping[str, Any] | None, only: Collection[str] | None =
         rows = _ordered(c)
         lines = _archived_row_lines(c["top"], rows, one_repo) if only is None else []  # a card alone has none
         shaped.append(_Card(c, rows, _find_text([c["top"], *rows]), lines))
+    prefixes = entryid.prefix_map()
+    # a line's words are written from its card, `one_repo` and the prefixes alone
+    stands = last is not None and last.one_repo == one_repo and last.prefixes == prefixes
+    made = {cid: (c, line) for cid, c, line in last.completed} if stands else {}
     return ReadingStep(
         tuple(shaped),
-        tuple((str(c.get("id")), c, _completed_card_line(c, one_repo)) for c in completed),
+        tuple((str(c.get("id")), c, _completed_line_again(c, made.get(str(c.get("id"))), one_repo)) for c in completed),
         _other_work(q.get("other_work")),
         frozenset(repos),
         one_repo,
         served,
+        prefixes,
     )
+
+
+def _completed_line_again(c: Mapping[str, Any], made: tuple[Mapping[str, Any], _Line] | None, one_repo: bool) -> _Line:
+    """A completed card's line: `made`'s, the last step's (card, line), where its card is this one, with what the line
+    opens to read from this reading's entries; else made anew."""
+    if made is None or made[0] != c:
+        return _completed_card_line(c, one_repo)
+    line = made[1]
+    return line._replace(fields={**line.fields, "later": partial(_card_entries, _card_ents(c), one_repo)})
+
+
+def _card_ents(c: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """A completed card's entries."""
+    return [e for e in c.get("entries") or [] if isinstance(e, Mapping)]
 
 
 def _other_work(holds: Any) -> list[dict[str, Any]]:
