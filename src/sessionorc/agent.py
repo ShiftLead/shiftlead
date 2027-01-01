@@ -4383,7 +4383,8 @@ class HostAgent(
         **A rename** (design §4.9 *A member renamed or removed in the definition*, TD-706): a launch that
         hands `name` — kept when absent, as `profile` is — and differs from the launch record's is
         marked on `relaunch` as `name`, and the record's next replay (a person's Restart,
-        rule 1's crash restart, rule 3's fill) creates under it, succeeding this record (`create`'s `succeeds`). **`dropped:
+        rule 1's crash restart, rule 3's fill) creates under it, succeeding this record (`create`'s `succeeds`).
+        **`dropped:
         true`** beside `sit_out` is a removal from the definition: it lifts the sit-out's seat refusal,
         since a seat the definition drops is marked as any member is, and rule 3 never fills a sat-out
         seat; it is marked on `sit_out`.

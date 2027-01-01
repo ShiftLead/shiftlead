@@ -12,8 +12,7 @@ import pytest
 from conftest import park_ticks
 
 from sessionorc import cadence, held
-from sessionorc.agent_common import RpcError
-from sessionorc.client import LocalClient
+from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import ProgressEntry, Session
 from shiftlead.ui import inbox
 
@@ -62,7 +61,7 @@ async def test_the_tick_reads_no_merged_or_done_pr_of_a_member(agent, monkeypatc
 @pytest.mark.parametrize("kind", ["cadence:7", "held"])
 async def test_no_row_of_theirs_is_snoozed_or_dismissed(agent, kind):
     async with LocalClient() as person:
-        with pytest.raises(RpcError, match="unknown row kind"):
+        with pytest.raises(AgentError, match="unknown row kind"):
             await person.call("attention_snooze", id="ao-t-w", kind=kind, until="2027-02-01T00:00:00Z")
-        with pytest.raises(RpcError, match="unknown method"):
+        with pytest.raises(AgentError, match="unknown method"):
             await person.call("clear_mark", id="ao-t-w", kind="held")
