@@ -2,17 +2,18 @@
  "id": "TD-4831",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4831",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4831",
  "pr": 7593,
- "entered_at": "2027-01-01T08:57:09Z",
+ "entered_at": "2027-01-01T09:01:26Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "0619527286712302b138456c2b49e32e0f2cb1ba",
+   "head": "952187695b296c85e3d828b7b4b475ec7d0e3dd8",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T08:57:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 952187695b. The earlier blocking finding is fixed in the design, the history, TD-4831's Log and TD-4843. Re-derived from the raw readings: medians 330 and 277 ms; the three Sessions loads over 300 ms are the three with a late groups message (16, 4 and 16 parts; all six teams' summaries in two, two teams' in the third), and only load 4's moved in ages alone. The four loads traced by the earlier review were not traced again.",
+   "by": "ao-shiftlead-review-td-4831",
+   "to": "protected-read",
+   "head": "952187695b296c85e3d828b7b4b475ec7d0e3dd8",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4831",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T08:57:33Z",
+    "ended": "2027-01-01T09:01:26Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 563852,
+      "cache_write": 69390,
+      "input": 16,
+      "output": 4744,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7628
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 8604,
+      "cache_read": 904763,
+      "cache_write": 99945,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1527
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T09:01:26Z"
   }
  ],
  "intent": null,
