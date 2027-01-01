@@ -3862,7 +3862,7 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         doing: Mapping[str, Any] | None = None,
         wrap: Callable[[dict[str, Any]], Any] = dict,
     ) -> Any:
-        """What every delta carries for the page's layout: the groups (`group_heads`) and the
+        """What a making draws for the page's layout: the groups (`group_heads`) and the
         rollup's markup (§4.5a *Sessions: rollup*, TD-176 slice 4), both from one grouping of the fleet."""
         fleet = list(known.values())
         seats, waits = await seats_of(fleet), await person_waits()  # *waiting* (§4.2, TD-428)
@@ -10584,8 +10584,9 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             if s.light:
                 s.put(json.dumps(delta))
                 return
-            since = ev["since"]
-            await run.to_one(s, card_event(delta), always=since is not None and st.reshaped.get(sid, 0.0) >= since)
+            since, card = ev["since"], card_event(delta)
+            always = since is not None and st.reshaped.get(sid, 0.0) >= since
+            await run.to_one(s, card.event, always=always, card=card)
 
     async def fan_step(run: Any, ev: dict[str, Any]) -> None:  # noqa: C901 — TD-3732
         st = run.state

@@ -417,21 +417,19 @@ class Run:
         for s in full:
             self._send(s, msg, card=card, making=making, always=always)
 
-    async def to_one(self, s: Stream, msg: dict[str, Any], *, always: bool) -> None:
-        """`msg` to one full stream, one that joined a live run (TD-4774): the groups on it when `always`, or where
-        the stream has had none. A mark the groups already carried stays for the flush, which owes the other
-        streams."""
+    async def to_one(self, s: Stream, msg: dict[str, Any], *, always: bool, card: Card | None = None) -> None:
+        """`msg` (a `card`'s delta, or a `gone`) to one full stream, one that joined a live run (TD-4774): a making
+        on it when `always`, or where the stream has had none. A mark the groups already carried stays for the
+        flush, which owes the other streams."""
         if s.ended:
             return
-        if not always and s.heads_key is not None:
-            s.put(json.dumps(msg))
-            return
-        marked, within = self.dirty.is_set(), self._within
-        got = await self.heads()
-        if marked:  # at least as soon as it was owed
-            self.mark(soon=within == HEADS_EVERY)
-        s.heads_key = json.dumps(got, sort_keys=True)
-        s.put(json.dumps({**msg, **got}))
+        making = None
+        if always or not s.sent.has_list:
+            marked, within = self.dirty.is_set(), self._within
+            making = await self.heads()
+            if marked:  # at least as soon as it was owed
+                self.mark(soon=within == HEADS_EVERY)
+        self._send(s, msg, card=card, making=making, always=always)
 
     def soon(self, key: str, fn: Callable[[], Awaitable[None]], delay: float) -> None:
         """Run `fn` once, `delay` after the first call for `key`, however many calls come meanwhile —

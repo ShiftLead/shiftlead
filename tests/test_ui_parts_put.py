@@ -9,15 +9,19 @@ import pathlib
 import random
 import shutil
 import subprocess
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+import test_ui_events_sent
+import test_ui_waiting_wiring
 from test_ui_events_sent import Home, sent
 from test_ui_org_plus import PROBE as ORG_PROBE
 from test_ui_waiting_wiring import member
 
 from shiftlead.ui import fanout as fan_mod
 from shiftlead.ui.common import part_etag, templates
+from shiftlead.ui.fanout import Stream
 from shiftlead.ui.partsput import RESEND, Card, Making, Sent
 
 pytestmark = pytest.mark.unit
@@ -39,7 +43,7 @@ class World:
     def __init__(self) -> None:
         self.teams: dict[str, dict[str, Any]] = {}
         self.cards: dict[str, dict[str, Any]] = {}  # id -> {"text", "count"}
-        self.rollup = "1"
+        self.rollup = self.line = "1"
 
     def team(self, name: str, *ids: str, repo: str = "r", **kw: Any) -> None:
         self.teams[name] = {"repo": repo, "ids": list(ids), "head": "0", "summary": "0", "plus": True, **kw}
@@ -50,7 +54,7 @@ class World:
         rollup = f'<div class="rollup" data-v="{self.rollup}">{self.rollup}</div>'
         if flat:
             return Making({"groups": None, "rollup": rollup})
-        line = '<div class="rline" data-key="repo:r" data-repo="r"></div>'
+        line = f'<div class="rline" data-key="repo:r" data-repo="r" data-v="{self.line}">{self.line}</div>'
         groups: list[dict[str, Any]] = [{"kind": "repo", "key": "repo:r", "team": "", "html": line}]
         for name, t in self.teams.items():
             groups.append(
@@ -103,16 +107,17 @@ def two() -> tuple[World, Sent]:
 
 def test_each_part_that_goes_a_b_a_is_sent_each_time():
     w, s = two()
-    for i, value in enumerate(("B", "0")):
+    for i, value in enumerate(("B", "1")):
         now = 1.0 + i
         w.cards["a"]["text"] = value
         assert f'data-v="{value}"' in delta(s, w, "a", now)["html"]
-        w.teams["t"]["head"] = w.teams["t"]["summary"] = w.rollup = value
+        w.teams["t"]["head"] = w.teams["t"]["summary"] = w.rollup = w.line = value
         msg, _ = making(s, w, now)
         (line, t, u) = msg["groups"]
+        assert f'data-v="{value}"' in line["html"]
         assert f'data-v="{value}"' in t["html"] and f'data-v="{value}"' in t["summary"]
         assert f'data-v="{value}"' in msg["rollup"]
-        assert "html" not in line and "html" not in u and "plus" not in t  # the list whole, those parts alone
+        assert "html" not in u and "plus" not in t  # the list whole, those parts alone
         assert [g["key"] for g in msg["groups"]] == ["repo:r", "team:t", "team:u"] and u["ids"] == ["z"]
     assert making(s, w, 4.0) == (None, set())  # nothing moved: nothing sent
     w.teams["t"]["head"] = "B"
@@ -197,6 +202,11 @@ def test_a_clock_that_moved_on_sends_no_part_whose_ages_the_page_moves_and_one_w
 
 @pytest.fixture
 async def home(monkeypatch, tmp_path):
+    # a bare age (*read 6s ago*) is rightly in the digest, so the fixture's instants are old enough that none turns
+    # within a test: at two and a half days each is drawn *2d* for twelve hours
+    long_ago = (datetime.now(UTC) - timedelta(days=2, hours=12)).isoformat().replace("+00:00", "Z")
+    for module in (test_ui_events_sent, test_ui_waiting_wiring):
+        monkeypatch.setattr(module, "NOW", long_ago)
     h = Home(monkeypatch, tmp_path, member("d1", str(tmp_path / "samscrape"), team="db", state="working"))
     try:
         yield h
@@ -205,16 +215,18 @@ async def home(monkeypatch, tmp_path):
 
 
 async def test_one_record_twice_is_one_card_and_two_events_and_a_later_stream_gets_its_own(home):
+    def g1(s: Stream) -> list[bool]:
+        """Whether each `session` event of `g1` put for `s` since the last look carried its card."""
+        return ["html" in e for e in sent(s) if e["event"] == "session" and e["id"] == "g1"]
+
     first = await home.join()
     await home.quiet()
     sent(first)
     await home.delta(home.g1, tail=["b"])
     late = await home.join()
-    sent(late)
+    assert g1(late) == [True]  # its own, though the first page has this one
     await home.delta(home.g1)
-    mine = [e for e in sent(first) if e["event"] == "session"]
-    assert [("html" in e) for e in mine] == [True, False]
-    assert [("html" in e) for e in sent(late) if e["event"] == "session"] == [True]
+    assert g1(first) == [True, False] and g1(late) == [False]
 
 
 async def test_one_teams_claim_sends_the_list_whole_and_that_teams_parts_alone(home):
@@ -264,6 +276,7 @@ El.prototype.insertAdjacentHTML = function (_w, html) {
 const input = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 const groups = body.appendChild(new El("div", { id: "groups" }));
 const rollup = body.appendChild(new El("div", { id: "rollup" }));
+for (const id of ["personneeds", "queueneeds"]) body.appendChild(new El("span", { id }));
 let kept = null;
 const out = [];
 for (const step of input.steps) {
@@ -273,6 +286,7 @@ for (const step of input.steps) {
     out.push({ page: [ser(groups), ser(rollup)], same: left });
     continue;
   }
+  if (step.counts) { AO.drawCounts(step.counts); continue; }
   AO.orgGroupsEvent(step, input.repo);
 }
 console.log(JSON.stringify(out));
@@ -393,6 +407,8 @@ def change_a_part(rnd: random.Random, w: World, op: str, team: str, sid: str) ->
         w.teams[team][op] = rnd.choice("xy")
     elif op == "plus":
         w.teams[team]["plus"] = not w.teams[team]["plus"]
+    elif op == "line":
+        w.line = rnd.choice("12")
     elif op == "rollup":
         w.rollup = rnd.choice("12")
     elif op == "repo":
@@ -402,7 +418,8 @@ def change_a_part(rnd: random.Random, w: World, op: str, team: str, sid: str) ->
 def move_at_random(rnd: random.Random, some: Page, every: Page, new_id: str) -> None:
     """One random move of the world `some` and `every` draw, and the delta, if any, that says it."""
     w = some.w
-    op = rnd.choice(("text", "count", "head", "summary", "plus", "rollup", "move", "repo", "gone", "new", "delta"))
+    ops = ("text", "count", "head", "summary", "plus", "line", "rollup", "move", "repo", "gone", "new", "delta")
+    op = rnd.choice(ops)
     team = rnd.choice(sorted(w.teams))
     sid = rnd.choice(sorted(w.cards))
     change_a_part(rnd, w, op, team, sid)
@@ -462,6 +479,64 @@ def test_the_page_is_what_a_page_sent_every_part_every_time_draws(tmp_path, seed
     mine = run_page(tmp_path, some.steps, repo)
     theirs = run_page(tmp_path, every.steps, repo)
     assert [m["page"] for m in mine] == [t["page"] for t in theirs]
+
+
+def card_of(node: list[Any], sid: str) -> list[Any] | None:
+    """The card of `sid` in a serialised page (the probe's `ser`: the id second, the children last)."""
+    if len(node) > 1 and node[1] == f"card-{sid}":
+        return node
+    return next((got for c in node[-1] if isinstance(c, list) and (got := card_of(c, sid))), None)
+
+
+def test_the_page_shows_a_again_after_b_and_drops_the_marks_apply_moves(tmp_path):
+    """A card, a header, a summary, a line and the rollup go A, B, A. With B an **Apply**'s marks (*flow changed*
+    on the header and on a member's card), the next making and the member's next delta take them off."""
+    w = World()
+    w.team("t", "a", "b")
+    p = Page(w)
+    for sid in w.cards:
+        p.card(sid, reshaped=True)
+    p.make()
+    p.steps.append("look")
+    for value in ("flowchanged", None):
+        t = w.teams["t"]
+        t["head"] = t["summary"] = w.rollup = w.line = w.cards["a"]["text"] = value or "0"
+        if value is None:
+            w.rollup = w.line = "1"
+        p.now += 1.0
+        p.make()
+        p.card("a")
+        p.steps.append("look")
+    first, marked, after = run_page(tmp_path, p.steps)
+    assert "flowchanged" in json.dumps(card_of(marked["page"][0], "a")) and marked["page"] != first["page"]
+    assert after["page"] == first["page"]
+
+
+def test_the_top_bars_numbers_reach_the_rollup_at_the_next_poll_with_no_rollup_sent(tmp_path):
+    w = World()
+    w.team("t", "a")
+    p = Page(w)
+    rollup = (
+        '<div class="rollup"><span data-queue-needs="">0</span><span data-inbox-needs="">0</span>'
+        '<span class="overdue hidden"><span data-inbox-overdue="">0</span></span></div>'
+    )
+    p.put({"event": "groups", "rollup": rollup}, set())
+    p.steps += ["look", {"counts": {"needs": 13, "queue_n": 6, "overdue_n": 4}}, "look"]
+    before, after = run_page(tmp_path, p.steps)
+    said = [json.dumps(x["page"][1]) for x in (before, after)]
+    assert not any(f'"{n}"' in said[0] for n in (7, 6, 4))
+    assert all(f'"{n}"' in said[1] for n in (7, 6, 4))
+
+
+async def test_a_card_whose_item_moved_with_no_delta_of_its_own_is_redrawn_on_the_apps_run(home):
+    page = await home.join()
+    await home.quiet()
+    sent(page)
+    home.fan.run.state.known["d1"]["team"] = "web"  # its item changes, and no event of d1's says so
+    await home.on(fan_mod.HEADS_IDLE_EVERY)
+    got = sent(page)
+    assert [e["event"] for e in got] == ["groups", "session"]
+    assert got[1]["id"] == "d1" and "html" in got[1]
 
 
 # -- presses and the rollup's menu ------------------------------------------------------------------------------
