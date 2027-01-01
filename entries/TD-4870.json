@@ -2,17 +2,17 @@
  "id": "TD-4870",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4870",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4870",
  "pr": 7633,
- "entered_at": "2027-01-01T20:00:52Z",
+ "entered_at": "2027-01-01T20:04:25Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d8dcd1c941d4cf70497a5c46c0568e8171fee503",
+   "head": "614cc609386c24ee5db8c72957564b71cc14fa39",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -309,6 +309,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T20:00:52Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7633 at 614cc609. 8 findings, 3 to fix before it ships. Paths are under docs/. 1. build-changing. synopses/TD-4870.md says \"Shell commands, and your own written rules, which answer with nobody reading, keep the strict check.\" \u00a74.9k says rules 1, 2, 4 and 5 hold for written rules and shell commands too: an allow the person wrote now answers for their sessions' scratch and set variables, with nobody reading. Only the reading of script text stays strict. Say that; it is the widening the person is asked to approve. 2. build-changing. \u00a74.9k \"What is the session's own\", rule 3: the list of when a here-document is a shell's has no command or process substitution. In `bash -c \"$(cat <<'EOF' ... rm -rf ~ ... EOF)\"`, and the eval form with `rm -rf /`, the body's taker is cat, there is no pipe and no file, so it is searched as text, where a lone ~ or / is no place. permits.always_the_person refuses both today (run at this head). Name substitution in the shell cases and in TD-4873's Done when. 3. build-changing. Rule 4 makes a /path a place only where its first folder is on this machine, so `ssh box rm -rf /zzdata/app` and `docker exec c rm -rf /app` would pass for the seat and for a written rule with no reader. Both are refused today (run at this head). \"What this gives up\" and the written-rules paragraph do not say it. Keep the strict reading for what runs elsewhere (ssh, docker exec and the like), or name the loss. 4. minor. The new section carries dated facts (the 2027-01-01 trail times, the 39 refusals with their date range, \"Paul, 2026-10-13 and 2027-01-01\", \"Paul chose ... (2027-01-01)\"). AGENTS.md: the design is present tense and the dated fact goes to history/TD-4870.md. 5. minor. briefs/techlead-context.md is not updated: it still says a prompts seat's verdict \"is sent as now\", while this design adds recommends/off per repo, ao leave, a refusal at the end of the wait and a narrower \"always the person\". 6. minor. director.md's Allow bullet limits the seat to \"its own worktree and its repo's checkout\". \u00a74.9k says allow \"what the brief covers\", and TD-4873 changes only the \"What always reaches the person\" paragraph, so the seat may go on declining scratch work. TD-4873 or TD-4874 should name that bullet. 7. minor. Rule 2 takes `m=$(mktemp -d)` as known after `;`. If mktemp fails (a full disk), `rm -rf $m/*` is `rm -rf /*`. Say whether it is known only under `&&` or set -e, or name this among what is given up. 8. minor. The synopsis says 31 of the 39 refusals \"were one of these\". One of the 18 text cases also ran tools from the person's home and stays refused (\u00a74.9k), so at most 30 are cleared by those two changes.",
+   "by": "ao-shiftlead-first-read-td-4870",
+   "to": "design",
+   "head": "614cc609386c24ee5db8c72957564b71cc14fa39",
+   "findings": {
+    "all": 8,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4870",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T20:01:29Z",
+    "ended": "2027-01-01T20:04:25Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 763884,
+      "cache_write": 129604,
+      "input": 16,
+      "output": 13076,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7256
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 42,
+      "output": 31856,
+      "cache_read": 2182660,
+      "cache_write": 268170,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6096
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T20:04:25Z"
   }
  ],
  "intent": null,
