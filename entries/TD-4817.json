@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4817",
+ "holder": null,
  "branch": "build-td-4817",
  "pr": 7559,
  "entered_at": "2027-01-01T00:41:45Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "138503b73363cae13e6a34f619d766b46f9036fa",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "138503b73363cae13e6a34f619d766b46f9036fa",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T00:41:45Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 138503b733. The held files are sound: promote.built_here is the same rule installread._root_of had, and the build chip now shares it. Two findings, both minor, both raised by the earlier review and confirmed here. (1) minor: the Inbox skips the wait for a settings read that is only due again, but the comment in who_reads' middleware (src/shiftlead/ui/app.py:3630) and the design's Page loads passage (docs/design/4.5-ui.md, 'Neither, nor the Queue's find') still list only the fold, the panel and the find. (2) minor: test_the_build_chip_measures_as_before_where_the_reading_is_not_its_own drops the list of git runs, so it does not show that main is measured; run by hand, both of its cases do run rev-list, so the code is right and only the assertion is missing. Checked: the kept, loading, derived and host-down paths, the whoami banner, the kept records' fields against what the usage chip reads, the choices in the revision, the screenshot; the 4 touched test files, the 18 files that name promote's tree, installread or build_chip, and lint pass on a clone; precheck is green.",
+   "by": "ao-shiftlead-protected-read-td-4817",
+   "to": "merge",
+   "head": "138503b73363cae13e6a34f619d766b46f9036fa",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4817",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T00:42:42Z",
+    "ended": "2027-01-01T00:50:44Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 560051,
+      "cache_write": 117123,
+      "input": 14,
+      "output": 6657,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1822
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T00:50:44Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "138503b73363cae13e6a34f619d766b46f9036fa",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
