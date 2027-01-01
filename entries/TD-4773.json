@@ -2,17 +2,17 @@
  "id": "TD-4773",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4773",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4773",
  "pr": 7595,
- "entered_at": "2027-01-01T09:03:30Z",
+ "entered_at": "2027-01-01T09:06:39Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "0e15666c5c766e8ca88f0f7acb9b062c384cd084",
+   "head": "80194843f7c34f0ef04d60eabbcf55a57c8e4d50",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T09:03:30Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 80194843. The design answers the entry and TD-4844 files the build; one statement in it is false. 1. build-changing: docs/design/4.9f-adding-entries.md, the added bullet \"While such a create runs, its part is left as it is\", says the sorter leaves a marked part alone \"since a note's whole part and a part read again have Start session too\". A part read again has none. The same section says \"It has Drop it and Fix it with a place alone\" (the Entries to review paragraph on a rereading part), and src/shiftlead/ui/entries_review.py draws [_drop(), _fix()] for it. A builder could add the button or take the protection as unneeded. The protection is still wanted, for another reason: _intake_startable accepts a rereading part, so a New session form opened before the part went back to the sorter can still create on it. Say that instead. 2. minor: TD-4773 \"Worth keeping\", Stores or adds, says the two fetches happen \"only on a part whose push was sent and not heard back from\". _personal_look looks at any failed part marked pushed, and the mark is never cleared, so a push that origin answered with a refusal is looked at too. \"whose push was ever sent\" is what the design and the code say. 3. minor: the design says a held sorter answer \"is then read as ever\" once the create ends. _sorter_watch tests ANSWER_WAIT before it reads any answer, so a create that straddles the ten minutes releases the fill instead, and every unmarked item of it gets a failed try although an answer stood. TD-4844 step 5 could have the timeout wait for a held answer, or the design could say it does not.",
+   "by": "ao-shiftlead-first-read-td-4773",
+   "to": "design",
+   "head": "80194843f7c34f0ef04d60eabbcf55a57c8e4d50",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4773",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T09:04:43Z",
+    "ended": "2027-01-01T09:06:39Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 712523,
+      "cache_write": 107585,
+      "input": 16,
+      "output": 9219,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5938
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 20,
+      "output": 10337,
+      "cache_read": 886342,
+      "cache_write": 116962,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6599
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T09:06:39Z"
   }
  ],
  "intent": null,
