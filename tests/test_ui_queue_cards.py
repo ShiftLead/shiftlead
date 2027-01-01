@@ -303,7 +303,7 @@ def test_every_snooze_in_the_row_renderer_is_the_inboxs_alone():
     menus = [m.start() for m in re.finditer(r"<summary[^>]*>Snooze", src)]
     assert len(menus) == 10  # the three pull request rows share `pr_snooze`, and the board row's is `board_snooze`
     for at in menus:
-        assert src[:at].rstrip().rsplit("\n", 2)[-2].strip() == "{%- if snoozes or not drawn_on_queue %}", src[
+        assert src[:at].rstrip().rsplit("\n", 2)[-2].strip() == "{%- if in_need or not drawn_on_queue %}", src[
             at - 200 : at
         ]
     assert "{% set drawn_on_queue = true %}" in (TEMPLATES / "queue_mail.html").read_text()

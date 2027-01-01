@@ -116,7 +116,7 @@ def test_a_stopped_holder_on_the_same_surface_takes_the_line_and_the_handed_row_
 def test_on_two_surfaces_the_handed_rows_words_say_where_the_holder_row_is():
     _, secs = sections(reading(about="TD-21"), states=[state()])
     r = next(x for x in secs["needs"] if x.get("handed_row"))
-    assert r["home"] == "card" and r["stuck"]["text"].endswith("— its holder row is in the Inbox")
+    assert r["home"] == "card" and r["stuck"]["text"].endswith("— its holder row is on the Queue")
     assert secs["count"] == 2
 
 

@@ -214,9 +214,8 @@ def _also_order(item: tuple[str, Mapping[str, Any]]) -> tuple[Any, ...]:
     section, e = item
     clock = _clock(e)
     at = clock.timestamp() if clock else 0.0
-    if section != "steering":
-        return (0, 0, at) if clock else (0, 1, -_at(e))
-    return (1, 0, at) if clock else (1, 1, -_at(e))
+    late = 0 if section != "steering" and counted(e) else 1
+    return (late, 0, at) if clock else (late, 1, -_at(e))
 
 
 def block_sub(e: Mapping[str, Any], now: datetime) -> dict[str, str]:

@@ -2,7 +2,7 @@
 one counted item for one cause. A `needs_you` actor's stuck words are a line under its own pending row, never a row.
 Where a stopped holder's state row names the stuck work's actor on the same surface (one card, or both in the Inbox),
 the stuck words are a line under it alone and the work's own row stays where it was, in no number; on two surfaces
-each row is drawn, the stuck words ending *— its holder row is on <TD-n>* or *— its holder row is in the Inbox*."""
+each row is drawn, the stuck words ending *— its holder row is on <TD-n>* or *— its holder row is on the Queue*."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def test_on_two_surfaces_each_row_is_drawn_the_stuck_words_saying_where_the_hold
     # the holder's row in the Inbox, the work on a card
     _, secs = sections(reading(about="TD-21"), states=[state()])
     stuck = next(r for r in secs["needs"] if r["row"] == "stuck")
-    assert stuck["home"] == "card" and stuck["text"].endswith("— its holder row is in the Inbox")
+    assert stuck["home"] == "card" and stuck["text"].endswith("— its holder row is on the Queue")
 
 
 @pytest.mark.unit

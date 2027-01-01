@@ -1998,10 +1998,10 @@ def stuck_onto_handed(
 
 def _holder_where(h: Mapping[str, Any]) -> str:
     """Where a holder's state row is drawn, as a stuck row on another surface names it (§6 rule 13): *on <TD-n>*,
-    the claim its card draws it on, or *in the Inbox*."""
+    the claim its card draws it on, or *on the Queue*."""
     if h.get("home") == "card":
         return f"on {h.get('on_row') or 'its card'}"
-    return "in the Inbox"
+    return "on the Queue"
 
 
 def _holder_rank(r: Mapping[str, Any]) -> int:
@@ -2020,7 +2020,7 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
       row (`HOLDER_ROWS`) is drawn **on the same surface** (both in the Inbox, or both on one card) is a line under
       that holder row alone: the stuck row is dropped, and the decided line's row goes back under *Waiting on them*
       (`waiting_on` its words), in no number. On two surfaces each row is drawn, the stuck words ending *— its holder
-      row is on <TD-n>* or *— its holder row is in the Inbox* (`holder_where`, which `stuck_cut` keeps).
+      row is on <TD-n>* or *— its holder row is on the Queue* (`holder_where`, which `stuck_cut` keeps).
 
     A row at *waiting* (its `waiting`) is left as it is: it is in no number already. The holder row's
     `stuck_lines` are its lines, oldest first, the rest of one reason cut to *— <actor>, as on <first work>*.

@@ -212,8 +212,78 @@ def test_a_card_of_the_two_sections_keeps_its_snooze_and_a_rows_own_card_has_non
     one = templates.get_template("queue_mail.html")
     ctx = {"section": "needs", "origin": "", "board_choices": [], "own": ""}
     e = {**row, "want": "do"}
-    assert 'data-when="' in one.render(e=e, whole_folds=True, snoozes=True, **ctx)
+    assert 'data-when="' in one.render(e=e, whole_folds=True, in_need=True, **ctx)
     assert 'data-when="' not in one.render(e=e, **ctx)
+
+
+def drawn(e: dict, *, in_need: bool = True) -> str:
+    """One row as a card of *Alerts* or *Also for you* draws it, or as an entry's card does (`in_need` off)."""
+    from shiftlead.ui.app import templates
+
+    ctx = {"section": "needs", "origin": "", "board_choices": [], "own": "", "whole_folds": True}
+    return templates.get_template("queue_mail.html").render(e={**e, "want": "do"}, in_need=in_need, **ctx)
+
+
+ASK = {"id": "m-1", "kind": "ask", "from": "g1", "from_name": "g1", "text": "Which?", "status": "open", "at": AT}
+MAIL_ROWS = {
+    "ask": ASK,
+    "steer": {**ASK, "kind": "steer", "default": "go", "bound": 600},
+    "orphaned": {**ASK, "orphaned": True},
+    "blocked": {**ASK, "status": "closed", "outcome": {"state": "blocked", "text": "no key", "at": AT}},
+    "answered": {**ASK, "status": "closed", "owes": True, "asker_gone_quiet": True},
+    "handed": {**ASK, "handed_row": True, "holder_name": "s", "entry": {}, "outcome": {"state": "blocked"}},
+    "handed stuck": {**ASK, "handed_row": True, "holder_name": "s", "entry": {}, "stuck": {"text": "stuck 1d"}},
+    "digest": {**ASK, "kind": "note", "shows": "digest"},
+    "act": {**ASK, "kind": "note", "shows": "act", "review": "each"},
+}
+
+
+@pytest.mark.parametrize("e", list(MAIL_ROWS.values()), ids=list(MAIL_ROWS))
+def test_a_mail_row_of_the_two_sections_has_details_to_its_message_page(e):
+    """§4.5d *The buttons*: **Details** is on a row that is mail and opens its message page; an entry's card has its
+    own."""
+    link = 'href="/inbox/m-1" title="the whole entry, with its thread">Details</a>'
+    assert link in drawn(e)
+    assert link not in drawn(e, in_need=False)
+
+
+def test_a_row_that_is_no_mail_has_no_details():
+    assert "Details</a>" not in drawn(state("g1", "stalled"))
+
+
+FILLED_ELSEWHERE = {
+    "allow": state("g1", "permission", call="c1"),
+    "hand back": state("g1", "held_mail"),
+    "reopen": state("g1", "unpushed"),
+    "promote": state("r", "promote", repo="r", sha="a" * 40),
+    "accept": state("p", "prefs"),
+}
+
+
+@pytest.mark.parametrize("e", list(FILLED_ELSEWHERE.values()), ids=list(FILLED_ELSEWHERE))
+def test_no_control_of_the_two_sections_is_filled(e):
+    """§4.5d *The buttons*: a recommended answer alone is filled, so nothing urges an **Allow**."""
+    assert "primary" not in drawn(e)
+
+
+def test_an_allow_is_outlined_in_the_sections_and_filled_on_a_rows_own_card():
+    e = FILLED_ELSEWHERE["allow"]
+    assert 'class="btn sm" data-act="allow"' in drawn(e)
+    assert 'class="btn sm primary" data-act="allow"' in drawn(e, in_need=False)
+
+
+def test_a_boards_done_is_not_drawn_as_a_recommended_answer_in_the_sections():
+    e = {"row": "board", "id": "b1", "kind": "act", "text": "Do it", "board": "b", "key": "board:1"}
+    assert "answer rec" not in drawn(e)
+    assert "answer rec" in drawn(e, in_need=False)
+
+
+def test_a_board_line_asked_early_is_under_every_row_that_counts():
+    early = {"id": "board:r:x", "row": "board", "kind": "decide", "early": True, "at": "2027-01-01T11:30:00+00:00"}
+    sections = inbox_sections([], states=[state("s", "stalled", at="2027-01-01T09:00:00+00:00")], now=NOW)
+    sections["needs"].append({**early, "home": "also"})
+    rows = needs.card_rows(sections)["also"]
+    assert [e["id"] for _section, e in rows] == ["s:stalled", "board:r:x"]
 
 
 def test_a_promote_row_is_in_no_number_of_the_inbox():

@@ -7838,10 +7838,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         cards = [*((rd.got or {}).get("cards") or ()), *((rd.got or {}).get("completed") or ())]
 
         def need_row(e: Mapping[str, Any], sec: str) -> Markup:
-            # a row of *Alerts* or *Also for you* (§4.5d): the card renderer, with Snooze and its folds whole
+            # a row of *Alerts* or *Also for you* (§4.5d): the card renderer, with Snooze, Details, its folds whole
             return Markup(
                 one.render(
-                    e=e, section=sec, origin=origin, board_choices=choices, own="", whole_folds=True, snoozes=True
+                    e=e, section=sec, origin=origin, board_choices=choices, own="", whole_folds=True, in_need=True
                 )
             )
 
