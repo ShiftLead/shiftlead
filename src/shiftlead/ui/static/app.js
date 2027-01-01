@@ -1648,7 +1648,7 @@
   }
   // the words the page's clock writes (the one-second tick, `showLocalTimes`) are emptied: they move while a reading
   // stands still. The instant each is written from (`data-since`, `data-deadline`, `data-at`) stays (TD-3398)
-  const CLOCKED = ".age[data-since], .timeleft[data-deadline], .countdown[data-deadline], .endsin[data-deadline], .localtime[data-at]";
+  const CLOCKED = ".age[data-since], .timeleft[data-deadline], .countdown[data-deadline], .endsin[data-deadline], .localtime[data-at], .dage[data-doing-at], [data-doing-at]";
   function clockless(c) {
     [c, ...c.querySelectorAll(CLOCKED)].filter((x) => x.matches(CLOCKED)).forEach((x) => { x.textContent = ""; x.removeAttribute("data-shown"); });
     return c;
@@ -5456,12 +5456,14 @@
   }
   // The server derives the groups on every render and every delta (only it sees the whole fleet),
   // so a badge or `controllers` change moves cards between groups here without a page reload.
-  // `groups` null means the flat grid: one unnamed section, no header anywhere.
+  // `groups` null means the flat grid: one unnamed section, no header anywhere. A part left out of an item keeps
+  // what is drawn, and an empty one takes it away (§4.5 *What an open page is sent*): the list comes whole, each
+  // part only where it differs from what this page was last sent.
   function syncGroups(gs, drop = false) {
     const box = $("#groups"); if (!box) return;
     $$(".startline", box).forEach((el) => el.remove());  // out of the way of the placing below; drawn again after
     box.classList.toggle("flat", !gs);
-    const wanted = gs || [{ team: "", key: "", manager: "", ids: $$("#groups .sc:not(.plus)").map((c) => c.dataset.id), html: "" }];
+    const wanted = gs || [{ team: "", key: "", manager: "", ids: $$("#groups .sc:not(.plus)").map((c) => c.dataset.id), html: "", summary: "", plus: "" }];
     // a scrolled list keeps where the person left it (TD-205): every summary's boxes are read here,
     // before anything moves — the read forces a layout, and one taken halfway through the swap let
     // the page's scroll anchoring chase a section being moved, throwing the page to the top (TD-224).
@@ -5480,6 +5482,11 @@
     wanted.forEach((g) => {
       // a project heading or a repo's line (§4.9 *The Sessions page*, TD-725): swapped whole, in the server's order
       if (g.kind === "heading" || g.kind === "repo") {
+        if (g.html === undefined) {  // unchanged: the line drawn stays, placed in order
+          const same = lines.find((l) => l.dataset.key === g.key);
+          if (same) { AO.placeAt(box, same, at++); kept.push(same); }
+          return;
+        }
         const tpl = document.createElement("template"); tpl.innerHTML = g.html.trim();
         const fresh = tpl.content.firstElementChild, old = lines.find((l) => l.dataset.key === g.key);
         const ringBack = !!old && old.contains(document.activeElement);  // a ringed line keeps the ring
@@ -5508,7 +5515,7 @@
         if (!head) { head = document.createElement("div"); head.className = "row gap wrap ghead"; sec.prepend(head); }
         head.innerHTML = g.html;
         AO.applyHelpMarks(head);  // the header's *i* panel comes back as this browser left it
-      } else if (head) head.remove();
+      } else if (g.html !== undefined && head) head.remove();
       // a live team's summary (TD-176 slice 3): swapped whole, between the header and the grid
       const sum = $(".tsum", sec);
       if (g.summary) {
@@ -5521,7 +5528,7 @@
           redrawn.push(fresh);
         }
         else { const h = $(".ghead", sec); if (h) h.after(fresh); else sec.prepend(fresh); }
-      } else if (sum) sum.remove();
+      } else if (g.summary !== undefined && sum) sum.remove();
       const grid = $(".grid", sec);
       (g.ids || []).forEach((id) => { const c = $(`#card-${CSS.escape(id)}`); if (c && c.parentElement !== grid) grid.appendChild(c); });
       // each member's lane count (TD-484): a sibling's claim moves this card's count with no delta of its own
@@ -5535,7 +5542,7 @@
       // the team's + card (TD-379): drawn by the server on a defined team, kept as it is, gone with the definition
       const plus = $(".sc.plus", grid);
       if (g.plus && !plus) { const tpl = document.createElement("template"); tpl.innerHTML = g.plus.trim(); grid.appendChild(tpl.content.firstElementChild); }
-      else if (!g.plus && plus) { AO.handRing(plus); plus.remove(); }
+      else if (g.plus !== undefined && !g.plus && plus) { AO.handRing(plus); plus.remove(); }
       AO.placeAt(box, sec, at++);  // in the server's order
       keep.push(sec);
     });
@@ -5567,48 +5574,63 @@
     if (!gs) return undefined;
     return gs.filter((g) => g.key === "repo:" + repo || ((g.kind === "team" || g.kind === "strip") && g.repo === repo));
   };
+  // the Repo page's last list, cut to its repo (§4.5 *What an open page is sent*): a card sent with no list is put
+  // in the item that names it
+  let repoList = [];
+  // a delta redraws the card; a menu the person has open stays open (TD-121), as a Deny reason stays typed
+  // and a ringed card stays ringed (TD-124)
+  function swapCard(old, fresh) {
+    const kept = AO.denyWhys(old), menu = !!$("details.more[open]", old), ring = document.activeElement === old;
+    old.replaceWith(fresh); AO.restoreDenyWhys(fresh, kept);
+    if (ring) fresh.focus({ preventScroll: true });
+    const d = menu && $("details.more", fresh); if (d) d.open = true;
+    AO.remarkPresses(fresh);  // a press out on it marked again, ended where it draws the effect (TD-1997)
+  }
+  // A delta's card: swapped where it is drawn, else put in — on the Repo page in the item that names it, and
+  // dropped where none does.
+  function putCard(ev, repo) {
+    const old = $(`#card-${CSS.escape(ev.id)}`);
+    const tpl = document.createElement("template"); tpl.innerHTML = ev.html.trim();
+    const fresh = tpl.content.firstElementChild;
+    const item = repo ? repoList.find((g) => (g.ids || []).includes(ev.id)) : null;
+    if (old) {
+      swapCard(old, fresh);
+    } else if (!repo || item) {
+      // syncGroups moves it into its own group; with no grid yet (a repo's first strip), the box holds it
+      const sec = item && sections().find((s) => s.dataset.key === item.key);
+      const grid = (sec && $(".grid", sec)) || $("#groups .tgroup .grid") || $("#groups");
+      if (grid) grid.appendChild(fresh);
+    }
+    // TD-156 (g): Paul saw two cards named designer-ao-1 after a resume superseded the exited
+    // record of that name. The swap above is by id, so a second element needs a second insert
+    // of one id, and the cause is not reproduced yet; until it is, a delta leaves one card per id.
+    $$(`[id="card-${CSS.escape(ev.id)}"]`).slice(1).forEach((dup) => dup.remove());
+    return fresh;
+  }
   // A delta on the Org's stream, applied to the page's `#groups` (§4.5a *team groups*): a card swapped
-  // or placed, the groups and the rollup re-sent. `repo` is the Repo page's (TD-740): only its items
-  // are kept, and a new card of another repo is never put in.
+  // or placed, the groups and the rollup re-sent — each only where it differs from what this page was last sent,
+  // so a `session` event may carry no card (§4.5 *What an open page is sent*). `repo` is the Repo page's (TD-740):
+  // only its items are kept, and a new card of another repo is never put in.
   // oxlint-disable-next-line complexity -- TD-3738
   function groupsEvent(ev, repo) {
-    const cut = (gs) => (repo ? AO.repoItems(gs, repo) : gs);
-    const sync = (gs) => { const got = cut(gs); if (got !== undefined) syncGroups(got, !!repo); };
+    const list = ev.groups === undefined ? undefined : repo ? AO.repoItems(ev.groups, repo) : ev.groups;
+    if (repo && list !== undefined) repoList = list;
+    const sync = () => { if (list !== undefined) syncGroups(list, !!repo); };
     if (ev.event === "session") {
-      const old = $(`#card-${CSS.escape(ev.id)}`);
-      const tpl = document.createElement("template"); tpl.innerHTML = ev.html.trim();
-      const fresh = tpl.content.firstElementChild;
-      if (old) {
-        // a delta redraws the card; a menu the person has open stays open (TD-121), as a Deny reason stays typed
-        // and a ringed card stays ringed (TD-124)
-        const kept = AO.denyWhys(old), menu = !!$("details.more[open]", old), ring = document.activeElement === old;
-        old.replaceWith(fresh); AO.restoreDenyWhys(fresh, kept);
-        if (ring) fresh.focus({ preventScroll: true });
-        const d = menu && $("details.more", fresh); if (d) d.open = true;
-        AO.remarkPresses(fresh);  // a press out on it marked again, ended where it draws the effect (TD-1997)
-      }
-      else if (!repo || (cut(ev.groups) || []).some((g) => (g.ids || []).includes(ev.id))) {
-        // syncGroups below moves it into its own group; with no grid yet (a repo's first strip), the box holds it
-        const grid = $("#groups .tgroup .grid") || $("#groups");
-        if (grid) grid.appendChild(fresh);
-      }
-      // TD-156 (g): Paul saw two cards named designer-ao-1 after a resume superseded the exited
-      // record of that name. The swap above is by id, so a second element needs a second insert
-      // of one id, and the cause is not reproduced yet; until it is, a delta leaves one card per id.
-      $$(`[id="card-${CSS.escape(ev.id)}"]`).slice(1).forEach((dup) => dup.remove());
-      if (ev.groups !== undefined) sync(ev.groups);
+      const fresh = ev.html === undefined ? null : putCard(ev, repo);
+      sync();
       if (ev.rollup !== undefined) AO.swapRollup(ev.rollup);
-      AO.markPopped(fresh);
-      layout();
+      if (fresh) AO.markPopped(fresh);
+      if (fresh || list !== undefined) layout();
     } else if (ev.event === "gone") {
       const c = $(`#card-${CSS.escape(ev.id)}`); if (c) { AO.handRing(c); c.remove(); }
       AO.remarkPresses(document.body);  // a press whose card went ends with it (TD-1997)
-      if (ev.groups !== undefined) sync(ev.groups);
+      sync();
       if (ev.rollup !== undefined) AO.swapRollup(ev.rollup);
       layout();
     } else if (ev.event === "groups") {
       // the repo facts or a doing call moved (TD-176): the summaries are in the groups
-      sync(ev.groups);
+      sync();
       if (ev.rollup !== undefined) AO.swapRollup(ev.rollup);
       layout();
     }
@@ -6038,6 +6060,8 @@
       lines.forEach((l) => AO.toast(`${name}: ${l}`, true));
     } catch (e) {
       AO.toast(`${name}: ${e.message}`);
+    } finally {
+      // the press undoes its own mark: a header that did not change is not sent again, so no redraw would (§4.5)
       btn.disabled = false;
     }
     });

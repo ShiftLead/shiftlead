@@ -68,7 +68,7 @@ def app_parts(monkeypatch, replies: dict[str, Any], events: asyncio.Queue) -> li
 class Home:
     """The app's events run on a fake home: `g1` holds a claim, `g2` works, and `kin` answers to `g2`."""
 
-    def __init__(self, monkeypatch, tmp_path) -> None:
+    def __init__(self, monkeypatch, tmp_path, *extra: dict[str, Any]) -> None:
         monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
         self.root = str(tmp_path / "samscrape")
         claim = [{"ref": "TD-301", "status": "claimed", "at": NOW, "pr": 811}]
@@ -78,7 +78,7 @@ class Home:
         replies = {
             "repos": {self.root: reading(self.root)},
             "doing_log": {},
-            "list": [dict(self.g1), dict(self.g2), dict(self.kin)],  # the run's own: `delta` moves ours
+            "list": [dict(r) for r in (self.g1, self.g2, self.kin, *extra)],  # the run's own: `delta` moves ours
             "usage": {},
             "host": {},
         }
@@ -181,7 +181,8 @@ async def test_a_full_stream_is_sent_no_view_and_no_repo_reading_and_focus_its_v
     assert all("session" not in e and "repo" not in e for e in got)
     cards = [e for e in got if e["event"] == "session"]
     assert [e["id"] for e in cards] == ["g1", "g1", "kin"]  # the delta, the redraw, the card after the gone
-    assert all({"id", "state", "rank", "html"} <= set(e) for e in cards)
+    assert all({"id", "state", "rank"} <= set(e) for e in cards)
+    assert ["html" in e for e in cards] == [True, False, True]  # the redraw drew nothing new (TD-4811)
     (marks,) = [e for e in got if e["event"] == "repos"]
     assert set(marks) == {"event", "root", "pr_marks"} and marks["pr_marks"] is not None
     mine = sent(focus)

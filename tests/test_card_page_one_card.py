@@ -1,6 +1,7 @@
 """A card's page works out only the card it shows (design §4.5 *The card page's own time*, TD-4786): one card of the
 reading is shaped, another is looked for only where one is asked about, the boards are read once and off the UI's
-loop, and the top bar's chips are made beside the view."""
+loop, and the top bar's chips are made beside the view. Where the rows are kept the boards are theirs, and no load
+reads them (TD-4819)."""
 
 from __future__ import annotations
 
@@ -210,13 +211,34 @@ class Boards:
         ui.monkeypatch.setattr(ui.ui, "board_choices", read)
 
 
-@pytest.mark.parametrize("road", ["rows kept", "no keeper", "home down"])
+@pytest.mark.parametrize("path", [url("s#TD-20", False), url("s#TD-20"), "/queue", "/queue?part=1"])
+def test_a_load_with_the_rows_kept_reads_no_board(ui, path):
+    ui.gate.clear()  # a build reads them: none during the load
+    boards = Boards(ui)
+    assert ui.get(path).status_code == 200
+    assert boards.on_loop == []
+
+
+def test_the_dialog_offers_the_kept_rows_boards(monkeypatch, tmp_path):
+    offered = [{"label": "one", "root": "/r/one", "board": "/r/one/board.md"}]
+    monkeypatch.setattr("shiftlead.ui.inbox._board_choices", lambda roots: list(offered))
+    u = frozen(Ui(monkeypatch, tmp_path, home()))
+    with u.client:
+        u.started()
+        offered.append({"label": "two", "root": "/r/two", "board": "/r/two/board.md"})
+        assert "/r/two/board.md" not in u.get(url("s#TD-20", False)).text  # registered since the build
+        u.build()
+        page = u.get(url("s#TD-20", False)).text
+        assert "/r/one/board.md" in page and "/r/two/board.md" in page
+
+
+@pytest.mark.parametrize("road", ["no keeper", "home down"])
 def test_the_boards_are_read_once_and_off_the_loop(monkeypatch, tmp_path, road):
     if road == "no keeper":
         monkeypatch.setattr(rows, "KEEP", False)
     u = frozen(Ui(monkeypatch, tmp_path, home()))
     with u.client:
-        if road != "no keeper":
+        if road == "home down":
             u.started()
         if road == "home down":
             u.home.down = True
