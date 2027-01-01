@@ -2,22 +2,29 @@
  "id": "TD-4819",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4819",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4819",
  "pr": 7565,
- "entered_at": "2027-01-01T01:24:26Z",
+ "entered_at": "2027-01-01T01:28:41Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "4906220a1616b6e27e8a0d50b8085229823d7fc4",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T01:24:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 4906220a16. The kept boards reach the view and the dialog on both roads to the kept rows; with no keeper or the home down they are still read off the loop. The five new cases fail with app.py as it was before the change and pass with it; TD-4787's medians and the processor figures agree with their sources. Three minor findings. (1) minor: docs/design/4.5-ui.md, The card page's own time, item 3 says 'the two other roads' read the boards, but there is a third: while the rows are still loading, queue_attached (src/shiftlead/ui/app.py:7817) reads them in the view, on its worker thread. The pull request's body says so, the design does not, and no test covers it. (2) minor: tests/test_card_page_one_card.py, test_the_boards_are_read_once_and_off_the_loop now has two 'if road == \"home down\"' blocks in a row, which should be one. (3) minor: the UI check commits no screenshot, which design 4.9b asks of a change under src/shiftlead/ui/; it says there is no visual change, which the diff bears out, and no claim rests on one.",
+   "by": "ao-shiftlead-review-td-4819",
+   "to": "protected-read",
+   "head": "4906220a1616b6e27e8a0d50b8085229823d7fc4",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4819",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T01:25:56Z",
+    "ended": "2027-01-01T01:28:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 403796,
+      "cache_write": 83432,
+      "input": 12,
+      "output": 4920,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8467
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T01:28:41Z"
   }
  ],
  "intent": null,
