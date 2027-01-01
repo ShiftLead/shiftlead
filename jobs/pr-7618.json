@@ -13,7 +13,7 @@
  "counts": {},
  "moves": 0,
  "offers": 0,
- "waits": "person",
+ "waits": null,
  "verdicts": {},
  "history": [
   {
@@ -26,8 +26,9 @@
    "at": "2027-01-01T16:32:18Z"
   }
  ],
- "closed_at": null,
+ "closed_at": "2027-01-01T18:19:44Z",
  "person_reason": "TD-4851: pull request #7618 should stay as it is until you answer the question on TD-4851. It conflicts only because #7620 put that question and its gate on the same ledger entry. The question asks whether #7618 goes to review and merge, so curing the conflict and ending work-pushed would merge it before you answer. Nothing was pushed or closed; it is still open at 5d1af54190. After your answer, whoever takes it merges main into build-td-4851, keeps main's copy of docs/ledger/TD-4851.md, and reapplies the live-check kind, the event (live) gate and the build-waits note with ledger.py. This job was started because the installed copy does not yet have TD-3762 (#7612), which keeps such a pull request from getting a job.",
  "person_since": "2027-01-01T16:32:18Z",
- "stops": 1
+ "stops": 1,
+ "closed_holder": null
 }
