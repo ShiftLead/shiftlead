@@ -718,3 +718,48 @@ def test_a_session_started_by_an_offered_answer_is_told_nothing_of_waiting(answe
         {"name": "B", "does": "build"}, "build", stage_start.Work("TD-7", answer=answer), adds_review=False
     )
     assert stage_start.ONLY_WAIT not in got
+
+
+WAIT = "This pull request builds nothing: it makes its entry wait"
+
+
+@pytest.mark.parametrize(("flow", "runs"), [("build", True), ("build-review", False), ("design-wise", False)])
+def test_a_build_stage_is_told_of_build_waits_and_runs_its_review_first_only_where_none_reads_it(world, flow, runs):
+    text = made(world, builtin(flow), "build").launch.prompt
+    assert "- `build-waits`: where the entry cannot be built yet" in text
+    assert "is for a wait, not for a part of the work" in text and "set its `Kind:` to `live-check`" in text
+    assert 'ledger.py note TD-7 "build waits: ' in text and "`Part of: TD-7`" in text
+    assert ("Before `build-waits` run that review too" in text) is runs
+    assert (WAIT in text) is runs, "the words are given whole to the reviewer the builder starts"
+
+
+def test_a_live_checks_session_is_told_nothing_of_build_waits(world):
+    text = made(world, builtin("build"), "build", stage_start.Work("TD-7", live_check=True)).launch.prompt
+    assert "build-waits" not in text and WAIT not in text
+
+
+@pytest.mark.parametrize(
+    ("work", "said", "unsaid"),
+    [
+        (
+            stage_start.Work("TD-7", wait_mark="build", wait_lines=2, wait_promised=True),
+            [WAIT, "holds 2 `build waits:` lines", "This pull request adds one", "Will the gate lift by itself"],
+            ["no `build waits:` line is promised", "may be the person's"],
+        ),
+        (
+            stage_start.Work("TD-7", wait_mark="build"),
+            [WAIT, "no `build waits:` line is promised"],
+            ["This pull request adds one", "lines: read them"],
+        ),
+        (
+            stage_start.Work("TD-7", wait_mark="check", live_check=True),
+            [WAIT, "The gate may be the person's"],
+            ["Will the gate lift by itself", "promised", "This pull request adds one"],
+        ),
+        (stage_start.Work("TD-7"), [], [WAIT]),
+    ],
+)
+def test_a_review_stage_is_told_the_waits_words_where_the_record_marks_its_pull_request(world, work, said, unsaid):
+    text = made(world, builtin("build-review"), "review", work).launch.prompt
+    assert all(x in text for x in said)
+    assert not any(x in text for x in unsaid)

@@ -152,6 +152,7 @@ class Reading:
     group: str | None = None  # the kind of the entry's `Group:` (§4.9c *A build ends each finding, …*)
     open_parts: int = 0
     had_parts: bool = False
+    wait_lines: int = 0  # the entry Log's `build waits:` lines on the default branch (§4.9c)
     archive_open: bool = False  # the home's own pull request archiving this entry is open
     merge_running: bool = False
     team_moved: bool = False
@@ -249,10 +250,12 @@ def switch_case(record: Mapping[str, Any], stage_known: bool) -> SwitchCase:
 
 def checked(record: Mapping[str, Any], s: Reading) -> bool:
     """Whether the record's pull request merged and is one that leaves its entry open: the one its accepted
-    `check-waits` marked (§4.9c *A merge the person takes over*), or one a `work-pushed` left behind the person's last
-    step (*A build may leave the person's last step*). By the home or by hand, whatever the record waited on."""
+    `check-waits` or `build-waits` marked (§4.9c *A merge the person takes over*), or one a `work-pushed` left behind
+    the person's last step (*A build may leave the person's last step*). By the home or by hand, whatever the record
+    waited on."""
     pr = record.get("pr")
-    return bool(pr) and s.pr_state == "merged" and pr in (record.get("check_waits"), record.get("last_step"))
+    marked = (record.get("check_waits"), record.get("build_waits"), record.get("last_step"))
+    return bool(pr) and s.pr_state == "merged" and pr in marked
 
 
 def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:  # noqa: C901 — TD-3724

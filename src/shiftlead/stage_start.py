@@ -21,7 +21,7 @@ from typing import Any, Literal
 from sessionorc import builtinstore, entryid, logins, naming, teamstore
 from sessionorc.client import AgentError, AgentUnavailable
 from sessionorc.models import is_ended
-from shiftlead import flow3, flow_added, repoconfig, teams
+from shiftlead import flow3, flow_added, repoconfig, stage_waits, teams
 from shiftlead import org as orgmod
 from shiftlead.stage_fetch import idle_stamp
 from shiftlead.stagerecord import OTHER
@@ -50,6 +50,24 @@ CHECK_WAITS_FACT = (
     "an `until` after today, an `event (<name>)` whose section is in the entry, or {waitsgate}"
 )
 LAST_STEP = "{laststep}"
+BUILD_WAITS_FACT = (
+    "where the entry cannot be built yet, since it waits for a day, an event or another entry: a reason is given; its "
+    "branch is pushed, its pull request open and its precheck green; the pull request changes only the ledger and the "
+    "board, does not archive the entry, and adds to its Log a note whose words start `build waits: ` "
+    '(`agent-cadence run ledger.py note {id} "build waits: <what it waits for, and why nothing in it can be done '
+    "before then>\"`); and its `Blocked by` adds no person's gate and at least one blocker that holds: an open "
+    "entry's id, of this ledger or `<repo>#TD-n`, that does not itself wait for {id}; an `until` after today; or an "
+    "`event (<name>)` whose section holds a `check:` line. In place of that blocker it may file open entries with "
+    "`Part of: {id}`, which hold {id} open."
+)
+WAIT_NOT_PART = (
+    "\n**`build-waits` is for a wait, not for a part of the work.** Where some of the entry can be built now, build "
+    "that, file the rest as an entry of its own, and archive this one as superseded by it. A pull request with code in "
+    "it is refused: code already on the branch that is worth keeping is pushed to another branch, named in the "
+    "`build waits:` line, and taken out. What waits on the person's answer is asked with `other`, and their last step "
+    "is left by `work-pushed`. An entry that only reads something at a later day is a live check: set its `Kind:` to "
+    "`live-check` in the same pull request."
+)
 LIVE_CHECK = (
     "\n**This entry is a live check** (`Kind: live-check`): this replaces any building the brief below asks for. You "
     "write no code. You read the live copy and never press it: `ao status -v`, a record's fields, `ao promote status`, "
@@ -141,6 +159,12 @@ READ_BY_REVIEW = (
     "your own{but}. The home merges."
 )
 BUT_CHECK_WAITS = ", but for the fact-check a `check-waits` end asks for"
+REVIEW_A_WAIT = (
+    "\n**Before `build-waits` run that review too**, and give its reviewer these words whole, with the `build waits:` "
+    "lines of the entry's Log:\n\n> {words}\n\nWhere it finds work that can be done now, do it and do not end "
+    "`build-waits`."
+)
+REVIEW_THE_WAIT = "\n**This pull request makes its entry wait.** {words}{lines}{added}"
 RUN_THE_REVIEW = (
     "\n**Before `work-pushed`, run the cadence's independent review** of your work (a fresh subagent on the "
     "cadence's review model), fix what it finds, and post its `cadence-review:` comment on the pull request: "
@@ -304,6 +328,11 @@ class Work:
     set_aside: tuple[Mapping[str, Any], ...] = ()
     rebuilt: bool = False
     design_read: bool = False  # the entry's latest `work-pushed` row is a design stage's: a review here reads a design
+    # what a review is told where the record marks its pull request as a wait (§4.9c *A build whose entry has to
+    # wait*): `build` or `check`, the Log's `build waits:` lines on the default branch, and whether one is added
+    wait_mark: str = ""
+    wait_lines: int = 0
+    wait_promised: bool = False
     job: bool = False  # a built-in seat's job's review, whose `entry` may be a moved repo's `TD-n` (§4.4b)
     pressed_on: str = ""  # a live check: the home whose log holds the press it waited on, where this one's does not
 
@@ -432,6 +461,23 @@ def _group_lines(kind: str, work: Work) -> list[str]:
     return [*out, THREE_WAYS] if work.group == "tests" else out
 
 
+def _wait_told(work: Work) -> str:
+    """The wait's words to a review stage whose pull request the record marks (§4.9c *A build whose entry has to
+    wait*), with the count of the entry's waits and whether this one adds a line."""
+    check = work.wait_mark == "check"
+    count, added = "", ""
+    if work.wait_lines:
+        count = f"\n\nThe entry's Log on the default branch holds {work.wait_lines} `build waits:` lines: read them."
+    if not check:
+        added = (
+            "\n\nThis pull request adds one, which gives the reason."
+            if work.wait_promised
+            else "\n\nThe session left the wait as a question, and no `build waits:` line is promised: judge it by "
+            "the gate, the entry and the person's answer."
+        )
+    return REVIEW_THE_WAIT.format(words=stage_waits.words(check=check), lines=count, added=added)
+
+
 def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, aside: bool = False) -> str:  # noqa: C901 — TD-3724
     """How this stage is taken and ended: the `{flow}` of its session's prompt."""
     kind = stage["does"]
@@ -467,7 +513,9 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
         if work.pressed_on:
             lines.append(PRESSED_ON.format(name=work.pressed_on))
     elif kind == "build":
+        lines.insert(-1, f"- `{stage_waits.BUILD_WAITS}`: {BUILD_WAITS_FACT.format(id=work.entry)}")
         lines[-1] += LAST_STEP  # nothing in a repo that has not moved (§4.4b *What finishes an entry's work …*)
+        lines.append(WAIT_NOT_PART)
     elif kind == "design":
         lines.append(DESIGN_PR.format(id=work.entry))
         lines.append(ANSWER_WORTH.format(words=_worth_keeping()))
@@ -479,9 +527,13 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
     if entryid.is_id(work.entry) and not work.job:  # a job's end to the person is a notice, and takes no question
         lines.append(TO_PERSON)
     if kind == "review":
+        if work.wait_mark:
+            lines.append(_wait_told(work))
         lines.append(REVIEW_LINE)
     elif adds_review:
         lines.append(RUN_THE_REVIEW)
+        if kind == "build" and not work.live_check:
+            lines.append(REVIEW_A_WAIT.format(words=stage_waits.words()))
     else:
         lines.append(READ_BY_REVIEW.format(but=BUT_CHECK_WAITS if check else ""))
     if kind == "design" and not check:
