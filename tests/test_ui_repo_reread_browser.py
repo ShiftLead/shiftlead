@@ -47,7 +47,13 @@ def page_home(home, monkeypatch, tmp_path):
     )
     r["completed"] = [
         {"id": "TD-8", "title": "done today", "closed": NOW, "sha": SHA, "pr": 5},
-        {"id": "TD-7", "title": "done this week", "closed": (datetime.now(UTC) - timedelta(days=3)).isoformat(), "sha": SHA, "pr": 4},
+        {
+            "id": "TD-7",
+            "title": "done this week",
+            "closed": (datetime.now(UTC) - timedelta(days=3)).isoformat(),
+            "sha": SHA,
+            "pr": 4,
+        },
     ]
     r["homes"] = {"band": {"homes": [{"name": "laptop", "this": False, "seen": NOW, "teams": {}, "entries": 1}]}}
     home.host = {
@@ -60,7 +66,9 @@ def page_home(home, monkeypatch, tmp_path):
             }
         }
     }
-    home.doing = {"grind": [{"id": "g2", "text": "reading the fetcher", "at": NOW}, {"id": "g3", "text": "on call", "at": NOW}]}
+    home.doing = {
+        "grind": [{"id": "g2", "text": "reading the fetcher", "at": NOW}, {"id": "g3", "text": "on call", "at": NOW}]
+    }
     home.entries = [{**ask("g3", "m-answered"), "closed_at": NOW, "closed_reason": "replied"}]
     home.sized = 100
     lines = [item(i, f"line {i} is due. Due: 2026-09-0{i}.", f"2026-09-0{i}", "due") for i in range(1, 4)]
@@ -232,7 +240,15 @@ def test_a_read_with_nothing_moved_replaces_nothing_and_a_doing_line_its_own_box
 
 def test_what_the_page_keeps_stands_over_a_box_swapped_and_one_not_sent(served, browser_python):
     got = run(served, browser_python, "kept")
-    want = {"anchor": True, "unfolded": True, "week": "true", "older": True, "pick": "true", "doing": ["on call"], "fold": True}
+    want = {
+        "anchor": True,
+        "unfolded": True,
+        "week": "true",
+        "older": True,
+        "pick": "true",
+        "doing": ["on call"],
+        "fold": True,
+    }
     assert got["landed"] and got["before"] == want, got
     assert got["quiet_new"] == [] and got["quiet"] == want, got
     assert got["swapped_new"] and got["swapped"] == want, got

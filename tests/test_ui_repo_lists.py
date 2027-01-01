@@ -173,6 +173,28 @@ class _Reads(dict):
         return super().__contains__(k)
 
 
+def _tried(digests, base: dict, rec: dict, k: str) -> tuple[str, object]:
+    """`k` changed to each value in turn: `("", None)` where no change moves a box, `("missed", value)` for the first
+    move the events run would not name, else `("named", None)`."""
+    found = ""
+    for v in CHANGES.get(k, []) + PLAIN:
+        if v == rec.get(k):
+            continue
+        changed = {**rec, k: v}
+        try:
+            after = digests(changed)
+        except Exception:  # noqa: BLE001 — a value of a shape the record never carries
+            continue
+        if after is None or after == base:
+            continue
+        if not listnews.moved_lists(rec, changed):
+            return "missed", v
+        found = "named"
+        if k in listnews.LIST_KEYS and k not in ("git", "shells"):
+            break  # compared whole: every other change of it is named too
+    return found, None
+
+
 def test_every_field_the_pages_draw_reads_that_moves_a_list_is_named(two, monkeypatch):
     """The page's own part, drawn over records that note each field read: each of those changed in turn, and every
     change that moves a box's digest is one the events run names the repo for."""
@@ -210,22 +232,11 @@ def test_every_field_the_pages_draw_reads_that_moves_a_list_is_named(two, monkey
             # the fields a record carries, of those the draw read: the rest are the view's own words
             carried = {f.name for f in dataclasses.fields(Session)} | set(rec)
             for k in sorted((seen & carried) - {"id"}):
-                for v in CHANGES.get(k, []) + PLAIN:
-                    if v == rec.get(k):
-                        continue
-                    changed = {**rec, k: v}
-                    try:
-                        after = digests(changed)
-                    except Exception:  # a value of a shape the record never carries
-                        continue
-                    if after is None or after == base:
-                        continue
+                got, value = _tried(digests, base, rec, k)
+                if got:
                     moved.add(k)
-                    if not listnews.moved_lists(rec, changed):
-                        missed.append((shape, k, v))
-                        break
-                    if k in listnews.LIST_KEYS and k not in ("git", "shells"):
-                        break  # compared whole: every other change of it is named too
+                if got == "missed":
+                    missed.append((shape, k, value))
     assert not missed, missed
     assert {"name", "state", "role", "out_of_work", "subagents_live", "shells_live", "shells"} <= moved, moved
 
