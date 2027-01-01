@@ -890,8 +890,8 @@ def team_summary(
     needed while a session in it waits on one — a person's own, which keeps nothing live (TD-924).
     `repo` is the definition's (§4.9 *Teams*, TD-725): its reading is the
     team's, else the one its members sit in (`team_repo`, a badge no definition holds). Every Sessions
-    card that draws a summary draws the Repo facet first, with the team's lanes; the Repo page's cards draw
-    none (`team_groups`' `repo_page`, TD-1189), and the rollup reads it here.
+    card that draws a summary draws the Repo facet first, with the team's lanes (the Repo page hides its own by its
+    style, TD-4830), and the rollup reads it here.
     Only the Doing rows the card sends are shaped, the rest counted (§4.5 *The Sessions page's own time*, TD-4743);
     the Repo page, which reads them all on its *+n more*, takes the log's own entries (`called`, TD-4774)."""
     now = now or datetime.now(UTC)
