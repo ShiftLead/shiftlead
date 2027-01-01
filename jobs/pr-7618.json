@@ -5,16 +5,29 @@
  "object": "7618",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-7618",
+ "stage": "build",
+ "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2027-01-01T15:30:51.177916+00:00",
+ "entered_at": "2027-01-01T16:32:18Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "person",
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "TD-4851: pull request #7618 should stay as it is until you answer the question on TD-4851. It conflicts only because #7620 put that question and its gate on the same ledger entry. The question asks whether #7618 goes to review and merge, so curing the conflict and ending work-pushed would merge it before you answer. Nothing was pushed or closed; it is still open at 5d1af54190. After your answer, whoever takes it merges main into build-td-4851, keeps main's copy of docs/ledger/TD-4851.md, and reapplies the live-check kind, the event (live) gate and the build-waits note with ledger.py. This job was started because the installed copy does not yet have TD-3762 (#7612), which keeps such a pull request from getting a job.",
+   "by": "ao-shiftlead-job-pr-7618",
+   "to": "person",
+   "head": null,
+   "at": "2027-01-01T16:32:18Z"
+  }
+ ],
+ "closed_at": null,
+ "person_reason": "TD-4851: pull request #7618 should stay as it is until you answer the question on TD-4851. It conflicts only because #7620 put that question and its gate on the same ledger entry. The question asks whether #7618 goes to review and merge, so curing the conflict and ending work-pushed would merge it before you answer. Nothing was pushed or closed; it is still open at 5d1af54190. After your answer, whoever takes it merges main into build-td-4851, keeps main's copy of docs/ledger/TD-4851.md, and reapplies the live-check kind, the event (live) gate and the build-waits note with ledger.py. This job was started because the installed copy does not yet have TD-3762 (#7612), which keeps such a pull request from getting a job.",
+ "person_since": "2027-01-01T16:32:18Z",
+ "stops": 1
 }
