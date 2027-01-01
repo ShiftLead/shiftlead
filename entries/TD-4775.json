@@ -2,17 +2,17 @@
  "id": "TD-4775",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4775",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4775",
  "pr": 7554,
- "entered_at": "2027-01-01T02:15:03Z",
+ "entered_at": "2027-01-01T02:24:55Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "672b6379fbab0a16d738a83846af8ae017d4e3c6",
+   "head": "ac0e8fd48ac3a320b82b4d5abf4fbcf21adb57ef",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T02:15:03Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at ac0e8fd48a. The five findings of the last review are fixed, and the code reads right: what an event names, the numbers by repo, the digests, the page's swap and the one-neighbour moves. 402 tests in the 16 affected files pass here, the browser ones among them, and lint passes. One line of the design must change; two findings are minor. 1. build-changing: the control table still describes the move this pull request replaces. docs/design/4.5a-controls.md:171 (the Up next row, **grip** / **\u2912 \u2191 \u2193**) says of the Repo page \"\u2912 and a last-card \u2193 naming the whole-order Up next card beyond the repo's first or last, never an In progress card\". Since this change the page holds its repo's cards alone, and `AO.rankMoveScoped` sends \u2912 with `next` alone (the column's first card) and a move past the last with `prev` alone. \u00a74.4 *A move lands* was rewritten to say so, so the two sections now contradict each other, and a builder who follows the table would put the whole order back into `data-uprank`. Say there what \u00a74.4 says. 2. minor: \u00a74.5 *The Repo page's own time* item 2 is marked built but still tells the old behaviour as today's. docs/design/4.5-ui.md:7861 \"which the server writes bare today\", :7864 \"It holds every repo's today\", :7848 \"where today it makes a dozen or more\". The comment over `AO.qcards` in app.js (\"the box's `data-uprank`, the whole order whatever the page hides\") is likewise untrue of the Repo page now. 3. minor: the screenshots show none of what a person would see changed. The one visible change of words is the homes band's *seen 12m ago*, and the shots have no band, no pull request, no closed entry and no live divider. The browser tests cover the behaviour, so this blocks nothing.",
+   "by": "ao-shiftlead-review-td-4775",
+   "to": "build",
+   "head": "ac0e8fd48ac3a320b82b4d5abf4fbcf21adb57ef",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4775",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T02:16:11Z",
+    "ended": "2027-01-01T02:24:55Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 419344,
+      "cache_write": 168994,
+      "input": 10,
+      "output": 7474,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5854
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 32,
+      "output": 17968,
+      "cache_read": 2490788,
+      "cache_write": 203860,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4885
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T02:24:55Z"
   }
  ],
  "intent": null,
