@@ -2,22 +2,29 @@
  "id": "TD-4775",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4775",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4775",
  "pr": 7554,
- "entered_at": "2027-01-01T00:36:25Z",
+ "entered_at": "2027-01-01T00:42:57Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "672b6379fbab0a16d738a83846af8ae017d4e3c6",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T00:36:25Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 672b6379fb. The server side (events by repo, numbers by repo, digests, one-neighbour moves) reads right and its 85 tests pass. Two things must change, three are minor. 1. build-changing: `LIST_KEYS` (src/shiftlead/ui/listnews.py:19) misses fields the lists read, and its test cannot see it. A column's heading draws each member's `state_label` (repo_board.py `_people`), and `view()` draws an idle member *working* while its own subagents or shells run (ending.py `own_work`: `subagents_live` with `subagents`, `shells_live` with `shells`). I drew /repo/samscrape with a flow's `build` stage held by an idle grinder, then gave that record `subagents: 1, subagents_live: true`, and then one live shell: each moved the digest of `col-s1`, and `moved_lists` said no for both, so the event carries no `lists` and the heading is stale until the 30 s poll. The design's list of what waits for the poll names *waiting* alone, and says of it that no field of the record moves; here one does. `test_every_field_the_lists_read_is_tried` compares the hand-written `READ` plus five more names with `LIST_KEYS`, so it holds the list to itself, and nothing tries `scale`, `superseded_by` or `sit_out`. The entry asks for a test that *finds* which fields the lists read, and the design says it is held to the code \"as `ROW_KEYS` is\" (tests/test_ui_inbox_kept.py `_fields_read`, which records the reads and changes each). Name what moves the heading (its liveness and whether there is any, not each count, if re-reads are to stay few), and write the test that discovers the fields from the page's own draw. 2. build-changing: the page's half of the re-read has no test. No test runs `swapBoxes`, `held`, `AO.letGoMoved` or `AO.pressOut` on a Repo page: tests/test_ui_repo_reread.py's stub holds no digest, so it takes `swapAll`, and tests/test_ui_repo_kinds.py deletes every `data-have` first. A broken partial swap would leave the suite green. Done-when lines with no test: a re-read with nothing moved replaces no element; a moved claim's line leaves Waiting on you's elements and a half-typed reply in it; a row a press took out whose write failed comes back, and a press's result is never drawn back; an unfolded list, a wider window, a Doing pick, an open *not shown* fold and an anchor's landing stand over both kinds of re-read; the live divider, the size line and a session turned *waiting* are drawn by the poll; another repo's card moved in Up next leaves this page's columns' digests equal. The equal-digest test also lacks the second home and the answered row the entry names, and does not check that each age reads the hour after the page's tick. Entry archived as Resolved with these open. 3. minor: an event that names the repo while a read for the same rows is out is dropped. `reread` (app.js, `if (busy) { if (String(q) !== inflight) again = true; return; }`) returns without asking again; under node, a second `lists: [\"r\"]` whose timer fires while the first read is out makes no fetch, then or after the answer. The line is older than this change, but the next delta used to repair it and now only the poll or another named event does, and a `rows` number is already taken as held by then. It needs a read out for longer than the 1.5 s gather, which the entry's own 1.0 to 2.6 s reaches. Ask again when an event asked. 4. minor: every repo's number can move with no `rows` event sent. `RowsKeeper._put` keeps `_unsaid_all` from a build that was not whole, but `build_once` pushes only where `moved or inbox_moved`. A hold ending over a row in the Inbox part alone in a build that is not whole, then a whole build with nothing else moved: the numbers went 1 to 2, `rev` stayed 1, and no event was sent (run on the test file's own `Built`). Push where a repo's number moved too. 5. minor: the archived entry's Log reads \"archived: Resolved \u2014 /var/tmp/shiftlead-1000/f9cbc204/why.md\": the scratch file's path was written in place of its words.",
+   "by": "ao-shiftlead-review-td-4775",
+   "to": "build",
+   "head": "672b6379fbab0a16d738a83846af8ae017d4e3c6",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4775",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T00:36:33Z",
+    "ended": "2027-01-01T00:42:57Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1832564,
+      "cache_write": 199350,
+      "input": 26,
+      "output": 14453,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2505
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T00:42:57Z"
   }
  ],
  "intent": null,
