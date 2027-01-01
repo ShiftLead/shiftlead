@@ -1,36 +1,6 @@
 {
- "base": "31393b0ca1d56083c1312dee256ee7028364fd20",
- "coverage": {
-  "below": [],
-  "figures": {
-   "changed": 91.89,
-   "whole": 94.43
-  },
-  "ignored": 10061,
-  "result": "/home/kmaster/.shiftlead/audits/ao-grind/tests-audit/coverage.json",
-  "tools": {
-   "python": {
-    "changed": 91.89,
-    "whole": 94.43
-   }
-  },
-  "uncovered_lines": 389,
-  "unlisted": 24,
-  "unresolved": 4
- },
- "ended": {
-  "at": "2026-12-31T15:24:48Z",
-  "by": "ao-shiftlead-audit-ao-grind-tests-audit",
-  "outcome": "findings-filed",
-  "reason": "TD-4793, TD-4794, TD-4795, TD-4796, TD-4797, TD-4798, TD-4799, TD-4800, TD-4801 filed; lines added to TD-4507, TD-4511, TD-4523, TD-4546, TD-4548, TD-4549, TD-4554, TD-4555, TD-4570, TD-4571, TD-4579, TD-4581, TD-4675, TD-4676"
- },
- "filing": 7505,
- "filing_gate": {
-  "at": "2026-12-31T15:24:53Z",
-  "outcome": "merged",
-  "reason": "merged at 5da8642fe457"
- },
- "filing_head": "5da8642fe4575d684117c1e0eb4e6c1c38e4d1cf",
+ "base": "f9e3a8dceaaddc4ef07e59ebb84b1854fe9dbcd1",
+ "ended": null,
  "handed": [
   {
    "pr": 5780,
@@ -42,10 +12,9 @@
   }
  ],
  "holder": null,
- "measure": "done",
- "measure_by": "2026-12-31T11:08:24Z",
- "offers": 1,
+ "measure": "queued",
+ "measure_by": "2027-01-01T01:53:11Z",
+ "offers": 0,
  "read_from": "31393b0ca1d56083c1312dee256ee7028364fd20",
- "slot_at": "2026-12-31T11:40:53Z",
- "started_at": "2026-12-31T11:40:19Z"
+ "started_at": "2027-01-01T04:00:34Z"
 }
