@@ -161,7 +161,8 @@ def test_a_repos_push_carries_the_repos_pr_marks_once_for_every_stream(tmp_path,
 def test_every_stream_takes_a_repos_marks_alone(tmp_path, monkeypatch):
     """TD-670: a light stream (Focus, the Inbox) is sent a repo's root and PR marks, never its facts —
     which run to most of a megabyte a push — on every push, which the Inbox re-reads on; a dropped
-    repo is `pr_marks: null`. A full stream takes the same (TD-4810): its page reads no reading either."""
+    repo is `pr_marks: null`. A full stream takes the same (TD-4810): its page reads no reading either. It
+    takes `lists` besides, the repos whose Repo page the push can have moved (TD-4775)."""
 
     def pushed(g1, g2):
         root = g1["repo"]
@@ -181,7 +182,8 @@ def test_every_stream_takes_a_repos_marks_alone(tmp_path, monkeypatch):
         {"event": "repos", "root": root, "pr_marks": None},
     ]
     full = [e for e in received(client(monkeypatch, tmp_path, pushed), "/events") if e["event"] == "repos"]
-    assert full == light
+    assert [{k: v for k, v in e.items() if k != "lists"} for e in full] == light
+    assert [e.get("lists") for e in full] == [["samscrape"]] * 3
 
 
 def test_the_groups_are_built_off_the_loop(tmp_path, monkeypatch):

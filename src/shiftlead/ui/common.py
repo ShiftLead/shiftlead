@@ -1316,7 +1316,8 @@ def live_divider(p: Mapping[str, Any] | None, rows: list[dict[str, Any]], name: 
     (newest first, each with its closing `sha`) gains `live`, its `close_state`, the rows not yet live are put
     first, and the line is `{n, text, held, repo}` — `n` the rows above it, so the index it is drawn before
     (the column's foot when live is older than every row; *not yet live (n)*, no words at 0), `text`
-    *live a1b2c3d · #2146 · promoted 15:10 by auto · 2h ago* (no promoter words when `by` is unknown), `held`
+    *live a1b2c3d · #2146 · promoted 15:10 by auto* (no promoter words when `by` is unknown), `at` and `age` the
+    promote's, drawn after it, `held`
     *rolled back to <sha>* while the repo holds. `{}` with no `promote:` block; `{unknown: why}` and no line
     while live is unknown."""
     if not p:
@@ -1330,17 +1331,21 @@ def live_divider(p: Mapping[str, Any] | None, rows: list[dict[str, Any]], name: 
     live = str(p["live"])
     got = p.get("promoted") if isinstance(p.get("promoted"), Mapping) else {}
     words = [f"live {live[:7]}"]
+    when = ""  # the promote's instant, its age drawn apart from the words for the page's tick (TD-4775)
     m = SQUASH_PR.search(str(got.get("subject") or ""))
     if m:
         words.append(f"#{m.group(1)}")
     if got.get("by") and (t := instant(got.get("at"))):
         here = t.astimezone()
         clock = here.strftime("%H:%M" if here.date() == now.astimezone().date() else "%m-%d %H:%M")
-        words += [f"promoted {clock} by {got['by']}", _age(got.get("at"), now)]
+        words.append(f"promoted {clock} by {got['by']}")
+        when = str(got.get("at"))
     held = p.get("held") if isinstance(p.get("held"), Mapping) else None
     return {
         "n": n,
         "text": " · ".join(w for w in words if w),
+        "at": when,
+        "age": _age(when, now),
         "held": f"rolled back to {str(held.get('sha') or '')[:7]}" if held else "",
         "repo": name,
         "press": p.get("elsewhere") is None,  # no **Promote** where another home promotes it (§4.4c)

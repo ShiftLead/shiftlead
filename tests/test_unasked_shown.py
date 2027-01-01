@@ -11,6 +11,7 @@ import subprocess
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import unaged
 from fastapi.testclient import TestClient
 
 from shiftlead import cli
@@ -134,7 +135,7 @@ def page(monkeypatch, tmp_path, fleet, reads=None):
     r = reading(root)
     r["pr_orders"]["reads"] = reads or {}
     monkeypatch.setattr(ui, "LocalClient", fake({root: r}, fleet))
-    html = TestClient(ui.create_app()).get("/repo/samscrape").text
+    html = unaged(TestClient(ui.create_app()).get("/repo/samscrape").text)
     return html[html.index('id="prs"') : html.index('id="completed"')]
 
 
