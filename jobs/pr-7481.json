@@ -9,19 +9,23 @@
  "holder": null,
  "branch": "td4771-docs-audit-findings",
  "pr": 7481,
- "entered_at": "2027-01-01T08:09:36Z",
+ "entered_at": "2027-01-01T08:10:23Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "verdicts": {
   "review": {
    "head": "3482eafdc96bd2e2f0b34b61c40a528f9fdb84af",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "3482eafdc96bd2e2f0b34b61c40a528f9fdb84af",
+   "passed": true
   }
  },
  "history": [
@@ -42,7 +46,21 @@
    "to": "protected-read",
    "head": "3482eafdc96bd2e2f0b34b61c40a528f9fdb84af",
    "at": "2027-01-01T08:09:36Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "3482eafdc96bd2e2f0b34b61c40a528f9fdb84af",
+   "at": "2027-01-01T08:10:23Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "3482eafdc96bd2e2f0b34b61c40a528f9fdb84af",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
