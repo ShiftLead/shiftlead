@@ -2,17 +2,18 @@
  "id": "TD-4843",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4843",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4843",
  "pr": 7600,
- "entered_at": "2027-01-01T10:27:24Z",
+ "entered_at": "2027-01-01T10:31:28Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "699a1bdba451ef01448173228e9bf4e8883e2144",
+   "head": "38865a9e536df38ded11fdfae8453f0ff706c699",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T10:27:24Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read 38865a9e; all minor. (1) TD-4843 'Not worth keeping if', third clause: compares with 330 ms read in a private window, while TD-4851 reads with a kept compiled script, which the design says alone removes 50-90 ms; compare with a same-method figure (the design's own 357 ms at load 15.6-16.8). (2) How the figure is read: a read whose app.js missed the cache judges nothing, and the smoke needs all 3 of its 3 reads (smoke_tasks.judge), with no replacement read, so one miss leaves a page unjudged. (3) 4.5 says 'on a repeat load, as the budget reads it (Page loads)', but Page loads reads the second load and this figure is now read after three unread loads. (4) TD-4849 and 4.5 item 3 name one case where a ledger move also sends a summary; an entry closing is a second, since it moves the Completed rows inside TDs in motion. (5) Synopsis, What it assumes, second bullet ('If not, the same holds') does not say plainly what changes.",
+   "by": "ao-shiftlead-first-read-td-4843",
+   "to": "second-read",
+   "head": "38865a9e536df38ded11fdfae8453f0ff706c699",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4843",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T10:28:19Z",
+    "ended": "2027-01-01T10:31:28Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1269765,
+      "cache_write": 125072,
+      "input": 24,
+      "output": 16025,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7875
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 13437,
+      "cache_read": 1057854,
+      "cache_write": 124944,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.74
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T10:31:28Z"
   }
  ],
  "intent": null,
