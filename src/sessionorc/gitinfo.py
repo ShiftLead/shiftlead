@@ -540,8 +540,8 @@ def no_checkout(directory: Path | str, timeout: float = 5.0) -> bool:
 def work_left(git: Any) -> str | None:
     """Why a checkout is not *clean and pushed*, from a record's `git` fields, or None when it is
     (design §6 rule 2, §4.2 *One measure*). **Unknown is work left**: no fields yet, or a count
-    that is not a number, reads `UNKNOWN` — known, not merely absent. The one test the tick's
-    wanted restart, a person's Restart and `ao team stop --close` share (TD-250), so the three
+    that is not a number, reads `UNKNOWN` — known, not merely absent. The one test a person's Restart
+    and `ao team stop --close` share (TD-250), so the two
     cannot drift; `unpushed` is the host agent's one measure (TD-080) and nothing is run here."""
     if not isinstance(git, dict) or not all(
         isinstance(git.get(k), int) and not isinstance(git.get(k), bool) for k in ("dirty", "unpushed")

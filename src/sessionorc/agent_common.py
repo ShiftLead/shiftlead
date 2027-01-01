@@ -44,7 +44,6 @@ from sessionorc.models import (
     normalize_review,
     owner_word,
     report_line,
-    winding,
 )
 from sessionorc.start_hooks import START_HOOKS_LAUNCH_TIMEOUT
 
@@ -79,18 +78,12 @@ DERIVE_EVERY = timedelta(minutes=5)
 MODEL_EVERY = timedelta(seconds=30)
 CONTEXT_EVERY = timedelta(minutes=1)  # the context reading, unattended records only (§6 rule 5, TD-190)
 LINKS_EVERY = timedelta(minutes=1)  # the transcript's printed URLs, from a cursor (§4.2 `links`, TD-543)
-LANE_NEWS_NAMED = 5  # rule 6's note names this many new entries, then *and n more* (§6, TD-195)
 OWED_NAMED = 3  # rule 4's owed clause names this many owed outcomes, then *and n more* (§6, TD-258)
 # §6 *Schedule* (TD-133): a reset found later than this after it passed is counted and starts nothing —
 # a stale reading when the schedule is set, or an agent down across it — so a team starts at a reset
 SCHEDULE_LATE = timedelta(hours=1)
 # §6 *Schedule* (TD-3956): after the homes' files answer a scheduled start with a wait, they are asked again no sooner
 SCHEDULE_ASK_PAUSE = timedelta(minutes=1)
-# §4.10 *A lapsed cache is started again, not rung* (TD-459, built by TD-467): the tool's prompt-cache
-# lifetime, and the context (tokens) over which a start on the brief writes less than a ring that
-# re-writes the whole context (the ADR's break-even). Neither is a setting until a reading says one should be
-CACHE_LIFETIME = timedelta(hours=1)
-CACHE_FLOOR = 100_000
 # §6 rule 3 *A stopped team's seats are held* (`work._last_word`): the ends within this of a team's newest are read
 # together as the team's ending
 FINISHED_SETTLE = timedelta(minutes=10)
@@ -153,10 +146,6 @@ RESUME_MIN = timedelta(minutes=10)
 # exit inside the window is the person's.
 RESTART_CEILING = 3
 RESTART_WINDOW = timedelta(hours=2)
-# A run that pushes its own work each time is not counted by `RESTART_CEILING`, yet a run that fills its
-# context fast and pushes a trivial commit each time is still a loop: its wanted restarts count toward this
-# ceiling of their own, read over `_counted(…, pushed=True)` (design §4.9a *A pushed commit is new work*, TD-1900).
-RESTART_PUSHED_CEILING = 6
 # A record a tick restart has just created is not judged crashed for this long (TD-186): the run it
 # replaced may still be ending, and what it reports then is not the new run's.
 RESTART_SETTLE = timedelta(seconds=60)
@@ -182,8 +171,7 @@ SCALE_STEP = timedelta(minutes=10)
 # how long a background shell task reads as the session working on its own (§4.2 *A background shell
 # task*, TD-766): a shell sends no heartbeat, and the waits it holds — CI, a deploy — run long
 SHELL_WAIT = timedelta(hours=2)
-# §6 rules 2 and 4 (TD-103 slice 4): how long a member sits hook-confirmed idle with open work before
-# the one nudge, and how long a wanted restart held by work left waits before it is the Inbox's.
+# §6 rule 4 (TD-103 slice 4): how long a member sits hook-confirmed idle with open work before the one nudge.
 IDLE_NUDGE = timedelta(minutes=20)
 # §4.9c act 4 *Nudged before it is replaced* (TD-3459): how long a stage's, a job's or an audit's holder is at rest
 # before its one line, how far apart one host types two such lines (one at a time, so sessions stopped together start
@@ -203,17 +191,6 @@ FILING_AFTER = timedelta(days=1)
 # §6 rule 5 (TD-190): the context-bound line is typed again after this, while the member is still
 # idle and over its bound.
 CONTEXT_AGAIN = timedelta(minutes=20)
-# Rule 7 (§6, TD-217 slice 3): a source of a record's brief that reads otherwise, as merged, marks
-# `brief_changed` once the difference has stood this long unchanged — a run of merges is one change.
-# Read at the reports' cadence (`DERIVE_EVERY`), detached from the tick: each read is a `git show`.
-BRIEF_SETTLE = timedelta(minutes=10)
-# Rule 7's clause on every `ao` reply to a member whose record carries `brief_changed` (TD-217 slice 4)
-BRIEF_CLAUSE = (
-    "your brief changed — it applies from your next entry: finish the one you hold, merged, dropped or waiting,"
-    ' then `ao progress restart --why "brief changed"`'
-)
-# and its second trigger's (§4.9c *Switching*, TD-309 slice 5), to a member whose record carries `relaunch`
-FLOW_CLAUSE = 'your team\'s flow changed — finish what you hold, then `ao progress restart --why "flow changed"`'
 # What a relaunch replaces in a launch record (§4.9c): each as handed, an absent one removed; the rest stands.
 # `profile` (TD-619) is replaced as handed and **kept** when absent: a launch without one is the default
 # profile's, so a client that does not hand it yet must not move a member onto the default. `name` (TD-703,
@@ -416,15 +393,13 @@ def fill_lapses(mark: Any) -> bool:
     return isinstance(mark, dict) and mark.get("why") == "fill" and not mark.get("held")
 
 
-def restart_waits(
-    restart_wanted: Any, restart_ceiling: Any, restart_blocked: Any, superseded_by: Any, state: Any
-) -> dict[str, Any] | None:
+def restart_waits(restart_wanted: Any, restart_ceiling: Any, superseded_by: Any, state: Any) -> dict[str, Any] | None:
     """The one test of *this record's mark draws a restart row* (§4.5a **Inbox row: restart**, §4.4 *A holder
     waiting on a restart is not stalled*, TD-1856): `{at, word, lapses}` — the mark's own time, its short word and
-    whether it is a plain fill mark that lapses (`fill_lapses`) — else None. Not superseded; a `restart_ceiling` or
-    `restart_blocked` dict whatever the record reads; an `early` `restart_wanted` only while it reads idle or
+    whether it is a plain fill mark that lapses (`fill_lapses`) — else None. Not superseded; a `restart_ceiling`
+    dict whatever the record reads; an `early` `restart_wanted` only while it reads idle or
     exited. The short word: *restart wanted · repeats <ref>* or *restart wanted · early*; *brief lost twice*,
-    *fills exhausted* or *restarts exhausted* for a ceiling, by its `why`; *restart held*. The Inbox row's full
+    *fills exhausted* or *restarts exhausted* for a ceiling, by its `why`. The Inbox row's full
     words stay the UI's; the Inbox's `restart_mark`, the told row and the Queue's row word all read this."""
     if superseded_by:
         return None
@@ -432,8 +407,6 @@ def restart_waits(
         why = restart_ceiling.get("why")
         word = {"lost-brief": "brief lost twice", "fill": "fills exhausted"}.get(str(why), "restarts exhausted")
         return {"at": str(restart_ceiling.get("at") or ""), "word": word, "lapses": fill_lapses(restart_ceiling)}
-    if isinstance(restart_blocked, dict):
-        return {"at": str(restart_blocked.get("at") or ""), "word": "restart held", "lapses": False}
     if isinstance(restart_wanted, dict) and restart_wanted.get("early") and state in ("idle", "exited"):
         repeat = restart_wanted.get("repeat")
         ref = repeat.get("ref") if isinstance(repeat, dict) else None
@@ -442,24 +415,9 @@ def restart_waits(
     return None
 
 
-_COUNT_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
-
-
-def pushed_ceiling_words(count: Any) -> str:
-    """The words of a `why: pushed` `restart_ceiling` (§4.5a **Inbox row: restart**, §4.9a *A pushed commit is
-    new work*, TD-1900), the Inbox row's and the card's slot's: *restarts exhausted · 6 in 2 h — pushed restarts
-    counted, it restarted six times in two hours*, `count` the mark's."""
-    n = count if isinstance(count, int) and not isinstance(count, bool) else None
-    said = _COUNT_WORDS[n] if n is not None and 0 <= n < len(_COUNT_WORDS) else (str(n) if n is not None else "?")
-    return (
-        f"restarts exhausted · {n if n is not None else '?'} in 2 h — pushed restarts counted, "
-        f"it restarted {said} times in two hours"
-    )
-
-
 def restart_waits_of(rec: Any) -> dict[str, Any] | None:
     """`restart_waits` read from a `Session`'s own fields."""
-    return restart_waits(rec.restart_wanted, rec.restart_ceiling, rec.restart_blocked, rec.superseded_by, rec.state)
+    return restart_waits(rec.restart_wanted, rec.restart_ceiling, rec.superseded_by, rec.state)
 
 
 def ended_unheld(s: Session) -> bool:
@@ -1419,36 +1377,20 @@ def _new_done(done: Any, earlier: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [d for d in (done or []) if isinstance(d, dict) and not seen(d)]
 
 
-def _counted(restarts: list[Any], now: datetime, pushed: bool = False) -> list[dict[str, Any]]:
+def _counted(restarts: list[Any], now: datetime) -> list[dict[str, Any]]:
     """The `restarts` entries that count toward `RESTART_CEILING` now (design §4.9a *What counts
-    toward the ceiling*, §6 rule 1; TD-249 slice 3): those inside `RESTART_WINDOW`, leaving out a
-    `wanted` restart that carried new work — its `done` holds something no entry in the window
-    before its own held. A crash, a fill, a failed replay and a wanted restart with nothing new
-    (an early one a person let run, a repeat) count; an entry written before the fields has no
-    `done` and counts. A `person` entry — the one a person's Restart leaves — never counts,
-    nor a `login-move` that launched (§4.9e *A session moves down the list*).
-    A `wanted` entry carrying a
-    `pushed` sha (§4.9a *A pushed commit is new work*, TD-1900) carried new work too and is left out; with
-    `pushed=True` the count is `RESTART_PUSHED_CEILING`'s: this one's entries and, beside them, those left out
-    only for a push — a `pushed` sha and no new `done` (one with a new `done` counts toward neither)."""
+    toward the ceiling*, §6 rule 1; TD-249 slice 3): those inside `RESTART_WINDOW`. A crash, a fill and a failed
+    replay count. A `person` entry — the one a person's Restart leaves — never counts, nor a `login-move` that
+    launched (§4.9e *A session moves down the list*)."""
     entries = [r for r in restarts if isinstance(r, dict)]
     out = []
-    for i, r in enumerate(entries):
+    for r in entries:
         if not _recent(r.get("at"), now, RESTART_WINDOW):
             continue
         if r.get("why") == "person":
             continue  # a person's Restart never counts toward the ceiling it lifts (§6 rule 2, TD-250)
         if r.get("why") == "login-move" and not r.get("error"):
             continue  # a move down the login list spends nothing (§4.9e *A session moves down the list*, TD-2069)
-        if r.get("why") == "wanted" and not r.get("error"):
-            try:
-                at = _parse(str(r.get("at")))
-            except ValueError:
-                at = now
-            if _new_done(r.get("done"), [e for e in entries[:i] if _recent(e.get("at"), at, RESTART_WINDOW)]):
-                continue
-            if r.get("pushed") and not pushed:
-                continue
         out.append(r)
     return out
 
@@ -1636,57 +1578,6 @@ def rest_from(s: Session, questions: Iterable[Any] = ()) -> datetime | None:
             if (at := instant(v)) is not None:
                 times.append(at)
     return max(times) if times else None
-
-
-def cache_lapsed(s: Session, now: datetime) -> dict[str, Any] | None:
-    """A member whose ring would re-write a lapsed cache (design §4.10 *A lapsed cache is started
-    again, not rung*, TD-459): hook-confirmed `idle` for longer than `CACHE_LIFETIME`, its context
-    reading over `CACHE_FLOOR`. Returns the `restarts` entry's `{idle, context}` — the hours idle,
-    rounded, and the tokens — or None. Only the cache's half: rule 7's precondition is `tick_ready`."""
-    if s.state != "idle" or not s.told:
-        return None
-    tokens = (s.context or {}).get("tokens")
-    if not isinstance(tokens, int) or tokens <= CACHE_FLOOR:
-        return None
-    try:
-        idle = now - _parse(s.since)
-    except (TypeError, ValueError):
-        return None
-    if idle <= CACHE_LIFETIME:
-        return None
-    return {"idle": round(idle.total_seconds() / 3600, 1), "context": tokens}
-
-
-def cache_restarts(s: Session, now: datetime) -> bool:
-    """Whether the doorbell would restart `s` rather than ring it (§4.10, TD-467), as far as the record
-    says: its cache lapsed and rule 7's precondition holds. `read_when`'s `cache`, for a record of the
-    caller's own host — a node's member is rung."""
-    return cache_lapsed(s, now) is not None and tick_ready(s, now)
-
-
-def tick_ready(s: Session, now: datetime) -> bool:
-    """Rule 7's precondition for the tick's own restart of an idle member, as the record holds it (design
-    §6 rule 7, rule 5's): supervised and unattended, not a seat or sat out, not superseded, suspended or
-    gated, hook-confirmed `idle` with nothing pending, no claim in progress, nothing declared, its git
-    fields known and showing nothing uncommitted or unpushed, not past its stop or in a wrap-up. The
-    home's own halves — the profile's gate, *just restarted*, the host — are the caller's."""
-    return bool(
-        s.supervised
-        and s.unattended
-        and s.seat is None
-        and not s.sit_out
-        and not s.superseded_by
-        and not s.suspended
-        and not s.gated
-        and s.state == "idle"
-        and s.told
-        and not s.pending
-        and not s.out_of_work
-        and not s.restart_wanted
-        and not any(e.status == "claimed" and e.source == "declared" for e in s.progress)
-        and not (winding(s) or (s.run_until and now >= _parse(s.run_until)))
-        and clean_and_pushed(s.git)
-    )
 
 
 def _usage_key(adapter: Any, name: str, profile: str) -> tuple[str, str]:

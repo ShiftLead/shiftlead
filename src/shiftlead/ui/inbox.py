@@ -48,7 +48,6 @@ from sessionorc.agent_common import (
     STALL_AFTER,
     fill_ceiling,
     fill_lapses,
-    pushed_ceiling_words,
     restart_waits,
 )
 from sessionorc.client import call_sync
@@ -176,7 +175,7 @@ STATE_SUBJECTS = {
     "alarm": "identity alarm",
 }
 # …and the restart row's, by which of its marks raised it: what `restart_mark`'s words open with
-RESTART_SUBJECTS = ("brief lost twice", "fills exhausted", "restarts exhausted", "restart held", "restart wanted")
+RESTART_SUBJECTS = ("brief lost twice", "fills exhausted", "restarts exhausted", "restart wanted")
 
 
 def state_kind(v: dict[str, Any]) -> str:
@@ -212,14 +211,14 @@ def state_kind(v: dict[str, Any]) -> str:
 def restart_mark(v: dict[str, Any]) -> tuple[str, str] | None:
     """Design §4.5a **Inbox row: restart** (§6 *Keeping a team running*, TD-103 slice 5): `(the
     mark's own time, the row's words)` for a record the tick could not restart — at a ceiling,
-    held by work left, or an `early` `restart_wanted` that neither a controller nor the tick acts
-    on (§4.9a) — else None. The words are fixed, from the record's fields: an early one says what
+    or an `early` `restart_wanted` that no controller acts on (§4.9a) — else None. The words are fixed, from the
+    record's fields: an early one says what
     decided it (`restart_wanted.decided`, the host agent's reading — *early: nothing reported done
     this run*, *repeats TD-229: reported done by an earlier run too*; TD-249 slice 6), and its `why`
     is the session's own sentence, shown as such and never acted on. Whether the record has a row at all is the
     one reader's (`restart_waits`, TD-1863), which the told row and the Queue's row word read too."""
-    ceiling, held, wanted = v.get("restart_ceiling"), v.get("restart_blocked"), v.get("restart_wanted")
-    if restart_waits(wanted, ceiling, held, v.get("superseded_by"), v.get("state")) is None:
+    ceiling, wanted = v.get("restart_ceiling"), v.get("restart_wanted")
+    if restart_waits(wanted, ceiling, v.get("superseded_by"), v.get("state")) is None:
         return None
     if isinstance(ceiling, dict):
         n = ceiling.get("count")
@@ -232,17 +231,9 @@ def restart_mark(v: dict[str, Any]) -> tuple[str, str] | None:
         if ceiling.get("why") == "fill":
             # the card's line (§6 rule 3 *The ceiling is a rate, not a stop*, TD-1422): a plain mark lapses
             return str(ceiling.get("at") or ""), fill_words(ceiling)
-        if ceiling.get("why") == "pushed":
-            # the pushed restarts' own ceiling (§4.9a *A pushed commit is new work*, TD-1900)
-            return str(ceiling.get("at") or ""), pushed_ceiling_words(ceiling.get("count"))
         return str(ceiling.get("at") or ""), (
             f"restarts exhausted · {n} in 2 h — it exited on its own each time and the host agent restarted it "
             "up to its ceiling"
-        )
-    if isinstance(held, dict):
-        return str(held.get("at") or ""), (
-            f"restart held: {held.get('dirty')} uncommitted and {held.get('unpushed')} unpushed in its checkout "
-            "— it is restarted by itself the moment they are pushed"
         )
     if isinstance(wanted, dict):
         why = _first_line(wanted.get("why") or "") or "no reason given"

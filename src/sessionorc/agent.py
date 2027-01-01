@@ -95,7 +95,6 @@ from sessionorc import work as work_mod
 from sessionorc.agent_attention import AttentionMixin
 from sessionorc.agent_ci import CiMixin
 from sessionorc.agent_common import (  # re-exported: callers and tests read these from the agent
-    _COUNT_WORDS,  # noqa: F401
     _CSI,  # noqa: F401
     _ESC_OTHER,  # noqa: F401
     _LINE_BREAKS,  # noqa: F401
@@ -104,10 +103,6 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     BACKUP_KEEP,  # noqa: F401
     BACKUP_MEMBERS,  # noqa: F401
     BOARD_EVERY,  # noqa: F401
-    BRIEF_CLAUSE,  # noqa: F401
-    BRIEF_SETTLE,  # noqa: F401
-    CACHE_FLOOR,  # noqa: F401
-    CACHE_LIFETIME,  # noqa: F401
     CLOSED_KEEP,  # noqa: F401
     COMPOSER_LINES,  # noqa: F401
     CONTEXT_AGAIN,  # noqa: F401
@@ -134,7 +129,6 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     FIRST_PROMPT_HOOK_WAIT,  # noqa: F401
     FIRST_PROMPT_NO_HOOK,  # noqa: F401
     FIRST_PROMPT_TRIES,  # noqa: F401
-    FLOW_CLAUSE,  # noqa: F401
     GH_TIMEOUT,
     GIT_EVERY,  # noqa: F401
     HELD_MAIL,  # noqa: F401
@@ -143,7 +137,6 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     ID_RECHECK,  # noqa: F401
     IDLE_NUDGE,  # noqa: F401
     INTENT_FIELDS,  # noqa: F401
-    LANE_NEWS_NAMED,  # noqa: F401
     LAUNCH_KEYS,  # noqa: F401
     LEASE_TTL,  # noqa: F401
     LIMIT_DIALOG_LINES,  # noqa: F401
@@ -181,7 +174,6 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     REPOS_EVERY,  # noqa: F401
     RESTART_CEILING,  # noqa: F401
     RESTART_EARLY,  # noqa: F401
-    RESTART_PUSHED_CEILING,  # noqa: F401
     RESTART_SETTLE,  # noqa: F401
     RESTART_WINDOW,  # noqa: F401
     RESUME_MIN,  # noqa: F401
@@ -268,8 +260,6 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     _Wait,  # noqa: F401
     _without_finished_designs,  # noqa: F401
     backup_store,  # noqa: F401
-    cache_lapsed,  # noqa: F401
-    cache_restarts,  # noqa: F401
     cap_window,  # noqa: F401
     claim_draft,  # noqa: F401
     claim_entries,  # noqa: F401
@@ -289,7 +279,6 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     own_question,  # noqa: F401
     permission_word,
     person_only,  # noqa: F401
-    pushed_ceiling_words,  # noqa: F401
     read_checkout,  # noqa: F401
     read_draft_claim,  # noqa: F401
     rest_from,  # noqa: F401
@@ -301,7 +290,6 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     stage_rest,  # noqa: F401
     stat_dir,  # noqa: F401
     subagents_live,  # noqa: F401
-    tick_ready,  # noqa: F401
     write_draft_claim,  # noqa: F401
     write_model_file,  # noqa: F401
 )
@@ -1126,9 +1114,6 @@ class HostAgent(
         self._left_watch = memory_mod.LeftWatch()  # the left-behind spell's run of walks (§4.6, TD-2137)
         self._seat_count_task: asyncio.Task[None] | None = None  # §6 rule 3's `gh` read, detached
         self._seat_counted_at = datetime.min.replace(tzinfo=UTC)
-        # rule 7's mark (TD-217 slice 3): the detached read of every brief's sources, when it last
-        # ran, and per record the blob ids that first read otherwise and since when
-        self._brief_task: asyncio.Task[None] | None = None
         # rule 10 (TD-258): the detached run of the cadence check, one PR a run, and when it last ran
         self._cadence_task: asyncio.Task[None] | None = None
         self._cadence_read_at = datetime.min.replace(tzinfo=UTC)
@@ -1159,8 +1144,6 @@ class HostAgent(
         self._defs_lock = asyncio.Lock()
         self._defs_task: asyncio.Task[None] | None = None
         self._defs_read_at = datetime.min.replace(tzinfo=UTC)
-        self._brief_read_at = datetime.min.replace(tzinfo=UTC)
-        self._brief_differs: dict[str, tuple[tuple[str, ...], datetime]] = {}
         # §6 *A reading the gate can no longer trust* (TD-233 slice 4): the accounts told of a pause
         # on a projection while it stands, and the day each was last told its usage is unknown
         self._projection_noted: set[str] = set()
@@ -2358,7 +2341,7 @@ class HostAgent(
         under a new name that **succeeds** the ended record `succeeds` names, across names — the replay
         of a renamed member, or a person's Start pairing a newcomer with its orphan. As a resume under
         another id does (§4.4a), the old record's mail moves to the new one and the old one records
-        `superseded_by`; at the home its claims in progress and its `lane_seen` are copied over, every
+        `superseded_by`; at the home its claims in progress are copied over, every
         record's and every launch record's `controllers` naming the old address name the new one, and
         its launch record goes (`_carry`). Admitted as `keep_mail` is — the person, the home's own
         replay, or a controller of the old record — and refused beside `resume`, `keep_mail` or
@@ -2912,7 +2895,7 @@ class HostAgent(
                 self._succeed(succeeding, s)
             self._adopt_orphans(self._address(s))  # its name's orphaned questions are its own again (§4.10)
             if self.mode != "node":
-                if prompt_from:  # what the prompt was made from, as this create's client read it (§6 rule 7)
+                if prompt_from:  # what the prompt was made from, as this create's client read it (§6)
                     s.brief = await asyncio.to_thread(brief.record, prompt_from, False)
                     self.store.save(s)
                 if s.supervised:
@@ -2952,7 +2935,7 @@ class HostAgent(
         record that is neither exited nor closed — and no pane, no run log, no conversation yet.
         Called from `create` under its locks, with `given` its own arguments as they stand. With
         `state="closed"` it is a `held` seat's record (§6 rule 3, TD-410): the same record, holding no
-        slot, whose `lane_seen` is empty so everything in its lane is the first fill's."""
+        slot."""
         if given.get("resume"):
             raise RpcError("start_at is a fresh start: a resume runs now or not at all (design §6 Start time)")
         previous_run, freed = await self._take_name(holder)
@@ -3009,7 +2992,6 @@ class HostAgent(
         if state == "closed":
             s.closed_at = s.created
             s.closer = {"by": "start", "why": "held"}
-            s.lane_seen = {"at": s.created, "ids": []}
         # a held seat's record keeps the mail as its fill would (§6 rule 3, TD-410): a question to the
         # last run's manager is in its inbox, so the first tick reads it as due and fills the seat
         kept = state == "closed" and bool(given.get("keep_mail")) and isinstance(holder, Session)
@@ -3222,7 +3204,7 @@ class HostAgent(
 
     def _carry(self, old: Session, new: Session, *, mark: bool = True) -> None:
         """The home's half of a succession across names (design §4.9, TD-706): `old`'s claims in progress
-        and its `lane_seen` and `released` copied onto `new`, so the lease and rule 6's memory hold across the name;
+        and its `released` marks copied onto `new`, so the lease and the marks hold across the name;
         every record of this host and every launch record whose `controllers` name the old address name
         the new one, so a renamed lead is still each member's controller (a node's own records take
         theirs at their node, routed by `_carry_controllers` from the rewritten launch record, TD-712).
@@ -3237,10 +3219,8 @@ class HostAgent(
             *new.progress,
             *(copy.deepcopy(e) for e in old.progress if e.status == "claimed" and e.ref not in held),
         ]
-        if old.lane_seen is not None:
-            new.lane_seen = copy.deepcopy(old.lane_seen)
         if old.released:
-            new.released = copy.deepcopy(old.released)  # rule 6's other memory, beside it (TD-1706)
+            new.released = copy.deepcopy(old.released)  # a dropped work order stays dropped (TD-1706)
         for r in self.sessions.values():
             if r is not old and a in r.controllers:
                 r.controllers = list(dict.fromkeys(b if c == a else c for c in r.controllers))
@@ -4318,7 +4298,7 @@ class HostAgent(
         do — an `early` or a `repeat` declaration, a member at its ceiling, one a person closed —
         said in one press and then done the tick's way. The record is closed if it is still there,
         under the tick's own test (`gitinfo.work_left`), and created again from its launch record,
-        the prompt refilled as rule 7's replay refills it. The new record starts fresh: no marks,
+        the prompt refilled as every replay refills it. The new record starts fresh: no marks,
         and `restarts` the one entry `{at, why: person}`, which never counts toward the ceiling.
         **A person's own**, refused to a session as `set_settings` is, and the home's alone
         (`modes.HOME_EDITS`); a node's member is closed and created over the link. Every refusal is
@@ -4371,7 +4351,7 @@ class HostAgent(
         if new is None or new is s:
             return view  # a node's record the home has not been told of yet: the create's own reply
         new.restarts = [entry]
-        new.restart_wanted = new.restart_ceiling = new.restart_blocked = None
+        new.restart_wanted = new.restart_ceiling = None
         new.brief = read  # the files as this restart read them (as `_replay` writes it)
         self._save(new)
         await self._push_changes()
@@ -4394,10 +4374,10 @@ class HostAgent(
         standing. A `profile` handed is refused unless the member's adapter runs a profile of that name
         (`doctor_profiles`: the core cannot read `profiles.yml`), checked for a member of this host; a
         node's profiles are its own. The home writes it as the record's launch record, re-records
-        `brief` from the new `prompt_from` as a create does, clears `brief_changed`, and marks the record
+        `brief` from the new `prompt_from` as a create does, and marks the record
         `relaunch: {at, lane, review, profile}` (the lane and review as handed, the profile the record now
         names, so a client reads what the member runs next),
-        which rule 7 reads as its second trigger (`why: flow`): every replay reads the new record, and a
+        which every replay reads: the launch record is the new one, and a
         create under the name clears the mark. **A person's own**, refused to a session as
         `set_settings` is, and the home's alone (`modes.HOME_EDITS`); never an interactive session, and
         never one with no launch record. Nothing is touched before every check passes;
@@ -4406,7 +4386,7 @@ class HostAgent(
         **`seat`** (TD-1435): the definition's whole seat, or None to remove one, written on the record at
         once for a member of this host (the tick's seat machinery reads the record), a removal clearing
         `seat_due` with it. Where nothing but the seat changes, the launch record and the record's seat
-        are written alone: no mark, no brief re-record, so a pending `brief_changed` or rename stands.
+        are written alone: no mark, no brief re-record, so a pending rename stands.
 
         **`sit_out: true`** is its other form (slice 5b): a member the flow no longer uses is wound
         down as **Members…**'s remove winds one down — the wrap-up sent now, a working member finishing
@@ -4416,7 +4396,7 @@ class HostAgent(
 
         **A rename** (design §4.9 *A member renamed or removed in the definition*, TD-706): a launch that
         hands `name` — kept when absent, as `profile` is — and differs from the launch record's is
-        marked on `relaunch` as `name`, and the record's next replay (rule 7's restart,
+        marked on `relaunch` as `name`, and the record's next replay (a person's Restart,
         rule 3's fill) creates under it, succeeding this record (`create`'s `succeeds`). **`dropped:
         true`** beside `sit_out` is a removal from the definition: it lifts the sit-out's seat refusal,
         since a seat the definition drops is marked as any member is, and rule 3 never fills a sat-out
@@ -4489,7 +4469,7 @@ class HostAgent(
 
         if _same_but_seat(was, params):
             # a seat-only Apply (§4.9c *Switching*, TD-1435): the launch record and the record's seat alone,
-            # no relaunch mark, no brief re-record, no rename — a pending `brief_changed` or rename stands
+            # no relaunch mark, no brief re-record, no rename — a pending rename stands
             self._write_launch(address, s, params)
             write_seat()
             self._save(s)
@@ -4503,12 +4483,11 @@ class HostAgent(
         final = params.get("name")
         renamed = final if final and final != s.name and (final != before or pending == final) else None
         made = params.get("prompt_from")
-        # a node member's files are that host's, which rule 7 never reads here (as the replay)
+        # a node member's files are that host's, never read here (as the replay)
         read = await asyncio.to_thread(brief.record, made, False) if made and s.host == self.host else None
         self._write_launch(address, s, params)
         write_seat()  # after the brief's read: nothing is touched before every step that can fail
-        s.brief, s.brief_changed = read, None
-        self._brief_differs.pop(s.id, None)
+        s.brief = read
         s.relaunch = {
             "at": now_iso(),
             "lane": launch.get("lane"),
@@ -6154,7 +6133,6 @@ class HostAgent(
             # a session that claims something went on after all — both endings are taken back
             # (§4.9a; `restart_wanted` since TD-083), and a controller must not act on a stale one
             s.out_of_work = s.restart_wanted = None
-            s.lane_seen = None  # rule 6's memory goes with the declaration it was about (TD-195)
             if s.released and entry.ref in s.released:  # taken again: its next release is a new one (TD-1706)
                 s.released = {i: m for i, m in s.released.items() if i != entry.ref} or None
             self._scale_claimed(s)  # rule 14: a member's claim reads its line at the next tick (TD-1546)
@@ -6484,20 +6462,14 @@ class HostAgent(
                 f'ao progress {status} needs --why "<{reason}>": a declaration without its '
                 "reason is refused (design §4.9a)"
             )
-        # rule 2's own test (agent_tick `_wanted`): a restart of such a member is replayed with its mail
-        replayed = bool(s.supervised and s.unattended and s.seat is None)
-        if (owed := s.owed()) and (status == "none" or not replayed):
+        if owed := s.owed():
             # Design §4.10 *Outcomes*: the person answered; what became of it is owed before this
-            # session stops. `dropped` is an honest way out, and one line settles each. `none` is the
-            # run that ends with no successor. A restart of a member rule 2 replays is taken: the replay
-            # keeps the mail, so the debt rides to the next run under the name, whose `mail.owed` names
-            # it (§4.9a *The third declaration*, TD-1485); any other restart is refused as before —
-            # its controller's `ao close` settles the debt, so nobody would be left to report it.
+            # session stops. `dropped` is an honest way out, and one line settles each. No rule replays a
+            # declared restart with its mail (TD-4750), so a restart leaves nobody to report the debt either.
             said = (
                 "out of work: none is the run with no successor"
                 if status == "none"
-                else "a restart: it is not a member the tick replays with its mail (supervised, unattended, "
-                "not a seat), so its controller's close would leave nobody to report it"
+                else "a restart: no rule replays it with its mail, so nobody would be left to report it"
             )
             raise RpcError(
                 f"{s.id} owes {len(owed)} outcome{'s' if len(owed) != 1 else ''} to the person: report each with "
@@ -6522,13 +6494,12 @@ class HostAgent(
             raise RpcError(words, balance=self._balance_of(s))
         # the later declaration stands (§4.9a, TD-1485): it clears the other, never both at once
         if status == "none":
-            s.restart_wanted = s.restart_blocked = s.restart_blocked_sent_at = None  # never restart_ceiling
+            s.restart_wanted = None  # never restart_ceiling
         else:
-            s.out_of_work = s.lane_seen = None
+            s.out_of_work = None
         if status == "none":
             s.out_of_work = {"at": now_iso(), "why": why.strip()}
             s.balance_refused = None  # taken, so the mark has gone: nothing left to ring
-            s.lane_seen = None  # a second `none` is a declaration like the first: the tick looks afresh
         else:
             # The word stands whenever it is said — it is the session's — but one said inside
             # `RESTART_EARLY` of this record's own start is marked, and a controller does not act
@@ -6539,17 +6510,12 @@ class HostAgent(
             # Early is read from the record, not from the clock alone (§4.9a, TD-249): a run that
             # reported new work is not one that never began, and one that reports only what an
             # earlier run did, or leaves a claim a third time, is the person's whenever it says so.
-            # A restart its changed brief asked for (§6 rule 7) is neither: the run is not over on
-            # its own account, and rule 2 is what brings the new brief; nor is one its team's changed flow
-            # asked for (§4.9c *Switching*)
             # A pushed commit is new work (§4.9a, TD-1900): read off the event loop, and only on the
             # home, where the record's worktree is; a node's member reads no push
             pushed = None
-            if s.host == self.host and not (s.brief_changed or s.relaunch):
+            if s.host == self.host:
                 pushed = await asyncio.to_thread(pushed_since, s.dir, s.created)
             reading = agent_common._restart_reading(s, datetime.now(UTC), pushed=pushed)
-            if s.brief_changed or s.relaunch:
-                reading = {"early": False, "repeat": None, "words": None}
             if reading.get("pushed"):
                 mark["pushed"] = reading["pushed"]  # the replay copies it into the `restarts` entry (§6 rule 1)
             if reading["early"]:

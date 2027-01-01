@@ -1,4 +1,4 @@
-"""A brief filled again from what it was made from (design §6 *Keeping a team running* rule 7,
+"""A brief filled again from what it was made from (design §6 *A replay fills the brief again*,
 TD-217 slice 2).
 
 The client that composes a brief hands `create`, beside the text, `prompt_from = {base, slots,
@@ -7,7 +7,7 @@ and `prefix` put in front. This module knows a file and a slot and nothing of a 
 a team. A replay fills `base` again with the files **as merged** — a file inside a git checkout is
 read at `origin/<default>:<path>` as last fetched, so a branch checked out there is never a running
 team's brief; any other file (the installed template) from disk. Each file read is named with its
-git blob sha, which is what the record's `brief.sources` keeps and what the tick compares later."""
+git blob sha, which is what the record's `brief.sources` keeps."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 GIT_TIMEOUT = 10.0
 # origin's default branch as last fetched; the two usual names when `origin/HEAD` was never set
 DEFAULT_REFS = ("origin/HEAD", "origin/main", "origin/master")
-# The package's placeholder shape (design §6 rule 7; the first shape's item 5, §4.9c *What this replaces*): lower-case
+# The package's placeholder shape (the first shape's item 5, §4.9c *What this replaces*): lower-case
 # letters between braces.
 PLACEHOLDER_RE = re.compile(r"\{[a-z]+\}")
 # Only a template fills it, so a record whose slots name it was built on a template.
@@ -134,9 +134,9 @@ def layered(parts: Any) -> tuple[str, list[dict[str, str]]]:
     """The `{person}` slot's text and its sources (§4.8 *The person's own additions*): each layer's file in
     the listing's order, its `head` line (the source, as the session reads it) above its text, joined by a
     blank line; `none` when no part reads. A part is `{path, ref, root, head}`, `ref` None for one's own layer;
-    a source keeps its `ref` and `root`, so rule 7's comparison reads it the same way. A part whose file is gone
+    a source keeps its `ref` and `root`. A part whose file is gone
     now is left out, as it would be at a start; one that did not exist then is no source, so writing it later
-    applies at the next start, not by rule 7 (§4.8: each file *read* is among the sources)."""
+    applies at the next start (§4.8: each file *read* is among the sources)."""
     texts: list[str] = []
     sources: list[dict[str, str]] = []
     for part in parts if isinstance(parts, list) else []:
@@ -194,7 +194,7 @@ NO_READING = "this seat's record names no reading of the person's layers"
 
 def own_file(path: Any, why: Any = None) -> tuple[str, list[dict[str, str]]]:
     """The `{my_preferences}` slot's text and its sources: the file at `path` from the working tree (a layer's own,
-    `read_layer(path, None)`), its source marked `layer: own` so rule 7 reads it the same way; with no `path`, the
+    `read_layer(path, None)`), its source marked `layer: own` so it is read the same way; with no `path`, the
     layers not read named in `NOT_READ`'s words where `why` gives them, else `NONE_WRITTEN`; `NONE_WRITTEN` too when
     the file is not there or is empty. No sources but the file's."""
     if not isinstance(path, str) or not path:
@@ -264,7 +264,7 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
 
     A record built on a template (its slots name `{repo}`) whose template has since gained a slot
     its `slots` do not name — every record written before `{flow}` and `{stage}` existed — is told
-    what it was told before (§6 rule 7, §4.9c): before any slot is filled, each such placeholder in
+    what it was told before (§4.9c): before any slot is filled, each such placeholder in
     `base`'s own text is filled from the file beside `base` named `<base's stem>.<slot>.md` when
     there is one (read as merged, a source like any other), else with `none`. Only `base`'s text is
     read for it, so a brace word that arrives in a slot's text is never touched. A layout slot
@@ -331,33 +331,9 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
 
 
 def record(prompt_from: dict[str, Any], merged: bool = True) -> dict[str, Any] | None:
-    """The record's `brief` (design §6 rule 7): `{at, sources}` from a `fill`, or None when a file
-    cannot be read — nothing is compared then, and nothing is claimed about it."""
+    """The record's `brief` (design §6 *A replay fills the brief again*): `{at, sources}` from a `fill`, or None when a
+    file cannot be read — nothing is claimed about it then."""
     try:
         return {"at": now_iso(), "sources": fill(prompt_from, merged)[1]}
     except Unreadable:
         return None
-
-
-def changed(brief: dict[str, Any] | None) -> tuple[list[str], tuple[str, ...], bool]:
-    """Rule 7's comparison (design §6, TD-217 slice 3): the paths of `brief`'s sources whose text as
-    merged differs from what the record's create read, the blob ids read now — what a settle keys
-    on, so a run of merges restarts it — and whether every source was read. A source that cannot
-    be read now is no change: nothing is claimed about what could not be read."""
-    sources = brief.get("sources") if isinstance(brief, dict) else None
-    paths: list[str] = []
-    now: list[str] = []
-    whole = True
-    for src in sources if isinstance(sources, list) else []:
-        path = src.get("path") if isinstance(src, dict) else None
-        if not isinstance(path, str):
-            continue
-        try:
-            sha = _read_source(src)[1]
-        except Unreadable:
-            whole = False
-            continue
-        now.append(sha)
-        if sha != src.get("sha"):
-            paths.append(path)
-    return paths, tuple(now), whole

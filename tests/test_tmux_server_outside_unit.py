@@ -17,6 +17,7 @@ from conftest import kill_private_server, private_socket_name
 from test_cli_teams import world  # noqa: F401 — `world` is a fixture
 
 from sessionorc import identity
+from sessionorc.agent_common import FIRST_PROMPT_NO_HOOK
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.tmux import Tmux, TmuxError
 
@@ -158,15 +159,15 @@ async def test_the_ticks_restart_under_a_stray_closes_nothing_and_counts_nothing
     f.write_text("[Service]\n")
     agent.tmux_unit_file = f
     now = datetime.now(UTC)
-    s.restart_wanted = {"at": now.isoformat().replace("+00:00", "Z"), "why": "context bound"}
+    s.first_prompt_error = FIRST_PROMPT_NO_HOOK  # a lost brief's: the tick's restart that closes first
     before = list(s.restarts)
-    await agent._wanted_restart(s, now)
+    await agent._lost_brief(s, now)
     assert s.state == "idle" and await _pane(agent, s.id) and s.restarts == before and not s.restart_ceiling
     await agent._replay(s, "crash", keep_mail=True)  # every replay: no attempt, no entry toward the ceiling
     assert s.restarts == before and agent.sessions[s.id] is s
     agent.tmux_unit_file = None  # the unit gone: the same restart is taken
-    await agent._wanted_restart(s, now)
-    assert agent.sessions[s.id] is not s and [r["why"] for r in agent.sessions[s.id].restarts] == ["wanted"]
+    await agent._lost_brief(s, now)
+    assert agent.sessions[s.id] is not s and [r["why"] for r in agent.sessions[s.id].restarts] == ["lost-brief"]
     await asyncio.to_thread(agent.tmux.kill_session, s.id)
 
 

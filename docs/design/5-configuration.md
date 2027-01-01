@@ -700,8 +700,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   - **The guide's text** is the file without its opening comment, its headings moved two levels down (`#` to `###`),
     so that no heading of the guide's stands level with a section of the brief. Nothing else of it is changed.
   - **It never fails a start.** A guide that cannot be read falls to the *not read here* row.
-  - **A replay** (§6 rule 7) gives a session the block its launch recorded, as for any layout slot, so a pin that
-    moves marks no brief changed and reaches the next session started. A record launched before the slot existed does not
+  - **A replay** (§6 rule 7) gives a session the block its launch recorded, as for any layout slot, so a pin that moves changes no running session and reaches the next session started. A record launched before the slot existed does not
     name it, so its replay is the prompt it was started with, as for any layout slot a brief gained since.
   - **How long the older words stay**: until `OLDEST` (*Which agent-cadence*, below) is raised to a commit that holds
     all five guides. The pull request that raises it takes out the *no guide* row and the *not read here* row's last

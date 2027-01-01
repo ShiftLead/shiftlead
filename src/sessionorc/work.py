@@ -10,7 +10,6 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sessionorc import agent_common
-from sessionorc import ledger as ledger_mod
 from sessionorc.agent_common import FINISHED_SETTLE
 from sessionorc.instants import instant
 from sessionorc.models import DEAD, Session, has_control, reference_of
@@ -280,39 +279,3 @@ def waiting_of(entries: Iterable[Any]) -> dict[str, list[dict[str, Any]]]:
     for qs in out.values():
         qs.sort(key=lambda q: (q["bound"] is None, str(q["bound"] or "")))
     return out
-
-
-def reread(
-    member: Session, entries: list[Any], lane: list[str] | None = None, who: str | None = None
-) -> tuple[dict[str, Any] | None, list[str]]:
-    """The one reading of a lane's memory (design §6 rule 6 *`lane_seen` is the lane's memory, never
-    the ledger's*, TD-407, TD-411), rule 6's:
-    `member`'s `lane_seen` pruned of every id the reading holds and `lane` (the member's own when
-    not given) no longer matches — its `dropped` mark with it — and the ids that match now and the
-    pruned memory lacks, in the reading's order. An id the reading does not hold is kept: an entry
-    absent from the file is archived, or the checkout's moment, never the lane's. The memory comes
-    back as the record's own object when nothing was pruned, else a new one, so a caller writes
-    only what changed; `(None, [])` before rule 6 has written `lane_seen`, since there is nothing to
-    be new against. Reads only: the caller writes."""
-    seen = member.lane_seen
-    if seen is None:
-        return None, []
-    lane = member.lane if lane is None else lane
-    held: set[str] = set()
-    matching: list[str] = []
-    for e in entries:
-        if not (isinstance(e, dict) and e.get("id")):
-            continue
-        i = str(e["id"])
-        held.add(i)
-        if i not in matching and ledger_mod.lane_matches(lane, e, member.team, who):
-            matching.append(i)
-    ids = list(seen.get("ids") or [])
-    left = {i for i in ids if i in held and i not in matching}
-    if left:
-        seen = {**seen, "ids": [i for i in ids if i not in left]}
-        dropped = seen.get("dropped")
-        if isinstance(dropped, dict) and any(i in dropped for i in left):
-            seen["dropped"] = {i: at for i, at in dropped.items() if i not in left}
-    kept = set(seen.get("ids") or [])
-    return seen, [i for i in matching if i not in kept]

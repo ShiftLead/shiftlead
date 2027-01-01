@@ -1,6 +1,6 @@
 """The person's own additions from their agent-cadence layer (design §4.8 *The person's own additions*, TD-1016):
 the listing, the reads (one's own from its working tree, a followed layer at its pin), the `{person}` slot under
-*Your own rules*, and rule 7's comparison of a layer file."""
+*Your own rules*, and a replay's reading of a layer file."""
 
 from __future__ import annotations
 
@@ -165,19 +165,19 @@ def test_no_layer_reads_the_packages_alone(tmp_path):
     assert brief_mod.fill(prompt_from, merged=False)[0] == text
 
 
-def test_an_edit_to_ones_own_layer_marks_the_brief_changed(two_layers, tmp_path):
+def test_an_edit_to_ones_own_layer_is_read_by_the_next_fill(two_layers, tmp_path):
     cfg = repoconfig.load(tmp_path)
     _text, prompt_from = repoconfig.resolve_role(cfg, "grinder").compose(
         ["TD-001"], person=layers.brief_parts("grinder", two_layers)
     )
     # the package's template from disk: inside this checkout it would be read as origin has it, not as composed
     prompt_from["base"] = str(shutil.copy(prompt_from["base"], tmp_path / "template.md"))
-    rec = brief_mod.record(prompt_from)
-    assert brief_mod.changed(rec)[0] == []
+    assert "nor on Mondays" not in brief_mod.fill(prompt_from)[0]
     # the followed layer's working tree moved before the start: read at its pin, so no change
     mine = two_layers[1].root / "shiftlead" / "briefs" / "grinder.md"
     mine.write_text("mine: never on Fridays, nor on Mondays\n")  # unsaved to git: one's own is its working tree
-    assert brief_mod.changed(rec)[0] == [str(mine)]
+    text, sources = brief_mod.fill(prompt_from)
+    assert "nor on Mondays" in text and str(mine) in [s["path"] for s in sources]
 
 
 def test_a_layer_without_the_roles_file_adds_nothing(two_layers):

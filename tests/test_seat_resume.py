@@ -168,7 +168,7 @@ async def test_a_controller_without_the_control_grant_is_refused_the_set_mode(ag
         await person.call("kill", id=mgr)
 
 
-async def test_a_seat_only_relaunch_writes_the_seat_alone_and_leaves_a_pending_brief_change(agent, tmp_path):
+async def test_a_seat_only_relaunch_writes_the_seat_alone_and_marks_nothing(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:
         sid = (
@@ -178,11 +178,10 @@ async def test_a_seat_only_relaunch_writes_the_seat_alone_and_leaves_a_pending_b
         )["id"]
         rec = agent.sessions[sid]
         assert rec.seat is None  # the seat a Resume lost
-        rec.brief_changed = {"at": "2026-11-06T07:00:00Z", "paths": ["/r/b.md"]}
         launch = {"prompt": "p", "prompt_from": None, "lane": [], "review": None, "profile": "", "seat": SEAT}
         view = await person.call("relaunch", id=sid, launch=launch)
         assert view["seat"] == SEAT and rec.seat == SEAT and _launch(sid)["seat"] == SEAT
-        assert rec.relaunch is None and rec.brief_changed  # no mark, the pending change stands
+        assert rec.relaunch is None  # no mark
         # a member the definition gives no seat: handed None, removed from both, its due with it
         rec.seat_due = {"at": "2026-11-06T07:00:00Z", "by": "asks"}
         await person.call("relaunch", id=sid, launch={**launch, "seat": None})
