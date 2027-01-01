@@ -933,6 +933,18 @@ def gate_wait(entry: Mapping[str, Any], person: str, today: date) -> dict[str, s
     return None
 
 
+def blocked_behind(entry: Mapping[str, Any]) -> list[str]:
+    """What in an entry's `Blocked by:` still blocks it and is neither a gate nor a decision (design §4.9c *An entry
+    that waits is offered no session*, TD-3536): open ids and whatever else keeps it from being picked. `entry` is a row
+    of the repo reading's ledger entries, whose `blocked_by` leaves out an id whose entry closed done; `parts_open`
+    is no such item."""
+    return [
+        b
+        for b in (str(b) for b in entry.get("blocked_by") or [])
+        if not ledger.is_gate(b) and not (b.startswith("decision (") and b.endswith(")"))
+    ]
+
+
 def entry_wait(
     pr: dict[str, Any],
     entries: Iterable[Mapping[str, Any]],
@@ -946,7 +958,8 @@ def entry_wait(
     order*): `{entry, on, why}`. `entries` are the repo reading's ledger entries, `waits` what the stage pass left of
     each pull request (`pr_waits`, §6 rule 13, by number as text), `repo` the repo's name, whose prefixes a branch is
     read by, and `today` the home's UTC day. A stage record's pull request is held by the record's number while it waits
-    on the person or on its entry's gate, whatever the branch is called; else the entry is the one id the branch holds.
+    on the person, on its entry's gate or behind an entry (`on: entry`, TD-3768), whatever the branch is called; else
+    the entry is the one id the branch holds.
     Never a sync's, a fork's, a filing one, one on a head the gate sweep opens, nor one the person handed over."""
     if not prmatch.may_be_work(pr) or handed_row(pr):
         return None
