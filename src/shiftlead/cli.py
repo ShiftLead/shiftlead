@@ -3240,14 +3240,18 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
                 if isinstance(e, dict) and e.get("counts") == ledger_mod.UNDER_WAY_KIND and not e.get("no_lane")
             ]:
                 print(f"  under way: {' · '.join(begun)}")
-            # a draft is no order, and its line says so where it would be one (§4.4 *A draft is no work order*, TD-745)
+            # a draft is no order, nor one whose entry waits, and its line says so where it would be one (§4.4 *A draft
+            # is no work order*, TD-745; *A pull request whose entry waits is no work order*, TD-3762)
             waits = {
-                x["number"]: x for x in teamrun.red_prs(r, [], datetime.now(UTC)) if x["whose"] == teamrun.DRAFT_WHOSE
+                x["number"]: x
+                for x in teamrun.red_prs(r, [], datetime.now(UTC))
+                if x["whose"] == teamrun.DRAFT_WHOSE or x["whose"].startswith(teamrun.WAIT_WHOSE)
             }
             for p in (r.get("prs") or {}).get("open") or []:
                 draft = " (draft)" if p.get("draft") else ""
                 if w := waits.get(p["number"]):
-                    draft = f" (draft · red since {w['red_since']}: {teamrun.DRAFT_WHOSE})"
+                    mark = "draft · " if p.get("draft") else ""
+                    draft = f" ({mark}red since {w['red_since']}: {w['whose']})"
                 age = _age(p.get("created") or "")
                 print(f"  #{p['number']:<5} {age:>4}  {p.get('author') or '?'}  {p['title']}{draft}")
                 if st := (r.get("standing") or {}).get(str(p["number"])) or p.get("unasked_line"):

@@ -1519,3 +1519,12 @@ async def test_one_whose_record_waits_on_a_date_is_not_read_and_has_a_whole_wait
     gated = {**then, "why": "gate", "on": "until", "words": "TD-7 waits until 2027-01-01"}
     prs(home, pr(5), waits={5: gated})
     await ends(home, lambda: home._pr_waits["fx"].update({"5": then}), ORDER_WAIT)
+
+
+@pytest.mark.parametrize("row", [pr(5), pr(5, checks="red", conflicting=True)], ids=["green", "red"])
+async def test_one_no_record_carries_whose_entry_waits_is_not_read_and_has_a_whole_wait_after(home, row):
+    """§6 rule 13 *One whose entry waits is not read* (TD-3762)."""
+    put(home)
+    reading = prs(home, row)
+    reading["pr_orders"]["entry_waits"] = {"5": {"entry": "TD-7", "on": "until", "why": "TD-7 waits until 2026-12-26"}}
+    await ends(home, lambda: reading["pr_orders"].pop("entry_waits"))

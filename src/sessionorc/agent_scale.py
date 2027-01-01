@@ -79,7 +79,8 @@ def _held_since(r: Session) -> bool:
 
 class ScaleMixin:
     def _scale_init(self) -> None:
-        # (team, line) → the line's pickable entries nobody holds at the last reading (rule 14's own memory); in memory, so the first reading after a start is a baseline
+        # (team, line) → the line's pickable entries nobody holds at the last reading (rule 14's own memory);
+        # in memory, so the first reading after a start is a baseline
         self._scale_seen: dict[tuple[str, str], set[str]] = {}
         # (team, line) whose last reading was short with its fill held back: read again each tick until it fills
         # or is no longer short
