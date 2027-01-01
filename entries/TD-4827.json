@@ -2,22 +2,29 @@
  "id": "TD-4827",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4827",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4827",
  "pr": 7580,
- "entered_at": "2027-01-01T04:38:00Z",
+ "entered_at": "2027-01-01T04:40:34Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "25158122b1b798bf6ee4f3d91e2523da17f14fc7",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T04:38:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 25158122b1. The timings and expected first bytes add up against TD-4787's loads; all 4 findings are minor, for TD-4833/TD-4834 to carry. 1. minor: design \u00a74.5 'Another card, where one is asked about' and TD-4833 Fix 1 say only an item's cards are attached for a lookup. A row= or r: unit naming a loose card also needs that loose card attached (CardPageElsewhere.draws, queue.py), or it is never shaped. The same-bytes cases in tests/test_card_page_one_card.py would catch it. 2. minor: TD-4827's 'Not worth keeping if' is read at a load of up to 25, but TD-4834 step 1 judges at up to 36 and must say whether it is met; a read at 26 to 36 cannot answer it. 3. minor: '(item 2 above)' in the new list means item 2 of TD-4786's list; in this list item 2 is the reads, below. 4. minor: the synopsis leaves out an assumption: that whoami asked beside the other reads does not lengthen them (the expected 310 ms takes the longer of the two).",
+   "by": "ao-shiftlead-first-read-td-4827",
+   "to": "second-read",
+   "head": "25158122b1b798bf6ee4f3d91e2523da17f14fc7",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4827",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T04:38:40Z",
+    "ended": "2027-01-01T04:40:34Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 620485,
+      "cache_write": 107909,
+      "input": 16,
+      "output": 12412,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6178
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T04:40:34Z"
   }
  ],
  "intent": null,
