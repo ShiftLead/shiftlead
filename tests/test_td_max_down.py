@@ -142,20 +142,3 @@ async def test_an_extra_exited_with_work_left_is_kept_as_it_stands(agent, tmp_pa
         await agent._keep_running(datetime.now(UTC))
         assert agent.sessions.get(sid) is rec and not rec.restarts, "never restarted"
         assert rec.progress[0].status == "claimed" and "last" not in rec.scale, "a person's to read"
-
-
-async def test_rule_6_never_tells_an_extra_of_new_work(agent, tmp_path):
-    await park_ticks(agent)
-    async with LocalClient() as person:
-        _, rec = await _rec(person, agent, tmp_path, "grind-3")
-        repo = tmp_path / "repo"
-        repo.mkdir()
-        rec.repo, rec.lane = str(repo), ["free-pick"]
-        agent._repos[str(repo)] = {"name": "r", "root": str(repo), "ledger": {"entries": []}}
-        _idle(rec)
-        _out(rec)
-        await agent._lane_news(rec, datetime.now(UTC))
-        assert rec.lane_seen is None
-        rec.scale = None  # the same record as a kept member: rule 6 writes its baseline
-        await agent._lane_news(rec, datetime.now(UTC))
-        assert rec.lane_seen is not None

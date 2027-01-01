@@ -1968,37 +1968,6 @@ def written(root: Path | str, rel: str, got: list[dict[str, Any]], cmp: Compare 
         e["written"] = when(f"{rel}/{_norm(e['id'])}.md") if is_dir else one
 
 
-def entries_before(
-    root: Path | str,
-    rel: str,
-    before: datetime | None,
-    timeout: float = 10.0,
-    resolve: Resolve | None = None,
-    live: Live | None = None,
-) -> tuple[list[dict[str, Any]] | None, str]:
-    """The ledger's entries as the last commit of `origin/<default>` before `before` held them
-    (design §6 rule 6, TD-227: `lane_seen`'s first write is the ledger at the declaration), and
-    what was read — `origin/main at 1a2b3c4d` — or None and why not; the archive is read at the same
-    commit, so `pickable` is derived as it was then, except that a `<repo>#TD-NNN` item is resolved at
-    the other repo's `origin/<default>` as it stands now. `--before` reads committer dates, which is the
-    merge's time for a squash. `before` None reads the ref's tip. Read-only: nothing is fetched."""
-    for ref in DEFAULT_REFS:
-        when = [f"--before={before.isoformat()}"] if before is not None else []
-        sha = _git(root, "rev-list", "-1", *when, ref, timeout=timeout)
-        if sha is None:
-            continue  # no such ref here: the next name
-        if not (sha := sha.strip()):
-            return None, f"no commit of {ref} before {before.isoformat() if before else 'now'}"
-        io = git_io(root, sha, common_parent(rel), timeout=timeout, rel=rel)
-        led, text, archive, faults = read_pair(rel, io) if io is not None else (rel, None, None, [])
-        if faults:
-            return None, f"{fault_words(led, faults)} at {ref} {sha[:8]}"
-        if text is None:
-            return None, f"no {rel} at {ref} {sha[:8]}"
-        return entries(text, archive, resolve, live), f"{ref} at {sha[:8]}"
-    return None, "no origin/<default> here"
-
-
 def _count(stamps: list[datetime], now: datetime) -> dict[str, int]:
     return {w: sum(1 for t in stamps if t > now - span) for w, span in WINDOWS.items()}
 

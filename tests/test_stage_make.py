@@ -1544,3 +1544,64 @@ def test_a_review_is_offered_the_wait_its_record_marks(store, over, live_check, 
     assert got.made
     work = started[0][1]
     assert (work.wait_mark, work.wait_promised, work.wait_lines) == (*want, 2)
+
+
+# -- an offered answer goes past the entries that blocked it then (§4.9c, TD-3768) ---------------------------
+
+BEHIND = ("TD-3507", "TD-3508")
+
+
+@pytest.mark.parametrize(
+    ("label", "over"),
+    [
+        ("Polish it", list(BEHIND)),
+        ("Something else: wait for TD-3507", []),
+        ("go ahead", []),  # Lift the hold's fixed words
+    ],
+)
+def test_only_an_offered_answer_writes_the_entries_that_block_it(store, label, over):
+    put(store, waits="person", answer_over=["TD-1"], answers={"Polish it": "polish", OTHER: None})
+    assert act_on(store, Reading(lifted=label, behind=BEHIND)).made
+    assert store.entry(TID)["answer_over"] == over
+
+
+def test_carry_on_and_try_the_merge_again_write_them_too(store):
+    put(store, waits="person", blocked={"to": "polish", "count": "x"}, answers={"Carry on": {"blocked": True}})
+    assert act_on(store, Reading(lifted="Carry on", behind=BEHIND)).made
+    assert store.entry(TID)["answer_over"] == list(BEHIND)
+    put(store, waits="person", pr=4, merging={"head": "abc"}, answers={"Again": {"merge": True}})
+    assert act_on(store, Reading(lifted="Again", behind=("TD-9",), pr_state="open")).made
+    got = store.entry(TID)
+    assert (got["waits"], got["answer_over"]) == ("merging", ["TD-9"])
+
+
+@pytest.mark.parametrize(
+    ("reading", "waits"),
+    [
+        (Reading(lifted="Go", lifts=1, go=True, design=True, open_parts=1, behind=BEHIND), "parts"),
+        (Reading(lifted="Use the cache", lifts=1, behind=BEHIND), None),
+    ],
+    ids=["a Go with open parts", "words for the stage that asked"],
+)
+def test_an_adopted_decisions_answer_writes_the_list_empty(store, reading, waits):
+    put(
+        store,
+        waits="person",
+        answer_over=["TD-1"],
+        asked={"adopted": {"lifts": 0}, "nonce": "n"},
+        answers={OTHER: None},
+    )
+    assert act_on(store, reading).made
+    got = store.entry(TID)
+    assert (got["waits"], got["answer_over"]) == (waits, [])
+
+
+@pytest.mark.parametrize(
+    ("label", "waits", "over"), [("Carry on", "merging", ["TD-9"]), ("Something else: fine", None, [])]
+)
+def test_carry_on_at_a_wait_on_its_way_to_the_merge_writes_them_too(store, label, waits, over):
+    blocked = {"to": "merge", "count": "build:build-waits", "head": "abc"}
+    put(store, waits="person", pr=4, blocked=blocked, answers={"Carry on": {"blocked": True}, OTHER: None})
+    assert act_on(store, Reading(lifted=label, behind=("TD-9",), pr_state="open")).made
+    got = store.entry(TID)
+    assert (got["waits"], got["answer_over"]) == (waits, over)  # own words go back to the build

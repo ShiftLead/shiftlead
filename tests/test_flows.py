@@ -452,9 +452,9 @@ def test_a_node_members_repo_stage_brief_is_read_on_its_checkout(tmp_path):
 
 
 @pytest.mark.unit
-def test_an_edit_to_a_stage_brief_is_brief_changed(tmp_path):
-    # TD-309's *Done when*: `{stage}` is a file slot, so rule 7 reads an edit to it as it reads one to
-    # the repo's brief (design §6 rule 7, §4.9c *Briefs*)
+def test_an_edit_to_a_stage_brief_is_read_by_the_next_fill(tmp_path):
+    # TD-309's *Done when*: `{stage}` is a file slot, so a replay reads an edit to it as it reads one to
+    # the repo's brief (design §6 *A replay fills the brief again*, §4.9c *Briefs*)
     from sessionorc import brief
 
     flow_dir = tmp_path / ".shiftlead" / "flows" / "mine"
@@ -468,10 +468,8 @@ def test_an_edit_to_a_stage_brief_is_brief_changed(tmp_path):
     _, made = repoconfig.resolve_role(cfg, "grinder").compose(flow=flowdefs.under(mine, "grinder"))
     # the package's template from disk: inside this checkout it would be read as origin has it, not as composed
     made["base"] = str(shutil.copy(made["base"], tmp_path / "template.md"))
-    was = brief.record(made)
-    assert was is not None and brief.changed(was)[0] == []
+    assert "other build words" not in brief.fill(made)[0]
     (flow_dir / "build.md").write_text("other build words\n")
-    assert brief.changed(was)[0] == [str(flow_dir / "build.md")]
     assert "other build words" in brief.fill(made)[0]
 
 

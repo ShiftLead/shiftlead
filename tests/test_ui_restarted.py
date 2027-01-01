@@ -88,7 +88,7 @@ def test_the_hover_lists_the_window_newest_first_and_counts_toward_the_ceiling()
 @pytest.mark.unit
 def test_the_card_and_the_focus_draw_the_chip_and_a_seat_never(tmp_path, monkeypatch):
     """The card's row 4 carries the short form beside the report line and the Focus header the whole
-    words beside *brief changed*, each with the hover as its title; a seat draws neither."""
+    words, each with the hover as its title; a seat draws neither."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
     from shiftlead.ui.app import templates, view
 
@@ -112,7 +112,6 @@ def test_the_card_and_the_focus_draw_the_chip_and_a_seat_never(tmp_path, monkeyp
     chip = chip[: chip.index("</span>")]
     assert 'class="badge restarted" id="frestarted" data-until="' in chip and "hidden" not in chip
     assert chip.endswith(">restarted · brief") and htmllib.escape("of 3 in 2 h") in chip
-    assert focus.index('id="fbc"') < focus.index('id="frestarted"')
     for seat in ({"seat": {"on": "ask"}}, {}):
         sv = view({**base, **seat}, seats={"ao-x-9": "on a question"} if not seat else None)
         assert sv["restarted"] is None

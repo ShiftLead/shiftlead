@@ -229,7 +229,7 @@ def test_a_wind_downs_close_names_its_presser_from_the_mark():
 
 def test_every_why_the_tick_closes_with_has_its_words():
     """TD-2298, §4.5 the card's ending: each `why` the code hands a close of the tick's — a literal
-    `closer = {"by": "tick", "why": …}`, a `_finished_close(…, "<why>")`, rule 7's variable whys and
+    `closer = {"by": "tick", "why": …}`, a `_finished_close(…, "<why>")` and
     `stage_start.end`'s sentences — reads *closed by the tick · <words>*, so no close of
     the home's reads bare. The scan reads the source, so a new why with no words fails here."""
     import pathlib
@@ -252,7 +252,7 @@ def test_every_why_the_tick_closes_with_has_its_words():
     named |= set(re.findall(r"\bstage_start\.([A-Z][A-Z_]+)\b", text))
     found |= {getattr(stage_start, n) for n in named if isinstance(getattr(stage_start, n, None), str)}
     assert {stage_start.FINISHED, stage_start.NO_HOLDER} <= found
-    found |= {"finished", "brief", "flow"}  # `_finished_close`'s default, and rule 7's two variable whys
+    found |= {"finished"}  # `_finished_close`'s default
     found -= {"wind_down"}  # its words name the presser (test_a_wind_downs_close_names_its_presser_from_the_mark)
     assert {"login-move", "lost-brief", "host_full", "retired", "its job record no longer names it"} <= found
     missing = sorted(w for w in found if w not in TICK_WHY)

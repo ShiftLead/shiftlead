@@ -361,7 +361,7 @@ _ROWS += [
             {**_VIEW, "state": "needs-you", "pending": {"kind": "question", "text": "which?"}},
             {**_VIEW, "state": "needs-you"},
             {**_VIEW, "state": "stalled?"},
-            {**_VIEW, "state": "working", "restart_blocked": {"at": _AT, "dirty": 1, "unpushed": 1}},
+            {**_VIEW, "state": "working", "restart_ceiling": {"at": _AT, "count": 3}},
         ]
     ),
 ]

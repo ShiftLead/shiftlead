@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks
 
-from sessionorc.agent_common import RESTART_EARLY, _counted, _reported, _restart_reading
+from sessionorc.agent_common import RESTART_EARLY, _reported, _restart_reading
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import PR_CLOSED, ProgressEntry, Session
 
@@ -98,7 +98,7 @@ def test_a_runs_done_holds_its_slices_and_a_reference_with_a_new_one_is_not_left
 
 
 @pytest.mark.unit
-def test_three_runs_each_merging_a_slice_are_never_early_a_repeat_or_counted():
+def test_three_runs_each_merging_a_slice_are_never_early_or_a_repeat():
     """TD-321's *Fix* 4, the case it was seen on: TD-309 across three runs, a slice merged in each."""
     restarts: list[dict] = []
     for n, pr in enumerate((1025, 1027, 1029)):
@@ -107,7 +107,6 @@ def test_three_runs_each_merging_a_slice_are_never_early_a_repeat_or_counted():
         assert got["early"] is False and got["repeat"] is None, (n, got)
         assert got["words"] == f"not early: TD-1 #{pr} reported done this run"
         restarts.append(_replay(run, timedelta(minutes=3 * (3 - n))))
-    assert _counted(restarts, NOW) == []
     assert all(r["left"] == [] for r in restarts)
 
 
@@ -120,7 +119,6 @@ def test_three_runs_merging_nothing_are_still_a_repeat_on_the_third():
         restarts.append(_replay(run, timedelta(minutes=10 - n)))
     third = _restart_reading(_rec(LONG, restarts), NOW)
     assert third["repeat"] == {"ref": "TD-1"} and third["words"] == "repeats TD-1: claimed and left three runs running"
-    assert len(_counted(restarts, NOW)) == 2
     # a run that landed a slice, then two that land none: the repeat is one run later (§4.9a)
     restarts = [_replay(_rec(SHORT, slices=[(1025, "declared")]), timedelta(minutes=9))]
     restarts.append(_replay(_rec(LONG, restarts), timedelta(minutes=8)))

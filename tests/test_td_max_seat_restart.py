@@ -119,7 +119,7 @@ async def test_an_exited_extra_seat_with_nothing_waiting_is_closed_held_at_the_t
 
 async def test_each_guard_of_the_hold_leaves_an_exited_extra_as_it_stands(agent, tmp_path, replays):
     """Every guard `_extra_hold` reads, alone, keeps the extra `exited` (TD-1656): superseded, being dropped by
-    a lowered max, just restarted, suspended, gated, a restart wanted and another host's record; with all of them
+    a lowered max, just restarted, suspended, gated and another host's record; with all of them
     cleared, the same record is closed held — so each guard is what kept it."""
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -132,7 +132,6 @@ async def test_each_guard_of_the_hold_leaves_an_exited_extra_as_it_stands(agent,
             ("restarts", [{"at": recent, "why": "crash"}], []),
             ("suspended", {"at": "2026-11-11T08:00:00Z", "why": "x"}, None),
             ("gated", {"at": "2026-11-11T08:00:00Z"}, None),
-            ("restart_wanted", {"at": "2026-11-11T08:00:00Z", "why": "x"}, None),
             ("host", "elsewhere", rec.host),
         ]
         for attr, value, clear in guards:

@@ -1312,14 +1312,14 @@ def test_a_pass_up_that_reaches_the_person_warns_on_a_message_id(capsys, monkeyp
     assert "cannot open" not in capsys.readouterr().err
 
 
-def test_the_manager_brief_leaves_the_seat_the_wanted_restart_and_the_nudge_to_the_tick():
-    """TD-103 slice (5), design §6 *Keeping a team running* rules 2–4: the tick fills and closes
-    the techlead seat, carries out a wanted restart and sends the idle nudge, so the preset does
-    none of them by hand (each would race the tick); it reads the marks the tick leaves."""
+def test_the_manager_brief_leaves_the_seat_and_the_nudge_to_the_tick_and_restarts_nothing():
+    """TD-103 slice (5), design §6 *Keeping a team running* rules 3–4: the tick fills and closes
+    the techlead seat and sends the idle nudge, so the preset does neither by hand (each would race
+    the tick); a wanted restart no rule acts on, and it is never the manager's `ao new` (TD-4750)."""
     text = old_brief(pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/manager.md")
     assert "ao new --keep-mail" not in text and "ao new --supervised" not in text
     assert "**The host agent keeps the seat**" in text and "`seat_due`" in text and "why: fill" in text
-    assert "restart_blocked" in text and "**the host agent sends it one fixed line**" in text
+    assert "no rule restarts it" in text and "**the host agent sends it one fixed line**" in text
     assert "ao wait --timeout 3540" in text and "run_in_background: true" in text
     assert "**The exception is a member on another host**" in text  # the tick nudges no node's pane yet
 
@@ -3016,33 +3016,6 @@ def test_status_v_marks_a_pr_that_is_no_longer_open_and_never_guesses(tmp_path, 
     assert "report: TD-066 → #158 · 1/1 done" in capsys.readouterr().out  # unmarked, never guessed
     assert cli.main(["--json", "status"]) == 0
     assert json.loads(capsys.readouterr().out) == [rec]
-
-
-def test_status_v_says_a_brief_changed_with_its_files(tmp_path, monkeypatch, capsys):
-    """Design §4.5a **brief changed**, §6 rule 7 (TD-217 slice 3): `ao status -v` prints
-    `brief: changed <when> (<files>)`, and `--json` carries the field as it is."""
-    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
-    monkeypatch.setattr(cli.hosts, "is_node", lambda: False)
-    rec = {
-        "id": "ao-x-m",
-        "name": "m",
-        "state": "idle",
-        "confidence": "hook",
-        "since": "2026-09-27T10:00:00Z",
-        "adapter": "shell",
-        "brief_changed": {"at": "2026-09-27T10:00:00Z", "paths": ["/r/docs/briefs/m.md", "/v/briefs/manager.md"]},
-    }
-
-    def fake(method, **params):
-        if method == "list":
-            return [rec]
-        raise AgentError(f"unknown method {method}")
-
-    monkeypatch.setattr(cli, "call_sync", fake)
-    assert cli.main(["status", "-v"]) == 0
-    assert re.search(r"brief:  changed \S+ ago \(m\.md, manager\.md\)", capsys.readouterr().out)
-    assert cli.main(["--json", "status"]) == 0
-    assert json.loads(capsys.readouterr().out)[0]["brief_changed"] == rec["brief_changed"]
 
 
 def test_ao_restart_prints_the_new_records_line_and_a_refusal_in_the_agents_words(monkeypatch, capsys):

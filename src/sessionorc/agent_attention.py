@@ -202,7 +202,7 @@ class AttentionMixin:
         is. One already orphaned (a close, then the forget a day later) keeps its first stamp.
 
         **`keep_debt`** (§4.9a *The third declaration*, TD-1485): the close made for a replay that keeps
-        the mail — the tick's before rule 2's, rule 7's, rule 1's lost-brief replay, and a person's
+        the mail — the tick's before rule 1's lost-brief replay, and a person's
         Restart's — leaves the owed outcomes standing, since the next run under the name carries them;
         its open questions are handled as at any close. Only `_close` passes it, never `rpc_close`, and the home's
         taking of a node's record's close or forget (`_take_records`, `_forget_remote`), whose replay it cannot tell.

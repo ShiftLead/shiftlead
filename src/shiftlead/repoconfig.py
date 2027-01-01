@@ -205,8 +205,8 @@ WORK_ITEM_READ = {"board:": " with `ao board show {item}`", "m-": " with `ao inb
 ON_CALL_BRIEFS = {"manager.md": "manager_on_call.md"}
 # A team's path (design §4.9c *What this replaces*, the first shape's "A brief has three layers", TD-309): `{flow}` the
 # generated path lines,
-# `{stage}` the stage brief's text, handed as a file slot so an edit to it is *brief changed* (§6 rule
-# 7). A session with no flow reads `none` in `{flow}` and its template's `<stem>.stage.md` — the path
+# `{stage}` the stage brief's text, handed as a file slot, so a replay reads it
+# again. A session with no flow reads `none` in `{flow}` and its template's `<stem>.stage.md` — the path
 # words a team with no flow is told, moved out of the template — in `{stage}`, `none` where the
 # package ships none.
 FLOW_PLACEHOLDER = "{flow}"
@@ -963,7 +963,7 @@ class Role:
             (TECHLEAD_PLACEHOLDER, techlead or NO_TECHLEAD),
             (MANAGER_PLACEHOLDER, manager or NO_MANAGER),
             (CONTEXT_PLACEHOLDER, context or NO_CONTEXT),
-            # an owner word narrows what the home tells the member of (§6 rule 6), never its lane's words
+            # an owner word narrows which entries are the member's (§6 rule 6), never its lane's words
             (LANE_PLACEHOLDER, ", ".join(_no_owner(lane if lane is not None else self.lane)) or "(none given)"),
         )
         for slot, value in fills:
