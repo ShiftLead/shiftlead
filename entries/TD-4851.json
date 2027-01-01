@@ -10,10 +10,36 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Record the wait": "review",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "2f7f32b7b435-4460bad4312ffc64",
+  "ask": "Should a review send the recorded wait on to merge, so the page is timed once its speed changes are live?",
+  "context": "TD-4851 is a live read, and the live copy (700b21b096) holds none of TD-4848, TD-4849 or TD-4850, so nothing was measured. #7618 (ledger only) makes it a live check gated on event (live).",
+  "answers": {
+   "Record the wait \u2014 a session reviews": "review",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "TD-4851 times how long the live Sessions page stays busy after loading, to check that three merged speed changes bring it under its limit.",
+   "rounds": [],
+   "open": "Nothing was timed, because the live copy holds none of the three changes yet. Pull request 7618 changes only the ledger entry to say so; its precheck is green.",
+   "links": [],
+   "full": "TD-4851 is a live read, and the live copy (700b21b096) holds none of TD-4848, TD-4849 or TD-4850, so nothing was measured. #7618 (ledger only) makes it a live check gated on event (live).",
+   "recommend": "Record the wait",
+   "because": "The three speed changes are merged and only need to go live, and the merged note makes the timing wait for that by itself.",
+   "by": "ao-shiftlead-build-td-4851"
+  },
+  "at": "2027-01-01T15:28:51Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,31 +81,7 @@
    "at": "2027-01-01T15:28:51Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should a review send the recorded wait on to merge, so the page is timed once its speed changes are live?",
-  "context": "TD-4851 is a live read, and the live copy (700b21b096) holds none of TD-4848, TD-4849 or TD-4850, so nothing was measured. #7618 (ledger only) makes it a live check gated on event (live).",
-  "answers": {
-   "Record the wait \u2014 a session reviews": "review",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "TD-4851 times how long the live Sessions page stays busy after loading, to check that three merged speed changes bring it under its limit.",
-   "rounds": [],
-   "open": "Nothing was timed, because the live copy holds none of the three changes yet. Pull request 7618 changes only the ledger entry to say so; its precheck is green.",
-   "links": [],
-   "full": "TD-4851 is a live read, and the live copy (700b21b096) holds none of TD-4848, TD-4849 or TD-4850, so nothing was measured. #7618 (ledger only) makes it a live check gated on event (live).",
-   "recommend": "Record the wait",
-   "because": "The three speed changes are merged and only need to go live, and the merged note makes the timing wait for that by itself.",
-   "by": "ao-shiftlead-build-td-4851"
-  },
-  "at": "2027-01-01T15:28:51Z",
-  "nonce": "2f7f32b7b435-4460bad4312ffc64",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
