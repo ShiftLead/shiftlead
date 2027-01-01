@@ -2,17 +2,17 @@
  "id": "TD-4749",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4749",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4749",
  "pr": 7591,
- "entered_at": "2027-01-01T08:41:06Z",
+ "entered_at": "2027-01-01T08:44:54Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "9a0195a52b302c055377dd77ce7e9d8549552a0c",
+   "head": "f6d7d7a31faedf9de11555c88343dfca9e059982",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T08:41:06Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f6d7d7a31f. The code removal is sound: nothing in src still calls what was removed, the precheck is green, it merges clean with main, and both screenshots match their lines. Two findings are in design text that is now false, so the entry's Done when (design 6 describes neither rule) is not met. BLOCKING (build-changing) 1. docs/design/4.9-org-team-project.md:1082-1085 says the home marks `closed_for: run_ended` \"when the team is wound down or stopped, on every dead run-only crew record not yet marked\". The PR edited this sentence and kept the claim, but it removes `_run_ended_marks`, the only code that did it (its two callers were `_work_marks` and rule 9's pass). Only a Close marks one now (agent.py:4053 and 4068, agent_remote.py:815). Drop the clause, or keep the marking. 2. Rule 8's and the schedule's replay of a team is still described as live, against section 6's own \"A scheduled start sets the team's started mark and replays nothing\": - 6-policies.md:276 \"rules 1, 2, 7 and 8's restarts of a member\" - 6-policies.md:841 \"every replay of the tick's that keeps mail (rules 1, 2, 7 and 8, `_replay`)\" - 6-policies.md:578-583 \"A replay of the team writes its seats the same way\", with `why: work` or `schedule` and the start's `ids`; no code writes either now - 6-policies.md:1979 \"a replaying start, which reads no definition\" removes held extras; `_reconcile_extras` is gone - 4.9-org-team-project.md:1150 \"a schedule's start for an ended one\" as a renamed record's next replay - 4.3-adapter-contract.md:637 a schedule's team start \"waits whole and is held as `ok`\"; section 6 now says a held reset is only `branch` or `check`. TD-4840 names 4.1 and 4.7 for this, not 4.3. MINOR 3. src/shiftlead/ui/find.py:46: the Settings text still says \"what happens when work appears\" is set on the team page. That row is removed. 4. \"every lane is empty, so the team will wind down as soon as it starts\" (teamrun.py:641, static/app.js:6079, 4.5a-controls.md:408): the home winds no team down now. 5. Stale references: agent.py:4916 and 4.3-adapter-contract.md:1998 cite 4.9a \"A wind-down closes its members\", now \"A Wind down marks its members\"; \"rules 8, 9\" in the comment at teamrun.py:40, rule 8 at teamrun.py:663, rule 9 at agent_common.py:1519, 1531 and 1542; the removed `work_marks` at app.py:3017 and 3183 and inbox.py:586; `_team_head`'s docstring (agent_settings.py:1711) still says \"else wound down or stopped\"; `waiting_of_home`'s `strict` has no caller left.",
+   "by": "ao-shiftlead-review-td-4749",
+   "to": "build",
+   "head": "f6d7d7a31faedf9de11555c88343dfca9e059982",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4749",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T08:42:04Z",
+    "ended": "2027-01-01T08:44:54Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1753196,
+      "cache_write": 244659,
+      "input": 24,
+      "output": 14511,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5982
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 28,
+      "output": 13507,
+      "cache_read": 2422969,
+      "cache_write": 258279,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8211
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T08:44:54Z"
   }
  ],
  "intent": null,
