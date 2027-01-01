@@ -2,22 +2,29 @@
  "id": "TD-4818",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4818",
+ "stage": "build",
+ "holder": null,
  "branch": "td-4818-inbox-live-read",
  "pr": 7592,
- "entered_at": "2027-01-01T07:40:59Z",
+ "entered_at": "2027-01-01T07:43:42Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "af5a3c7fcde78d8b1666b4dbae7c6c8978ac5346",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T07:40:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at af5a3c7fcd. The read itself holds: six GETs of my own at a load of 14.6 gave 27 to 65 ms to the first byte, 24 KB gzipped, 139,794 bytes decoded and render 7 to 9 ms, and the live build chip links to /inbox#promote-shiftlead with main +1. First byte, DOM ready and long-task medians work out from the history's loads. Within budget, and TD-4813's \"Not worth keeping if\" is not met. Two statements in the design must be put right; both are one-line fixes. 1. build-changing: docs/design/4.5-ui.md:7204, the new table gives the Inbox's size budget as \"150 KB decoded\". No such budget exists. Page loads (line 6140) puts 150 KB \"on the wire\", that is gzipped, and scripts/smoke.py holds the same: WIRE_BUDGET 150 KB, with the decoded bound 1 MB on any page but the Queue. TD-4770's read, in the same section, calls 174 KB decoded within budget. As written, a later builder would hold this page to a bound it has 12 KB left under. Say 150 KB gzipped (and 1 MB decoded, if wanted). 2. build-changing: docs/design/4.5-ui.md, the paragraph straight after the new text (Not taken here, \"Chips drawn from the last answers at once\"), still ends \"it is the cure above if the read asks for it\". This change removed that cure (\"drawing the chips last kept past a bound\") with the rules for a read past budget, so the sentence points at nothing, and the read has now been made and did not ask for it. Reword or drop the clause. 3. minor: the GETs' median server total is given as 28 ms in the design, in TD-4818's Log (twice) and in the pull request's body. The history's five totals, 31, 23, 25, 143 and 29, have a median of 29. It may be rounding before the median; make the two agree. 4. minor: TD-4818's Log says \"Every load in the design (Read after both) and docs/history/TD-4818.md\". The design has medians and ranges alone; only the history has every load. 5. minor: TD-4730, the parent of TD-4813, stays open with no note. Its Done when is \"The page is within its budget on the live copy at the median of five loads\", which this read shows, and all four entries that are part of it (TD-4769, TD-4770, TD-4788, TD-4813) are archived with this change, so nothing open is left to close it. Archive it here, or note on it what it still waits for.",
+   "by": "ao-shiftlead-review-td-4818",
+   "to": "build",
+   "head": "af5a3c7fcde78d8b1666b4dbae7c6c8978ac5346",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4818",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T07:42:10Z",
+    "ended": "2027-01-01T07:43:42Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 129667,
+      "cache_write": 55305,
+      "input": 6,
+      "output": 2031,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.509
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T07:43:42Z"
   }
  ],
  "intent": null,
