@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3762",
+ "holder": null,
  "branch": "build-td-3762",
  "pr": 7612,
  "entered_at": "2027-01-01T16:16:39Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "fb2974b21c89e385f2a82c7008c8f44cc2fd75bb",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "fb2974b21c89e385f2a82c7008c8f44cc2fd75bb",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T16:16:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at fb2974b21c. The held map, the orders, the holder notes, the seat, rule 13, ao repo, the Review row and the Queue card do what the entry and design \u00a74.4 say. Real pull request rows carry the state the match needs; six changed and neighbouring test files pass (268), lint passes, the precheck is green, and both screenshots match the UI check. 1. minor: src/sessionorc/queue.py `_open_row` takes the held map row by pull request number without checking that its `entry` is the row own entry. Where a stage record holds a pull request by number and its branch names another open entry, that other entry reads *ready* and its card says the first entry wait (reproduced with a fixture: a TD-002 branch held for TD-001 draws *Jan 10, waits until then* on the TD-002 card). Rare, since a stage branch is named for its own entry; comparing `parked[\"entry\"]` with the row id would close it. 2. minor, standing from the last review: design \u00a74.4 *Which pull request* and the docstring of src/sessionorc/prmatch.py say stage_work calls `branch_ids` too; it imports only `may_be_work` and `filing_read`, and compares ids by its own `named_ids` over `entryid.branch_ids`. 3. minor, standing: the Log line added to docs/ledger/TD-4835.md carries its date twice.",
+   "by": "ao-shiftlead-protected-read-td-3762",
+   "to": "merge",
+   "head": "fb2974b21c89e385f2a82c7008c8f44cc2fd75bb",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3762",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T16:17:14Z",
+    "ended": "2027-01-01T16:20:45Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 489050,
+      "cache_write": 128169,
+      "input": 12,
+      "output": 5030,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2238
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T16:20:45Z"
   }
  ],
  "intent": null,
@@ -244,5 +290,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "fb2974b21c89e385f2a82c7008c8f44cc2fd75bb",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
