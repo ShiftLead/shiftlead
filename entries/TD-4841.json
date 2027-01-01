@@ -2,18 +2,19 @@
  "id": "TD-4841",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4841",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4841",
  "pr": 7597,
- "entered_at": "2027-01-01T09:42:26Z",
+ "entered_at": "2027-01-01T09:47:31Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "fa2972efce7838040f85b2d72453aafea6ea167c",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "fa2972efce7838040f85b2d72453aafea6ea167c",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T09:42:26Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at fa2972efc; three minor, none blocking. Every figure worked out again and found to hold: the table sums to view's 300 to 330 ms, 140 + 10 to 13 + 4 gives some 155, TD-4826's view and render are 618+187 and 833+215 (805 and 1,048 ms), 651 builds from 05:58 to 08:15 UTC is one in some thirteen seconds, and 0.95 and 0.85 s follow. rows.CLOCK_KEYS, the board answer's plain age (inbox_row.html's two places), unseen_age in the mark's hover, _clock, short_date, checkout_of and /api/timing's twenty loads are as the design says. Worth keeping: the drawn markup repeats the kept rows for a reason that holds (drawing is two thirds of the step), in memory and bounded; both 'not worth keeping' tests can be looked up. No control, no model's work, no architecture change. (1) minor, the first read's, confirmed and wider: item 5's value leaves out this machine's editor host name (hosts.yml local and vscode_host) and the checkout's remote (review.repo_web), read by queue._row's synopsis_view for a design row's synopsis link, and the host name is also read by each item's row: paths_ctx (data-paths-ctx, inbox_row.html:2256) and editor_file_link for a pref file and a proposal's path (inbox_row.html:935, 1720). TD-4846's Fix step 1 would find them, but item 5 should name them beside the date and the registry. (2) minor, the first read's, confirmed: TD-4846's Done-when 'with a field left out of the value on purpose, the piece checked differs' cannot be met where the card is drawn from the value alone; say left out of the digest, or a drawing made to read outside the value. (3) minor: the synopsis rules out 'showing a card that is behind by a few minutes to save time', which the design does not weigh; what it weighs is the opposite, an age past which a kept card is drawn again, and that the lists drawn at each build would leave Start session a build behind. Reword it to one of those.",
+   "by": "ao-shiftlead-second-read-td-4841",
+   "to": "fact-check",
+   "head": "fa2972efce7838040f85b2d72453aafea6ea167c",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4841",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T09:42:35Z",
+    "ended": "2027-01-01T09:47:31Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2883790,
+      "cache_write": 122678,
+      "input": 56,
+      "output": 14348,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.114
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T09:47:31Z"
   }
  ],
  "intent": null,
