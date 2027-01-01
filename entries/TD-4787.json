@@ -2,22 +2,29 @@
  "id": "TD-4787",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4787",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4787",
  "pr": 7570,
- "entered_at": "2027-01-01T02:38:43Z",
+ "entered_at": "2027-01-01T02:40:59Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9fa2276f3f34f20b57abebcda415868210817202",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -67,6 +74,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T02:38:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9fa2276f3f. The per-load figures and every other median check out against the recorded loads (first byte 662, DOM ready 926, total 564, view 191, render 40, lag 6, wait on the home 199; settings and whoami asked beside the other reads gives 585, \"some 600\"). One derived figure is false, and it steers the design entry this files. 1. build-changing: \"a page with no `view` at all some 390\" (docs/design/4.5-ui.md, *Read again with TD-4819 live*; repeated in docs/ledger/TD-4827.md, Fix 1). First byte less `view`, load by load from docs/history/TD-4787.md: 685-104=581, 662-358=304, 797-405=392, 478-191=287, 380-105=275; the median is 304, not 390 (392 is the third load alone). Leaving in the `chips` step that overlaps `view` (5 to 21 ms in the loads' Server-Timing) moves it to about 325 at most. It matters because it understates what `view` can give: by the same arithmetic, halving `view` alone leaves a median of 483 ms, inside the 500 budget, while the settings and whoami change alone leaves 585. Cure: correct the figure in both places, and say in both that by this arithmetic `view` cut by about half would alone bring the median under 500 and the wait on the home would not. 2. minor: \"No one step holds it\" (the design, TD-4827's Why, TD-4787's Log, the PR body) reads against that arithmetic: `view` is the longest step at the median and the only one of the two whose cut alone reaches the budget, and TD-4787's Done when asks for the step that holds it named. Reword it with finding 1, for instance: `view` is the step to cut first, with the wait on the home about as long.",
+   "by": "ao-shiftlead-review-td-4787",
+   "to": "build",
+   "head": "9fa2276f3f34f20b57abebcda415868210817202",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4787",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T02:39:37Z",
+    "ended": "2027-01-01T02:40:59Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 130020,
+      "cache_write": 55145,
+      "input": 6,
+      "output": 2521,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5176
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 28,
+      "output": 8363,
+      "cache_read": 1169426,
+      "cache_write": 96205,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1709
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T02:40:59Z"
   }
  ],
  "intent": null,
