@@ -2,17 +2,18 @@
  "id": "TD-4850",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4850",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4850",
  "pr": 7610,
- "entered_at": "2027-01-01T15:10:24Z",
+ "entered_at": "2027-01-01T15:16:41Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "090d5339341809f2f37b130d034c5f8f8eef4600",
+   "head": "f738706bb900ecbde923115ea5bab2a90afeabce",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T15:10:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f738706bb9. The four findings of the last read are fixed: cut at 7, 10, 13, 17 and 21 s in the task reads, each with the real smoke venv's browser, the run left no profile folder in 5 of 5, nor did a full run, whose six reads all took app.js from the cache; \u00a76 says 845 seconds; TD-4849's wording is kept; the long docstring lines are wrapped. The 132 tests of the two smoke files pass, the real-browser ones among them. 1. minor: scripts/smoke_tasks.py _Pages.read launches a page's browser with launch_persistent_context and no timeout, and worst() does not count it. Playwright's default there is 180 s, so a page's first read can start and still end past DEADLINE, which \u00a76 and the Done when say none does. Harm is small: a child cut in the reads fails nothing. Fix: pass a timeout to the launch and count it in a first read's worst().",
+   "by": "ao-shiftlead-review-td-4850",
+   "to": "protected-read",
+   "head": "f738706bb900ecbde923115ea5bab2a90afeabce",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4850",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T15:10:40Z",
+    "ended": "2027-01-01T15:16:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 419210,
+      "cache_write": 88804,
+      "input": 12,
+      "output": 6502,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9244
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 7709,
+      "cache_read": 581809,
+      "cache_write": 87738,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9725
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T15:16:41Z"
   }
  ],
  "intent": null,
