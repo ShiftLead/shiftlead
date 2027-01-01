@@ -2,17 +2,18 @@
  "id": "TD-4750",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4750",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4750",
  "pr": 7622,
- "entered_at": "2027-01-01T20:51:20Z",
+ "entered_at": "2027-01-01T20:55:41Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "d46fcfd546fd4f081513c25a8cd7c4c44ae910ac",
+   "head": "77f9cdd2946b67edf3e56e3293f9d1b856626425",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T20:51:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 77f9cdd294. Rules 2, 6 and 7 are gone with no caller left, the earlier findings are fixed, the screenshots match their lines, and the precheck is green. 3 minor findings, none blocking. 1 (minor) src/sessionorc/agent.py:6148 says a dropped work order 'is not told back to it after each none'; nothing tells a member that now, and the released mark's 'told' (agent_tick.py:2965) has no reader, only at_drop is used. 2 (minor) src/sessionorc/settle.py:5 still names rule 6's reading at a declaration, which was _ledger_then, removed here. 3 (minor) docs/briefs/techlead-context.md:184-187 says rule 2 acts on nobody's restart and that the word waits for the person or controller; rule 2 is gone and design 4.9a leaves the restart to the person alone.",
+   "by": "ao-shiftlead-review-td-4750",
+   "to": "protected-read",
+   "head": "77f9cdd2946b67edf3e56e3293f9d1b856626425",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4750",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T20:51:57Z",
+    "ended": "2027-01-01T20:55:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1111744,
+      "cache_write": 183452,
+      "input": 18,
+      "output": 8068,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8514
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 40,
+      "output": 21629,
+      "cache_read": 2390456,
+      "cache_write": 345009,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6709
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T20:55:41Z"
   }
  ],
  "intent": null,
