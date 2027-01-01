@@ -7566,11 +7566,15 @@
     const page = $(".msgpage"); if (!page) return;
     const o = sess.get(ENTRY_ORDER), i = o && Array.isArray(o.ids) ? o.ids.indexOf(page.dataset.msg) : -1;
     if (i >= 0 && !("readonly" in page.dataset)) $("#msgpos").textContent = `${i + 1} of ${o.ids.length} · j / k`;
-    // the row's team badge: back to the list with that team picked
+    // the row's team badge: the Queue with that team picked (§4.5d *The links move with the rows*)
+    $$(".msgentry .badge.team").forEach((b) => {
+      b.title = b.dataset.team ? `team ${b.dataset.team} — press: the Queue with it picked` : "no team — press: the Queue";
+    });
     document.addEventListener("click", (e) => {
       const b = e.target.closest(".msgentry .badge.team"); if (!b) return;
       e.preventDefault();
-      location.href = `/inbox?team=${encodeURIComponent(b.dataset.team || "none")}`;
+      const team = b.dataset.team;
+      location.href = team ? `/queue?team=${encodeURIComponent(team)}` : "/queue";
     });
     // an answer here is the answer (the row's own controls and RPCs); when it takes the entry out
     // of the section it was in, the page returns to the list, and otherwise shows what it is now.

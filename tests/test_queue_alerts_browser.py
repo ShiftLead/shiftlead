@@ -1,7 +1,8 @@
 # ruff: noqa: E501 — the driver's statements read as one line each
 """TD-3902, design §4.5d *Alerts and Also for you*, in a browser: an address of a row that is folded under *+n more* or
 the snoozed line, or hidden by the picks, shows it and marks it until the page is left; a card with a words box keeps
-it over a whole draw; and a page loaded while the Queue is not served still draws the rows that arrive."""
+it over a whole draw; a message page's team badge goes to the Queue; and a page loaded while the Queue is not served
+still draws the rows that arrive."""
 
 from __future__ import annotations
 
@@ -124,6 +125,16 @@ with sync_playwright() as p:
         pg.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
         pg.wait_for_timeout(700)
         out["returned"] = pg.locator("#qalerts .qsay textarea").input_value()
+    elif name == "badge":
+        badge = lambda: pg.locator(".msgentry .badge.team").first
+        for key, team in (("none", ""), ("team", "grind")):
+            pg.goto(base + "/inbox/m-ask")
+            pg.wait_for_function("() => window.AO && document.querySelector('.msgentry .badge.team')?.title.includes('Queue')")
+            if team:  # the fake sender is in no team
+                badge().evaluate("(b, t) => { b.dataset.team = t; }", team)
+            badge().click()
+            pg.wait_for_url("**/queue*")
+            out[key] = pg.url.removeprefix(base)
     elif name == "unserved":
         go()
         pg.request.get(base + "/_test/add/m-new")
@@ -163,6 +174,10 @@ def test_an_address_shows_a_folded_or_hidden_row_and_the_mark_stays(browser_pyth
 def test_words_typed_on_a_card_of_the_sections_stay_over_a_whole_draw(browser_python, served):
     got = _run(browser_python, served, "box")
     assert got == {"words": "half a thought", "rows": 1, "returned": "half a thought"}
+
+
+def test_a_message_pages_team_badge_goes_to_the_queue(browser_python, served):
+    assert _run(browser_python, served, "badge") == {"none": "/queue", "team": "/queue?team=grind"}
 
 
 def test_a_page_loaded_while_the_queue_is_not_served_still_draws_what_arrives(browser_python, unserved):
