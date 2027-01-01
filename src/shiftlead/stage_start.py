@@ -45,8 +45,8 @@ FACTS = {
 CHECK_WAITS = "check-waits"  # a live check's fixed move to merge, written by no flow (§4.9c *A live check …*)
 CHECK_WAITS_FACT = (
     "a reason is given; the entry is a live check; its branch is pushed, its pull request open and its precheck green; "
-    "the pull request changes only the ledger and the board and does not archive the entry; no review stage has given "
-    "it a verdict; and at its head the entry's `Blocked by` adds at least one blocker that holds: an open entry's id, "
+    "the pull request changes only the ledger and the board and does not archive the entry; "
+    "and at its head the entry's `Blocked by` adds at least one blocker that holds: an open entry's id, "
     "an `until` after today, an `event (<name>)` whose section is in the entry, or {waitsgate}"
 )
 LAST_STEP = "{laststep}"
@@ -82,10 +82,23 @@ LIVE_CHECK = (
     "- **It waits for an event nobody can cause**, its build not being live among them: what you read is noted and the "
     "entry gains its `event` or `until` gate; end with `check-waits`.\n"
     "- **It is the person's to judge**: {livejudge}\n"
-    "`check-waits` goes to merge past any review stage, so before it run the cadence's fact-check of the pull request "
-    "(a fresh subagent on the cadence's review model) and post its `cadence-review:` comment. A pull request a review "
-    "stage has given a verdict is never merged past it: end that one with `other`. A later check of this entry starts "
+    "{merges} A later check of this entry starts "
     "a new branch, its name holding the entry's id and not already on origin, and reads the entry's Log first."
+)
+CHECK_MERGES = (
+    "`check-waits` goes to merge past any review stage, so before it run the cadence's fact-check of the pull request "
+    "(a fresh subagent on the cadence's review model) and post its `cadence-review:` comment."
+)
+# where the record holds a review stage's verdict, said in place of the fact-check (§4.9c *A pull request a review
+# stage has read is not merged past it*): the first where a review stage reads it again, the second where none does on
+# every route and the session runs the review itself
+CHECK_READ_AGAIN = (
+    "A review stage has given this pull request a verdict, which is never merged past: `check-waits` goes to the "
+    "review again, as `work-pushed` does, and you run no fact-check of your own for it."
+)
+CHECK_READ_BEFORE = (
+    "A review stage has given this pull request a verdict, so `check-waits` goes where `work-pushed` does. No review "
+    "stage reads every pull request on that road, so run the cadence's review first, as said below."
 )
 
 PRESSED_ON = (  # §4.4c *A wait each home answers from its own log*: the check is run on a home without the record
@@ -163,6 +176,11 @@ REVIEW_A_WAIT = (
     "\n**Before `build-waits` run that review too**, and give its reviewer these words whole, with the `build waits:` "
     "lines of the entry's Log:\n\n> {words}\n\nWhere it finds work that can be done now, do it and do not end "
     "`build-waits`."
+)
+REVIEW_A_CHECK = (
+    "\n**Before `check-waits` run that review too**, and give its reviewer these words whole, with the `build waits:` "
+    "lines of the entry's Log:\n\n> {words}\n\nWhere it finds work that can be done now, do it and do not end "
+    "`check-waits`."
 )
 REVIEW_THE_WAIT = "\n**This pull request makes its entry wait.** {words}{lines}{added}"
 RUN_THE_REVIEW = (
@@ -333,6 +351,7 @@ class Work:
     wait_mark: str = ""
     wait_lines: int = 0
     wait_promised: bool = False
+    verdict_given: bool = False  # a review stage has given the record's pull request a verdict
     job: bool = False  # a built-in seat's job's review, whose `entry` may be a moved repo's `TD-n` (§4.4b)
     pressed_on: str = ""  # a live check: the home whose log holds the press it waited on, where this one's does not
 
@@ -509,7 +528,8 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
     lines += [f"- `{o}`: {FACTS[o]}" for o in (*flow3.OUTCOMES[kind], flow3.OTHER)]
     if check:
         lines.append(f"- `{CHECK_WAITS}`: {CHECK_WAITS_FACT}")
-        lines.append(LIVE_CHECK)
+        read = CHECK_READ_BEFORE if adds_review else CHECK_READ_AGAIN
+        lines.append(LIVE_CHECK.replace("{merges}", read if work.verdict_given else CHECK_MERGES))
         if work.pressed_on:
             lines.append(PRESSED_ON.format(name=work.pressed_on))
     elif kind == "build":
@@ -534,8 +554,10 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
         lines.append(RUN_THE_REVIEW)
         if kind == "build" and not work.live_check:
             lines.append(REVIEW_A_WAIT.format(words=stage_waits.words()))
+        elif check and work.verdict_given:
+            lines.append(REVIEW_A_CHECK.format(words=stage_waits.words(check=True)))
     else:
-        lines.append(READ_BY_REVIEW.format(but=BUT_CHECK_WAITS if check else ""))
+        lines.append(READ_BY_REVIEW.format(but=BUT_CHECK_WAITS if check and not work.verdict_given else ""))
     if kind == "design" and not check:
         lines.append(DESIGN_ROUNDS)
     return "\n".join(lines)

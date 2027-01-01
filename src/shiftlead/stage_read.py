@@ -593,7 +593,9 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         or (to is not None and sets_aside(live, f.doc, to, design=was_design, live_check=bool(live.get("live_check"))))
     )
     carried = next((r for r in f.rows if live.get("pr") and r.get("number") == live["pr"]), None)
+    current = next((x for x in f.doc.get("stages") or [] if key_of(x.get("name")) == live.get("stage")), None)
     return Reading(
+        at_review=current is not None and current.get("does") == "review",
         pr_theirs=carried is not None and carried.get("state") == "open" and reports.another_login(carried),
         back_aside=back_aside,
         build_live=f.build_live,
