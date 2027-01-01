@@ -2101,6 +2101,15 @@ def rows_parts(got: Mapping[str, Any]) -> tuple[Any, Any]:
     return {**rest, "people": people}, inbox
 
 
+def rows_boxes(got: Mapping[str, Any], origin: str) -> inbox_boxes.Boxes:
+    """The Inbox's boxes of a rows reading as the page with no pick draws them, its rail counted with none and each
+    long list cut to its newest (§4.5 *The Inbox's own time*, TD-4820): what the keeper keeps beside the rows."""
+    mine = got["people"][PERSON]
+    part, sections = mine["inbox"], mine["sections"]
+    rail = rail_counts(part["rail"], rail_picks({}), director_shown(part["director"], sections))
+    return inbox_boxes.draw(sections, part["hz"], part["lf"], rail, origin, frozenset())
+
+
 # The two routes that dispatch on an action (§4.5 *A press asks a build*, TD-3262): each action its handler takes,
 # an action not here refused
 SESSION_ROUTE, PERSON_ROUTE = "/api/sessions/{sid}/{action}", "/api/person/{action}"
@@ -2671,7 +2680,17 @@ class Readings:
         if self.rows is None or _DERIVING.get() or (pair := await self.pair()) is None:
             return await self.mine()
         mine = (pair.got.get("people") or {}).get(PERSON) or _rows_loading()["people"][PERSON]
-        return {**self._held_out(mine, pair.held), "choices": pair.got.get("choices")}
+        of = rows_mod.Stamp(pair.inbox_rev, pair.at)  # what the kept boxes are taken by (TD-4820)
+        view = self._held_out(mine, pair.held)
+        return {**view, "choices": pair.got.get("choices"), "of": of, "held": bool(pair.held)}
+
+    async def boxes(self, kept: Mapping[str, Any], origin: str, whole: Collection[str]) -> inbox_boxes.Boxes | None:
+        """The Inbox's kept boxes for the reading `inbox_kept` gave (§4.5 *The Inbox's own time*, TD-4820), made
+        where none stand; None where the request draws its own (`RowsKeeper.boxes`)."""
+        if self.rows is None:
+            return None
+        own = bool(whole) or kept["held"] or kept["down"] is not None
+        return await self.rows.boxes(kept["of"], origin, own=own)
 
     async def looking(self) -> None:
         """The person inbox's read with `watching`, its answer set aside (§4.10 *Looking*, TD-3262): what a visible
@@ -2697,7 +2716,8 @@ class Readings:
         if mine is None or "inbox" not in mine:
             return None
         down = self.rows.down if self.rows else None
-        return {**mine["inbox"], "sections": mine["sections"], "choices": mine["choices"], "down": down}
+        taken = {"of": mine.get("of"), "held": mine.get("held", False)}  # with the rows, in one step (TD-4820)
+        return {**mine["inbox"], **taken, "sections": mine["sections"], "choices": mine["choices"], "down": down}
 
     async def kept_sections(self) -> dict[str, Any] | None:
         """The Inbox's sections from the kept rows, as a load of the Sessions page counts them (§4.5 *The Sessions
@@ -4001,6 +4021,7 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         card=rd.card,  # one Queue card whole, `ao card`'s read (§4.7, TD-1411)
         kept=rd.kept,  # the kept rows, at or past what the request names (TD-3192, TD-3217)
         inbox_kept=rd.inbox_kept,  # …and their Inbox part, holds applied (TD-3262)
+        boxes=rd.boxes,  # …and its boxes as kept drawn (TD-4820)
         inbox_rev=lambda: rd.rows.inbox_rev if rd.rows is not None else None,  # its revision now (TD-3262)
         looking=rd.looking,  # the person inbox's `watching` read, its answer set aside (TD-3262)
         mine=rd.mine,  # …and the person's view of them: the cards' mail (TD-3217)
@@ -4031,12 +4052,13 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         present=rows_present,  # …and whether a hold that ends leaves its row standing
         repo_parts=lambda got, queue: listnews.repo_parts(got, queue, got.get("roots") or {}, PERSON),
         index=rows_index,  # the find's index, made after the rows are kept and only while the find is in use (TD-4157)
+        boxes_of=rows_boxes,  # the Inbox's boxes, drawn after the rows are kept and while a page is open (TD-4820)
         # each build's time, a `rows` line in the home's rows file — never the press file, whose presses it would
         # push out — its `told_ms` judged by the smoke against two seconds (TD-3581)
         keep=lambda rec: timing.keep_build(paths.home(), rec),
     )
     rd.watching = lambda: h.counts.watching  # the build reads the person inbox with `watching` (TD-3262)
-    uiconf.listen(h.rows.stir)  # the person's settings say what a row draws (`board_show`, the switched teams)
+    uiconf.listen(h.rows.settings_changed)  # the settings say what a row draws (`board_show`, the switched teams)
     for register in (
         _pages_routes,
         _new_routes,
@@ -9458,9 +9480,12 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 with timing.step("chips"):
                     return await page_chips(call, h.kept_records())
 
-            _, (usage, build), drawn = await asyncio.gather(
-                h.read_who(request), chips(), boxes_drawn(ctx, kept["rail"], director, whole)
-            )
+            async def boxed() -> tuple[dict[str, Any], inbox_boxes.Boxes]:
+                with timing.step("render"):  # the wait for the kept set and its making in it (TD-4820)
+                    bx = await h.boxes(kept, ctx["origin"], whole)
+                    return await boxes_drawn(ctx, kept["rail"], director, whole, bx)
+
+            _, (usage, build), drawn = await asyncio.gather(h.read_who(request), chips(), boxed())
             ctx.update(usage=usage, build_chip=build)
             return await page_made(request, ctx, drawn, whole)
         await h.read_who(request)  # before anything a refusal could leave by: its page draws the banner
@@ -9529,29 +9554,40 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
             "inbox_rev": None,  # derived, not of a kept revision: the page reads at once (TD-4769)
         }
         director = director_shown(has_director, sections)
-        return await page_made(request, ctx, await boxes_drawn(ctx, rows, director, whole), whole)
+        with timing.step("render"):
+            drawn = await boxes_drawn(ctx, rows, director, whole)
+        return await page_made(request, ctx, drawn, whole)
 
     async def boxes_drawn(
-        ctx: Mapping[str, Any], rows: list[dict[str, str]], director: bool, whole: frozenset[str]
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """The rail counted over `rows` and every box drawn, on a worker thread. `render` is counted from here, the
-        wait for the thread and the loop in it (§4.5 *The Inbox's own time*, TD-4817)."""
-        with timing.step("render"):
-            return await timing.off(draw_boxes, ctx, rows, director, whole)
+        ctx: Mapping[str, Any],
+        rows: list[dict[str, str]],
+        director: bool,
+        whole: frozenset[str],
+        bx: inbox_boxes.Boxes | None = None,
+    ) -> tuple[dict[str, Any], inbox_boxes.Boxes]:
+        """The rail counted over `rows` and, where no kept set is handed in (`bx`), every box drawn, on a worker
+        thread. The caller counts it under `render`, the wait for the thread and the loop in it (§4.5 *The Inbox's own
+        time*, TD-4817)."""
+        return await timing.off(draw_boxes, ctx, rows, director, whole, bx)
 
     def draw_boxes(
-        ctx: Mapping[str, Any], rows: list[dict[str, str]], director: bool, whole: frozenset[str]
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        ctx: Mapping[str, Any],
+        rows: list[dict[str, str]],
+        director: bool,
+        whole: frozenset[str],
+        bx: inbox_boxes.Boxes | None,
+    ) -> tuple[dict[str, Any], inbox_boxes.Boxes]:
         with timing.step("rail"):
             rail = rail_counts(rows, ctx["picks"], director)
-        unpicked = rail_counts(rows, rail_picks({}), director)
-        bx = inbox_boxes.draw(ctx["sections"], ctx["horizon"], ctx["ledger"], unpicked, ctx["origin"], whole)
+        if bx is None:
+            unpicked = rail_counts(rows, rail_picks({}), director)
+            bx = inbox_boxes.draw(ctx["sections"], ctx["horizon"], ctx["ledger"], unpicked, ctx["origin"], whole)
         return rail, bx
 
     async def page_made(
         request: Request,
         ctx: dict[str, Any],
-        drawn: tuple[dict[str, Any], dict[str, Any]],
+        drawn: tuple[dict[str, Any], inbox_boxes.Boxes],
         whole: frozenset[str],
     ) -> Response:
         """The Inbox page around its rail and boxes (`boxes_drawn`), on a worker thread, `render` as there."""
@@ -9837,6 +9873,10 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 await h.looking()
             down = kept["down"]
             build = None if down else await chip_build(call)
+            bx = None
+            if have is not None:  # a reader that holds boxes takes the kept ones (TD-4820)
+                with timing.step("render"):
+                    bx = await h.boxes(kept, origin, whole)
             needs, body = await asyncio.to_thread(
                 poll_body,
                 kept["got"],
@@ -9852,6 +9892,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 down,
                 have,
                 whole,
+                bx,
             )
             if down is None:
                 h.needs_cache["rows"] = needs  # the next delta's *asked you* lines on the Org (TD-354)
@@ -9941,12 +9982,13 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         down: str | None = None,
         have: Mapping[str, str] | None = None,
         whole: Collection[str] = inbox_boxes.LONG,
+        bx: inbox_boxes.Boxes | None = None,
     ) -> tuple[list[dict[str, Any]], bytes]:
         """The Inbox poll's answer (`/api/person/inbox`), on a worker thread: the entries, which section each is in,
         the numbers and every section's markup, encoded and gzipped here. `down` (the kept reading's mark, TD-3262)
         answers `agent_down` with no number claimed, beside the kept rows. `got` may be the kept part's, so it is
         copied before it is written. `rows` are the rail's (`rail_rows`): the kept part's, or the request's own where it
-        derived."""
+        derived. `bx` is the kept boxes where they stand (TD-4820), else they are drawn here."""
         got = dict(got)
         got["board_note"] = board_note
         got["rows_loading"] = board_note == ROWS_LOADING_NOTE  # the page reads again while it says so (TD-3217)
@@ -9956,8 +9998,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         # brings the groups' markup as it brings the rows'; the script presses the lines the URL picks
         with timing.step("rail"):
             rail = rail_counts(rows, rail_picks({}), director_shown(has_director, sections))
-        with timing.step("render"):
-            bx = inbox_boxes.draw(sections, hz, lf, rail, origin, whole, digests=have is not None)
+        if bx is None:
+            with timing.step("render"):
+                bx = inbox_boxes.draw(sections, hz, lf, rail, origin, whole, digests=have is not None)
         got["html"] = bx.html if have is None else {k: v for k, v in bx.html.items() if have.get(k) != bx.have[k]}
         if have is not None:
             got.pop("entries", None)  # the page reads none
