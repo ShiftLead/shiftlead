@@ -61,13 +61,21 @@ def claim(ref: str, pr: int | None = None, status: str = "claimed") -> dict:
     return {"ref": ref, "status": status, "pr": pr}
 
 
+def drawn(g: dict) -> str:
+    """A team's summary as a page draws it: the Repo facet in its place, as `org_item.html` puts it (TD-4849)."""
+    summary = ui.templates.get_template("team_summary.html").render(g=g)
+    has = "repo" in g["summary"].get("drawn", ("repo",))
+    facet = ui.templates.get_template("repo_facet.html").render(m=g["summary"], on_line=True) if has else ""
+    return summary.replace('<div data-slot="facet"></div>', facet)
+
+
 def test_the_repo_is_the_one_most_members_work_in_and_absent_is_no_repo_here():
     repos = {"/r/samscrape": reading("/r/samscrape"), "/r/other": {**reading("/r/other"), "name": "other"}}
     ms = [member("a"), member("b"), member("c", repo="/r/other")]
     assert ui.team_repo(ms, repos)["name"] == "samscrape"
     assert ui.team_repo([member("d", repo="/elsewhere")], repos) is None
     s = ui.team_summary("grind", [member("d", repo="/elsewhere")], repos, {}, now=NOW)
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     assert "no repo here" in html
 
 
@@ -77,8 +85,8 @@ def test_the_repo_facet_draws_the_bars_the_blocks_and_could_not_look():
     assert sum(b["pct"] for b in f["ledger"]["kind"]) == 100
     assert f["prs"]["windows"]["week"] == {"opened": 7, "closed": 7, "opct": 50.0}
     assert f["prs"]["oldest"] == "3d" and f["read"] == "2m" and f["web"] == "https://github.com/eye/samscrape"
-    html = ui.templates.get_template("team_summary.html").render(
-        g={
+    html = drawn(
+        {
             "team": "grind",
             "summary": ui.team_summary("grind", [member("a")], {"/r/samscrape": reading("/r/samscrape")}, {}, now=NOW),
         }
@@ -89,13 +97,13 @@ def test_the_repo_facet_draws_the_bars_the_blocks_and_could_not_look():
     # a PR read that failed with no reading before it: *could not look*, never zero
     bad = reading("/r/samscrape", prs={"error": "gh: offline", "failed_at": _iso(NOW)})
     s = ui.team_summary("grind", [member("a")], {"/r/samscrape": bad}, {}, now=NOW)
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     assert "could not look" in html and "(0 open)" not in html
     # …and one with a reading before it keeps the numbers, dimmed, the error on hover
     kept = reading("/r/samscrape")
     kept["prs"] = {**kept["prs"], "error": "gh: offline"}
     s = ui.team_summary("grind", [member("a")], {"/r/samscrape": kept}, {}, now=NOW)
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     assert "Pull requests (1 open)" in html and "the last read failed: gh: offline" in html
 
 
@@ -193,7 +201,7 @@ def test_tds_in_motion_carry_the_entrys_priority_as_a_letter_and_sort_by_it():
     rows = ui.motion_rows(ms, r)
     assert [x["ref"] for x in rows][:3] == ["TD-050", "TD-301", "TD-100"]  # High first, by reference
     s = ui.team_summary("grind", ms, {"/r/samscrape": r}, {}, now=NOW)
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     chips = re.findall(r'<span class="mprio[^"]*"[^>]*>[^<]*</span>', html)
     assert len(chips) == len(rows)  # one slot per row, filled or empty
     assert '<span class="mprio bseg p-high" title="High" aria-label="priority High">H</span>' in html
@@ -215,7 +223,7 @@ def test_tds_in_motion_are_drawn_in_columns_with_every_cell():
     s = ui.team_summary("grind", ms, {"/r/samscrape": r}, {}, now=NOW)
     assert s["ref_w"] == len("TD-301")
     assert s["who_w"] == ui.HOLDERS_WIDTH  # g1, grinder-with-a-long-name and the glyph: cut at the bound
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     assert s["pr_w"] == len("#7")
     assert (
         f'<div class="facet fmotion" style="--ref-n: 6; --who-n: {ui.HOLDERS_WIDTH}; --pr-n: 2; --phase-n: 7">' in html
@@ -252,7 +260,7 @@ def test_answer_needed_opens_the_facet_and_doing_is_newest_first():
     s = ui.team_summary("grind", ms, {}, doing, now=NOW)
     assert s["face"] == "answer" and s["answer_key"] == "g1:permission"
     assert [d["text"] for d in s["doing"]] == ["second", "first"]
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     assert (
         'data-act="allow" data-id="g1"' in html and 'class="denywhy"' in html and "git push -u origin td301-fix" in html
     )
@@ -289,7 +297,7 @@ def test_the_doing_list_reads_a_short_age_in_columns_and_the_script_spells_it_th
     assert s["doing"][0]["at"] == ""  # an unreadable instant: the cell stays empty and the tick skips it
     assert s["doer_w"] == 18  # the longest name, cut at eighteen
     assert ui.team_summary("grind", [member("g1")], {}, {"grind": [{"id": "g1", "text": "x"}]}, now=NOW)["doer_w"] == 2
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     assert 'style="--doer-n: 18"' in html
     assert f'data-doing-at="{ago(minutes=5)}" title="{ago(minutes=5)}">5m</span>' in html
     assert f'<a class="name" href="/focus/t1" title="{long}">{long}</a>' in html  # whole in its tooltip
@@ -314,7 +322,7 @@ def test_the_doing_feed_keeps_its_scroll_across_the_summary_swap():
     # TD-205: the summary is swapped whole on every delta; the feed names itself for the swap to
     # read its scrollTop, and the position goes back once syncSummaries has shown the face again
     s = ui.team_summary("grind", [member("g2")], {}, {}, now=NOW)
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     assert '<div class="dfeed" data-keep-scroll="doing" style="--doer-n: 1">' in html
     js = (ui.Path(ui.__file__).parent / "static" / "app.js").read_text()
     sync = js.index("function syncSummaries()")
@@ -480,7 +488,7 @@ def test_a_stopped_team_draws_only_the_facets_that_hold_something():
     # two: a repo here and a claim, no doing row
     g = stopped(member("a", progress=[claim("TD-301")]))
     assert g["summary"]["drawn"] == ["repo", "motion"]  # the repo here, first on the card (TD-1189)
-    html = render(g=g)
+    html = drawn(g)
     assert html.index('class="facet frepo"') < html.index('class="facet fmotion"') and "fface" not in html
     # one: the doing log alone, no repo here and nothing claimed
     g = stopped(member("b", repo="/elsewhere"), doing={"grind": [{"id": "b", "text": "x", "at": _iso(NOW)}]})
@@ -529,7 +537,7 @@ def test_the_facets_heads_and_bars_are_one_height_and_the_summary_is_sized_by_wh
     assert "@media (max-width: 1100px) { .tsum { flex-direction: column; } .tsum > .facet { flex: none; } }" in css
     assert ":not(:has(.frepo))" not in css  # no pair of tracks of its own: a facet's share is its own
     s = ui.team_summary("grind", [member("g1")], {}, {"grind": [{"id": "g1", "text": "x", "at": _iso(NOW)}]}, now=NOW)
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     assert '<span class="kind">Doing</span><span class="grow"></span>' in html
     assert "the team's ao doing calls" not in html
 
@@ -711,7 +719,7 @@ def test_a_members_open_ask_to_the_person_is_the_teams_asked_you_line():
             {"member": "g1", "name": "g1", "n": 1, "id": "m-1"},
         ],
     }
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     assert html.count('href="/inbox?row=m-0"') == 2, "one line under each face's head"
     assert "asked you · 2 · " in html and 'title="g2: Which branch for m-0?\ng1: Which branch for m-1?"' in html
     assert "the reading" not in html and "Answer needed (0)" in html and 'href="/inbox/m-0"' not in html
@@ -733,7 +741,7 @@ def test_a_pane_prompt_is_still_answer_needed_beside_the_line():
     s = ui.team_summary("grind", ms, {}, {}, now=NOW, needs=[_ask("m-1", "g2")])
     assert s["face"] == "answer" and [a["kind"] for a in s["answers"]] == ["question"] and s["asked"]["n"] == 1
     assert s["answer_key"] == "g1:question"
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     assert "Answer needed (1)" in html and "asked you · 1 · " in html
 
 
@@ -783,7 +791,7 @@ def test_the_lanes_line_says_what_the_teams_lanes_take_and_who_is_out_of_work():
         member("d1", "idle", lane=["design-first", "owner:designer"]),
     ]
     s = ui.team_summary("grind", members, {"/r/samscrape": r}, {}, now=NOW)
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     text = "in grind&#39;s lanes: 0 pickable, 1 design · the other 24 pickable: designer 20, agent-cadence 4"
     assert f'<span class="tipmark" tabindex="0" role="img" aria-label="{text}" title="{text}">i</span>' in html
     assert "laneline" not in html  # the card carries the *i*, the Repo page the line
@@ -825,7 +833,7 @@ def test_the_lanes_line_says_what_the_teams_lanes_take_and_who_is_out_of_work():
     assert ln["titles"]["live-check"] == "1 live check · 1 in grind's lanes"
     # a team with no lane on any record: the bars alone
     s = ui.team_summary("grind", [member("g1"), member("g2")], {"/r/samscrape": r}, {}, now=NOW)
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     assert "tipmark" not in html and 'title="24 pickable"' in html
 
 

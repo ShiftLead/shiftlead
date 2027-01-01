@@ -1,8 +1,8 @@
 """What each full events stream was last put (design §4.5 *Responsiveness*, *What an open page is sent*, item 2;
 TD-4811): the digest and time of each part, so what is the same is left out.
 
-The parts are each card, each item's `html`, `summary`, `plus` and `lanes`, and the rollup. An item is its key and
-repo. A `lanes` part is remembered as each member's count, since a card put draws the same count by another road."""
+The parts are each card, each item's `html`, `summary`, `facet`, `plus` and `lanes`, and the rollup. An item is its key
+and repo. A `lanes` part is remembered as each member's count, since a card put draws the same count by another road."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ from typing import Any
 
 from .common import part_etag
 
-PARTS = ("html", "summary", "plus")  # an item's marked-up parts; its `lanes` is remembered member by member
+PARTS = ("html", "summary", "facet", "plus")  # an item's marked-up parts; its `lanes` is remembered member by member
 # the parts a loaded page holds a digest of (§4.5 *What a page that has just loaded does with its stream's first
 # message*, TD-4830): an item's `plus` and `lanes` are taken as they come
-SUMMED = ("html", "summary")
+SUMMED = ("html", "summary", "facet")
 RESEND = 60.0  # a part last put this long ago is put again, the same or not: what bounds what the memory cannot see
 _NEVER = object()  # no list has been put
 
@@ -38,7 +38,7 @@ def load_sums(
     groups: list[dict[str, Any]] | None, cards: Mapping[str, str], rollup: str | None = None
 ) -> dict[str, str]:
     """What a page's load carries of what it drew, its `#drawnsums`: a digest for each card, each item's header or
-    line and summary, and the rollup, by the keys a message's `sums` uses. `groups` is `render_heads`'."""
+    line, summary and Repo facet, and the rollup, by the keys a message's `sums` uses. `groups` is `render_heads`'."""
     sums = {f"card:{sid}": digest(html) for sid, html in cards.items()}
     for g in groups or ():
         sums.update({sum_key(p, item_of(g)): digest(g[p]) for p in SUMMED if p in g})

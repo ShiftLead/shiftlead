@@ -111,14 +111,14 @@ def _seven_marked(root: str) -> dict:
 
 @pytest.mark.unit
 def test_the_kind_bar_draws_no_lane_after_live_check_with_each_why_and_its_list():
-    from test_ui_team_summary import NOW, member
+    from test_ui_team_summary import NOW, drawn, member
 
     from shiftlead.ui import app as ui
 
     r = _seven_marked("/r/samscrape")
     assert r["ledger"]["no_lane"] == [{"id": "TD-011", "why": KIND_WHY}]
     s = ui.team_summary("grind", [member("g1", "idle")], {"/r/samscrape": r}, {}, now=NOW)
-    html = ui.templates.get_template("team_summary.html").render(g={"team": "grind", "summary": s})
+    html = drawn({"team": "grind", "summary": s})
     bar = html[html.index('aria-label="open entries by kind"') :]
     bar = bar[: bar.index("</div>")]
     assert 'class="bseg k-design"' not in bar  # one count, one kind: the marked entry left *design*
