@@ -192,7 +192,7 @@ def test_ship_records_the_verdict_posts_the_comment_and_marks_merging():
     assert _end(store, "ship", facts=facts)["went"] == "merge"
     r = store.record
     assert r["waits"] == "merging" and r["merging"] == {"head": HEAD, "stage": "review", "outcome": "ship"}
-    assert r["verdicts"]["review"] == {"head": HEAD, "stage": "review", "outcome": "ship"}
+    assert r["verdicts"]["review"] == {"head": HEAD, "stage": "review", "outcome": "ship", "pr": 9}
     assert facts.posted[0][1].startswith("cadence-review: SHIP · sonnet · code · 0 findings")
     assert r["history"][-1]["findings"] == {"all": 0, "blocking": 0}, "a ship given no counts reads 0 for both"
 

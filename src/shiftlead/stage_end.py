@@ -718,9 +718,10 @@ def _no_wait(
 
 
 def _read_verdict(record: Mapping[str, Any], number: int) -> bool:
-    """Whether a review stage has given the record's pull request `number` a verdict: a stage passed gave none."""
+    """Whether a review stage has given pull request `number` a verdict: a stage passed gave none. A verdict names the
+    pull request it read, since a record outlives one; one written before it did is the record's own."""
     verdicts = (record.get("verdicts") or {}).values()
-    return record.get("pr") == number and any(not v.get("passed") for v in verdicts)
+    return any(not v.get("passed") and v.get("pr", record.get("pr")) == number for v in verdicts)
 
 
 def _check_waits(
@@ -1120,7 +1121,7 @@ def end(  # noqa: C901 — TD-3724
             found = review_counts or (0, 0)
             body = _review_body(stage, caller, verdict, head, pr.files, said, found[0])
             post = functools.partial(facts.post_review, pr.number, body)
-            record.setdefault("verdicts", {})[key] = {"head": head, "stage": key, "outcome": outcome}
+            record.setdefault("verdicts", {})[key] = {"head": head, "stage": key, "outcome": outcome, "pr": pr.number}
         asked = _question(
             record,
             doc,

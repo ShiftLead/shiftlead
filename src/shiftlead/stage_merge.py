@@ -30,7 +30,7 @@ from sessionorc import cadence, reports, sync
 from sessionorc.instants import instant
 from shiftlead import homes
 from shiftlead.stage_acts import Act, Reading, choose
-from shiftlead.stage_end import TRY_AGAIN, _answers, _apply, _stage_or_none, destination
+from shiftlead.stage_end import TRY_AGAIN, _answers, _apply, _read_verdict, _stage_or_none, destination
 from shiftlead.stage_make import Made, _ask, _back
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stage_waits import road
@@ -224,7 +224,8 @@ def _refused(
         if stage is None:
             return _to_person(store, record, s, doc, person, f"The merge was refused: {why}.", "merge-stage-gone")
         move = destination(stage, outcome, doc)
-        if outcome == CHECK_WAITS and record.get("verdicts"):  # it came by the road of `work-pushed` (§4.9c)
+        # a read check came by the road of `work-pushed` (§4.9c), an unread one straight to merge
+        if outcome == CHECK_WAITS and _read_verdict(record, record["pr"]):
             move = road(doc, stage)
         raw = move.get("refused", "person")
         where = destination({"refused": raw}, "refused")

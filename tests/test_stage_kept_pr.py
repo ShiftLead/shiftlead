@@ -17,7 +17,7 @@ from test_stage_merge import put as put_merging
 from sessionorc import reports
 from shiftlead import stage_start
 from shiftlead.stage_acts import Reading, choose
-from shiftlead.stage_end import ARCHIVE, Refused, end
+from shiftlead.stage_end import ARCHIVE, Refused, _read_verdict, end
 from shiftlead.stage_make import _came
 from shiftlead.stage_start import Work
 from shiftlead.stage_work import EntryWork
@@ -200,17 +200,51 @@ def test_a_live_check_whose_pull_request_has_a_verdict_is_told_it_goes_to_the_re
     assert "run the cadence's fact-check" in plain and "fact-check a `check-waits` end asks for" in plain
     assert "goes to the review again" in read and "fact-check of the pull request" not in read
     assert "fact-check a `check-waits` end asks for" not in read
+    alone = told_of(BUILD, True, True)
+    assert "goes to the review again" not in alone and "you run no fact-check" not in alone
+    assert "run the cadence's review first" in alone
     assert "Before `check-waits` run that review too" in told_of(BUILD, True, True)
     assert "Before `check-waits` run that review too" not in told_of(BUILD, True, False)
 
 
-def test_a_refused_merge_of_a_read_checks_pull_request_goes_where_work_pusheds_refused_says(store, monkeypatch):  # noqa: F811
-    refused = {"to": "build", "limit": 3}
-    review = {"name": "review", "does": "review", "work-pushed": {"to": "merge", "refused": refused}}
-    flow = {"stages": [{"name": "build", "does": "build"}, review]}
-    merging = {"head": HEAD, "stage": "review", "outcome": "check-waits"}
-    put_merging(store, stage="review", merging=merging, check_waits=4, verdicts={"review": {"head": HEAD}})
+def refuse_a_check(store, monkeypatch, flow, stage, verdicts):  # noqa: F811
+    merging = {"head": HEAD, "stage": stage, "outcome": "check-waits"}
+    put_merging(store, stage=stage, merging=merging, check_waits=4, verdicts=verdicts)
     monkeypatch.setattr(test_stage_merge, "FLOW", flow)
-    made, landed = go(store, {"verdict": "fail", "failed": ["review"]}, READ)
-    record = store.entry("TD-7")
-    assert made.made and not landed and record["stage"] == "build" and record["check_waits"] == 4
+    made, landed = go(store, {"verdict": "fail", "failed": ["ci"]}, READ)
+    assert made.made and not landed
+    return store.entry("TD-7")
+
+
+def read_of(pr=None, **over):
+    return {"review": {"head": HEAD, "stage": "review", "outcome": "ship", **({"pr": pr} if pr else {}), **over}}
+
+
+@pytest.mark.parametrize("pr", [4, None], ids=["named", "written-before-verdicts-named-one"])
+def test_a_refused_merge_of_a_read_checks_pull_request_goes_where_work_pusheds_refused_says(store, monkeypatch, pr):  # noqa: F811
+    # a switch to a flow whose build merges: the road's `refused` is not the one a `check-waits` takes by itself
+    refused = {"to": "design", "limit": 3}
+    build = {"name": "build", "does": "build", "work-pushed": {"to": "merge", "refused": refused}}
+    flow = {"stages": [{"name": "design", "does": "design"}, build]}
+    got = refuse_a_check(store, monkeypatch, flow, "build", read_of(pr))
+    assert (got["stage"], got["waits"], got["check_waits"]) == ("design", None, 4)
+
+
+@pytest.mark.parametrize(
+    "verdicts",
+    [read_of(3), {"review": {"head": HEAD, "passed": True}}],
+    ids=["an-earlier-pull-request", "a-stage-only-passed"],
+)
+def test_a_refused_merge_of_a_check_no_review_read_comes_back_to_its_stage(store, monkeypatch, verdicts):  # noqa: F811
+    got = refuse_a_check(store, monkeypatch, WISE, WISE["stages"][_build(WISE)]["name"].lower(), verdicts)
+    assert (got["stage"], got["waits"], got["counts"]["build:refused"]) == ("build", None, 1)
+
+
+def test_a_verdict_names_the_pull_request_it_read_and_speaks_for_no_later_one():
+    record = _store()
+    handed(record, facts())
+    again(record, "review")
+    end(record, "TD-7", ME, "ship", "", WISE, facts(), "paul")
+    assert record.record["verdicts"]["review"]["pr"] == 9
+    # closed by hand and built again: the record names a new pull request, which nobody has read
+    assert _read_verdict(record.record, 9) and not _read_verdict({**record.record, "pr": 10}, 10)

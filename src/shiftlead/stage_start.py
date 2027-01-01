@@ -90,10 +90,15 @@ CHECK_MERGES = (
     "(a fresh subagent on the cadence's review model) and post its `cadence-review:` comment."
 )
 # where the record holds a review stage's verdict, said in place of the fact-check (§4.9c *A pull request a review
-# stage has read is not merged past it*)
+# stage has read is not merged past it*): the first where a review stage reads it again, the second where none does on
+# every route and the session runs the review itself
 CHECK_READ_AGAIN = (
     "A review stage has given this pull request a verdict, which is never merged past: `check-waits` goes to the "
     "review again, as `work-pushed` does, and you run no fact-check of your own for it."
+)
+CHECK_READ_BEFORE = (
+    "A review stage has given this pull request a verdict, so `check-waits` goes where `work-pushed` does. No review "
+    "stage reads every pull request on that road, so run the cadence's review first, as said below."
 )
 
 PRESSED_ON = (  # §4.4c *A wait each home answers from its own log*: the check is run on a home without the record
@@ -523,7 +528,8 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
     lines += [f"- `{o}`: {FACTS[o]}" for o in (*flow3.OUTCOMES[kind], flow3.OTHER)]
     if check:
         lines.append(f"- `{CHECK_WAITS}`: {CHECK_WAITS_FACT}")
-        lines.append(LIVE_CHECK.replace("{merges}", CHECK_READ_AGAIN if work.verdict_given else CHECK_MERGES))
+        read = CHECK_READ_BEFORE if adds_review else CHECK_READ_AGAIN
+        lines.append(LIVE_CHECK.replace("{merges}", read if work.verdict_given else CHECK_MERGES))
         if work.pressed_on:
             lines.append(PRESSED_ON.format(name=work.pressed_on))
     elif kind == "build":
