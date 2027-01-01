@@ -10,10 +10,36 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Read it later": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "a7802241edb2-8d31d3e19163295a",
+  "ask": "Should a session measure the live Sessions page later, once the running copy has the latest change it waits for?",
+  "context": "Step 0 of the entry: the live copy (promote/live 5511cdd63d) does not hold TD-4774 yet, so the live Sessions page was not measured. #7555 records it and sets the entry to wait until 2027-01-02; it changes the ledger only.",
+  "answers": {
+   "Read it later \u2014 a session takes the readings from 2 January (UTC) once the running copy holds the change, and records the figures.": "build",
+   "Not yet \u2014 nobody works on it, the speed-up stays unconfirmed, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Recent changes should make the Sessions page show within its time budget. This last step measures the running copy to see whether it does.",
+   "rounds": [],
+   "open": "Nothing was measured. The last change it waits for (TD-4774, pull request 7552) is merged but not yet running. Pull request 7555 records the wait.",
+   "links": [],
+   "full": "Step 0 of the entry: the live copy (promote/live 5511cdd63d) does not hold TD-4774 yet, so the live Sessions page was not measured. #7555 records it and sets the entry to wait until 2027-01-02; it changes the ledger only.",
+   "recommend": "Read it later",
+   "because": "The change is already merged and should go live by the usual promote, so only a short wait is needed.",
+   "by": "ao-shiftlead-build-td-4746"
+  },
+  "at": "2027-01-01T00:06:06Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,31 +81,7 @@
    "at": "2027-01-01T00:06:06Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should a session measure the live Sessions page later, once the running copy has the latest change it waits for?",
-  "context": "Step 0 of the entry: the live copy (promote/live 5511cdd63d) does not hold TD-4774 yet, so the live Sessions page was not measured. #7555 records it and sets the entry to wait until 2027-01-02; it changes the ledger only.",
-  "answers": {
-   "Read it later \u2014 a session takes the readings from 2 January (UTC) once the running copy holds the change, and records the figures.": "build",
-   "Not yet \u2014 nobody works on it, the speed-up stays unconfirmed, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "Recent changes should make the Sessions page show within its time budget. This last step measures the running copy to see whether it does.",
-   "rounds": [],
-   "open": "Nothing was measured. The last change it waits for (TD-4774, pull request 7552) is merged but not yet running. Pull request 7555 records the wait.",
-   "links": [],
-   "full": "Step 0 of the entry: the live copy (promote/live 5511cdd63d) does not hold TD-4774 yet, so the live Sessions page was not measured. #7555 records it and sets the entry to wait until 2027-01-02; it changes the ledger only.",
-   "recommend": "Read it later",
-   "because": "The change is already merged and should go live by the usual promote, so only a short wait is needed.",
-   "by": "ao-shiftlead-build-td-4746"
-  },
-  "at": "2027-01-01T00:06:06Z",
-  "nonce": "a7802241edb2-8d31d3e19163295a",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
