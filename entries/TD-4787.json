@@ -2,21 +2,73 @@
  "id": "TD-4787",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-4787",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-4787",
  "pr": 7570,
- "entered_at": "2027-01-01T02:24:35Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2027-01-01T02:38:43Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-4787",
+   "to": "review",
+   "head": "9fa2276f3f34f20b57abebcda415868210817202",
+   "run": {
+    "session": "ao-shiftlead-build-td-4787",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T02:24:32Z",
+    "ended": "2027-01-01T02:38:43Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1355790,
+      "cache_write": 90681,
+      "input": 32,
+      "output": 12953,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6279
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 100,
+      "output": 27361,
+      "cache_read": 4019606,
+      "cache_write": 255985,
+      "turns": 46,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6997
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T02:38:43Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "sent_back": 0,
@@ -37,5 +89,7 @@
    }
   }
  },
- "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+ "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
+ "last_step": null,
+ "check_waits": null
 }
