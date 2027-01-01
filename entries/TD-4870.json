@@ -2,16 +2,17 @@
  "id": "TD-4870",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4870",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4870",
  "pr": 7633,
- "entered_at": "2027-01-01T22:47:43Z",
+ "entered_at": "2027-01-01T22:50:12Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d397da87abb3f311f650a35f5d5e63a131a467a4",
+   "head": "97aa2a627c9ff2270444ceda7ef5a136514754e4",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -569,6 +570,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T22:47:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 97aa2a62. The fourth review's five findings are answered. Three findings, one blocking. 1. build-changing. \u00a74.9k rule 3 lets through a path through an unknown variable that the shell itself writes into a script. In an unquoted here-document (<<EOF) or a double-quoted -c, the shell fills $NAME in before the language reads it. Rule 3's list of what counts as a place (starts with / or ~/, has .., has .git/.claude/.shiftlead, systemd) does not include $NAME/x, and the condition on unquoted text excludes only $( and backticks. So `python3 - <<EOF` with open(\"$CLAUDE_CONFIG_DIR/settings.json\",\"w\") would pass, and so would shutil.rmtree(\"$OLDPWD/\"). Both were run against today's permits.always_the_person and are refused (\"a path through a variable\"). Rule 2 says an unknown path is the person's, rule 3's list says otherwise, What this gives up does not name it, and the synopsis says the check still finds your settings. TD-4873's Done when has only $base/.claude/hooks, so a builder following the list ships the hole. Fix: where the shell fills the text (end word without quotes, or double quotes), an unknown $NAME or ${NAME} followed by / stays the person's; add the two commands to TD-4873's refusals; for quoted text, which the shell leaves alone, say under What this gives up that a script which expands a variable itself is not seen. 2. minor. \"The seat: yes\" (someone reads the whole command) is fixed in TD-4873, but the instruction to read it is only in the package's director.md, and \u00a74.9b lets director's brief: replace that file whole. A home with its own brief gets the looser check with a seat never told to run ao prompt. Say so in \u00a74.9k, or take \"someone reads\" as no where the brief is the person's own. 3. minor. Worth keeping, Not worth keeping if (TD-4870): refused sessions are to be found by \"nobody answered in\" in \"the sessions' transcripts\". A helper's refusal lands in the helper's own transcript file, not the session's (\u00a74.9k The whole command says a helper has one apart), and helpers' prompts are the ones that reach the 30 minutes. Name the helpers' transcripts in the count.",
+   "by": "ao-shiftlead-first-read-td-4870",
+   "to": "design",
+   "head": "97aa2a627c9ff2270444ceda7ef5a136514754e4",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4870",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T22:47:54Z",
+    "ended": "2027-01-01T22:50:12Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 839246,
+      "cache_write": 124721,
+      "input": 18,
+      "output": 11707,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6999
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 88,
+      "output": 67134,
+      "cache_read": 4608092,
+      "cache_write": 535263,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2734
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T22:50:12Z"
   }
  ],
  "intent": null,
