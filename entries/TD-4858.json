@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -222,7 +222,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2027-01-01T16:08:09Z",
  "sent_back": 0,
  "live_check": false,
  "design_first": false,
