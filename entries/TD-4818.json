@@ -2,17 +2,18 @@
  "id": "TD-4818",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4818",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-4818-inbox-live-read",
  "pr": 7592,
- "entered_at": "2027-01-01T08:13:28Z",
+ "entered_at": "2027-01-01T08:15:21Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "af5a3c7fcde78d8b1666b4dbae7c6c8978ac5346",
+   "head": "a207e97305269c060e04c0aa969c9ff0b6c13ecd",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T08:13:28Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at a207e97305. All five findings of the earlier read are fixed. The medians and ranges in the design work out from the history's ten loads. Six GETs of my own at a one-minute load of 15.9 gave a first byte of 25 to 90 ms, server total 22 to 84 ms, 24.6 KB gzipped and 140 KB decoded, and the live build chip read main +1 linked to /inbox#promote-shiftlead. The headless figures (DOM ready, long tasks) I checked by arithmetic only, not by a browser run. TD-4730's and TD-4813's other parts are all archived, so closing both is right.",
+   "by": "ao-shiftlead-review-td-4818",
+   "to": "protected-read",
+   "head": "a207e97305269c060e04c0aa969c9ff0b6c13ecd",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4818",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T08:14:23Z",
+    "ended": "2027-01-01T08:15:21Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 219905,
+      "cache_write": 64527,
+      "input": 8,
+      "output": 2465,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6096
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 5929,
+      "cache_read": 592230,
+      "cache_write": 83642,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9062
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T08:15:21Z"
   }
  ],
  "intent": null,
