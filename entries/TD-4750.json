@@ -2,17 +2,17 @@
  "id": "TD-4750",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4750",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4750",
  "pr": 7622,
- "entered_at": "2027-01-01T19:38:52Z",
+ "entered_at": "2027-01-01T19:45:08Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5a43dc58ac0f9697f6a339052916236b03a95f4f",
+   "head": "d46fcfd546fd4f081513c25a8cd7c4c44ae910ac",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T19:38:52Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on #7622, read at d46fcfd546. The seven findings of the last round are fixed, the code removal is sound, the screenshots match their lines, and tests/test_no_rule_restarts.py passes here and fails its four \"before\" cases on 540e9a6675 (main), as the body says. What is left is text that still promises what the code no longer does. 4 findings, 3 blocking. 1 (blocking, build-changing) Three shipped briefs still tell a session the home will restart it; only grinder.md and one line of manager.md were changed. src/shiftlead/briefs/designer.md:41 keeps the whole \"Your brief changed (design \u00a76 rule 7)\" passage, quoting a reply clause that is deleted (BRIEF_CLAUSE), and says an outcome owed \"follows you\" through `ao progress restart`, which is now refused while one is owed. src/shiftlead/briefs/hunter.md:22 says \"Once you declare, the host agent closes you and starts you again\", with the one send naming what is left, the held Inbox row and the owed outcome that follows; all are gone. src/shiftlead/briefs/manager.md:34 says \"The host agent starts you again under this name and this brief\", against its own line 30 and \u00a74.8, which make it the person's press. Say in each what grinder.md now says. 2 (blocking, build-changing) docs/design/4.5a-controls.md:431 (restarted chip) still describes the pushed ceiling: a `why: pushed` `restart_ceiling`, \"0 of 3 \u00b7 6 of 6 pushed in 2 h\", and `_counted(\u2026, pushed=True)`. This change removes all three (RESTART_PUSHED_CEILING, the `pushed` argument, and the count in ui/cards.py `restarted_view`). Take it out of the row. 3 (blocking, build-changing) docs/design/4.9a-winding-down.md still has rule 6 telling members. Line 197: a team whose grinders declared while a decided line sat unclaimed \"is told by rule 6\". Lines 474-477, the second guard against false exhaustion: \"Rule 6 reads each lane from the ledger itself ... and a declared member is told of each entry its lane gains\". Line 53 of the same file now says nothing tells it. Rewrite both, and say what the second guard is now (the home offers the entry to a fresh session of its stage). 4 (minor) Stale comments: src/sessionorc/models.py:1526 says `pushed` is kept \"for the replay's `restarts` entry\", which nothing copies now; src/shiftlead/ending.py:352 cites \u00a74.10 \"A lapsed cache is started again, not rung\", a passage this change deletes; src/sessionorc/work.py:21 says \"Rules 1, 2 and 7 never recreate it\".",
+   "by": "ao-shiftlead-review-td-4750",
+   "to": "build",
+   "head": "d46fcfd546fd4f081513c25a8cd7c4c44ae910ac",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4750",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T19:40:05Z",
+    "ended": "2027-01-01T19:45:08Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 936512,
+      "cache_write": 155891,
+      "input": 18,
+      "output": 8826,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.611
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 11059,
+      "cache_read": 1099142,
+      "cache_write": 182787,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9034
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T19:45:08Z"
   }
  ],
  "intent": null,
