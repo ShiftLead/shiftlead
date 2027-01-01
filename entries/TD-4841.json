@@ -2,17 +2,18 @@
  "id": "TD-4841",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4841",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4841",
  "pr": 7597,
- "entered_at": "2027-01-01T09:38:05Z",
+ "entered_at": "2027-01-01T09:42:26Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7f76f10af100a2cfe8275095ff4a5ebfa4221529",
+   "head": "fa2972efce7838040f85b2d72453aafea6ea167c",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T09:38:05Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at fa2972efc; both minor. (1) \u00a74.5 The Queue's own time item 5 says the card's value holds everything its drawing reads, but its list leaves out this machine's editor host name (hosts.yml vscode_host and local, read by editor_file_link for the header's synopsis link) and the checkout's remote that gives that link its GitHub address (review.repo_web). TD-4820's passage names the host name as read from neither rows nor settings, and bounds it at a minute; item 5 has no such bound, so a kept card keeps the old link until the one-a-load check reaches it, which then logs a differing card, counted by 'Not worth keeping if'. Add both to the value (TD-4846). (2) TD-4846 Done-when 'With a field left out of the value on purpose, the piece checked differs' cannot be met as written: item 5 draws the card from the value and nothing else, so a field absent from the value is absent from the check's redraw too. It needs to say left out of the digest, or read from outside the value.",
+   "by": "ao-shiftlead-first-read-td-4841",
+   "to": "second-read",
+   "head": "fa2972efce7838040f85b2d72453aafea6ea167c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4841",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T09:39:28Z",
+    "ended": "2027-01-01T09:42:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2520648,
+      "cache_write": 193642,
+      "input": 36,
+      "output": 19842,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2251
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 42,
+      "output": 18872,
+      "cache_read": 3497674,
+      "cache_write": 213275,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3917
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T09:42:26Z"
   }
  ],
  "intent": null,
