@@ -2,17 +2,17 @@
  "id": "TD-4859",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4859",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4859",
  "pr": 7623,
- "entered_at": "2027-01-01T17:21:29Z",
+ "entered_at": "2027-01-01T17:25:41Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "82e02f359c6049803323d7b3d640cdd41c6fa071",
+   "head": "f89515569590c4f6641561aa42ead068e814446e",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T17:21:29Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4859, #7623 read at f8951556. The design meets Done when, and its figure (31 red job records, 4 on a branch that begins with an entry id) checks out. Two things to fix. 1. build-changing. \u00a74.4 \"A session can hold the red pull request and not the entry\": the row \"carries one as the row's mender ... both with the record's unattended on such a row\". \"Such a row\" is one no live record claims, and the next paragraph says holder is empty there, so there is no \"both\". The row that needs unattended on holder is the claimed red one (the person's own session claims the entry, the word is \"#n failing\", the block must read With you). Only TD-4867 says so. Say it in \u00a74.4: unattended goes on the mender, and on the holder of a claimed row whose word is a red pull request's. 2. build-changing. \u00a74.5 screen 12 \"A red pull request nobody is mending is not Working\" and the synopsis leave out rule 13's stuck row, so \"Two kinds ask the person\" and \"after a day with nobody on it, the card says Stalled\" are wrong. \u00a76 \"An open pull request, after the cut-over\": a served repo's red pull request that no record carries, held by nobody or only by idle sessions, becomes a need of the person's after STUCK_PR_AFTER (1 day; agent_tick.py:1154, stuck.pr_reason), unless it is queued behind other work; one a job record carries, after an hour. Its stuck row is a Do item on the entry's card (ui/queue.py _stuck_home), and You stands above Stalled. Drafts and forks are not read there. Say so in the paragraph and the synopsis, and check TD-4867's \"past a day it reads Stalled\" line against it (the test holds only for a card with no stuck row). 3. minor. The synopsis does not say that a card with no claim finds its pull request only where the branch begins with the entry's id (reports.branch_ref): build-td-N and design-td-N branches get neither the name nor Conflicting, 27 of the 31 counted. The person would expect most broken pull requests to show. 4. minor. The synopsis says a session that took only the pull request is named. It is not once it has been idle for five minutes or a usage limit holds it (the person's own session aside): the card then reads Conflicting or Failing.",
+   "by": "ao-shiftlead-first-read-td-4859",
+   "to": "design",
+   "head": "f89515569590c4f6641561aa42ead068e814446e",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4859",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T17:22:24Z",
+    "ended": "2027-01-01T17:25:41Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2715381,
+      "cache_write": 149884,
+      "input": 42,
+      "output": 18487,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0561
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 54,
+      "output": 20574,
+      "cache_read": 2790476,
+      "cache_write": 248713,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4797
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T17:25:41Z"
   }
  ],
  "intent": null,
