@@ -10,10 +10,36 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Read it later": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "7ddc2cbdaea2-4548440869fc3615",
+  "ask": "Should a session measure the live repo page later, once the running copy has the latest change it waits for?",
+  "context": "TD-4776 step 0: TD-4775 (#7554) is merged but not in the live copy, so the Repo page was not read. #7573 changes the ledger only, notes that, and sets the entry to wait until 2027-01-02; precheck green. No outcome carries a waiting build to its merge (TD-4336 is not built).",
+  "answers": {
+   "Read it later \u2014 A session takes this up again; it measures the page only if the running copy has the change, and otherwise records another wait.": "build",
+   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Recent changes should make a repo's page on the dashboard show in time and stop rereading all its lists. This last step measures the running copy to check.",
+   "rounds": [],
+   "open": "Nothing was measured, because the change to rereading is merged but not yet running. Pull request 7573 records this and dates the next try 2 January 2027.",
+   "links": [],
+   "full": "TD-4776 step 0: TD-4775 (#7554) is merged but not in the live copy, so the Repo page was not read. #7573 changes the ledger only, notes that, and sets the entry to wait until 2027-01-02; precheck green. No outcome carries a waiting build to its merge (TD-4336 is not built).",
+   "recommend": "Read it later",
+   "because": "The change is already merged and only has to go live, so a short wait is enough.",
+   "by": "ao-shiftlead-build-td-4776"
+  },
+  "at": "2027-01-01T03:22:36Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,31 +81,7 @@
    "at": "2027-01-01T03:22:36Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should a session measure the live repo page later, once the running copy has the latest change it waits for?",
-  "context": "TD-4776 step 0: TD-4775 (#7554) is merged but not in the live copy, so the Repo page was not read. #7573 changes the ledger only, notes that, and sets the entry to wait until 2027-01-02; precheck green. No outcome carries a waiting build to its merge (TD-4336 is not built).",
-  "answers": {
-   "Read it later \u2014 A session takes this up again; it measures the page only if the running copy has the change, and otherwise records another wait.": "build",
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "Recent changes should make a repo's page on the dashboard show in time and stop rereading all its lists. This last step measures the running copy to check.",
-   "rounds": [],
-   "open": "Nothing was measured, because the change to rereading is merged but not yet running. Pull request 7573 records this and dates the next try 2 January 2027.",
-   "links": [],
-   "full": "TD-4776 step 0: TD-4775 (#7554) is merged but not in the live copy, so the Repo page was not read. #7573 changes the ledger only, notes that, and sets the entry to wait until 2027-01-02; precheck green. No outcome carries a waiting build to its merge (TD-4336 is not built).",
-   "recommend": "Read it later",
-   "because": "The change is already merged and only has to go live, so a short wait is enough.",
-   "by": "ao-shiftlead-build-td-4776"
-  },
-  "at": "2027-01-01T03:22:36Z",
-  "nonce": "7ddc2cbdaea2-4548440869fc3615",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
