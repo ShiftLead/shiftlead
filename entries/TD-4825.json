@@ -2,22 +2,29 @@
  "id": "TD-4825",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4825",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4825",
  "pr": 7583,
- "entered_at": "2027-01-01T05:39:15Z",
+ "entered_at": "2027-01-01T05:42:26Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "3e1b441b35e43e1b66f4b38b3f7621bca6509289",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T05:39:15Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3e1b441b35. Three findings, one blocking. 1. build-changing: a failed git read is kept as \"no promote block\" (src/sessionorc/promote.py, block_kept). Its docstring says \"A failure is not kept: it is raised, and asked again\". That holds only for the ValueErrors (a timeout, git not starting, an unusable block). `block` answers None for every non-zero exit of `git show`, so a git that was killed, or refused the checkout (ownership, permissions), is kept as None under the ref's stamp. Shown at this head: with `git show` answering -9 once, block_kept gives None, and goes on giving None once git is well, while block gives the block. The Settings page then says the repo has no promote block and hides its auto switch until origin/main moves or the UI restarts; on main the next load put it right. Keep None only where git is known to have answered that main or the file is absent (or do not keep None at all, at a `git show` a load for such a repo), and add a test that a non-zero exit from a failure is asked again. 2. minor: design \u00a74.5, \"After the first byte\": \"With a first byte inside its 200 ms it ends inside the second\" is not so at every load the same paragraph quotes. 981 ms after the first byte, the median at a load of 23 to 31, plus 200 is past 1 s. Say it for the traced load (20 to 22), and leave the higher load to TD-4832. 3. minor: stale text. The comment over the repo_cards step in settings_view (src/shiftlead/ui/app.py) still says \"a `git show` per checkout\", and repo_cards' docstring (src/shiftlead/ui/settings_page.py) still names `promote.block` as what it reads; it is now block_kept, with a git process only where main moved. The rest holds: the dead-waiter skip, the one parse for the window labels, whoami beside the reads (the banner still follows this load's answer), and the new steps. The two changed test files pass here (47), and cadence/precheck is green on this head. By reading, not by running it, each cut's test fails without its cut.",
+   "by": "ao-shiftlead-review-td-4825",
+   "to": "build",
+   "head": "3e1b441b35e43e1b66f4b38b3f7621bca6509289",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4825",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T05:39:27Z",
+    "ended": "2027-01-01T05:42:26Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 368922,
+      "cache_write": 94566,
+      "input": 12,
+      "output": 3618,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9027
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T05:42:26Z"
   }
  ],
  "intent": null,
