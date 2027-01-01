@@ -408,6 +408,7 @@ def repo_facet(
             ),
         },
         "read": _age(r.get("at"), now),
+        "read_at": str(r.get("at") or ""),
     }
 
 

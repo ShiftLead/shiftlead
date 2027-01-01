@@ -344,7 +344,7 @@ def test_a_moved_rev_is_pushed_on_the_streams_and_a_same_build_moves_nothing():
         assert keeper.rev == 1 and len(sent) == 1 and moved == [1]
         value["row"] = "b"
         await keeper.build_once()
-        assert keeper.rev == 2 and sent[-1] == '{"event": "rows", "rev": 2, "inbox": 1}'
+        assert keeper.rev == 2 and sent[-1] == '{"event": "rows", "rev": 2, "inbox": 1, "repos": {}}'
 
     asyncio.run(run())
 
@@ -1009,7 +1009,7 @@ def test_a_stream_joining_is_told_the_rev_held():
         assert sent == []
         assert await keeper.build_once()
         await keeper.join(Ws())
-        assert sent == ['{"event": "rows", "rev": 1, "inbox": 1}']
+        assert sent == ['{"event": "rows", "rev": 1, "inbox": 1, "repos": {}}']
 
     asyncio.run(run())
 

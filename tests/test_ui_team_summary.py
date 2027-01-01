@@ -322,7 +322,7 @@ def test_the_doing_feed_keeps_its_scroll_across_the_summary_swap():
     assert restore > js.index("showSummary(sum);", sync) > sync  # the face is shown, then the box scrolled
     # …and the Repo page draws the same cards, swapped by the same deltas (TD-740): its re-read is the lists alone
     repo = js[js.index("AO.repo = function") : js.index("AO.newSession = function")]
-    assert "lists.innerHTML = await res.text();" in repo and "groupsEvent(ev, repo);" in repo
+    assert "swapBoxes(html)" in repo and "groupsEvent(ev, repo);" in repo
 
 
 def test_a_live_teams_members_are_compact_and_the_header_drops_its_chips():

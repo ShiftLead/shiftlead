@@ -168,6 +168,8 @@ with sync_playwright() as p:
     pg.click("a.bseg[href$='#debt-other']")
     pg.wait_for_function("document.querySelector('#bfold').open")
     pg.evaluate("document.querySelector('#bfold').dataset.old = 1")
+    # a box unmoved is not sent (TD-4775): let every digest go, so the read swaps the fold again
+    pg.evaluate("document.querySelectorAll('[data-have]').forEach((e) => delete e.dataset.have)")
     pg.click('[data-unfold="build:queued"]')  # reads the part again, as the poll does
     pg.wait_for_function("!document.querySelector('#bfold').dataset.old", timeout=20000)
     out["reread"] = pg.eval_on_selector("#bfold", "d => d.open")

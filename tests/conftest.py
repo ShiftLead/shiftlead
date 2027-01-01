@@ -1208,6 +1208,12 @@ def _temp_os_home(factory: pytest.TempPathFactory) -> None:
     os.environ["HOME"] = str(os_home)
 
 
+def unaged(html: str) -> str:
+    """`html` with each ticking age's element taken off its words (design §4.5 *Responsiveness* rule 4), so a test reads
+    a tag as the person does."""
+    return re.sub(r'<span class="age" data-since="[^"]*">([^<]*)</span>', r"\1", html)
+
+
 @pytest.fixture
 def browser_python(monkeypatch) -> str:
     """The smoke venv's interpreter, where it starts a browser; the test is skipped where there is none. The venv and

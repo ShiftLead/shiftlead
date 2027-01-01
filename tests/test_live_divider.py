@@ -67,9 +67,10 @@ def test_the_divider_puts_what_is_not_yet_live_above_one_line():
     assert [r["live"] for r in rows] == [NOT_LIVE, NOT_LIVE, LIVE]
     clock = (NOW - timedelta(hours=2)).astimezone().strftime("%H:%M")
     assert d["text"] in (
-        f"live a1b2c3d · #2146 · promoted {clock} by auto · 2h 0m",
-        f"live a1b2c3d · #2146 · promoted {(NOW - timedelta(hours=2)).astimezone().strftime('%m-%d %H:%M')} by auto · 2h 0m",
+        f"live a1b2c3d · #2146 · promoted {clock} by auto",
+        f"live a1b2c3d · #2146 · promoted {(NOW - timedelta(hours=2)).astimezone().strftime('%m-%d %H:%M')} by auto",
     )
+    assert d["age"] == "2h 0m"
     assert d["held"] == "" and d["repo"] == "r"
     # live at main's head: the line at the top, no *not yet live*
     assert live_divider(promo("/r", pending=()), [{"sha": "c1"}], "r", NOW)["n"] == 0

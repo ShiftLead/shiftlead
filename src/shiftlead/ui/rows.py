@@ -299,6 +299,8 @@ class Ended(NamedTuple):
     """A build's end as its thread made it (`RowsKeeper._end`), for the step that puts the reading in place."""
 
     parts: tuple[Any, Any]
+    by_repo: dict[str, Any]  # each repo's part of the rows, by name
+    changed: set[str]  # …and those whose part differs from the last kept
     moved: bool  # what moves `rev` differs from the last kept
     inbox_moved: bool
     blob: bytes
@@ -432,6 +434,7 @@ class RowsKeeper:
         parts: Callable[[dict[str, Any]], tuple[Any, Any]] | None = None,
         present: Callable[[dict[str, Any], Hold], tuple[bool, bool]] | None = None,
         index: Callable[[Any, dict[str, Any]], Any] | None = None,
+        repo_parts: Callable[[dict[str, Any], Any], dict[str, Any]] | None = None,
     ) -> None:
         self._build = build
         # a reading's two comparisons (§4.5 *Two revisions*, TD-3262): what moves `rev`, and the Inbox part, which
@@ -439,6 +442,15 @@ class RowsKeeper:
         self._parts = parts or (lambda got: (got, None))
         # whether a hold's rows stand in a kept reading: (in the Inbox part, in the card part)
         self._present = present or (lambda got, keys: (False, False))
+        # each repo's part of a reading, by name, which its Repo page draws (§4.5 *The Repo page's own time*, TD-4775)
+        self._repo_parts = repo_parts or (lambda got, queue: {})
+        self._kept_by_repo: dict[str, Any] = {}
+        # each repo's number, by name, a new one at each move of its part: a count of its own, since a hold that ends
+        # in the Inbox part alone moves a page's rows and not `rev`
+        self.repo_revs: dict[str, int] = {}
+        self._repo_serial = 0
+        self._unsaid_repos: set[str] = set()  # repos moved by builds that were not whole, not yet said
+        self._unsaid_all = False  # …and whether one of those could not say whose rows moved
         self._omit = omit  # a `repos` event is only an ask here: sent without what no page draws
         self._client = client
         self._streams = streams
@@ -746,8 +758,9 @@ class RowsKeeper:
             facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n", "work", "queue", "records")}
             whole = bool(got.pop("whole", True))
             # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
-            end = await asyncio.to_thread(self._end, got, self._kept_parts)
+            end = await asyncio.to_thread(self._end, got, self._kept_parts, facts.get("queue"))
             old = [self._kept, self._kept_parts, self._queue, self._index]  # freed below, not in the step
+            numbers = dict(self.repo_revs)
             line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved, began)
         except asyncio.CancelledError:
             task.cancel()
@@ -769,8 +782,9 @@ class RowsKeeper:
             return False
         if (moved or inbox_moved or ended) and self._moved is not None:
             self._moved()  # a hold that ended over nothing standing too: the counts recount without it
-        if moved or inbox_moved:
-            await self._push({"event": "rows", "rev": self.rev, "inbox": self.inbox_rev})
+        # a repo's number can move with neither revision: a build that was not whole keeps its repos for the next
+        if moved or inbox_moved or self.repo_revs != numbers:
+            await self._push({"event": "rows", "rev": self.rev, "inbox": self.inbox_rev, "repos": self.repo_revs})
         if self.in_use:  # after the `rows` event, so no page waits for it (TD-4157)
             self._want()
         await asyncio.to_thread(let_go, old)
@@ -779,14 +793,17 @@ class RowsKeeper:
                 await asyncio.to_thread(self._keep, line)
         return True
 
-    def _end(self, got: dict[str, Any], was: tuple[Any, Any] | None) -> Ended:
+    def _end(self, got: dict[str, Any], was: tuple[Any, Any] | None, queue: Any = None) -> Ended:
         """A build's end, on a worker thread (module docstring): nothing here is the keeper's until `_put`."""
         t0 = time.perf_counter()
         rest, inbox = self._parts(got)
         moved = was is None or not same(rest, was[0])
         inbox_moved = was is None or not same(inbox, was[1])
+        by_repo = self._repo_parts(got, queue)
+        last = self._kept_by_repo  # replaced by `_put`, never changed in place
+        changed = {n for n, part in by_repo.items() if n not in last or not same(part, last[n])}
         blob = pickled(got)
-        return Ended((rest, inbox), moved, inbox_moved, blob, (time.perf_counter() - t0) * 1000)
+        return Ended((rest, inbox), by_repo, changed, moved, inbox_moved, blob, (time.perf_counter() - t0) * 1000)
 
     def _put(  # noqa: C901 — TD-3721
         self,
@@ -814,9 +831,22 @@ class RowsKeeper:
         # the holds a build begun after their press ends; one whose rows still stand moves the revisions, since the
         # read's drop is outside the comparison that moves them (§4.5 *A hold that ends with its row still in it*)
         ended = [keys for serial, keys in self._holds if serial <= press]
+        standing = False
         for keys in ended:
             in_inbox, in_card = self._present(got, keys)
             inbox_moved, moved = inbox_moved or in_inbox, moved or in_card
+            standing = standing or in_inbox or in_card
+        # where a build cannot say whose rows moved, or a page may have drawn ahead of them, every repo's number moves
+        # (§4.5 *The kept rows are told by repo*, TD-4775): the first build, a `queue` event naming no `q`, a moved rank
+        # serial and a hold that ends with its row standing
+        every = (
+            self._kept is None
+            or queue_moved
+            or standing
+            or (was is not None and now_counts is not None and was.get("rank") != now_counts.get("rank"))
+        )
+        repo_moved = set(end.changed) | self._unsaid_repos
+        every = every or self._unsaid_all
         # nothing above wrote: a surprise there leaves the rows last built, and what they were made from, as they were
         self._holds = [(serial, keys) for serial, keys in self._holds if serial > press]
         line: dict[str, Any] = {"at": _now(), "control": "rows", "build_ms": round(took, 1)}
@@ -838,6 +868,7 @@ class RowsKeeper:
         self._queue, self._index = facts.get("queue"), None
         self._records = facts.get("records")
         self._kept_parts, self._kept_press = end.parts, press
+        self._kept_by_repo = end.by_repo
         # the events this reading meets are timed and dropped; one heard since the build began that it does not meet
         # has the next build run at once, and one it was begun after asks for no more (TD-3581)
         now = time.monotonic()
@@ -855,12 +886,22 @@ class RowsKeeper:
         if self.error is not None:
             log.info("rows: a build kept a reading again, after %s", self.error)
             self.error = None
-        if moved and not whole:  # the repo readings past the cards under them: the next whole build says it
-            self._unsaid, self._queue_moved = True, self._queue_moved or queue_moved
-            moved = False
-        elif moved:
-            self._unsaid = False
-            self.rev += 1
+        if not whole:  # the repo readings past the cards under them: the next whole build says it
+            self._unsaid_repos, self._unsaid_all = repo_moved, every
+            if moved:
+                self._unsaid, self._queue_moved = True, self._queue_moved or queue_moved
+                moved = False
+        else:
+            if moved:
+                self._unsaid = False
+                self.rev += 1
+            if every or repo_moved:
+                self._repo_serial += 1
+                for name in end.by_repo if every else repo_moved:
+                    self.repo_revs[name] = self._repo_serial
+            self._unsaid_repos, self._unsaid_all = set(), False
+        # a repo that has gone leaves the map
+        self.repo_revs = {n: v for n, v in self.repo_revs.items() if n in end.by_repo}
         if inbox_moved:
             self.inbox_rev += 1
         self._ended(failed=False)
@@ -875,7 +916,7 @@ class RowsKeeper:
         """A page's stream opened: it is told the `rev` held now, which its page compares with the one it drew."""
         if self._blob is not None:
             with contextlib.suppress(Exception):
-                msg = {"event": "rows", "rev": self.rev, "inbox": self.inbox_rev}
+                msg = {"event": "rows", "rev": self.rev, "inbox": self.inbox_rev, "repos": self.repo_revs}
                 await asyncio.wait_for(ws.send_text(json.dumps(msg)), SEND_WAIT)
 
     async def _push(self, msg: dict[str, Any]) -> None:

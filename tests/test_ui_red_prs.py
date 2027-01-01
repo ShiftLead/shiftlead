@@ -9,6 +9,7 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import unaged
 from fastapi.testclient import TestClient
 
 pytestmark = pytest.mark.unit
@@ -190,7 +191,7 @@ def test_the_repo_page_tags_the_red_prs_and_the_card_marks_them(tmp_path, monkey
     root = str(tmp_path / "samscrape")
     fleet = [rec("g1", root, git={"branch": "td9"})]
     c = client(monkeypatch, tmp_path, fake({root: reading(root)}, fleet))
-    html = c.get("/repo/samscrape").text
+    html = unaged(c.get("/repo/samscrape").text)
     assert ">red 3h 0m · nobody&#39;s — the grinders&#39; order</span>" in html
     assert ">conflicting 2h 0m · held by g1</span>" in html and ">red 20m</span>" in html
     assert 'title="test, lint"' in html
@@ -284,7 +285,7 @@ def test_an_unheld_draft_past_the_bound_says_no_order_while_a_draft_and_a_held_o
 def test_a_draft_is_tagged_on_the_repo_page_counted_red_and_no_inbox_row(tmp_path, monkeypatch):
     root = str(tmp_path / "samscrape")
     c = client(monkeypatch, tmp_path, fake({root: drafted(root)}, [rec("g1", root, git={"branch": "td9"})]))
-    assert ">red 3h 0m · no order while a draft</span>" in c.get("/repo/samscrape").text
+    assert ">red 3h 0m · no order while a draft</span>" in unaged(c.get("/repo/samscrape").text)
     org = c.get("/").text
     assert ">· 3 red</span>" in org, "the facet still counts it"
     assert "#802 · red 3h 0m · no order while a draft" in org, "and its hover says why"
@@ -396,7 +397,7 @@ def test_the_repo_page_tags_a_lifts_and_a_sweep_pr(tmp_path, monkeypatch):
     r["prs"]["open"] += _gate_prs(since)
     r["pr_orders"]["gate"] = [1950, 1951]
     c = client(monkeypatch, tmp_path, fake({root: r}, [rec("g1", root, git={"branch": "td9"})]))
-    html = c.get("/repo/samscrape").text
+    html = unaged(c.get("/repo/samscrape").text)
     assert 'class="tag gate" title="lifts 1 gate · test, open since' in html
     assert ">lifts 2h 0m · held by" not in html and ">lifts 2h 0m</span>" in html
     assert "the gate sweep&#39;s board items, open since" in html and ">sweep 2h 0m</span>" in html
