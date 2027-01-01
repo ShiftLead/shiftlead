@@ -2,16 +2,16 @@
  "id": "explain-TD-4746",
  "seat": "explainer",
  "object": "TD-4746",
- "team": null,
+ "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": null,
+ "holder": "ao-shiftlead-job-explain-td-4746",
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-01T00:05:49Z",
  "counts": {},
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "verdicts": {},
  "history": [],
@@ -21,5 +21,29 @@
  "words": null,
  "explained": null,
  "items": [],
- "given_up": null
+ "given_up": null,
+ "asked": {
+  "ask": "Should a session measure the live Sessions page later, once the running copy has the latest change it waits for?",
+  "answers": [
+   "Read it later \u2014 a session takes the readings from 2 January (UTC) once the running copy holds the change, and records the figures.",
+   "Not yet \u2014 nobody works on it, the speed-up stays unconfirmed, and you are asked again in 30 days.",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked"
+  ],
+  "recommend": "Read it later",
+  "because": "The change is already merged and should go live by the usual promote, so only a short wait is needed.",
+  "context": "Step 0 of the entry: the live copy (promote/live 5511cdd63d) does not hold TD-4774 yet, so the live Sessions page was not measured. #7555 records it and sets the entry to wait until 2027-01-02; it changes the ledger only.",
+  "pr": null,
+  "title": "Read the Sessions page on the live copy again",
+  "parent": "TD-4729",
+  "parent_title": "The Sessions page takes nearly four seconds to show and keeps the browser busy for two",
+  "design_pr": null,
+  "waiting": [],
+  "given": [
+   "TD-4729, 2026-12-31: gate lifted: decision (paul) \u2014 by paul; answer \"Fix and read again\"",
+   "TD-4729, 2026-12-31: The fourth read's first finding answered: what a card waits on is not taken from the kept rows; the load asks the inbox once, into the one reading the stream draws from (TD-4743). Its findings 2, 3 and 4 are about item 2 and went to TD-4744 with the earlier reads' own.",
+   "TD-4729, 2026-12-31: The fifth first read of #7453 answered: a load's inbox read says which failure it met and each does what it does today; the events run subscribes before its seed, a load takes from it only a reading whose own seed read was answered, and a run with a failed seed read is not kept (TD-4743); the Inbox's numbers follow at the next recount that moves them.",
+   "TD-4729, 2026-12-31: The sixth first read of #7453 answered: TD-4743 no longer keeps the events run past its last stream. Its ending is what has a page on its own sent every record as it joins; the minute, and what a joining stream is sent in its place, are one build, TD-4774 (TD-4731, merged), which now also ends a run whose first reads were not all answered. TD-4743 has the test of a record moved between a load and its join; TD-4746 waits on TD-4774 too.",
+   "TD-4729, 2026-12-31: The seventh first read of #7453 answered: where the asks the asked you lines are made from move in the kept rows, the headers are made again and sent, and a page's joining does the same (TD-4743); TD-4774 too has the events run subscribe before its seed, whichever build is first; Worth keeping names each value kept in memory."
+  ]
+ }
 }
