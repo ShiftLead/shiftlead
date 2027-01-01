@@ -205,6 +205,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     _CLOCKED_TAG,  # noqa: F401
     _DATED_STATE,  # noqa: F401
     _DICT_NAMES,  # noqa: F401
+    _DOING_AT,  # noqa: F401
     _MONTHS,  # noqa: F401
     _PROCESS_WORD,  # noqa: F401
     CLOCK_WORDS,  # noqa: F401
@@ -646,6 +647,7 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     team_summary,  # noqa: F401
     under_way_title,  # noqa: F401
 )
+from .partsput import Card, Making
 from .queue import (
     CARD_SECTIONS,
     GROUP_WORD,
@@ -3873,8 +3875,9 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         known: dict[str, dict[str, Any]],
         repos: Mapping[str, Any] | None = None,
         doing: Mapping[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """What every delta carries for the page's layout: the groups (`group_heads`) and the
+        wrap: Callable[[dict[str, Any]], Any] = dict,
+    ) -> Any:
+        """What a making draws for the page's layout: the groups (`group_heads`) and the
         rollup's markup (§4.5a *Sessions: rollup*, TD-176 slice 4), both from one grouping of the fleet."""
         fleet = list(known.values())
         seats, waits = await seats_of(fleet), await person_waits()  # *waiting* (§4.2, TD-428)
@@ -3885,11 +3888,11 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         spend = await rd.team_spend()  # each header's *spend* figure (TD-832)
         projects = list((await defs()).projects.values())
 
-        def build() -> dict[str, Any]:
+        def build() -> Any:
             with reading_mod.one_reading():  # what every card reads is read once (§4.5 *The Sessions page's own time*)
                 return made()
 
-        def made() -> dict[str, Any]:
+        def made() -> Any:
             vs = [view(s, fleet, seats=seats, repos=repos, waits=waits) for s in fleet]
             groups = team_groups(
                 vs,
@@ -3906,7 +3909,7 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
             # the layout made once, for the groups and the rollup's rows (TD-1204)
             layout = org_layout(groups, repos, projects, vs)
             ro = templates.get_template("rollup.html").render(ro=rollup(layout, vs))
-            return {"groups": render_heads(layout), "rollup": ro}
+            return wrap({"groups": render_heads(layout), "rollup": ro})  # digested on this thread (§4.5)
 
         # off the loop (TD-670): a view of every record and every header rendered held the loop up to
         # ~300 ms a regroup on the live home with a Sessions page open; the events run calls this under
@@ -7729,7 +7732,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         rows kept, taken before the RPC is asked, with no second wait. Where no rows are kept, or the pair has no
         `queue` reading, the whole road is the RPC and then the rows at or past it. `rev` is that of the rows drawn,
         None where none are kept. The other reads are asked at once: `list` and `host`, and for a whole page `usage`,
-        `gate` and `also`; each comes back as its answer or the failure it met."""
+        `gate` and `also`; each comes back as its answer or the failure it met. `choices`, the boards a row may be put
+        on, are the kept rows' where rows are drawn from them (*The card page's own time*, TD-4819), None where this
+        read came by none."""
         repos_omit(REPOS_OMIT_INBOX)
         with timing.step("rows"):
             pair = await h.pair()
@@ -7769,11 +7774,13 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
                 held = pair.held  # the rows a press holds out, dropped into new lists: the kept ones are shared
                 sections = sections_held(mine["sections"], held, datetime.now(UTC)) if held else mine["sections"]
                 later = mine["later"]
+                choices = pair.got.get("choices")  # the build's, shared and only read
             else:
                 with contextlib.suppress(HTTPException), timing.step("rows"):
                     kept = await h.mine()
                     if kept is not None:
                         sections, later, loading = kept["sections"], kept["later"], bool(kept.get("loading"))
+                        choices = kept.get("choices")  # None while the rows are still loading
                     else:  # no keeper: derived, as before it
                         # once for the request, the drawing and the page's dialog taking these; off the loop
                         choices = await asyncio.to_thread(board_choices)
@@ -7804,8 +7811,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
     def queue_attached(request: Request, rd: SimpleNamespace) -> SimpleNamespace:
         """What is attached to each card (§4.5 screen 12, TD-771, TD-828) from `queue_read`'s rows, each row drawn by
         the Inbox's own renderer when its card is (`queue_view`'s second step), with the sessions' index, the top
-        bar's numbers, whether the **Director** chip is drawn and the boards it read (`choices`, None where it read
-        none). It reads the kept rows and writes none of them."""
+        bar's numbers, whether the **Director** chip is drawn and the boards it drew with (`choices`, the kept rows' or,
+        where there are none, read here; None with no rows to draw). It reads the kept rows and writes none of them."""
         none = SimpleNamespace(mail={}, sessions=None, tabs={}, director=False, choices=rd.choices)
         if rd.sections is None:
             return none
@@ -8065,7 +8072,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         drawn = await draw_page(request, rd, partial(card_draw, request, cid, rd))
         more: dict[str, Any] = {}
         if not request.query_params.get("part"):
-            # **Put on the board**'s boards: those the view read, else (no rows, the home down) read for the dialog
+            # **Put on the board**'s boards: those the view drew with, else (no rows, the home down) read for the dialog
             more["board_choices"] = (
                 drawn.choices if drawn.choices is not None else await asyncio.to_thread(board_choices)
             )
@@ -10518,8 +10525,8 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             profiles_at={},  # profile → when a `usage` event last told of it
         )
 
-    async def fan_regroup(st: SimpleNamespace) -> dict[str, Any]:
-        return await heads(st.known, st.repos, st.doing)
+    async def fan_regroup(st: SimpleNamespace) -> Making:
+        return await heads(st.known, st.repos, st.doing, wrap=Making)
 
     async def card_delta(s: dict[str, Any], st: SimpleNamespace) -> dict[str, Any]:
         """One record's delta — its view, compact form and rank — computed once however many pages are
@@ -10538,12 +10545,14 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
         # the view's rank, the card's: waiting and own work move it; the unseen mark sorts within it (TD-1228)
         return {"event": "session", "id": s["id"], "state": s["state"], "rank": v["rank"], "session": v}
 
-    def card_event(delta: dict[str, Any]) -> dict[str, Any]:
+    lanecount = templates.get_template("lanecount.html").module.span
+
+    def card_event(delta: dict[str, Any]) -> Card:
         """A record's delta as a full stream takes it: the card's markup in the view's place, which its page
-        never reads (§4.5 *What an open page is sent*, TD-4810)."""
+        never reads (§4.5 *What an open page is sent*, TD-4810), with the lane count it draws."""
         event = {k: v for k, v in delta.items() if k != "session"}
-        event["html"] = render_card(delta["session"])
-        return event
+        v = delta["session"]
+        return Card(event, render_card(v), str(lanecount(v.get("lane_count"))))
 
     async def fan_kin(run: Any, s: dict[str, Any], was: dict[str, Any]) -> None:
         """Focus's members and its *under* chip are read across records (§4.4 *Per-session views*,
@@ -10627,8 +10636,9 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             if s.light:
                 s.put(json.dumps(delta))
                 return
-            since = ev["since"]
-            await run.to_one(s, card_event(delta), always=since is not None and st.reshaped.get(sid, 0.0) >= since)
+            since, card = ev["since"], card_event(delta)
+            always = since is not None and st.reshaped.get(sid, 0.0) >= since
+            await run.to_one(s, card.event, always=always, card=card)
 
     async def fan_step(run: Any, ev: dict[str, Any]) -> None:  # noqa: C901 — TD-3732
         st = run.state
@@ -10673,7 +10683,8 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                 # them for the flush. A reshaping delta carries them even when a flush already sent this
                 # reading: a new card is placed by its own delta's groups.
                 if run.full:
-                    await run.to_full(card_event(delta), always=reshaped)
+                    card = card_event(delta)
+                    await run.to_full(card.event, always=reshaped, card=card)
             finally:
                 # after the record's own fan-out, so a kin view that fails to draw costs only itself
                 if stirred:
@@ -10746,7 +10757,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                 # 2026-09-13).
                 for other in list(known.values()):
                     if went in (other.get("controllers") or []):
-                        run.to_all(run.full, card_event(await card_delta(other, st)))
+                        run.to_cards(card_event(await card_delta(other, st)))
             finally:
                 if gone_rec:
                     await fan_kin(run, gone_rec, gone_rec)
@@ -10776,7 +10787,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                     delta = await card_delta(s, st)
                     run.to_all(focused, delta)
                     if run.full:
-                        run.to_all(run.full, card_event(delta))  # the groups are marked for the flush already
+                        run.to_cards(card_event(delta))  # the groups are marked for the flush already
                 await fan_kin(run, s, s)
 
     async def settings_redraw(run: Any) -> None:
