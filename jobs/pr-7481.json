@@ -5,18 +5,25 @@
  "object": "7481",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7481",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td4771-docs-audit-findings",
  "pr": 7481,
- "entered_at": "2027-01-01T08:07:19Z",
+ "entered_at": "2027-01-01T08:09:36Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "3482eafdc96bd2e2f0b34b61c40a528f9fdb84af",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "3482eafdc96bd2e2f0b34b61c40a528f9fdb84af",
    "at": "2027-01-01T08:07:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 3482eafdc9. All five filed findings hold against the code and design; ledger check has 0 errors. Two minor: (1) TD-4589's Why says every line was looked up 2026-12-29 with line numbers at 5569db915, untrue of the two lines added here (audit of 2026-12-31, a6a08b9e63). (2) TD-4771 and TD-4772 name no commit for their line numbers, and these have moved at this head: agent_personal.py 184-186 is 234-236, help.py 1148 is 1178; techlead-context.md 262 in TD-4589 is 265.",
+   "by": "ao-shiftlead-review-job-pr-7481",
+   "to": "protected-read",
+   "head": "3482eafdc96bd2e2f0b34b61c40a528f9fdb84af",
+   "at": "2027-01-01T08:09:36Z"
   }
  ],
  "closed_at": null
