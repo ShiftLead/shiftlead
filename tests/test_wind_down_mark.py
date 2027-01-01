@@ -1,4 +1,4 @@
-"""A Wind down's mark (design §4.9a *A wind-down closes its members*, TD-1898): `send(wrapup=True, wind_down=True)`
+"""A Wind down's mark (design §4.9a *A Wind down marks its members*, TD-1898): `send(wrapup=True, wind_down=True)`
 stamps `wind_down: {at, by, waits}` once its prompt is submitted; a refused or failed send leaves none; a person's
 later send moves it, a controller's plain send clears it, a session's send to itself leaves it; and `winding` is the
 one reading every pass that holds a stopping record off reads."""

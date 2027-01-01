@@ -1607,28 +1607,15 @@ def team_reader(
     return {"review": review, "line": f"held PRs read by {seat} on {', '.join(review['held'])}"}
 
 
-def _aged(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """design §4.5a **wound down** note (§4.9a, TD-053 step 6): a team's card says *wound down <t>*
-    rather than a bare *stopped* when every session that carried the badge declared it was out of
-    work. The instant comes from the records; the age is rendered here, like every other."""
-    now = datetime.now(UTC)
-    for r in rows:
-        r["wound_down_age"] = _age(r.get("wound_down"), now)
-        c = r.get("concluded")
-        r["concluded_age"] = _age(c.get("at"), now) if isinstance(c, dict) else ""  # TD-099, the same way
-    return rows
-
-
-def teams_view(sessions: list[dict[str, Any]], waiting: teamrun.Waiting | None = None) -> dict[str, Any]:
+def teams_view(sessions: list[dict[str, Any]]) -> dict[str, Any]:
     """The **Teams** strip's contents (design §4.5a): every definition with its source, repo, project,
-    member count and live count — `teamrun.rows`, the very rows `ao team list` prints. `waiting` is
-    the `host` reading's (TD-274), without which no member reads as waiting on the person.
+    member count and live count — `teamrun.rows`, the very rows `ao team list` prints.
 
     `none` says whether the strip draws its *none defined* line: before the cut-over where no definition is
     read; after it (`cut_over`, §4.9e) where `settings.yml` holds no switched team (`uiconf.switched_teams`),
     the line then naming the team page as the place a team is made (TD-2604). `switched` is their names."""
     org, notes = org_here()
-    rows = _aged(teamrun.rows(org, sessions, waiting))
+    rows = teamrun.rows(org, sessions)
     # on a node the one note is where the org is, not a definition that failed to read
     elsewhere = notes[0] if hosts.is_node() and notes else ""
     off = teamstore.first_shape_off()

@@ -25,10 +25,9 @@ from urllib.parse import quote
 
 from markupsafe import Markup
 
-from sessionorc import adapters, entryid, hosts, ledgerboard, roomwait
-from sessionorc import balance as balance_mod
 from sessionorc import board as board_mod
 from sessionorc import cadence as cadence_mod
+from sessionorc import entryid, hosts, ledgerboard, roomwait
 from sessionorc import held as held_mod
 from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
@@ -47,7 +46,6 @@ from sessionorc import workorders as workorders_mod
 from sessionorc.agent_common import (
     HELD_MAIL,
     STALL_AFTER,
-    WRAPUP_GRACE,
     fill_ceiling,
     fill_lapses,
     pushed_ceiling_words,
@@ -55,14 +53,14 @@ from sessionorc.agent_common import (
 )
 from sessionorc.client import call_sync
 from sessionorc.instants import instant
-from sessionorc.models import DEAD, PERSON, entry_closed, entry_open, is_ended, is_live, normalize_ref, open_prompts
-from sessionorc.work import manager_of, wound_down
+from sessionorc.models import DEAD, PERSON, entry_closed, entry_open, is_ended, normalize_ref, open_prompts
+from sessionorc.work import manager_of
 from shiftlead import review as review_mod
 from shiftlead import stage_job, stage_seats, teamrun, teams
 from shiftlead.ending import clock as ending_clock
 from shiftlead.ending import exit_words
 
-from . import findrule, uiconf
+from . import findrule
 from . import render as rendermod
 from .cards import MODE_VIA_WORDS, _clock, _first_line, alarm_note, alarm_to_view, fill_words, subagent_held
 from .common import (
@@ -73,7 +71,6 @@ from .common import (
     clauses,
     drawn_leads,
     editor_file_link,
-    ends_in,
     host_name,
     not_answered,
     passed_question,
@@ -108,7 +105,7 @@ PERSON_ASK_KINDS = ("ask",)  # what reads as a question to the person; `steer` h
 # section, under *Steering* and in neither number — it waits on a session, not on the person.
 # §4.9b (TD-075 step 2): **Answered for you** follows it, uncounted too — what a teammate answered
 # for the person from the record, each with **Overrule**.
-INBOX_SECTIONS = ("needs", "steering", "waiting", "answered", "later", "fyi", "snoozed")
+INBOX_SECTIONS = ("needs", "steering", "waiting", "answered", "fyi", "snoozed")
 
 
 def _find_text(*parts: Any) -> str:
@@ -176,7 +173,6 @@ STATE_SUBJECTS = {
     "unpushed": "exited with unpushed work",
     "idle_open": "idle · open work",
     "held_mail": "held · mail waiting",
-    "unclosed": "manager did not close",
     "alarm": "identity alarm",
 }
 # …and the restart row's, by which of its marks raised it: what `restart_mark`'s words open with
@@ -253,23 +249,6 @@ def restart_mark(v: dict[str, Any]) -> tuple[str, str] | None:
         decided = _first_line(wanted.get("decided") or "") or "early"  # a mark older than the field
         return str(wanted.get("at") or ""), f"restart wanted · {decided} — {why}"
     return None
-
-
-def unclosed_mark(v: dict[str, Any], now: datetime) -> tuple[str, str] | None:
-    """Design §4.5a **Inbox row: manager did not close** (§6 rule 9, TD-241): `(when it was told,
-    the row's words)` for a live manager the tick told its team had finished (`finished_sent_at`)
-    and could not close `WRAPUP_GRACE` later — never idle, `needs-you`, `limited`, or holding work
-    — else None. Read from the record each time: nothing more is stored, and the row leaves when
-    the manager is closed or a member at work takes the wind-down back."""
-    sent = instant(v.get("finished_sent_at"))
-    if sent is None or not is_live(v):
-        return None
-    if now - sent < WRAPUP_GRACE:
-        return None
-    return str(v["finished_sent_at"]), (
-        "manager did not close — its team finished and the host agent told it so, and it has not closed; "
-        "the host agent closes it only once it is idle with nothing uncommitted or unpushed"
-    )
 
 
 def idle_open_mark(v: dict[str, Any], views: Collection[dict[str, Any]], now: datetime) -> tuple[str, str] | None:
@@ -528,8 +507,6 @@ def state_rows(  # noqa: C901 — TD-3721
             rows.append({**row, "at": got[0] or v.get("since") or "", "age": "", "parts": got[1]})
         if mark := held_mail_mark(v, names, now):
             rows.append({**base(v, "held_mail", mark[1]), "at": mark[0], "age": ""})
-        if mark := unclosed_mark(v, now):
-            rows.append({**base(v, "unclosed", mark[1]), "at": mark[0], "age": ""})
         for c in cadence_marks(v, names):
             # one row a PR, and the PR in the row's kind: it is the snooze's key (`cadence:<pr>`)
             row = base(
@@ -605,8 +582,8 @@ BOARD_ACTS = ("snooze", "done", "decide", "hand")  # `hand`: Have a session do i
 LOOK_KINDS = board_mod.LOOK_KINDS
 WORKS = board_mod.WORKS
 
-# the home's pull readings by repo name (`host`'s `pulls`, §6 *Pull*), kept fresh by the app as
-# `work_marks` keeps its marks: what the *behind* note's tail says
+# the home's pull readings by repo name (`host`'s `pulls`, §6 *Pull*), kept fresh by the app: what
+# the *behind* note's tail says
 PULLS: dict[str, Any] = {}
 
 
@@ -1736,8 +1713,6 @@ def _stuck_reason(reason: Mapping[str, Any], name: str, at: datetime) -> str:
         return str(reason.get("why") or f"{name} cannot be filled")
     if s == "no_lane":
         return "no lane takes it"
-    if s == "team":
-        return _stuck_team_words(reason, at)
     if s == "job":
         return _stuck_job_words(reason)
     if s == "pr":
@@ -1767,48 +1742,6 @@ def _stuck_job_words(reason: Mapping[str, Any]) -> str:
     return f"{'unheld pull requests' if reason.get('seat') else 'board answers'} has not started on it"
 
 
-def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:  # noqa: C901 — TD-3721
-    """A work order whose team is read whole (§6 rule 13 *Stuck work*): its `work_waiting.held` (rule 8) in rule
-    13's own words — none for *waits for your Start*, `stopped` *is not running*, `wound_down` *wound down with it
-    seen and unpicked* — never `work_held`'s, which are the *team start* row's."""
-    team = str(reason.get("team") or "its team")
-    held = reason.get("held")
-    if not isinstance(held, Mapping):
-        return f"{team} waits for your Start"
-    why = held.get("why")
-    if why == "day":
-        return f"{team} is held by its daily start cap: {held.get('count')} idle starts today"
-    if why == "usage":
-        resets = held.get("resets")
-        until = unanswered_mod.clock(resets, at) if resets else "its usage reading resets"
-        return f"{team} is held by the usage gate on {held.get('profile') or 'its profile'} until {until}"
-    if why == "until":
-        return f"{team} is held until {unanswered_mod.clock(held.get('until'), at)}"
-    if why == "early":
-        return f"{team} started at {unanswered_mod.clock(held.get('started'), at)} and waits to start again"
-    if why == "balance":
-        return f"{team} is over its balance line on {held.get('repo') or 'its repo'}"
-    if why == "link":
-        got = held.get("hosts")
-        down = [str(h) for h in got if h] if isinstance(got, list) else []
-        down = down or [str(held.get("host") or "a host")]
-        hosts = down[0] if len(down) == 1 else f"{', '.join(down[:-1])} and {down[-1]}"
-        return f"{team} waits for {hosts} to answer"
-    if why == "tmux":
-        return f"{team} waits for the tmux server's unit to run"
-    if why == "adapter":
-        return f"{team} waits for the {held.get('adapter')} adapter on {held.get('host')}"
-    if why == "ok":
-        return f"{team} waits for your OK for {adapters.tool_label(str(held.get('adapter') or ''))} on Tools"
-    if why == "nothing":
-        return f"{team} has no record left to start"
-    if why == "wound_down":
-        return f"{team} wound down with it seen and unpicked"
-    if why == "stopped":
-        return f"{team} is not running"
-    return f"{team} is held: {why or 'held'}"
-
-
 def stuck_rows(  # noqa: C901 — TD-3721
     stuck: Mapping[str, Any] | None,
     now: datetime | None = None,
@@ -1824,8 +1757,8 @@ def stuck_rows(  # noqa: C901 — TD-3721
     whose record is not among `records` (the page's; with none given, not checked).
 
     A `board:` entry (a decided line waiting on a session, TD-1497 slice 2) is a row here too, keyed by its line's
-    `board:<key>` with `board_repo` its repo's name, its work *the decided line on <repo>'s board* and no actor for
-    a team read whole (its name the team's, no **Open**); `stuck_onto_boards` lays it on the line's own row where the
+    `board:<key>` with `board_repo` its repo's name, its work *the decided line on <repo>'s board* and no actor (so
+    no **Open**) for a job read by its own reason; `stuck_onto_boards` lays it on the line's own row where the
     page holds one, which is then drawn in its place. A moved repo's answered
     entry is keyed `board:<repo>#TD-n`, its work *your answer on <repo>'s TD-n*, and has no line to be drawn on (§4.4b).
 
@@ -1858,14 +1791,14 @@ def stuck_rows(  # noqa: C901 — TD-3721
             if not isinstance(actor, Mapping):
                 actor = {"id": "", "name": ""}
         if board:
-            # a decided line: its work is the line (`stuck_onto_boards` names it from the row); a team read whole
-            # has no actor, its name the team's (§6 rule 13 *What the person sees*)
+            # a decided line: its work is the line (`stuck_onto_boards` names it from the row); a job read by its
+            # own reason has no actor (§6 rule 13 *What the person sees*)
             tid = key.partition("#")[2]  # `board:<repo>#TD-n`: a moved repo's answered entry, no line (§4.4b)
             work = {"about": tid, "refs": [tid] if tid else [], "repo": repo}
             if not repo or not isinstance(reason, Mapping):
                 continue
             if not isinstance(actor, Mapping):
-                actor = {"id": "", "name": str(reason.get("team") or "")}
+                actor = {"id": "", "name": ""}
         if not isinstance(reason, Mapping) or not isinstance(actor, Mapping) or not isinstance(work, Mapping):
             continue  # an ask with no `work` closed since the tick read it: the next reading drops it
         since = str(v.get("since") or "")
@@ -2205,8 +2138,6 @@ def _stuck_named(v: Mapping[str, Any], work: Mapping[str, Any], reason: Mapping[
         named.append(f"#{v['pr']}")
     if reason.get("state") == "unfillable":
         named.append(str(reason.get("why") or ""))
-    elif reason.get("state") == "team":
-        named.append(str(reason.get("team") or ""))
     return [x for x in dict.fromkeys(named) if x and x != PERSON]
 
 
@@ -2248,341 +2179,6 @@ def _login_named(p: Mapping[str, Any], n: int) -> list[str]:
 def ci_not_run_kinds(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The rows with **Open**'s `url`, each owner's billing page (`billing_url`). Blocking on a first read."""
     return [{**r, "url": billing_url(str(r.get("owner") or ""))} for r in rows]
-
-
-WORK_IDS = 5  # §4.5a *Inbox row: team start*: five ids at most, then *and n more*
-# §4.5a *Inbox row: team start*, a stopped team's: the words after *stopped*, by `stopped.by` (TD-781)
-STOPPED_BY = {"person": " by you", "until": " at its stop time", "taken": ": another home has its work"}
-
-
-def work_ids(mark: Mapping[str, Any]) -> list[str]:
-    """The ids of one `work_waiting` mark, each once, in its members' order (§6 rule 8)."""
-    members = mark.get("members") if isinstance(mark.get("members"), Mapping) else {}
-    return list(dict.fromkeys(str(i) for ids in members.values() if isinstance(ids, list) for i in ids))
-
-
-def work_seats_held(mark: Mapping[str, Any], records: Iterable[Mapping[str, Any]] = ()) -> list[dict[str, Any]]:
-    """A mark's held part (§6 rule 8, `seats_held`, TD-1564): each seat a stopped team's hold keeps questions on,
-    `{id, name, n, words}` in the mark's order — *n questions wait on <seat name>*, the name the page's record for
-    that id gives, the id itself where it holds none. Never the mark's `held`, rule 8's start bound."""
-    got = mark.get("seats_held") if isinstance(mark.get("seats_held"), Mapping) else {}
-    names = {str(r.get("id")): str(r.get("name") or "") for r in records if isinstance(r, Mapping) and r.get("id")}
-    out = []
-    for sid, n in got.items():
-        try:
-            n = int(n)
-        except (TypeError, ValueError):
-            continue
-        if n < 1:
-            continue
-        name = names.get(str(sid)) or str(sid)
-        words = f"{n} question{'' if n == 1 else 's'} wait{'s' if n == 1 else ''} on {name}"
-        out.append({"id": str(sid), "name": name, "n": n, "words": words})
-    return out
-
-
-def work_questions(mark: Mapping[str, Any]) -> list[dict[str, str]]:
-    """A mark's question ends (§6 rule 8 *A question's end is work*, TD-274), each `{name, kind, ref,
-    how, words}`: *designer-ao-1's steer about TD-222 lapsed to its default*, *… ask about TD-222 was
-    answered*. Only a `steer` lapses, so a mark that names no kind reads a lapse as one and an
-    answer as a *question*. Every part is the home's reading, never text a session wrote."""
-    got = mark.get("questions") if isinstance(mark.get("questions"), list) else []
-    out = []
-    for q in got:
-        if not isinstance(q, Mapping) or not q.get("ref"):
-            continue
-        how = str(q.get("how") or "")
-        kind = str(q.get("kind") or ("steer" if how == "lapsed" else "question"))
-        end = "lapsed to its default" if how == "lapsed" else "was answered"
-        name, ref = str(q.get("name") or "a member"), str(q["ref"])
-        out.append({"name": name, "kind": kind, "ref": ref, "how": how, "words": f"{name}'s {kind} about {ref} {end}"})
-    return out
-
-
-def work_held(held: Any, now: datetime) -> str:
-    """`work_held_said`'s words, plain."""
-    return said_text(work_held_said(held, now))
-
-
-def work_held_said(held: Any, now: datetime) -> list[str | dict[str, str]]:  # noqa: C901 — TD-3721
-    """Why rule 8's start was held back, in the row's words (§4.5a *Inbox row: team start*), from the
-    mark's `held: {why, …}`, as `parts` — none for no hold, which is `on_work: ask`'s row."""
-    if not isinstance(held, Mapping):
-        return []
-    why = held.get("why")
-    if why == "usage":
-        over = f"{held.get('profile') or 'its profile'} is over its line"
-        # nothing more with no reset on the hold, or one already past
-        return [over, *([ends_in(held["resets"], now, ", resets in ")] if held.get("resets") else [])]
-    if why == "until":
-        return ["its stop time has passed"]
-    if why == "day":
-        n = held.get("count")
-        return [f"started {n} time{'' if n == 1 else 's'} today and found no work"]
-    if why == "early":
-        ago = aged(held.get("started"), now)
-        return ["started ", *([ago, " ago"] if ago["age"] else ["just now"]), " and wound down again"]
-    if why == "link":
-        got = held.get("hosts")  # every down host; an older home names one, as `host`
-        down = [str(h) for h in got if h] if isinstance(got, list) else []
-        if len(down) > 1:
-            return [f"{', '.join(down[:-1])} and {down[-1]} are unreachable"]
-        return [f"{(down[0] if down else held.get('host')) or 'a host'} is unreachable"]
-    if why == "tmux":
-        return ["the tmux server's unit is not running"]
-    if why == "adapter":  # a member's tool, in the card's own words (§4.3, TD-3443)
-        return [f"no {held.get('adapter')} adapter on {held.get('host')}"]
-    if why == "ok":  # a member's tool needs the person's OK (§4.3, TD-3522)
-        return [f"{adapters.tool_label(str(held.get('adapter') or ''))} needs your OK on Tools"]
-    if why == "nothing":
-        return ["no record to start"]
-    if why == "balance":
-        lines = balance_mod.crossed_words(dict(held))
-        return ["its repo is over its line" + (f": {lines}" if lines else "")]
-    return [str(why or "held")]
-
-
-def work_rows(
-    work: Mapping[str, Any] | None,
-    wound: Mapping[str, Any] | None = None,
-    now: datetime | None = None,
-    records: Iterable[Mapping[str, Any]] = (),
-    on_work: Callable[[str], str] | None = None,
-) -> list[dict[str, Any]]:
-    """design §4.5a **Inbox row: team start** (§6 rule 8, TD-227 slice 3): one row per wound-down
-    team whose lanes gained work, from the home's `work_waiting` (`work` on the `host` read) —
-    *`<team>` · wound down <t> · its lanes gained n entries: TD-213, TD-214, TD-223*, five ids at
-    most and *and n more*, each a link to the Repo page's entry made with the mark's `repo`. Every
-    part is a structured reading, never text a session wrote. `wound` is `{team: instant}`, the
-    card's own *wound down* reading; a team it does not name is drawn without the time. Under
-    *Needs you*, counted, aged from the mark's `at`; under `on_work: start` the home keeps the mark
-    only while a bound holds the start back, and the row says which (`held`). Keyed `work:<team>`
-    in the attention store, so Snooze is by time alone.
-
-    **A team that runs on** (§6 rule 8 *A member that finished while its team runs on*, TD-466): a
-    team `wound` does not name, whose mark names members, reads *`<team>` · grinder-ao-1 finished <t>
-    · its lane gained …* — each named member by its record's name and the instant it closed, from
-    `records` (the page's own list) — and is `running`, so its **Start** posts `work_start`.
-
-    **A team that stopped** (§6 rule 8 *A team that stopped*, TD-781: the mark carries `stopped: {by,
-    at}`) is never read as one that runs on: *`<team>` · stopped by you <t> · its lanes gained …*, *by
-    you* for `person`, *at its stop time* for `until`, nothing for `other`, `<t>` its `stopped.at`
-    (`wound_down`, as the wound-down row's), and under `on_work: start` (`on_work`, the team's setting
-    as `uiconf` last read it) *· not started: a stopped team is started by Start*. Its **Start** is the
-    card's. `stopped` is its `by`; one the person stopped is `later`, which **Needs you** never takes."""
-    at = now or datetime.now(UTC)
-    on_work = on_work or uiconf.team_on_work
-    out: list[dict[str, Any]] = []
-    for team, mark in sorted((work or {}).items()):
-        if not isinstance(mark, Mapping):
-            continue
-        # a question's end is its own clause, before the ids where both stand (TD-274)
-        asked = work_questions(mark)
-        refs = {q["ref"] for q in asked}
-        ids = [i for i in work_ids(mark) if i not in refs]
-        # questions waiting on a held seat (TD-1564): a clause after the entries, and alone a held-only row
-        seats = work_seats_held(mark, records)
-        if not ids and not asked and not seats:
-            continue
-        held_only = bool(seats) and not ids and not asked
-        stopped = mark.get("stopped") if isinstance(mark.get("stopped"), Mapping) else None
-        by = str(stopped.get("by") or "other") if stopped else ""
-        # a stopped team's instant is its stop's, never the card's *wound down* (TD-781)
-        down = (str(stopped.get("at") or "") or None) if stopped else (wound or {}).get(team)
-        repo = Path(str(mark.get("repo") or "")).name
-        held_parts = work_held_said(mark.get("held"), at)
-        held = said_text(held_parts)
-        if held_only and on_work(str(team)) == "start":
-            held = "questions alone start no team"  # a held-only mark never reaches the start (§6 rule 8, TD-1564)
-        elif stopped and not held and on_work(str(team)) == "start":
-            held = "a stopped team is started by Start"  # rule 8 never starts it (§6, TD-781)
-        if held != said_text(held_parts):
-            held_parts = [held]
-        n = len(ids)
-        finished = work_finished(str(team), mark, records) if wound is not None and not down and not stopped else []
-        lanes = ("its lane" if len(finished) == 1 else "their lanes") if finished else "its lanes"
-        said = f"{lanes} gained {n} entr{'y' if n == 1 else 'ies'}: {', '.join(ids[:WORK_IDS])}" if ids else ""
-        if n > WORK_IDS:
-            said += f" and {n - WORK_IDS} more"
-        said = "; ".join([*(q["words"] for q in asked), *([said] if said else [])])
-        said = " · ".join([*([said] if said else []), *(s["words"] for s in seats)])
-        who = ", ".join(f"{f['name']} finished" + (f" {f['at']}" if f["at"] else "") for f in finished) or (
-            "stopped" + STOPPED_BY.get(by, "") if stopped else "wound down"
-        )
-        out.append(
-            {
-                "row": "work",
-                "sid": f"work:{team}",
-                "id": f"work:{team}",
-                "name": str(team),
-                "team": str(team),
-                # §4.10 *A subject on every entry*: *lanes gained 3 entries · ao-grind*; a row of
-                # questions alone has no count to give, so its kind is the row's own, *team start*
-                "subject": kind_subject(
-                    f"lanes gained {n} entr{'y' if n == 1 else 'ies'}" if n else "team start", team
-                ),
-                "at": str(mark.get("at") or ""),
-                "age": _age(mark.get("at"), at),
-                "wound_down": str(down) if down else "",
-                "repo": repo,
-                "ids": ids[:WORK_IDS],
-                "more": max(0, n - WORK_IDS),
-                "n": n,
-                "questions": asked,
-                "seats_held": seats,
-                "held_only": held_only,  # Start and Snooze ▾ alone: nothing stored to Dismiss (TD-1564)
-                "held": held,
-                "held_parts": held_parts,
-                "running": bool(finished),
-                "finished": finished,
-                "stopped": by,
-                "stopped_words": STOPPED_BY.get(by, ""),
-                # under Later, uncounted and never told (§6 rule 8, TD-781); a held-only row by its `seats_held_by`
-                "later": (mark.get("seats_held_by") == "person") if held_only else by == "person",
-                "lanes": lanes,
-                "text": f"{team} · {who} · {said}" + (f" · not started: {held}" if held else ""),
-                "find": " ".join(x for x in (str(team), "team start", who, said, held) if x),
-            }
-        )
-    return out
-
-
-def lanes_hold(got: Mapping[str, Any] | None) -> list[str] | None:
-    """The distinct ids a `teamrun.lanes` reading matched (§6 rule 8 *A team with no record*, TD-781), or
-    None where it says nothing: no reading, or a lane whose ledger could not be read — *unknown*, never empty."""
-    if not got or any(r.get("n") is None for r in (got.get("roles") or {}).values()):
-        return None
-    return [str(i) for i in got.get("ids") or []]
-
-
-def lanes_rows(
-    teams: Iterable[Mapping[str, Any]],
-    readings: Mapping[str, Any],
-    records: Iterable[Mapping[str, Any]] = (),
-    on_work: Callable[[str], str] | None = None,
-) -> list[dict[str, Any]]:
-    """design §4.5a **Inbox row: team start**, a defined team with **no record** (§6 rule 8 *A team with
-    no record*, TD-781): the client's own row, under *Later*, uncounted and never told — *`<team>` ·
-    stopped · its lanes hold n entries: TD-119*, five ids at most and *and n more*, from `readings`, the
-    `teamrun.lanes` reading by team. `teams` is the definitions' rows (`teamrun.rows`). A team is drawn
-    when no **unattended** record in `records` carries its badge (a person's own session in the team does
-    not take the row away), its `on_work` is `ask` or `start`, and its lanes were read and hold an entry.
-    **Start** is the card's and **Snooze ▾** is kept under `lanes:<team>`; nothing is stored, so no Dismiss."""
-    on_work = on_work or uiconf.team_on_work
-    manned = {str(r.get("team") or "") for r in records if r.get("unattended") and r.get("team")}
-    out: list[dict[str, Any]] = []
-    for row in teams:
-        team = str(row.get("name") or "")
-        if not team or team in manned or on_work(team) not in ("ask", "start"):
-            continue
-        ids = lanes_hold(readings.get(team))
-        if not ids:
-            continue
-        n = len(ids)
-        said = f"its lanes hold {n} entr{'y' if n == 1 else 'ies'}: {', '.join(ids[:WORK_IDS])}"
-        if n > WORK_IDS:
-            said += f" and {n - WORK_IDS} more"
-        out.append(
-            {
-                "row": "lanes",
-                "sid": f"lanes:{team}",
-                "id": f"lanes:{team}",
-                "name": team,
-                "team": team,
-                "subject": kind_subject(f"lanes hold {n} entr{'y' if n == 1 else 'ies'}", team),
-                "at": "",
-                "repo": Path(str(row.get("repo") or "")).name,
-                "ids": ids[:WORK_IDS],
-                "more": max(0, n - WORK_IDS),
-                "n": n,
-                "questions": [],
-                "later": True,  # under Later, uncounted and never told (§6 rule 8, TD-781)
-                "text": f"{team} · stopped · {said}",
-                "find": " ".join((team, "team start", "stopped", said)),
-            }
-        )
-    return out
-
-
-def work_finished(team: str, mark: Mapping[str, Any], records: Iterable[Mapping[str, Any]]) -> list[dict[str, str]]:
-    """The members a running team's mark names (§6 rule 8 *A member that finished while its team runs
-    on*, TD-466), each `{name, at}` in the mark's order: the mark keys them by name, and the instant is
-    the latest `closed_at` among the team's records under that name (a superseded record and its
-    successor share one); a member the page holds no closed record of is drawn with no time."""
-    members = mark.get("members") if isinstance(mark.get("members"), Mapping) else {}
-    closed: dict[str, str] = {}
-    for r in records:
-        if isinstance(r, Mapping) and r.get("team") == team and r.get("closed_at"):
-            name, at = str(r.get("name") or ""), str(r["closed_at"])
-            closed[name] = max(closed.get(name, ""), at)
-    return [{"name": str(m), "at": closed.get(str(m), "")} for m in members]
-
-
-def work_note(
-    mark: Any, now: datetime | None = None, records: Iterable[Mapping[str, Any]] = ()
-) -> dict[str, Any] | None:
-    """design §4.5a team card **work waiting** note (§6 rule 8): *n entries waiting since <t>* beside
-    *wound down <t>*, its tooltip the ids by member, and *· n questions wait on <seat name>* for each seat the
-    mark's `seats_held` names (TD-1564; `records` the page's, to name the seat) — `{n, at, age, title, seats}`,
-    `n` 0 for a held-only mark, which draws its held clauses alone; None for no mark, or one with neither."""
-    if not isinstance(mark, Mapping):
-        return None
-    ids, seats = work_ids(mark), work_seats_held(mark, records)
-    if not ids and not seats:
-        return None
-    members = mark.get("members") if isinstance(mark.get("members"), Mapping) else {}
-    by = "; ".join(f"{m}: {', '.join(str(i) for i in got)}" for m, got in members.items() if isinstance(got, list))
-    # a question's end is counted as one of the n and named in the tooltip (TD-271, TD-274)
-    by = "; ".join([by, *(q["words"] for q in work_questions(mark))]) if by else by
-    return {
-        "n": len(ids),
-        "at": str(mark.get("at") or ""),
-        "age": _age(mark.get("at"), now or datetime.now(UTC)),
-        "title": by,
-        "seats": seats,
-    }
-
-
-def work_started(members: Collection[Mapping[str, Any]], now: datetime | None = None) -> dict[str, Any] | None:
-    """design §4.5a team card **work waiting** note on a live team: *started <t> for TD-213 and 2
-    more*, from the newest `restarts` entry `why: work` on the team's live records (rule 8's start
-    writes one on every record it replays) — `{at, age, first, more}`, or None. A start whose
-    replays partly failed adds `n`, `of` and `failed`: every entry of one start carries its `start`
-    instant and `of`, the records it set out to replay, and a failed replay leaves its entry, with
-    `error`, on the ended record — *· 2 of 3 records started — manager-ao-1 did not*."""
-    marks = [
-        e
-        for m in members
-        if not is_ended(m)
-        for e in (m.get("restarts") or [])
-        if isinstance(e, Mapping) and e.get("why") == "work" and e.get("at") and not e.get("error")
-    ]
-    if not marks:
-        return None
-    last = max(marks, key=lambda e: str(e["at"]))
-    ids = [str(i) for i in last.get("ids") or []]
-    out: dict[str, Any] = {
-        "at": str(last["at"]),
-        "age": _age(last["at"], now or datetime.now(UTC)),
-        "first": ids[0] if ids else "",
-        "more": max(0, len(ids) - 1),
-    }
-    start, of = last.get("start"), last.get("of")
-    if start and isinstance(of, int):  # a home before the count writes neither, and the note says nothing of it
-        same = [
-            (m, e)
-            for m in members
-            for e in (m.get("restarts") or [])
-            if isinstance(e, Mapping) and e.get("why") == "work" and e.get("start") == start
-        ]
-        # a failed replay's entry goes with the record's history onto whatever starts it later (a
-        # crash restart, a person's Start), so a name that is live now did come up, whatever it carries
-        up = {str(m.get("name") or m.get("id") or "") for m in members if not is_ended(m)}
-        names = (str(m.get("name") or m.get("id") or "") for m, e in same if e.get("error"))
-        failed = [n for n in dict.fromkeys(names) if n not in up]
-        if failed:
-            out.update(n=of - len(failed), of=of, failed=failed)
-    return out
 
 
 def board_due_now(it: Mapping[str, Any]) -> bool:
@@ -2923,22 +2519,16 @@ def board_answered(it: Mapping[str, Any], today: str) -> dict[str, Any]:
     return {"answered": how, "answered_at": at, "stale": stale, "stale_line": line}
 
 
-def board_waiting_on(
-    r: Mapping[str, Any], records: Collection[Mapping[str, Any]], now: datetime, starting: Collection[str] = ()
-) -> str:
+def board_waiting_on(r: Mapping[str, Any], records: Collection[Mapping[str, Any]], now: datetime) -> str:
     """The *waiting on …* words of an answered board row (§4.5 screen 6, the standing of §4.5a as
     words): a live record with an unexpired declared lease on one of the item's `refs` or on the
     line's own work order (*waiting on grinder-ao-2 — holds TD-122*, *… — holds board:1a2b3c4d*),
     else a live record the item's `session` names, else — a decided line being a work order in the
     repo's lanes (§4.4 *Board write-back*, TD-384) — *pickable by <team>* naming the teams whose
     `free-pick` lanes take it (a design's answer: whose `design-first` lanes take it, then *· for <designer>*
-    where its stored order names a `for`, §6 rule 6, TD-1705), with each one's wound-down state when none of
-    them is live (*· the
-    start row is in Needs you* for a team in `starting`, the teams a *team start* row names, else
-    *· <team> wound down — starts on `on_work`*, or *· <team> stopped — Start it* for a team that
-    stopped rather than wound down, which rule 8 never starts, §6 *A team that stopped*, TD-781), else
-    the next session to read the repo's board. Read from the fleet the page already holds, as
-    `orphan_standing` reads it for mail; display only."""
+    where its stored order names a `for`, §6 rule 6, TD-1705), with *· <team> stopped — Start it* for each one when
+    none of them is live, else the next session to read the repo's board. Read from the fleet the page already holds,
+    as `orphan_standing` reads it for mail; display only."""
     order = _board_order(r)
     holder, ref = _board_holder(r, records, now, order)
     if holder:
@@ -2954,12 +2544,7 @@ def board_waiting_on(
                 words += f" · for {_record_name(who, records)}"
             if not any(teams.values()):
                 for t in teams:
-                    if t in starting:
-                        words += " · the start row is in Needs you"
-                    elif _team_wound(t, records):
-                        words += f" · {t} wound down — starts on `on_work`"
-                    else:
-                        words += f" · {t} stopped — Start it"
+                    words += f" · {t} stopped — Start it"
             return words
     return f"waiting on the next session to read {r.get('repo') or 'its repo'}'s board"
 
@@ -2975,7 +2560,7 @@ def _waiting_names(words: str) -> str:
         teams, *rest = words[len("pickable by ") :].split(" · ")
         named = [teams]
         for part in rest:
-            if m := re.match(r"for (.+)$|(.+?) (?:wound down|stopped) — ", part):
+            if m := re.match(r"for (.+)$|(.+?) stopped — ", part):
                 named.append(m.group(1) or m.group(2))
         return " ".join(named)
     m = re.match(r".+ — by (.+)$", words)
@@ -2994,48 +2579,6 @@ def _board_order(r: Mapping[str, Any]) -> str:
     if not r.get("decided") or r.get("kind") == "fyi" or not r.get("root"):
         return ""
     return str(r.get("key") or "")
-
-
-def _team_wound(team: str, records: Collection[Mapping[str, Any]]) -> bool:
-    """Whether a team with nothing live reads *wound down* (`work.wound_down` over its crew's records, its
-    seats left out), as the card reads it — else it *stopped* (§6 rule 8 *A team that stopped*, TD-781)."""
-    mine = [dict(r) for r in records if isinstance(r, Mapping) and r.get("team") == team and not teamrun.persons(r)]
-    return wound_down(mine, {str(r.get("name") or "") for r in mine if r.get("seat")}) is not None
-
-
-def orphan_then(
-    e: Mapping[str, Any],
-    records: Collection[Mapping[str, Any]],
-    on_work: Callable[[str], str] | None = None,
-    *,
-    cut_over: bool = False,
-) -> str:
-    """What an orphaned `steer`'s bound will do, in its row's time text (design §4.5a *Inbox row: orphaned
-    question*; §4.10 *An orphaned `steer` lapses to its default*, TD-2861): *then its default stands*, and where the
-    asker's team (`orphaned.team`) is **wound down** — the one case §6 rule 8 *A question's end is work* writes work
-    for — what its `on_work` (`on_work`, the setting as `uiconf` last read it) does with that: *… and ao-grind is
-    asked to start* under `ask`, *… and ao-grind is started* under `start`, *… and ao-grind waits for Start* under
-    `off` or on a team stopped rather than wound down (§6 *A team that stopped*, TD-781). A team with a live record
-    runs on and a question with no team names none, as a build stage's look names none: the default stands alone.
-    So does every question on a switched home (`cut_over`, the caller's `teamstore.first_shape_off()`): the three
-    team tails are the first shape's alone, rule 8 writing no work after the cut-over (§4.9e, TD-3173).
-    Read from the fleet the page already holds; display only, the lapse being the home's."""
-    said = "then its default stands"
-    o = e.get("orphaned") if isinstance(e.get("orphaned"), Mapping) else {}
-    team = str(o.get("team") or "")
-    if cut_over or not team or (e.get("standing") or {}).get("build"):
-        return said
-    mine = [dict(r) for r in records if isinstance(r, Mapping) and r.get("team") == team and not teamrun.persons(r)]
-    if any(r.get("state") not in DEAD for r in mine):
-        return said
-    seats = {str(r.get("name") or "") for r in mine if r.get("seat")}
-    if mine and wound_down(mine, seats) is not None:
-        how = (on_work or uiconf.team_on_work)(team)
-        if how == "ask":
-            return f"{said} and {team} is asked to start"
-        if how == "start":
-            return f"{said} and {team} is started"
-    return f"{said} and {team} waits for Start"
 
 
 def _record_name(addr: str, records: Collection[Mapping[str, Any]]) -> str:
@@ -3795,10 +3338,6 @@ def inbox_sections(  # noqa: C901 — TD-3721
       instead of in FYI, uncounted, newest first, so what was decided in the person's name is
       never mixed in with the notes.
 
-    - **Later** (§6 rule 8 *A team that stopped*, *A team with no record*; TD-781, built by TD-782) — a
-      state row carrying `later`: the *team start* row of a team the person stopped, and a defined
-      team with no record's (`lanes_rows`). Uncounted, snoozed as any state row is.
-
     **Where a row is drawn** (§4.5 screen 6, TD-748, built by TD-771): with `cards`, the open Queue
     cards' entries (`ui.queue.card_index`), every row is tagged `home: inbox|queue` with the `on_card` and
     `on_row` it is drawn on and its `mentions` (`ui.queue.item_home`); a view rule, so the sections and the
@@ -3841,10 +3380,6 @@ def inbox_sections(  # noqa: C901 — TD-3721
         until = instant(raw)
         if until and until > at:
             out["snoozed"].append({**r, "snoozed_until": str(raw), "until_words": _left(str(raw), at)})
-        elif r.get("later"):
-            # a stopped team's row the person stopped, and a team with no record's (§6 rule 8, TD-781):
-            # *Later*'s, never counted
-            out["later"].append(r)
         elif r.get("row") == "stuck" and r.get("waiting"):
             # stuck work whose every reason names its end within the wait (§6 rule 13, TD-1497): *waiting*, uncounted
             out["waiting"].append(r)
@@ -3896,8 +3431,6 @@ def inbox_sections(  # noqa: C901 — TD-3721
         need = _outcome_of(e).get("state") == "blocked" or (st is not None and not st.get("waiting"))
         out["needs" if need else "waiting"].append(e)
     out["fyi"].extend(_trail_rows(trail or (), at))
-    # the teams a *team start* row names (§6 rule 8): a decided line pickable by one says so (TD-384)
-    starting = {str(x.get("team") or "") for x in states if x.get("row") == "work"}
     for r in hidden_lines:
         # §4.5a *Inbox: Snoozed (n) fold* (TD-1349): the start of its `Hide until:` day here, as `overdue`
         # reads a civil date, as the UTC instant a mail entry's `snoozed_until` is, so the fold sorts as one
@@ -3917,7 +3450,7 @@ def inbox_sections(  # noqa: C901 — TD-3721
             out["needs"].append({**r, "standing": board_standing(r, fleet, at)})
         elif board_waits(r):
             # a copy: the board rows are the page's cache, read again by the next request
-            out["waiting"].append({**r, "waiting_on": board_waiting_on(r, fleet, at, starting)})
+            out["waiting"].append({**r, "waiting_on": board_waiting_on(r, fleet, at)})
         else:
             out["needs"].append({**r, "standing": board_standing(r, fleet, at)})
     out["needs"].sort(key=_needs_key)
@@ -3955,7 +3488,7 @@ def inbox_sections(  # noqa: C901 — TD-3721
     # a recommendation drawn under a ledger row stands too, though no section's row carries it (TD-3622)
     director_open = mark_director(out, director_senders(fleet)) or bool(recommended)
     # a stuck row and its actor's own pending or stopped holder's row: one counted item for one cause (TD-1497)
-    stuck_onto_holders(out, lambda r: board_waiting_on(r, fleet, at, starting))
+    stuck_onto_holders(out, lambda r: board_waiting_on(r, fleet, at))
     # several stuck rows with one actor and reason on one surface read once (§6 rule 13, TD-1497)
     for rows in out.values():  # per section: a *waiting* row never cuts a counted one
         stuck_cut(rows)
@@ -4048,8 +3581,7 @@ def sections_held(sections: Mapping[str, Any], keys: Collection[tuple[str, ...]]
 # *Urgency*: the page's own sections in the page's order. The snoozed list is not one of them: it
 # is in no section and no count (§4.10 *Snooze*).
 # *Later* (TD-565) is the board's rows coming up, the fold's once opened, and the ledger's *for you*
-# rows, its own boxes the poll puts back, and the team start rows a stopped team's own Stop or a team
-# with no record draws (§6 rule 8, TD-781), which are `INBOX_SECTIONS`' `later`.
+# rows, its own boxes the poll puts back.
 RAIL_SECTIONS = ("needs", "steering", "waiting", "answered", "later", "fyi")
 RAIL_SECTION_NAMES = {
     "needs": "Needs you",

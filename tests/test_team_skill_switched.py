@@ -349,20 +349,14 @@ def test_no_text_names_gate_as_a_key_that_is_read():
     assert repoconfig.load_text("gate: 'true'\n", "/x/r").gone == ["gate"]  # accepted, read by nothing
 
 
-def test_b6_says_the_home_closes_each_member_once_it_settles():
-    """TD-2758: B6 describes a stop as §4.9a *A wind-down closes its members* and the tick (`_wind_down_close`) do
-    it: a wrapped-up member sits idle rather than leaving, the home closes each marked member once it settles with
-    or without `--close`, and `--close` adds the command's own close."""
-    from sessionorc import agent_tick
-
-    assert callable(agent_tick.TickMixin._wind_down_close)
+def test_b6_says_the_home_closes_no_member():
+    """TD-4749: B6 describes a stop as §4.9a *A Wind down marks its members* does it: a wrapped-up member sits idle
+    rather than leaving, the home closes none, and `--close` is the command's own close."""
     text = " ".join(team_skill_text().split())
     step = text[text.index("## B6. Stop it") : text.index("**One member back**")]
-    assert "each finishes and exits" not in step
     assert "sits idle rather than leaving" in step
-    assert "the home closes each marked member once it settles**, with or without `--close`" in step
+    assert "**the home closes none of them**" in step and "once it settles" not in step
     assert "`--close` adds the close inside the command" in step
     design = (Path(cli.__file__).parents[2] / "docs" / "design" / "4.9a-winding-down.md").read_text(encoding="utf-8")
     design = " ".join(design.split())
-    assert "sits `idle` rather than leaving" in design
-    assert "**the home closes each member once it settles**" in design
+    assert "sits `idle` until `ao team stop --close`" in design and "The home closes none of them" in design

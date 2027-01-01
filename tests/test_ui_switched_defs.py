@@ -88,24 +88,6 @@ def test_a_definitions_team_keeps_its_checkout_and_a_switched_one_moves_with_its
     assert moved[ao_api] == name and (root not in moved or moved[root] != name or root == ao_api)
 
 
-def test_the_settings_teams_save_still_refuses_on_work_for_a_switched_team(world, monkeypatch):  # noqa: F811
-    """Review of #5363, finding 1: a team only the settings hold is not in the pages' org, so the save's refusal of
-    `on_work` for a switched team (decided from the settings read) still stands."""
-    tmp_path, fleet = world
-    from fastapi.testclient import TestClient
-
-    from shiftlead.ui import app as ui
-
-    (tmp_path / "home" / "settings.yml").write_text(
-        yaml.safe_dump({"cut_over": "2026-11-28", "teams": {"lb-grind": {"repo": "ao-api", "flow": "build"}}})
-    )
-    handle = fleet.handle
-    answer = {"cut_over": "2026-11-28", "switched_teams": {"lb-grind": "ao-api"}}
-    monkeypatch.setattr(fleet, "handle", lambda m, p: dict(answer) if m == "settings" else handle(m, p))
-    got = TestClient(ui.create_app()).post("/api/settings/teams", json={"team": "lb-grind", "on_work": "ask"})
-    assert got.status_code == 400 and "switched" in got.text, got.text
-
-
 # -- review of #5363 (changes-wanted at b74d1f440): each reader changed is held through its page ---------------------
 
 SAM = {"cut_over": "2026-11-28", "switched_teams": {"sam-grind": "samscrape"}}

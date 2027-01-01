@@ -329,16 +329,6 @@ async def test_a_sit_out_is_refused_touching_nothing(agent, tmp_path):
                 await person.call("kill", id=x)
 
 
-@pytest.mark.unit
-def test_a_sat_out_member_is_passed_over_by_wound_down_and_finished():
-    out = {"at": "2026-10-05T07:00:00Z", "why": "x"}
-    sat = {"name": "designer-1", "closed_for": {"why": "sit_out", "closed_at": "t"}}
-    assert work.wound_down([{"name": "grinder-1", "out_of_work": out}, sat]) == out["at"]
-    grinder = {"id": "g", "name": "grinder-1", "unattended": True, "state": "idle", "out_of_work": out}
-    gone = {**sat, "id": "d", "unattended": True, "state": "closed", "restart_wanted": out}
-    assert work.finished([grinder, gone])["why"] == []  # its restart word is not read: the flow sat it out
-
-
 @pytest.mark.first_shape
 @pytest.mark.integration
 async def test_a_relaunch_carries_the_profile_and_one_not_handed_is_kept(agent, tmp_path, monkeypatch):

@@ -327,7 +327,6 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
 .helppanel { flex-basis: 100%; margin: 4px 0 0; max-width: 90ch; } .helppanel[hidden] { display: none; }
 .ghead .overline { flex-basis: 100%; white-space: normal; color: var(--needs-word); }  /* **over its line** (§4.5a, TD-239): amber, display only */
 .helppanel .defline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 .5em; }  /* the team's **Definition** line (§4.5a ***i*** mark, TD-418) */
-.helppanel .notconcluded { margin: 0 0 .5em; white-space: normal; }  /* *not concluded:* under it */
 .ghead .stopsnote { flex-basis: 100%; }  /* **stops** (§4.5a, TD-337): the team's stop time, its own line */
 .ghead .scaleline { flex-basis: 100%; }  /* the **td-max** members line (§4.5a, §4.9 *What the person sees*, TD-1548): a scaling line or seat, its own line */
 .ghead .flowcannot { flex-basis: 100%; white-space: normal; color: var(--needs-word); }  /* *cannot be followed* (§4.5a, §4.9c): its own line */

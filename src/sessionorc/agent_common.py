@@ -81,9 +81,6 @@ CONTEXT_EVERY = timedelta(minutes=1)  # the context reading, unattended records 
 LINKS_EVERY = timedelta(minutes=1)  # the transcript's printed URLs, from a cursor (§4.2 `links`, TD-543)
 LANE_NEWS_NAMED = 5  # rule 6's note names this many new entries, then *and n more* (§6, TD-195)
 OWED_NAMED = 3  # rule 4's owed clause names this many owed outcomes, then *and n more* (§6, TD-258)
-# Rule 8 (§6, TD-227): a wound-down team's lanes' news is written as `work_waiting` once this long has
-# passed since the home first read the newest of its entries, so entries filed together are one event
-WORK_SETTLE = timedelta(minutes=10)
 # §6 *Schedule* (TD-133): a reset found later than this after it passed is counted and starts nothing —
 # a stale reading when the schedule is set, or an agent down across it — so a team starts at a reset
 SCHEDULE_LATE = timedelta(hours=1)
@@ -94,15 +91,9 @@ SCHEDULE_ASK_PAUSE = timedelta(minutes=1)
 # re-writes the whole context (the ADR's break-even). Neither is a setting until a reading says one should be
 CACHE_LIFETIME = timedelta(hours=1)
 CACHE_FLOOR = 100_000
-# Rule 9 (§6, TD-241): the home winds a team down once its reading of *finished* has held this long —
-# a finished member may claim again on rule 6's news, and a manager's round may have the wind-down in hand
+# §6 rule 3 *A stopped team's seats are held* (`work._last_word`): the ends within this of a team's newest are read
+# together as the team's ending
 FINISHED_SETTLE = timedelta(minutes=10)
-# Rule 8's `on_work: start` (§6, TD-227 slice 4): at most this many idle starts of one team by the rule in
-# `WORK_DAY` — a start no record it replayed worked (TD-1462) — and none inside `WORK_EARLY` of the last, worked
-# or not — a team that found nothing, started into the same nothing
-WORK_STARTS_DAY = 3
-WORK_DAY = timedelta(hours=24)
-WORK_EARLY = timedelta(minutes=30)
 CREATE_GRACE = timedelta(seconds=10)  # a pane snapshot older than a session cannot judge it
 # A session the machine ended (design §4.2, TD-2818): a dead pane with neither status nor signal is not judged for
 # `DEAD_SETTLE` from when the agent first saw it dead, since tmux can show a pane dead before it has either; the
@@ -480,20 +471,16 @@ def ended_unheld(s: Session) -> bool:
 def closer_of(caller: Any, closer: Any, at: str) -> dict[str, Any]:
     """A close's `closer: {by, why, at}` (§4.5 row 5 (b), TD-265): `closer` as handed in — the
     tick's word, or the home's over the link — only from a call with no session caller; otherwise
-    `person` for no caller and the caller's id for a session, which the acting gate verified. A handed-in
-    `wound_down_by` (rule 9's close of a manager after a Wind down, TD-1898) is kept on the same terms."""
+    `person` for no caller and the caller's id for a session, which the acting gate verified."""
     if mail.is_person(caller) and isinstance(closer, dict) and closer.get("by"):
         why = closer.get("why")
-        out = {"by": str(closer["by"]), "why": str(why) if why else None, "at": at}
-        if closer.get("wound_down_by"):
-            out["wound_down_by"] = str(closer["wound_down_by"])  # rule 9's manager close after a Wind down (TD-1898)
-        return out
+        return {"by": str(closer["by"]), "why": str(why) if why else None, "at": at}
     return {"by": "person" if mail.is_person(caller) else str(caller), "why": None, "at": at}
 
 
 def run_ended(s: Session, caller: Any, restart: Any, at: str) -> dict[str, Any] | None:
     """The mark a Close writes on a run-only member (design §4.9 *A member started from the form*, TD-1166):
-    `closed_for: {why: run_ended}`, so rule 8 never replays it and the next Start does not plan it — on any
+    `closed_for: {why: run_ended}`, so no start replays it and the next Start does not plan it — on any
     Close but a person's Restart's own (`restart`, honoured only from a call with no session caller, as a
     handed-in `closer` is), whose create supersedes the record or leaves it pressable again. None for a
     record that is not run-only."""
@@ -1432,7 +1419,7 @@ def _new_done(done: Any, earlier: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [d for d in (done or []) if isinstance(d, dict) and not seen(d)]
 
 
-def _counted(restarts: list[Any], now: datetime, fills: bool = True, pushed: bool = False) -> list[dict[str, Any]]:
+def _counted(restarts: list[Any], now: datetime, pushed: bool = False) -> list[dict[str, Any]]:
     """The `restarts` entries that count toward `RESTART_CEILING` now (design §4.9a *What counts
     toward the ceiling*, §6 rule 1; TD-249 slice 3): those inside `RESTART_WINDOW`, leaving out a
     `wanted` restart that carried new work — its `done` holds something no entry in the window
@@ -1440,14 +1427,14 @@ def _counted(restarts: list[Any], now: datetime, fills: bool = True, pushed: boo
     (an early one a person let run, a repeat) count; an entry written before the fields has no
     `done` and counts. A `person` entry — the one a person's Restart leaves — never counts,
     nor a `login-move` that launched (§4.9e *A session moves down the list*).
-    `fills=False` leaves a seat's `fill` entries out, as rule 8's reading does. A `wanted` entry carrying a
+    A `wanted` entry carrying a
     `pushed` sha (§4.9a *A pushed commit is new work*, TD-1900) carried new work too and is left out; with
     `pushed=True` the count is `RESTART_PUSHED_CEILING`'s: this one's entries and, beside them, those left out
     only for a push — a `pushed` sha and no new `done` (one with a new `done` counts toward neither)."""
     entries = [r for r in restarts if isinstance(r, dict)]
     out = []
     for i, r in enumerate(entries):
-        if not _recent(r.get("at"), now, RESTART_WINDOW) or (r.get("why") == "fill" and not fills):
+        if not _recent(r.get("at"), now, RESTART_WINDOW):
             continue
         if r.get("why") == "person":
             continue  # a person's Restart never counts toward the ceiling it lifts (§6 rule 2, TD-250)
@@ -1529,7 +1516,7 @@ def _restart_reading(s: Session, now: datetime, pushed: str | None = None) -> di
 def subagents_live(s: Session, now: datetime) -> bool:
     """A **live subagent** (design §4.2 *Working on its own*, TD-734): `subagents` above zero and a
     subagent's hook within `STALL_AFTER` of `now` (`subagent_at`), so a lost `SubagentStop` never
-    reads live for good. The one reading the view's `subagents_live` and §6 rules 3, 4 and 9 take."""
+    reads live for good. The one reading the view's `subagents_live` and §6 rules 3 and 4 take."""
     if s.subagents <= 0 or not s.subagent_at:
         return False
     try:
@@ -1541,7 +1528,7 @@ def subagents_live(s: Session, now: datetime) -> bool:
 def shells_live(s: Session, now: datetime) -> bool:
     """A **live background shell** (design §4.2 *A background shell task*, TD-766): a task on the record's
     `shells` whose `since` is within `SHELL_WAIT` of `now`, so a server left running holds no rule for
-    good. The view's `shells_live` and §6 rules 3, 4 and 9 read it beside `subagents_live`."""
+    good. The view's `shells_live` and §6 rules 3 and 4 read it beside `subagents_live`."""
     for sh in s.shells or ():
         try:
             if now - _parse(str(sh.get("since"))) <= SHELL_WAIT:
@@ -1552,7 +1539,7 @@ def shells_live(s: Session, now: datetime) -> bool:
 
 
 def on_its_own(s: Session, now: datetime) -> bool:
-    """Working on its own (§4.2): a live subagent or a live background shell — what rules 3, 4 and 9
+    """Working on its own (§4.2): a live subagent or a live background shell — what rules 3 and 4
     read as not idle, and what the tick's flips push."""
     return subagents_live(s, now) or shells_live(s, now)
 

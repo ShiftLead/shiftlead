@@ -19,7 +19,6 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from test_ui_waiting_wiring import member, reading
-from test_ui_work_row import lanes
 
 pytestmark = pytest.mark.unit
 
@@ -123,24 +122,6 @@ def test_a_definition_read_beside_the_run_redraws_the_cards(tmp_path, monkeypatc
 
     assert stream(tmp_path, monkeypatch, answer=lambda m: None, change=change, path="/events", seen=seen), (
         "the seat's card never read on call"
-    )
-
-
-def test_the_lanes_read_beside_the_run_redraw_the_headers(tmp_path, monkeypatch, home):
-    """What the lanes of a team no record carries hold (§4.5a team card **work waiting** note, TD-781), read again
-    beside a step: when the read lands with entries the last did not hold, the headers are drawn again with them
-    (`Readings.team_lanes`' `value`)."""
-    from shiftlead import teamrun
-
-    held: list[str] = []
-    monkeypatch.setattr(teamrun, "lanes", lambda call, org, name, host: lanes(*held))
-
-    def seen(ev: dict) -> bool:
-        return ev.get("event") == "groups" and "its lanes hold 2 entries" in json.dumps(ev)
-
-    change = lambda: held.__setitem__(slice(None), ["TD-119", "TD-120"])  # noqa: E731
-    assert stream(tmp_path, monkeypatch, answer=lambda m: None, change=change, path="/events", seen=seen), (
-        "the lanes' entries never reached the headers"
     )
 
 

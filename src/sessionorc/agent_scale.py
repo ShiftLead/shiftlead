@@ -80,7 +80,7 @@ def _held_since(r: Session) -> bool:
 class ScaleMixin:
     def _scale_init(self) -> None:
         # (team, line) → the line's pickable entries nobody holds at the last reading (rule 14's own memory, beside
-        # rule 8's and rule 6's `lane_seen`, never in it); in memory, so the first reading after a start is a baseline
+        # rule 6's `lane_seen`, never in it); in memory, so the first reading after a start is a baseline
         self._scale_seen: dict[tuple[str, str], set[str]] = {}
         # (team, line) whose last reading was short with its fill held back: read again each tick until it fills
         # or is no longer short
@@ -255,9 +255,7 @@ class ScaleMixin:
         live = [m for m in members if m.state not in DEAD]
         if not live:
             return "unstaffed"
-        if team in self._finished_first or any(
-            winding(r) for r in crew if r.state not in DEAD and r.seat is None and not r.scale
-        ):
+        if any(winding(r) for r in crew if r.state not in DEAD and r.seat is None and not r.scale):
             return "the team winds down"
         if any(r.state not in DEAD and _last(r).get("did") == "fill" and not _claimed(r) for r in extras):
             return "the last extra filled has not claimed"

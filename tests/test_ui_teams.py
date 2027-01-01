@@ -211,41 +211,6 @@ def test_the_strip_lists_every_definition_with_its_source_projects_members_and_l
     assert live["teams"][0]["live"] == 1
 
 
-def test_a_team_whose_sessions_all_declared_reads_wound_down_not_stopped(world):
-    """design §4.5a **Teams** strip *wound down* note (§4.9a, TD-053 step 6): *nothing running* and
-    *nothing left to run* are different facts about a team, and only the second is an answer — a
-    team stopped by a person, a clock or a crash looks identical otherwise. All-or-nothing on
-    purpose: one member's exhaustion is not the team's (§4.9a)."""
-    tmp_path, fleet = world
-    at, later = "2026-09-17T20:00:00Z", "2026-09-17T21:30:00Z"
-
-    def done(name, when, state="closed"):
-        """A member that declared and was then stopped — `ao team stop --close` (§4.9a step 3) is
-        what makes the team's sessions dead, and the declaration stays on each record."""
-        return {**badged(name, "ao-grind", state=state), "out_of_work": {"at": when, "why": "nothing open"}}
-
-    # nothing has ever carried the badge: never run, not wound down
-    assert uiapp.teams_view([])["teams"][0]["wound_down"] is None
-    # one declared, one did not: the team stopped for some other reason and says so
-    half = uiapp.teams_view([done("orc-ao", at), badged("grind-1", "ao-grind", state="exited")])
-    assert half["teams"][0]["wound_down"] is None
-    # every one of them declared: the strip says when, from the latest instant
-    all_done = uiapp.teams_view([done("orc-ao", at), done("grind-1", later)])
-    row = all_done["teams"][0]
-    assert row["live"] == 0 and row["wound_down"] == later and row["wound_down_age"]
-    assert uiapp.teams_view([done("orc-ao", at), done("grind-1", later, state="exited")])["teams"][0]["wound_down"]
-    # a declaration in any other shape is not one — the strip is on the same page as every card,
-    # so a raise here would empty the grid rather than one row (review of PR #203)
-    junk = [{**badged("orc-ao", "ao-grind", state="closed"), "out_of_work": j} for j in ("x", ["y"], 7)]
-    assert all(uiapp.teams_view([s])["teams"][0]["wound_down"] is None for s in junk)
-    # ... and a team still running is described by what it is doing, never by a stale declaration:
-    # a worker that declared but has not been stopped still sits `idle` at its prompt (§4.9a step 3
-    # is what closes it), and until then the team is live and its group card, not the strip, is the
-    # surface — the strip row is hidden for a live definition
-    running = uiapp.teams_view([done("orc-ao", at), done("grind-1", later, state="idle")])
-    assert running["teams"][0]["live"] == 1 and running["teams"][0]["wound_down"] is None
-
-
 @pytest.mark.first_shape
 def test_a_repos_own_teams_are_folded_in_and_the_org_file_wins(world):
     tmp_path, fleet = world
@@ -298,49 +263,9 @@ def test_a_stopped_team_is_a_card_with_start_and_none_defined_is_a_line(world, c
     assert "Teams: none defined" in html and "data-team-act" not in html
 
 
-def test_a_wound_down_note_says_who_closed_it_how_soon_and_why(world, client):
-    """design §4.5a team card *wound down* note (TD-262, built by TD-265): who closed the members from
-    their records' closer — the manager's name when it closed any — *after 40 s* for a run under ten
-    minutes, and the manager's own reason; `ao team list` says the same from the same row."""
-    from shiftlead import teamrun
-
-    _tmp, fleet = world
-    t0, t1 = "2026-10-01T10:00:00Z", "2026-10-01T10:00:40Z"
-
-    def closed(name, by, **kw):
-        oow = {"at": t1, "why": "nothing pickable on agent-cadence's ledger\nand the rest"}
-        rec = {**badged(name, "ao-grind", state="closed"), "tail": [], "created": t0, "closed_at": t1}
-        return {**rec, "out_of_work": oow, "closer": {"by": by, "at": t1}, **kw}
-
-    fleet.sessions = [closed("orc-ao", "orc-ao"), closed("grind-1", "orc-ao")]
-    row = next(r for r in uiapp.teams_view(fleet.sessions)["teams"] if r["name"] == "ao-grind")
-    assert (row["closed_by"], row["run_seconds"], row["after"]) == ("orc-ao", 40, "40 s")
-    assert row["manager_why"] == "nothing pickable on agent-cadence's ledger"
-    assert teamrun.wound_down_words(row) == " · after 40 s · by orc-ao — nothing pickable on agent-cadence's ledger"
-    html = client.get("/").text
-    head = html[html.index('<section class="tgroup" data-team="ao-grind"') :].split('<div class="grid">', 1)[0]
-    assert "· after 40 s</span> · by orc-ao<span" in head and "— nothing pickable on agent-cadence&#39;s ledger" in head
-    # a person's close, a run of an hour: no *after*, *by you*; a manager that gave no reason, no why
-    late = "2026-10-01T11:00:00Z"
-    fleet.sessions = [
-        {**closed("orc-ao", "person", closed_at=late), "out_of_work": {"at": t1, "why": ""}},
-        closed("grind-1", "person", closed_at=late),
-    ]
-    row = next(r for r in uiapp.teams_view(fleet.sessions)["teams"] if r["name"] == "ao-grind")
-    assert row["wound_down"] and row["run_seconds"] == 3600 and teamrun.wound_down_words(row) == " · by you"
-    # a record from before the closer: nothing said that the records do not hold
-    fleet.sessions = [
-        {**badged(n, "ao-grind", state="closed"), "tail": [], "out_of_work": {"at": t1, "why": ""}}
-        for n in ("orc-ao", "grind-1")
-    ]
-    row = next(r for r in uiapp.teams_view(fleet.sessions)["teams"] if r["name"] == "ao-grind")
-    assert row["wound_down"] and teamrun.wound_down_words(row) == ""
-
-
-def test_a_stopped_teams_card_reads_wound_down_where_it_would_have_read_stopped(world, client):
-    """The rendered half of the same row: the words a person actually sees. A wound-down team is
-    startable like any other — `ao team start` is the restart (§4.9) — so **Start** stays, its
-    sessions' cards sit on the team's card, and the header offers the fold."""
+def test_a_stopped_teams_card_reads_stopped_whatever_its_members_declared(world, client):  # noqa: F811
+    """Design §6 rule 9 (*No rule*): no team is read as wound down. A team with nothing live reads *stopped*,
+    **Start** stays, its sessions' cards sit on the team's card, and the header offers the fold."""
     _tmp, fleet = world
     assert ">stopped<" in client.get("/").text
 
@@ -350,86 +275,13 @@ def test_a_stopped_teams_card_reads_wound_down_where_it_would_have_read_stopped(
         for n in ("orc-ao", "grind-1")
     ]
     html = client.get("/").text
-    assert "wound down" in html and ">stopped<" not in html and "by the tick" not in html
-    # the manager never declared and rule 9 closed it: the same words, and who ended it (TD-241)
-    closed_for = {"why": "finished", "closed_at": at}
-    fleet.sessions[0] = {**badged("orc-ao", "ao-grind", state="closed"), "tail": [], "closed_for": closed_for}
-    html = client.get("/").text
-    assert "wound down" in html and "> · by the tick</span>" in html and ">stopped<" not in html
     head = html[html.index('<section class="tgroup" data-team="ao-grind"') :]
     assert 'data-live="0"' in head[:200]  # what the fold and the quieter card key on
     head, grid = head.split('<div class="grid">', 1)
+    assert ">stopped<" in head and ">wound down" not in head
     assert 'data-fold="ao-grind" data-n="2" data-live="0" data-ended="2"' in head and "▸ 2 ended</button>" in head
     assert 'data-team-act="start"' in head and 'data-team-act="stop' not in head
-    assert "declared it was out of work" in head  # the hover says why the word is different
     assert "orc-ao" in grid  # the dead cards are the team's
-
-
-@pytest.mark.first_shape
-def test_a_concluded_team_is_drawn_like_a_stopped_one_with_start_alone(world, client):
-    """TD-099, design §4.5a **team groups** and **Start / Wind down / Stop now**: a live team whose
-    every live session is idle and declared stops offering a wind-down that would only wake its
-    manager. It reads *concluded <t> ago · restart wanted*, sorts with the stopped teams, and carries
-    Start alone, whose confirm names the sessions it closes first. It is **never folded by the
-    page** (TD-156 (b)): its idle cards wait for a person's Close, and folded they read as already
-    closed — so it offers the fold (TD-194) but opens unfolded, the button drawn open."""
-    _tmp, fleet = world
-    rw = {"at": "2026-09-22T21:00:00Z", "why": "usage window, resets 06:00", "early": True}
-    out = {"at": "2026-09-22T20:00:00Z", "why": "nothing open"}
-    fleet.sessions = [
-        {**badged("orc-ao", "ao-grind", state="idle"), "tail": [], "restart_wanted": rw},
-        {**badged("grind-1", "ao-grind", state="idle"), "tail": [], "out_of_work": out},
-        {**badged("adhoc-1", "adhoc"), "tail": []},
-    ]
-    html = client.get("/").text
-    sec = html[html.index('<section class="tgroup" data-team="ao-grind"') :]
-    assert 'data-live="2"' in sec[:200]  # what the fold's default keys on: still live, so open
-    head = sec[: sec.index('<div class="grid">')]
-    assert "concluded" in head and "ago · restart wanted" in head and ">stopped<" not in head
-    assert 'data-fold="ao-grind" data-n="2" data-live="2" data-ended="0" aria-expanded="true"' in head
-    assert "▾ 2 live</button>" in head
-    assert "teammail" not in head  # nothing unread
-    assert 'data-team-act="start"' in head and 'data-team-act="stop' not in head
-    assert "It first closes grind-1, orc-ao" in head  # the confirm names what the Start closes
-    # a concluded team is live: it keeps its place among the live ones, in definition order — before
-    # a badge no definition holds (§4.9 *The Sessions page*, TD-725)
-    assert html.index('data-team="ao-grind"') < html.index('data-team="adhoc"')
-    # every declaration out of work: the header says so
-    fleet.sessions[0] = {**badged("orc-ao", "ao-grind", state="idle"), "tail": [], "out_of_work": out}
-    assert "ago · out of work" in client.get("/").text
-    # a member waiting on the person's answer (TD-274): not concluded, on the page and on /api/teams
-    fleet.waiting = {"grind-1": [{"id": "m-1", "ref": "TD-222", "bound": None}]}
-    assert "grind-1 waiting on the person: TD-222" in client.get("/").text
-    (row,) = [r for r in client.get("/api/teams").json()["teams"] if r["name"] == "ao-grind"]
-    assert row["concluded"] is None and row["not_concluded"] == ["grind-1 waiting on the person: TD-222"]
-    fleet.waiting = {}
-    # one member took a turn: not concluded, and Wind down is back
-    fleet.sessions[1]["state"] = "working"
-    head = (
-        client.get("/").text.split('<section class="tgroup" data-team="ao-grind"', 1)[1].split('<div class="grid">')[0]
-    )
-    assert (
-        "every session still here is idle" not in head and ">Wind down</button>" in head
-    )  # the tmp path says concluded
-    # …and the header says why there is no Start, a clause per session (TD-241 slice 2)
-    assert '<div class="meta notconcluded"' in head and "not concluded: grind-1 working</div>" in head
-    # …on the *i* panel's Definition line, not the header's row (TD-418, built by TD-428)
-    assert head.index('class="note secinfo helppanel"') < head.index('class="defline"') < head.index("notconcluded")
-    assert 'data-tip="not-concluded"' in head
-    lead = {"tail": [], "capabilities": ["control"]}  # the manager, as the records say it: never declares
-    member = {"tail": [], "controllers": ["orc-ao"]}
-    fleet.sessions[0] = {**badged("orc-ao", "ao-grind", state="needs-you"), **lead}
-    fleet.sessions[1] = {**badged("grind-1", "ao-grind", state="idle"), **member}
-    html = client.get("/").text
-    assert "not concluded: orc-ao needs-you · grind-1 idle, not declared</div>" in html
-    # a concluded team, and one with nothing live, carry no such line
-    fleet.sessions[0] = {**badged("orc-ao", "ao-grind", state="idle"), **lead}
-    fleet.sessions[1] = {**badged("grind-1", "ao-grind", state="idle"), **member, "out_of_work": out}
-    assert "concluded" in client.get("/").text
-    assert "not concluded:" not in client.get("/").text
-    fleet.sessions[:2] = [{**badged(n, "ao-grind", state="exited"), "tail": []} for n in ("orc-ao", "grind-1")]
-    assert "not concluded:" not in client.get("/").text
-    assert 'data-fold="ao-grind"' in head  # a live team folds too (TD-194)
 
 
 def test_a_live_teams_card_carries_stop_and_stop_now_and_its_fold(world, client):
@@ -482,7 +334,7 @@ def test_the_state_pill_has_a_glyph_for_every_state_the_view_can_name():
 def test_a_start_reads_the_lanes_and_every_lane_empty_asks_start_anyway(world, client):
     """design §4.5a team card **Start**, *What the lanes hold, before the start* (TD-262, built by
     TD-265): the press reads the lanes; every one empty opens the Start anyway / Cancel dialog in
-    place of starting, a concluded team's closes as its second line, and a start that reaches the
+    place of starting, and a start that reaches the
     page without **Start anyway** is refused before anything is created."""
     tmp_path, fleet = world
     checkout = str(tmp_path / "shiftlead")
@@ -502,25 +354,13 @@ def test_a_start_reads_the_lanes_and_every_lane_empty_asks_start_anyway(world, c
     # unreadable: unknown, never empty — no dialog
     fleet.repos = {checkout: {"ledger": {"error": "gone"}}}
     assert client.get("/api/teams/ao-grind/lanes").json()["empty"] is False
-    # the dialog and the press: one confirm, the closes in it on a concluded team
+    # the dialog and the press: one confirm
     page = client.get("/").text
     assert '<dialog id="startdlg"' in page and ">Start anyway</button>" in page and ">Cancel</button>" in page
-    head = uiapp.templates.get_template("group_head.html").render(
-        g={
-            "team": "t",
-            "label": "t",
-            "defined": True,
-            "stopped": True,
-            "members": [],
-            "live": 0,
-            "concluded": {"names": ["a", "b"], "restart": False},
-        },  # fmt: skip
-    )
-    assert 'data-closes="a, b"' in head
     js = (Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()
     assert 'if (b && b.dataset.teamAct === "start") return startPress(b);' in js
-    assert "Nothing to pick: every lane is empty, so the team will wind down as soon as it starts." in js
-    assert "if (picks && picks.empty)" in js and "It first closes ${b.dataset.closes}." in js
+    assert "Nothing to pick: every lane is empty, so its members will have no work to take." in js
+    assert "if (picks && picks.empty)" in js
 
 
 @pytest.mark.first_shape
@@ -635,7 +475,7 @@ def test_stop_now_kills_every_badged_session_in_one_call(world, client):
 
 @pytest.mark.first_shape
 def test_stop_says_who_the_wrap_up_reached_who_was_marked_and_who_refused(world, client, monkeypatch):
-    """§4.9a *A wind-down closes its members* (TD-1898): *wrap-up sent to N* counts only the members the
+    """§4.9a *A Wind down marks its members* (TD-1898): *wrap-up sent to N* counts only the members the
     wrap-up reached, then *, m finished and marked* and *, n refused: <name> (<why>)*; Stop now's toast takes
     the same refused tail."""
     tmp_path, fleet = world
@@ -1269,8 +1109,8 @@ def test_the_header_is_one_row_and_the_definition_is_on_its_i_panel(world, clien
     """§4.5a *team groups*, ***i*** mark, *team card: Flow pick* (TD-418, built by TD-428 slice 3): the
     header is one row — the flow chip, ✉ n folded or not, the session count once (on the fold), the
     counts by state for the fold alone — and no **Flow** pick, which moved to Settings (each team's
-    card there is `#team-<team>`); Members…, Open file, *Flow on Settings →* and
-    *not concluded:* are on the panel's **Definition** line, on a live and a stopped team alike."""
+    card there is `#team-<team>`); Members…, Open file and *Flow on Settings →* are on the panel's **Definition** line,
+    on a live and a stopped team alike."""
     tmp_path, fleet = world
     _flow_org(tmp_path, ["build-review", "build", "td"])
 
@@ -1291,11 +1131,11 @@ def test_the_header_is_one_row_and_the_definition_is_on_its_i_panel(world, clien
         assert "· 1 live" not in row and "· 1 ended" not in row and row.count(f" 1 {word}</button>") == 1
         assert "foldonly" in row and "unfoldonly" not in row  # the counts by state: the fold's
         assert "data-members" not in row and ">Members…<" not in row
-        assert "Open file" not in row and "not concluded:" not in row
+        assert "Open file" not in row
         defline = panel[panel.index('<div class="defline"><b>Definition</b>') :]
         assert 'data-members="ao-grind"' in defline  # an org-file team: Members… pressable
         assert '<a class="btn sm ghost" href="/settings#team-ao-grind"' in defline and "Flow on Settings →" in defline
-        assert ("not concluded: grind-1 working" in panel) is live
+        assert "not concluded" not in panel
     # the Settings page's team card is the chip's target, and the old route the header's pick posted to is gone
     settings = (Path(uiapp.__file__).parent / "templates" / "settings.html").read_text()
     assert '<form class="card pad setcard" id="team-{{ t.name }}" data-section="teams"' in settings
@@ -1379,7 +1219,7 @@ def test_a_member_closed_for_a_sit_out_keeps_its_card_saying_so(world, client):
 def test_a_stopped_teams_rename_reads_definition_changed_beside_start_and_on_the_cards(world, client):
     """§4.5a *flow changed — Apply*, *team groups* (§4.9 *A member renamed or removed*, TD-703, built by
     TD-706 slice 1): a stopped team whose definition renamed or dropped a member reads **definition
-    changed — Apply** beside Start, the title saying a start by the tick brings back the old names, and
+    changed — Apply** beside Start, the title saying what differs, and
     each member's card its own line; nothing else is read on a team with nothing live."""
     from shiftlead.ui import cards
 
@@ -1392,7 +1232,6 @@ def test_a_stopped_teams_rename_reads_definition_changed_beside_start_and_on_the
     fleet.sessions = [{**old, "role": "grinder", "created": "1"}, {**hunt, "role": "hunter", "created": "2"}]
     head = _head(client.get("/").text)
     title = "grind-1 → mill: renamed&#10;hunt: removed from the definition&#10;"
-    title += "until Apply or Start, a start by the tick brings back the old names"
     assert f'<span class="meta flowchanged" title="{title}">definition changed</span>' in head
     at = head.index(">definition changed</span>")
     assert head.index('data-flow-apply="ao-grind"', at) < head.index('data-team-act="start"', at)  # beside Start

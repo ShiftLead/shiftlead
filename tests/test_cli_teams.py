@@ -833,14 +833,14 @@ def test_a_finished_member_gets_no_wrap_up_prompt_and_is_closed(world, capsys, m
     assert cli.main(["team", "stop", "ao-grind", "--timeout", "0", "--close"]) == 0
     assert [p["id"] for m, p in state["calls"] if m == "send"] == ["ao-shiftlead-grind-2", "ao-shiftlead-hunt"]
     assert "ao-shiftlead-grind-1" in [p["id"] for m, p in state["calls"] if m == "close"]
-    # a Wind down marks it, so rule 9 closes it once it settles (§4.9a *A wind-down closes its members*, TD-1898)
+    # a Wind down marks it, and --close closes it once it settles (§4.9a *A Wind down marks its members*, TD-1898)
     assert [p["id"] for m, p in state["calls"] if m == "mark_wind_down"] == ["ao-shiftlead-grind-1"]
     assert "finished (out of work), marked, closed" in capsys.readouterr().out
 
 
 @pytest.mark.first_shape
 def test_a_wind_down_names_a_brief_kill_and_a_refused_mark_apart(world, capsys, monkeypatch):
-    """§4.9a *A wind-down closes its members* (TD-1898): a member whose brief was not in is killed by the
+    """§4.9a *A Wind down marks its members* (TD-1898): a member whose brief was not in is killed by the
     send itself and reads *killed (brief not in)*, never *wrap-up sent*; a finished member whose mark is
     refused is named *refused: <why>*, and the rest of the team is still wound down."""
     tmp_path, state = world
@@ -895,7 +895,7 @@ def test_an_out_of_work_member_with_unread_mail_is_not_called_finished(world, ca
     if close:
         assert "closed with 2 unread, kept for the name's next start" in out
     else:
-        assert "out of work, 2 unread — marked, closed once it settles, mail kept" in out
+        assert "out of work, 2 unread — marked, mail kept" in out
     assert [p["id"] for m, p in state["calls"] if m == "mark_wind_down"] == ["ao-shiftlead-grind-1"]
 
 
@@ -979,10 +979,9 @@ def test_status_marks_a_persons_session_in_the_team(world, capsys):
 
 
 @pytest.mark.first_shape
-def test_status_json_carries_what_the_homes_reading_reads_and_the_reading(world, capsys):
-    """TD-241 slice 2, design §4.9: under `--json` each row has `unattended`, `seat`, `out_of_work`
-    and `restart_wanted` as the record has them, and the reply `finished` — `work.finished` over
-    the same records, so a manager's round reads what the tick reads."""
+def test_status_json_carries_what_a_managers_round_reads(world, capsys):
+    """TD-241 slice 2, design §4.9: under `--json` each row has `unattended`, `seat`, `out_of_work` and
+    `restart_wanted` as the record has them, and the reply `waiting`; no reading says the team finished."""
     tmp_path, state = world
     started(state)
     capsys.readouterr()
@@ -997,21 +996,11 @@ def test_status_json_carries_what_the_homes_reading_reads_and_the_reading(world,
     assert rows["grind-1"]["out_of_work"] == out and rows["grind-1"]["unattended"] is True
     assert rows["grind-2"]["out_of_work"] is None and rows["grind-2"]["restart_wanted"] is None
     assert "seat" in rows["orc-ao"]
-    assert got["finished"]["why"] == ["orc-ao working", "grind-2 idle, not declared", "hunt working"]
-    assert got["finished"]["at"] is None
-
-    for name in ("grind-2", "hunt"):
-        by[name].update(state="idle", out_of_work=out)
-    by["orc-ao"].update(state="idle")  # the manager, idle and never declared
+    assert "finished" not in got and got["waiting"] == {}
+    q = {"id": "m-1", "ref": "TD-222", "bound": None}
+    state["host"] = {"host": "local", "waiting": {by["grind-1"]["id"]: [q]}}
     assert cli.main(["--json", "team", "status", "ao-grind"]) == 0
-    f = json.loads(capsys.readouterr().out)["finished"]
-    assert f["why"] == [] and f["at"] == out["at"] and f["restart"] is False
-
-    state["sessions"] = [s for s in state["sessions"] if s["name"] == "nobody"]
-    assert cli.main(["--json", "team", "status", "ao-grind"]) == 0
-    got = json.loads(capsys.readouterr().out)
-    assert got["finished"] is None, "nothing live: wound_down's to describe"
-    assert got["sessions"][0]["running"] is False and got["sessions"][0]["out_of_work"] is None
+    assert json.loads(capsys.readouterr().out)["waiting"] == {"grind-1": [q]}
 
 
 @pytest.mark.first_shape
@@ -1030,118 +1019,15 @@ def test_list_shows_every_definition_its_source_and_whether_it_is_live(world, ca
     rows = {r["name"]: r for r in json.loads(capsys.readouterr().out)["teams"]}
     assert rows["ao-grind"]["live"] == 4 and rows["ao-grind"]["members"] == 3
     assert rows["repo-team"]["live"] == 0
-    # *stopped* and *wound down* are different facts about a team (§4.9a, TD-053 step 6), and the
-    # CLI says which from the same rows the Org strip reads, or the two would disagree about one
-    # definition. Every session that carried the badge declared, and each was then stopped.
-    for s in state["sessions"]:
-        if s.get("team") == "ao-grind":
-            s["state"], s["out_of_work"] = "closed", {"at": "2026-09-17T20:00:00Z", "why": "nothing open"}
-    capsys.readouterr()
-    assert cli.main(["team", "list"]) == 0
-    out = capsys.readouterr().out
-    assert "ao-grind" in out and "wound down" in out
-    # how long ago, as the card says it (TD-296 #7): the CLI's own age words
-    assert re.search(r"ao-grind\s+wound down \d+[smhd] ago", out), out
-    assert "repo-team" in out and "stopped" in out  # one that never ran is not wound down
-    # *work waiting: n entries* beside *wound down*, from the home's `work_waiting` (§6 rule 8, TD-227)
-    assert "work waiting" not in out
-    state["host"] = {"work": {"ao-grind": {"at": "t", "repo": "/r", "members": {"a": ["TD-1", "TD-2"], "b": ["TD-2"]}}}}
-    assert cli.main(["team", "list"]) == 0
-    assert re.search(r"wound down \d+[smhd] ago, work waiting: 2 entries", capsys.readouterr().out)
-    assert cli.main(["--json", "team", "list"]) == 0
-    listed = {r["name"]: r["work_waiting"] for r in json.loads(capsys.readouterr().out)["teams"]}
-    assert listed == {"ao-grind": 2, "repo-team": 0}
-    # a team that stopped rather than wound down says it beside *stopped* (§6 rule 8 *A team that
-    # stopped*, TD-781); a defined team with no record, what its lanes hold from `teamrun.lanes`, each
-    # id once, and nothing where a lane cannot be read
-    decl = {s["name"]: s.pop("out_of_work") for s in state["sessions"] if s.get("team") == "ao-grind"}
-    hold = {"line": "hunter: 2", "empty": False, "roles": {"hunter": {"n": 2, "by_kind": {}}}, "ids": ["TD-7", "TD-9"]}
-    asked: list[str] = []
-
-    def lanes(call, org, name, host):
-        asked.append(name)
-        return hold
-
-    monkeypatch.setattr(teamrun, "lanes", lanes)
-    assert cli.main(["team", "list"]) == 0
-    out = capsys.readouterr().out
-    assert re.search(r"ao-grind\s+stopped, work waiting: 2 entries", out), out
-    assert re.search(r"repo-team\s+stopped, lanes hold 2 entries", out), out
-    assert asked == ["repo-team"], "only a team with no record reads its lanes"
-    assert cli.main(["--json", "team", "list"]) == 0
-    listed = {r["name"]: (r["work_waiting"], r["lanes_hold"]) for r in json.loads(capsys.readouterr().out)["teams"]}
-    assert listed == {"ao-grind": (2, None), "repo-team": (0, 2)}
-    hold["roles"]["hunter"]["n"] = None  # a ledger that cannot be read is unknown, never a count
-    assert cli.main(["--json", "team", "list"]) == 0
-    assert {r["name"]: r["lanes_hold"] for r in json.loads(capsys.readouterr().out)["teams"]}["repo-team"] is None
-    for s in state["sessions"]:
-        if s.get("team") == "ao-grind":
-            s["out_of_work"] = decl[s["name"]]
-    # live, and every live session idle and declared: *concluded*, said beside the live count (TD-099)
-    for s in state["sessions"]:
-        if s.get("team") == "ao-grind":
-            s["state"] = "idle"
-    capsys.readouterr()
-    assert cli.main(["team", "list"]) == 0
-    assert "4 live, concluded" in capsys.readouterr().out
 
 
 @pytest.mark.first_shape
-def test_a_live_team_is_concluded_when_every_live_session_is_idle_and_declared(world):
-    """TD-099, design §4.5a **team groups** and §4.9a *A person's Start on a concluded team*: the
-    team's word, taking either declaration; the state is part of the test; the dead are ignored; a
-    seat never declares and is concluded only while it is idle."""
-    tmp_path, _state = world
-    out = {"at": "2026-09-22T20:00:00Z", "why": "nothing open"}
-    rw = {"at": "2026-09-22T21:00:00Z", "why": "usage window", "early": True}
-
-    def rec(name, state="idle", **kw):
-        return {"id": f"ao-{name}", "name": name, "team": "ao-grind", "state": state, **kw}
-
-    c = teamrun.concluded([rec("orc-ao", restart_wanted=rw), rec("grind-1", out_of_work=out), rec("x", "exited")])
-    assert c == {"at": rw["at"], "restart": True, "names": ["grind-1", "orc-ao"]}
-    assert teamrun.concluded([rec("grind-1", out_of_work=out)])["restart"] is False
-    # declared and then took a turn: the word is still on the record, the team is not concluded
-    assert teamrun.concluded([rec("grind-1", "working", out_of_work=out)]) is None
-    # idle without the word is merely idle — Wind down is owed to it (a paused team, TD-100)
-    assert teamrun.concluded([rec("grind-1", out_of_work=out), rec("grind-2")]) is None
-    # a declaration in any other shape is none, never a raise (review of PR #203)
-    assert all(teamrun.concluded([rec("grind-1", out_of_work=j)]) is None for j in ("x", ["y"], 7, {"why": "no at"}))
-    # nothing live: that is `wound_down`'s word, not this one
-    assert teamrun.concluded([rec("grind-1", "closed", out_of_work=out)]) is None
-    # a seat: idle and undeclared is fine, and it is closed with the rest; working is answering somebody
-    seat = {"techlead-ao"}
-    c = teamrun.concluded([rec("grind-1", out_of_work=out), rec("techlead-ao")], seat)
-    assert c and c["names"] == ["grind-1", "techlead-ao"]
-    assert teamrun.concluded([rec("grind-1", out_of_work=out), rec("techlead-ao", "working")], seat) is None
-    # only a seat live: nobody is working and nobody has anything to take (§6 rule 9), with no instant to say
-    assert teamrun.concluded([rec("techlead-ao")], seat) == {"at": None, "restart": False, "names": ["techlead-ao"]}
-    # the manager — the record the others list as their controller, holding `control` — is idle, declared
-    # or not (TD-241): its own word is not asked for, and a Start closes it with the rest
-    lead = rec("orc-ao", capabilities=["control"])
-    member = rec("grind-1", out_of_work=out, controllers=["ao-orc-ao"])
-    assert teamrun.concluded([lead, member]) == {"at": out["at"], "restart": False, "names": ["grind-1", "orc-ao"]}
-    assert teamrun.concluded([{**lead, "state": "working"}, member]) is None
-    # the definition's row carries it only while something is live
-    org = cli._org_here()
-    # (a standing manager's record: the definition reads *on call* by default, TD-259, and a manager
-    # is a seat by its record's `seat` — a team keeps the shape it was started with, so this one declares)
-    (row,) = teamrun.rows(org, [rec("orc-ao", out_of_work=out)])
-    assert row["live"] == 1 and row["concluded"]["at"] == out["at"] and row["wound_down"] is None
-    assert teamrun.seat_names(org.teams["ao-grind"], [rec("orc-ao")]) == set()
-    assert teamrun.seat_names(org.teams["ao-grind"], [rec("orc-ao", seat={"trigger": "team"})]) == {"orc-ao"}
-    (row,) = teamrun.rows(org, [rec("orc-ao", "closed", out_of_work=out)])
-    assert row["concluded"] is None and row["wound_down"] == out["at"]
-
-
-@pytest.mark.first_shape
-def test_a_member_waiting_on_the_person_keeps_its_team_from_concluded(world, capsys):
-    """TD-274's client half (design §4.9a *Waiting is read, never declared*): with the home's
-    `host` reading naming a member's open question, the team is not concluded — on the row, in a
-    Start, which then closes nothing, and in `ao team status --json`, whose `waiting` names it."""
+def test_a_start_on_a_team_with_idle_declared_sessions_refuses_and_closes_nothing(world, capsys):
+    """Design §4.9a *A refused start says why*: a live holder refuses the start whatever it declared, with its cure."""
     tmp_path, state = world
+    state["host"] = {"host": "local"}
     out = {"at": "2026-09-22T20:00:00Z", "why": "nothing open"}
-    names = ["orc-ao", "grind-1"]
+    names = ["orc-ao", "grind-1", "grind-2", "hunt"]
     state["sessions"][:] = [
         {"id": f"ao-shiftlead-{n}", "name": n, "team": "ao-grind", "state": "idle", "out_of_work": out,
          "git": {"dirty": 0, "unpushed": 0}}
@@ -1150,107 +1036,9 @@ def test_a_member_waiting_on_the_person_keeps_its_team_from_concluded(world, cap
     state["verdicts"].update(
         {n: {"name": n, "verdict": "live", "holder": f"ao-shiftlead-{n}", "holder_state": "idle"} for n in names}
     )
-    q = {"id": "m-1", "ref": "TD-222", "bound": None}
-    state["host"] = {"host": "local", "waiting": {"ao-shiftlead-grind-1": [q]}}
-    org = cli._org_here()
-    asked = teamrun.waiting_of_home(cli.call_sync)
-    assert teamrun.concluded(state["sessions"], (), asked) is None
-    assert teamrun.concluded(state["sessions"]) is not None  # without the reading, nobody waits
-    (row,) = teamrun.rows(org, state["sessions"], asked)
-    assert row["concluded"] is None and row["not_concluded"] == ["grind-1 waiting on the person: TD-222"]
-    # a Start refuses as on any live holder, and closes nothing
-    state["calls"].clear()
     assert cli.main(["team", "start", "ao-grind"]) == 1
     assert not [p for m, p in state["calls"] if m in ("close", "create")]
-    err = capsys.readouterr().err  # the holder's clause and its cure (§4.9a *A refused start says why*, TD-1569)
-    assert "grind-1 waiting on the person: TD-222 — it waits on the person: TD-222" in err
-    assert cli.main(["--json", "team", "status", "ao-grind"]) == 0
-    got = json.loads(capsys.readouterr().out)
-    assert got["waiting"] == {"grind-1": [q]} and got["finished"]["why"] == ["grind-1 waiting on the person: TD-222"]
-    assert cli.main(["--json", "team", "list"]) == 0
-    (listed,) = [r for r in json.loads(capsys.readouterr().out)["teams"] if r["name"] == "ao-grind"]
-    assert listed["concluded"] is None
-    # a Start that cannot read `waiting` closes nothing: a failed read is not *nobody waits*
-    del state["host"]
-    state["calls"].clear()
-    assert cli.main(["team", "start", "ao-grind"]) == 1
-    assert not [p for m, p in state["calls"] if m in ("close", "create")]
-    capsys.readouterr()
-
-
-@pytest.mark.first_shape
-def test_a_start_on_a_concluded_team_closes_its_sessions_first(world, capsys):
-    """TD-099 step (1), design §4.9a *A person's Start on a concluded team*: the names its concluded
-    sessions hold do not refuse the start — each of them is closed, a seat with them, under the
-    wrap-up close's check, and then the team is created. One holding unpushed work refuses the whole
-    start by name with nothing closed; a team with one undeclared session is refused as any live
-    holder refuses, and so is a holder that is not the team's own."""
-    tmp_path, state = world
-    state["host"] = {"host": "local"}  # a Start on a concluded team reads `waiting` from it, refusing without (TD-274)
-    doc = org_doc(tmp_path)
-    doc["teams"]["ao-grind"]["techlead"] = {"name": "techlead-ao"}  # a seat: idle and undeclared, closed too
-    write_org(tmp_path, doc)
-    out = {"at": "2026-09-22T20:00:00Z", "why": "nothing open"}
-    clean = {"dirty": 0, "unpushed": 0}
-    names = ["orc-ao", "techlead-ao", "grind-1", "grind-2", "hunt"]
-
-    def concluded_team(**extra):
-        state["sessions"][:] = [
-            {"id": f"ao-shiftlead-{n}", "name": n, "team": "ao-grind", "state": "idle", "git": dict(clean),
-             **({} if n == "techlead-ao" else {"out_of_work": out}), **extra.get(n, {})}
-            for n in names
-        ]  # fmt: skip
-        state["verdicts"].clear()
-        state["verdicts"].update(
-            {n: {"name": n, "verdict": "live", "holder": f"ao-shiftlead-{n}", "holder_state": "idle"} for n in names}
-        )
-        state["calls"].clear()
-
-    def closes():
-        return [p["id"] for m, p in state["calls"] if m == "close"]
-
-    # one holding unpushed work: refused whole, by name, and nothing closed or created
-    concluded_team(**{"grind-2": {"git": {"dirty": 0, "unpushed": 2, "pushed_against": "origin/td1"}}})
-    assert cli.main(["team", "start", "ao-grind"]) == 1
-    assert not closes() and not creates(state)
-    err = capsys.readouterr().err
-    assert "is concluded" in err and "grind-2 has 2 unpushed (vs origin/td1)" in err
-    # one that has not declared: the team is not concluded, and the start refuses as on any live holder
-    concluded_team(**{"hunt": {"out_of_work": None}})
-    assert cli.main(["team", "start", "ao-grind"]) == 1
-    assert not closes() and not creates(state)
-    assert "hunt idle, not declared — Close it (`ao close ao-shiftlead-hunt`" in capsys.readouterr().err
-    # a suspended holder is refused as on any start (§4.8a), even when the team is concluded
-    concluded_team()
-    state["verdicts"]["hunt"] = {"name": "hunt", "verdict": "suspended", "holder": "ao-shiftlead-hunt"}
-    assert cli.main(["team", "start", "ao-grind"]) == 1
-    assert not closes() and not creates(state)
-    assert "hunt is suspended as ao-shiftlead-hunt" in capsys.readouterr().err
-    # a holder that is not one of the team's sessions is refused, even when the team is concluded
-    concluded_team()
-    state["verdicts"]["hunt"]["holder"] = "ao-elsewhere-hunt"
-    assert cli.main(["team", "start", "ao-grind"]) == 1
-    assert not closes() and not creates(state)
-    capsys.readouterr()
-    # concluded and clean: every one closed — before the first create — and the team started
-    concluded_team()
-    assert cli.main(["team", "start", "ao-grind"]) == 0
-    assert sorted(closes()) == sorted(f"ao-shiftlead-{n}" for n in names)
-    first_create = next(i for i, (m, _) in enumerate(state["calls"]) if m == "create")
-    assert all(m != "close" for m, _ in state["calls"][first_create:])
-    assert [p["name"] for p in creates(state)] == names
-    assert all(p.get("keep_mail") is True for p in creates(state)), "each closed record's mail is kept (TD-274)"
-    assert capsys.readouterr().out.count("closed (concluded)") == 5
-    concluded_team()
-    assert cli.main(["--json", "team", "start", "ao-grind"]) == 0
-    assert {c["name"] for c in json.loads(capsys.readouterr().out)["closed"]} == set(names)
-    # a person's idle session beside it (§4.9 *A person in the team*, TD-173): it neither stops the
-    # team being concluded nor is closed by the start
-    concluded_team()
-    me = {"id": "ao-shiftlead-me", "name": "me", "team": "ao-grind", "state": "idle", "unattended": False}
-    state["sessions"].append(me)
-    assert cli.main(["team", "start", "ao-grind"]) == 0
-    assert "ao-shiftlead-me" not in closes() and sorted(closes()) == sorted(f"ao-shiftlead-{n}" for n in names)
+    assert "Close it (`ao close ao-shiftlead-hunt`" in capsys.readouterr().err
 
 
 # ── the profile precedence chain, and `ao new`'s project badge ──────────────────────────────────────
@@ -1829,30 +1617,23 @@ def test_a_techlead_seat_reads_its_primer_first_and_the_start_warns_without_one(
         assert f"`{context or 'none'}`" in seat["prompt"]  # as written; `none` sends it to the repo's map
 
 
-def test_the_techlead_seat_is_not_counted_when_a_team_winds_down(world):
-    """TD-075 step 4, design §4.9b *A seat is empty or filled — never finished*: a team whose members
-    all declared reads *wound down* although its techlead never did — the seat is known by the name
-    its definition gives it, not by a role badge (§9 invariant 9). Without a seat, one member that
-    never declared still means the team stopped for another reason."""
-
-    tmp_path, state = world
-    done = {"at": "2026-09-21T06:00:00Z", "why": "nothing left"}
+def test_the_techlead_seat_is_known_by_its_definitions_name(world):
+    """TD-075 step 4, design §4.9b *A seat is empty or filled — never finished*: the seat is known by the name its
+    definition gives it, not by a role badge (§9 invariant 9)."""
+    tmp_path, _state = world
     sessions = [
-        {"id": "a", "name": "grind-1", "team": "ao-grind", "state": "exited", "out_of_work": done},
-        {"id": "b", "name": "techlead-ao", "team": "ao-grind", "state": "exited", "out_of_work": None},
+        {"id": "a", "name": "grind-1", "team": "ao-grind", "state": "exited"},
+        {"id": "b", "name": "techlead-ao", "team": "ao-grind", "state": "exited"},
     ]
-    assert teamrun.wound_down(sessions) is None
-    assert teamrun.wound_down(sessions, {"techlead-ao"}) == "2026-09-21T06:00:00Z"
     doc = org_doc(tmp_path)
     doc["teams"]["ao-grind"]["techlead"] = {"name": "techlead-ao"}
     (tmp_path / "home" / "org.yml").write_text(yaml.safe_dump(doc))
     org = cli._org_here()
     (row,) = teamrun.rows(org, sessions)
-    assert row["wound_down"] == "2026-09-21T06:00:00Z" and row["techlead"] == "techlead-ao"
+    assert row["techlead"] == "techlead-ao"
     # a seat that came up suffixed (a stale tmux session held its id) is still the seat; a member
     # whose definition name only looks like one is never taken for it (review of PR #350)
     sessions[1]["name"] = "techlead-ao-2"
-    assert teamrun.rows(org, sessions)[0]["wound_down"] == "2026-09-21T06:00:00Z"
     doc["teams"]["ao-grind"]["members"].append({"role": "grinder", "name": "techlead-ao-3"})
     (tmp_path / "home" / "org.yml").write_text(yaml.safe_dump(doc))
     org = cli._org_here()
@@ -1869,7 +1650,7 @@ def test_a_seat_with_a_trigger_starts_with_the_team_and_is_a_seat_everywhere(wor
     """TD-098 step 1, design §4.9b *Seats with a trigger*: each of `seats:` starts with the team,
     after the techlead and before the members, under the manager and with no grants whatever its
     role holds; `ao team list` carries the triggers the manager fills them by; and a seat is a seat
-    wherever the techlead is one — not counted in a wind-down, and *on call* on the page with its
+    wherever the techlead is one — and *on call* on the page with its
     own words."""
     tmp_path, state = world
     doc = org_doc(tmp_path)
@@ -1914,14 +1695,12 @@ def test_a_seat_with_a_trigger_starts_with_the_team_and_is_a_seat_everywhere(wor
     (row,) = json.loads(capsys.readouterr().out)["teams"]
     assert row["seats"] == [{"name": "audit-ao", "role": "auditor", "trigger": "every", "after": "6h"}]
     org = cli._org_here()
-    done = {"at": "2026-09-21T06:00:00Z", "why": "nothing left"}
     sessions = [
-        {"id": "a", "name": "grind-1", "team": "ao-grind", "state": "exited", "out_of_work": done},
+        {"id": "a", "name": "grind-1", "team": "ao-grind", "state": "exited"},
         {"id": "b", "name": "techlead-ao", "team": "ao-grind", "state": "exited"},
         {"id": "c", "name": "audit-ao-2", "team": "ao-grind", "state": "exited"},
     ]
     assert teamrun.seat_names(org.teams["ao-grind"], sessions) == {"techlead-ao", "audit-ao-2"}
-    assert teamrun.rows(org, sessions)[0]["wound_down"] == "2026-09-21T06:00:00Z"
     assert teamrun.seat_ids(org, sessions) == {"b": "comes on the next question", "c": "runs every 6h"}
 
 
@@ -2800,7 +2579,7 @@ def test_a_start_says_what_the_lanes_hold_and_stops_at_empty_lanes_unless_anyway
     assert cli.main(["team", "start", "ao-grind"]) == 1
     err = capsys.readouterr().err
     assert (
-        "nothing to pick: every lane is empty, so the team" in err
+        "nothing to pick: every lane is empty, so its members" in err
         and "(grinder: 0 · hunter: 0 · no lane: TD-5 (no lane takes design-first))" in err
     )
     assert "anchor" not in err  # no seat's lane to name (§4.9b *No anchor seat*, TD-757)
@@ -3036,30 +2815,6 @@ def test_no_agent_cadence_to_list_the_persons_layers_is_said_once_and_the_team_s
     err = capsys.readouterr().err
     assert err.count(layers.NO_SOURCE) == 1 and "grind-1, grind-2" in err
     assert creates(state)
-
-
-@pytest.mark.first_shape
-def test_close_says_a_member_the_tick_closed_after_the_wind_down(world, capsys, monkeypatch):
-    """§4.9a *What it leaves* (TD-1898): under `--close` the tick may close a marked member first; that close
-    stands, and the entry reads *closed by the tick after the wind-down*."""
-    tmp_path, state = world
-    started(state)
-    capsys.readouterr()
-    by_id = {s["id"]: s for s in state["sessions"]}
-    real = cli.call_sync
-
-    def call(method, **params):
-        out = real(method, **params)
-        if method == "send" and params["id"] == "ao-shiftlead-grind-1":
-            by_id["ao-shiftlead-grind-1"].update(
-                state="closed", closer={"by": "tick", "why": "wind_down", "at": "2026-11-21T00:00:00Z"}
-            )
-        return out
-
-    monkeypatch.setattr(cli, "call_sync", call)
-    assert cli.main(["team", "stop", "ao-grind", "--timeout", "0", "--close"]) == 0
-    assert "ao-shiftlead-grind-1" not in [p["id"] for m, p in state["calls"] if m == "close"]
-    assert "closed by the tick after the wind-down" in capsys.readouterr().out
 
 
 def test_team_show_says_how_many_of_a_stopped_teams_sessions_are_still_finishing(capsys):

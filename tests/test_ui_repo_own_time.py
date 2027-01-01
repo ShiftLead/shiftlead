@@ -20,7 +20,6 @@ import pytest
 from fastapi.testclient import TestClient
 from test_ui_sessions_own_time import NOW, WAIT, Page, app, built, home, member, reading, until  # noqa: F401
 
-from shiftlead import teamrun
 from shiftlead.ui import app as ui
 from shiftlead.ui import fanout, timing
 from shiftlead.ui import rows as rows_mod
@@ -484,21 +483,3 @@ def test_a_run_not_yet_seeded_has_the_readings_asked(alone):
         assert {"repos", "doing_log"} <= set(alone.request_reads())
         release.set()
         assert until(page.groups)
-
-
-def test_a_team_no_session_is_on_has_its_lanes_read_from_the_runs_repos(home, monkeypatch):
-    def lanes(call, org, name, host):
-        assert call("repos"), "the load's one reading of the repos"
-        return {"line": "grinder: 2 pickable", "empty": False, "ids": ["TD-1", "TD-2"], "roles": {}}
-
-    monkeypatch.setattr(teamrun, "lanes", lanes)
-    monkeypatch.setattr(ui, "DEFS_TTL", 0.0)  # its reading is over its age at every load
-    home.fleet = []
-    with TestClient(app()) as c:
-        built(c)
-        with c.websocket_connect("/events") as ws:
-            assert until(Page(ws).groups)
-            home.asked.clear()
-            r = c.get(PAGE)
-            assert r.status_code == 200 and "lanes hold 2" in r.text
-            assert "repos" not in home.request_reads()

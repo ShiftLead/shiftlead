@@ -240,8 +240,8 @@ def test_size_and_max_after_the_cut_over_name_ao_team_set(home, capsys, monkeypa
     assert "ao team set <team> --at-once <stage>=<n>" in err and "--most <n>" in err
 
 
-@pytest.mark.parametrize("verb", [["add", "ao-grind", "grind"], ["flow", "ao-grind"], ["on-work", "ao-grind", "ask"]])
-def test_flow_add_and_on_work_keep_the_plain_refusal(home, capsys, monkeypatch, verb):
+@pytest.mark.parametrize("verb", [["add", "ao-grind", "grind"], ["flow", "ao-grind"]])
+def test_flow_and_add_keep_the_plain_refusal(home, capsys, monkeypatch, verb):
     monkeypatch.setattr(cli.teamstore, "first_shape_off", lambda: True)
     assert cli.main(["team", *verb]) == 1
     assert capsys.readouterr().err.strip() == f"error: {ts.GONE}"

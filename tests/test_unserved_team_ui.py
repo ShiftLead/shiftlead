@@ -34,10 +34,10 @@ def _mark(team: str = "g"):
 @pytest.mark.parametrize("team", ["g", ""])
 def test_a_seat_held_by_its_unserved_repo_says_so_on_its_card_never_that_its_team_stopped(team):
     s = _seat(team, stop_held=_mark(team), asks_waiting=2)
-    assert stop_held_line(s, []) == "held: r is unserved — 2 questions wait until it is cured"
-    assert stop_held_line({**s, "asks_waiting": 1}, []) == "held: r is unserved — 1 question waits until it is cured"
-    assert stop_held_line({**s, "asks_waiting": 0}, []) == "held: r is unserved — waits until it is cured"
-    line = stop_held_line(s, [])
+    assert stop_held_line(s) == "held: r is unserved — 2 questions wait until it is cured"
+    assert stop_held_line({**s, "asks_waiting": 1}) == "held: r is unserved — 1 question waits until it is cured"
+    assert stop_held_line({**s, "asks_waiting": 0}) == "held: r is unserved — waits until it is cured"
+    line = stop_held_line(s)
     assert stop_held_title(s, line) == f"r is {LACK[0]} — `ao repo r` says the cure"
     d = view(s, [], seats={"ao-g-tl": "on a question"})
     assert d["stop_held_line"] == line and d["stop_held_title"] == stop_held_title(s, line)
@@ -49,7 +49,7 @@ def test_a_seat_held_by_its_unserved_repo_says_so_on_its_card_never_that_its_tea
 
 def test_a_stopped_team_s_seat_keeps_its_hover():
     s = _seat(stop_held={"at": "2026-11-11T10:00:00Z", "by": "person", "team": "g"}, asks_waiting=1)
-    line = stop_held_line(s, [])
+    line = stop_held_line(s)
     assert (
         stop_held_title(s, line)
         == f"{line}: questions to it wait in its mailbox until the team's Start (design §6 rule 3)"

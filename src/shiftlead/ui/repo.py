@@ -33,7 +33,6 @@ from .cards import (
     unseen_count,
 )
 from .common import _age, aged, host_name, live_divider, promote_reading, said_text
-from .inbox import work_note, work_started
 from .org import (
     COMPLETED_WORD,
     FACETS,
@@ -867,22 +866,11 @@ def flow_head(fv: Mapping[str, Any] | None, *, live: bool) -> dict[str, Any]:
     }
 
 
-def _stopped(mark: Any) -> bool:
-    """Whether a `work_waiting` mark is a stopped team's (§6 rule 8 *A team that stopped*, TD-781)."""
-    return isinstance(mark, Mapping) and isinstance(got := mark.get("stopped"), Mapping) and bool(got)
-
-
-def _seats_held(mark: Any) -> bool:
-    """Whether a `work_waiting` mark holds questions waiting on a held seat (§6 rule 8 `seats_held`, TD-1564)."""
-    return isinstance(mark, Mapping) and isinstance(got := mark.get("seats_held"), Mapping) and bool(got)
-
-
-def team_groups(  # noqa: C901 — TD-3721
+def team_groups(
     views: list[dict[str, Any]],
     rows: Collection[dict[str, Any]] = (),
     repos: Mapping[str, Any] | None = None,
     doing: Mapping[str, Any] | None = None,
-    work: Mapping[str, Any] | None = None,
     flows: Mapping[str, Any] | None = None,
     balance: Mapping[str, Any] | None = None,
     needs: Collection[dict[str, Any]] = (),
@@ -916,12 +904,9 @@ def team_groups(  # noqa: C901 — TD-3721
     it left once unfolded (TD-192) — and its members are marked compact; its header then drops the
     state counts, which the member cards say, but for the fold.
 
-    `work` is the home's `work_waiting` marks by team (`host`'s `work`, §6 rule 8): a wound-down
-    team's header says *n entries waiting since <t>* from its mark, and a live one *started <t> for
-    …* from its records' `restarts` (§4.5a team card **work waiting** note).
-
     `only` is the repo the Repo page draws (§4.5 *The Repo page's own time*, TD-4774): a team of another repo has no
     summary made. Groups, managers, orders and members are made over the whole fleet as ever.
+
 
     `flows` is each team's `teamrun.flow_view`, read when the page was drawn and not per delta
     (§4.9c *What this replaces*, the first shape's "What is shown"): the header's flow and strip, the lines under it
@@ -974,23 +959,12 @@ def team_groups(  # noqa: C901 — TD-3721
                     manager_elsewhere = True
         projects = sorted({str(m.get("project")) for m in members if m.get("project")})
         row = defs.get(team) or {}
-        mark = (work or {}).get(team)  # the home's `work_waiting` mark (§6 rule 8), if any
-        # live, concluded, wound down and Forget all read the team's unattended sessions: a person's
+        # live and Forget all read the team's unattended sessions: a person's
         # session in it keeps nothing live (design §4.9 *A person in the team*, TD-173)
         crew = [m for m in members if not teamrun.persons(m)] if team != NO_TEAM else members
         live = sum(1 for m in crew if m.get("state") not in DEAD)
         people = [m for m in members if teamrun.persons(m) and m.get("state") not in DEAD] if team != NO_TEAM else []
-        c = row.get("concluded")
-        # the definition's rows read the raw records; a view that disagrees about what is live (a
-        # delta between the two reads) is not drawn concluded — Wind down is the safe offer then
-        concluded = c if live and isinstance(c, dict) and len(c.get("names") or ()) == live else None
-        # the Start that leaves a busy seat running (§4.9a *A busy seat is left alone*, TD-1569): copied only where
-        # the row's `live` is the card's own count, as `concluded` is guarded; set, it governs the controls
-        st = row.get("startable")
-        startable = st if live and isinstance(st, dict) and row.get("live") == live else None
         run = runs.get(team)
-        if run is not None:  # a switched team: its mark alone, never a reading of its live sessions (§4.9d)
-            concluded = startable = None
         # never a person's card, live or closed: Forget all is a team act (§4.9 *A person in the team*)
         dead = [m for m in crew if not m.get("seat") and m.get("state") in DEAD] if team != NO_TEAM and not live else []
         ready = sum(1 for m in members if (m.get("slot") or {}).get("ccls") == "ready" and m.get("state") == "idle")
@@ -1073,25 +1047,6 @@ def team_groups(  # noqa: C901 — TD-3721
                 # every seat the definition names, once each: a stopped team's rollup row stubs those with no
                 # counted card (§4.5a *Sessions: rollup*, TD-1204), never a person-held manager
                 "seat_names": seat_names(row),
-                # *nothing running* and *nothing left to run* are different facts (§4.9a)
-                "wound_down": row.get("wound_down"),
-                "wound_down_age": row.get("wound_down_age"),
-                "by_tick": bool(row.get("by_tick")),  # *· by the tick*: rule 9 wound it down (§6, TD-241)
-                # who, how soon and why (§4.5a *wound down* note, TD-265): `teamrun.wound_down_note`'s reading
-                "wound_after": row.get("after") or "",
-                "closed_by": row.get("closed_by") or "",
-                "manager_why": row.get("manager_why") or "",
-                # §4.5a team card **work waiting** note (§6 rule 8, TD-227): display only, beside *wound
-                # down* or a stopped team's *stopped* (TD-781)
-                # …and a held seat's questions (TD-1564): a mark carrying `seats_held` is drawn, a held-only one too
-                "work_note": work_note(mark, records=views)
-                if not live and (row.get("wound_down") or _stopped(mark) or _seats_held(mark))
-                else None,
-                # …and a defined team with no crew record, what its lanes hold (*A team with no record*, TD-781):
-                # `teamrun.lanes`' distinct ids, the tooltip Start's line; nothing when empty or unread
-                "lanes_hold": (row.get("lanes_hold") or 0) if not live and not row.get("records") else 0,
-                "lanes_line": row.get("lanes_line") or "",
-                "work_started": work_started(crew) if live and team != NO_TEAM else None,
                 # §4.5a team card **over its line** note (§6 *Balance*, TD-239): the home's mark, display only;
                 # a started switched team's with no live session too, which the mark holds new entries from (TD-2540)
                 "balance_note": teamrun.balance_note(marks[team]) if (live or run) and team in marks else "",
@@ -1100,24 +1055,9 @@ def team_groups(  # noqa: C901 — TD-3721
                 # on a live team alone — a team with nothing live has the *starts* note's slot
                 "stops_note": stop_note({"run_until": until}) if live and (until := uiconf.team_until(team)) else "",
                 # §4.5a team card **starts** note (§6 *Schedule*, TD-133): the team's schedule, on a team
-                # with nothing live alone, beside *stopped* or *wound down <t>*
+                # with nothing live alone, beside *stopped*
                 "starts_note": uiconf.team_starts(team) if not live and team != NO_TEAM else "",
-                # live, and every live session idle and declared (§4.5a, TD-099): drawn like a
-                # stopped team — sorted with them, Start alone, though it opens unfolded (TD-194) —
-                # since a wind-down would only wake the manager to find nothing to wind down
-                "concluded": concluded,
-                # a live, defined team that is not: why there is no Start, a clause per session
-                # that keeps it from the reading (§4.5a *team groups*, TD-241)
-                # …and not where a Start that leaves a busy seat running is offered (TD-1569), nor on a switched
-                # team, whose card draws no such line (§4.5a *team groups*, TD-2717)
-                "not_concluded": (
-                    list(row.get("not_concluded") or [])
-                    if live and concluded is None and startable is None and run is None
-                    else []
-                ),
-                "startable": startable,
-                "concluded_age": row.get("concluded_age") if concluded else "",
-                "stopped": (not live or concluded is not None) and not run,
+                "stopped": not live and not run,
                 # a person's live sessions in the team, named apart in Wind down's and Stop now's
                 # confirm: a team act never stops an interactive session (§4.9, §9 invariant 5)
                 "stays": [teamrun.stays_line(m) for m in people],

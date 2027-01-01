@@ -194,7 +194,7 @@ async def test_a_closed_extra_holds_no_guard(agent, tmp_path):
 
 
 @pytest.mark.first_shape
-@pytest.mark.parametrize("guard", ["balance", "gated", "unstaffed", "wind-down", "finished", "ceiling"])
+@pytest.mark.parametrize("guard", ["balance", "gated", "unstaffed", "wind-down", "ceiling"])
 async def test_each_guard_holds_a_fill_back(agent, tmp_path, monkeypatch, guard):
     await park_ticks(agent)
     async with LocalClient() as person:
@@ -210,8 +210,6 @@ async def test_each_guard_holds_a_fill_back(agent, tmp_path, monkeypatch, guard)
                 m.state, m.out_of_work = "closed", {"at": "2026-11-11T00:00:00Z", "why": "none"}
         elif guard == "wind-down":
             made[0].wrapup_at = "2026-11-11T00:00:00Z"
-        elif guard == "finished":  # the tick read the team finished, no `wrapup_at` yet (TD-1640)
-            agent._finished_first[TEAM] = datetime.now(UTC)
         else:
             now = datetime.now(UTC).isoformat()
             made[3].restarts = [{"at": now, "why": "fill"}] * 25

@@ -99,16 +99,6 @@ def test_a_work_order_is_in_every_free_pick_lane_whatever_its_owner_words_and_in
 
 
 @pytest.mark.unit
-def test_rule_eight_counts_a_work_order_as_a_gain():
-    from sessionorc import work as work_mod
-
-    m = Session(id="ao-g1", name="g1", kind="interactive", adapter="shell", dir="/tmp", lane=["free-pick"])
-    m.lane_seen = {"at": "2026-10-07T00:00:00Z", "ids": ["TD-001"]}
-    order = workorders.entry({"id": "board:0123abcd", "title": "t"})
-    assert work_mod.gained(m, [{"id": "TD-001", "pickable": "yes", "kind": "build"}, order]) == ["board:0123abcd"]
-
-
-@pytest.mark.unit
 def test_the_fetch_read_falls_back_to_a_plain_one(tmp_path, monkeypatch):
     """No origin to fetch (a scratch repo): the fetch fails, the checkout's board is read, and the
     line is listed either way."""

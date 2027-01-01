@@ -40,7 +40,7 @@ def sections(stuck, states=(), boards=(), held_on=None, snoozed=None):
 
 
 def every(secs):
-    return [r for k in ("needs", "steering", "waiting", "answered", "later", "fyi", "snoozed") for r in secs[k]]
+    return [r for k in ("needs", "steering", "waiting", "answered", "fyi", "snoozed") for r in secs[k]]
 
 
 @pytest.mark.unit

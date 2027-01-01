@@ -404,13 +404,11 @@ def team_cards(
     """**Teams** (§4.5 screen 8): a card per team the org defines, with the settings a person
     moves — the schedule (`schedule_card`, from `profiles.yml`'s `profiles` and `default` and the
     `settings` read's `labels`), the stop time, the reserve priority,
-    **when work appears** (§6 rule 8) and **balance** (`balance_card`, read against `sessions` and
-    the `repos` reading) — as `settings.yml` holds them. The stop time is drawn in the
-    reader's clock, as `ao team until` takes it; one already past says so. `on_work` is the picker's
-    value, `start` while the key is absent (`ON_WORK_DEFAULT`, TD-457), which `on_work_set` tells apart
-    (*start the team* is then marked *default*). `flows` is each team's `teams.flow_rows`, for the
-    **flow** pick (§4.9c): the current one is `flow`, its strip `flow_strip`. `roots` is each switched team's
-    repo root, which its balance numbers are read from (`balance_card`)."""
+    and **balance** (`balance_card`, read against `sessions` and the `repos` reading) — as `settings.yml` holds
+    them. The stop time is drawn in the reader's clock, as `ao team until` takes it; one already past says so.
+    `flows` is each team's `teams.flow_rows`, for the **flow** pick (§4.9c): the current one is `flow`, its strip
+    `flow_strip`. `roots` is each switched team's repo root, which its balance numbers are read from
+    (`balance_card`)."""
     now = now or datetime.now(UTC)
     out = []
     for name, d in defs.items():
@@ -424,10 +422,6 @@ def team_cards(
                 "passed": bool(until and until <= now),
                 "reserve": t.get("reserve") if isinstance(t.get("reserve"), int) else 0,
                 "schedule": schedule_card(name, t.get("schedule"), profiles or {}, default, labels),
-                "on_work": t.get("on_work")
-                if t.get("on_work") in settings_mod.ON_WORK
-                else settings_mod.ON_WORK_DEFAULT,
-                "on_work_set": t.get("on_work") in settings_mod.ON_WORK,
                 "balance": balance_card(name, t.get("balance"), sessions, repos, host, (roots or {}).get(name)),
                 "flows": (rows := list((flows or {}).get(name) or [])),
                 "flow": next((r["name"] for r in rows if r.get("current")), ""),
@@ -755,14 +749,7 @@ def team_head(name: str, d: Any, group: Mapping[str, Any] | None, host: str) -> 
     """The head of a team that is not switched (§4.9d *Before and after the cut-over*): the state word the Sessions
     card shows for the team, and its counts from the team's live members as that card counts them."""
     g = group or {}
-    if g.get("concluded"):
-        word = "concluded"
-    elif g.get("live"):
-        word = "running"
-    elif g.get("wound_down"):
-        word = "wound down"
-    else:
-        word = "stopped"
+    word = "running" if g.get("live") else "stopped"
     return {
         "repo": str(getattr(d, "repo", "") or g.get("repo") or ""),
         "on": str(getattr(d, "host", "") or host),
@@ -775,7 +762,7 @@ def team_head(name: str, d: Any, group: Mapping[str, Any] | None, host: str) -> 
 # why the **schedule** field offers no metered profile (§4.5a *Settings page: Teams*, §6 *Schedule*)
 SCHEDULE_METERED = (
     "a metered profile has no account reading to fall back on, so with no session running under it"
-    " a wound-down team's rule has no reset to wait for"
+    " such a rule has no reset to wait for"
 )
 
 

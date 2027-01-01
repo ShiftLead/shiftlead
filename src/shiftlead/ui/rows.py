@@ -170,7 +170,6 @@ ROW_KEYS = (
     "seat_unable",
     "seat_routed_to",
     "capabilities",  # who manages a team, which an idle member's open-work row reads
-    "finished_sent_at",
     "nudged_at",
     "mode_at",
     "mode_by",
@@ -202,9 +201,7 @@ CLOCK_KEYS = frozenset(
         "unseen_age",
         "standing_age",
         "since_words",
-        "wound_down_age",
         "replied_age",
-        "concluded_age",
         "taken_age",
         "outcome_age",
         "came_age",

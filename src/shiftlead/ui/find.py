@@ -43,7 +43,7 @@ INFO = {
     "teams": (
         "Which flow each team follows: a pick of the team's flows, written to settings.yml's teams: on Save and "
         "nothing more — the running team moves on its card's Apply. What you move for a running team — when it starts "
-        "and stops, what happens when work appears, its reserve priority and what holds new work — is on its team "
+        "and stops, its reserve priority and what holds new work — is on its team "
         "page. The team itself is org.yml's, by hand."
     ),
     "repos": (
@@ -912,17 +912,6 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#teamhead",),
         keywords="until end time deadline schedule off hours night",
         when=ONE_TEAM,
-    ),
-    _s(
-        "team-onwork",
-        "/teams",
-        "When it runs",
-        "When work appears",
-        '[name="on_work"]',
-        fallback=("#teamhead",),
-        keywords="auto start ask wake new entries",
-        helps=("on-work",),
-        when=BEFORE,
     ),
     _s(
         "team-reserve",

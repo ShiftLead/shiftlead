@@ -971,39 +971,6 @@ def test_each_state_row_kind_carries_its_own_controls_and_no_others(tmp_path, mo
 
 
 @pytest.mark.unit
-def test_a_manager_the_tick_told_and_could_not_close_is_a_row_with_open_alone(tmp_path, monkeypatch):
-    """§4.5a **Inbox row: manager did not close** (§6 rule 9, TD-241): a live manager whose
-    `finished_sent_at` is older than `WRAPUP_GRACE` raises one row, as old as the send, beside any
-    state row it also has, with **Open** and nothing else. Inside the grace, on a dead record and
-    on a superseded one there is none."""
-    from datetime import UTC, datetime
-
-    from sessionorc.agent_common import WRAPUP_GRACE
-
-    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
-    now = datetime.now(UTC)
-    late = (now - WRAPUP_GRACE - timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
-    soon = (now - WRAPUP_GRACE + timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
-    records = [
-        rec("ao-m", "working", finished_sent_at=late, team="ao-grind"),
-        rec("ao-q", "needs-you", pending={"kind": "question", "text": "which?"}, finished_sent_at=late),
-        rec("ao-g", "idle", finished_sent_at=soon),  # inside its grace: the tick's still
-        rec("ao-c", "closed", finished_sent_at=late),  # it closed: the mark is the card's *by the tick*
-        rec("ao-x", "idle", finished_sent_at=late, superseded_by="ao-y"),
-        rec("ao-n", "idle"),
-    ]
-    got = state_rows_of(records)
-    unclosed = {r["sid"]: r for r in got if r["row"] == "unclosed"}
-    assert sorted(unclosed) == ["ao-m", "ao-q"]
-    assert {r["row"] for r in got if r["sid"] == "ao-q"} == {"question", "unclosed"}, "beside its state row"
-    assert unclosed["ao-m"]["text"].startswith("manager did not close — ") and unclosed["ao-m"]["at"] == late
-    html = rows("needs", [unclosed["ao-m"]])
-    assert "manager did not close" in html and ">Open<" in html and 'href="/focus/ao-m"' in html
-    for other in ('data-act="resume"', 'data-act="attention_snooze"', ">Dismiss<", 'data-act="allow"'):
-        assert other not in html, other
-
-
-@pytest.mark.unit
 def test_the_restart_row_names_what_the_tick_could_not_restart(tmp_path, monkeypatch):
     """§4.5a **Inbox row: restart** (§6 *Keeping a team running*, TD-103 slice 5): a record at the
     crash or the fill ceiling, one whose wanted restart is held by work left, and an `early`
@@ -4031,10 +3998,10 @@ def test_an_entry_closed_while_snoozed_is_listed_by_its_close_not_in_the_fold():
 def test_every_row_the_home_builds_carries_its_kinds_subject(tmp_path, monkeypatch):
     """TD-566 item 3: a state row is *<kind> · <what>* — the tool for a permission, the session's
     name otherwise —, a restart row by the mark that raised it, a cadence row by its PR, the promote
-    and team-start rows by repo and team, a board row its head line before `Context:`, a trail row
+    row by repo, a board row its head line before `Context:`, a trail row
     its *how*; and the find matches each."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
-    from shiftlead.ui.inbox import board_rows, promote_rows, row_find, row_subject, work_rows
+    from shiftlead.ui.inbox import board_rows, promote_rows, row_find, row_subject
 
     perm = {**PERMISSION, "text": "Bash: git push origin main"}
     states = state_rows_of(
@@ -4055,8 +4022,6 @@ def test_every_row_the_home_builds_carries_its_kinds_subject(tmp_path, monkeypat
     assert all(r["subject"].lower() in row_find(r) for r in states)
     promote = promote_rows({"shiftlead": {"live": "a" * 40, "main": "b" * 40, "auto": False}})
     assert promote[0]["subject"] == "promote · shiftlead"
-    work = work_rows({"ao-grind": {"at": "2026-10-12T10:00:00Z", "members": {"ao-g": ["TD-1", "TD-2", "TD-3"]}}}, {})
-    assert work[0]["subject"] == "lanes gained 3 entries · ao-grind"
     item = {  # a record's words: its Context and Due its fields (ledgerboard v3.0, TD-1881)
         "at": 7,
         "due": "2026-10-12",

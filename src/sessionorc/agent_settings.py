@@ -1710,9 +1710,9 @@ class SettingsMixin:
             raise RpcError(str(e)) from None
 
     def _team_head(self, team: str, doc: dict[str, Any] | None = None) -> dict[str, Any]:
-        """A team's head (§4.9d *The page*): running with its live count, else wound down or stopped, `by` saying who
-        stopped it (`person`, `until`, `other`). After the cut-over a switched team's is read off its started mark and
-        nothing else (*Started is a mark the home keeps*): running while started, else stopped with `by` the mark's
+        """A team's head (§4.9d *The page*): running with its live count, else stopped, `by` saying who stopped it
+        (`person`, `until`, `other`). After the cut-over a switched team's is read off its started mark and nothing
+        else (*Started is a mark the home keeps*): running while started, else stopped with `by` the mark's
         `stopped.by` (none for a team never started) and `finishing`, its unattended sessions still live while they
         end (a person's own session with the badge is not the team's work, and a seat is counted against no team)."""
         records = [r for r in self._graph().values() if r.team == team]
@@ -1727,10 +1727,8 @@ class SettingsMixin:
             by = stopped.get("by") if isinstance(stopped, dict) else None
             return {"word": "stopped", "sessions": live, "by": by, **({"finishing": live} if live else {})}
         live = sum(r.state not in work_mod.DEAD for r in work_mod.crew(records))
-        wound = work_mod.team_wound_down(records) is not None
-        stopped = None if wound else work_mod.team_stopped(records)
-        word = "running" if live else "wound down" if wound else "stopped"
-        return {"word": word, "sessions": live, "by": (stopped or {}).get("by")}
+        stopped = None if live else work_mod.stopped_by(records)
+        return {"word": "running" if live else "stopped", "sessions": live, "by": (stopped or {}).get("by")}
 
     def _projected(self, accounts: dict[str, Any], doc: dict[str, Any], now: datetime) -> dict[str, Any]:
         """The `gate` reply's accounts with every window as the gate would read it at a launch (`usage.project`): the

@@ -1340,30 +1340,17 @@ def test_the_manager_brief_announces_a_wind_down_as_a_note_and_boards_only_what_
     assert "for each member what it looked for" not in text  # the old board line is gone
 
 
-def test_the_manager_brief_reads_the_records_each_round_and_takes_finished_from_the_home():
-    """TD-241 slice 4, design §6 rule 9 and §4.9a *A team's finished is the home's reading*: a
-    manager's round reads its members' states from the records and carries none over (manager-dc-1
-    held a grinder *interactive under Paul* for two days), the team's finished is `finished` on
-    `ao team status --json`, and the tick's line means the members are closed and the last acts are due."""
-    root = pathlib.Path(__file__).parents[1]
-    halves = (
-        "[shiftlead] your team is finished: every member has declared. Make your last acts — ",
-        "`ao progress none`, the note to the person — then `ao close` yourself",
-    )
-    tick = (root / "src/sessionorc/agent_tick.py").read_text()
-    assert all(f'"{h}"' in tick for h in halves)  # the line as the tick types it
-    text = (root / "src/shiftlead/briefs/manager.md").read_text()
+def test_the_manager_brief_reads_the_records_each_round_and_ends_the_team_itself():
+    """TD-241 slice 4, design §4.9a *The manager runs the stop itself*: a manager's round reads its members' states
+    from the records and carries none over (manager-dc-1 held a grinder *interactive under Paul* for two days), and
+    since TD-4749 no home reading or tick line says the team has finished."""
+    text = (pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/manager.md").read_text()
     assert "`ao team status <your team> --json` (or `ao status --json`)" in text
     assert "every round, and never carried from an earlier round" in text
     assert "its record says `unattended: false` **now**" in text
-    assert "**Whether the team has finished is the home's reading, not your memory**" in text
-    assert "as `finished` on the reply" in text and "holds when its `why` is empty" in text
-    # the manager is `working` while it reads, so `finished.why` names it in every round of its own
-    assert "**Your own clause is expected**" in text and "when `why` names no session but you" in text
-    assert "**Your round may still end the team first**" in text
-    assert "read `ao team status <your team> --json` once for any member still live" in text
-    assert "".join(halves) in text  # the brief quotes it word for word
-    assert "skip step (1), do steps (2) to (4) at once" in text and "*manager did not close*" in text
+    assert "**Whether the team has finished is what its records say now, not your memory**" in text
+    assert "winds none down (design §6 rule 9), so the stop is yours" in text
+    assert "your team is finished" not in text and "*manager did not close*" not in text
 
 
 def test_the_manager_brief_names_none_of_the_four_jobs_the_tick_took():
@@ -2958,18 +2945,6 @@ def test_ao_team_until_and_reserve_and_ao_settings(subprocess_agent, tmp_path, c
     assert cli.main(["team", "until", "ao-grind", "--clear"]) == 0
     assert cli.main(["team", "reserve", "ao-grind", "0"]) == 0
     assert "no stop time · no reserve priority" in capsys.readouterr().out.splitlines()[-1]
-    # `ao team on-work` (§6 rule 8, TD-227 slice 3): the key written, said in the page's words
-    assert cli.main(["team", "on-work", "nope", "start"]) != 0
-    assert "no team 'nope'" in capsys.readouterr().err
-    assert cli.main(["team", "on-work", "ao-grind", "start"]) == 0
-    assert capsys.readouterr().out.strip().endswith("when work appears: start the team")
-    assert cli.main(["--json", "settings"]) == 0
-    assert json.loads(capsys.readouterr().out)["teams"]["ao-grind"] == {"on_work": "start"}
-    with pytest.raises(SystemExit):
-        cli.main(["team", "on-work", "ao-grind", "maybe"])
-    capsys.readouterr()
-    assert cli.main(["team", "on-work", "ao-grind", "ask"]) == 0
-    assert "when work appears: ask me" in capsys.readouterr().out
     # `ao team balance` (§6 *Balance*, TD-239 slice 4): a line not named is left as it was
     assert cli.main(["team", "balance", "nope", "--prs", "8"]) != 0
     assert "no team 'nope'" in capsys.readouterr().err

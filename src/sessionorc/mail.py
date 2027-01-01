@@ -289,8 +289,6 @@ PERSON_ONLY = frozenset(
         "set_reach",
         "commit_defs",
         "promote",
-        "clear_work",
-        "work_start",
         "clear_mark",
         "restart",
         "relaunch",
@@ -1649,8 +1647,8 @@ def read_when(
     `agent_common.cache_restarts` on a record of its own host). `modal_limit` is the home's word that a
     `limited` record's cap is a modal rule's, a dialog with no reset (§4.3 *The limit dialog is read off
     the screen*: `agent_common.limit_is_modal` on a record of its own host). `held` is the home's word that the
-    record is a seat held by its team's stop (§6 rule 3 *A stopped team's seats are held*, TD-1564): `{by, team,
-    wound}` (after the cut-over a built-in seat's §4.9d hold: `repo` set for a repo's seat, `by: director` for a
+    record is a seat held by its team's stop (§6 rule 3 *A stopped team's seats are held*, TD-1564): `{by,
+    team}` (after the cut-over a built-in seat's §4.9d hold: `repo` set for a repo's seat, `by: director` for a
     prompts seat a director stands in for, TD-2065; `unserved: {repo, lack}` for a seat held while its repo reads
     unserved, TD-2936), computed by the caller from `work.held_for` over the team's
     records, never from the stored mark — first
@@ -1728,10 +1726,9 @@ def _read_when_held(held: Mapping[str, Any], person: bool) -> str:
             " and the seat is filled at the next Start of one"
         )
         return line + (" — Start a team of the repo to have it read" if person else after)
-    word = "wound down" if held.get("wound") else "stopped"
     by = "by you" if held.get("by") == "person" else "at its stop time"
     line = (
-        f"waits in the seat's mailbox: its team {held.get('team') or ''} is {word} ({by}),"
+        f"waits in the seat's mailbox: its team {held.get('team') or ''} is stopped ({by}),"
         " and the seat is filled at its next Start"
     )
     return line + after

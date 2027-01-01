@@ -21,8 +21,6 @@ DEFS = [
         "techlead": "tl",
         "roles": [{"role": "manager", "names": ["lead"]}, {"role": "designer", "names": ["d1", "d2"]}],
         "seats": [{"name": "tl", "role": "techlead"}],
-        "wound_down": True,
-        "wound_down_age": "3h",
     },
 ]  # fmt: skip
 
@@ -100,7 +98,7 @@ def test_a_rows_members_are_its_counted_cards_in_urgency_order_and_a_stopped_tea
     assert grind["working"] == 1 and grind["stubs"] == [] and grind["word"] == ""
     assert [b["id"] for b in design["blocks"]] == ["p1"] and design["working"] == 1
     assert design["stubs"] == ["lead", "d1", "d2", "tl"]
-    assert design["word"] == "wound down 3h ago"
+    assert design["word"] == "stopped"
 
 
 def test_the_rows_add_up_to_the_totals():
@@ -183,7 +181,7 @@ def test_the_rows_render_as_the_design_draws_them():
     assert 'href="#team=grind"' in grind and 'href="#strip=samscrape"' in strip and 'href="#norepo"' in norepo
     assert '<span class="meta ru-dim" title="git: not a repository">could not look</span>' in quiet
     assert grind.count('<i class="s-') == 3 and "<b>1</b> of 3" in grind
-    assert design.count('class="ru-stub"') == 4 and "wound down 3h ago" in design and " of " not in design
+    assert design.count('class="ru-stub"') == 4 and "wound down" not in design and " of " not in design
     # the needs-you number and its menu: *answer needed* to the facet, *asked you* to the Inbox, a line a member
     assert '<button type="button" class="ru-c ru-ans"' in grind and ">3</button>" in grind
     assert 'href="#tsum-grind" data-open-team="grind"' in grind
@@ -226,7 +224,7 @@ def test_a_stopped_team_with_a_person_held_manager_stubs_no_person():
     card, and none named *person* (TD-1210)."""
     defs = [
         {"name": "solo", "repo": "samscrape", "manager": "person",
-         "roles": [{"role": "grinder", "names": ["s1", "s2"]}], "wound_down": True, "wound_down_age": "1h"},
+         "roles": [{"role": "grinder", "names": ["s1", "s2"]}]},
     ]  # fmt: skip
     repos = _repos()
     ms = [_s("s1", "exited", team="solo")]

@@ -141,7 +141,7 @@ def test_a_board_lines_own_lines_search_only_what_they_name():
         inbox.board_waiting_on({"repo": "r"}, [], NOW),
         inbox.queue_mod.applying_words({"act": "decide"}),
         "waiting on kit — holds TD-9",
-        "pickable by ao-grind · for ox · ao-grind wound down — starts on `on_work` · the start row is in Needs you",
+        "pickable by ao-grind · for ox · ao-grind stopped — Start it",
     ]
     for waiting in words:
         row = {"row": "board", "key": "k1", "card": {"sentence": "zebra"}, "stale_line": line["stale_line"],

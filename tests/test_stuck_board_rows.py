@@ -6,7 +6,7 @@ words for its `work_waiting.held`. `ao card` prints the moved line with its stuc
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import pytest
 from conftest import plain_ages
@@ -15,8 +15,6 @@ from test_ui_queue import NOW, at, queue
 from shiftlead import cli
 from shiftlead.ui.inbox import inbox_sections, stuck_rows
 from shiftlead.ui.queue import attach, card_index, card_view, items_n, queue_view
-
-DAY = {"state": "team", "team": "ao-grind", "held": {"why": "day", "count": 3}}
 
 
 def drawn(e, sec):
@@ -64,14 +62,12 @@ def test_an_unstuck_decided_line_waits_on_them_uncounted():
 
 @pytest.mark.unit
 def test_a_stuck_decided_line_moves_its_own_row_to_the_do_group_counted_never_a_second_row():
-    _, secs, v = sections(stuck(reason=DAY, actor=False), records=[{"id": "g1"}])
+    _, secs, v = sections(stuck(actor=False), records=[{"id": "g1"}])
     assert not secs["waiting"]
     (r,) = secs["needs"]
     assert r["row"] == "board" and r["key"] == "board:k1", "the line's own row, no stuck row beside it"
-    assert r["stuck"]["text"] == (
-        "stuck 1h 30m: the Go on TD-21 — ao-grind is held by its daily start cap: 3 idle starts today"
-    )
-    assert not r["stuck"]["open"], "a team read whole has no live actor: no Open"
+    assert r["stuck"]["text"].startswith("stuck 1h 30m: the Go on TD-21 — grinder-1 is at its usage cap")
+    assert not r["stuck"]["open"], "no actor: no Open"
     assert secs["count"] == 1 and secs["queue_n"] == 1 and r["on_card"] == "s#TD-20"
     c = card(v, "s#TD-20")
     (m,) = c["wants"]["do"]
@@ -135,43 +131,6 @@ def test_two_stuck_lines_with_one_actor_and_reason_on_one_card_cut_the_second():
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize(
-    ("held", "words"),
-    [
-        (None, "ao-grind waits for your Start"),
-        ({"why": "day", "count": 3}, "ao-grind is held by its daily start cap: 3 idle starts today"),
-        ({"why": "usage", "profile": "claude-code:paul"},
-         "ao-grind is held by the usage gate on claude-code:paul until its usage reading resets"),
-        ({"why": "balance", "repo": "shiftlead"}, "ao-grind is over its balance line on shiftlead"),
-        ({"why": "link", "hosts": ["n1", "n2"]}, "ao-grind waits for n1 and n2 to answer"),
-        ({"why": "nothing"}, "ao-grind has no record left to start"),
-        ({"why": "stopped"}, "ao-grind is not running"),
-        ({"why": "wound_down"}, "ao-grind wound down with it seen and unpicked"),
-    ],
-)  # fmt: skip
-def test_a_team_read_whole_reads_rule_13s_words(held, words):
-    reason = {"state": "team", "team": "ao-grind", **({"held": held} if held else {})}
-    (r,) = stuck_rows(stuck(reason=reason, actor=False), now=NOW)
-    assert r["text"] == f"stuck 1h 30m: the decided line on s's board — {words}"
-    assert r["name"] == "ao-grind" and not r["open"]
-
-
-@pytest.mark.unit
-def test_a_team_held_until_or_early_names_its_instant():
-    t = datetime(2026, 10, 16, 21, 30, tzinfo=UTC)
-    local = t.astimezone().strftime("%H:%M")
-    for held, words in (
-        ({"why": "until", "until": t.isoformat()}, f"ao-grind is held until {local}"),
-        ({"why": "early", "started": t.isoformat()}, f"ao-grind started at {local} and waits to start again"),
-        ({"why": "usage", "profile": "p", "resets": t.isoformat()},
-         f"ao-grind is held by the usage gate on p until {local}"),
-    ):  # fmt: skip
-        reason = {"state": "team", "team": "ao-grind", "held": held}
-        (r,) = stuck_rows(stuck(reason=reason, actor=False), now=NOW)
-        assert r["text"].endswith(f"— {words}")
-
-
-@pytest.mark.unit
 def test_ao_card_prints_the_moved_line_with_its_key_and_kind_stuck():
     q = queue()
     secs = inbox_sections([], now=NOW, states=stuck_rows(stuck(), now=NOW), boards=[line()], cards=card_index(q))
@@ -207,17 +166,6 @@ def test_a_moved_line_homed_on_no_card_is_an_inbox_needs_you_row_counted():
     (r,) = secs["needs"]
     assert r["key"] == "board:k1" and r["home"] == "inbox" and secs["count"] == 1 and secs["queue_n"] == 0
     assert r["stuck"]["text"].startswith("stuck 1h 30m: the Go on s's board — ")
-
-
-@pytest.mark.unit
-def test_a_link_hold_names_every_down_host_or_its_one_host():
-    for held, hosts in (
-        ({"why": "link", "hosts": ["a", "b", "c"]}, "a, b and c"),
-        ({"why": "link", "host": "n9"}, "n9"),
-    ):
-        reason = {"state": "team", "team": "t", "held": held}
-        (r,) = stuck_rows(stuck(reason=reason, actor=False), now=NOW)
-        assert r["text"].endswith(f"— t waits for {hosts} to answer")
 
 
 @pytest.mark.unit

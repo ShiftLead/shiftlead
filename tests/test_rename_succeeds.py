@@ -86,10 +86,10 @@ async def test_a_stopped_teams_renamed_manager_keeps_its_claims_lane_seen_and_me
         await person.call("kill", id=mgr)
         old = agent.sessions[mgr]
         old.state, old.lane_seen = "closed", {"at": "2026-10-14T08:00:00Z", "ids": ["TD-001", "TD-002"]}
-        # rule 8's start of a stopped team replays it: the create under the new name succeeds it
+        # a start replays it: the create under the new name succeeds it
         await agent._replay(agent.sessions[mgr], "work", keep_mail=True)
         nid = naming.base_id(_own(tmp_path, "m"), None, "dc-manager")
-        assert old.superseded_by == nid and agent._work_replays(list(agent.sessions.values()), datetime.now(UTC)) == []
+        assert old.superseded_by == nid
         new = agent.sessions[nid]
         assert [(e.ref, e.status) for e in new.progress] == [("TD-001", "claimed")]  # the lease holds
         assert new.lane_seen == {"at": "2026-10-14T08:00:00Z", "ids": ["TD-001", "TD-002"]}

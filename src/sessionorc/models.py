@@ -217,7 +217,6 @@ HOME_OWNED = frozenset(
         "fill_lapsed",
         "stop_held",
         "closed_for",
-        "finished_sent_at",
         "restart_blocked",
         "restart_blocked_sent_at",
         "nudged_at",
@@ -304,7 +303,7 @@ def is_live(s: Any) -> bool:
 
 
 def winding(s: Any) -> bool:
-    """Whether a record, or its view, is being wound down (design §4.9a *A wind-down closes its members*, TD-1898):
+    """Whether a record, or its view, is being wound down (design §4.9a *A Wind down marks its members*, TD-1898):
     a wrap-up typed (`wrapup_at`), the stop time's sent (`wrapup_sent_at`), or a Wind down's mark (`wind_down`).
     The one reading every pass that holds a stopping record off — the doorbell, the nudges, the restarts — reads."""
     get = s.get if isinstance(s, Mapping) else lambda k: getattr(s, k, None)
@@ -1607,9 +1606,9 @@ class Session:
     # replaced reported `done` since its `created` and what it claimed and did not close (§4.9a,
     # TD-249: the new record keeps none of the old one's `progress`), and `error` the text of a
     # replay that failed, which counts all the same (save a node's refusal of a built-in seat's or the director's
-    # list, which writes no entry, §4.9d *How each one runs*), and `said` a `wanted` one's own why (rule 9's
-    # note, TD-468) — carried across the tick's own supersede so the count survives the restart it
-    # counts, and empty on any other create (a
+    # list, which writes no entry, §4.9d *How each one runs*), and `said` a `wanted` one's own why (TD-468) —
+    # carried across the tick's own supersede so the count survives the restart it counts, and empty on any other
+    # create (a
     # person's Resume starts it again; a person's Restart leaves the one entry `{at, why: person}`,
     # which never counts — §6 rule 2, TD-250). `restart_ceiling` is `{at, count}` once `RESTART_CEILING` is
     # reached: the tick stops and the session is a person's. Both the home's (§4.4a).
@@ -1632,9 +1631,6 @@ class Session:
     # longer matches: what tells the tick's failed restart from a person's Close (§6 rule 2, TD-237,
     # TD-238). The home's, so an older node is sent nothing new.
     closed_for: dict[str, Any] | None = None
-    # Rule 9's (§6, TD-241): when the home typed the fixed *your team is finished* line at this
-    # record, the team's manager; from then its close waits `WRAPUP_GRACE`. The home's.
-    finished_sent_at: str | None = None
     # Rule 2, the wanted restart (§6, TD-103 slice 4): a `restart_wanted` with work left is not
     # restarted. `restart_blocked_sent_at` is when the one fixed send naming what is left was typed,
     # and `restart_blocked` is `{at, dirty, unpushed}` once the git fields still show work
@@ -1671,8 +1667,8 @@ class Session:
     seat: dict[str, Any] | None = None
     # An extra of its team's line or seat (design §4.9 *Scaling with the work*, td-max, TD-1545): `{line}`, the
     # member line's or the seat's name, set at create and carried by the launch record and every replay as
-    # `seat` is; the tick adds `last`, its newest fill or close and why (§6 rule 14). Never replayed by rule 8,
-    # never run-only, never counted by the size. The home's.
+    # `seat` is; the tick adds `last`, its newest fill or close and why (§6 rule 14). Never run-only, never counted
+    # by the size. The home's.
     scale: dict[str, Any] | None = None
     # What the tick makes of a seat's trigger (§6 rule 3, TD-103 slice 3). `seat_due` is `{at, by}`,
     # set only once the trigger is met — `by` is what met it: `asks` (a question waiting, cleared
@@ -1753,11 +1749,11 @@ class Session:
     # text. The doorbell never rings while it is set; the next plain send clears it, since a new
     # instruction is a run carrying on.
     wrapup_at: str | None = None
-    # Who sent that wrap-up (design §6 rule 8 *A team that stopped*, TD-781): `person`, or the session's id,
+    # Who sent that wrap-up (design §6 rule 3 *How a team stopped*, TD-781): `person`, or the session's id,
     # read from the caller as `closer` is; set and cleared with `wrapup_at`. A record that leaves on its own
     # after the person's Wind down names nobody at its end, and this is what says the person stopped it.
     wrapup_by: str | None = None
-    # A Wind down's mark (design §4.9a *A wind-down closes its members*, TD-1898): `{at, by, waits}`, stamped by a
+    # A Wind down's mark (design §4.9a *A Wind down marks its members*, TD-1898): `{at, by, waits}`, stamped by a
     # `send(wrapup=True, wind_down=True)` once its prompt is submitted — `by` read from the caller as `wrapup_by`
     # is, `waits` true while the wrap-up's turn is still to run. A person's send moves `at` and sets `waits` (and,
     # on a member's mark, `by` to `person`); a controller's plain send clears it; mail never touches it. It holds

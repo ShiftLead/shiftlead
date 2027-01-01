@@ -22,10 +22,7 @@ GIT = "reading each session's git"
 KILLED = "noting the sessions the machine ended"
 RED_PRS = "reading the red pull requests"
 QUEUE = "reading the Queue"
-WORKED = "reading which starts were worked"
-MANAGERS = "marking the managers that closed themselves"
 KEEP = "keeping the teams running"
-FINISHED = "closing the finished teams"
 MAIL = "closing the mail past its time"
 SEAT_MOVE = "moving a seat's mail"
 
@@ -51,12 +48,9 @@ NEEDS: dict[str, tuple[str, ...]] = {
     "moving a session to its next login": (READ,),
     "the usage gate": (READ,),
     "retiring the anchor seats": (READ, GIT),
-    MANAGERS: (READ,),
-    KEEP: (READ, GIT, WORKED, MANAGERS),
-    FINISHED: (READ, GIT),
-    "filling a short line": (READ, FINISHED),
+    KEEP: (READ, GIT),
+    "filling a short line": (READ,),
     "starting the scheduled teams": (READ,),
-    "starting a team whose work came": (READ, WORKED, KEEP),
     SEAT_MOVE: (READ,),
     "moving a question its seat cannot answer": (MAIL, SEAT_MOVE),
     "reading the stuck work": (KEEP,),

@@ -171,12 +171,6 @@ Write it on the ledger, with the session id, the evidence and what you tried in 
 old = '''
 The board ({board}), `Due:` today, with the session id, the evidence and what you tried, written by `agent-cadence run board_edit.py add --board {board} --text "…" --due <today> --no-commit`, never typed; branch → PR → merge once the gate passes ({gate}), through cadence step 5's line, typed whole as one command (a line split at its `;` merges nothing): {merge} Never write the same problem twice.'''
 
-[stepthree]
-moved = '''
-it is step (3)'s step for the person'''
-old = '''
-it is step (3)'s board line'''
-
 [putthat]
 moved = '''
 write that for the person, as in step (3)'''

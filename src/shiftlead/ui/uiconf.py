@@ -37,8 +37,6 @@ from sessionorc.models import stop_note
 from sessionorc.settings import (
     ANSWER_UNDO_DEFAULT,
     BOARD_SHOW_DEFAULT,
-    ON_WORK,
-    ON_WORK_DEFAULT,
     parse_answer_undo,
     parse_board_show,
     parse_file_link,
@@ -216,14 +214,6 @@ def held_words(held: object, tool: str = "") -> str:
     if held == "ok":
         return f"held for your OK on {adapters.tool_label(tool) if tool else 'a tool'}"
     return "held for the tmux server's unit" if held == "tmux" else "held for a node's link"
-
-
-def team_on_work(team: str) -> str:
-    """A team's `teams.<team>.on_work` (design §5, §6 rule 8) as last read: `ask`, `start` or `off`, and
-    `start` (`ON_WORK_DEFAULT`) where the key is absent or not one of the three — the *team start* row's
-    *not started* clause for a stopped team reads it (§4.5a *Inbox row: team start*, TD-781)."""
-    got = (_read["teams"].get(team) or {}).get("on_work")
-    return got if got in ON_WORK else ON_WORK_DEFAULT
 
 
 def open_in() -> OpenIn:

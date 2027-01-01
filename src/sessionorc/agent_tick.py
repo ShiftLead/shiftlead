@@ -167,17 +167,6 @@ from sessionorc.models import (
 from sessionorc.tmux import PaneInfo
 
 
-def _stamped(mark: dict[str, Any], stopped: dict[str, str] | None) -> dict[str, Any]:
-    """A `work_waiting` mark with `stopped` as the team reads now (§6 rule 8 *A team that stopped*, TD-781): set
-    for a stopped team, dropped for one that reads wound down or runs on, every other field kept."""
-    bare = {k: v for k, v in mark.items() if k != "stopped"}
-    return {**bare, "stopped": stopped} if stopped else bare
-
-
-# a `work_waiting` mark's held part (§6 rule 8 *A team that stopped*, TD-1564): the questions on its held seats
-HELD_KEYS = ("seats_held", "seats_held_by", "seats_held_at")
-
-
 def _after(a: Any, b: Any, *, equal: bool = False) -> bool:
     """Whether instant `a` is later than `b` (or the same, with `equal`); False where either does not parse."""
     try:
@@ -187,28 +176,9 @@ def _after(a: Any, b: Any, *, equal: bool = False) -> bool:
     return x >= y if equal else x > y
 
 
-def _lane_ids(mark: dict[str, Any]) -> bool:
-    """Whether a `work_waiting` mark names any reference under its `members` — lane news or a question's end; a
-    held-only mark names none."""
-    members = mark.get("members")
-    return isinstance(members, dict) and any(isinstance(ids, list) and ids for ids in members.values())
-
-
-def _asked(questions: list[Any], members: dict[str, list[str]] | None = None) -> dict[str, list[str]]:
-    """A `work_waiting` mark's members with each question's reference under the name that asked it
-    (§6 rule 8 *A question's end is work*, TD-274): `members` (a lane's new ids) copied, or none."""
-    out = {m: list(ids) for m, ids in (members or {}).items()}
-    for q in questions:
-        got = out.setdefault(str(q.get("name")), [])
-        if str(q.get("ref")) not in got:
-            got.append(str(q.get("ref")))
-    return out
-
-
 FILLED_FOR = "[shiftlead] you are filled for: "
-# `restarts` entries that are not the tick's restarts, left out of rule 9's note (§4.9a, TD-468): a
-# person's Restart, and a team's start by a schedule or by rule 8
-NOT_RESTARTS = ("person", "start", "schedule", "work")
+
+
 # a built-in seat's record mark → the seat's key in a built-in set (§4.9d *The store*)
 BUILTIN_SEAT_KEYS = {"techlead": "tech-lead", "sweeper": "sweeper", "prompts": "prompts", "sorter": "sorter"}
 # the replays of a built-in seat or the director on a node that a node's refusal of the list makes none of (§4.9d
@@ -669,16 +639,10 @@ class TickMixin:
         await self._step("the usage gate", self._enforce_usage_gate, now)
         await self._step("reading which sessions work on their own", self._subagent_flips, now)
         await self._step("retiring the anchor seats", self._retire_anchors)
-        # before any replay this tick supersedes a claim (TD-1462)
-        await self._step(steps.WORKED, self._work_worked, now)
-        # before rule 1 and the fills read that end (TD-1898)
-        await self._step(steps.MANAGERS, self._finished_closed_managers, now)
         await self._step(steps.KEEP, self._keep_running, now)
-        await self._step(steps.FINISHED, self._finished_pass, now)
-        # rule 14 up, after rule 9's reading of who winds down (TD-1546)
+        # rule 14 up (TD-1546)
         await self._step("filling a short line", self._scale_pass, now)
         await self._step("starting the scheduled teams", self._schedules, now)
-        await self._step("starting a team whose work came", self._work_marks, now)
         await self._step(steps.MAIL, self._sweep_mail, now)
         # before routing around: a scaled seat's records first (§4.9, TD-1547)
         await self._step(steps.SEAT_MOVE, self._seat_move, now)
@@ -1209,7 +1173,7 @@ class TickMixin:
         """Rule 13's decided board lines (design §6 *Stuck work*, TD-1496): the `board:` entries of `stuck` and
         `stuck_open` this tick. A repo read against origin is read whole: each open work order's `stuck_open`
         moved (`stuck.opened`) and its actors read — its lease holders while one holds it, else its lanes'
-        records, a team none of whose crew is live read whole by its `work_waiting`, *no lane takes it* where
+        records, *no lane takes it* where
         none does; a line no longer among its orders drops. A repo whose board fell back to the checkout closes
         only the lines it carries closed; one unread (no reading yet, or an errored board) keeps its entries
         exactly as stored; a repo that left the roster drops its entries. A line whose `Context:` entry the person
@@ -1279,9 +1243,8 @@ class TickMixin:
         repo: str = "",
     ) -> tuple[dict[str, Any], list[stuck_mod.Actor]] | None:
         """One work order's `stuck` reading (§6 rule 13), with the actors it was read from: its holders while one
-        holds it, else its lanes' records by team — a team none of whose crew is live read whole
-        (`stuck.team_reason`) — or *no lane takes it* (no actors). After the cut-over a line nobody holds is read
-        against its job instead (`_job_order`). None while it is not stuck."""
+        holds it, else its lanes' records — or *no lane takes it* (no actors). After the cut-over a line nobody holds is
+        read against its job instead (`_job_order`). None while it is not stuck."""
         key = order["id"]
 
         def one(sid: str) -> stuck_mod.Actor:
@@ -1311,26 +1274,7 @@ class TickMixin:
         if not lanes:
             got = stuck_mod.no_lane(at, now, mail.STUCK_ORDER_AFTER)
             return (got, []) if got is not None else None
-        actors: list[stuck_mod.Actor] = []
-        done: set[str] = set()
-        for sid in lanes:
-            team = graph[sid].team or ""
-            if team and team in done:
-                continue
-            if team:
-                done.add(team)
-                members = [r for r in graph.values() if r.team == team]
-                mark = (teams.get(team) or {}).get("work_waiting")
-                if (reason := stuck_mod.team_reason(team, members, mark, key)) is not None:
-                    actors.append(
-                        stuck_mod.Actor(
-                            team, "", team, reason=reason, since=at, team=True, until=stuck_mod.comes_back(reason)
-                        )
-                    )
-                    continue
-                actors.extend(one(a) for a in lanes if (graph[a].team or "") == team)
-            else:
-                actors.append(one(sid))
+        actors = [one(sid) for sid in lanes]
         return read(actors)
 
     def _job_order(
@@ -1344,8 +1288,8 @@ class TickMixin:
         """A decided line nobody holds, after the cut-over (§4.9e *Rule 13*, TD-2539), read against what the stage pass
         last read of its job (`_board_waits`): none while no pass has read the repo, or its job waits on the person;
         the record's holder, or the seat's one running job session, read as an actor; else the job's own reason —
-        `{state: job, why}` with `repo` for *no team started* and `words` for *cannot run* — read as a team's is,
-        naming no actor."""
+        `{state: job, why}` with `repo` for *no team started* and `words` for
+        *cannot run* — naming no actor."""
         # a line's by its eight hex digits, an answered entry's by its `TD-n` (§4.4b)
         w = (self._board_waits.get(repo) or {}).get(key.removeprefix(workorders.PREFIX).rpartition("#")[2])
         if not isinstance(w, Mapping) or w.get("why") in (None, "person"):
@@ -2372,7 +2316,7 @@ class TickMixin:
         if await self._start_refused(s):
             return  # before the close: the member runs on, nothing counted (§4.1, TD-2514)
         log.info("%s wants another run and its work is pushed: restarting it", s.id)
-        # the member's own why (*context bound*) kept on the entry, for rule 9's note (§4.9a, TD-468), and
+        # the member's own why (*context bound*) kept on the entry (§4.9a, TD-468), and
         # the mark's `pushed` sha, which leaves the entry out of `RESTART_CEILING`'s count (TD-1900)
         said = {"said": str(rw["why"])} if rw.get("why") else {}
         if rw.get("pushed"):
@@ -2401,10 +2345,10 @@ class TickMixin:
     async def _retire_anchors(self) -> None:  # noqa: C901 — TD-3734
         """The retired seats' records (design §4.9 *A definition written before TD-722*, §4.9b *No anchor
         seat*, TD-757): each record whose role is `anchor`, this host's and every node's, is retired at the
-        home before rule 3 or rule 8 can resolve a role the presets no longer hold — a closed one, or an
+        home before rule 3 can resolve a role the presets no longer hold — a closed one, or an
         exited one with nothing uncommitted or unpushed, is forgotten, and a scheduled one's start
         cancelled (a node's removed); a live one is closed first, under
-        rule 9's close (`_finished_close`), and forgotten on a later tick. One with work left, or a node's
+        the tick's close (`_finished_close`), and forgotten on a later tick. One with work left, or a node's
         whose link is down, is left as it stands and looked at again next tick. A suspended one is the
         person's (§4.8a) and never forgotten here."""
         if self.mode != "home":
@@ -2439,7 +2383,7 @@ class TickMixin:
 
     async def _sit_out_close(self, s: Session) -> None:
         """A sit-out's end (design §4.9c *Switching*, TD-309 slice 5b): a record carrying `sit_out` — a
-        person's Apply sent it the wrap-up — is closed by the tick with rule 9's close once it is
+        person's Apply sent it the wrap-up — is closed by the tick (`_finished_close`) once it is
         settled (idle, its work known and pushed), and marked `closed_for: {why: sit_out, closed_at}`;
         one that exited, or that a person closed, in the meantime is marked as it stands, `closed_at`
         the close's or, for an exit, the time it exited. A working member finishes what it holds first,
@@ -2460,8 +2404,9 @@ class TickMixin:
 
     async def _extra_drop(self, s: Session) -> bool:
         """An extra a lowered `max` dropped (§4.9 *Scaling with the work*, TD-1545; `relaunch`'s `drop_extra`):
-        a record carrying `scale.drop` is closed with rule 9's close once it is settled — a working one finishes
-        what it holds first, and one left with work stays open until it reads pushed — its claims in progress
+        a record carrying `scale.drop` is closed by the tick (`_finished_close`) once it is settled — a working one
+        finishes what it holds first, and one left with work stays open until it reads pushed — its claims in
+        progress
         dropped *extra closed*, as rule 14's close drops them, and the record forgotten. One with unread mail is
         closed and kept, the mark standing, until the mail is read or a Start's reconcile says it; one that exited
         with work left (git not known clean) is kept as it stands, for a person to read. True for every record
@@ -2613,15 +2558,12 @@ class TickMixin:
         return True
 
     @staticmethod
-    def _mark_closed(s: Session, why: str, wound_down_by: str | None = None) -> None:
+    def _mark_closed(s: Session, why: str) -> None:
         """The tick's mark after its own close for a restart: the rule and the `closed_at` that close
         wrote — the node's own stamp for a node's member, applied from the close's reply — so a later
         Close, which writes its own `closed_at`, no longer matches, even one made at the node that the
-        home never hears of as an act (TD-238). `wound_down_by` on a manager rule 9 closed after a Wind
-        down: who wound the run down (TD-1898)."""
+        home never hears of as an act (TD-238)."""
         s.closed_for = {"why": why, "closed_at": s.closed_at}
-        if wound_down_by:
-            s.closed_for["wound_down_by"] = wound_down_by
 
     @staticmethod
     def _closed_by_tick(s: Session, why: str) -> bool:
@@ -2775,9 +2717,8 @@ class TickMixin:
         PR is open — the claim's `pr`, not read closed, or its `review_pr` — **and** whose next move is
         someone else's: the person inbox holds an open `ask` or `steer` of `s`'s about the reference
         (`work.waiting_of`), or a record's `prs_waiting.asks` holds `s`'s ask for that PR. Read for
-        rules 4 and 5 and the replay's carry alone; rule 9 reads the held-ask half itself
-        (`work.held_asks`, TD-854), and rule 3, the flow's restart and §4.10 still read every claim as
-        in progress."""
+        rules 4 and 5 and the replay's carry alone; rule 3, the flow's restart and §4.10 still read every claim
+        as in progress."""
         claims = [
             e
             for e in s.progress
@@ -3439,27 +3380,13 @@ class TickMixin:
         answer = _answer(held[ref], ref)
         s.released = {**(s.released or {}), ref: {"at_drop": answer, "told": answer}}
 
-    @staticmethod
-    def _teams_settings() -> dict[str, Any]:
-        """The teams' settings for the join's `on_work` read; {} where they cannot be read (each team's default)."""
-        try:
-            return settings_mod.teams(settings_mod.load())
-        except Exception:  # noqa: BLE001 — a settings file that cannot be read is each team's default
-            log.exception("reading the teams' settings for the join failed")
-            return {}
-
-    def _designers(self, root: str, settings: Mapping[str, Any]) -> list[dict[str, Any]]:  # noqa: C901 — TD-3734
+    def _designers(self, root: str) -> list[dict[str, Any]]:  # noqa: C901 — TD-3734
         """The repo's designers to reach as `workorders.join` reads them (design §6 rule 6 *save a design's answer*,
-        TD-1705): each record of `root` (a node's included) that is a supervised member of a team, not a seat and not
-        an extra, not superseded, not sat out and not run-only, whose lane holds `design-first`, and that is live or
-        that rule 8 would start for work — its team wound down, or it finished while its team runs on, under any
-        `on_work` but `off` — as `{id, lane, released, words}`: its address, its lane, its own `released` marks, and
-        its newest progress word on each ref read along its line of successors (`superseded_by`)."""
+        TD-1705): each live record of `root` (a node's included) that is a supervised member of a team, not a seat and
+        not an extra, not superseded, not sat out and not run-only, whose lane holds `design-first` — as `{id, lane,
+        released, words}`: its address, its lane, its own `released` marks, and its newest progress word on each ref
+        read along its line of successors (`superseded_by`)."""
         graph = self._graph()
-        by_team: dict[str, list[Session]] = {}
-        for r in graph.values():
-            if r.team:
-                by_team.setdefault(r.team, []).append(r)
         line: dict[str, list[Session]] = {}  # the current record's address → every record of its line
         for r in graph.values():
             cur, seen = r, set()
@@ -3476,11 +3403,7 @@ class TickMixin:
             if work_mod.sat_out(r) or r.run_only or "design-first" not in (r.lane or []):
                 continue
             if r.state in work_mod.DEAD:
-                team = by_team.get(r.team) or []
-                if (settings.get(r.team) or {}).get("on_work", settings_mod.ON_WORK_DEFAULT) == "off":
-                    continue
-                if work_mod.team_wound_down(team) is None and r not in work_mod.finished_alone(team):
-                    continue
+                continue  # nothing starts a dead designer for work
             words: dict[str, tuple[str, str]] = {}
             for p in line.get(self._address(r)) or [r]:
                 for pe in p.progress:
@@ -3491,7 +3414,7 @@ class TickMixin:
             )
         return out
 
-    def _joined(self, root: str, wos: Any, led: Any, settings: Mapping[str, Any] | None = None) -> Any:
+    def _joined(self, root: str, wos: Any, led: Any) -> Any:
         """`wos` with its orders joined (`workorders.join`, design §6 rule 6 *save a design's answer*, TD-1705), the
         same object where no field moved. Where the join cannot be made — a ledger reading that carries `error`, or
         none, or a join that raised — the stored reading's fields are carried onto the orders by id
@@ -3506,8 +3429,7 @@ class TickMixin:
             if not any(isinstance(o, dict) and workorders.design_of(o) for o in orders):
                 got = workorders.join(orders, [], [])  # none routed: any routed field goes
             else:
-                teams = self._teams_settings() if settings is None else settings
-                got = workorders.join(orders, led["entries"], self._designers(root, teams))
+                got = workorders.join(orders, led["entries"], self._designers(root))
         except Exception as e:  # noqa: BLE001 — the stored fields stand; the next tick joins again
             if not isinstance(e, _NoJoin):
                 log.exception("joining the work orders of %s failed", root)
@@ -3579,7 +3501,7 @@ class TickMixin:
     def _ledger_then(self, s: Session, root: str, rel: str, at: datetime) -> tuple[Any, str, Any]:
         """The ledger's entries as `origin/<default>` held them before `at`, what was read, and its tip read as
         the checkout's reading is (`(None, why, None)` where the history cannot be read) — rule 6's first write
-        at a declaration (TD-227) and rule 8's baseline at a record's end (TD-781). Blocking: git is read."""
+        at a declaration (TD-227). Blocking: git is read."""
         resolve = ledger_mod.Registry(hosts.local_host().repos())
         # a live check stood in the lane at `at` when its `event (live…)` gates were lifted then: the gate
         # alone holds, its `live` reading never (§4.9b *The `Kind:` line names the build; it holds nothing*,
@@ -3646,19 +3568,14 @@ class TickMixin:
                     out.add(e.ref)
         return out
 
-    async def _schedules(self, now: datetime) -> None:  # noqa: C901 — TD-3734
-        """§6 *Schedule* (TD-133): a team start at a window's reset, the person's standing press kept as
-        `teams.<team>.schedule: {start: reset, profile, window}` in `settings.yml`. The instant is that
-        window's `resets` in the profile's account reading (`_gate_reading`; no reading, no fire). The
-        home keeps, on its host record under the team, `schedule_next` — the upcoming reset last read,
-        with the rule it was read for, so a reading that has already rolled to the next week still
-        fires the one that passed — and `schedule_fired`, the reset last acted on, so a restart of the
-        agent never fires one twice. At a reset the team's records are replayed as rule 8's start
-        replays them (`_work_replays`: ended by the team's own ending, none suspended or at its ceiling,
-        a launch record each, the lead first, a seat held), `why: schedule`, the start's instant and
-        `of` on each entry, and `work_waiting` goes. A team with anything live, a stopped one (a person's
-        stop is never undone) or one with no launch record is left alone and the reset counted as
-        fired; a member on a node whose link is down holds the start to the next tick. At the home only."""
+    async def _schedules(self, now: datetime) -> None:
+        """§6 *Schedule* (TD-133, TD-2065): a team start at a window's reset, the person's standing press kept as
+        `teams.<team>.schedule: {start: reset, window}` in `settings.yml`. The instant is that window's `resets` in the
+        account reading of the team's login (no reading, no fire). The home keeps, on its host record under the team,
+        `schedule_next` — the upcoming reset last read, with the rule it was read for, so a reading that has already
+        rolled to the next week still fires the one that passed — and `schedule_fired`, the reset last acted on, so a
+        restart of the agent never fires one twice. At a reset the team's started mark is set (`_schedule_switched`).
+        At the home only."""
         if self.mode != "home":
             return
         try:
@@ -3669,10 +3586,6 @@ class TickMixin:
             steps.step_caught(e)
             return
         teams = self._host_rec.setdefault("teams", {})
-        by_team: dict[str, list[Session]] = {}
-        for r in self._graph().values():
-            if r.team:
-                by_team.setdefault(r.team, []).append(r)
         dirty = False
         for team in sorted(
             set(conf) | {t for t, rec in teams.items() if isinstance(rec, dict) and "schedule_next" in rec}
@@ -3682,14 +3595,11 @@ class TickMixin:
                 # worked on a copy and written back only when the pass ends, so a surprise mid-way loses no reset
                 rec = copy.deepcopy(before)
                 rule = (conf.get(team) or {}).get("schedule")
+                # a switched team's rule names a login and sets the started mark; one naming a profile fires nothing
                 if rule and not rule.get("profile") and self._first_shape_off and teamstore.switched(doc, team):
-                    # a switched team's rule names a login and sets the started mark (§6 *Schedule*, TD-2065)
                     self._schedule_switched(team, rule, rec, doc, now)
-                # after the cut-over no first-shape rule replays a team (§4.9e), and before it no login's rule fires
-                elif not rule or not rule.get("profile") or self._first_shape_off:
-                    rec.pop("schedule_next", None)  # cleared: nothing upcoming; `schedule_fired` stays, a fact
                 else:
-                    await self._schedule_team(team, rule, rec, by_team.get(team) or [], now)
+                    rec.pop("schedule_next", None)  # cleared: nothing upcoming; `schedule_fired` stays, a fact
                 if rec == before:
                     continue
                 dirty = True
@@ -3706,30 +3616,11 @@ class TickMixin:
                 log.exception("writing the home's host record failed")
             await self._push_changes()
 
-    async def _schedule_team(
-        self, team: str, rule: dict[str, Any], rec: dict[str, Any], records: list[Session], now: datetime
-    ) -> None:
-        """One team's schedule on one tick (`_schedules`): `rec` is a copy of its host record, written in
-        place. Instants are compared parsed and kept in one spelling, so a reading that spells the same
-        reset differently is the same reset. A reset found more than `SCHEDULE_LATE` after it passed — a
-        stale reading when the schedule is set, an agent down across it — is counted and starts nothing:
-        a team starts at a reset, never at an arbitrary hour after one."""
-        which = {"profile": rule["profile"], "window": rule["window"]}
-        resets: datetime | None = None
-        for w in self._gate_reading(rule["profile"]).get("windows") or []:
-            if isinstance(w, dict) and w.get("label") == rule["window"]:
-                resets = _instant(w.get("resets")) or resets
-        due = self._schedule_due(team, which, resets, rec, now)
-        if due is None:
-            return
-        how = await self._schedule_start(team, records, now, _iso_of(due))
-        self._schedule_fired(which, rec, due, how)
-
     def _schedule_switched(
         self, team: str, rule: dict[str, Any], rec: dict[str, Any], doc: dict[str, Any], now: datetime
     ) -> None:
-        """A switched team's schedule on one tick (§6 *Schedule*, *After the cut-over*; §4.9d *When it runs*,
-        TD-2065), in `_schedule_team`'s once-per-reset bookkeeping: the rule's login while it is in the team's list,
+        """A switched team's schedule on one tick (§6 *Schedule*; §4.9d *When it runs*,
+        TD-2065), in `_schedules`' once-per-reset bookkeeping: the rule's login while it is in the team's list,
         else the first (`_schedule_login`), and that login's account's reset. Nothing is waited for where the list is
         empty or the login is metered. At the reset the started mark is set on a team that is not started and either
         has no `stopped` record or was stopped by its stop time; a team the person wound down waits for their Start,
@@ -3800,7 +3691,7 @@ class TickMixin:
     def _schedule_due(
         self, team: str, which: dict[str, str], resets: datetime | None, rec: dict[str, Any], now: datetime
     ) -> datetime | None:
-        """The reset to act on now, or None (`_schedule_team`'s bookkeeping, `rec` written in place): `which` names
+        """The reset to act on now, or None (`_schedules`' bookkeeping, `rec` written in place): `which` names
         the rule's reading (its profile or login, and window), `resets` that reading's reset. A reset already fired,
         or found more than `SCHEDULE_LATE` after it passed, is None, the late one counted as fired."""
         nxt = rec.get("schedule_next") if isinstance(rec.get("schedule_next"), dict) else {}
@@ -3840,946 +3731,10 @@ class TickMixin:
                 rec["schedule_next"]["adapter"] = tool
             return
         rec["schedule_fired"] = _iso_of(due)
-        if how == "started":
-            rec.pop("work_waiting", None)  # a schedule's start clears rule 8's mark (§6 rule 8)
 
-    async def _schedule_start(self, team: str, records: list[Session], now: datetime, due: str) -> str:
-        """The start at a reset: `started` when records were replayed, `left` when there was nothing to
-        start (a live team, one a person stopped, no launch record), `wait` while a member's node link is
-        down, `wait-adapter` while a member's adapter is one its host does not have (§4.3, TD-3443), `wait-tmux` while
-        the tmux server would refuse its starts here (§4.1, TD-2514) — each wait tries the reset again on the next
-        tick."""
-        if work_mod.team_wound_down(records) is None:
-            log.info("schedule: %s at the reset %s is live or stopped: left alone", team, due)
-            return "left"
-        replays = self._work_replays(records, now)
-        if not replays:
-            log.info("schedule: %s at the reset %s has no record to replay: a schedule never invents a team", team, due)
-            return "left"
-        down = [r.host for r in replays if r.host != self.host and r.host not in self._link_muxes]
-        if down:
-            log.info("schedule: %s waits for the link to %s", team, ", ".join(dict.fromkeys(down)))
-            return "wait"
-        if (gone := self._team_adapter_gone(replays)) is not None:
-            log.info("schedule: %s waits for the adapter %s on %s", team, gone.adapter, gone.host)
-            return "wait-adapter"
-        if (need := self._team_needs_ok(replays)) is not None:
-            log.info("schedule: %s waits for your OK on %s", team, need.adapter)
-            return f"wait-ok:{need.adapter}"
-        if await self._team_refused(replays):
-            # held as for a link: the same reset, next tick, never counted late, nothing written (§4.1, TD-2514)
-            return "wait-tmux"
-        at = now_iso()
-        about = {"start": at, "of": len(replays)}
-        log.info("schedule: starting %s at the reset %s (%d records)", team, due, len(replays))
-        await self._reconcile_extras(team, records, "a schedule")
-        for r in replays:
-            try:
-                await self._replay(r, "schedule", mark=dict(about), keep_mail=True, held=bool(r.seat and r.unattended))
-            except Exception:  # noqa: BLE001 — one record's failure is never the team's start
-                log.exception("%s: a schedule's replay failed", self._address(r))
-        return "started"
-
-    async def _work_marks(self, now: datetime) -> None:  # noqa: C901 — TD-3733
-        """Rule 8 (design §6 *Work for a team that wound down*, TD-227): on every tick at the home,
-        each team read as **wound down** from its records (`work.team_wound_down`, the card's own
-        reading) whose members' lanes hold ids their `lane_seen` does not gets `work_waiting: {at,
-        repo, members: {<name>: [ids]}}` on the home's `host` record under its name, once
-        `WORK_SETTLE` has passed since the home first read the newest of them (a time kept in
-        memory, so a restart settles again). After the cut-over no lane exists: the marks go and none
-        is written (§4.9e). It is removed when the team is no longer wound down —
-        a crew session live again, or a member that never declared — when no id is new, and under
-        `on_work: off`. `lane_seen` itself is rule 6's, written for a member that is gone as for a
-        live one and pruned by it on the same tick, before this pass (`work.reread`, TD-407), which
-        `work.gained` reads the same way. One team's surprise is a log line, never another's."""
-        if self.mode != "home":
-            return
-        teams = self._host_rec.setdefault("teams", {})
-        if self._first_shape_off:
-            marked = [t for t, rec in teams.items() if "work_waiting" in rec]
-            for team in marked:
-                teams[team].pop("work_waiting")
-                if not teams[team]:
-                    del teams[team]
-            if marked:
-                try:
-                    self.host_store.save(self._host_rec)
-                except OSError:
-                    log.exception("writing the home's host record failed")
-                await self._push_changes()
-            return
-        try:
-            settings = settings_mod.teams(settings_mod.load())
-        except Exception as e:  # noqa: BLE001 — a policy's surprise is a log line; the next tick reads again
-            log.exception("reading the teams' settings for rule 8 failed")
-            steps.step_caught(e)
-            return
-        by_team: dict[str, list[Session]] = {}
-        for r in self._graph().values():
-            if r.team:
-                by_team.setdefault(r.team, []).append(r)
-        firsts: dict[tuple[str, str], datetime] = {}
-        dirty = False
-        for team in sorted(set(by_team) | {t for t, rec in teams.items() if "work_waiting" in rec}):
-            try:
-                rec = teams.get(team) or {}
-                old = rec.get("work_waiting")
-                await self._run_ended_marks(by_team.get(team) or [])
-                on_work = (settings.get(team) or {}).get("on_work", settings_mod.ON_WORK_DEFAULT)
-                # a record never read for news gets its baseline first, and has none on this tick (TD-781)
-                fresh = await self._work_baselines(by_team.get(team) or []) if on_work != "off" else set()
-                new = self._work_mark(team, old, by_team.get(team) or [], on_work, now, firsts, fresh)
-                starts = rec.get("work_started")
-                # a stopped team: never; a held-only mark (questions on a held seat alone) starts no team (TD-1564)
-                if new is not None and on_work == "start" and not new.get("stopped") and _lane_ids(new):
-                    new = await self._work_start(team, new, rec, by_team.get(team) or [], settings.get(team) or {}, now)
-                elif isinstance(new, dict) and "held" in new:
-                    new = {k: v for k, v in new.items() if k != "held"}  # `ask` again: no start to hold back
-                if new == old and rec.get("work_started") == starts:
-                    continue
-                dirty = True
-                if new is None:
-                    rec.pop("work_waiting", None)
-                    log.info("rule 8: %s has no work waiting", team)
-                else:
-                    rec["work_waiting"] = new
-                    how = "stopped" if new.get("stopped") else "wound down"
-                    log.info("rule 8: %s %s with work waiting: %s", team, how, new["members"])
-                if rec:
-                    teams[team] = rec
-                else:
-                    teams.pop(team, None)
-            except Exception:  # noqa: BLE001 — one team's surprise is a log line, never the others'
-                log.exception("reading %s's work for rule 8 failed", team)
-        self._work_first = firsts  # an id no longer new starts its settle again if it comes back
-        if dirty:
-            try:
-                self.host_store.save(self._host_rec)
-            except OSError:
-                log.exception("writing the home's host record failed")
-            await self._push_changes()
-
-    def _work_mark(
-        self,
-        team: str,
-        old: Any,
-        records: list[Session],
-        on_work: str,
-        now: datetime,
-        firsts: dict[tuple[str, str], datetime],
-        fresh: set[str] | frozenset[str] = frozenset(),
-    ) -> dict[str, Any] | None:
-        """One team's `work_waiting` as it reads now (`_work_marks`), or None: its lanes' reading (`_work_lanes`)
-        with the questions waiting on its held seats attached on every return (§6 rule 8 *A team that stopped*,
-        TD-1564) — `seats_held: {<seat address>: n}` for each seat `work.held_for` holds this pass with `n`, its
-        `asks_waiting`, at least 1, beside `seats_held_by` (`seats_held_by`'s word) and `seats_held_at` (when the
-        first key was written, kept while one stands). Where the lanes give none and a held seat has questions, a
-        **held-only** mark: `members` empty, `repo` the seat record's, `at` the standing mark's else now, stamped as
-        any mark. Under `off`, nothing."""
-        if on_work == "off":
-            return None
-        mark = self._work_lanes(team, old, records, on_work, now, firsts, fresh)
-        held: dict[str, int] = {}
-        first: Session | None = None
-        word = work_mod.seats_held_by(records)
-        for r in sorted(records, key=lambda r: (r.name, r.id)) if word else ():
-            if work_mod.held_for(r, records) and (n := r.asks_waiting(home=self.host)) >= 1:
-                held[self._address(r)] = n
-                first = first or r
-        base = {k: v for k, v in mark.items() if k not in HELD_KEYS} if isinstance(mark, dict) else None
-        if not held or word is None or first is None:
-            # a mark that held nothing but the questions (held-only, or one Dismiss left) goes with them
-            return base if base and (_lane_ids(base) or base.get("questions")) else None
-        if base is None:
-            at = old.get("at") if isinstance(old, dict) and old.get("at") else now_iso()
-            wound = work_mod.team_wound_down(records) is not None
-            base = _stamped(
-                {"at": at, "repo": first.repo, "members": {}}, None if wound else work_mod.team_stopped(records)
-            )
-        since = old.get("seats_held_at") if isinstance(old, dict) and old.get("seats_held") else None
-        return {**base, "seats_held": held, "seats_held_by": word["by"], "seats_held_at": since or now_iso()}
-
-    def _work_lanes(  # noqa: C901 — TD-3734
-        self,
-        team: str,
-        old: Any,
-        records: list[Session],
-        on_work: str,
-        now: datetime,
-        firsts: dict[tuple[str, str], datetime],
-        fresh: set[str] | frozenset[str] = frozenset(),
-    ) -> dict[str, Any] | None:
-        """The lanes' and questions' part of one team's `work_waiting` (`_work_mark`), or None. Its repo is the ledger's
-        — a registry root, since two repos may hold one id — and a team whose members' news is in two
-        repos is written for the first registry root in order; the other's waits for the next
-        wind-down. A crew member's ledger that cannot be read keeps what stands: *could not look*
-        is not *no id new* (the techlead's read of #788). A **stopped** team (§6 rule 8 *A team that
-        stopped*, TD-781) is read as a wound-down one, its mark carrying `stopped: {by, at}`, which no
-        start follows; `fresh` are the records whose baseline this tick wrote, which have no news on it."""
-        if on_work == "off":
-            return None
-        wound = work_mod.team_wound_down(records) is not None
-        stopped = None if wound else work_mod.team_stopped(records)
-        # a team that runs on: only its members that finished alone are read (§6 rule 8 *A member that
-        # finished while its team runs on*, TD-457); none, and there is nothing for this rule
-        alone = None if wound or stopped else {r.id for r in work_mod.finished_alone(records)}
-        if alone is not None and not alone:
-            return None
-        # a question's end (§6 rule 8 *A question's end is work*, TD-274) is written once, at the
-        # lapse or the answer, and stands with the mark until a start, Dismiss or a live team clears it
-        questions = list(old.get("questions") or []) if isinstance(old, dict) and wound else []
-        news: dict[str, dict[str, list[str]]] = {}  # repo → member → ids
-        for r in sorted(work_mod.crew(records), key=lambda r: (r.name, r.id)):
-            if r.seat is not None or r.superseded_by or work_mod.sat_out(r):
-                continue  # a member its flow sat out has no lane that is the team's work (§4.9c)
-            if alone is not None and r.id not in alone:
-                continue  # live, or not finished: rule 6's, or nobody's
-            if r.id in fresh:
-                continue  # its baseline was written on this tick: news from the next one (TD-781)
-            if seams_mod.unserved(self._repos.get(r.repo or "")):
-                continue  # an unserved repo's lane reads empty: nothing in it starts its team (§5, TD-1011)
-            led = (self._repos.get(r.repo or "") or {}).get("ledger") or {}
-            if "error" in led or not isinstance(led.get("entries"), list):
-                if isinstance(old, dict):
-                    # the settle's memory kept too, so the ids read back later need no second settle
-                    firsts.update({k: t for k, t in self._work_first.items() if k[0] == team})
-                    return _stamped(old, stopped)
-                continue
-            ids = news.setdefault(str(r.repo), {}).setdefault(r.name, [])
-            # the repo's work orders count as entries do (§6 rule 8, TD-384): a decided line starts its team
-            orders = _orders(self._repos.get(r.repo or ""))
-            ids.extend(i for i in work_mod.gained(r, [*led["entries"], *orders], self._address(r)) if i not in ids)
-        news = {repo: {m: ids for m, ids in ms.items() if ids} for repo, ms in news.items()}
-        news = {repo: ms for repo, ms in news.items() if ms}
-        if not news:
-            if questions:  # nothing new in the lanes: the questions' references alone, under their names
-                at = old.get("at") or now_iso()
-                return {"at": at, "repo": old.get("repo"), "members": _asked(questions), "questions": questions}
-            return None
-        repo = min(news)
-        members = news[repo]
-        newest = max(
-            firsts.setdefault((team, i), self._work_first.get((team, i), now)) for ids in members.values() for i in ids
-        )
-        if now - newest < agent_common.WORK_SETTLE:
-            return _stamped(old, stopped) if isinstance(old, dict) else None  # still settling: what stands, stands
-        # news coming to a mark holding no lane ids and no questions (held-only, or one Dismiss left) is aged from
-        # itself, never from the held part's instant (§6 rule 8, TD-1564)
-        stands = isinstance(old, dict) and old.get("at") and (_lane_ids(old) or old.get("questions"))
-        at = old.get("at") if stands else now_iso()
-        if questions:  # the questions' references and repo are the mark's own, the lanes' news beside them
-            members = _asked(questions, members)
-            return {"at": at, "repo": old.get("repo") or repo, "members": members, "questions": questions}
-        return _stamped({"at": at, "repo": repo, "members": members}, stopped)
-
-    async def _run_ended_marks(self, records: list[Session], concluded: bool = False) -> None:
-        """A run-only member's run ends with its team's (design §4.9 *A member started from the form*, §6
-        rules 8 and 9, TD-1166): when the team has nobody live — wound down or stopped — or rule 9 concludes
-        it (`concluded`), every dead, current run-only crew record that carries no mark is marked
-        `closed_for: {why: run_ended}`, `closed_at` its close's or, for an exit, the time it exited, as a
-        sit-out's exit is. A Close marks its own (`agent_common.run_ended`); this reaches the exited one no
-        Close did. A record carrying the tick's restart mark is mid-restart, never its run's end."""
-        mine = work_mod.crew(records)
-        if not concluded and (not mine or any(r.state not in work_mod.DEAD for r in mine)):
-            return
-        ended = [
-            r for r in mine if r.run_only and r.state in work_mod.DEAD and not r.superseded_by and r.closed_for is None
-        ]
-        for r in ended:
-            r.closed_for = {"why": "run_ended", "closed_at": r.closed_at or r.since}
-            log.info("%s: run-only, its team's run ended — never replayed", self._address(r))
-            self._save(r)
-        if ended:
-            await self._push_changes()
-
-    async def _work_baselines(self, records: list[Session]) -> set[str]:
-        """Rule 8's baseline (§6 rule 8 *How the lanes are read*, TD-781): each record `_work_mark` reads whose
-        `lane_seen` is None — never read for news, as rule 6 writes the memory only at a supervised member's
-        declaration — or holds a `base` older than the record's `created` (one a supersede carried onto a run
-        that ended undeclared) gets `{at, ids, base: true}`: the ledger's entries matching its lane as
-        `origin/<default>` held them before the record's end (`work.record_end`), the work orders matching now,
-        and the matching entries the checkout's reading holds and the ref's tip does not, pruned as `reread`
-        prunes. A read that fails writes nothing, and the next tick tries again. The ids written to."""
-        wound = work_mod.team_wound_down(records) is not None
-        stopped = not wound and work_mod.team_stopped(records) is not None
-        alone = None if wound or stopped else {r.id for r in work_mod.finished_alone(records)}
-        done: set[str] = set()
-        for r in work_mod.crew(records):
-            if r.seat is not None or r.superseded_by or work_mod.sat_out(r):
-                continue
-            if alone is not None and r.id not in alone:
-                continue
-            seen = r.lane_seen
-            if seen is not None and not (seen.get("base") and str(seen.get("at") or "") < r.created):
-                continue
-            facts = self._repos.get(r.repo or "") or {}
-            led = facts.get("ledger") or {}
-            if "error" in led or not isinstance(led.get("entries"), list):
-                continue
-            root, rel = facts.get("root") or r.repo, r.ledger or led.get("path")
-            try:
-                end = _parse(str(work_mod.record_end(r)))
-            except (ValueError, TypeError):
-                continue
-            if not (root and rel):
-                continue
-            then, why, tip = await asyncio.to_thread(self._ledger_then, r, str(root), str(rel), end)
-            if then is None or tip is None or r.lane_seen is not seen:
-                continue  # could not read it, or rule 6 wrote it while git was read: the next tick looks again
-
-            def matching(got: list[Any], r: Session = r) -> list[str]:
-                return [
-                    str(e["id"])
-                    for e in got
-                    if isinstance(e, dict)
-                    and e.get("id")
-                    and ledger_mod.lane_matches(r.lane, e, r.team, self._address(r))
-                ]
-
-            orders = _orders(facts)
-            ids = matching(then)
-            ids += [i for i in matching(orders) if i not in ids]  # orders keep no history: those standing now
-            # an entry the checkout holds and origin's tip does not (a branch checked out here) is seen, untold
-            on_tip = set(matching(tip))
-            ids += [i for i in matching(led["entries"]) if i not in on_tip and i not in ids]
-            r.lane_seen = {"at": now_iso(), "ids": ids, "base": True}
-            r.lane_seen = work_mod.reread(r, [*led["entries"], *orders], who=self._address(r))[0]
-            self._save(r)
-            done.add(r.id)
-            log.info("%s: rule 8's baseline from the ledger at its end (%s)", self._address(r), why)
-        return done
-
-    def _question_end(self, e: Any, how: str) -> None:
-        """§6 rule 8 *A question's end is work* (TD-271, TD-274 slice 4): an orphaned question that lapsed (`how:
-        lapsed`) or was answered (`answered`) while its asker's team is **wound down** writes `work_waiting` for the
-        team as a lane's new id does — `members[<name>]` gaining the reference, `questions` gaining `{id, ref, name,
-        how, kind}` (the Inbox row says *steer* or *ask*) — with no settle, a standing mark gaining the question and
-        keeping its `at`. Under `on_work: off`, or for a team stopped rather than wound down, or one live again, nothing
-        is written: a live member is waiting (§4.9a), and a stopped team's note waits in the mailbox for the person's
-        Start, while that team's lanes are read (*A team that stopped*, TD-781). The next tick's `_work_marks` does
-        what the team's `on_work` says. Never on a node, and never after the cut-over (§4.9e)."""
-        o = e.orphaned if isinstance(e.orphaned, dict) else {}
-        team, name, ref = str(o.get("team") or ""), str(o.get("name") or ""), str(o.get("ref") or "")
-        ref = entryid.as_held(ref, str(o.get("repo") or ""))  # stamped before the filing merge, maybe
-        if self.mode != "home" or self._first_shape_off or not (team and name and ref):
-            return
-        try:
-            on_work = (settings_mod.teams(settings_mod.load()).get(team) or {}).get(
-                "on_work", settings_mod.ON_WORK_DEFAULT
-            )
-        except Exception:  # noqa: BLE001 — a policy's surprise is a log line, never the answer's failure
-            log.exception("reading %s's settings for rule 8's question failed", team)
-            return
-        records = [r for r in self._graph().values() if r.team == team]
-        if on_work == "off" or work_mod.team_wound_down(records) is None:
-            return
-        teams = self._host_rec.setdefault("teams", {})
-        rec = teams.setdefault(team, {})
-        old = rec.get("work_waiting") if isinstance(rec.get("work_waiting"), dict) else {}
-        if any(isinstance(q, dict) and q.get("id") == e.id for q in old.get("questions") or []):
-            return  # a question ends once
-        members = {m: list(ids) for m, ids in (old.get("members") or {}).items()}
-        if ref not in members.setdefault(name, []):
-            members[name].append(ref)
-        questions = [*(old.get("questions") or []), {"id": e.id, "ref": ref, "name": name, "how": how, "kind": e.kind}]
-        rec["work_waiting"] = {
-            **old,
-            "at": old.get("at") or now_iso(),
-            "repo": old.get("repo") or str(o.get("repo") or ""),
-            "members": members,
-            "questions": questions,
-        }
-        log.info("rule 8: %s's %s about %s %s; %s has work waiting", name, e.kind, ref, how, team)
-        self._question_ended = True  # the sweep pushes it: the next tick reads the mark unchanged
-        try:
-            self.host_store.save(self._host_rec)
-        except OSError:
-            log.exception("writing the home's host record failed")
-
-    async def _work_worked(self, now: datetime) -> None:  # noqa: C901 — TD-3734
-        """Rule 8's **worked** reading (design §6 rule 8 *idle starts*, TD-1462): on every tick at the
-        home, before `_keep_running` replays anything, each instant in a team's `work_started` not yet in
-        its `work_worked` is added there once a record of the team — live or ended — has the start's own
-        `restarts` entry as its newest (`why: work`, `start` that instant) and holds a declared `claimed`
-        or `done` stamped strictly after that entry. A claim the replay carried is restamped with the
-        entry's own `at`, so it never counts; a record a later restart superseded has another newest
-        entry, and so has a seat the start replayed held, once rule 3 fills it. Kept, since the next
-        replay takes the claim with the record it supersedes. The same step prunes both lists to
-        `WORK_DAY`, `work_worked` to the instants still started, and saves the home's record when
-        either changed. `_work_held` counts only the starts not worked toward `WORK_STARTS_DAY`."""
-        if self.mode != "home":
-            return
-        teams = self._host_rec.get("teams") or {}
-        if not any(isinstance(rec, dict) and ("work_started" in rec or "work_worked" in rec) for rec in teams.values()):
-            return
-        by_team: dict[str, list[Session]] = {}
-        for r in self._graph().values():
-            if r.team:
-                by_team.setdefault(r.team, []).append(r)
-        dirty = False
-        for team, rec in teams.items():
-            if not isinstance(rec, dict) or not ("work_started" in rec or "work_worked" in rec):
-                continue
-            try:
-                started = [t for t in rec.get("work_started") or [] if _recent(t, now, agent_common.WORK_DAY)]
-                worked = [t for t in rec.get("work_worked") or [] if t in started]
-                for t in started:
-                    if t not in worked and _start_worked(t, by_team.get(team) or []):
-                        worked.append(t)
-                        log.info("rule 8: %s's start at %s was worked", team, t)
-                for key, got in (("work_started", started), ("work_worked", worked)):
-                    if got == (rec.get(key) or []) and (got or key not in rec):
-                        continue
-                    dirty = True
-                    if got:
-                        rec[key] = got
-                    else:
-                        rec.pop(key, None)
-            except Exception:  # noqa: BLE001 — one team's surprise is a log line, never the others'
-                log.exception("reading %s's worked starts for rule 8 failed", team)
-        if dirty:
-            try:
-                self.host_store.save(self._host_rec)
-            except OSError:
-                log.exception("writing the home's host record failed")
-            await self._push_changes()
-
-    async def _work_start(  # noqa: C901 — TD-3734
-        self,
-        team: str,
-        mark: dict[str, Any],
-        rec: dict[str, Any],
-        records: list[Session],
-        conf: dict[str, Any],
-        now: datetime,
-    ) -> dict[str, Any] | None:
-        """Rule 8 under `on_work: start` (design §6, TD-227 slice 4): the person's standing press. The
-        five bounds are read before the first replay, and one that holds the start back leaves the
-        mark standing with `held: {why, …}`, which is what draws the row under `start`; otherwise the
-        team's records are replayed (`_work_replays`, the lead first), each `restarts` entry
-        `why: work` with the ids it was started for, the instant appended to `work_started` on the
-        home's record once however many records it replayed, and None is returned: the mark goes.
-        Every entry of one start carries the same `start` instant and `of`, the number of records it
-        set out to replay, so a client counts *n of m* from the records when some replays failed
-        (the techlead's read of #792). An unattended seat is replayed held — `closed`, no pane, its
-        entry `held: true` — and the first tick fills it only for a cause (rule 3, TD-660); a member
-        and a standing manager replay live. A member on a node whose link is down holds the whole
-        start as `held: {why: link, host, hosts}` — every down host, `host` the first — and one whose
-        adapter its host does not have as `{why: adapter, adapter, host}`, looked at again on the next tick."""
-        if mark.get("stopped"):
-            # a stopped team is never started by this rule (§6 rule 8 *A team that stopped*, TD-781): its
-            # Start is the card's
-            return {k: v for k, v in mark.items() if k != "held"}
-        started = [t for t in rec.get("work_started") or [] if _recent(t, now, agent_common.WORK_DAY)]
-        if started != (rec.get("work_started") or []):
-            rec["work_started"] = started  # a start older than the day counts for nothing
-        if not started:
-            rec.pop("work_started", None)
-        replays = self._work_replays(records, now)
-        if work_mod.team_wound_down(records) is None:
-            # what a start replays is read at the start (TD-457): a team that runs on has only the
-            # members the mark names replayed, each alone; one left by `_work_replays` holds as `nothing`
-            named = set(mark.get("members") or {})
-            replays = [r for r in replays if r.name in named]
-        standing = (rec.get("work_waiting") or {}).get("held")
-        worked = rec.get("work_worked") or []
-        held = self._work_held(replays, started, conf, now, team, records, standing, worked)
-        bare = {k: v for k, v in mark.items() if k != "held"}
-        if held is None:
-            down = list(
-                dict.fromkeys(r.host for r in replays if r.host != self.host and r.host not in self._link_muxes)
-            )
-            if down:  # the whole team waits for them, looked at again next tick (§4.4a); `host` for an older page
-                held = {"why": "link", "host": down[0], "hosts": down}
-            elif (gone := self._team_adapter_gone(replays)) is not None:
-                held = {"why": "adapter", "adapter": gone.adapter, "host": gone.host}  # as for a link (§4.3, TD-3443)
-            elif (need := self._team_needs_ok(replays)) is not None:
-                held = {"why": "ok", "adapter": need.adapter, "host": need.host}  # as for a link (§4.3, TD-3522)
-            elif await self._team_refused(replays):
-                # before `work_started` is written: a start the tmux server refuses is no start (§4.1, TD-2514)
-                held = {"why": "tmux"}
-        if held is not None:
-            return {**bare, "held": held}
-        ids = list(dict.fromkeys(i for got in (mark.get("members") or {}).values() for i in got))
-        at = now_iso()
-        rec["work_started"] = [*started, at]
-        about = {"ids": ids, "start": at, "of": len(replays)}
-        log.info("rule 8: starting %s again for %s (%d records)", team, ids, len(replays))
-        await self._reconcile_extras(team, records, "rule 8")
-        for r in replays:
-            try:
-                # every record's mail kept, as a fill's and a Restart's is: a lapse note or an answer
-                # written to the closed record waits there for this successor (§4.10, TD-271)
-                # a seat is written held, on call again with no pane, and the first tick fills it only
-                # for a cause (rule 3, TD-660); `create` takes `held` from an unattended seat alone
-                await self._replay(r, "work", mark=dict(about), keep_mail=True, held=bool(r.seat and r.unattended))
-            except Exception:  # noqa: BLE001 — one record's failure is never the team's start
-                log.exception("%s: rule 8's replay failed", self._address(r))
-        return None
-
-    def _extras_past(self, team: str, records: list[Session]) -> list[Session]:
-        """The held extras of `team` its merged `max` no longer holds, read from `settings.yml` and the records alone
-        (§4.9 *Scaling with the work*, §6 rule 14; TD-1545): every one on a team at `off`, every one of a line or seat
-        stored at `0`, and one whose name's number (`grind-6`, `fc-ao-3`) is past its line's written ceiling. A line
-        with no key is on its default, which only the definition reads, so nothing of it is read as surplus here.
-        This home's records alone, none superseded."""
-        ceiling = (settings_mod.teams(settings_mod.load()).get(team) or {}).get("max")
-        if ceiling is None:
-            return []
-        out = []
-        for r in records:
-            if not work_mod.held_extra(r) or r.host != self.host or r.superseded_by:
-                continue
-            line = str(r.scale.get("line") or "")
-            top = 0 if ceiling == "off" else ceiling.get(line) if isinstance(ceiling, dict) else None
-            if top is None:
-                continue
-            k = r.name[len(line) + 1 :] if line and r.name.startswith(f"{line}-") else ""
-            if top == 0 or (k.isdigit() and int(k) > top):
-                out.append(r)
-        return out
-
-    async def _reconcile_extras(self, team: str, records: list[Session], why: str) -> None:
-        """Rule 8's and a schedule's start first drop the held extras the merged `max` no longer holds (§6 rule 14,
-        TD-1545): each forgotten, as a Start's reconcile removes one; one with unread mail is said and left, its
-        mail waiting for a fill. The missing ones are never written here: an extra's launch record is the one the
-        line's next kept member would get, which only a definition gives, so they wait for the person's next Start
-        or Apply (§4.9 *An extra*)."""
-        try:
-            past = self._extras_past(team, records)
-        except Exception:  # noqa: BLE001 — a reading's surprise is a log line, never the team's start
-            log.exception("%s: %s's start could not read the held extras past the max", team, why)
-            return
-        for r in past:
-            if r.unread():
-                log.info("%s: %s's start keeps the held extra past the max — its mail waits", self._address(r), why)
-                continue
-            try:
-                await self.rpc_remove(r.id)
-                log.info("%s: %s's start removed the held extra past the max", self._address(r), why)
-            except Exception as e:  # noqa: BLE001 — one record's removal is never the team's start
-                log.warning("%s: the held extra past the max was not removed: %s", self._address(r), e)
-
-    def _work_replays(self, records: list[Session], now: datetime) -> list[Session]:
-        """What a start by rule 8 replays: the team's crew records that ended — the wound-down reading
-        has every one that is not a seat declared — seats included, none superseded, suspended, at
-        its ceiling, sat out by the team's flow (§4.9c: not started until a flow that uses it returns)
-        or without a launch record (no launch record, no start: the rule never invents a
-        team). A seat's `fill` entries are not counted toward `RESTART_CEILING`, as rule 3 never counts
-        them (the techlead's read of #792). The records other ones name as a controller come first, so
-        the lead is up before its members, as a person's start makes it."""
-        out = []
-        for r in work_mod.crew(records):
-            if r.state not in work_mod.DEAD or r.superseded_by or r.suspended or r.restart_ceiling:
-                continue
-            if work_mod.sat_out(r) or r.run_only or r.scale:
-                # it did not end by the team's own ending: its flow sat it out (§4.9c); a run-only member is
-                # never replayed, an exited one included, which no Close marks (§4.9, TD-1166); an extra is
-                # filled by rules 3 and 14 at the work, never by a start (§4.9 *Scaling with the work*)
-                continue
-            recent = agent_common._counted(r.restarts, now, fills=False)
-            if len(recent) >= RESTART_CEILING:
-                continue
-            if not (paths.launch_dir() / f"{self._address(r)}.json").is_file():
-                continue
-            out.append(r)
-        leads = {c for r in out for c in self._ctl(r)}
-        return sorted(out, key=lambda r: (self._address(r) not in leads, r.name, r.id))
-
-    def _work_held(
-        self,
-        replays: list[Session],
-        started: list[str],
-        conf: dict[str, Any],
-        now: datetime,
-        team: str,
-        records: list[Session] | None = None,
-        standing: Any = None,
-        worked: Collection[str] = (),
-    ) -> dict[str, Any] | None:
-        """The bound that holds rule 8's start back, in the design's order, or None (§6 rule 8): a
-        member's profile over its usage line; the team's stop time passed and not cleared;
-        `WORK_STARTS_DAY` idle starts in the day — `started` less the `worked` ones (`_work_worked`,
-        TD-1462); a start inside `WORK_EARLY` of the last, worked or not; its repo over the team's
-        balance line (`_work_balance`). Nothing to replay holds it too: the row of `ask` is the
-        person's way to start a team the rule cannot. A standing balance hold that an earlier bound
-        displaces is kept beside it as `balance`, so a failed reading when that bound lifts does not
-        start a team that was over its line (TD-330)."""
-        prior = _balance_hold(standing)
-        kept = {"balance": prior} if prior is not None else {}
-        if not replays:
-            return {"why": "nothing", **kept}
-        for profile in dict.fromkeys(r.profile for r in replays):
-            if (over := self._profile_over(profile, now, team)) is not None:
-                # the window's reset, when the reading has one, so the row can say when the hold lifts
-                resets = {"resets": over["resets"]} if over.get("resets") else {}
-                return {"why": "usage", "profile": profile, **resets, **kept}
-        until = conf.get("until")
-        with contextlib.suppress(TypeError, ValueError):
-            if until and _parse(str(until)) <= now:
-                return {"why": "until", "until": str(until), **kept}
-        idle = [t for t in started if t not in worked]
-        if len(idle) >= agent_common.WORK_STARTS_DAY:
-            return {"why": "day", "count": len(idle), **kept}
-        if started and _recent(started[-1], now, agent_common.WORK_EARLY):
-            return {"why": "early", "started": started[-1], **kept}
-        return self._work_balance(conf.get("balance"), records or replays, now, prior)
-
-    def _work_balance(
-        self, bal: dict[str, Any] | None, records: list[Session], now: datetime, standing: Any = None
-    ) -> dict[str, Any] | None:
-        """Rule 8's fifth bound (§6 *Balance*): the team's lines read by the rule itself, since the mark
-        went with the team's last live member — against every registry root its records name, either
-        crossing counts, as `_balance_mark` reads a live team, and for `review` the queue at its seats,
-        which keep their inbox when they end, against the shortest bound its records carry.
-        `{why: balance, repo, crossed}` when a line is crossed. A reading that cannot be told writes no
-        new hold and lifts none (a failed reading crosses nothing and clears nothing); a standing hold
-        whose repo, lines and limits are unchanged is kept as it stands, so an age's `value` is the
-        crossing's and the tick writes nothing while it holds (the techlead's read of #799)."""
-        if not bal:
-            return None
-        records = [r for r in records if not r.superseded_by]  # a resumed record's successor holds its inbox
-        roots = sorted({r.repo for r in records if r.repo and r.repo in self._repos})
-        waiting = [str(w["oldest"]) for r in records if r.seat is not None and (w := r.prs_waiting(home=self.host))]
-        bounds = [d for r in records if (d := balance_mod.span((r.review or {}).get("bound")))]
-        got = balance_mod.crossed(
-            bal, roots, self._repos, min(waiting) if waiting else None,
-            min(bounds) if bounds else balance_mod.REVIEW_BOUND, now,
-        )  # fmt: skip
-        kept = _balance_hold(standing)
-        if got is None:
-            return kept
-        if not got[0]:
-            return None
-        if kept is not None and kept.get("repo") == got[1] and _lines(kept.get("crossed")) == _lines(got[0]):
-            return kept
-        return {"why": "balance", "repo": got[1], "crossed": got[0]}
-
-    async def _finished_pass(self, now: datetime) -> None:
-        """Rule 9 (design §6 *Finished is the home's reading*, TD-241): on every tick at the home,
-        each team whose records read **finished** (`work.finished`, the card's own *concluded*) with
-        no restart wanted, for `FINISHED_SETTLE`, is wound down by the home itself — its finished
-        members closed under the wrap-up's safety check, its manager told once and closed after
-        `WRAPUP_GRACE`, and the person told what the manager did not say. When the reading first held
-        is kept in memory per team and dropped the tick it stops holding. One team's surprise is a
-        log line, never another's. Nothing winds a team down after the cut-over (§4.9e)."""
-        if self.mode != "home" or self._first_shape_off:
-            return
-        by_team: dict[str, list[Session]] = {}
-        for r in self._graph().values():
-            if r.team:
-                by_team.setdefault(r.team, []).append(r)
-        firsts: dict[str, datetime] = {}
-        for team in sorted(by_team):
-            try:
-                first = await self._finished_team(team, by_team[team], now)
-            except Exception:  # noqa: BLE001 — one team's surprise is a log line, never the others'
-                log.exception("reading whether %s has finished failed", team)
-                first = self._finished_first.get(team)  # a surprise is not the reading no longer holding
-            if first is not None:
-                firsts[team] = first
-        self._finished_first = firsts
-        live = [r for rs in by_team.values() for r in rs if r.state not in work_mod.DEAD]
-        marked = {self._address(r) for r in live if r.wind_down}
-        self._wind_first = {a: w for a, w in self._wind_first.items() if a in marked}  # a mark gone, or its record
-        for team in [t for t in self._finished_owed if t not in by_team]:
-            del self._finished_owed[team]  # its records are forgotten: nothing left to announce
-
-    def _finished_view(self, r: Session, now: datetime) -> dict[str, Any]:
-        """What `work.finished` reads of a record, as this host addresses it: a node's member names
-        its controllers in its own host's form (§4.4a), and the manager is found by address; a live
-        subagent is read at the tick's `now`, as the view reads it at its own (§4.2, TD-734); its held
-        asks and its declared claims, as the page's view carries them, for the reader's wait (TD-854)."""
-        return {
-            "id": self._address(r),
-            "name": r.name,
-            "state": r.state,
-            "pane": r.pane,
-            "unattended": r.unattended,
-            "superseded_by": r.superseded_by,
-            "seat": r.seat,
-            "capabilities": r.capabilities,
-            "controllers": self._ctl(r),
-            "out_of_work": r.out_of_work,
-            "restart_wanted": r.restart_wanted,
-            "wind_down": r.wind_down,
-            "subagents_live": agent_common.subagents_live(r, now),
-            "shells_live": agent_common.shells_live(r, now),
-            "prs_waiting": r.prs_waiting(home=self.host),
-            "progress": [
-                {"ref": e.ref, "status": e.status, "source": e.source, "pr": e.pr, "review_pr": e.review_pr}
-                for e in r.progress
-                if e.status == "claimed" and e.source == "declared"
-            ],
-        }
-
-    async def _finished_team(self, team: str, records: list[Session], now: datetime) -> datetime | None:  # noqa: C901 — TD-3733
-        """One team's pass of rule 9: when its reading first held, to keep for the next tick, or None
-        when it does not hold or the wind-down is over."""
-        views, top, manager, members = self._finished_read(records, now)
-        wound = await self._wind_down_close(members, now)
-        if wound:
-            views, top, manager, members = self._finished_read(records, now)  # its closes are read first
-        marked = self._run_marks(team, records, top)
-        if marked:
-            self._finished_owed.pop(team, None)  # a Wind down's ending: nothing is owed by the reading (TD-1898)
-        if (
-            wound
-            and (manager is None or manager.state in work_mod.DEAD)
-            and not work_mod.closed_finished(manager)  # a manager rule 9 closed was told then, and never twice
-            and not any(r.state not in work_mod.DEAD for r in marked)
-        ):
-            # with no live manager, the tick whose close leaves no live marked member is the one that tells
-            # (a session's press; the person's own writes nothing, `_finished_tell` reads which)
-            self._finished_tell(team, records, manager, now)
-            await self._push_changes()
-        wound_by = self._wound_down_by(marked)
-        first = self._finished_first.get(team)
-        led = manager is not None and manager.state not in work_mod.DEAD
-        if (
-            team in self._finished_owed
-            and not members
-            and not led
-            and not (manager is not None and manager.finished_sent_at)
-        ):
-            # the member left open with work is gone by another hand — a person's Close, a kill —
-            # and nobody live announced the team: the note is written now, whoever ended it
-            since = self._finished_owed.pop(team)
-            if not work_mod.closed_finished(manager):
-                self._finished_tell(team, records, manager, since)
-                await self._push_changes()
-            return None
-        if manager is not None and manager.finished_sent_at:
-            # the manager's half: from the send on the reading is no longer asked of it — its last
-            # acts are work — and only a member live and not finished takes the wind-down back
-            since = first or _parse(manager.finished_sent_at) - agent_common.FINISHED_SETTLE
-            if self._taken_back(team, manager, members, views):
-                await self._push_changes()
-                return None
-            for m in members:
-                # one left open with work is closed once it is pushed, the manager live or gone
-                if not m.wind_down:
-                    await self._finished_close(m)
-            if manager.state in work_mod.DEAD:
-                # one that closed itself after the line is marked by `_finished_closed_managers`, ahead of rule 1
-                # and the seats' fill in the tick (TD-1898); one that `exited` is rule 1's or a person's
-                return None
-            grace = now - _parse(manager.finished_sent_at) >= agent_common.WRAPUP_GRACE
-            if grace and await self._finished_close(manager, wound_down_by=wound_by):
-                self._mark_closed(manager, "finished", wound_down_by=wound_by)
-                self._save(manager)
-                self._finished_tell(team, records, manager, since)
-                await self._push_changes()
-                return None
-            return since
-        reading = work_mod.finished(views, waiting=work_mod.waiting_of(self.person_inbox), home=self.host)
-        if reading is None or reading["why"] or reading["restart"]:
-            self._finished_owed.pop(team, None)  # at work again, or started again: nothing is owed
-            return None  # not finished, or one that wants another run: rule 2's
-        first = first or now
-        if now - first < agent_common.FINISHED_SETTLE:
-            return first
-        closed = [m for m in members if await self._finished_close(m)]
-        left = [m for m in members if m not in closed]
-        if closed:
-            log.info("rule 9: %s finished — closed %s", team, ", ".join(m.name for m in closed))
-        await self._run_ended_marks(records, concluded=True)  # its closes marked theirs; an exited one too
-        if manager is None or manager.state in work_mod.DEAD:
-            if left:
-                # one left open with work: the note waits for the tick that finds the last one gone,
-                # kept in memory as the settle is, so a close by a person is announced too (TD-256);
-                # never for a Wind down's team, whose ending the person or a session already made (TD-1898)
-                if not marked:
-                    self._finished_owed.setdefault(team, first)
-                return first
-            self._finished_owed.pop(team, None)
-            if closed and not marked and not work_mod.closed_finished(manager):
-                # nobody live to tell; one rule 9 closed was announced then, and is never told twice
-                self._finished_tell(team, records, manager, first)
-                await self._push_changes()
-            return None
-        if manager.suspended:
-            return first
-        if manager.host != self.host:
-            # a node's manager gets no line and the close alone, routed as rule 2 routes one
-            if await self._finished_close(manager, wound_down_by=wound_by):
-                self._mark_closed(manager, "finished", wound_down_by=wound_by)
-                self._save(manager)
-                self._finished_tell(team, records, manager, first)
-                await self._push_changes()
-                return None
-            return first
-        line = (
-            "[shiftlead] your team is finished: every member has declared. Make your last acts — "
-            "`ao progress none`, the note to the person — then `ao close` yourself"
-        )
-        if wound_by:  # a Wind down's run, whose members may have closed undeclared (TD-1898)
-            who = self._wound_by_words(wound_by, manager, records)
-            line = line.replace(
-                "your team is finished: every member has declared",
-                f"your team was wound down by {who}; its members are closed",
-            )
-        if manager.state == "idle" and await self._policy_send(manager, line):
-            manager.finished_sent_at = now_iso()
-            log.info("rule 9: %s finished — its manager %s told", team, manager.name)
-            self._save(manager)
-            await self._push_changes()
-        return first
-
-    def _finished_read(
-        self, records: list[Session], now: datetime
-    ) -> tuple[list[dict[str, Any]], dict[str, Any] | None, Session | None, list[Session]]:
-        """Rule 9's reading of one team's records: their views, the manager's view (`work.manager_of` over the
-        unattended, unsuperseded ones) and its record, and the live members that are neither it nor a seat."""
-        by_address = {self._address(r): r for r in records}
-        views = [self._finished_view(r, now) for r in records]
-        mine = [v for v in views if v["unattended"] is not False and not v["superseded_by"]]
-        top = work_mod.manager_of(mine)
-        manager = by_address[top["id"]] if top is not None else None
-        members = [
-            by_address[v["id"]] for v in mine if v["seat"] is None and v is not top and v["state"] not in work_mod.DEAD
-        ]
-        return views, top, manager, members
-
-    def _taken_back(self, team: str, manager: Session, members: list[Session], views: list[dict[str, Any]]) -> bool:
-        """Rule 9's take-back after the manager's line: a member live and not finished — at work, wanting a
-        restart, undeclared, or waiting on the person or a reader (TD-854) — clears `finished_sent_at`, saved;
-        a marked member is the wind-down close's alone and is passed over (TD-1898). True when it was taken back."""
-        asked = work_mod.waiting_of(self.person_inbox)
-        held = work_mod.held_asks(views, home=self.host)
-        if not any(
-            m.state != "idle"
-            or m.restart_wanted
-            or not m.out_of_work
-            or asked.get(self._address(m))
-            or held.get(self._address(m))
-            for m in members
-            if not m.wind_down
-        ):
-            return False
-        manager.finished_sent_at = None
-        self._save(manager)
-        log.info("rule 9: %s has a member at work again — the wind-down is off", team)
-        return True
-
-    async def _finished_closed_managers(self, now: datetime) -> None:
-        """Rule 9's mark on a manager that closed itself after its line (design §6 rule 9, TD-1898): at the home,
-        each team whose manager is `closed` with `finished_sent_at` set and no rule 9 mark yet — unless a member
-        is at work again, which takes the wind-down back — is marked `closed_for: {why: finished}` with this
-        run's `wound_down_by`, saved, and the person told. A step of its own ahead of `_keep_running` in the tick,
-        so no seat's fill reads that end before it carries the key; `_finished_team` then finds it marked. Off after
-        the cut-over, with the rest of rule 9 (§4.9e)."""
-        if self.mode != "home" or self._first_shape_off:
-            return
-        by_team: dict[str, list[Session]] = {}
-        for r in self._graph().values():
-            if r.team:
-                by_team.setdefault(r.team, []).append(r)
-        for team in sorted(by_team):
-            records = by_team[team]
-            try:
-                views, top, manager, members = self._finished_read(records, now)
-                if manager is None or manager.state != "closed" or not manager.finished_sent_at:
-                    continue
-                if work_mod.closed_finished(manager):
-                    continue
-                if self._taken_back(team, manager, members, views):
-                    await self._push_changes()
-                    continue
-                first = self._finished_first.get(team)
-                since = first or _parse(manager.finished_sent_at) - agent_common.FINISHED_SETTLE
-                self._mark_closed(
-                    manager, "finished", wound_down_by=self._wound_down_by(self._run_marks(team, records, top))
-                )
-                self._save(manager)
-                self._finished_tell(team, records, manager, since)
-                await self._push_changes()
-            except Exception:  # noqa: BLE001 — one team's surprise is a log line, never the others'
-                log.exception("reading whether %s's manager closed itself failed", team)
-
-    @staticmethod
-    def _wound_down_by(marks: list[Session]) -> str | None:
-        """Who wound this run down (§4.9a *The manager is not marked*, TD-1898): `person` where any of this run's
-        member marks is the person's, else the newest mark's `by`; None with no mark of this run."""
-        bys = [
-            (str(r.wind_down.get("at") or ""), r.wind_down.get("by")) for r in marks if isinstance(r.wind_down, dict)
-        ]
-        if not bys:
-            return None
-        if any(by == "person" for _, by in bys):
-            return "person"
-        by = max(bys, key=lambda x: x[0])[1]
-        return str(by) if by else None
-
-    def _wound_by_words(self, by: str | None, manager: Session | None, records: list[Session]) -> str:
-        """`by` as the manager's line and the note name it: *the person*, *you* where it is the manager's own id,
-        else that session's name where a record of the team (or the home's) is it, else the id as written."""
-        if by == "person":
-            return "the person"
-        if manager is not None and by in (manager.id, self._address(manager)):
-            return "you"
-        for r in [*records, *self._graph().values()]:
-            if by in (r.id, self._address(r)):
-                return r.name
-        return str(by)
-
-    async def _wind_down_close(self, members: list[Session], now: datetime) -> bool:
-        """Rule 9's wind-down close (design §4.9a *A wind-down closes its members*, §6 rule 9 *A wind-down's
-        close*, TD-1898): each live member carrying a Wind down's mark (`members` leaves out the manager, whose
-        mark is inert, and the seats), idle with no live subagent and no live shell, is closed through
-        `_finished_close(why="wind_down")` once it has settled — its mark's `waits` false (nothing was sent);
-        or a turn after the mark's `at`, then `SEND_STALL_SECONDS` idle on the home's clock; or `WRAPUP_GRACE`
-        past the first tick that read the mark — whatever `work.finished` reads. One the close leaves open is
-        tried again each tick, never killed. True when it closed one."""
-        closed = False
-        for m in members:
-            mark = m.wind_down
-            if not isinstance(mark, dict) or m.seat is not None or not m.unattended:
-                continue
-            addr, at = self._address(m), str(mark.get("at") or "")
-            kept = self._wind_first.get(addr)
-            if kept is None or kept["at"] != at:
-                kept = self._wind_first[addr] = {"at": at, "seen": now, "idle": None}  # a mark new, or moved
-            idle = (
-                m.state == "idle" and not agent_common.subagents_live(m, now) and not agent_common.shells_live(m, now)
-            )
-            if not (idle and _after(m.turn_at, at)):
-                kept["idle"] = None  # not idle, or no turn since the wrap-up's yet: the idle window starts again
-            elif kept["idle"] is None:
-                kept["idle"] = now
-            if not idle:
-                continue
-            quiet = kept["idle"] is not None and (now - kept["idle"]).total_seconds() >= agent_common.SEND_STALL_SECONDS
-            settled = mark.get("waits") is False or quiet or now - kept["seen"] >= agent_common.WRAPUP_GRACE
-            if settled and await self._finished_close(m, why="wind_down"):
-                log.info("rule 9: %s settled after its Wind down — closed", m.name)
-                self._wind_first.pop(addr, None)
-                closed = True
-        return closed
-
-    def _run_marks(self, team: str, records: list[Session], top: dict[str, Any] | None) -> list[Session]:
-        """The team's records carrying a member's Wind down mark of this run (§4.9a *A mark counts for its run
-        only*, TD-1898): unattended, not superseded, not a seat, not the record `work.manager_of` names (`top`,
-        its view), whose mark is inert; live, or ended (`work.record_end`) at or after the home's
-        `teams.<team>.started_at`, or with no end written — every mark where the host record holds no start."""
-        teams = self._host_rec.get("teams")
-        rec = teams.get(team) if isinstance(teams, dict) else None
-        start = rec.get("started_at") if isinstance(rec, dict) else None
-        out = []
-        for r in records:
-            if not r.wind_down or not r.unattended or r.superseded_by or r.seat is not None:
-                continue
-            if top is not None and self._address(r) == top["id"]:
-                continue
-            end = work_mod.record_end(r) if r.state in work_mod.DEAD else None
-            if start and end and _after(str(start), end):
-                continue  # ended before this run's start: an earlier run's (an end that does not parse is none)
-            out.append(r)
-        return out
-
-    async def _finished_close(self, s: Session, why: str = "finished", wound_down_by: str | None = None) -> bool:
-        """Rule 9's close, under the wrap-up's own safety check in the tick's form (rule 2's): only an
-        `idle` record whose git fields are known and show nothing uncommitted and nothing unpushed,
+    async def _finished_close(self, s: Session, why: str) -> bool:
+        """The tick's close of a settled record, under the wrap-up's own safety check in the tick's form (rule
+        2's): only an `idle` record whose git fields are known and show nothing uncommitted and nothing unpushed,
         never a suspended one, and a node's only while its link is up. True when it was closed. A
         sit-out's close is the same close (§4.9c), under `why: sit_out`."""
         if s.state != "idle" or s.suspended or not s.unattended:
@@ -4790,8 +3745,6 @@ class TickMixin:
             return False  # its link is down: looked at again next tick (§4.4a)
         try:
             closer: dict[str, Any] = {"by": "tick", "why": why}
-            if wound_down_by:
-                closer["wound_down_by"] = wound_down_by  # who wound the run down, on the manager's close (TD-1898)
             if s.host == self.host:
                 await self.rpc_close(s.id, closer=closer)
             else:
@@ -4800,143 +3753,6 @@ class TickMixin:
             log.warning("%s: the %s close failed: %s", self._address(s), why, e)
             return False
         return s.state == "closed"
-
-    def _finished_tell(self, team: str, records: list[Session], manager: Session | None, since: datetime) -> None:  # noqa: C901 — TD-3734
-        """The announcement the manager did not make (design §6 rule 9, §4.9a): one `system` note to
-        the person — the pull requests the members reported `done` since the team's start, the
-        earliest `created` among its records that are not superseded, and each member's
-        `out_of_work.why` — written only when no `note` from the manager reached the person inbox
-        since the reading first held, so a team that dissolves is never quiet and never told twice. Nothing is
-        written for a team the person wound down (a member's mark of this run whose `by` is `person`, TD-1898):
-        the person ended it, and the page said so. Where only a session pressed it, the note is in a wound-down
-        team's words (§4.9a), its `since` the earliest `wind_down.at` among this run's marks."""
-        top = {"id": self._address(manager)} if manager is not None else None
-        marks = self._run_marks(team, records, top)
-        wound_by = self._wound_down_by(marks)
-        if wound_by == "person":
-            return
-        if marks:
-            ats = []
-            for r in marks:
-                with contextlib.suppress(TypeError, ValueError):
-                    ats.append(_parse(str(r.wind_down.get("at"))))
-            since = min(ats, default=since)
-        if manager is not None:
-            sender = self._address(manager)
-            for e in self.person_inbox:
-                try:
-                    if e.from_ == sender and e.kind == "note" and _parse(e.at) >= since:
-                        return
-                except (ValueError, TypeError):
-                    continue
-        mine = [r for r in records if r.unattended and not r.superseded_by]
-        start = min((r.created for r in mine if r.created), default="")
-        members = [r for r in mine if r.seat is None and r is not manager]
-        prs = sorted(
-            {
-                e.pr
-                for r in members
-                for e in r.progress
-                if e.status == "done" and e.pr and (not start or str(e.at) >= start)
-            }
-        )
-        said = "; its manager did not announce it" if manager is not None else ""
-        head = (
-            f"{team} was wound down by {self._wound_by_words(wound_by, None, records)}, and the host agent closed "
-            "its members once each settled. Nothing is asked of you."
-            if wound_by
-            else f"{team} finished and the host agent wound it down: every member declared out of work{said}. "
-            "Nothing is asked of you."
-        )
-        lines = [
-            head,
-            "",
-            ("Pull requests reported done since the team started: " + ", ".join(f"#{n}" for n in prs) + ".")
-            if prs
-            else "No pull request was reported done since the team started.",
-        ]
-        for r in sorted(members, key=lambda r: (r.name, r.id)):
-            why = (r.out_of_work or {}).get("why") if isinstance(r.out_of_work, dict) else None
-            if why:
-                lines.append(f"{r.name}: {why}")
-            elif wound_by:
-                lines.append(f"{r.name}: did not declare")
-        if more := self._finished_more(team, mine, members, start):
-            lines += ["", *more]
-        self._system_note(PERSON, "\n".join(lines), team=team, fold=f"wound-down:{team}")
-        log.info("rule 9: %s wound down by the tick — the person told", team)
-
-    def _finished_more(self, team: str, mine: list[Session], members: list[Session], start: str) -> list[str]:  # noqa: C901 — TD-3733
-        """What rule 9's note adds under its first lines (§4.9a *The home's note says more*, TD-468),
-        each line only when it has something to say: the members' claims left standing and their
-        drops since `start`, with each one's why; their restarts since `start` by `why`, and any at
-        the restart ceiling (a `wanted` one under the member's own why; a person's Restart and a start
-        are not the tick's restarts); the identity alarms standing on the team's records; each open
-        `ask` or `steer` a member put to the person about a reference, with its bound; and each profile the
-        records name, its window readings now beside `teams.<team>.usage_at_start`."""
-        out: list[str] = []
-        for r in sorted(members, key=lambda r: (r.name, r.id)):
-            left = [f"{e.ref} left claimed" for e in r.progress if e.status == "claimed"]
-            left += [
-                f"{e.ref} dropped" + (f" — {e.why}" if e.why else "")
-                for e in r.progress
-                if e.status == "dropped" and (not start or str(e.at) >= start)
-            ]
-            if left:
-                out.append(f"Claims left — {r.name}: {'; '.join(left)}")
-        whys: dict[str, int] = {}
-        for r in members:
-            for e in r.restarts:
-                if not isinstance(e, dict) or e.get("why") in NOT_RESTARTS:
-                    continue
-                if not start or str(e.get("at") or "") >= start:
-                    word = str(e.get("said") or e.get("why") or "restarted")
-                    word = "cache lapsed" if word == "cache" else word
-                    whys[word] = whys.get(word, 0) + 1
-        ceiling = sorted(r.name for r in members if r.restart_ceiling)
-        if whys or ceiling:
-            n = sum(whys.values())
-            said = f"{n} restart{'' if n == 1 else 's'}: " + ", ".join(
-                f"{c} {w}" for w, c in sorted(whys.items(), key=lambda x: (-x[1], x[0]))
-            )
-            if ceiling:
-                said = (said + "; " if whys else "") + "at the restart ceiling: " + ", ".join(ceiling)
-            out.append(f"Restarts — {said}")
-        alarms = [r for r in mine if r.identity_alarms]
-        if alarms:
-            n = sum(len(r.identity_alarms) for r in alarms)
-            names = ", ".join(sorted(r.name for r in alarms))
-            out.append(f"Alarms — {n} identity alarm{'' if n == 1 else 's'} standing on {names} (§4.8a)")
-        asked = work_mod.waiting_of(self.person_inbox)
-        for r in sorted(members, key=lambda r: (r.name, r.id)):
-            qs = asked.get(self._address(r)) or []
-            if qs:
-                each = [
-                    f"{q['ref']} ({q['id']}"
-                    + (
-                        f", until {work_mod.bound_words(q.get('bound'))})"
-                        if work_mod.bound_words(q.get("bound"))
-                        else ")"
-                    )
-                    for q in qs
-                ]
-                out.append(f"Open to you — {r.name}: {'; '.join(each)}")
-        at_start = ((self._host_rec.get("teams") or {}).get(team) or {}).get("usage_at_start") or {}
-        for prof in sorted({r.profile for r in mine if r.profile}):
-            now = [
-                w for w in (self._usage.get(prof) or {}).get("windows") or [] if isinstance(w, dict) and w.get("label")
-            ]
-            was = at_start.get(prof) if isinstance(at_start.get(prof), dict) else {}
-            each = []
-            for w in now:
-                if not isinstance(w.get("pct"), int | float):
-                    continue
-                then = was.get(str(w["label"]))
-                from_ = f", from {round(then)}%" if isinstance(then, int | float) else ""
-                each.append(f"{w['label']} {round(w['pct'])}%{from_}")
-            if each:
-                out.append(f"Usage — {prof}: {'; '.join(each)}")
-        return out
 
     @staticmethod
     def _owed_part(ids: list[str]) -> str | None:
@@ -5014,48 +3830,6 @@ class TickMixin:
                 self.store.save(s)
                 return False
         return True
-
-    def _mark_team_start(self, team: str, but: Session | None = None) -> None:
-        """A start of `team` (§4.9a *The home's note says more*, TD-468): `ao team start`'s creates, a
-        schedule's start and rule 8's — each counts only when no unattended record of the team runs
-        but `but`, the one being started. The home's usage readings now (the `usage` RPC's windows)
-        are kept as `teams.<team>.usage_at_start: {profile: {window: pct}}` on the host record,
-        replacing the last start's; with no reading the key goes; `teams.<team>.started_at` is the start's own
-        instant, which `_run_marks` reads so a Wind down's mark counts for its run only (TD-1898). At the home only."""
-        if self.mode != "home" or not team:
-            return
-        for r in self._graph().values():
-            # a live seat is passed over (§4.9a *A busy seat is left alone*, TD-1569): a start that leaves one running,
-            # and rule 8's replay while one is live, write the reading
-            if r is but or r.team != team or not r.unattended or r.superseded_by or r.seat is not None:
-                continue
-            if r.state not in ("exited", "closed", "scheduled"):
-                return
-        readings: dict[str, dict[str, float]] = {}
-        for prof, reading in self._usage.items():
-            windows = {
-                str(w["label"]): w["pct"]
-                for w in (reading or {}).get("windows") or []
-                if isinstance(w, dict) and w.get("label") and isinstance(w.get("pct"), int | float)
-            }
-            if windows:
-                readings[prof] = windows
-        teams = self._host_rec.setdefault("teams", {})
-        rec = teams.get(team) if isinstance(teams.get(team), dict) else {}
-        # this run's own instant, so a Wind down's mark counts for its run only (§4.9a, TD-1898)
-        rec["started_at"] = now_iso()
-        if readings:
-            rec["usage_at_start"] = readings
-        else:
-            rec.pop("usage_at_start", None)
-        if rec:
-            teams[team] = rec
-        else:
-            teams.pop(team, None)
-        try:
-            self.host_store.save(self._host_rec)
-        except OSError:
-            log.exception("writing the home's host record failed")
 
     def _movable(self, s: Session) -> bool:
         """Whether `s` is one the tick may move down its login list (§4.9e *A session moves down the list*): an
@@ -5282,11 +4056,11 @@ class TickMixin:
         so the count survives the restart it counts. A replay that fails keeps its entry with `error`
         and counts all the same, save a node's refusal of a built-in seat's or the director's list before anything
         is made (`_node_list_refused`), which writes no entry and counts toward no ceiling (§4.9d *How each one
-        runs*). `mark` adds to the entry (rule 8's `ids`, what a start was for).
+        runs*). `mark` adds to the entry (what a start was for).
         `closing` is a line the prompt ends with, after it is filled again or stored (a manager on
         call's cause, `filled_for`, TD-410; a login move's handoff, §4.9e); no other replay adds one.
         `held` writes the record alone, `closed` with no pane (`create` with `held`), for rule 3 to
-        fill once something is due, and the entry carries `held: true` (rule 8's start of a seat, TD-660).
+        fill once something is due, and the entry carries `held: true` (a start of a seat, TD-660).
         A start the tmux server would refuse here (§4.1, TD-2514) is not attempted: no entry, nothing counted.
         Every caller but a scheduled start (whose `start_of` moves the mail itself) passes `keep_mail`:
         the closed run's mail is the new record's, so a reply to its `ask` still has a thread (TD-352).
@@ -5294,12 +4068,6 @@ class TickMixin:
         (`agent_common._reported`) — since the new record keeps none of the old one's `progress` (§4.9a, TD-245)."""
         if not held and await self._start_refused(s, _started_on(extra), extra):
             return  # the server's refusal is the home's, not the member's: no entry, no ceiling (§4.1, TD-2514)
-        if why in (
-            "start",
-            "schedule",
-            "work",
-        ):  # a start time's, a schedule's and rule 8's: the team's, if none of it runs
-            self._mark_team_start(s.team, but=s)
         now = datetime.now(UTC)
         entry: dict[str, Any] = {
             "at": now.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
@@ -11127,26 +9895,6 @@ def _prune_drafts(  # noqa: C901 — TD-3733
             log.warning("could not prune draft %s: %s", folder, e)
 
 
-def _start_worked(start: str, records: list[Session]) -> bool:
-    """Whether rule 8's start at `start` was worked (`TickMixin._work_worked`, TD-1462): a record whose
-    newest `restarts` entry is that start's own and that declared a claim or a done after it."""
-    for r in records:
-        last = r.restarts[-1] if r.restarts else None
-        if not isinstance(last, dict) or last.get("why") != "work" or last.get("start") != start:
-            continue
-        try:
-            at = _parse(str(last.get("at")))
-        except (TypeError, ValueError):
-            continue
-        for p in r.progress:
-            if p.source != "declared" or p.status not in ("claimed", "done"):
-                continue
-            with contextlib.suppress(TypeError, ValueError):
-                if _parse(str(p.at)) > at:
-                    return True
-    return False
-
-
 def _recent_files(directory: str) -> list[dict[str, Any]] | None:
     """A record's recent files (§4.2 *The record's `files`*, TD-538): what the work in `directory` changed
     against `merge-base HEAD origin/<default>` by the cadence's default-branch rule — the tree alone with
@@ -11160,22 +9908,6 @@ def _span(seconds: float) -> str:
     if m < 120:
         return f"{m}m"
     return f"{m // 60}h" if m < 48 * 60 else f"{m // 1440}d"
-
-
-def _lines(crossed: Any) -> list[tuple[Any, Any]]:
-    """A balance crossing's lines and limits, without the numbers that move with the clock."""
-    return [(c.get("line"), c.get("limit")) for c in crossed or [] if isinstance(c, dict)]
-
-
-def _balance_hold(held: Any) -> dict[str, Any] | None:
-    """The balance hold a standing `held` carries (§6 rule 8's fifth bound): the hold itself, or the one
-    kept beside another bound that displaced it (`_work_held`); None when it carries none."""
-    if not isinstance(held, dict):
-        return None
-    if held.get("why") == "balance":
-        return held
-    inner = held.get("balance")
-    return inner if isinstance(inner, dict) and inner.get("why") == "balance" else None
 
 
 def _instant(value: Any) -> datetime | None:

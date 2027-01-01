@@ -286,33 +286,6 @@ def test_a_load_with_rows_kept_and_a_run_live_asks_no_queue_repos_or_doing_log(h
     assert waiting(got) == {"g3"}
 
 
-def test_the_lanes_of_a_team_with_no_session_are_read_from_the_readings_held(home, drawn, monkeypatch):
-    handed: list = []
-
-    def lanes(call, org, name, host):
-        handed.append(call("repos"))
-        return {"roles": {}, "ids": ["TD-1", "TD-2"], "line": "two entries"}
-
-    monkeypatch.setattr(teamrun, "lanes", lanes)
-    monkeypatch.setattr(ui, "DEFS_TTL", 0)  # the lanes' reading is always past its time
-    with TestClient(app()) as c:
-        built(c)
-        with c.websocket_connect("/events") as ws:
-            page = Page(ws)
-            assert until(page.groups)
-            home.asked.clear()
-            assert c.get("/").status_code == 200
-            assert "repos" not in home.request_reads()
-            assert "its lanes hold 2 entries" in c.get("/").text
-            # and a making of the run's groups
-            n, made = len(page.groups()), len(handed)
-            home.asked.clear()
-            home.push({"event": "doing", "team": "grind", "entry": {"id": "g2", "text": "next", "at": NOW}})
-            assert until(lambda: len(page.groups()) > n and len(handed) > made)
-            assert not [m for m, _ in home.asked if m == "repos"], home.asked
-    assert all(list(r) == [home.root] for r in handed)
-
-
 def test_a_count_past_the_runs_asks_the_repos(home, monkeypatch):
     monkeypatch.setattr(rows_mod, "WAIT", 0.1)
     with TestClient(app()) as c:
@@ -819,7 +792,7 @@ def test_the_repo_page_takes_its_asked_rows_by_the_same_function_as_the_heads(ho
 
     def keep(*a, **k):
         if k.get("only"):
-            needs.append([e["id"] for e in a[7]])
+            needs.append([e["id"] for e in a[6]])
         return groups(*a, **k)
 
     monkeypatch.setattr(ui, "team_groups", keep)

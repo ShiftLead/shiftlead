@@ -26,7 +26,6 @@ VERBS = [
     ["team", "size", "t", "w", "2"],
     ["team", "max", "t", "w", "2"],
     ["team", "add", "t", "w"],
-    ["team", "on-work", "t", "off"],
 ]
 
 

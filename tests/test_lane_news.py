@@ -1060,34 +1060,23 @@ async def test_a_designs_answer_is_joined_before_either_store_of_a_fresh_board_r
 async def test_who_is_a_designer_to_reach(agent, tmp_path):
     """TD-1705 (design §6 rule 6 *save a design's answer*): a supervised member of the repo whose lane holds
     `design-first` is a designer to reach while live; a seat, an extra, another repo's or a sat-out one never is;
-    one that ended counts only where rule 8 would start it — it finished while its team runs on."""
+    one that ended never counts."""
     await park_ticks(agent)
     led = [_e("TD-001")]
     async with LocalClient() as person:
         gri = await _finished(agent, person, tmp_path, "g", ["free-pick"], led, team="t", out_of_work=None)
         des = await _finished(agent, person, tmp_path, "d", ["design-first"], led, team="t")
         root = str(tmp_path)
-        assert [d["id"] for d in agent._designers(root, {})] == [des]
+        assert [d["id"] for d in agent._designers(root)] == [des]
         rec = agent.sessions[des]
         for k, v in (("seat", {"trigger": "questions"}), ("scale", {"of": "d"}), ("repo", "/elsewhere"),
                      ("closed_for", {"why": "sit_out"}), ("run_only", True), ("supervised", False)):  # fmt: skip
             was = getattr(rec, k)
             setattr(rec, k, v)
-            assert agent._designers(root, {}) == [], k
+            assert agent._designers(root) == [], k
             setattr(rec, k, was)
-        rec.state = "closed"  # declared out of work, its team running on: rule 8 would start it
-        assert [d["id"] for d in agent._designers(root, {})] == [des]
-        assert agent._designers(root, {"t": {"on_work": "off"}}) == [], "under off rule 8 starts nothing"
-        rec.out_of_work = None  # ended without declaring: rule 8 would not start it
-        assert agent._designers(root, {}) == []
-        # its whole team wound down (every member ended, each declared): rule 8 starts it, so it counts
-        rec.out_of_work = {"at": "2026-09-27T20:00:00Z", "why": "nothing pickable"}
-        g = agent.sessions[gri]
-        g.state, g.out_of_work = "closed", {"at": "2026-09-27T20:00:00Z", "why": "nothing pickable"}
-        assert [d["id"] for d in agent._designers(root, {})] == [des]
-        g.out_of_work = None  # the grinder ended without declaring: the team stopped, not wound down
-        assert agent._designers(root, {}) == []
-        g.state = "idle"
+        rec.state = "closed"  # ended, declared or not: nothing starts a dead designer for work
+        assert agent._designers(root) == []
         rec.state = "idle"
         for sid in (gri, des):
             await person.call("kill", id=sid)

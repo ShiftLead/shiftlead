@@ -1754,8 +1754,8 @@ def test_the_row_draws_its_standing_and_hands_its_refs_to_reply(tmp_path, monkey
 def test_a_decided_lines_waiting_words_name_its_work_orders_holder_or_the_teams_that_pick_it(tmp_path):
     """TD-384 slice 2 (§4.5 screen 6): a decided line is a work order, `board:<key>` by the repo's
     own reader — a lease on it is *holds board:<key>*; held by nobody and its session gone, it is
-    *pickable by <team>* for each team whose `free-pick` lane takes it, with the team's wound-down
-    state when none is live; a `fyi` line and a repo no team services keep the next reader."""
+    *pickable by <team>* for each team whose `free-pick` lane takes it, with *stopped — Start it*
+    when none is live; a `fyi` line and a repo no team services keep the next reader."""
     from sessionorc import workorders
     from shiftlead.ui.inbox import board_waiting_on
 
@@ -1779,15 +1779,14 @@ def test_a_decided_lines_waiting_words_name_its_work_orders_holder_or_the_teams_
     assert board_waiting_on(row, [{**g1, "progress": [lease]}], now) == f"waiting on g1 — holds {ref}"
     assert board_waiting_on(row, [g1], now) == "pickable by grind"
     down = {**g1, "state": "exited", "out_of_work": {"at": "2026-10-04T10:00:00Z", "why": "nothing pickable"}}
-    assert board_waiting_on(row, [down], now) == "pickable by grind · grind wound down — starts on `on_work`"
-    assert board_waiting_on(row, [down], now, {"grind"}) == "pickable by grind · the start row is in Needs you"
-    # a team that stopped rather than wound down (nobody declared) is never started by rule 8 (TD-781)
+    assert board_waiting_on(row, [down], now) == "pickable by grind · grind stopped — Start it"
+    # whatever its members declared
     stopped = {**g1, "state": "exited"}
     assert board_waiting_on(row, [stopped], now) == "pickable by grind · grind stopped — Start it"
-    # a seat that never declares does not keep its team from *wound down*; a person's session is not its crew
+    # a seat or a person's session that has ended makes no team live
     seat = {**stopped, "id": "ao-t1", "name": "t1", "seat": "techlead"}
     mine = {**stopped, "id": "ao-p1", "name": "p1", "unattended": False}
-    assert board_waiting_on(row, [down, seat, mine], now).endswith("grind wound down — starts on `on_work`")
+    assert board_waiting_on(row, [down, seat, mine], now).endswith("grind stopped — Start it")
     # a lane that takes no free-pick work, a fyi line, and no team: the next reader
     nobody = "waiting on the next session to read repo's board"
     assert board_waiting_on(row, [{**g1, "lane": ["design-first"]}], now) == nobody

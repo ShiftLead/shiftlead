@@ -128,7 +128,7 @@ def test_a_long_list_sends_its_newest_ten_and_the_numbers_of_every_row(tmp_path,
     # every rail line and heading reads as the page sent whole, and the other sections are whole
     for pattern in (r'class="railn">([^<]*)<', r'class="meta" id="n-\w+">([^<]*)<'):
         assert re.findall(pattern, cut) == re.findall(pattern, whole)
-    for key in ("needs", "steering", "waiting", "later", "snoozed"):
+    for key in ("needs", "steering", "waiting", "snoozed"):
         assert _ids(_box(cut, key)) == _ids(_box(whole, key)), key
 
 

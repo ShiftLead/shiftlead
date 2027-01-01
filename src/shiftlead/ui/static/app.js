@@ -2152,10 +2152,10 @@
   const PRESS_VERBS = {
     board_done: "checking off…", board_snooze: "snoozing…", board_decide: "deciding…", board_hand: "handing…", board_reply: "sending…",
     board_notright: "deciding…", board_add: "writing…", ledger: "deciding…", ledger_reply: "deciding…", ledger_start: "starting…", snooze: "snoozing…", attention_snooze: "snoozing…",
-    dismiss: "dismissing…", identity_ack: "dismissing…", clear_work: "dismissing…",
+    dismiss: "dismissing…", identity_ack: "dismissing…",
     clear_mark: "dismissing…", killed_dismiss: "dismissing…", notice_offer: "offering…", notice_dismiss: "dismissing…", pr_hand: "handing over…", unmail: "deleting…", allow: "sending…", deny: "sending…",
     reply: "sending…", answer: "sending…", gowithit: "sending…", notclear: "sending back…", "not-clear": "sending back…", hand_look: "sending…", identity_log: "logging…",
-    suspend: "suspending…", promote: "promoting…", ci_rerun: "re-running…", prefs_accept: "committing…", prefs_discard: "discarding…", prefs_groom: "asking…", prefs_interview: "starting…", work_start: "starting…", restart: "restarting…",
+    suspend: "suspending…", promote: "promoting…", ci_rerun: "re-running…", prefs_accept: "committing…", prefs_discard: "discarding…", prefs_groom: "asking…", prefs_interview: "starting…", restart: "restarting…",
     resume: "resuming…", "reopen-push": "resuming…", "resume-form": "resuming…", pause: "pausing…",
     "switch-profile": "switching…",  // a `limited` record's Switch profile… (§4.5a, TD-2841)
     mode: "switching…",  // the held row's Hand back (§4.5a *Inbox row: held · mail waiting*, TD-1440)
@@ -2164,7 +2164,7 @@
   };
   const PRESS_NOT = {
     board_done: "checked off", board_snooze: "snoozed", snooze: "snoozed", attention_snooze: "snoozed",
-    dismiss: "dismissed", identity_ack: "dismissed", clear_work: "dismissed",
+    dismiss: "dismissed", identity_ack: "dismissed",
     clear_mark: "dismissed", killed_dismiss: "dismissed", notice_offer: "offered again", notice_dismiss: "dismissed", pr_hand: "handed over", unmail: "deleted", allow: "allowed", deny: "denied",
     gowithit: "sent", notclear: "sent back", identity_log: "logged", restart: "restarted", resume: "resumed", "reopen-push": "resumed",
     "switch-profile": "switched",
@@ -2172,7 +2172,7 @@
   // the presses that take their row away: it leaves as the request leaves (rule 3); a state or board
   // row leaves on any answer but Suspend and a decide, as it did on the answer before
   const PRESS_LEAVES = ["board_done", "board_snooze", "snooze", "attention_snooze", "dismiss", "identity_ack",
-    "clear_work", "clear_mark", "killed_dismiss", "notice_offer", "notice_dismiss", "pr_hand", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
+    "clear_mark", "killed_dismiss", "notice_offer", "notice_dismiss", "pr_hand", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
     "reopen-push"];
   AO.pressKey = (action, boardAct) => (action === "board" ? `board_${boardAct || ""}` : action);
   AO.pressVerb = (key) => PRESS_VERBS[key] || key;
@@ -3832,9 +3832,6 @@
       if (action === "ci_rerun") body = { owner: b.dataset.owner };
       // §4.9b (review of #5163): Accept and Discard name the proposal they were pressed on, by when it came
       if ((action === "prefs_accept" || action === "prefs_discard") && b.dataset.at) body = { at: b.dataset.at };
-      // design §4.5a **Inbox row: team start** (§6 rule 8, TD-227): **Dismiss** is `clear_work` with the
-      // team alone; **Start** is the team card's Start — the same route, its refusal in its own words
-      if (action === "clear_work") body = { team: b.dataset.team };
       // §4.5a **Inbox row: cadence check failed** / **merged without its read** (TD-258): **Dismiss**
       // is `clear_mark` on the member's record — the PR for the first, every standing crossing for the second
       if (action === "clear_mark") body = { sid: b.dataset.sid, kind: b.dataset.kind, pr: b.dataset.pr ? Number(b.dataset.pr) : null };
@@ -3845,20 +3842,6 @@
       if (action === "notice_dismiss") body = { root: b.dataset.root, key: b.dataset.key, reason: b.dataset.reason };
       // §4.5a **Inbox row: another login's PR** (TD-3151): **Hand over** is `pr_hand` with the PR and the head drawn
       if (action === "pr_hand") body = { repo: b.dataset.repo, n: Number(b.dataset.n), head: b.dataset.head };
-      // a team that runs on (§6 rule 8 *A member that finished while its team runs on*, TD-466): **Start**
-      // is `work_start` with the team, which replays the named members alone; a bound's refusal is the row's words
-      if (action === "work_start" && b.dataset.running) body = { team: b.dataset.team };
-      else if (action === "work_start") {
-        const team = b.dataset.team;
-        pressed();
-        const r = await fetch(`/api/teams/${encodeURIComponent(team)}/start`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-        let o = {}; try { o = await r.json(); } catch (e) {}
-        if (!r.ok) throw new Error(o.detail || r.statusText);
-        say(o.text || `${team}: ${(o.sessions || []).length} session${(o.sessions || []).length === 1 ? "" : "s"} started`, true);
-        (o.notes || []).forEach((w) => say(`${team}: ${w}`));
-        if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
-        return;
-      }
       // design §4.5a **Inbox row** controls (§4.10, TD-069 step 1): the person's own acts on their
       // own inbox. Each posts to `/api/person/<action>`, which calls the RPC caller-less; the agent
       // is the one that decides what may be done, and its refusal comes back as a toast.
@@ -4258,7 +4241,6 @@
       if (action === "prefs_interview" && res.id) { moving = true; location.href = `/focus/${encodeURIComponent(res.id)}`; return; }
       if (action === "prefs_groom") say(res.waits || "the director grooms your preferences at its next tick", !res.waits);
       if (["prefs_accept", "prefs_discard"].includes(action) && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
-      if (action === "clear_work") say(res.cleared ? `dismissed — ${(res.ids || []).join(", ") || "those entries"} will not ask again; a later entry does` : "nothing was waiting any more", true);
       if (action === "pr_hand") say(b.dataset.toast, true);
       if (action === "killed_dismiss") say("dismissed — no session changed; an ended one keeps its Resume on its card", true);
       if (action === "clear_mark") say(!(res.cleared || []).length ? "nothing was standing any more" : res.kind === "held" ? "dismissed — the crossings stay on the record; the next one is a note again" : "dismissed — the read stays on the record; a later failing read is a row again", true);
@@ -5729,8 +5711,7 @@
     // oxlint-disable-next-line complexity -- TD-3738
     box.addEventListener("click", (e) => {
       const b = e.target.closest("[data-team-act]");
-      // a concluded team's Start closes its sessions first, and its confirm names them (TD-099); a
-      // Start reads the lanes first (TD-265)
+      // a Start reads the lanes first (TD-265)
       if (b && b.dataset.teamAct === "start") return startPress(b);
       if (b) return b.dataset.confirm && !confirm(b.dataset.confirm) ? undefined : teamAct(b.dataset.team, b.dataset.teamAct, b);
       const fa = e.target.closest("[data-forget-all]");
@@ -5752,8 +5733,8 @@
   Object.assign(AO, { orgLayout: layout, orgSyncGroups: syncGroups, orgGroupsEvent: groupsEvent });  // run under node by tests/test_ui_org_plus.py (TD-390)
   // ---- a team's card: the fold, and a request in flight (design §4.5a *team card: fold*) ----
   // Any team with sessions folds to its header, by the header's row or its *n sessions* button. A
-  // team opens as it did before anyone chose — open while something is live (a concluded team is
-  // live), folded with nothing live — and a person's choice, once pressed, wins whatever the team's
+  // team opens as it did before anyone chose — open while something is live,
+  // folded with nothing live — and a person's choice, once pressed, wins whatever the team's
   // state becomes (TD-194). *No team* is a section, not a card, and never folds.
   const foldKey = (team) => "fold:" + team;
   const FOLD_SKIP = "button, a, input, select, textarea, summary, label, .badge, .pill, .helppanel, .answeredmark, .prswaiting, .flowchanged";
@@ -6093,8 +6074,8 @@
   // design §4.5a team card **Start** (TD-262, built by TD-265; TD-563): what every lane the start creates —
   // the members', the manager's where it has one — holds is read on
   // the press. Every lane empty opens the Start anyway / Cancel dialog in place of starting — one
-  // confirm, a concluded team's closes as its second line; otherwise a concluded team's own confirm
-  // carries the lane line, and the start's toast says it. A ledger that cannot be read opens nothing.
+  // confirm; otherwise the Start's own confirm, where it has one, carries the lane line, and the start's toast
+  // says it. A ledger that cannot be read opens nothing.
   // oxlint-disable-next-line complexity -- TD-3738
   async function startPress(b) {
     const name = b.dataset.team;
@@ -6115,12 +6096,10 @@
     if (picks && picks.empty) {
       const dlg = $("#startdlg");
       $("#starthead").textContent = `Start ${name}?`;
-      $("#starttext").textContent = "Nothing to pick: every lane is empty, so the team will wind down as soon as it starts.";
-      // the definition's renames and removals (§4.9, TD-706), then a concluded team's closes
-      // …and the busy seats it leaves running (§4.9a *A busy seat is left alone*, TD-1569)
-      const first = [b.dataset.moved || "", b.dataset.closes ? `It first closes ${b.dataset.closes}.` : "", b.dataset.leaves || ""].filter(Boolean);
-      $("#startcloses").textContent = first.join(" ");
-      $("#startcloses").hidden = !first.length;
+      $("#starttext").textContent = "Nothing to pick: every lane is empty, so its members will have no work to take.";
+      // the definition's renames and removals (§4.9, TD-706)
+      $("#startmoved").textContent = b.dataset.moved || "";
+      $("#startmoved").hidden = !b.dataset.moved;
       $("#startlanes").textContent = line;
       $("#startnolane").textContent = noLane;  // under the lane line
       $("#startnolane").hidden = !noLane;
@@ -6180,13 +6159,8 @@
       const o = await AO.teamPost(url, { now: what === "stopnow", anyway }, {
         clock, op: !stop, running: () => { startingTeams.add(name); syncTeamPresses(); },
       });
-      // a concluded team's Start closed its sessions first (TD-099): said, since the cards it drew are gone
-      const shut = (o.closed || []).length ? ` (closed ${(o.closed || []).map((c) => c.name).join(", ")} first)` : "";
-      AO.toast(o.text || o.change || `${name}: ${(o.sessions || []).length} session${(o.sessions || []).length === 1 ? "" : "s"} started${shut}`, true);
+      AO.toast(o.text || o.change || `${name}: ${(o.sessions || []).length} session${(o.sessions || []).length === 1 ? "" : "s"} started`, true);
       (o.moved || []).forEach((l) => AO.toast(`${name}: ${l}`, true));  // the definition's renames and removals (TD-706)
-      // the busy seats the start left running (§4.9a, TD-1569): said, since the page's start returns no text
-      const left = (o.left_running || []).map((x) => `${x.name} (${x.state})`);
-      if (left.length) AO.toast(`${name}: left running: ${left.join(", ")}`, true);
       if (lanes) AO.toast(`${name}: ${lanes}`, true);  // what the lanes held at the press (TD-265)
       // The same two things `ao team start|stop` says and a request could not: a member the
       // definition starts interactive is out of its manager's reach (design §9 invariant 5), and the
@@ -6218,7 +6192,7 @@
   // poll swaps a whole section's markup: nothing here composes markup out of what a session wrote.
   // What lives in the browser is what belongs to this browser — the filter, the FYI fold — exactly
   // as the Org's filter and team folds do.
-  const IN_SECS = ["needs", "steering", "waiting", "answered", "later", "fyi", "snoozed"];
+  const IN_SECS = ["needs", "steering", "waiting", "answered", "fyi", "snoozed"];
   let landed = "";  // the row a `?row=` link landed on: marked until the page is left, across the poll's swaps
 
   // §4.5a **Snooze**: 1 h · tomorrow 08:00 · a date. Returned as a UTC instant, whole seconds,
@@ -7239,8 +7213,8 @@
         }
       }
     }
-    // *Later* (TD-565): drawn while it holds a row coming up, a *not shown* fold, a ledger row or a team
-    // start row of its own (TD-781)
+    // *Later* (TD-565): drawn while it holds a row coming up, a *not shown* fold, or a ledger row
+    // of its own (TD-781)
     const lt = $("#sec-later");
     if (lt) lt.classList.toggle("hidden", !AO.laterHas(lt) && !rail.sec.includes("later"));
     // *Waiting on them* is empty for most people most of the time, so it draws only when it has
@@ -7444,7 +7418,7 @@
   // design §4.5 screen 6 *The ledger's entries that wait on you* (TD-368, TD-565): full rows in
   // *Later*. The rules are `AO.` so that `tests/test_ui_inbox_ledger.py` runs them under node (TD-374).
   // *Later* holds something: a row coming up, a *not shown* fold, or a ledger row
-  AO.laterHas = (sec) => !!sec.querySelector("#rows-coming .mailrow, details.boardfold, #ledgerforyou .mailrow, #rows-later .mailrow");
+  AO.laterHas = (sec) => !!sec.querySelector("#rows-coming .mailrow, details.boardfold, #ledgerforyou .mailrow");
   // the poll's swap: put back whole when the server's markup changed — compared with what it sent
   // last, not with the DOM, whose `open` and `hidden` differ. True when it swapped.
   AO.ledgerSwap = function (lf, html) {
@@ -12501,7 +12475,7 @@
     // as on the Queue page (`AO.qcards`)
     const qc = AO.qcards(box);
     const applyFolds = qc.applyFolds, toggleSec = qc.toggleFold;
-    // A link to an entry (`/repo/<name>#TD-227`, the Inbox's team start row) names a row its list may
+    // A link to an entry (`/repo/<name>#TD-227`) names a row its list may
     // have folded, and a hidden row cannot be scrolled to: unfold that list, then go to the row. On the
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
     // oxlint-disable-next-line complexity -- TD-3737
@@ -16666,8 +16640,6 @@
         if (rs && rs.value.trim() !== rs.dataset.was) body.reserve = rs.value.trim();
         if (f.elements.until && f.elements.until.value.trim() && f.elements.stops.value === "at") body.until = f.elements.until.value.trim();
         if (f.elements.stops && f.elements.stops.value === "never" && f.elements.stops.dataset.was === "at") body.until = null;
-        // **when work appears** (§6 rule 8): written only when the pick moved, so *ask me (default)* leaves the key absent
-        const ow = f.elements.on_work; if (ow && ow.value !== ow.dataset.was) body.on_work = ow.value;
         // **balance** (§6 *Balance*): the lines whole, written only when they moved; off is null, an empty field no line
         const row = $(".setbalance", f);
         if (row) { const bal = AO.balanceOf(f); if (JSON.stringify(bal) !== row.dataset.was) body.balance = bal; }
@@ -16853,7 +16825,6 @@
         if (section === "teams" && f.hasAttribute("data-autosave")) {
           // the team page (TD-2059): what was saved is the new baseline; a redraw never takes a field being typed in
           if (f.elements.reserve && "reserve" in body) f.elements.reserve.dataset.was = body.reserve;
-          if (f.elements.on_work && body.on_work) f.elements.on_work.dataset.was = body.on_work;
           if ("balance" in body) $(".setbalance", f).dataset.was = JSON.stringify(body.balance);
           if ("schedule" in body) $(".setschedule", f).dataset.was = JSON.stringify(body.schedule);
         }

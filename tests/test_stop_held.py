@@ -88,12 +88,11 @@ def test_a_seat_closed_by_rule_three_after_a_wind_down_keeps_the_persons_word():
     )
 
 
-def test_the_person_closing_a_wound_down_teams_seat_holds_it():
+def test_the_person_closing_the_seat_of_a_team_whose_members_finished_holds_it():
     out = {"at": _iso(T0), "why": "nothing pickable"}
     done = _rec("m", out_of_work=out, closer={"by": "tick", "why": "finished", "at": _iso(T0)}, state="closed")
     seat = _seat(closer={"by": "person", "at": _iso(T0 + timedelta(hours=1))}, state="closed")
-    assert work.team_wound_down([done, seat]) is not None
-    assert work.seats_held_by([done, seat])["by"] == "person", "it reads ends, not whether the team wound down"
+    assert work.seats_held_by([done, seat])["by"] == "person", "it reads ends, whatever the members declared"
 
 
 def test_the_person_closing_one_member_within_the_settle_of_the_rest_finishing_holds():

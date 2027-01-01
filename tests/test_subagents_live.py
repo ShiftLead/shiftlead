@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks, wait_for
 
-from sessionorc import agent_common, reports, work
+from sessionorc import agent_common, reports
 from sessionorc.agent import IDLE_NUDGE, SEAT_IDLE_GRACE, STALL_AFTER
 from sessionorc.client import LocalClient
 from sessionorc.models import ProgressEntry, Session
@@ -122,7 +122,6 @@ async def test_the_view_and_the_tick_agree_and_a_flip_is_pushed(agent, tmp_path,
         _idle(rec, now, timedelta(hours=1))
         rec.subagents, rec.subagent_at = 1, _iso(now - STALL_AFTER + timedelta(seconds=30))
         assert agent._view(rec)["subagents_live"] is True
-        assert agent._finished_view(rec, now)["subagents_live"] is True
         pushes = []
         real = agent._push_changes
 
@@ -137,7 +136,6 @@ async def test_the_view_and_the_tick_agree_and_a_flip_is_pushed(agent, tmp_path,
         # STALL_AFTER passes with no event: the reading flips, and the tick pushes the record
         later = now + timedelta(minutes=1)
         assert not agent_common.subagents_live(rec, later)
-        assert agent._finished_view(rec, later)["subagents_live"] is False
         await agent._subagent_flips(later)
         assert pushes == [1]
         await person.call("kill", id=sid)
@@ -207,17 +205,6 @@ async def test_a_standing_idle_open_beside_a_live_subagent_is_no_cause(agent, tm
         assert rec.idle_open is None
         for sid in (w, mgr):
             await person.call("kill", id=sid)
-
-
-def test_a_team_whose_member_has_a_live_subagent_is_not_finished():
-    said = {"at": "2026-10-15T10:00:00Z", "why": "nothing open"}
-    member = {"id": "a", "name": "grinder-dc-1", "state": "idle", "unattended": True, "out_of_work": said}
-    seat = {"id": "s", "name": "techlead", "state": "idle", "unattended": True, "seat": {"trigger": "asks"}}
-    assert work.finished([member, seat])["why"] == []
-    got = work.finished([{**member, "subagents_live": True}, seat])
-    assert got["why"] == ["grinder-dc-1 idle, subagent live"]
-    got = work.finished([member, {**seat, "subagents_live": True}])
-    assert got["why"] == ["techlead idle, subagent live"]
 
 
 async def test_an_exited_record_is_not_live(agent, tmp_path):

@@ -216,10 +216,6 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     USAGE_COOL,  # noqa: F401
     USAGE_FRESH,  # noqa: F401
     USAGE_ONLY_EVERY,  # noqa: F401
-    WORK_DAY,  # noqa: F401
-    WORK_EARLY,  # noqa: F401
-    WORK_SETTLE,  # noqa: F401
-    WORK_STARTS_DAY,  # noqa: F401
     WRAPUP_GRACE,  # noqa: F401
     LeadTyped,  # noqa: F401
     RpcError,  # noqa: F401
@@ -1363,9 +1359,6 @@ class HostAgent(
         # gone on that first tick ended while nobody was looking (§4.5 row 5 (b), TD-490)
         self._prev_last_tick: str | None = self._host_rec.get("last_tick")
         self._ticked = False
-        # rule 8 (§6, TD-227): (team, id) → when the home first read that id as new in a wound-down
-        # team's lane; in memory, so a restart of the home starts the settle again
-        self._work_first: dict[tuple[str, str], datetime] = {}
         # §6 *Schedule* (TD-133): (team, profile, window) whose schedule has no reset to wait for, said once a run
         self._schedule_quiet: set[tuple[str, str, str]] = set()
         # a switched team's ask of the homes' files (§6 *Schedule*, TD-3956): the task and the start it is for, when a
@@ -1373,22 +1366,10 @@ class HostAgent(
         self._schedule_asks: dict[str, tuple[tuple[str, ...], asyncio.Task[tuple[str, str] | None]]] = {}
         self._schedule_again: dict[str, datetime] = {}
         self._schedule_said: dict[str, tuple[str, str]] = {}
-        self._question_ended = False  # rule 8: a lapse wrote a question's mark the sweep must push (TD-274)
-        # rule 9 (§6, TD-241): team → when the home's reading of *finished* first held; in memory, and
-        # dropped the tick it stops holding, so a restart of the home starts the settle again
-        self._finished_first: dict[str, datetime] = {}
         # record address → whether it worked on its own at the last tick — a live subagent or a live
         # background shell (§4.2 *Working on its own*, TD-734, TD-766): a flip with no event behind it is
         # pushed by the tick
         self._subagents_were: dict[str, bool] = {}
-        # team → that reading's first tick, where no manager is live to carry `finished_sent_at` and a
-        # member was left open with work: the note to the person is owed until the last one is gone
-        self._finished_owed: dict[str, datetime] = {}
-        # rule 9's wind-down close (§4.9a *A wind-down closes its members*, TD-1898): record address → `{at, seen,
-        # idle}` — the mark's `at` this was read for, the first tick that read that mark, and the first tick that
-        # read the member idle after the wrap-up's turn (None until then, and again on any tick that reads it not
-        # idle); in memory, as `_finished_first` is, so a restart of the home starts both windows again
-        self._wind_first: dict[str, dict[str, Any]] = {}
         # The promote's readings per repo (design §6 *Promote*, TD-132): in memory, re-read at start —
         # what must survive a restart (a run in flight, a failure) is in its intent files.
         self._promotes: dict[str, dict[str, Any]] = {}
@@ -1964,9 +1945,7 @@ class HostAgent(
         promote's readings per repo (`promotes`, §6 *Promote*, with `promotes_read` false until its
         first pass since start has read them), its own install where it is read (`install`, §6 *The live copy is
         read as installed*), the pull's (`pulls`, §6 *Pull*) and
-        each wound-down team's `work_waiting` as the `host` record holds it (`work: {<team>: mark}`,
-        §6 rule 8), which is what draws the Inbox's team start row and the card's note; each team's
-        balance mark (`balance: {<team>: mark}`, §6 *Balance*), every one, a mark with no `repo` included,
+        each team's balance mark (`balance: {<team>: mark}`, §6 *Balance*), every one, a mark with no `repo` included,
         which no checkout's `repos` reading carries (TD-330); each team's started mark and the stop beside it
         (`team_marks: {<team>: {started?, stopped?}}`, §4.9d *Started is a mark the home keeps*); and what
         each live session waits on (`waiting: {<sender>: [{id, ref, bound}]}`, `work.waiting_of`
@@ -2029,11 +2008,6 @@ class HostAgent(
             for k, v in out["stuck"].items():
                 if k.startswith(stuck_mod.PR) and (n := names.get(str(v.get("repo") or ""))):
                     v["work"] = {"repo": n}
-            out["work"] = {
-                team: dict(rec["work_waiting"])
-                for team, rec in sorted((self._host_rec.get("teams") or {}).items())
-                if isinstance(rec, dict) and isinstance(rec.get("work_waiting"), dict)
-            }
             out["balance"] = {
                 team: dict(rec["balance"])
                 for team, rec in sorted((self._host_rec.get("teams") or {}).items())
@@ -2324,7 +2298,6 @@ class HostAgent(
         start_at: str | None = None,
         start_of: str | None = None,
         held: bool = False,
-        team_start: bool = False,
         draft: str = "",
         intake_part: str = "",
         succeeds: str | None = None,
@@ -2381,10 +2354,6 @@ class HostAgent(
         person's own, refused before anything is made where it cannot be; the part is `session` once the create has
         landed. `draft` is then the copies `intake_act`'s `session` made.
 
-        `team_start` marks a create that is part of `ao team start`: the dispatcher reads it at
-        the home, before any routing, to keep the start's usage reading (`_mark_team_start`, §4.9a
-        *The home's note says more*, TD-468); the create itself does nothing more with it.
-
         `succeeds` (design §4.9 *A member renamed or removed in the definition*, TD-706): a fresh start
         under a new name that **succeeds** the ended record `succeeds` names, across names — the replay
         of a renamed member, or a person's Start pairing a newcomer with its orphan. As a resume under
@@ -2397,7 +2366,7 @@ class HostAgent(
 
         `held` (design §6 rule 3 *A Start writes the seat and never fills it*, TD-410): a seat's record
         written alone, `closed` with no pane, so rule 3 fills it only for a cause — a manager on call at
-        every Start, and a seat replayed by rule 8 — and an extra's (`scale`, §4.9 *Scaling with the work*,
+        every Start, and a seat a start replays — and an extra's (`scale`, §4.9 *Scaling with the work*,
         TD-1545), held until rule 3 or 14 fills it. Refused without `seat` or `scale`, without `unattended`, and
         beside `start_at` or a resume; with `keep_mail` the held record takes the mail as a fill does.
 
@@ -3879,39 +3848,12 @@ class HostAgent(
         lacks = adapters.tool_lacks(tool)
         return adapters.unattended_refusal(tool, adapters.unallowed(tool, lacks, settings_mod.load())) if lacks else ""
 
-    def _team_needs_ok(self, replays: list[Session]) -> Session | None:
-        """A team start's third test (§4.3): the first record it would start live on a tool that needs the person's
-        OK, else None. One whose replay picks its login from a list is tested by the pick, which passes over it: its
-        launch record says so (`_picked_later`), never the session's record, which keeps the login picked."""
-        return next(
-            (
-                r
-                for r in replays
-                if r.unattended and not r.seat and self._ok_missing(r) and not self._replay_picks(r, {})
-            ),
-            None,
-        )
-
     def _adapter_gone(self, s: Session, tool: str | None = None) -> bool:
         """Whether the adapter `s` would start on (`tool` as in `_start_refused`) is one its host does not have: read
         here for this host's, and from the node's word, `adapter_missing`, for a node's (§4.3, TD-3443)."""
         if s.host != self.host:
             return tool is None and s.adapter_missing
         return tool != "" and adapters.find(tool or s.adapter) is None
-
-    def _team_adapter_gone(self, replays: list[Session]) -> Session | None:
-        """A team start's other test (a schedule's, rule 8's), asked before anything is written: the first record it
-        would replay live whose adapter its host does not have, else None. The whole start then waits, as for a link
-        that is down (§4.3 *An adapter this host does not have*, TD-3443)."""
-        return next((r for r in replays if not (r.seat and r.unattended) and self._adapter_gone(r)), None)
-
-    async def _team_refused(self, replays: list[Session]) -> str | None:
-        """A team start's test (a schedule's at a reset, rule 8's), asked before anything is written (design §4.1,
-        TD-2514): the refusal where any record it would replay here makes a pane — an unattended seat is written
-        held, with none — else None. The whole start then waits, as for a link that is down."""
-        if not any(r.host == self.host and not (r.seat and r.unattended) for r in replays):
-            return None
-        return await self._tick_refusal()
 
     async def _tick_refusal(self) -> str | None:
         """`_server_refusal` for the tick, logged once per change rather than on every tick it lasts (TD-2514)."""
@@ -4474,7 +4416,7 @@ class HostAgent(
 
         **A rename** (design §4.9 *A member renamed or removed in the definition*, TD-706): a launch that
         hands `name` — kept when absent, as `profile` is — and differs from the launch record's is
-        marked on `relaunch` as `name`, and the record's next replay (rule 7's restart, rule 8's start,
+        marked on `relaunch` as `name`, and the record's next replay (rule 7's restart,
         rule 3's fill) creates under it, succeeding this record (`create`'s `succeeds`). **`dropped:
         true`** beside `sit_out` is a removal from the definition: it lifts the sit-out's seat refusal,
         since a seat the definition drops is marked as any member is, and rule 3 never fills a sat-out
@@ -4834,7 +4776,7 @@ class HostAgent(
         same caller within `SEND_KEY_SECONDS` answers as that send did, before anything else here.
         `wind_down` (with `wrapup`) is a Wind down's member send, which marks the record once the prompt is
         submitted, and `manager` the home's reading of the team's manager, handed to a node (`_wind_down_after`,
-        §4.9a *A wind-down closes its members*, TD-1898)."""
+        §4.9a *A Wind down marks its members*, TD-1898)."""
         s = self._get(id)
         if wrapup and text == WRAPUP_PROMPT:
             text = await asyncio.to_thread(self._wrapup_for, s)  # in the words of its repo (§4.4b)
@@ -4862,7 +4804,8 @@ class HostAgent(
         if self._brief_holds(s):
             raise RpcError(self._brief_not_in(s))  # before any stamp or record: a refused send leaves no trace
         s.wrapup_at = now_iso() if wrapup else None
-        s.wrapup_by = closer_of(caller, None, "")["by"] if wrapup else None  # who stopped it (§6 rule 8, TD-781)
+        # who stopped it (§6 rule 3 *How a team stopped*, TD-781)
+        s.wrapup_by = closer_of(caller, None, "")["by"] if wrapup else None
         entry = self._record_send(s, caller, text, key=str(key) if key else None)
         if mail.as_person(caller, self._graph()):
             self._refill(s)
@@ -4930,7 +4873,7 @@ class HostAgent(
         return s.view()
 
     def _wind_down_after(self, s: Session, caller: Any, *, wrapup: bool, wind_down: bool, manager: Any) -> None:
-        """A submitted send's effect on the Wind down's mark (design §4.9a *A wind-down closes its members*,
+        """A submitted send's effect on the Wind down's mark (design §4.9a *A Wind down marks its members*,
         TD-1898), stamped only once `_submit` returned, so a refused or failed send leaves the mark as it was.
         A Wind down's member send (`wrapup` and `wind_down`, never on a seat) writes `{at, by, waits: true}`,
         `by` the caller's as `wrapup_by` is, a `person` already there kept. On a record already marked: a
@@ -4957,9 +4900,9 @@ class HostAgent(
         self._save(s)
 
     async def rpc_mark_wind_down(self, id: str, caller: Any = None) -> dict[str, Any]:
-        """A Wind down's mark on a finished member it sends nothing (design §4.9a *A wind-down closes its
+        """A Wind down's mark on a finished member it sends nothing (design §4.9a *A Wind down marks its
         members*, TD-1898): declared and settled, so no wrap-up is typed, and `{at, by, waits: false}` is
-        written for rule 9 to close it once it settles. An acting call (`mail.ACTING_RPCS`), so the gate
+        written; the home closes nothing for it. An acting call (`mail.ACTING_RPCS`), so the gate
         checks it as `send`'s; routed to a node's member as `send` is. `by` is the caller's, as `closer_of`
         reads it, a `person` already there kept; on a record already marked `at` stays, since it moves only where a
         new wrap-up is sent. Only an unattended record is marked, never a seat."""
@@ -4980,8 +4923,8 @@ class HostAgent(
         return s.view()
 
     def _team_manager(self, team: str | None) -> str | None:
-        """The address of the record `work.manager_of` reads as `team`'s manager, over the team's records as
-        rule 9 reads them (unattended, not superseded), at the home; None where there is none."""
+        """The address of the record `work.manager_of` reads as `team`'s manager, over the team's records
+        (unattended, not superseded), at the home; None where there is none."""
         if not team:
             return None
         mine = [r for r in self._graph().values() if r.team == team and r.unattended and not r.superseded_by]

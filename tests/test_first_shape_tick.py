@@ -182,29 +182,6 @@ async def test_a_marker_taken_away_is_remembered_as_gone(agent):
     assert not type(agent)(tmux=agent.tmux)._first_shape_off
 
 
-async def test_the_wound_down_marks_go_at_the_marker_and_none_is_written(agent, monkeypatch):
-    await park_ticks(agent)
-    agent._host_rec["teams"] = {
-        "g": {"work_waiting": {"members": {"w": ["TD-1"]}}},
-        "h": {"other": 1, "work_waiting": {}},
-    }
-    monkeypatch.setattr(agent, "_work_mark", lambda *a, **k: pytest.fail("rule 8 read a lane after the marker"))
-    _mark()
-    agent._read_cut_over()
-    await agent._work_marks(datetime.now(UTC))
-    assert agent._host_rec["teams"] == {"h": {"other": 1}}
-
-
-@pytest.mark.parametrize("name", ["_finished_pass", "_finished_closed_managers", "_seat_move"])
-async def test_a_team_pass_reads_no_record_after_the_marker(agent, monkeypatch, name):
-    await park_ticks(agent)
-    _mark()
-    agent._read_cut_over()
-    monkeypatch.setattr(agent, "_graph", lambda: pytest.fail("the pass read the records after the marker"))
-    agent.sessions.clear()
-    await getattr(agent, name)(datetime.now(UTC))
-
-
 @pytest.mark.parametrize("marked", BOTH, ids=["after", "before"])
 async def test_no_line_scales_after_the_marker(agent, monkeypatch, marked):
     await park_ticks(agent)
@@ -219,26 +196,6 @@ async def test_no_line_scales_after_the_marker(agent, monkeypatch, marked):
     monkeypatch.setattr(agent, "_scale_line_pass", spy)
     await agent._scale_pass(datetime.now(UTC))
     assert spy.await_count == (0 if marked else 1)
-
-
-async def test_a_question_that_ends_after_the_marker_writes_no_work_mark(agent, monkeypatch):
-    await park_ticks(agent)
-    _mark()
-    agent._read_cut_over()
-    monkeypatch.setattr(agent, "_graph", lambda: pytest.fail("rule 8 read the team after the marker"))
-    orphaned = {"team": "g", "name": "w", "ref": "TD-1", "repo": "r"}
-    agent._question_end(SimpleNamespace(id="m-1", kind="ask", orphaned=orphaned), "lapsed")
-    assert "work_waiting" not in (agent._host_rec.get("teams") or {}).get("g", {})
-
-
-async def test_a_press_of_start_after_the_marker_starts_nobody(agent, monkeypatch):
-    await park_ticks(agent)
-    _mark()
-    agent._read_cut_over()
-    agent._host_rec["teams"] = {"g": {"work_waiting": {"members": {"w": ["TD-1"]}}}}
-    monkeypatch.setattr(agent, "_work_start", AsyncMock(side_effect=AssertionError("started a team after the marker")))
-    got = await agent.rpc_work_start(team="g")
-    assert got == {"team": "g", "started": False, "ids": [], "held": None}
 
 
 @pytest.mark.parametrize("why", ["crash", "seat_due"])
