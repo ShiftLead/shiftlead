@@ -140,8 +140,9 @@ def write_limit(n: int, d: Path | None = None) -> Path:
 
 def _records(prefix: str, d: Path | None = None) -> list[dict[str, Any]]:
     """The slot files named `prefix`… whose holder lives. A `wait-<pid>` file names its process, and agent-cadence
-    leaves those of runs that ended, by the hundred: one whose pid is gone is passed over unread, and the names are
-    sorted as text, no path made for a file that is not read (TD-4825: every settings read asks this)."""
+    leaves those of runs killed while they waited, by the hundred (its TD-536): one whose pid is gone is passed over
+    unread, and the names are sorted as text, no path made for a file that is not read (TD-4825: every settings read
+    asks this)."""
     d = d or slot_dir()
     try:
         names = os.listdir(d)
