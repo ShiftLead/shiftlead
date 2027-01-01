@@ -89,7 +89,19 @@ from shiftlead import review as reviewmod
 from shiftlead import unattended as unattended_mod
 from shiftlead.cli import stop_time as clistop
 
-from . import cardfind, cardpage, entries_review, inbox_boxes, listnews, phone, repo_board, repo_boxes, timing, uiconf
+from . import (
+    cardfind,
+    cardkeep,
+    cardpage,
+    entries_review,
+    inbox_boxes,
+    listnews,
+    phone,
+    repo_board,
+    repo_boxes,
+    timing,
+    uiconf,
+)
 from . import cards as cards_mod
 from . import find as find_mod
 from . import help as helpmod
@@ -677,7 +689,6 @@ from .queue import (
     covered,
     design_link,
     draw_card,
-    draw_view,
     draw_wants,
     filter_chips,
     is_beside,
@@ -8075,6 +8086,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 โ€
         drawn = await draw_page(request, rd, partial(queue_draw, request, rd))
         return await part_page(request, rd, drawn, "queue.html", **drawn.more)
 
+    card_markup = cardkeep.Store()  # the sent cards' markup, beside the kept rows and shared by every load
+
     def queue_draw(request: Request, rd: SimpleNamespace) -> SimpleNamespace:
         """The Queue's view, its attached rows, the part and its digest, and *Entries to review* with them for a
         whole page: one call on a worker thread."""
@@ -8085,10 +8098,14 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 โ€
         # Recently completed sends the picked window's lines alone (ยง4.5 *Page loads*, TD-882)
         part = bool(request.query_params.get("part"))
         opened = str(request.query_params.get("open") or "").split(",")
-        # the view in two steps, both the step `view` (ยง4.5 screen 12 *The Queue's own time* item 1, TD-4703): every
-        # card as far as the counts, the picks and a stub read, then, after the cut, the sent cards and lines drawn
-        with timing.step("view"):
+        # the view in three steps (ยง4.5 screen 12 *The Queue's own time* items 1 and 5): the mail attached to the
+        # cards (`attach`), every card as far as the counts, the picks and a stub read with the cut and the stubs
+        # (`view`), then the sent cards gathered, looked up among the kept markup and drawn where not there, and the
+        # sent lines' second step (`cards`)
+        with timing.step("attach"):
             at = queue_attached(request, rd)
+        window = queue_window(request.query_params)
+        with timing.step("view"):
             view = send_window(
                 apply_picks(  # a moved repo's steps in their box first (TD-4092)
                     gather_steps(
@@ -8100,12 +8117,13 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 โ€
                             at.sessions or rd.fleet,
                             draw=False,
                             step=rd.step,
+                            window=window,
                         )
                     ),
                     picks,
                     rd.teams,
                 ),
-                queue_window(request.query_params),
+                window,
             )
             # Up next's first thirty, Waiting's first ten and the window's newest thirty completed lines, a stub for
             # each of the rest, every count whole (ยง4.5 screen 12 *Up next*, *Waiting* and *Recently completed*: *Only
@@ -8115,7 +8133,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 โ€
             view = bound_queue(
                 view, picks, rd.teams, whole="up_next" in opened or (not part and bool(picks["find"])), load=not part
             )
-            draw_view(view)
+        with timing.step("cards"):
+            # the settings' count the keeper holds: a write moves what a row draws (TD-4820)
+            drawn_with = cardkeep.shared(page_origin(request), at.choices, h.rows.settings)
+            cardkeep.draw_sent(view, cardkeep.Load(card_markup, drawn_with))
         ctx = {
             "q": view,
             "picks": picks,

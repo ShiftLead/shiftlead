@@ -4867,7 +4867,7 @@
     });
   }
   AO.takenTitles = takenTitles;
-  setInterval(() => {
+  function tickClock() {
     $$(".age[data-since]").forEach((el) => (el.textContent = fmtAge(el.dataset.since)));
     takenTitles();
     $$(".countdown[data-deadline]").forEach((el) => {
@@ -4893,7 +4893,8 @@
       el.textContent = left ? `${el.dataset.lead || ""}${left}` : "";
     });
     showLocalTimes();
-  }, 1000);
+  }
+  setInterval(tickClock, 1000);
 
   // A stored instant (UTC) shown in the browser's own clock: a person who snoozed until *tomorrow
   // 08:00* must read back tomorrow 08:00, not the UTC instant behind it — which stays on the
@@ -11849,7 +11850,9 @@
       const errs = AO.rowErrs(lists), whys = AO.denyWhys(lists), on = document.activeElement;
       const ring = on && on.matches && on.matches(".mailrow[data-msg]") && lists.contains(on) ? on.dataset.msg : "";
       lists.innerHTML = readingHtml;
-      hold(parse(readingHtml));
+      hold(parse(readingHtml));  // before the tick: the reading is compared as the server wrote it
+      tickClock();
+      showDoingAges(lists);
       const reading = heldReading();
       seed(reading, stayed.map((k) => k.node.dataset.card));
       const tops = new Map();  // per group, the last kept card put at its top: several keep their order
@@ -12211,6 +12214,10 @@
     lists.addEventListener("pointerdown", layOne, true);
     lists.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) AO.qLayRest(); else layOne(e); }, true);
     lists.addEventListener("click", (e) => { if (e.target.closest('a[href^="#"]')) AO.qLayRest(); }, true);
+    // a card the server kept from an earlier load carries its ages as it was drawn then: written at once, not up to a
+    // second later, here and as a re-read's lists are put in (§4.5 screen 12 *The Queue's own time* item 5)
+    tickClock();
+    showDoingAges(lists);
     // the page as served is the first reading (TD-1761)
     readingHtml = servedHtml;
     if ($("#qcounts", lists)) {  // not parsed here: the first idle step's, or whoever needs it first (TD-4494)

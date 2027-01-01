@@ -872,6 +872,5 @@ def kept_drawn(cards: Any) -> list[dict[str, Any]]:
     return [*out, *({"card": c} for c in cards if str(c["id"]) not in grouped)]
 
 
-templates.env.globals["kept_drawn"] = kept_drawn
 templates.env.globals["ticket_view"] = view
 templates.env.globals["ticket_item"] = item

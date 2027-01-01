@@ -5360,10 +5360,11 @@ def _held_answered(
 ) -> dict[str, Any]:
     """A ledger row's `answered` (§4.5 screen 12 *Three wants*, TD-1316) from `answered_hold`'s: its asker's name,
     the question's kind, `words` — what the question's row says of the answer (`_owing`'s `answer_given`, else its
-    `answer_how`) — `age`, the answer's, and `outcome`, its `done` outcome where one is sent. A board answer's
+    `answer_how`) — `age`, the answer's (a board's is `days`), and `outcome`, its `done` outcome where one is
+    sent. A board answer's
     (`kind: board`, TD-1368) carries `board`, the line's `{key, open, to}`, and `words` *you answered "<its
     `Decided:` words>" on the board* — a delegated one's *<delegate> answered "<words>" for you on the board
-    (<scope>)* (TD-1939) — its age the `Decided:` date's; a kept-waiting one `until`, its date. A mail
+    (<scope>)* (TD-1939) — its `days` the `Decided:` date's; a kept-waiting one `until`, its date. A mail
     answer's carries `lift`, `{root, id, go_builds}` (`go_builds` a design with a question's held builds, TD-2026),
     where the row's `lift_item` is set (the caller passes it then): a `blocked` outcome on its question draws the
     entry's **Lift the hold**, whose press is `ledger_lift_reply` (§4.4 *Where Lift the hold is drawn*, TD-1879); the
@@ -5400,7 +5401,8 @@ def _held_answered(
             "words": words,
             "given": "" if who else said,
             "road": "ledger" if line.get("entry_answer") else "board",  # which sentence it reads (TD-3496)
-            "age": _board_age(got.get("closed_at"), now),
+            # counted in days, and plain text where the card draws it: no clock word, and moves the rows' revision
+            "days": _board_age(got.get("closed_at"), now),
             "outcome": None,
             "until": str(got.get("until") or ""),
             "board": {

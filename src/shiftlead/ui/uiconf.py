@@ -144,6 +144,11 @@ def set_read(answer: dict[str, Any] | None) -> None:
             fn()
 
 
+def had_read() -> bool:
+    """A `settings` answer has been kept, before which nothing is drawn from one: a first read tells no listener."""
+    return _had
+
+
 def switched_teams() -> dict[str, str]:
     """The switched teams by name, each to its repo, as last read: those `settings.yml` holds after the cut-over
     (design §4.9d *Before and after the cut-over*), `{}` before it."""

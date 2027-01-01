@@ -239,7 +239,7 @@ def test_an_answered_item_draws_lift_answer_and_start_session_then_open(tmp_path
 
 def test_a_board_answer_draws_no_answer_and_a_done_outcome_its_line(tmp_path):
     (row,) = _rows(_repos(tmp_path, "r"), [_ask()])
-    board = {**row, "lift_item": False, "answered": {**row["answered"], "kind": "board", "mid": "",
+    board = {**row, "lift_item": False, "answered": {**row["answered"], "kind": "board", "days": "30m", "mid": "",
              "words": "you answered “Go” on the board", "board": {"key": "k1", "open": False, "to": []}}}  # fmt: skip
     html = _render(board, mode="card", home="queue")
     assert slots(html) == [RIGHT, "Open"], "a board answer has no thread to reply on"
@@ -253,7 +253,7 @@ def test_a_board_answer_draws_no_answer_and_a_done_outcome_its_line(tmp_path):
 def test_a_waits_until_item_draws_lift_where_stamped_and_open(tmp_path):
     (row,) = _rows(_repos(tmp_path, "r"), [_ask()])
     words = "you answered “Not yet” on the board"
-    until = {**row, "answered": {**row["answered"], "kind": "board", "mid": "", "until": "2026-11-20",
+    until = {**row, "answered": {**row["answered"], "kind": "board", "days": "30m", "mid": "", "until": "2026-11-20",
              "words": words, "board": {"key": "k", "open": False, "to": []}}}  # fmt: skip
     html = _render(until, mode="card", home="queue")
     assert slots(html) == ["Lift the hold", RIGHT, "Open"] and "Answer…" not in html
@@ -376,7 +376,7 @@ def test_the_press_line_reads_as_the_send_did_by_the_road_the_answer_took(tmp_pa
     (held,) = _rows(_repos(tmp_path, "r"), [_ask()])
 
     def read(road, given, row):
-        answered = {**held["answered"], "kind": "board", "mid": "", "given": given, "road": road,
+        answered = {**held["answered"], "kind": "board", "days": "30m", "mid": "", "given": given, "road": road,
                     "board": {"key": "k", "open": True, "to": []}}  # fmt: skip
         shown = {**held, "answers": row["answers"], "why": row.get("why", "decision"), "answered": answered}
         return press(_render(shown, mode="card", home="queue"))
