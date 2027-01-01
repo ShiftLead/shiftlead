@@ -340,7 +340,7 @@ MOUSE = (
     out["dropped"] = sent[:]
     out["numbers"] = [pg.inner_text(CARD(i) + " > .qblock .qbword") for i in ("a#TD-12", "a#TD-10")]
     out["drawn"] = pg.evaluate(ORDER)[10:14]
-    out["after_drop"] = [pg.evaluate(FADED, CARD("b#TD-9")), pg.locator(".qdg, .qmate").count()]
+    out["after_drop"] = [pg.evaluate(FADED, CARD("b#TD-9")), pg.locator(".qfaded, .qmate").count()]
 
     # where letting go would leave it among its mates as it is: no line, nothing sent
     sent.clear()
@@ -357,7 +357,7 @@ MOUSE = (
     pg.keyboard.press("Escape")
     pg.mouse.up()
     pg.wait_for_timeout(400)
-    out["escaped"] = [pg.evaluate(FADED, CARD("b#TD-9")), pg.locator(".qdg, .qmate, .dragging").count(), sent[:]]
+    out["escaped"] = [pg.evaluate(FADED, CARD("b#TD-9")), pg.locator(".qfaded, .qmate, .dragging").count(), sent[:]]
     b.close()
 print(json.dumps(out))
 """
