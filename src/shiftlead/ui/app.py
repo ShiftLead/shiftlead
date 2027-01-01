@@ -2455,13 +2455,17 @@ def forge_rows(repos: Mapping[Any, Any] | None) -> list[tuple[str, str | None, s
     return list(out.values())
 
 
-# the reads made on a person's press or typing that are held to a bound on their first byte: a fold's body and the
-# Focus Inbox panel's, under 200 ms (§4.5 *Page loads*, TD-3917), and the Queue's find (screen 12 *The read*)
-_NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox|/api/queue/find")
+# the reads that do not wait for a settings read that is only due again: those made on a person's press or typing and
+# held to a bound on their first byte (a fold's body and the Focus Inbox panel's, under 200 ms, §4.5 *Page loads*,
+# TD-3917, and the Queue's find, screen 12 *The read*), and the Inbox page (*The Inbox's own time*, TD-4817)
+_NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox|/api/queue/find|/inbox")
 
 # the pages whose route asks `whoami` beside its own reads; every other page has it asked in front (§4.5 *The Sessions
 # page's own time*, TD-4743, and *The Inbox's own time*)
-_ASKS_WHOAMI = re.compile(r"/|/repo/[^/]+")
+_ASKS_WHOAMI = re.compile(r"/|/inbox|/repo/[^/]+")
+# of those, the pages whose route asks a due settings read itself, beside its other reads, and waits for it; the Inbox's
+# is asked beside the page (`_NOT_HELD_BY_SETTINGS`)
+_ASKS_SETTINGS = re.compile(r"/|/repo/[^/]+")
 
 
 # what a mail entry is drawn with, then what the Settings page reads of a session: the usage chip's hover, the
@@ -2639,7 +2643,8 @@ class Readings:
         if kept is None:
             return None
         mine = (kept.get("people") or {}).get(PERSON) or _rows_loading()["people"][PERSON]
-        return self._held_out(mine, self.rows.held() if self.rows is not None else frozenset())
+        held = self.rows.held() if self.rows is not None else frozenset()
+        return {**self._held_out(mine, held), "choices": kept.get("choices")}
 
     def _held_out(self, mine: Mapping[str, Any], held: Collection[tuple[str, ...]]) -> dict[str, Any]:
         """The person's view less the rows presses hold out, in new dicts and lists: nothing is written into `mine`,
@@ -2663,7 +2668,7 @@ class Readings:
         if self.rows is None or _DERIVING.get() or (pair := await self.pair()) is None:
             return await self.mine()
         mine = (pair.got.get("people") or {}).get(PERSON) or _rows_loading()["people"][PERSON]
-        return self._held_out(mine, pair.held)
+        return {**self._held_out(mine, pair.held), "choices": pair.got.get("choices")}
 
     async def looking(self) -> None:
         """The person inbox's read with `watching`, its answer set aside (§4.10 *Looking*, TD-3262): what a visible
@@ -2680,15 +2685,16 @@ class Readings:
         """The Inbox part of the kept rows (§4.5 *The Inbox's own time* item 2, TD-3262), as the Inbox page, its poll,
         its counts and the message page read it: the person inbox as drawn (`got`), the state rows, the sections, the
         board horizon and its note, *Later*'s ledger rows, the rail's rows and whether `director:` is defined, the
-        holds applied, and `down`, when the keeper last found the host agent not answering. **Shared with the keeper and
-        never to be written** (`shared`, TD-4769). Read as the step
-        `rows`; None where the request derives — no keeper, a build still to come past its wait, builds failing with
-        none kept — as TD-3217 has it for the rows already."""
+        holds applied, the boards a row may be put on (`choices`, as the build made them, TD-4817), and `down`, when
+        the keeper last found the host agent not answering. **Shared with the keeper and never to be written**
+        (`shared`, TD-4769). Read as the step `rows`; None where the request derives — no keeper, a build still to come
+        past its wait, builds failing with none kept — as TD-3217 has it for the rows already."""
         with timing.step("rows"):
             mine = await self.shared()
         if mine is None or "inbox" not in mine:
             return None
-        return {**mine["inbox"], "sections": mine["sections"], "down": self.rows.down if self.rows else None}
+        down = self.rows.down if self.rows else None
+        return {**mine["inbox"], "sections": mine["sections"], "choices": mine["choices"], "down": down}
 
     async def kept_sections(self) -> dict[str, Any] | None:
         """The Inbox's sections from the kept rows, as a load of the Sessions page counts them (§4.5 *The Sessions
@@ -2798,13 +2804,17 @@ class Readings:
         _BUILT.set({})
         with contextlib.suppress(Exception):  # display settings: a failed read keeps the last
             uiconf.set_read(await self.call("settings"))
+        # the boards a row may be put on, made once, off the loop, before anything here asks for them (they are read
+        # once a reading, TD-3372); the Inbox and its message page draw them from what is kept (TD-4817)
+        with timing.part("board"):
+            choices = await timing.off(board_choices)
         fleet = await self.call("list")
         queue: dict[str, Any] | None = None
         with contextlib.suppress(Exception):  # an older home, a node's link down: no card holds a row
             queue = await self.call("queue")  # whole: the find's index reads each completed line's words
         # with `watching` while a page is visible: the home hears Looking from the build (TD-3262)
         with timing.part("inbox"):
-            inbox = await self.person_inbox(fleet, watching=self.watching())
+            inbox = await self.person_inbox(fleet, watching=self.watching(), choices=choices)
         with timing.part("board"):
             board = await self.board_all()
         if board[1].startswith("board items are not shown"):  # the reading could not be had: no build
@@ -2814,8 +2824,9 @@ class Readings:
         # the Repo page's lists, the part that reads each repo's reading alone (TD-3244): its pass is the page's
         with timing.part("lists"):
             lists = await timing.off(lists_reading, repos, self.lists_kept, off)
-        everyone = {"board": board, "lists": lists}
-        people = {PERSON: await self.person_rows(fleet, inbox, queue)}  # one person today (§4.5c *Teams of people*)
+        everyone = {"board": board, "lists": lists, "choices": choices}
+        # one person today (§4.5c *Teams of people*)
+        people = {PERSON: await self.person_rows(fleet, inbox, queue, choices)}
         counts, whole = rows_mod.made_from(
             repos, inbox.get("rev"), (queue or {}).get("counts") if isinstance(queue, dict) else None
         )
@@ -2825,7 +2836,11 @@ class Readings:
         return {**everyone, "people": people, **made}
 
     async def person_rows(
-        self, fleet: list[dict[str, Any]], inbox: dict[str, Any], queue: dict[str, Any] | None
+        self,
+        fleet: list[dict[str, Any]],
+        inbox: dict[str, Any],
+        queue: dict[str, Any] | None,
+        choices: list[dict[str, str]],
     ) -> dict[str, Any]:
         """A person's view of the rows (§4.4 *The rows a page draws*, TD-3217): a pass over what is true for
         everyone by the person's name — the ledger's rows that wait on them and each Queue card's mail (`card_mail`'s
@@ -2835,7 +2850,7 @@ class Readings:
         with timing.part("ledger"):
             ledger = await self.ledger_view(fleet, inbox["entries"], inbox.get("handed") or (), inbox.get("rev"))
         _BUILT.get()["ledger"] = ledger  # type: ignore[index]
-        part = await inbox_reading(self, fleet, card_index(queue or {}), inbox=inbox)
+        part = await inbox_reading(self, fleet, card_index(queue or {}), choices, inbox=inbox)
         return {"ledger": ledger, "sections": part.pop("sections"), "later": part.pop("later"), "inbox": part}
 
     async def queue_cards(self) -> dict[str, tuple[str, str]]:
@@ -3606,7 +3621,7 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         now = time.monotonic()
         # the Settings page reads `settings` itself, so none is made before it (§4.5 *The Settings page's own time*)
         unread = not (request.url.path == "/settings" or request.url.path.startswith("/static"))
-        if unread and now - settings_at["at"] > DEFS_TTL and _ASKS_WHOAMI.fullmatch(request.url.path):
+        if unread and now - settings_at["at"] > DEFS_TTL and _ASKS_SETTINGS.fullmatch(request.url.path):
             # the Sessions and Repo pages ask it beside their other reads and wait for it (§4.5 *The Sessions page's
             # own time*, *The Repo page's own time*)
             settings_at["at"] = now
@@ -5097,11 +5112,16 @@ async def chip_usage(call: Any, sessions: Any = None, usage: Any = None, gate: A
         return {}
 
 
-async def page_chips(call: Any) -> tuple[dict[str, Any], dict[str, str] | None]:
-    """The top bar's usage and build chips, their four reads asked at once (§4.5 *The Inbox's own time*, TD-4769).
-    A read that fails is that chip's absence, as `chip_usage` and `chip_build` have it."""
-    got = await asyncio.gather(call("list"), call("usage"), call("gate"), call("host"), return_exceptions=True)
-    fleet, usage, gate, info = (None if isinstance(x, BaseException) else x for x in got)
+async def page_chips(call: Any, sessions: Any = None) -> tuple[dict[str, Any], dict[str, str] | None]:
+    """The top bar's usage and build chips, their reads asked at once (§4.5 *The Inbox's own time*, TD-4769,
+    TD-4817). `sessions` are the records kept with the rows (`Readings.kept_records`), whose names the usage chip's
+    hover lists; with none kept `list` is asked for them. A read that fails is that chip's absence, as `chip_usage`
+    and `chip_build` have it."""
+    asks = ["usage", "gate", "host", *(["list"] if sessions is None else [])]
+    got = await asyncio.gather(*(call(m) for m in asks), return_exceptions=True)
+    said = {m: None if isinstance(x, BaseException) else x for m, x in zip(asks, got, strict=True)}
+    usage, gate, info = said["usage"], said["gate"], said["host"]
+    fleet = said["list"] if sessions is None else sessions
     return (
         {} if fleet is None or usage is None else await chip_usage(call, fleet, usage, gate),
         None if info is None else await chip_build(call, info),
@@ -9389,17 +9409,16 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         waiting on a person*. From step 3 the due board items join **Needs you** too."""
         repos_omit(REPOS_OMIT_INBOX)
         agent_down, fleet = False, []
-        choices = board_choices()  # once for the request (§4.5 *Page loads*, TD-879)
         picks = rail_picks(request.query_params)
         whole = inbox_boxes.page_whole(request.query_params)
         # the `inbox` revision before the rows, so a build that ends between moves the page's stream past it (TD-4769)
         rev = h.inbox_rev()
-        # the kept Inbox part (§4.5 *The Inbox's own time*, TD-3262, TD-4769): the request keeps only its own picks,
-        # the rail's counts over them, the top bar's chips and its render, the last two off the loop
+        # the kept Inbox part (§4.5 *The Inbox's own time*, TD-3262, TD-4769, TD-4817): the request keeps only its own
+        # picks, and asks `whoami` and the top bar's chips while the rail is counted over them and the boxes are drawn,
+        # off the loop
         if (kept := await h.inbox_kept()) is not None:
             down = kept["down"] is not None  # the note over the kept rows, as the page drew it from its own reads
             sections = kept["sections"]
-            usage, build = ({}, None) if down else await page_chips(call)
             ctx = {
                 "sections": sections,
                 "picks": picks,
@@ -9407,18 +9426,29 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 "board_note": kept["board_note"],
                 "horizon": kept["hz"],
                 "ledger": kept["lf"],
-                "board_choices": choices,
+                "board_choices": kept["choices"],
                 "host": host_name(),
                 "active": "Inbox",
                 "agent_down": down,
                 "volatile": hosts.local_host().volatile,
-                "usage": usage,
-                "build_chip": build,
                 # a page drawn while its rows were loading, or with the host agent down, reads again at once
                 "inbox_rev": None if down or kept["board_note"] == ROWS_LOADING_NOTE else rev,
             }
             director = not down and director_shown(kept["director"], sections)
-            return await timing.off(drawn_page, request, ctx, kept["rail"], director, whole)
+
+            async def chips() -> tuple[dict[str, Any], dict[str, str] | None]:
+                if down:
+                    return {}, None
+                with timing.step("chips"):
+                    return await page_chips(call, h.kept_records())
+
+            _, (usage, build), drawn = await asyncio.gather(
+                h.read_who(request), chips(), boxes_drawn(ctx, kept["rail"], director, whole)
+            )
+            ctx.update(usage=usage, build_chip=build)
+            return await page_made(request, ctx, drawn, whole)
+        await h.read_who(request)  # before anything a refusal could leave by: its page draws the banner
+        choices = await asyncio.to_thread(board_choices)  # once for the request (§4.5 *Page loads*, TD-879)
         try:
             fleet = await call("list")  # the page's one list, kept for the usage chip (TD-287)
             got, states = await h.person_inbox(fleet, choices=choices), await h.person_states(fleet)
@@ -9483,24 +9513,40 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
             "inbox_rev": None,  # derived, not of a kept revision: the page reads at once (TD-4769)
         }
         director = director_shown(has_director, sections)
-        return await timing.off(drawn_page, request, ctx, rows, director, whole)
+        return await page_made(request, ctx, await boxes_drawn(ctx, rows, director, whole), whole)
 
-    def drawn_page(
-        request: Request,
-        ctx: dict[str, Any],
-        rows: list[dict[str, str]],
-        director: bool,
-        whole: frozenset[str],
-    ) -> Response:
-        """The Inbox page from its context, the rail counted over `rows` and every box drawn, on a worker thread."""
-        sections = ctx["sections"]
+    async def boxes_drawn(
+        ctx: Mapping[str, Any], rows: list[dict[str, str]], director: bool, whole: frozenset[str]
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """The rail counted over `rows` and every box drawn, on a worker thread. `render` is counted from here, the
+        wait for the thread and the loop in it (§4.5 *The Inbox's own time*, TD-4817)."""
+        with timing.step("render"):
+            return await timing.off(draw_boxes, ctx, rows, director, whole)
+
+    def draw_boxes(
+        ctx: Mapping[str, Any], rows: list[dict[str, str]], director: bool, whole: frozenset[str]
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
         with timing.step("rail"):
             rail = rail_counts(rows, ctx["picks"], director)
+        unpicked = rail_counts(rows, rail_picks({}), director)
+        bx = inbox_boxes.draw(ctx["sections"], ctx["horizon"], ctx["ledger"], unpicked, ctx["origin"], whole)
+        return rail, bx
+
+    async def page_made(
+        request: Request,
+        ctx: dict[str, Any],
+        drawn: tuple[dict[str, Any], dict[str, Any]],
+        whole: frozenset[str],
+    ) -> Response:
+        """The Inbox page around its rail and boxes (`boxes_drawn`), on a worker thread, `render` as there."""
+        rail, bx = drawn
+
+        def make() -> Response:
+            more = {**ctx, "rail": rail, "bx": bx, "whole": ",".join(sorted(whole)), **tab_counts(ctx["sections"])}
+            return templates.TemplateResponse(request, "inbox.html", more)
+
         with timing.step("render"):
-            unpicked = rail_counts(rows, rail_picks({}), director)
-            bx = inbox_boxes.draw(sections, ctx["horizon"], ctx["ledger"], unpicked, ctx["origin"], whole)
-        more = {**ctx, "rail": rail, "bx": bx, "whole": ",".join(sorted(whole)), **tab_counts(sections)}
-        return templates.TemplateResponse(request, "inbox.html", more)
+            return await timing.off(make)
 
     @app.get("/api/fold", response_class=HTMLResponse)
     async def api_fold(request: Request, key: str = ""):
@@ -9623,7 +9669,6 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
             else f"/inbox{back}#{mid}",
             "origin": page_origin(request),
             "fold_open": True,
-            "board_choices": board_choices(),
             "entry": None,
             "section": "",
             "thread": [],
@@ -9646,6 +9691,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         # (review of #6262): drawn at or behind the rows it draws, never past them
         ctx["inbox_rev"] = h.inbox_rev()
         kept = await h.inbox_kept()
+        # the boards **Put on the board** offers: the build's (TD-4817), else read off the loop
+        choices = kept["choices"] if kept is not None else await asyncio.to_thread(board_choices)
+        ctx["board_choices"] = choices
         # a reload after its own press, which sent the serial: whether its rows were built after it (TD-3262)
         ctx["rows_after"] = (_ROWS_DEADLINE.get() or {}).get("after")
         fleet: list[dict[str, Any]] | None = None
@@ -9658,7 +9706,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         if ctx["entry"] is None:
             try:
                 fleet = await call("list")  # one read, for the states, the mail's names and its repos
-                got, states = await h.person_inbox(fleet), await h.person_states(fleet)
+                got, states = await h.person_inbox(fleet, choices=choices), await h.person_states(fleet)
             except HTTPException as e:
                 if e.status_code != 503:
                     raise

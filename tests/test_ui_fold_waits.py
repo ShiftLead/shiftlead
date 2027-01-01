@@ -94,7 +94,8 @@ def test_a_fold_and_the_panel_do_not_wait_for_a_settings_read_that_is_only_due(t
     assert "rpc_settings" in _steps(c.get("/api/fold", params=key))  # never read: waited for
     for r in (c.get("/api/fold", params=key), c.get(PANEL)):
         assert r.status_code == 200 and "rpc_settings" not in _steps(r), _steps(r)
-    assert "rpc_settings" in _steps(c.get("/inbox"))  # a page waits, as before
+    assert "rpc_settings" not in _steps(c.get("/inbox"))  # nor does the Inbox's page (TD-4817)
+    assert "rpc_settings" in _steps(c.get("/queue"))  # another page waits, as before
 
 
 def test_the_panels_read_keeps_its_server_timing_the_sent_cards_apart(tmp_path, monkeypatch):
