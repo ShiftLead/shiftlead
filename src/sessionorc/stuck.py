@@ -645,27 +645,6 @@ def pr_reason(wait: Mapping[str, Any], repo: str) -> dict[str, Any]:
     return out
 
 
-def lane_records(
-    root: str, entry: Mapping[str, Any], records: Mapping[str, Session], teams: Iterable[str] = ()
-) -> list[str]:
-    """The addresses of the records whose lane takes a work order (§6 rule 13 *The work it reads*), as `ao repo`
-    reads the lanes: the repo's records no newer one supersedes, with a lane `ledger.lane_matches` takes it in —
-    never a seat (which has no lane) nor a member its flow sat out (`work.sat_out`) — by team in `teams` order
-    (a team not in it after, by name), then id."""
-    rank = {t: i for i, t in enumerate(teams)}
-    out = [
-        (rank.get(r.team or "", len(rank)), r.team or "", addr)
-        for addr, r in records.items()
-        if r.repo == root
-        and r.lane
-        and r.seat is None
-        and not r.superseded_by
-        and not work.sat_out(r)
-        and ledger_mod.lane_matches(list(r.lane), dict(entry), r.team, addr)
-    ]
-    return [addr for *_, addr in sorted(out)]
-
-
 def first_shape_record(r: Session | None, cut: str | None) -> bool:
     """Whether a record is a member or seat of the first shape (§4.9e *What decides which shape runs*, rule 13): a
     `team` on it, no `seat_model` (TD-2068 adds the field) and no `builtin`, not the person's own, and made before
@@ -674,11 +653,6 @@ def first_shape_record(r: Session | None, cut: str | None) -> bool:
     if r is None or not cut or not r.team or r.builtin or getattr(r, "seat_model", None) or not r.unattended:
         return False
     return str(r.created)[:10] < cut[:10]
-
-
-def no_lane(open_at: datetime, now: datetime, wait: timedelta) -> dict[str, Any] | None:
-    """A line no lane takes (§6 rule 13): `{since, reason: {state: no_lane}}` once past the wait, else None."""
-    return {"since": iso(open_at), "reason": {"state": "no_lane"}} if now - open_at > wait else None
 
 
 def missed_ok(rid: Any, at: Any, verb: Any) -> bool:

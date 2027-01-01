@@ -49,7 +49,6 @@ def _job(records: list[Any], **kw: Any) -> dict[str, Any]:
     return {
         "records": records,
         "now": NOW,
-        "doing": {},
         "questions": [],
         "handed": [],
         "host": HOST,
@@ -60,7 +59,7 @@ def _job(records: list[Any], **kw: Any) -> dict[str, Any]:
 
 def _plain(repos, archived, job) -> dict[str, Any]:
     return queue.reading(
-        repos, job["records"], job["now"], doing=job["doing"], questions=job["questions"], archived=archived,
+        repos, job["records"], job["now"], questions=job["questions"], archived=archived,
         host=job["host"], handed=job["handed"], disk_full=job["disk_full"],
     )  # fmt: skip
 
@@ -184,16 +183,6 @@ async def test_only_what_moved_is_sent(home):
     await home._queue_pass(NOW)
     assert spy.sent == [("drop", b)]
     assert not any(c["id"].startswith("sl#") for c in home._queue["cards"])
-
-
-async def test_of_the_doing_log_only_the_lines_of_records_with_a_live_claim_are_sent(home):
-    a = home.roots[0]
-    home.sessions["w"] = _rec("w", a, "TD-003")
-    home.sessions["idle"] = _rec("idle", a)
-    home.sessions["gone"] = _rec("gone", a, "TD-002", state="closed")
-    home.doing_log.rings = {"t": [{"id": i, "text": i, "at": NOW.isoformat()} for i in ("w", "idle", "gone")]}
-    await home._queue_pass(NOW)
-    assert [e["id"] for e in home._queue_reader.jobs[-1]["doing"]["t"]] == ["w"]
 
 
 async def test_a_pass_with_no_part_moved_moves_no_q_and_sends_no_event(home):

@@ -50,8 +50,8 @@ def test_an_evaluation_is_its_page_kind_flagged_as_no_lanes_and_a_decision_not_t
     assert not any(ledger_mod.lane_matches(["free-pick"], e) for e in (ev, dec, held))
     flagged = ledger_mod.flags([{**e, "owner": ""} for e in (ev, dec)])  # the owner's own row comes first
     why = "Kind: decision is no work a session takes — name whose decision it is in Blocked by"
-    assert flagged == [f"TD-3: {why}", f"TD-2: {ledger_mod.NO_LANE}"]
-    assert ledger_mod.NO_LANE.startswith("no lane takes an evaluation")
+    assert flagged == [f"TD-3: {why}", f"TD-2: {ledger_mod.NO_TAKER}"]
+    assert ledger_mod.NO_TAKER.startswith("no session takes an evaluation")
 
 
 def _shell(tmp_path: Path, name: str, **kw) -> dict:

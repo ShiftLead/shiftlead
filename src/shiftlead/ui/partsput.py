@@ -50,8 +50,8 @@ def load_sums(
 class Card:
     """A record's delta as a full stream takes it, its card digested once however many pages are open."""
 
-    def __init__(self, event: dict[str, Any], html: str, lane: str) -> None:
-        self.event, self.html, self.lane = event, html, lane  # `event` carries no `html`; `lane` is `lanecount`'s
+    def __init__(self, event: dict[str, Any], html: str) -> None:
+        self.event, self.html = event, html  # `event` carries no `html`
         self.id = str(event["id"])
         self.digest = digest(html)
 
@@ -63,7 +63,6 @@ class Making:
         groups = got.get("groups")
         self.listed: list[dict[str, Any]] | None = None  # the list: each item without its parts
         self.items: dict[Item, dict[str, tuple[str, str]]] = {}  # item -> part -> (digest, markup)
-        self.lanes: dict[Item, dict[str, str]] = {}
         self.where: dict[str, Item] = {}  # member id -> the item that lists it
         self.rollup = (digest(got["rollup"]), got["rollup"]) if "rollup" in got else None
         if groups is None:
@@ -71,10 +70,8 @@ class Making:
         self.listed = []
         for g in groups:
             item = item_of(g)
-            self.listed.append({k: v for k, v in g.items() if k not in PARTS and k != "lanes"})
+            self.listed.append({k: v for k, v in g.items() if k not in PARTS})
             self.items[item] = {p: (digest(g[p]), g[p]) for p in PARTS if p in g}
-            if "lanes" in g:
-                self.lanes[item] = g["lanes"]
             self.where.update(dict.fromkeys(g.get("ids") or (), item))
 
     def key(self, n: int) -> Item:
@@ -87,7 +84,6 @@ class Sent:
     def __init__(self) -> None:
         self.cards: dict[str, tuple[str, float]] = {}
         self.parts: dict[tuple[Item, str], tuple[str, float]] = {}
-        self.lanes: dict[Item, tuple[dict[str, str], float]] = {}
         self.rollup: tuple[str, float] | None = None
         self.listed: Any = _NEVER
         self.where: dict[str, Item] = {}
@@ -120,9 +116,6 @@ class Sent:
                 sums[f"card:{card.id}"] = card.digest
             carried.add(card.id)
             self.cards[card.id] = (card.digest, now)
-            item = self.where.get(card.id)  # written before any `lanes` of this message is compared
-            if item in self.lanes and card.id in self.lanes[item][0]:
-                self.lanes[item][0][card.id] = card.lane
         again = self._groups(msg, making, now, always, carried, sums) if making is not None else set()
         if msg.get("event") == "groups" and "groups" not in msg:
             return None, again
@@ -145,13 +138,8 @@ class Sent:
             for p, (d, markup) in parts.items()
             if _due(self.parts.get((item, p)), d, now)
         }
-        lanes = {
-            item: counts
-            for item, counts in making.lanes.items()
-            if (was := self.lanes.get(item)) is None or was[0] != counts or now - was[1] >= RESEND
-        }
         roll = making.rollup if making.rollup and _due(self.rollup, making.rollup[0], now) else None
-        if not (always or going or lanes or roll or making.listed != self.listed):
+        if not (always or going or roll or making.listed != self.listed):
             return set()
         msg["groups"] = None
         if making.listed is not None:
@@ -160,8 +148,6 @@ class Sent:
                 item = making.key(n)
                 g = dict(entry)
                 g.update({p: going[(item, p)][1] for p in PARTS if (item, p) in going})
-                if item in lanes:
-                    g["lanes"] = lanes[item]
                 out.append(g)
             msg["groups"] = out
         new = {k: d for k, (d, _) in going.items() if k[1] in SUMMED and k not in self.parts}
@@ -169,7 +155,6 @@ class Sent:
         if roll and self.rollup is None:
             sums["rollup"] = roll[0]
         self.parts.update({k: (d, now) for k, (d, _) in going.items()})
-        self.lanes.update({item: (dict(counts), now) for item, counts in lanes.items()})
         if roll:
             msg["rollup"] = roll[1]
             self.rollup = (roll[0], now)
@@ -185,7 +170,6 @@ class Sent:
                 self.cards.pop(i, None)
         self.listed, self.where = making.listed, making.where
         self.parts = {k: v for k, v in self.parts.items() if k[0] in making.items}
-        self.lanes = {k: v for k, v in self.lanes.items() if k in making.items}
         return again
 
 

@@ -61,7 +61,7 @@
    **What `role` is read for** (TD-2711). The invariant forbids a grant: a role hands a session no right
    and no act, and a session with a role can do nothing the same record without it could not. A display
    prints a role as a label and decides nothing by it (a card's icon, §4.5 *The card's anatomy*; a stage's name on the
-   Shape view and the Spend page's series by role, §4.5 screen 13; the source of an *Answered for you* note, §4.9b). Besides
+   Spend page's series by role, §4.5 screen 13; the source of an *Answered for you* note, §4.9b). Besides
    the `permissions:` rules above, the host agent reads `role` in four places, each named here and none a grant:
    - **an `ask` carrying a PR to a fact-check seat is refused** — to a record whose role is
      `fact-checker`, whoever sends it (§4.9b *The fact-check*, *What it does*): it takes a road away;

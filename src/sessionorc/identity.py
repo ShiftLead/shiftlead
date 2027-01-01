@@ -75,7 +75,6 @@ READS = frozenset(
         "queue",
         "ops",
         "stage_show",
-        "shape",
         "gate",
         "sweep_switch",
         "seats",

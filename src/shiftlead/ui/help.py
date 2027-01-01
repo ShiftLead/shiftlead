@@ -43,7 +43,7 @@ HELP: tuple[Help, ...] = (
         (
             "Runs the team again from its definition: every check first, then the members, each started on its brief, "
             "and the manager written closed when it is on call or started when it stands. Press it to run the team "
-            "again after a wind-down or a stop. The start says each entry no lane will take and why. It is not a "
+            "again after a wind-down or a stop. It is not a "
             "message: a running session is mailed with Message…, and a live session under one of the team's names "
             "refuses the start, but for a busy seat, which is left running."
         ),
@@ -767,18 +767,6 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
-        "spend-view",
-        "Spend · Shape",
-        "Spend page",
-        (
-            "Turns the Spend page to the team's shape over the current day or week: per team its suggestions, its"
-            " members by role as hours by class, and its queues, one per stage of its flow. Press it when a "
-            "team's spend or its waiting makes you ask whether a different shape — more of one role, fewer of "
-            "another — would do better. It only suggests: nothing on it changes the team, and a change of members"
-            " is yours, through the team page (Members… on the team card before the switch-over)."
-        ),
-    ),
-    Help(
         "spend-picks",
         "Day · Week · Month",
         "Spend page",
@@ -963,7 +951,7 @@ HELP: tuple[Help, ...] = (
         "Repo page: Technical debt",
         (
             "Shows this repo's open work by stage: For you, one column per worker stage of the teams' flows, then "
-            "Review and Merged, each heading saying who is on that stage, and an entry no lane takes folded under For "
+            "Review and Merged, each heading saying who is on that stage, and an entry no stage takes folded under For "
             "you with why. Read it to see whether a stage holds more "
             "work than people, or has nobody running at all. It moves nothing by itself — a card moves by its grip "
             "or ⤒ ↑ ↓ among this repo's cards in the same column — and an entry is edited in its file, never here."
@@ -1547,7 +1535,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         ),
     ),
     ("settings", "Settings", ("file-link", "telegram", "telegram-test")),
-    ("spend", "Spend", ("usage-chip", "spend-view", "spend-picks", "spend-bar")),
+    ("spend", "Spend", ("usage-chip", "spend-picks", "spend-bar")),
     (
         "tools",
         "Tools",

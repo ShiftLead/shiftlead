@@ -822,86 +822,15 @@ is agent code and needs no grant; a session doing the same work does.
      pickable**, cited as rule 6's, is kept here (§4.9c *Ways in*). An entry that settles (§4.4 *A new entry settles
      before it is pickable*, TD-707) matches no lane until it has settled, and one marked `waiting` (§4.4 *An entry
      says what it waits for*, TD-715) matches none until its `until` day comes or its gate is lifted.
-     **A lane word matches by the entry's header, never its prose**: with
-     pickable derived (§4.4 *Repo facts*), `design-first` is a pickable entry with `Kind:
-     design-first` — a decision owed to the designer is that `Kind:`, never a `decision (designer)`
-     item (TD-1296), and a decision on an entry's `Blocked by:` matches no lane: the person's,
-     `decision (paul)`, is *for you* (§4.4 *Repo facts*) —, and `free-pick` a
-     pickable entry whose kind is `build` or unwritten — or `live-check`, **once its `event (live…)` gates are
-     lifted** (§4.9b *A live check waits on a gate for its build to be live*, TD-1437) — and **every open
-     decided line of the repo's board**, a work order `board:<key>` (§4.4 *Board write-back*),
-     which `owner:<word>` never narrows out, since a line has no owner — **save a design's answer** (TD-1590): a
-     decided line whose `Context:` is a design's gate, `TD-n decision (<person>)` (any person) with TD-n an open
-     `Kind: design-first` entry of the reading (the end-of-rounds item, cadence §4.8; any decide line gating a
-     design) — exactly one such gate in its `Context:` (read from the line's text, since its `refs` are bare ids); a line naming two designs' gates stays
-     `free-pick`'s, a grinder carrying each — is a work order in the **`design-first`** lanes instead, `free-pick`'s no longer, wherever the repo
-     has a **designer to reach** — a supervised member, not a seat and not a scale extra (§4.9 *Scaling with the
-     work*), of a team servicing the repo, whose `lane` takes the routed order (`lane_matches`: `design-first` in it,
-     whatever else it holds, and any `owner:<word>` naming TD-n's `Owner:`, so a design owned by `techlead` and only
-     `[design-first, owner:designer]` lanes leave the line `free-pick`'s), that is live (suspended, or with a
-     wrap-up asked, it still counts: the line waits for it as an entry in its lane does) — and
-     in `free-pick` as before where there is none. The answer is a design's next step (*Go*, *One more round*,
-     *Hold: <note>*), its designer knows the round, and a grinder that took it could only carry it to a
-     design-first entry, or a *Go* on a line naming no gate to a new `decide` item on the design's gate
-     (§4.9a *What a session does with a decided line*, *A design's answer*). It carries TD-n's `Owner:` and is
-     narrowed by a lane's `owner:<word>` as an entry is. **The design's own designer first**: of the designers to
-     reach, the one whose own `progress` names TD-n in its latest word (`claimed` or `done`, the design PR's merge
-     being a `done`; never `dropped`), the newest such word winning, is the order's `for` — and the line matches that
-     record's lane alone; with no such record it
-     matches every designer's lane. A designer whose record carries a `released` mark for the line (its own drop, below) is not *to reach* for that line while the line's `Decided:` equals the mark's `at_drop`, so a repo whose
-     only designer dropped it sends it to `free-pick`; once the person answers again it differs, the designer is *to
-     reach* once more and stays so (`at_drop` does not move) until it drops the line again. A designer that carries a mark for a line
-     that has no `for` still has a lane that takes the line, so the team card and rule 13 count it; a restart that keeps its name carries no mark, so the started designer is
-     *to reach*. The mark is read on the current record alone: a restart that keeps
-     its name carries none. **Across a restart** a superseded
-     record (one carrying `superseded_by`: a restart's, a resume) never counts: its words **on TD-n**
-     that decide `for` are read along the record's line of successors (`superseded_by`), the newest record of that
-     line standing for it, since a restart carries only `claimed` words and the `done` on TD-n stays on the ended
-     record. Once an ended record is removed (at its keep, §4.4 *An ended unattended record goes by how it ended*, TD-3025; §4.10) its words go with it and
-     `for` falls back to every designer, accepted. A designer at work on another entry takes the line at its next pick, work orders first (§4.8); a busy or stuck `for` holds the
-     line as long as its own entries wait, accepted, since rule 13's *stuck work* reads the line's age as any
-     work's. The join is run **every tick**, on the event loop, over the stored board orders, the ledger reading
-     and the repo's records (a node's included, as the lanes' peers are read), and writes the stored orders only
-     when a field changes (on a failed ledger reading it leaves the stored fields as they are), so `for` follows a record's `progress` within a tick, not the board's `REPOS_EVERY`; the
-     board's refresh runs the same join on its fresh orders before it stores them, in the same step, so no reader
-     ever sees a routed line unjoined (the refresh's static readers hand the orders back, and each site that stores
-     them — the tick's refresh and a press's re-read of the board — joins them first, before it stores them and before
-     the refresh's comparison of old and new). When
-     `for` changes (that record gone past every start's reach, its word on TD-n a `drop`, its `released` mark for the line
-     written) the line matches the lanes it now matches. The line's lane is the repo reading's, written on its work order
-     (`lane: design-first`, `design: TD-n`, `owner` from TD-n, and `for: <record address>` where one is — `id@host`
-     for a node's record, as `_successor` addresses one — beside `refs`),
-     computed where the tick joins the board's orders to the ledger reading and the repo's records, stored on the
-     repo reading's `work_orders` by the tick's refresh (every reader reads it there, none recomputes), and read by
-     `lane_matches` beside the lane's own record address — called with none, an order with a `for` matches no
-     lane, so every caller passes the address of the record whose lane it reads, a team's count included; so the team card, `ao repo`, the Repo page's column, the
-     Inbox's *pickable by <team>* (§4.5 screen 6) and rule 13 (whose orders are the stored ones, never re-derived from the board) read the one answer. An order with a `lane` is in no
-     team's `rest` (§4.4 *In a team's lanes*). A grinder's claim of the line, taken while it was still
-     `free-pick`'s, is a lease like any other and stands when the line leaves its lane: it does the fallback's
-     work (§4.9a), carrying *One more round* or *Hold*, never dropping it. The line is still `High` and still a work
-     order, taken first; and **every red PR nobody holds**, a work order `pr:<n>` (§4.4 *A red PR nobody holds is a work order*, TD-613), the same: the grinders' pick list takes both first (§4.9b *No anchor seat*); every filing PR nobody holds past `FILING_AFTER` is one too, at *Medium*, after the red, lifts and sweep orders and before the lane's entries (§4.4 *A filing PR nobody holds is a work order*, TD-1804) — so an
-     evaluation, a decision and a live check whose gate stands match no lane, and a ledger
-     with no header lines at all gives a `free-pick` lane everything it has unblocked; a lane of
-     references gains nothing, and any other lane word matches nothing until a role gives it a
-     meaning here. **An `owner:<word>` in a lane narrows it**: with one or more, an entry matches
-     when it matches one of the lane's other words and its `Owner:` is one of the owners named or
-     is absent, so `[free-pick, owner:grinder]` leaves an entry that is the designer's or Paul's out. The word is the lane's, written where the lane is (`org.yml`, a role's preset), and is
-     compared with the ledger's line alone: a session's role badge is not read (§9 invariant 9). A
-     lane with no owner word matches as it did. An owner word is **not a reference and not a lane
-     of its own**: it is set aside before a lane is checked as `free-pick` or a list of references
-     (so `[free-pick, owner:grinder]` is accepted where `free-pick` beside a reference is refused),
-     and it is never counted, nudged about or offered to `ao progress` as something held; the
-     brief's `{lane}` slot leaves it out (and the count and the nudge leave `design-first` out as
-     they leave `free-pick`), and the lane as written (the card, `ao team list`) shows it.
-     A **`released`** mark, `released: {ref: {at_drop, told}}` on the **record** (home-owned, `HOME_OWNED`), is what
-     says a member itself let a work order go: the `ao progress drop` handler writes it only where the caller is the
-     member itself (the caller as the home receives it, a node's forwarded one included, compared with the record's
-     address; a person's drop of its claim writes none), both values the order's `Decided:` text and date as the repo
-     reading holds them at the drop (`null` for a `pr:<n>`, which keeps none). It is written only where the drop applied
-     (not a repeat), on a `board:` or `pr:` ref, and where the home's reading holds the order; the member's next claim
-     of that ref clears it, and so does a reading that no longer holds the ref, removed by the tick's pass over every
-     record of the repo, at work or not — a reading that carries `error`, or none, removes no mark. It ends with the
-     record, and is carried when a record is renamed (`_carry`).
+     **Which entry is pickable is read by the entry's header, never its prose** (§4.4 *Repo facts*): a `Kind:
+     design-first` entry is a design's, one whose kind is `build` or unwritten a build's, a live check's once its
+     `event (live…)` gates are lifted (§4.9b *A live check waits on a gate for its build to be live*, TD-1437); an
+     evaluation, a decision and a live check whose gate stands are none's, and a decision on an entry's
+     `Blocked by:` is the person's where it is `decision (paul)` (*for you*). **Every open decided line of the
+     repo's board** is a work order `board:<key>` (§4.4 *Board write-back*), **every red PR nobody holds** a work
+     order `pr:<n>` (§4.4 *A red PR nobody holds is a work order*, TD-613), and every filing PR nobody holds past
+     `FILING_AFTER` one too, at *Medium* (TD-1804); work orders are taken first. **No lane word is read** here
+     (§4.4 *A lane is the work a session was started for*): which session takes which is its flow's stages'.
 
   7. **No rule.** A change to a brief's files restarts nobody and is said nowhere: a session reads its brief once,
      at its start, and the next session started on it reads it as it then stands. The number stays, since the rules
@@ -1209,23 +1138,18 @@ is agent code and needs no grant; a session doing the same work does.
          move: an addressee that is no seat, a seat the person's team pick holds, a session's own ledger
          request.
        - **A decided board line waiting on a session**: a work order `board:<key>` (§4.9a *What a
-         session does with a decided line*), read from the lanes as `ao repo` reads them — joined first
-         (`workorders.join`), so an order rule 6 routes to the design-first lanes, or to one designer, is
-         that lane's and never the free-pick lanes' (TD-1900) — open while
-         its line is open. Its actors are the records of every lane that takes it (a seat has no lane,
-         §4.9b, so none is an order's actor, nor is a member its flow sat out, `work.sat_out`), each with its own state as
-         its reason; where two teams' lanes take it, each team's, the reason the first's in `teams` order. A line no team's lane takes reads
-         *no lane takes it* once past the wait. While the line has a **holder**, its holders are its only
+         session does with a decided line*), read from the repo reading's stored orders as `ao repo` reads
+         them — open while its line is open. A line nobody holds is read through its job (§4.9e *Rule 13*,
+         TD-2539). While the line has a **holder**, its holders are its only
          actors: each record that `mail.lease_holders(f"board:{key}", records, now)` returns over the
          records of the board reading's repo (as the lanes' peers are read) — a declared `claimed` entry on
          that ref, the record not `exited`, `closed` or `scheduled` (`mail._NOT_LIVE`), its `at` inside
          `LEASE_TTL` (§4.8 *A claim is a lease*), whatever its kind, a seat among them; two (a `--force`
          over a lease) are both actors, and its claim `at` is that `claimed` entry's. A claim that is no lease (a drop, a `done`, the
          holder's exit, a restart whose next run has not taken it up, a lapsed lease) holds nothing, and the
-         line is back with its lanes' records — as the lanes read it, so a `done` before the close PR
-         merges leaves the line to the lanes until it closes. An idle holder waiting on its PR's review or
+         line is its job's again — so a `done` before the close PR merges leaves it there until it closes. An idle holder waiting on its PR's review or
          merge reads stuck past the wait like any (the close PR's precheck runs in its background shell,
-         which is acting, §4.2 *Working on its own*); after the cut-over a line with no lease holder is read
+         which is acting, §4.2 *Working on its own*); a line with no lease holder is read
          through its job, whose review stage holds the record while its PR is read (§4.9e *Rule 13*). Wait:
          **`STUCK_ORDER_AFTER`**, sixty minutes.
        - **An open pull request, after the cut-over** (TD-1572, built by TD-3152; Paul, 2026-12-10:
@@ -1609,13 +1533,12 @@ is agent code and needs no grant; a session doing the same work does.
        the first actor's `unanswered` stamp — `needs_you` among the
        reasons, its words a line under its pending row — as `read` gives it (with its
        `since`, `start_at`, `gate`, `ended` and the rest), rule 13's own as `{state: "stalled" | "idle",
-       since}` or `{state: "restart", word, since}` (TD-1900), *no lane takes
-       it* as `{state: "no_lane"}`, and after the cut-over a line's job's reasons as `{state: "job", why}`
+       since}` or `{state: "restart", word, since}` (TD-1900), and a a line's job's reasons as `{state: "job", why}`
        (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539; and `failing` with its `since`,
        *designed, not built*, TD-4621), a pull request's the first five
        with `stopped` and `parts` beside them, and one nobody carries or holds as
        `{state: "pr", why: "nobody"}` (TD-1572); **`actor`** `{id, host,
-       name, more}` — the first not acting (an ask's in its `to` order, an order's by lane order then id),
+       name, more}` — the first not acting (an ask's in its `to` order, an order's holders by id),
        `more` the count of the rest, none
        for a team's. The sentence and the `+n` are made at render. Kept on
        disk, so a home restart keeps the row standing, and time the home was down counts: nothing
@@ -1761,8 +1684,7 @@ is agent code and needs no grant; a session doing the same work does.
      timers; down, no idle timers*). For each running team whose records carry a held **extra** of a worker
      line (a record with `scale`, its `line` naming a member line), the home asks whether the line is
      **short** at the events that change the answer, never on a timer: **an entry becoming pickable** in the
-     line's lane (filed, or its block dropped — the team's lane reading — `ledger.in_lanes` (§4.4 *In a
-     team's lanes*), read home-side as the shape reads it — gaining an id it did not hold, a reading of its own), and **a member of the line claiming** (`ao progress claim`, §4.8) while that lane
+     line's lane (filed, or its block dropped — a `free-pick` lane's pickable entries, read at the home with the work orders — gaining an id it did not hold, a reading of its own), and **a member of the line claiming** (`ao progress claim`, §4.8) while that lane
      still holds a pickable entry nobody holds; and the events that clear what held a fill back — a start of the
      team or a raised `max`, an extra closing, a session closing on the host, the balance mark or the usage gate
      lifting, the guard's ten minutes passing — which the tick reads as it passes: while a line is short with

@@ -300,8 +300,6 @@ def notices(c: Mapping[str, Any]) -> list[str]:
         out.append("Moved, lands within a minute")
     for r in c.get("start_refused") or ():
         out.append(f"Start refused: {entryid.shown(r['qid'])} — {r['why']}")
-    for f in c.get("passed_over") or ():
-        out.append(f"Passed over by {f['name']}{': ' + str(f['why']) if f.get('why') else ''}")
     h = c.get("stalled_holder")
     doing = h.get("doing") if c.get("status") == "stalled" and isinstance(h, Mapping) else None
     if isinstance(doing, Mapping) and (text := " ".join(str(doing.get("text") or "").split())):

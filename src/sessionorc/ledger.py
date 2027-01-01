@@ -36,7 +36,6 @@ import yaml
 from sessionorc import cadence, entryid, gitinfo, mail, paths, yamltext
 from sessionorc import ledgerboard as lb
 from sessionorc.instants import instant, must
-from sessionorc.models import is_ended, owner_word
 
 log = logging.getLogger(__name__)
 
@@ -54,9 +53,9 @@ SQUASH = re.compile(r"\(#(\d+)\)\s*$")  # a squash commit's subject ends `(#<n>)
 
 # The page's seven kinds, in the order an entry is tested for them (§4.4 *Repo facts*, TD-418)
 KINDS = ("for-you", "blocked", "design", "live-check", "pickable", "evaluation", "other")
-LANE_KINDS = ("pickable", "design", "live-check")  # the kinds a lane word takes (§4.4 *In a team's lanes*)
+TEAM_KINDS = ("pickable", "design", "live-check")  # the kinds that must name a team (§4.4 *An entry names its team*)
 # the kinds and their words in the kind bar's order (§4.4 *Whether a session can take an entry is one answer*, *One
-# table of the kinds*): the bar and its legend, the Repo page's lists, a Start's lanes line and `ao repo` read it.
+# table of the kinds*): the bar and its legend, the Repo page's lists, and `ao repo` read it.
 # `no-lane` is no kind of an entry: the home's mark moves a marked one there (*An entry no lane takes is marked*);
 # `under-way` is none either: `classify` counts there what the home marked `taken` (*Work already begun is counted
 # apart*)
@@ -65,7 +64,6 @@ KIND_LABELS = (
     ("design", "design"),
     ("for-you", "for you"),
     ("live-check", "live check"),
-    ("no-lane", "no lane"),
     ("under-way", "under way"),
     ("blocked", "blocked"),
     ("evaluation", "evaluation"),
@@ -531,7 +529,7 @@ def _page(entry: dict[str, Any]) -> str:
     return "other"
 
 
-NO_LANE = "no lane takes an evaluation — write it as a build whose Fix is the write-up, or as design-first"
+NO_TAKER = "no session takes an evaluation — write it as a build whose Fix is the write-up, or as design-first"
 TAKEN_KINDS = ("", "build", "live-check", "design-first")  # the `Kind:` words a session takes; '' is `build`
 
 
@@ -589,7 +587,7 @@ def classify(entry: dict[str, Any], now: datetime | None = None) -> dict[str, st
     if str(owner or "").strip().lower() == "anchor":
         return held("anchor", "other", "Owner: anchor is retired — name whose it is")
     if kind == "evaluation":
-        return held("evaluation", "evaluation", NO_LANE)
+        return held("evaluation", "evaluation", NO_TAKER)
     if kind == "decision":
         why = "Kind: decision is no work a session takes — name whose decision it is in Blocked by"
         return held("kind", "other", why)
@@ -628,8 +626,8 @@ def _wait_why(entry: dict[str, Any], blocks: list[str]) -> str:
 
 
 def team_allows(entry: Mapping[str, Any], team: str | None) -> bool:
-    """Whether a team's lane may take an entry, by its team alone (§4.4 *An entry names its team*, TD-730): one
-    marked `needs_team` goes to no lane, and one with a `team` only to that team's, case-folded; a lane with no team
+    """Whether a team may take an entry, by its team alone (§4.4 *An entry names its team*, TD-730): one
+    marked `needs_team` goes to no team, and one with a `team` only to that team's, case-folded; no team
     ('' or None) narrows nothing. A work order carries no team."""
     if entry.get("work_order"):
         return True
@@ -641,13 +639,13 @@ def team_allows(entry: Mapping[str, Any], team: str | None) -> bool:
 
 def counts(entries: list[dict[str, Any]]) -> dict[str, int]:
     """`by_kind` (§4.4 *Whether a session can take an entry is one answer*, *Who reads it*): each open entry once,
-    under what `classify` counts it, so the numbers add up to the entries; one the home marked `no_lane` under
-    `no-lane`, a key present only where one is. A work order is no ledger entry and is in no kind's count."""
+    under what `classify` counts it, so the numbers add up to the entries. A work order is no ledger entry and is
+    in no kind's count."""
     out = {k: 0 for k in KINDS}
     for e in entries:
         if not isinstance(e, dict) or e.get("work_order"):
             continue
-        k = NO_LANE_KIND if e.get("no_lane") else classify(e)["counts"]
+        k = classify(e)["counts"]
         out[k] = out.get(k, 0) + 1
     return out
 
@@ -661,219 +659,10 @@ def flags(entries: list[dict[str, Any]]) -> list[str]:
     return [f"{i}: {c['why']}" for kind in ("other", "evaluation") for i, c in got if c["counts"] == kind]
 
 
-def _buildlike(entry: dict[str, Any]) -> bool:
-    """`free-pick`'s kinds: `build` or unwritten, and a live check (§4.9b). A live check whose build is not
-    live is held by its `event (live…)` gate alone, never by its `live` reading (§4.9b *The `Kind:` line
-    names the build; it holds nothing*, TD-1452): the reading is words, and the gate keeps it from pickable."""
-    return entry.get("kind") in ("", "build", "live-check")
 
 
-def lane_matches(lane: list[str], entry: dict[str, Any], team: str | None = None, who: str | None = None) -> bool:
-    """Whether an entry belongs to a lane (design §6 rule 6, TD-195), by its header and never its
-    prose. A word: `design-first` is a pickable entry with `Kind: design-first`; `free-pick` a
-    pickable one whose kind is `build` or unwritten (TD-228), or a pickable live check — its `event (live…)`
-    gates lifted, whatever its `live` reading says (§4.9b, TD-1452) — so an evaluation and a decision match no lane; a
-    reference, or any other word, matches nothing until a role gives it a meaning here. **An
-    `owner:<word>` narrows the rest** (TD-214, TD-227): with one or more, the entry's `Owner:` must
-    be one named or absent, so `[free-pick, owner:grinder]` leaves the designer's entries out; it
-    matches nothing by itself. A **work
-    order** — a decided board line, `board:<key>` (§4.4 *Board write-back*, TD-384) — is in every
-    `free-pick` lane, whatever `owner:` words stand beside it, and so is a red PR's, `pr:<n>` (TD-613):
-    the grinders' pick list, since the anchor seat is retired (§4.9b *No anchor seat*, TD-757). **An
-    entry still settling** (`settling`: the home's mark, §4.4 *A new entry settles before it is pickable*,
-    TD-710), **or waiting** (`waiting`, §4.4 *An
-    entry says what it waits for*, TD-716), matches no lane. **`team`** is the lane's record's (§4.4 *An
-    entry names its team*, TD-730): an entry marked `needs_team` matches nothing; one with a `team`
-    matches only a lane of that team, case-folded; a lane with no team ('' or None) narrows nothing;
-    a work order carries no team and matches as its own rule says. **A design's answer** (§6 rule 6 *save a
-    design's answer*, TD-1705): a work order the join routed carries `lane: "design-first"`, and matches a lane
-    holding `design-first`, whatever else it holds, never one by `free-pick`, narrowed by `owner:<word>` against
-    its `owner` as an entry is; one carrying `for` matches only the lane of the record whose address is `who`,
-    and none where `who` is not given."""
-    if entry.get("settling") or entry.get("waiting"):
-        return False
-    owners = {o for w in lane if (o := owner_word(w))}
-    if not team_allows(entry, team):
-        return False
-    if entry.get("work_order") and entry.get("lane") == "design-first":
-        # a design's answer the join routed (§6 rule 6, TD-1705): the design-first lanes', the designer's own
-        # alone where it names one (`for`), and narrowed by its design's `Owner:` as an entry is
-        if "design-first" not in lane or entry.get("pickable") != "yes":
-            return False
-        mine = str(entry.get("owner") or "").lower()
-        if owners and mine and mine not in owners:
-            return False
-        return not entry.get("for") or (who is not None and who == entry["for"])
-    if entry.get("work_order"):
-        # a decided board line has no owner, and `owner:<word>` never narrows one out (TD-384); nor a
-        # red PR's (TD-613): both are on the grinders' pick list (§4.9b *No anchor seat*)
-        return "free-pick" in lane and entry.get("pickable") == "yes"
-    mine = str(entry.get("owner") or "").lower()
-    if owners and mine and mine not in owners:
-        return False
-    return any(_word_matches(w, entry) for w in lane if owner_word(w) is None)
-
-
-UNOWNED = "unowned"  # the rest's name for an entry with no `Owner:` (§4.4 *In a team's lanes*)
-
-
-def in_lanes(
-    entries: list[dict[str, Any]], records: list[dict[str, Any]], held: Collection[str] = ()
-) -> dict[str, Any] | None:
-    """What one team's lanes take of a repo's open entries (design §4.4 *In a team's lanes*, TD-357,
-    TD-361) — the one reader the team card, the Repo page and `ao repo` draw from. `entries` are the marked
-    reading's, with the work orders beside them; `records` the team's member records, live or ended, whose
-    `lane`s are the team's lanes (`lane_matches`, rule 6's one rule); `held`, the references a live record of
-    the repo holds claimed. **A ledger entry counts only where `classify` holds nothing**, under its `counts`
-    (*Whether a session can take an entry is one answer*, TD-3417): no entry the person owns, none that settles,
-    waits or needs a team. Returns `pickable`, `design` and `live_check`, the ids of each `LANE_KINDS` kind in
-    the lanes; `orders`, the work orders the lanes take, which are in no kind and no rest; `rest`, the entries
-    counted *pickable* that no lane takes, by `Owner:` (`UNOWNED` for none) as `[{owner, n, ids}]` in falling
-    count then name — another team's entry is in no `rest` of a team's records; `members`, **each record's own
-    count** (TD-418, built by TD-428): `[{id, name, ids, waiting, k}]` for every record with a lane — the entries
-    and orders its own lane takes that `held` does not hold, and `k`, how many live records (not ended) carry the
-    identical lane, the same set of words; and `out_of_work`, each record carrying `out_of_work` whose own count
-    is above 0, `[{id, name, ids}]`, read from `members`. **A waiting entry** (its `waiting` mark, §4.4 *An
-    entry says what it waits for*, TD-716) that nothing would hold once its wait ends is `waiting`,
-    `{until: [ids], event: [ids]}`, each member's own beside its `ids` as `waiting`, and `out_of_work_waiting`
-    names each record carrying `out_of_work` whose `ids` is empty and whose `waiting` is not, `[{id, name,
-    waiting}]`. Each lane is read with its record's `team` (§4.4 *An entry names its team*, TD-730). None where
-    no record carries a lane: nothing is drawn."""
-    # each lane with its record's team and address (`id`, `id@host` for a node's): a routed order's `for`
-    lanes = [(list(r["lane"]), str(r.get("team") or ""), r.get("id")) for r in records if r.get("lane")]
-    if not lanes:
-        return None
-
-    def takes(e: dict[str, Any]) -> bool:
-        return any(lane_matches(lane, e, t, who) for lane, t, who in lanes)
-
-    ledgered = [e for e in entries if not e.get("work_order")]
-    counted = {e["id"]: c["counts"] for e in ledgered if not (c := classify(e))["held"]}  # what a session can take
-    taken = {e["id"] for e in ledgered if e["id"] in counted and takes(e)}
-    orders = [e["id"] for e in entries if e.get("work_order") and takes(e)]
-    waits = {}
-    for e in ledgered:
-        if e.get("waiting") and not classify(u := _unwaited(e))["held"] and takes(u):
-            waits[e["id"]] = e
-    by_owner: dict[str, list[str]] = {}
-    ours = {t.casefold() for _, t, _ in lanes if t}  # another team's entry is in its own team's rest, not this one's
-    for e in ledgered:
-        if ours and str(e.get("team") or "") and str(e["team"]).casefold() not in ours:
-            continue
-        if counted.get(e["id"]) == "pickable" and e["id"] not in taken:
-            by_owner.setdefault(str(e.get("owner") or "").lower() or UNOWNED, []).append(e["id"])
-    rest = [{"owner": o, "n": len(ids), "ids": ids} for o, ids in by_owner.items()]
-    rest.sort(key=lambda r: (-r["n"], r["owner"]))
-    # live = not ended: the UI's `cards.DEAD`, written out since sessionorc never imports shiftlead
-    alive = [frozenset(r["lane"]) for r in records if r.get("lane") and not is_ended(r)]
-    mine_ids = set(counted) | {e["id"] for e in entries if e.get("work_order")}
-    members = []
-    for r in records:
-        if not r.get("lane"):
-            continue
-        team = str(r.get("team") or "")
-        who = r.get("id")
-        lane = list(r["lane"])
-        ids = [e["id"] for e in entries if e["id"] in mine_ids - set(held) and lane_matches(lane, e, team, who)]
-        waiting = [i for i, e in waits.items() if i not in held and lane_matches(lane, _unwaited(e), team, who)]
-        name = r.get("name") or r.get("id")
-        k = alive.count(frozenset(r["lane"]))
-        members.append({"id": r.get("id"), "name": name, "ids": ids, "waiting": waiting, "k": k})
-    by_id = {str(r.get("id")): r for r in records}
-    idle = [
-        {"id": m["id"], "name": m["name"], "ids": m["ids"]}
-        for m in members
-        if m["ids"] and by_id.get(str(m["id"]), {}).get("out_of_work")
-    ]
-    idle_waiting = [
-        {"id": m["id"], "name": m["name"], "waiting": m["waiting"]}
-        for m in members
-        if not m["ids"] and m["waiting"] and by_id.get(str(m["id"]), {}).get("out_of_work")
-    ]
-    return {
-        **{
-            k.replace("-", "_"): [e["id"] for e in ledgered if e["id"] in taken and counted[e["id"]] == k]
-            for k in LANE_KINDS
-        },
-        "orders": orders,
-        "rest": rest,
-        "members": members,
-        "out_of_work": idle,
-        "waiting": {on: [i for i, e in waits.items() if (e["waiting"].get("on") or "event") == on] for on in WAITS},
-        "out_of_work_waiting": idle_waiting,
-    }
-
-
-def _unwaited(entry: dict[str, Any]) -> dict[str, Any]:
-    """The entry as a lane would read it once its wait ends (TD-716): its `waiting` mark dropped, and one kept
-    from pickable by its `until` and `event` gates alone read pickable with them removed (TD-1395), as
-    ledgerboard gives it `pickable: no` with them in `blocked_by`."""
-    out = {k: v for k, v in entry.items() if k != "waiting"}
-    if entry.get("gates") and only_gated(entry):
-        out["blocked_by"], out["pickable"] = [], "yes"
-    return out
-
-
-NO_LANE_KIND = "no-lane"  # `by_kind`'s key for the entries marked `no_lane` (§4.4 *An entry no lane takes is marked*)
 # `by_kind`'s key for the entries counted *under way* (§4.4 *Work already begun is counted apart*)
 UNDER_WAY_KIND = "under-way"
-
-
-def lane_gap(entry: dict[str, Any], lanes: Collection[tuple[list[str], str]]) -> tuple[str, str] | None:
-    """Why no lane of a repo's records takes an entry (design §4.4 *An entry no lane takes is marked*,
-    TD-1573): None where some lane takes it or it is not tested, else `(case, why)`, `case` `team`, `kind` or
-    `owner`, `why` naming the header field that keeps it out. `lanes` are `(lane words, team)`, a teamless
-    record's team ''. Tested: an entry whose page kind is *design* or *live check* — or *pickable* tagged with a
-    team no lane's record carries — not the person's (`is_person_owner`), not marked `needs_team`, which reads
-    pickable once its `settling` and `waiting` marks are dropped and its `until` and `event` gates read past
-    (`_unwaited`), so one held by a decision, an open id or an open part is never marked."""
-    page = entry.get("for_page")
-    if page not in ("design", "live-check", "pickable") or entry.get("needs_team"):
-        return None
-    if is_person_owner(entry.get("owner")):
-        return None
-    probe = _unwaited({k: v for k, v in entry.items() if k not in ("settling", "no_lane")})
-    if probe.get("pickable") != "yes":
-        return None
-    tag = str(entry.get("team") or "")
-    carried = {t.casefold() for _, t in lanes if t}
-    if tag and tag.casefold() not in carried:
-        return "team", f"Team {tag}: no lane of {tag}"
-    if page == "pickable":
-        return None  # its miss is *the rest*'s, by `Owner:` (§4.4 *In a team's lanes*)
-    allowed = [(list(lane), t) for lane, t in lanes if not tag or not t or t.casefold() == tag.casefold()]
-    if any(lane_matches(lane, probe, t or None) for lane, t in allowed):
-        return None
-    head = f"Team {tag}: " if tag else ""
-    word = "design-first" if entry.get("kind") == "design-first" else "free-pick"
-    takers = [lane for lane, _ in allowed if word in lane]
-    if not takers:
-        return "kind", f"{head}no lane takes {word}"
-    owners = sorted({o for lane in takers for w in lane if (o := owner_word(w))})
-    if not owners:
-        return None  # a lane takes its kind with no owner narrowing it: nothing in the header keeps it out
-    takes = " or ".join(f"owner:{o}" for o in owners)
-    return "owner", f"{head}Owner {entry.get('owner')}: the lanes that take {word} take {takes}"
-
-
-def mark_no_lane(led: dict[str, Any], lanes: Collection[tuple[list[str], str]]) -> dict[str, Any]:
-    """A ledger reading marked for the entries no lane takes (design §4.4 *An entry no lane takes is marked*):
-    a new reading whose entries are copies with any old `no_lane` dropped and `no_lane: {case, why}` set where
-    `lane_gap` gives one, its `by_kind` rebuilt by `counts` over the marks now on the entries, each marked entry
-    under `no-lane` (always present), and `no_lane: [{id, why}]` beside `needs_team`. The reading given is never
-    changed — a carried reading shares its entries with the stored one. No lanes (none carried, or the repo
-    unserved) marks nothing but still copies, drops and rebuilds; a reading with `error`, or none, is returned
-    as it is."""
-    if not isinstance(led, dict) or led.get("error") or not isinstance(led.get("entries"), list):
-        return led
-    ents = [{k: v for k, v in e.items() if k != "no_lane"} if isinstance(e, dict) else e for e in led["entries"]]
-    marked: list[dict[str, str]] = []
-    for e in ents:
-        if lanes and isinstance(e, dict) and e.get("id") and (gap := lane_gap(e, lanes)):
-            e["no_lane"] = {"case": gap[0], "why": gap[1]}
-            marked.append({"id": e["id"], "why": gap[1]})
-    by_kind = {NO_LANE_KIND: 0, **counts(ents)}
-    return {**led, "entries": ents, "by_kind": by_kind, "no_lane": marked}
 
 
 def mark_taken(
@@ -898,16 +687,6 @@ def mark_taken(
     return {**led, "entries": ents}
 
 
-def _word_matches(word: str, entry: dict[str, Any]) -> bool:
-    if entry.get("pickable") != "yes":
-        return False
-    if word == "design-first":
-        return entry.get("kind") == "design-first"
-    if word == "free-pick":
-        return bool(entry.get("work_order")) or _buildlike(entry)
-    return False
-
-
 def declared_teams(text: str) -> tuple[str, ...]:
     """The repo's teams, in order: the `Team` vocabulary of the ledger's `Fields:` line, as ledgerboard's
     `declared` reads it, each lower-cased (§4.4 *An entry names its team*, TD-730); () for none."""
@@ -922,7 +701,7 @@ def team_need(entry: dict[str, Any], teams: Collection[str]) -> str:
     team = str(entry.get("team") or "").casefold()
     if names and team and team not in names:
         return f"unknown {team}"
-    if len(names) >= 2 and not team and entry.get("for_page") in LANE_KINDS:
+    if len(names) >= 2 and not team and entry.get("for_page") in TEAM_KINDS:
         return "untagged"
     return ""
 

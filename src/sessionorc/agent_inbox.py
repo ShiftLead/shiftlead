@@ -2419,13 +2419,11 @@ class InboxMixin(OpsMixin):
             self._archived[root] = arch or []
         if led is not None:  # marked before the compare, as the tick's pass marks (TD-1573)
             marked = {**cur, "ledger": led}
-            self._mark_lanes(root, marked)
+            self._mark_reading(root, marked)
             led = marked["ledger"]
         if led is not None and led != cur.get("ledger"):
             got["ledger"] = led
             got["completed"] = ledger_mod.completed(led.get("recent"), (cur.get("prs") or {}).get("recent"))
-        if "work_orders" in got:  # joined before it is stored (§6 rule 6 *save a design's answer*, TD-1705)
-            got["work_orders"] = self._joined(root, got["work_orders"], got.get("ledger", cur.get("ledger")))
         if not got:
             return False
         self._repos[root] = {**cur, **got}

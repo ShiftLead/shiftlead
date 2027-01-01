@@ -1673,24 +1673,11 @@ def cmd_team_start(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
         org = _org_here()
     except ValueError as e:
         return fail(args, str(e), 1)
-    # what every lane the start creates holds, before anything starts (§4.5a team card **Start**, §4.7;
-    # TD-265, TD-563): the first line, and a refusal when every lane is empty unless `--anyway` — the
-    # person may know better
     here = hosts.local_host().name
-    picks = teamrun.lanes(call_sync, org, args.name, here, no_lane=True)
-    if picks and picks.get("unserved"):  # its lanes read empty for that reason, which --anyway does not pass (TD-1011)
-        return fail(args, picks["unserved"], 1, lanes=picks)
-    if picks and picks["empty"] and not args.anyway:
-        said = " ".join(x for x in (picks["line"], picks.get("no_lane_line")) if x)
-        return fail(args, f"{teamrun.NOTHING_TO_PICK} ({said}) — --anyway starts it", 1, lanes=picks)
-    if picks and not args.json:
-        print(" ".join(x for x in (picks["line"], picks.get("no_lane_line")) if x))
     try:
         p, result = teamrun.start(
             call_sync, org, args.name, here, profile=args.profile, caller=os.environ.get("SHIFTLEAD_SESSION") or None
         )
-        if picks:
-            result = {**result, "lanes": picks}
     except teamrun.NamesHeld as e:
         return fail(args, str(e), 1, holders=e.holders)
     except teamrun.PartialStart as e:
@@ -2717,16 +2704,6 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         led_part = f"ledger: could not look ({led.get('error') or 'not read yet'})"
     else:
         k = led.get("by_kind") or {}
-        lanes = r.get("lanes") or {}
-        # split by the servicing teams' lanes (§4.4 *In a team's lanes*, TD-361): one parenthesis per team
-        picks = "".join(
-            f" ({t} {len(x['pickable'])}"
-            + (" · " + ", ".join(f"{o['owner']} {o['n']}" for o in x["rest"]) if x["rest"] else "")
-            + ")"
-            for t, x in lanes.items()
-        )
-        designs = "".join(f" ({t} {len(x['design'])})" for t, x in lanes.items())
-        checks = "".join(f" ({t} {len(x['live_check'])})" for t, x in lanes.items())
         orders = teamrun.work_orders(r)
         decided = f", {len(orders)} decided board line{'' if len(orders) == 1 else 's'}" if orders else ""
         # a red PR nobody holds is a work order too (§4.4, TD-613), counted pickable as a decided line is
@@ -2750,12 +2727,11 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         decided += f", {len(filings)} filing PR{'' if len(filings) == 1 else 's'} nobody holds" if filings else ""
         # the page's seven kinds as the kind bar names them (§4.4 *Repo facts*, §4.7, TD-418), `by_kind` as it
         # stands: an entry each, and no work order among them (§4.4 *Whether a session can take an entry is one answer*)
-        shares = {"pickable": picks, "design": designs, "live-check": checks}
-        # after the cut-over nothing is marked *no lane* (§4.7, §4.9e, TD-2604), and only then is work *under way*
-        # (§4.4 *Work already begun is counted apart*)
-        left_out = ledger_mod.NO_LANE_KIND if off else ledger_mod.UNDER_WAY_KIND
+        # only after the cut-over is work *under way* (§4.4 *Work already begun is counted apart*)
         said = [
-            f"{k.get(key, 0)} {word}{shares.get(key, '')}" for key, word in ledger_mod.KIND_LABELS if key != left_out
+            f"{k.get(key, 0)} {word}"
+            for key, word in ledger_mod.KIND_LABELS
+            if off or key != ledger_mod.UNDER_WAY_KIND
         ]
         led_part = f"{len(led['entries'])} open entries{decided}: {', '.join(said)}"
         if led.get("error"):
@@ -2883,8 +2859,6 @@ def _repo_list(e: dict[str, Any]) -> str:
     what counts *pickable* or *live check* — the grinder's pick list, a live check there once its gates have lifted
     — the *design* rows what counts *design*, and the *blocked* rows what nothing but its settling window, its wait
     or a missing team holds; anything else — an entry the person owns among it — is on no list ('')."""
-    if e.get("no_lane"):  # on its own *no lane:* line, never a list (§4.7, TD-1573)
-        return ""
     counted = str(e.get("counts") or ledger_mod.classify(e)["counts"])
     if counted in ("pickable", "live-check"):
         return "pickable"
@@ -3198,14 +3172,10 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
                 if card is not None and (at := _repo_place(card, name)):
                     e["place"] = at["n"]
                     e["lane_order_may_differ"] = at["differs"]
-            # the board's decided lines are in the lanes beside the entries (§4.4 *Board write-back*, TD-384)
-            r["lanes"] = teamrun.repo_lanes(teamrun.lane_entries(r), root, fleet)
             # the repo's teams as its ledger declares them, and what needs one (§4.4 *An entry names its team*, TD-730)
             led = r.get("ledger") or {}
             r["declared_teams"] = list(led.get("declared_teams") or [])
             r["needs_team"] = [e["id"] for e in led.get("entries") or [] if isinstance(e, dict) and e.get("needs_team")]
-            # what no lane of the repo's teams takes, as the home marked it (§4.4 *An entry no lane takes is marked*)
-            r["no_lane"] = [x for x in led.get("no_lane") or [] if isinstance(x, dict)]
             if r["needs_team"]:
                 seat, why = teamrun.tagging_seat(fleet, root, r["declared_teams"])
                 r["tagging_seat"] = {"seat": seat, "why": why}
@@ -3224,11 +3194,7 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
             # an entry no page kind takes, flagged under the first line (§4.7, §4.4 *Repo facts*, TD-418)
             for flag in ledger_mod.flags((r.get("ledger") or {}).get("entries") or []):
                 print(f"  {flag}")
-            # an entry no lane takes, each with why, before *needs a team* (§4.7, §4.4 *An entry no lane takes
-            # is marked*, TD-1573)
-            for x in r.get("no_lane") or []:
-                print(f"  no lane: {x.get('id')} — {x.get('why')}")
-            # an entry no team's lane takes until it names one (§4.7, §4.4 *An entry names its team*, TD-730)
+            # an entry no session takes until it names its team (§4.7, §4.4 *An entry names its team*, TD-730)
             if r.get("needs_team"):
                 tag = r.get("tagging_seat") or {}
                 to = f" — handed to {tag['seat']}" if tag.get("seat") else f" — {tag['why']}" if tag.get("why") else ""
@@ -3237,7 +3203,7 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
             if begun := [
                 f"{e.get('id')} {e.get('why') or ''}".rstrip()
                 for e in (r.get("ledger") or {}).get("entries") or []
-                if isinstance(e, dict) and e.get("counts") == ledger_mod.UNDER_WAY_KIND and not e.get("no_lane")
+                if isinstance(e, dict) and e.get("counts") == ledger_mod.UNDER_WAY_KIND
             ]:
                 print(f"  under way: {' · '.join(begun)}")
             # a draft is no order, nor one whose entry waits, and its line says so where it would be one (§4.4 *A draft
@@ -3266,13 +3232,7 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
             for e in teamrun.work_orders(r):
                 d = e.get("decided") or {}
                 said = f" · decided {d.get('text') or '?'} {d.get('date') or ''}".rstrip()
-                who = "board"
-                if e.get("lane"):
-                    # a design's answer, routed on its stored order (§6 rule 6 *save a design's answer*, TD-1705):
-                    # its design's owner, and the designer it is for where it names one
-                    who = str(e.get("owner") or "") or str(e["lane"])
-                    said += f" · answers {e.get('design') or '?'}" + (f", for {e['for']}" if e.get("for") else "")
-                print(f"  {'pickable':<12} {e['id']}  {'High':<6}  {who:<11}  {e.get('title') or ''}{said}")
+                print(f"  {'pickable':<12} {e['id']}  {'High':<6}  {'board':<11}  {e.get('title') or ''}{said}")
             # then a red PR nobody holds (§4.7, TD-613): every free-pick lane's, so the grinders' (§4.9b
             # *No anchor seat*, TD-757)
             for e in teamrun.pr_orders(r):
@@ -3316,7 +3276,7 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
                     # what it waits for (§4.4 *An entry says what it waits for*, TD-716): said after the owner
                     if waits := teamrun.wait_words(e):
                         owner += f" {waits}"
-                    # in no team's lanes until it names one (§4.4 *An entry names its team*, TD-730)
+                    # no session takes it until it names its team (§4.4 *An entry names its team*, TD-730)
                     if e.get("needs_team"):
                         owner += " needs a team"
                     # its card's place in this repo's Up next (TD-901)
@@ -3328,15 +3288,6 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
             for h in r.get("holds", []):
                 pr = f" → #{h['pr']}" if h.get("pr") else ""
                 print(f"  holds        {h['ref']}{pr}  {h['id']}")
-            # a member out of work with unheld work in its own lane (§4.4 *In a team's lanes*, TD-361)
-            # and one whose lane only waits (§4.4 *Counted apart*, TD-716): it waits, it is not work left
-            by_id = {e["id"]: e for e in (r.get("ledger") or {}).get("entries") or [] if isinstance(e, dict)}
-            for x in (r.get("lanes") or {}).values():
-                for m in x["out_of_work"]:
-                    print(f"  {m['name']} is out of work with {len(m['ids'])} in its lane: {', '.join(m['ids'])}")
-                for m in x.get("out_of_work_waiting") or []:
-                    tally = teamrun.waits_tally(m["waiting"], by_id)
-                    print(f"  {m['name']} is out of work; its lane waits: {tally}: {', '.join(m['waiting'])}")
             board = r.get("board") or {}
             if board.get("error"):
                 print(f"  board: could not look — {board['error']}")
@@ -3455,25 +3406,18 @@ def _team_setting_line(
         parts.append(f"balance {_balance_words(t['balance'])}")
     if words := teamrun.size_words(t.get("size"), team):  # §4.9 *A team's size*: a line its size differs on
         parts.append("size " + ", ".join(words))
-    parts += [f"max.{key} set aside: {why}" for key, why in _max_set_aside(t, team, org)]
+    parts += [f"max.{key} set aside: {why}" for key, why in _max_set_aside(t, team)]
     return f"{_shown_as(name, t.get('label'))}: " + " · ".join(parts)
 
 
-def _max_set_aside(t: dict[str, Any], team: orgmod.TeamDef | None, org: orgmod.Org | None) -> list[tuple[str, str]]:
+def _max_set_aside(t: dict[str, Any], team: orgmod.TeamDef | None) -> list[tuple[str, str]]:
     """The settings line's half of `teamrun.set_aside_max` (§4.9 *Scaling with the work*, *What does not*): the
-    file's `max` keys, read against the definition — none without one, as `size_words` says the number alone.
-    With the org, a key on a member line the name allows is read against the team's plan too (a lane in no
-    stage), where the plan can be made here."""
+    file's `max` keys, read against the definition — none without one, as `size_words` says the number alone."""
     if team is None or not isinstance(t.get("max"), dict):
         return []
     # the file's keys as `with_settings` reads them (a whole number each), so `ao org check` says the same
     team = replace(team, max={str(k): v for k, v in t["max"].items() if isinstance(v, int) and not isinstance(v, bool)})
-    plan = None
-    if org is not None and any(m.name in team.max and not teamrun.max_refusal(team, m.name) for m in team.members):
-        with contextlib.suppress(teams.TeamError, ValueError, OSError, AgentError, AgentUnavailable):
-            org = replace(org, teams={**org.teams, team.name: team})
-            plan = teams.plan(org, team.name, hosts.local_host().name, files=teamrun.files_via(call_sync))
-    return teamrun.set_aside_max(team, plan)
+    return teamrun.set_aside_max(team)
 
 
 def _schedule_words(t: dict[str, Any]) -> str:
@@ -3814,67 +3758,6 @@ def cmd_team_balance(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
             print(f"  {teamrun.balance_note(mark)} — its members take no new claim until it clears")
 
     return emit(args, {"team": name, "balance": bal or None, "now": now, "mark": mark}, prose)
-
-
-# a role's classes as `ao team shape` words them (design §4.7), in the Shape view's order; limited (with
-# paused) always last, as the line ends
-SHAPE_WORDS = (
-    ("working", "working"),
-    ("on_claim", "on its claim"),
-    ("waiting:person", "waiting you"),
-    ("waiting:review", "review"),
-    ("idle_with_work", "idle with work"),
-    ("starved", "starved"),
-    ("free", "free"),
-)
-
-
-def shape_lines(got: dict[str, Any], min_hours: float) -> list[str]:
-    """`ao team shape`'s lines (design §4.7): the suggestions, one a line (or *nothing to suggest*, or *too
-    little to read yet*); a line per role; a line per queue, a review stage's ending *· past bound n%*."""
-
-    def pct(x: Any) -> str:
-        return f"{round(float(x or 0) * 100)}%"
-
-    if got.get("too_little"):
-        live = float(got.get("live_hours") or 0)
-        out = [f"too little to read yet: {live:.1f} live hours of the {min_hours:g} a reading needs"]
-    else:
-        out = [str(x.get("text") or "") for x in got.get("suggestions") or []] or ["nothing to suggest"]
-    for r in got.get("roles") or []:
-        shares = r.get("shares") or {}
-        n = len(r.get("seats") or [])
-        parts = [str(r.get("role")), f"{n} seat" + ("" if n == 1 else "s"), f"{float(r.get('live_hours') or 0):.1f} h"]
-        parts += [f"{word} {pct(shares[c])}" for c, word in SHAPE_WORDS if shares.get(c)]
-        parts.append(f"limited {pct(float(shares.get('limited') or 0) + float(shares.get('paused') or 0))}")
-        out.append(" · ".join(parts))
-    for q in got.get("queues") or []:
-        oldest = round(float(q.get("oldest_hours") or 0))
-        line = (
-            f"{q.get('stage')} · mean {float(q.get('mean_depth') or 0):.1f} · max {int(q.get('max_depth') or 0)}"
-            f" · oldest {oldest}h · non-empty {pct(q.get('nonempty'))} · backed up {pct(q.get('backed_up'))}"
-            f" · unstaffed {pct(q.get('unstaffed'))}"
-        )
-        if q.get("kind") == "review":
-            line += f" · past bound {pct(q.get('past_bound'))}"
-        out.append(line)
-    return out
-
-
-def cmd_team_shape(args: argparse.Namespace) -> int:
-    """`ao team shape <team> [--window day|week]` (design §4.7, §4.4 *Team shape*, TD-835): the team's shape
-    as the Spend page's Shape view draws it, from the home's `shape` RPC. Read-only, open to a session;
-    `--json` the RPC's reply."""
-    from sessionorc.shape import SHAPE_MIN_HOURS
-
-    got = call_sync("shape", team=args.name, window=args.window)
-
-    def prose() -> None:
-        print(f"{args.name} · {'today' if args.window == 'day' else 'this week'}")
-        for line in shape_lines(got, SHAPE_MIN_HOURS):
-            print(f"  {line}")
-
-    return emit(args, got, prose)
 
 
 def spend_lines(got: dict[str, Any], team: str | None, today: date | None = None) -> list[str]:  # noqa: C901 — TD-3718
@@ -7577,11 +7460,6 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: C901 — TD-3718
     q = add_team("start", help="launch a team: every check first, then the lead, then its members")
     q.add_argument("name")
     q.add_argument("-p", "--profile", help="a profile for every session in it, over the role's and the member's")
-    q.add_argument(
-        "--anyway",
-        action="store_true",
-        help="start it although every lane is empty (the page's Start anyway)",
-    )
     q.set_defaults(fn=cmd_team_start)
 
     q = add_team("until", help="set or clear the team's stop time: every live member and seat stops then (§6)")
@@ -7632,11 +7510,6 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: C901 — TD-3718
     q.add_argument("--review", choices=("on", "off"), help="the reader's queue past its bound")
     q.add_argument("--clear", action="store_true", help="remove every line: the rule is off for the team")
     q.set_defaults(fn=cmd_team_balance)
-
-    q = add_team("shape", help="the team's shape: its suggestions, its members by role and its queues (§4.4)")
-    q.add_argument("name")
-    q.add_argument("--window", choices=("day", "week"), default="day", help="the current day (default) or week")
-    q.set_defaults(fn=cmd_team_shape)
 
     q = add_team("stop", help="wrap the members up, then the lead (--now kills instead of asking)")
     q.add_argument("name")

@@ -69,14 +69,13 @@ PRIORITY_BARS = (("high", "High"), ("medium", "Medium"), ("low", "Low"))
 
 
 class _KindBars:
-    """`ledger.KIND_LABELS` as the legend and the rollup draw it: after the cut-over without *no lane*, which nothing is
-    marked then (§4.4 *An entry no lane takes is marked*, §4.9e, TD-2604), and before it without *under way*, which
+    """`ledger.KIND_LABELS` as the legend and the rollup draw it: before the cut-over without *under way*, which
     nothing is marked before then (*Work already begun is counted apart*). Read on each draw, so the marker's write is
     drawn at the next render; the constant stays whole for its importers."""
 
     def __iter__(self):
-        out = ledger.NO_LANE_KIND if teamstore.first_shape_off() else ledger.UNDER_WAY_KIND
-        return iter([b for b in ledger.KIND_LABELS if b[0] != out])
+        off = teamstore.first_shape_off()
+        return iter([b for b in ledger.KIND_LABELS if off or b[0] != ledger.UNDER_WAY_KIND])
 
 
 templates.env.globals["kind_bars"] = _KindBars()  # the legend under the bar names them in its order
@@ -150,104 +149,14 @@ def _blocks(win: Mapping[str, Any] | None) -> dict[str, Any]:
     return {"opened": o, "closed": c, "opct": round(100 * o / (o + c), 1) if o + c else 50.0}
 
 
-def lanes_line(
-    team: str,
-    lanes: Mapping[str, Any] | None,
-    by_kind: Mapping[str, Any],
-    entries: Mapping[str, Mapping[str, Any]] | None = None,
-) -> dict[str, Any] | None:
-    """The **lanes line** (§4.5a *team card: Repo facet*, §4.4 *In a team's lanes*, TD-361), from
-    `ledger.in_lanes`' reading: what the team's lanes take, the rest of the pickable by owner, each
-    member out of work with unheld work in its lane, and the hovers of the three segments a lane
-    takes; `text`, the line as words, which the team card carries as the *i* beside *Technical debt*
-    (TD-418) where the Repo page draws it whole; `members`, each record's own count by id
-    (`lane_count`). What a lane would take but for its wait (TD-716) is counted after the kinds as
-    *· 4 waiting*, its hover each id and what it waits for (`entries`, the reading's entries by id), and
-    a member out of work whose lane only waits reads *out of work, its lane waiting*. None for a team
-    none of whose records carries a lane: the bars stand alone."""
-    if not lanes or not team:
-        return None
-    rest = list(lanes.get("rest") or [])
-    owners = ", ".join(f"{o['owner']} {o['n']}" for o in rest)
-    n_pick, n_design = len(lanes.get("pickable") or []), len(lanes.get("design") or [])
-    n_live = len(lanes.get("live_check") or [])
-    pick = f"{int(by_kind.get('pickable') or 0)} pickable · {n_pick} in {team}'s lanes" + (
-        f" · {owners}" if owners else ""
-    )
-    design = f"{int(by_kind.get('design') or 0)} design · {n_design} in {team}'s lanes"
-    live = f"{int(by_kind.get('live-check') or 0)} live check · {n_live} in {team}'s lanes"
-    # the line as words: the team card's *i* carries it as its tooltip, for want of room (TD-418); a
-    # live check is named once a lane takes one, its build live
-    text = (
-        f"in {team}'s lanes: {n_pick} pickable, {n_design} design"
-        + (f", {n_live} live check" if n_live else "")
-        + (f" · the other {sum(int(o['n']) for o in rest)} pickable: {owners}" if rest else "")
-    )
-    text += "".join(
-        f" · {m['name']} out of work with {len(m['ids'])} in its lane" for m in lanes.get("out_of_work") or []
-    )
-    # what waits (§4.4 *Counted apart*, TD-716): apart from the kinds, and never *out of work with n*
-    by_id = entries or {}
-    waits = [i for ids in (lanes.get("waiting") or {}).values() for i in ids]
-    idle_waiting = list(lanes.get("out_of_work_waiting") or [])
-    if waits:
-        text += f" · {len(waits)} waiting"
-    text += "".join(f" · {m['name']} out of work, its lane waiting" for m in idle_waiting)
-    # what no lane takes (§4.5a *team card: Repo facet*, TD-1573, built by TD-1687): the ids the entries' marks name
-    unlaned = no_lane_ids(by_id)
-    if unlaned:
-        text += f" · {len(unlaned)} no lane: {', '.join(unlaned)}"
-    return {
-        "team": team,
-        "pickable": n_pick,
-        "design": n_design,
-        "live_check": n_live,
-        "rest": rest,
-        "other": sum(int(o["n"]) for o in rest),
-        "out_of_work": [
-            {**m, "title": f"{', '.join(m['ids'])} — in its lane, held by nobody"}
-            for m in lanes.get("out_of_work") or []
-        ],
-        "waiting": len(waits),
-        "waiting_title": "; ".join(f"{i} {teamrun.wait_words(by_id.get(i) or {}) or 'waits'}" for i in waits),
-        "out_of_work_waiting": [
-            {**m, "title": f"{', '.join(m['waiting'])} — its lane waits: {teamrun.waits_tally(m['waiting'], by_id)}"}
-            for m in idle_waiting
-        ],
-        "titles": {"pickable": pick, "design": design, "live-check": live},
-        "no_lane": unlaned,
-        "text": text,
-        # each record's own count (§4.5a *card: compact*, TD-428), by id: what its card draws in its pill,
-        # and what its lane would take but for a wait (TD-716), drawn grey where it takes nothing else
-        "members": {
-            str(m["id"]): {
-                "n": len(m["ids"]),
-                "k": int(m.get("k") or 0),
-                "w": len(m.get("waiting") or []),
-                "waits": teamrun.waits_tally(m.get("waiting") or [], by_id),
-            }
-            for m in lanes.get("members") or []
-        },
-        # a count links to its list only when the Repo page draws that list (it draws no empty one)
-        "listed": {k: int(by_kind.get(k) or 0) > 0 for k in ("pickable", "design", "live-check")},
-    }
-
-
-def no_lane_ids(entries: Mapping[str, Mapping[str, Any]] | None) -> list[str]:
-    """The ids of the entries the home marks `no_lane` (§4.4 *An entry no lane takes is marked*, TD-1573), in
-    the reading's order: what the lanes line's *· n no lane: <ids>* names."""
-    return [str(i) for i, e in (entries or {}).items() if isinstance(e, Mapping) and e.get("no_lane")]
-
-
 def held_titles(led: Mapping[str, Any]) -> dict[str, str]:
     """The hovers of the *for you* and *blocked* segments (§4.5a *team card: Repo facet*, TD-3487): each split by
     what holds its entries (`ledger.classify`), a part at 0 left out — *7 for you: 4 to answer, 1 yours to do, 2 yours
     to start*; *2 blocked: 1 on another entry, 1 on a date or an event*. A moved repo's step is *yours to do*, and its
-    covered, put-off and answered entries each have a part (§4.4b). A marked entry is counted *no lane*, so neither
-    says it; a segment with nothing keeps no hover."""
+    covered, put-off and answered entries each have a part (§4.4b). A segment with nothing keeps no hover."""
     tally: dict[str, int] = {}
     for e in led.get("entries") or ():
-        if isinstance(e, dict) and not e.get("no_lane") and not e.get("work_order"):
+        if isinstance(e, dict) and not e.get("work_order"):
             held = ledger.classify(e)["held"]
             if held == "decision" and e.get("moved") and ledger.item_kind(e) == "owner":
                 held = "step"  # a moved repo's step is done, not answered (§4.4b)
@@ -289,7 +198,7 @@ def under_way_title(led: Mapping[str, Any]) -> str:
     got = [
         f"{e.get('id')} {c['why']}".rstrip()
         for e in led.get("entries") or ()
-        if isinstance(e, dict) and not e.get("work_order") and not e.get("no_lane")
+        if isinstance(e, dict) and not e.get("work_order")
         if (c := ledger.classify(e))["counts"] == ledger.UNDER_WAY_KIND
     ]
     if not got:
@@ -298,62 +207,17 @@ def under_way_title(led: Mapping[str, Any]) -> str:
     return f"{len(got)} under way: " + " · ".join(got[:UNDER_WAY_SHOWN]) + more
 
 
-def no_lane_title(led: Mapping[str, Any]) -> str:
-    """The *no lane* segment's hover (§4.5a *team card: Repo facet*, TD-1573, built by TD-1687): each id the
-    reading marks with its `why`, in ledger order, one a line — from the reading's own `no_lane`, so a card
-    with no lanes line still lists them."""
-    return "\n".join(
-        f"{x.get('id')} — {x.get('why') or ''}".rstrip(" —")
-        for x in led.get("no_lane") or ()
-        if isinstance(x, Mapping) and x.get("id")
-    )
-
-
-def lane_count(v: Mapping[str, Any], lanes: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    """**The lane's count** in a compact card's pill (§4.5a *card: compact*, §4.4 *In a team's lanes*,
-    TD-418, built by TD-428): from `lanes_line`'s `members`, how many entries the member's own lane
-    takes that no live record holds, `n` or `n/k` where `k` > 1 live records of the team carry the same
-    lane; purple (`design`) for a `design-first` lane, the pickable blue otherwise; soft, and **solid**
-    while the record carries `out_of_work` and its pill reads *idle*. A lane that takes nothing but
-    entries that wait (TD-716) draws *4 waiting* in grey in the count's place, never solid. None at 0,
-    on a record with no lane, and on one that has ended."""
-    got = ((lanes or {}).get("members") or {}).get(str(v.get("id") or ""))
-    if not got or not v.get("lane") or v.get("state") in DEAD:
-        return None
-    if not got.get("n"):
-        if not (w := int(got.get("w") or 0)):
-            return None
-        said = "entry in its lane waits" if w == 1 else "entries in its lane wait"
-        return {
-            "text": f"{w} waiting",
-            "title": f"{w} {said}: {got.get('waits')}",
-            "kind": "waiting",
-            "solid": False,
-        }
-    n, k = int(got["n"]), int(got.get("k") or 0)
-    shared = k > 1
-    return {
-        "text": f"{n}/{k}" if shared else str(n),
-        "title": f"{n} {'entry' if n == 1 else 'entries'} in its lane"
-        + (f", shared by {k} sessions" if shared else ""),
-        "kind": "design" if "design-first" in (v.get("lane") or ()) else "pickable",
-        "solid": bool(v.get("out_of_work")) and v.get("pill_word") == "idle",
-    }
-
-
 def repo_facet(
     r: Mapping[str, Any],
     now: datetime,
     waiting: dict[str, Any] | None = None,
-    lanes: dict[str, Any] | None = None,
     fleet: Collection[dict[str, Any]] = (),
 ) -> dict[str, Any]:
     """The team card's **Repo** facet (§4.5a *team card: Repo facet*): the repo's name and page, the
     ledger's open entries as two bars and its windows as blocks, the PRs' windows as blocks, the
     oldest open PR's age, how many wait on review, and the readings' age. A reading that failed is
-    `error`, drawn *could not look*; its last numbers, when there are any, stay beside it. `lanes`,
-    `lanes_line`'s, is the team's line under the legend (TD-361). `red` is the open PRs that read red
-    or conflicting, the *· n red* mark's, each with its age and whose it is among `fleet`'s records
+    `error`, drawn *could not look*; its last numbers, when there are any, stay beside it. `red` is the open PRs
+    that read red or conflicting, the *· n red* mark's, each with its age and whose it is among `fleet`'s records
     (`teamrun.red_prs`, TD-613), and `red_title` the mark's hover, one line each. `not_run` counts the
     open PRs whose CI never started, the *· n CI never ran* mark's, `not_run_title` its hover (TD-686)."""
     led, prs = r.get("ledger") or {}, r.get("prs") or {}
@@ -382,13 +246,11 @@ def repo_facet(
             "priority": _bars(led.get("by_priority") or {}, PRIORITY_BARS),
             # a work order, a decided board line among them, is in no kind's count (§4.4, TD-3487)
             "kind": _bars(led.get("by_kind") or {}, ledger.KIND_LABELS),
-            # each segment's own hover where the lanes line gives none: *no lane*'s, the marks with their whys
+            # each segment's own hover
             "kind_titles": {
                 **held_titles(led),
-                "no-lane": no_lane_title(led),
                 ledger.UNDER_WAY_KIND: under_way_title(led),
             },
-            "lanes": lanes,
             "windows": {w: _blocks((led.get("windows") or {}).get(w)) for w in WINDOWS} if led.get("windows") else None,
             # the *closed* block's hover, per window: what Recently completed lists (§4.5a, TD-604)
             "closed_titles": {w: completed_title(completed_in(r, w, now)) for w in WINDOWS},
@@ -844,19 +706,6 @@ def doing_rows(
     return rows
 
 
-def team_lanes(team: str, fleet: list[dict[str, Any]], r: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    """The team's lanes line for its repo's reading (§4.4 *In a team's lanes*), from the one reader
-    `teamrun.repo_lanes` runs over the fleet — the team's records for its lanes, every live record of
-    the repo for what is held; None with no reading or no lane."""
-    got = teamrun.repo_lanes(teamrun.lane_entries(r), str((r or {}).get("root") or ""), fleet).get(team)
-    return lanes_line(team, got, ((r or {}).get("ledger") or {}).get("by_kind") or {}, entries_by_id(r))
-
-
-def entries_by_id(r: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
-    """The reading's ledger entries by id: what the lanes line's *waiting* hover reads (TD-716)."""
-    return {str(e["id"]): e for e in ((r or {}).get("ledger") or {}).get("entries") or () if isinstance(e, dict)}
-
-
 # a summary's three facets, in their order: Repo, TDs in motion, Answer needed / Doing
 FACETS = ("repo", "motion", "face")
 
@@ -892,7 +741,7 @@ def team_summary(
     needed while a session in it waits on one — a person's own, which keeps nothing live (TD-924).
     `repo` is the definition's (§4.9 *Teams*, TD-725): its reading is the
     team's, else the one its members sit in (`team_repo`, a badge no definition holds). Every Sessions
-    card that draws a summary draws the Repo facet first, with the team's lanes (the Repo page hides its own by its
+    card that draws a summary draws the Repo facet first (the Repo page hides its own by its
     style, TD-4830), and the rollup reads it here.
     Only the Doing rows the card sends are shaped, the rest counted (§4.5 *The Sessions page's own time*, TD-4743);
     the Repo page, which reads them all on its *+n more*, takes the log's own entries (`called`, TD-4774)."""
@@ -913,7 +762,6 @@ def team_summary(
             r,
             now,
             waiting,
-            team_lanes(team, fleet if fleet is not None else members, r),
             fleet if fleet is not None else members,
         )
         if r

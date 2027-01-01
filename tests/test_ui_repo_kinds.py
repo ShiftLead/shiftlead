@@ -87,7 +87,7 @@ def test_the_fold_reads_the_why_of_each_other_and_evaluation_entry():
     assert set(got) == {"TD-208", "TD-209", "TD-210"}
     assert "Kind: tidying is no kind" in got["TD-208"]
     assert "Owner: anchor is retired" in got["TD-209"]  # listed *pickable*, placed in no stage
-    assert got["TD-210"] == ledger.NO_LANE
+    assert got["TD-210"] == ledger.NO_TAKER
 
 
 @pytest.mark.unit

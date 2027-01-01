@@ -34,7 +34,6 @@ from starlette.background import BackgroundTask
 
 from sessionorc import (
     adapters,
-    board_moved,
     briefs,
     entryid,
     gitinfo,
@@ -432,7 +431,6 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _moved_fields,  # noqa: F401
     _needs_key,  # noqa: F401
     _next_due,  # noqa: F401
-    _order_teams,  # noqa: F401
     _orphan_held,  # noqa: F401
     _outcome_of,  # noqa: F401
     _owing,  # noqa: F401
@@ -443,8 +441,6 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _pr_parts,  # noqa: F401
     _rail_teams,  # noqa: F401
     _reason_named,  # noqa: F401
-    _record_name,  # noqa: F401
-    _resolved,  # noqa: F401
     _row_find,  # noqa: F401
     _s,  # noqa: F401
     _said_at,  # noqa: F401
@@ -619,14 +615,9 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     doing_rows,  # noqa: F401
     doing_shown,  # noqa: F401
     drawn_facets,  # noqa: F401
-    entries_by_id,
     held_titles,  # noqa: F401
-    lane_count,  # noqa: F401
-    lanes_line,
     motion_phases,  # noqa: F401
     motion_rows,  # noqa: F401
-    no_lane_ids,  # noqa: F401
-    no_lane_title,  # noqa: F401
     open_asks,
     pr_ref,  # noqa: F401
     repo_facet,  # noqa: F401
@@ -635,7 +626,6 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     rollup_counted,  # noqa: F401
     rollup_rows,  # noqa: F401
     stage_kind,  # noqa: F401
-    team_lanes,  # noqa: F401
     team_named,  # noqa: F401
     team_repo,  # noqa: F401
     team_summary,  # noqa: F401
@@ -746,7 +736,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
 from .rows import RowsKeeper
 from .spend import INTERACTIVE as SPEND_INTERACTIVE
 from .spend import OUTSIDE as SPEND_OUTSIDE
-from .spend import SPEND_TTL, shape_view, spend_picks, spend_view, titles_of
+from .spend import SPEND_TTL, spend_picks, spend_view, titles_of
 from .ticket import gather_steps  # also registers the ticket card's template globals
 from .transcript import (
     TRANSCRIPT_TURNS,
@@ -796,45 +786,6 @@ def repo_teams(org: orgmod.Org, host: str, switched: Mapping[str, str] | None = 
         if path := org.checkout(repo, host):
             out.setdefault(str(Path(path).expanduser().resolve()), tname)
     return out
-
-
-def road_refusal(org: orgmod.Org, root: str, road: str, host: str) -> str:
-    """Why **Done…** or **Back to design…** on a ledger row of the checkout `root` is refused before the home
-    is asked (design §4.5 screen 12 *any open row*, TD-905), or '': no team's `repo:` is the checkout, so
-    nobody would read the decided line; and, for Back to design, no member's lane and no stage of a
-    servicing team's current flow takes `design-first`, so nobody would design it. The road `session` is
-    **Have a session do it** on an `act` line of that checkout's board (§4.5 screen 12 *Three verbs: Have a
-    session do it*, TD-1624): the same read with `free-pick`, so nobody would take the work — one function for
-    the button's draw and its stale press's 409, so they never disagree. A team that has never run reads as
-    any other. The RPC, `sessionorc`'s own code, reads no `org.yml`, so the page says it. After the cut-over no
-    team or lane is read, so no road is refused for lack of one: a decided line is a job's, and rule 13 reports one
-    nobody holds (§4.9e)."""
-    if teamstore.first_shape_off():
-        return ""
-    want = Path(root).expanduser().resolve()
-    serving = [
-        t for t in org.teams.values() if (p := org.checkout(t.repo, host)) and Path(p).expanduser().resolve() == want
-    ]
-    if not serving:
-        # a moved repo's **Done…** writes the entry itself: no session reads a line (§4.4b). A checkout that cannot
-        # be read is not known to have moved, so its press is refused as an old one's
-        with contextlib.suppress(board_mod.Refused):
-            if road == "done" and board_moved.moved_tree(root):
-                return ""
-        return f"no team services {want.name}: nobody would read the line"
-    if road not in ("design", "session"):
-        return ""
-    lane = "design-first" if road == "design" else "free-pick"
-    for t in serving:
-        if any(lane in m.lane for m in t.members):
-            return ""
-        under = teams.compiled(org, t, t.host or host, host, None)
-        if under is not None and any(lane in st.lane for st in under.flow.stages):
-            return ""
-    if road == "session":
-        return f"no lane of {serving[0].repo} takes a work order: nobody would take the work"
-    names = ", ".join(t.name for t in serving)
-    return f"no lane of {names} takes design-first: nobody would design it"
 
 
 def doer_target(  # noqa: C901 — TD-3732
@@ -928,10 +879,9 @@ def repo_boards(org: orgmod.Org, host: str, switched: Mapping[str, str] | None =
     repo*, TD-722, built by TD-741): the board is the repo's, so a row names the repo and no team —
     `name`, the rail's `repo` pick; `label`, *ContractMatch · samscrape* where the repo's project has
     several repos, else the name; and `teams`, every team whose `repo:` it is in definition order, which
-    a team pick narrows board rows by and whose rail counts take them in; and `session_do`, whether a lane would take
-    an `act` line's work (`road_refusal`'s `session` road, TD-1624), which `board_rows` folds into each row's
-    **Have a session do it**. `switched` (`uiconf.switched_teams()`) puts each switched team in its setting's repo's
-    `teams`, a file defining it or not, as `repo_teams` reads it (§4.9d, TD-2584)."""
+    a team pick narrows board rows by and whose rail counts take them in. `switched`
+    (`uiconf.switched_teams()`) puts each switched team in its setting's repo's `teams`, a file
+    defining it or not, as `repo_teams` reads it (§4.9d, TD-2584)."""
     out: dict[str, dict[str, Any]] = {}
 
     def entry(repo: str, path: Path) -> dict[str, Any]:
@@ -948,8 +898,6 @@ def repo_boards(org: orgmod.Org, host: str, switched: Mapping[str, str] | None =
     for tname, repo in pairs:
         if path := org.checkout(repo, host):
             entry(repo, path)["teams"].append(tname)
-    for root, e in out.items():
-        e["session_do"] = not road_refusal(org, root, "session", host)
     return out
 
 
@@ -1423,7 +1371,6 @@ def render_heads(groups: list[dict[str, Any]] | None) -> list[dict[str, Any]] | 
     summary = templates.get_template("team_summary.html")
     facet = templates.get_template("repo_facet.html")
     plus = templates.get_template("plus_card.html")
-    lanecount = templates.get_template("lanecount.html").module.span
     # a project heading and a repo's line (§4.9 *The Sessions page*, TD-725): no cards, their markup whole
     lines = {"heading": templates.get_template("project_head.html"), "repo": templates.get_template("repo_line.html")}
     return [
@@ -1447,11 +1394,6 @@ def render_heads(groups: list[dict[str, Any]] | None) -> list[dict[str, Any]] | 
             else "",
             # the team's + card (§4.5a *team card: + card*, TD-379): put in by the client when missing
             "plus": plus.render(g=g) if g["team"] and g.get("plus") else "",
-            # each member's lane count, by id (TD-484): a claim or a ledger change moves its siblings'
-            # counts too, so every delta patches every pill; "" takes the count away
-            "lanes": {m["id"]: str(lanecount(m.get("lane_count"))) for m in g.get("members") or []}
-            if g.get("summary")
-            else {},
         }
         for g in groups
     ]
@@ -1904,8 +1846,6 @@ async def board_hand(call: Any, facts: Any, body: Mapping[str, Any]) -> dict[str
 
     async def fallback(words: str) -> dict[str, Any]:
         org, _notes = await asyncio.to_thread(org_here)
-        if why := await asyncio.to_thread(road_refusal, org, root, "session", host_name()):
-            raise HTTPException(409, f"{words}; {why}" if words else why)
         try:
             got = await call("board_edit", board=board, line=line, text=text, action="decide", key=key,
                              answer=board_mod.HAVE_A_SESSION, answers=[])  # fmt: skip
@@ -1913,7 +1853,7 @@ async def board_hand(call: Any, facts: Any, body: Mapping[str, Any]) -> dict[str
             if e.status_code != 400:
                 raise
             raise HTTPException(409, f"{words}; {e.detail}" if words else str(e.detail)) from None
-        toast = f"sent to {repo}'s lane" + (f": {words}" if words else "")
+        toast = f"sent to {repo}'s team" + (f": {words}" if words else "")
         return {"ok": True, "end": "fallback", "toast": toast, "red": False, **(got if isinstance(got, dict) else {})}
 
     lock = _HAND_LOCKS.setdefault((repo, key), asyncio.Lock())
@@ -2868,10 +2808,9 @@ class Readings:
         if board[1].startswith("board items are not shown"):  # the reading could not be had: no build
             raise RuntimeError(board[1])
         repos = await self.repos()  # the reading the board was derived from, read once (`_REPOS_MEMO`)
-        off = await timing.off(teamstore.first_shape_off)
         # the Repo page's lists, the part that reads each repo's reading alone (TD-3244): its pass is the page's
         with timing.part("lists"):
-            lists = await timing.off(lists_reading, repos, self.lists_kept, off)
+            lists = await timing.off(lists_reading, repos, self.lists_kept)
         everyone = {"board": board, "lists": lists, "choices": choices}
         # one person today (§4.5c *Teams of people*)
         people = {PERSON: await self.person_rows(fleet, inbox, queue, choices)}
@@ -4543,14 +4482,11 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 for e in asked:
                     _owing(e, None, now)
             with timing.step("lists"):  # the kept lists' pass alone (TD-893, TD-3361)
-                # the teams' lanes over the ledger and the board's work orders (§4.4 *In a team's lanes*, TD-384)
-                lanes = teamrun.repo_lanes(teamrun.lane_entries(r), str(r.get("root") or ""), sessions)
-                names = {str(s["id"]): str(s.get("name") or s["id"]) for s in sessions if s.get("id")}
-                # read and passed where kept (TD-3244): who holds a row, which lanes take an order, the settle clock
+                # read and passed where kept (TD-3244): who holds a row, the settle clock
                 lists = (
-                    ledger_pass(lists_base, motion, lanes, now, names)
+                    ledger_pass(lists_base, motion, now)
                     if lists_base is not None
-                    else ledger_lists(r, motion, lanes, now, names)
+                    else ledger_lists(r, motion, now)
                 )
             # only what is shown (§4.5 *Page loads*, TD-882): the lists unfolded, and an anchor's id not yet sent
             # an entry's id is opened as the ledger spells it, whatever prefix of the repo was typed
@@ -4659,7 +4595,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 # (3) Recently completed: the window's closed entries and the PRs that closed them (TD-604)
                 completed = completed_rows(r, sessions, now, info.get("promotes"))
             with timing.step("notes"):
-                # under the lanes line, *needs a team* and each stale-team note (§4.4 *An entry names its team*,
+                # under the count line, *needs a team* and each stale-team note (§4.4 *An entry names its team*,
                 # TD-764): after the cut-over a definition is a team settings.yml holds for the repo, by name (§4.4 *A
                 # stale team*, TD-2604), started or not
                 notes = team_notes(
@@ -4684,12 +4620,6 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 "fy_boards": fy_boards,
                 "board_teams": len(teams),
                 "completed": completed,
-                # the count line's lanes line, once per team servicing the repo (§4.4 *In a team's lanes*, TD-361)
-                "lanes": [
-                    ln
-                    for team, got in lanes.items()
-                    if (ln := lanes_line(team, got, (r.get("ledger") or {}).get("by_kind") or {}, entries_by_id(r)))
-                ],
                 "team_notes": notes,
                 "boards": boards,
                 "horizon": hz,
@@ -7129,19 +7059,6 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 row["error"] = failed
         return v
 
-    @app.get("/api/teams/{name}/lanes")
-    async def api_team_lanes(name: str):
-        """What every lane the start creates holds before it (§4.5a team card **Start**, TD-265, TD-563):
-        read on the press, so the page opens its Start anyway / Cancel dialog when every lane is empty; with
-        what no lane will take (`no_lane`, `no_lane_line`, TD-1573, built by TD-1687), read for the press alone."""
-        if hosts.is_node():
-            raise HTTPException(409, node_org_note())
-        if await asyncio.to_thread(teamstore.first_shape_off):  # a Start sets the mark and creates no lane (§4.9d)
-            return JSONResponse({"line": "", "empty": False, "roles": {}})
-        org, _notes = org_here()
-        got = await asyncio.to_thread(teamrun.lanes, rpc, org, name, host_name(), no_lane=True)
-        return JSONResponse(got or {"line": "", "empty": False, "roles": {}})
-
     @app.post("/api/teams/{name}/start")
     async def api_team_start(name: str, request: Request):
         body: Any = {}
@@ -7154,12 +7071,6 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         if await asyncio.to_thread(teamstore.first_shape_off):
             return await _team_mark(name, True, body)
         org, _notes = org_here()
-        if not body.get("anyway"):
-            # every lane empty is the dialog's to ask (§4.5a, TD-265); a press that reaches here
-            # without **Start anyway** — the lanes emptied since — is refused, as `ao team start` is
-            picks = await asyncio.to_thread(teamrun.lanes, rpc, org, name, host_name())
-            if picks and picks["empty"]:
-                raise HTTPException(409, f"{teamrun.NOTHING_TO_PICK} ({picks['line']})")
         try:
             _plan, result = await asyncio.to_thread(teamrun.start, rpc, org, name, host_name())
         except (teams.TeamError, ValueError, AgentError, AgentUnavailable) as e:
@@ -7197,9 +7108,7 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         org, _notes = org_here()
         roles = [r.name for r in repoconfig.roles(repoconfig.RepoConfig(), org.roles)]
         try:
-            # a member line whose lane is in no stage draws its **up to** disabled (§4.5a *Members dialog*, TD-1545)
-            lanes = await asyncio.to_thread(teamrun.lane_refusals, rpc, org, name, host_name())
-            v = teamrun.members_view(org, name, await call("list"), roles, lanes)
+            v = teamrun.members_view(org, name, await call("list"), roles)
         except (teams.TeamError, ValueError) as e:
             raise _team_http(e) from None
         v["roles"] = roles
@@ -8166,69 +8075,12 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             return await call("seats", record=q["record"], **given)
         return await spend_reading(spend_picks(q))
 
-    @app.get("/api/shape")
-    async def shape_api(team: str, window: str = "day"):
-        """A team's `shape` reading, which the Spend page's Shape view draws (§4.5a *Spend page: Spend ·
-        Shape*, TD-835)."""
-        return await call("shape", team=team, window=window)
-
-    async def shape_page(request: Request, picks: dict[str, Any]):
-        """The Spend page's Shape view (§4.5 screen 13 *Shape*, TD-835): the `shape` reading of the picked
-        team, or of each team on All — the teams the seat ledger read in the window and the teams with a
-        record — over the current day or week."""
-        from sessionorc.shape import SHAPE_MIN_HOURS
-
-        agent_down, why, readings, teams, failed = False, "", [], set(), []
-        try:
-            with contextlib.suppress(HTTPException):  # an older home with no seat ledger still has its records
-                for t in (await spend_reading({**picks, "team": ""})).get("teams") or []:
-                    teams.add(str(t.get("team")))
-            teams |= {str(r["team"]) for r in await call("list") if r.get("team")}
-            teams -= {SPEND_INTERACTIVE, SPEND_OUTSIDE}
-            for t in [picks["team"]] if picks["team"] else sorted(teams):
-                try:
-                    readings.append(await call("shape", team=t, window=picks["window"]))
-                except HTTPException as e:
-                    if e.status_code == 503:
-                        raise
-                    failed.append(f"{t}: {e.detail}")  # one team's failure leaves the others drawn
-        except HTTPException as e:
-            agent_down = e.status_code == 503
-            why = "" if agent_down else f"the home did not serve the team's shape: {e.detail}"
-        if failed and not why:
-            why = "the home did not serve the team's shape: " + "; ".join(failed)
-        ctx = {
-            "v": shape_view(readings, picks, sorted(teams), SHAPE_MIN_HOURS)
-            if readings or not why
-            else {"served": False},
-            "picks": picks,
-            "why": why,
-            "agent_down": agent_down,
-        }
-        if request.query_params.get("part"):
-            return templates.TemplateResponse(request, "shape_part.html", ctx)
-        return templates.TemplateResponse(
-            request,
-            "spend.html",
-            {
-                **ctx,
-                "part": "shape_part.html",
-                "host": host_name(),
-                "active": "",
-                "volatile": hosts.local_host().volatile,
-                "usage": {} if agent_down else await chip_usage(call, await call("list")),
-                "build_chip": None if agent_down else await chip_build(call),
-            },
-        )
-
     @app.get("/spend", response_class=HTMLResponse)
     async def spend_page(request: Request):
         """design §4.5 screen 13 / §4.5a **Spend page** (TD-818, built by TD-832): the seat ledger's reading
         over one window, period and team, shaped by `ui.spend.spend_view`. `part=1` is the body alone,
-        which a pick re-reads in place. `view=shape` is the Shape view (`shape_page`, TD-835)."""
+        which a pick re-reads in place."""
         picks = spend_picks(request.query_params)
-        if picks["view"] == "shape":
-            return await shape_page(request, picks)
         agent_down, got, why = False, None, ""
         try:
             got = await spend_reading(picks)
@@ -10166,20 +10018,6 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 more = {"answer": answer, "answers": [str(a) for a in answers]}
                 if form is not None:
                     more["form"] = form
-                if not answers and " ".join(answer.split()) == board_mod.HAVE_A_SESSION:
-                    # **Have a session do it** (§4.5 screen 12, TD-1624): a stale press where no lane would take
-                    # the work is refused here, by the function the button's draw reads
-                    want = Path(board).expanduser().resolve()
-
-                    def board_root() -> str:
-                        roots = [Path(r) for r in hosts.local_host().repos()]
-                        return next((str(r) for r in roots if (r / workorders.board_rel(r)).resolve() == want), "")
-
-                    # a board no registered checkout holds is refused by the agent's own lookup (`_board_root`)
-                    root = await asyncio.to_thread(board_root)
-                    org, _notes = await asyncio.to_thread(org_here)
-                    if root and (why := await asyncio.to_thread(road_refusal, org, root, "session", host_name())):
-                        raise HTTPException(409, why)
             key = str(body.get("key") or "").strip()  # the row's id (§4.4 *A board line's id*, TD-603)
             more.update(_press_args(body))  # an operation, answered *running* past the page's wait (TD-3193)
             if what == "decide" and body.get("not_clear"):
@@ -10221,13 +10059,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 )
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if road := str(body.get("road") or ""):
-                # **Done…** / **Back to design…** (§4.5 screen 12 *any open row*, TD-905): refused here where
-                # nobody would read the line; the home tells and writes it
+                # **Done…** / **Back to design…** (§4.5 screen 12 *any open row*, TD-905): the home tells and writes it
                 if not repo.startswith(("/", "~")):  # a Queue row names its repo: the registered checkout's name
                     repo = next((str(p) for p in hosts.local_host().repos() if Path(p).expanduser().name == repo), repo)
-                org, _notes = await asyncio.to_thread(org_here)
-                if why := await asyncio.to_thread(road_refusal, org, repo, road, host_name()):
-                    raise HTTPException(409, why)
                 got = await call(
                     "ledger_decide",
                     repo=repo,
@@ -10544,19 +10378,15 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             repos=st.repos,
             waits=await h.person_waits(),
         )
-        team_def = (await h.defs()).teams.get(str(v.get("team") or ""))  # its repo is the definition's (TD-725)
-        compact_in(v, st.known.values(), st.repos, team_def.repo if team_def else "")
+        compact_in(v, st.repos)
         # the view's rank, the card's: waiting and own work move it; the unseen mark sorts within it (TD-1228)
         return {"event": "session", "id": s["id"], "state": s["state"], "rank": v["rank"], "session": v}
 
-    lanecount = templates.get_template("lanecount.html").module.span
-
     def card_event(delta: dict[str, Any]) -> Card:
         """A record's delta as a full stream takes it: the card's markup in the view's place, which its page
-        never reads (§4.5 *What an open page is sent*, TD-4810), with the lane count it draws."""
+        never reads (§4.5 *What an open page is sent*, TD-4810)."""
         event = {k: v for k, v in delta.items() if k != "session"}
-        v = delta["session"]
-        return Card(event, render_card(v), str(lanecount(v.get("lane_count"))))
+        return Card(event, render_card(delta["session"]))
 
     async def fan_kin(run: Any, s: dict[str, Any], was: dict[str, Any]) -> None:
         """Focus's members and its *under* chip are read across records (§4.4 *Per-session views*,

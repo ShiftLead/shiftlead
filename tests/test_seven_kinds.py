@@ -92,7 +92,7 @@ KIND_OF = {
 WHY = "waits on decision (techlead), which nobody here answers"
 FLAGS = ["TD-015: waits on decision (anchor), which nobody here answers", f"TD-018: {WHY}"]
 # no lane takes an evaluation since the anchor seat is retired (§4.9b *No anchor seat*, TD-757)
-EVAL_FLAG = f"TD-017: {ledger.NO_LANE}"
+EVAL_FLAG = f"TD-017: {ledger.NO_TAKER}"
 
 
 def _entries() -> list[dict]:
@@ -188,7 +188,7 @@ def test_the_repo_page_board_places_each_kind_and_flags_the_other(tmp_path, monk
     assert f'<span class="meta flag">· {WHY}</span>' in row[: row.index("</div>")]
     row = html[html.index('id="TD-017"') :]
     assert WHY not in row[: row.index("</div>")]
-    assert f'<span class="meta flag">· {ledger.NO_LANE}</span>' in row[: row.index("</div>")]
+    assert f'<span class="meta flag">· {ledger.NO_TAKER}</span>' in row[: row.index("</div>")]
 
 
 @pytest.mark.parametrize(

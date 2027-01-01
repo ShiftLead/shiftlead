@@ -142,7 +142,7 @@ REPORTS = frozenset({"progress", "finding", "doing"})
 # The readings the home takes (§4.4 *Repo facts*, TD-176): a node holds none of them, so while the
 # link is down a read of one is refused rather than answered with nothing — an empty answer would
 # say *no PRs*, and the truth is *not known from here*.
-# `queue`: the Queue's reading (§4.4, TD-769); `shape`: the teams' shape (§4.4 *Team shape*, TD-834); `seats`: the
+# `queue`: the Queue's reading (§4.4, TD-769); `seats`: the
 # seat ledger's (§4.4 *Spend per seat*, TD-830)
 # `pr_wait`: `ao pr wait`, a block on the PRs' reading (§4.7, TD-940)
 # `pr_show`: `ao pr show`, one PR from the forge with its row's ready fields from the reading (§4.7, TD-1936)
@@ -158,7 +158,6 @@ HOME_READS = frozenset(
         "repos",
         "doing_log",
         "queue",
-        "shape",
         "seats",
         "pr_wait",
         "pr_show",
@@ -275,7 +274,6 @@ FORWARDED = frozenset(
         "repos",
         "doing_log",
         "queue",
-        "shape",
         "seats",
         "pr_wait",
         "pr_show",

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import balance as balance_mod
-from sessionorc import hosts, naming, teamstore
+from sessionorc import hosts, naming
 from sessionorc import ledger as ledger_mod
 from sessionorc import reading as reading_mod
 from sessionorc import reports as reports_mod
@@ -34,7 +34,6 @@ from sessionorc.client import AgentError
 from sessionorc.gitinfo import work_left
 from sessionorc.instants import instant
 from sessionorc.models import DEAD, is_ended, winding
-from sessionorc.shape import lane_stage
 from sessionorc.work import sat_out  # one reading for the card and the home
 from shiftlead import flowdefs, repoconfig, teams
 from shiftlead import org as orgmod
@@ -633,141 +632,10 @@ def repos_via(call: Call) -> orgmod.ReposOf:
     return repos_of
 
 
-NOTHING_TO_PICK = "nothing to pick: every lane is empty, so its members will have no work to take"
 # Stop now after the cut-over (§4.9d *Start and Wind down*): `ao team stop --now` and the page refuse it alike
 NO_STOP_NOW = "after the switch-over Wind down ends no session: a stop time is the harder stop"
 
 
-def _lane_count(role: str, got: dict[str, Any]) -> str:
-    """One role's part of the lanes line: *grinder: 1 pickable, 6 live check*."""
-    n, by_kind = got["n"], got["by_kind"]
-    count = (
-        "ledger unreadable"
-        if n is None
-        else ", ".join(f"{by_kind[k]} {w}" for k, w in ledger_mod.KIND_LABELS if by_kind.get(k))
-        if n
-        else "0"
-    )
-    return f"{role}: {count}"
-
-
-def lanes(call: Call, org: orgmod.Org, name: str, host: str, *, no_lane: bool = False) -> dict[str, Any] | None:
-    """What every lane the start creates holds before it (design §4.5a team card **Start**, *What the
-    lanes hold, before the start*; TD-262, built by TD-265; TD-558, built by TD-563): the manager's where
-    its role carries one and each member role's once — the lanes the team's records carry once it runs
-    — each read against its checkout's ledger as rule 6 reads it (`ledger.lane_matches` over the
-    home's `repos` reading), an entry counted only where nothing holds it and worded by what it counts
-    under (`ledger.classify`, §4.4 *Whether a session can take an entry is one answer*): *grinder: 3
-    pickable, 1 live check · designer: 0*. Returns `{line, empty, roles}`, `roles` as `{role: {n,
-    by_kind}}` — `n` None for a ledger that cannot be read, which is *unknown*, never empty — and `ids`,
-    the distinct ids every lane read matched, each once (a team with no record says *its lanes hold n
-    entries* from it). `empty`
-    only when every lane was read and none matched; `unserved`, the start's refusal, for a team of an
-    unserved repo, whose lanes read empty (§5 *The seams*, TD-1011). None when there is nothing to
-    say: no launch has a lane, or the plan itself fails, which the start reports in its own words.
-
-    `no_lane` (the Start press and `ao team start` alone, never the cached readers) adds **what no lane will
-    take** (TD-1573, built by TD-1687): `no_lane: [{repo, id, why}]` and `no_lane_line`, the clause after the
-    lane line, from `start_no_lane`."""
-    try:
-        plan = teams.plan(org, name, host, files=files_via(call))
-    except (teams.TeamError, ValueError, OSError):
-        return None
-    holders = [x for x in [plan.lead, *plan.members] if x is not None and x.lane]
-    if not holders:
-        return None
-    try:
-        got = call("repos")
-        readings = got if isinstance(got, dict) else {}
-    except Exception:  # noqa: BLE001 — no reading is every lane unknown, never a refused start
-        readings = {}
-    roles: dict[str, dict[str, Any]] = {}
-    ids: dict[str, None] = {}  # every lane's matches, each id once, in the ledger's order per lane
-    for x in holders:
-        if x.role in roles:
-            continue  # a role once: its members share a lane (§4.9)
-        reading = readings.get(str(x.dir)) or {}
-        led = reading.get("ledger") or {}
-        entries = led.get("entries") if "error" not in led else None
-        if isinstance(entries, list) and seams_mod.unserved(reading):
-            roles[x.role] = {"n": 0, "by_kind": {}}  # an unserved repo's lanes read empty (§5, TD-1011)
-        elif isinstance(entries, list):
-            mine = [
-                e
-                for e in entries
-                if isinstance(e, dict)
-                and not ledger_mod.classify(e)["held"]
-                and ledger_mod.lane_matches(x.lane, e, name)
-            ]
-            got_counts = [ledger_mod.classify(e)["counts"] for e in mine]
-            by_kind = {k: got_counts.count(k) for k, _ in ledger_mod.KIND_LABELS}
-            roles[x.role] = {"n": len(mine), "by_kind": by_kind}
-            ids.update((str(e.get("id")), None) for e in mine if e.get("id"))
-        else:
-            roles[x.role] = {"n": None, "by_kind": {}}
-    line = " · ".join(_lane_count(role, got) for role, got in roles.items())
-    out = {"line": line, "empty": all(r["n"] == 0 for r in roles.values()), "roles": roles, "ids": list(ids)}
-    if no_lane:
-        gaps = start_no_lane(call, readings, holders, name)
-        line_ = no_lane_clause(gaps)
-        out |= {"no_lane": [{k: g[k] for k in ("repo", "id", "why")} for g in gaps], "no_lane_line": line_}
-    return out | ({"unserved": why} if (why := unserved(call, plan)) else {})
-
-
-NO_LANE_SHOWN = 5  # a Start's *no lane* clause names this many entries per repo, then *and n more*
-
-
-def start_no_lane(call: Call, readings: Mapping[str, Any], holders: list[Any], name: str) -> list[dict[str, Any]]:
-    """What no lane will take once the team starts (design §4.5a team card **Start**, *what no lane will take*,
-    TD-1573): for each repo a role of the start works, each open entry `ledger.lane_gap` finds no lane for, read
-    against the lanes the start creates there and every other record of the repo (one `list`), the team's ended
-    records aside since the start replaces them (a live one, a busy seat it leaves running, is read); an unserved
-    repo, or one whose ledger cannot be read, says nothing, and records that cannot be read say nothing at all.
-    `[{repo, id, why}]`, in ledger order per
-    repo, `repo` the checkout's name, `n_repos` on each the repos read, for the clause's *<repo>:*."""
-    dirs: dict[str, list[tuple[list[str], str]]] = {}
-    for x in holders:
-        dirs.setdefault(str(x.dir), []).append((list(x.lane), name))
-    try:
-        rows = [r for r in call("list") or [] if isinstance(r, Mapping)]
-    except Exception:  # noqa: BLE001 — records unread would name every other team's work: say nothing
-        return []
-    read: list[tuple[str, list[Any], list[tuple[list[str], str]]]] = []
-    for d, mine in dirs.items():
-        reading = readings.get(d) or {}
-        led = reading.get("ledger") or {}
-        entries = led.get("entries") if "error" not in led else None
-        if not isinstance(entries, list) or seams_mod.unserved(reading):
-            continue
-        others = [
-            (list(r["lane"]), str(r.get("team") or ""))
-            for r in in_repo(rows, d)
-            if isinstance(r.get("lane"), list)
-            and r["lane"]
-            and not (str(r.get("team") or "").casefold() == name.casefold() and r.get("state") in DEAD)
-        ]
-        read.append((str(reading.get("name") or Path(d).name), entries, [*mine, *others]))
-    out: list[dict[str, Any]] = []
-    for i, (repo, entries, lanes_) in enumerate(read):
-        for e in entries:
-            if isinstance(e, dict) and e.get("id") and (gap := ledger_mod.lane_gap(e, lanes_)):
-                out.append({"repo": repo, "id": str(e["id"]), "why": gap[1], "key": i, "n_repos": len(read)})
-    return out
-
-
-def no_lane_clause(gaps: list[dict[str, Any]]) -> str:
-    """Start's clause (§4.5a **Start**): *· no lane: TD-058 (<why>)*, entries joined by commas, *<repo>:* before
-    each repo's where the start works two, five at most per repo, then *and n more*; '' where there is none."""
-    by_repo: dict[Any, list[dict[str, Any]]] = {}
-    for g in gaps:
-        by_repo.setdefault(g.get("key", g["repo"]), []).append(g)
-    parts = []
-    for got in by_repo.values():
-        named = ", ".join(f"{g['id']} ({g['why']})" for g in got[:NO_LANE_SHOWN])
-        more = f" and {len(got) - NO_LANE_SHOWN} more" if len(got) > NO_LANE_SHOWN else ""
-        two = int(got[0].get("n_repos") or len(by_repo)) > 1
-        parts.append((f"{got[0]['repo']}: " if two else "") + named + more)
-    return f"· no lane: {'; '.join(parts)}" if parts else ""
 
 
 def keep_mail_for(
@@ -1614,21 +1482,6 @@ def person_pr_orders(r: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     return [e for e in got if isinstance(e, dict) and e.get("id")] if isinstance(got, list) else []
 
 
-def lane_entries(r: Mapping[str, Any] | None) -> list[dict[str, Any]] | None:
-    """What a team's lanes read of a repo (§4.4 *In a team's lanes*): the ledger's open entries and
-    the work orders beside them — the board's decided lines (TD-384) and the red PRs nobody holds
-    (TD-613) — or None where the ledger was not read. A sync PR's order comes before every entry and
-    every other order (§4.4 *A sync PR is the team's at once*, TD-684). An unserved repo's lanes read
-    empty (§5 *The seams*, TD-1011)."""
-    entries = ((r or {}).get("ledger") or {}).get("entries")
-    if entries is None:
-        return None
-    if seams_mod.unserved(r):
-        return []
-    prs = pr_orders(r)
-    return [*(e for e in prs if e.get("sync")), *entries, *work_orders(r), *(e for e in prs if not e.get("sync"))]
-
-
 WAIT_CLAMP = 40  # the Repo page's *waits: <words>*, clamped; the whole line is its hover (§4.5a **waits** mark)
 
 
@@ -1663,50 +1516,6 @@ def wait_line(e: Mapping[str, Any]) -> str:
         if isinstance(x, dict)
     ]
     return "; ".join(said)
-
-
-def waits_tally(ids: Collection[str], entries: Mapping[str, Mapping[str, Any]]) -> str:
-    """How a lane's waiting entries wait (design §4.4 *Counted apart*, TD-716): *2 until a date (the
-    first 2026-10-16), 2 on an event*, each part only where it counts one; an id the reading no longer
-    carries is counted on an event."""
-    dates = []
-    events = 0
-    for i in ids:
-        w = (entries.get(i) or {}).get("waiting") or {}
-        if w.get("on") == "until" and w.get("until"):
-            dates.append(str(w["until"]))
-        else:
-            events += 1
-    parts = [f"{len(dates)} until a date (the first {min(dates)})"] if dates else []
-    if events:
-        parts.append(f"{events} on an event")
-    return ", ".join(parts)
-
-
-def repo_lanes(
-    entries: list[dict[str, Any]] | None, root: str | Path, sessions: list[dict[str, Any]]
-) -> dict[str, dict[str, Any]]:
-    """Each team servicing a repo, and what its lanes take of the repo's open entries (design §4.4
-    *In a team's lanes*, TD-361): `ledger_mod.in_lanes` over the team's records in the repo — live or
-    ended, never one resumed as another — with what a live record of the repo holds claimed. A team
-    whose records carry no lane, and a repo whose ledger was not read, give nothing; nor does any team after
-    the cut-over (§4.9e), where no lane exists and a stage's record names its one entry as its lane."""
-    if entries is None or teamstore.first_shape_off():
-        return {}
-    mine = in_repo(sessions, root)
-    held = {
-        str(p.get("ref"))
-        for s in mine
-        if s.get("state") not in DEAD
-        for p in s.get("progress") or []
-        if isinstance(p, dict) and p.get("status") == "claimed"
-    }
-    out: dict[str, dict[str, Any]] = {}
-    for team in sorted({str(s["team"]) for s in mine if s.get("team")}):
-        got = ledger_mod.in_lanes(entries, [s for s in mine if s.get("team") == team], held)
-        if got is not None:
-            out[team] = got
-    return out
 
 
 def in_repo(sessions: Collection[Mapping[str, Any]], root: str | Path) -> list[Mapping[str, Any]]:
@@ -2261,7 +2070,6 @@ def members_view(
     name: str,
     sessions: list[dict[str, Any]],
     roles: list[str] | None = None,
-    lane_why: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """The Members dialog's listing: the manager, the techlead seat, and each member entry as the
     definition writes it — role · name · lane · count — with the sessions holding it and their
@@ -2274,7 +2082,7 @@ def members_view(
     with nothing live whose size is above its count (*· from the next Start*, §4.9 *A team's size*,
     TD-1165): **− / +** are live on every team, a repo's included. Each member entry, the manager, the techlead
     seat and each of `seats` carries `up_to` (`_up_to`), the **up to** field's reading (§4.5a *Members dialog*
-    **up to**, td-max, TD-1545); `lane_why` is the member lines whose lane is in no stage (`lane_refusals`)."""
+    **up to**, td-max, TD-1545)."""
     team = teams.find(org, name)
     twice = team.twice_named()
     mine = crew(name, sessions)
@@ -2292,7 +2100,7 @@ def members_view(
     scaled = {x["name"]: x for x in scale_lines(team, sessions)}
 
     def up_to(n: str) -> dict[str, Any]:
-        got = _up_to(team, n, (lane_why or {}).get(n, ""), [held(x) for x in team.extra_names(n)])
+        got = _up_to(team, n, [held(x) for x in team.extra_names(n)])
         # the line read as its range and extras, its newest fill or stop beside it (§4.9 *What the person sees*)
         if n in scaled and not got["why"]:
             got.update(range=scaled[n]["range"], last=scaled[n]["last"])
@@ -2344,14 +2152,14 @@ def members_view(
     return out
 
 
-def _up_to(team: orgmod.TeamDef, name: str, lane_why: str, extras: list[dict[str, Any]]) -> dict[str, Any]:
+def _up_to(team: orgmod.TeamDef, name: str, extras: list[dict[str, Any]]) -> dict[str, Any]:
     """The Members dialog's **up to** field for the line or seat `name` (§4.5a *Members dialog* **up to**, §4.9
     *Scaling with the work*): `value` the written ceiling, `0` on one stored at `0`, the default ceiling (its size
     + 2, `default` true) where none is written and the team is on td-max, None — blank — on a team at `off`;
     `why`, in the dialog's short words, where it may not scale (the field drawn disabled, no value); `size` the
     sessions it runs at its size; `extras` its extras' names and states as `extra_names` gives them, the
     highest-placed last, so a lowered field's confirm can name the live ones it winds down."""
-    why = team.scale_refusal(name) or ("its lane has no queue to read" if lane_why else "")
+    why = team.scale_refusal(name)
     out: dict[str, Any] = {"why": why, "value": None, "default": False, "size": team._sized(name), "extras": []}
     if why:
         return out
@@ -2361,17 +2169,6 @@ def _up_to(team: orgmod.TeamDef, name: str, lane_why: str, extras: list[dict[str
     elif team.max != "off":
         out.update(value=team._sized(name) + 2, default=True)
     return out
-
-
-def lane_refusals(call: Call, org: orgmod.Org, name: str, host: str) -> dict[str, str]:
-    """Each member line of `name` whose lane, with no flow, is in no stage (`_plan_lane_refusal`), read on one
-    plan: the dialog draws its **up to** disabled. {} where the plan cannot be read — the write says why."""
-    team = teams.find(org, name)
-    try:
-        plan = teams.plan(org, name, host or hosts.local_host().name, files=files_via(call))
-    except (teams.TeamError, ValueError, OSError):
-        return {}
-    return {m.name: why for m in team.members if (why := _plan_lane_refusal(team, plan, m.name))}
 
 
 def _names(org: orgmod.Org, name: str) -> list[str]:
@@ -2812,7 +2609,7 @@ def set_max(call: Call, org: orgmod.Org, name: str, line: str, n: int | str, hos
         return _reconcile_live(call, org, name, got, host, out)
     if isinstance(n, bool) or not isinstance(n, int) or n < 0:
         raise teams.TeamError(f"{line}: an up to is a whole number of sessions, 0 or more, not {n!r}")
-    if why := max_refusal(team, line) or _lane_refusal(call, org, name, line, host):
+    if why := max_refusal(team, line):
         raise teams.TeamError(why)
     size = len(team.line(line).names()) if any(m.name == line for m in team.members) else 1
     stored = n if n > size else 0  # at or below the size: no scaling at any size, and nothing clears the key
@@ -2827,41 +2624,16 @@ def set_max(call: Call, org: orgmod.Org, name: str, line: str, n: int | str, hos
     return _reconcile_live(call, org, name, got, host, out)
 
 
-def _lane_refusal(call: Call, org: orgmod.Org, name: str, line: str, host: str) -> str:
-    """A worker line whose lane is in no stage takes no **up to** (§4.9 *Scaling with the work*): with no flow,
-    its compiled lane gives no stage (`shape.lane_stage`, a hunter's area lane) — *hunt's lane is in no stage:
-    its lane has no queue to read*. "" for a seat, under a flow (which sits out a line in no stage, so it
-    writes no extra), and where the plan cannot be read: the setting is written and the next Start says why."""
-    if not any(m.name == line for m in teams.find(org, name).members):
-        return ""
-    try:
-        plan = teams.plan(org, name, host or hosts.local_host().name, files=files_via(call))
-    except (teams.TeamError, ValueError, OSError):
-        return ""
-    return _plan_lane_refusal(teams.find(org, name), plan, line)
-
-
-def _plan_lane_refusal(team: orgmod.TeamDef, plan: teams.Plan, line: str) -> str:
-    """`_lane_refusal` on a plan already made: the member line `line`'s compiled lane, with no flow, in no stage."""
-    if not any(m.name == line for m in team.members):
-        return ""
-    lanes = [x.lane for x in plan.members if x.name in team.line(line).names()]
-    if plan.flow is None and lanes and lane_stage(lanes[-1]) is None:
-        return f"{line}'s lane is in no stage: its lane has no queue to read"
-    return ""
-
-
-def set_aside_max(team: orgmod.TeamDef, plan: teams.Plan | None = None) -> list[tuple[str, str]]:
+def set_aside_max(team: orgmod.TeamDef) -> list[tuple[str, str]]:
     """Each `teams.<team>.max` key already in `settings.yml` that names what may not scale, with its reason in
     `max_refusal`'s words (§4.9 *Scaling with the work*, *What does not*): set aside — `ceiling` reads it as no
-    scaling and no extra is written for it — and said by `ao org check` and the team's settings line. `plan`
-    (the team's, when the caller made one) adds a worker line whose lane is in no stage; without it that case
-    is the next Start's to say. A team at `off` or with no `max` key sets nothing aside."""
+    scaling and no extra is written for it — and said by `ao org check` and the team's settings line. A team at
+    `off` or with no `max` key sets nothing aside."""
     if not isinstance(team.max, dict):
         return []
     out: list[tuple[str, str]] = []
     for key in team.max:
-        why = max_refusal(team, key) or (_plan_lane_refusal(team, plan, key) if plan is not None else "")
+        why = max_refusal(team, key)
         if why:
             out.append((key, why))
     return out

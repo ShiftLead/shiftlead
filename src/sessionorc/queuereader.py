@@ -8,7 +8,7 @@ over its stdin and stdout. `LocalReader` derives in the caller's process, which 
 starts a child for each agent it makes. Both derive with `Deriver`.
 
 Sent at each pass, pickled in the pass's first step, since the loop changes them in place: the records, the person
-inbox, the handed asks, the full disk spells, the host's name, the clock and the doing log. Sent only when it moved,
+inbox, the handed asks, the full disk spells, the host's name and the clock. Sent only when it moved,
 and kept by the reader: each repo's reading (with the press marks laid over it) and its closed entries, which are
 replaced and never changed, so each is pickled in a step of its own. *Moved* is that the object is not the one last
 sent, which the home holds so that no other takes its identity.
@@ -87,7 +87,7 @@ class Deriver:
         start = time.perf_counter()
         with reading_mod.one_reading():  # its indexes are made once, not for every row (TD-3580)
             got = queue_mod.reading(
-                repos, job["records"], job["now"], doing=job["doing"], questions=job["questions"],
+                repos, job["records"], job["now"], questions=job["questions"],
                 archived=self.archived, host=job["host"], handed=job["handed"], disk_full=job["disk_full"],
             )  # fmt: skip
         took = time.perf_counter() - start

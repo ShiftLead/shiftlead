@@ -310,12 +310,12 @@ def team_lacks(
     return out
 
 
-def max_warnings(team: orgmod.TeamDef, plan: teams.Plan | None = None) -> list[str]:
+def max_warnings(team: orgmod.TeamDef) -> list[str]:
     """Each `teams.<team>.max` key in `settings.yml` naming what may not scale, set aside and said (§4.9 *Scaling
     with the work*, *What does not*; `teamrun.set_aside_max`): a warning, as an ignored `size` key is."""
     return [
         f"teams.{team.name}.max.{key} in settings.yml: {why} — set aside, no extra runs for it"
-        for key, why in teamrun.set_aside_max(team, plan)
+        for key, why in teamrun.set_aside_max(team)
     ]
 
 
@@ -437,13 +437,13 @@ def check(  # noqa: C901 — TD-3726
             warnings.extend(max_warnings(team))
             continue  # said above, in the landing's own words
         try:
-            plan = teams.plan(org, name, here, files=files)
+            teams.plan(org, name, here, files=files)
         except (teams.TeamError, ValueError, OSError) as e:
             lack(str(e).strip('"'))
             warnings.extend(max_warnings(team))
         else:
             warnings.extend(teams.flow_redundant(org, team, here, here, files))
-            warnings.extend(max_warnings(team, plan))
+            warnings.extend(max_warnings(team))
         for root, at in stand_in.items():
             host = org.landed.get(name, ("", ""))[0]
             if team.repo == Path(root).expanduser().resolve().name and host and host != here:

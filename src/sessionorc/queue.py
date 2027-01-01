@@ -50,7 +50,7 @@ COMPLETED_WINDOW = timedelta(days=30)
 # *needs you* and *steer* are raised from the mail by the page
 STATUSES = ("needs you", "steer", "stalled", "blocked", "waiting", "ready")
 PERSON = ledger_mod.PERSON_OWNER
-NO_LANE = ("evaluation", "other")  # the page kinds no lane takes (§4.4 *Repo facts*)
+NO_TAKER = ("evaluation", "other")  # the page kinds no session takes (§4.4 *Repo facts*)
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # an archived entry's `Resolved:` text as the page opens it (§4.5 screen 12 *Recently completed*), clipped
 RESOLVED_CLIP = 600
@@ -2459,7 +2459,6 @@ def reading(
     records: Iterable[Any],
     now: datetime,
     *,
-    doing: Mapping[str, list[Mapping[str, Any]]] | None = None,
     questions: Iterable[Any] = (),
     archived: Mapping[str, list[dict[str, Any]]] | None = None,
     host: str = "",
@@ -2470,8 +2469,7 @@ def reading(
 
     `repos` are the home's repo readings by root; `records` the live graph's `Session`s (an ended one
     holds nothing), whose own questions — each `outbox`'s, and those of `questions` from its address — keep an
-    idle holder from reading *stalled* where they hold its row (`own_questions`, `holds_row`, TD-3421); `doing` the
-    doing log by team (`{team: [{id, text, at}]}`), whose first line after a claim is a passed-over flag's reason;
+    idle holder from reading *stalled* where they hold its row (`own_questions`, `holds_row`, TD-3421);
     `questions` the person inbox, whose answered questions about a held entry read *answered — waiting on
     <asker>* (`answered_hold`, TD-1316); `archived` each root's archive entries as its ledger read gave them
     (`ledger.archived`, the host agent's `_archived`, TD-1471) — read through the same compare against origin as
@@ -2563,7 +2561,6 @@ def reading(
         _group(c, open_, held, prs)
     cards.sort(key=lambda c: (c["group"] != "in_progress", _key_sort(c["key"], c["id"])))
     rank_mod.number(cards)
-    _passed_over(cards, open_, held, recs, rs, doing or {})
     for c in cards:
         del c["members"]
     return {
@@ -3259,7 +3256,6 @@ def _card(
         "order": picked,
         "repos": sorted({open_[q]["repo"] for q in members}),
         "members": members,
-        "passed_over": [],
         # the card's entries whose stage's start was refused its claim (§4.5a *Queue card: start refused*, TD-4130)
         "start_refused": [
             {"qid": q, "why": str(open_[q]["start_refused"]).partition(" (a lease")[0]}
@@ -3334,8 +3330,8 @@ def _status(rows: list[dict[str, Any]], ents: list[Mapping[str, Any]]) -> str:
 
     # a held build never makes its card wait or block: its design, always left, is read (TD-2026)
     ents = [e for e in ents if not e.get("held_by")] or ents
-    # a kind no lane takes, or an entry the home marked `no_lane` (§4.4 *An entry no lane takes is marked*, TD-1573)
-    if any(e.get("unreachable") for e in ents) or all(e.get("for_page") in NO_LANE or e.get("no_lane") for e in ents):
+    # a kind no session takes (§4.4 *Repo facts*)
+    if any(e.get("unreachable") for e in ents) or all(e.get("for_page") in NO_TAKER for e in ents):
         return "blocked"
     if all(waits(e) for e in ents):
         return "waiting"
@@ -3353,8 +3349,8 @@ def _own(e: Mapping[str, Any]) -> bool:
 
 
 def _far(e: Mapping[str, Any]) -> bool:
-    """Past the org's reach, or no lane takes it."""
-    return bool(e.get("unreachable") or e.get("no_lane")) or e.get("for_page") in NO_LANE
+    """Past the org's reach, or no session takes it."""
+    return bool(e.get("unreachable")) or e.get("for_page") in NO_TAKER
 
 
 def _of_its_own(e: Mapping[str, Any]) -> bool:
@@ -3403,7 +3399,7 @@ def _leaf_wait(leaves: list[str], top: str, open_: Mapping[str, Mapping[str, Any
             return {"column": "settling", "phrase": "settling", "id": q}
     q = leaves[0]
     e = open_[q]
-    said = e.get("unreachable") if isinstance(e.get("unreachable"), str) else "no lane takes it"
+    said = e.get("unreachable") if isinstance(e.get("unreachable"), str) else "no session takes it"
     return {"column": "blocked", "phrase": f"blocked: {said}", "id": q}
 
 
@@ -3435,7 +3431,7 @@ def _wait(
     `{column, phrase, id}` read from a leaf. `waits` holds when every open member that is not the person's
     own waits — an `until` or `event` gate in force (a live check's `event (live)` among them: its `live` reading
     holds nothing, TD-1452), settling, blocked by open ids or open parts once the person's own are set aside, blocked
-    past the org's reach, or no lane takes it — and at least one is not the person's own. The leaf is a member that
+    past the org's reach, or no session takes it — and at least one is not the person's own. The leaf is a member that
     waits for a reason of its own, the first that applies: the top entry with a gate, the earliest `until` date, an
     event (a live check whose reading says `no` adds *(not live #n)*), settling, past reach — ties by key; a cycle
     of open ids with none is read as past reach."""
@@ -3455,52 +3451,6 @@ def _wait(
     if leaves:
         return _leaf_wait(leaves, top, open_)
     return _cycle_wait(rest, waits_on, by_key, top.partition("#")[0])
-
-
-def _passed_over(
-    cards: list[dict[str, Any]],
-    open_: Mapping[str, Mapping[str, Any]],
-    held: Mapping[str, list[tuple[Any, Any]]],
-    recs: list[Any],
-    rs: _Repos,
-    doing: Mapping[str, list[Mapping[str, Any]]],
-) -> None:
-    """**Passed over** (§4.4 *The rank is the pick order*): a worker holding a card ranked below an
-    unclaimed pickable card in its own lane flags the card passed over, with the reason its claim's
-    first `ao doing` line gives; a settling or waiting entry never triggers it."""
-    rank = sorted(cards, key=lambda c: _key_sort(c["key"], c["id"]))
-    at = {c["id"]: i for i, c in enumerate(rank)}
-    for q, claims in held.items():
-        mine = next(c for c in cards if q in c["members"])
-        for rec, p in claims:
-            if not rec.lane or not rec.unattended:
-                continue
-            home = rs.of_record(rec)  # once per claim, not per member: it resolves a path per repo
-            for c in rank[: at[mine["id"]]]:
-                if c is mine or c["group"] != "up_next":
-                    continue
-                takes = [
-                    m
-                    for m in c["members"]
-                    if open_[m].get("pickable") == "yes"
-                    and not (open_[m].get("settling") or open_[m].get("waiting"))
-                    and home == open_[m]["repo"]
-                    and ledger_mod.lane_matches(list(rec.lane), dict(open_[m]), rec.team or None, rec.id)
-                ]
-                if not takes:
-                    continue
-                if any(f["by"] == rec.id for f in c["passed_over"]):
-                    continue  # one flag per worker on a card, whichever of its claims sits below it
-                why = _first_doing(doing.get(rec.team or "", []), rec.id, p.at)
-                c["passed_over"].append({"by": rec.id, "name": rec.name, "holding": q, "ids": takes, "why": why})
-
-
-def _first_doing(log: list[Mapping[str, Any]], rid: str, since: str) -> str:
-    start = instant(since)
-    for e in log:
-        if e.get("id") == rid and (start is None or (instant(e.get("at")) or start) >= start):
-            return str(e.get("text") or "")
-    return ""
 
 
 def _named_by_open(open_: Mapping[str, Mapping[str, Any]], xref: Any) -> set[str]:
