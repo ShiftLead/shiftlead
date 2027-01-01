@@ -574,7 +574,7 @@ def test_a_reread_opens_again_the_menu_the_person_had_open(tmp_path):
     assert (
         body.index("AO.openMenus(lists)") < body.index("lists.innerHTML =") < body.index("AO.reopenMenus(lists, menus)")
     )
-    read = q[q.index("async function reread()") :]
+    read = q[q.index("async function reread(") :]
     assert "details.more[open]" not in read[: read.index("busy = true")]  # a menu never holds a read back
     probe = tmp_path / "menus_probe.js"
     probe.write_text(MENUS_PROBE)

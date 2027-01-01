@@ -7,6 +7,7 @@ poll. The poll and a press ask by `AO.refreshInboxPage`, the page's own re-read.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 
@@ -274,5 +275,6 @@ def test_every_age_in_a_box_not_sent_reads_the_hour_after_the_pages_tick(served,
     boxes = {box for box, _, _ in got["ages"]}
     assert {"head", "col-review", "col-merged", "doing", "col-foryou"} <= boxes, got  # a due line carries no age
     assert any(at == "divider" for _, at, _ in got["ages"]), got
-    assert {text for _, _, text in got["ages"]} == {"1h 0m", "1h"}, got
+    # an hour on the page's clock past instants made as the suite began, so the minutes past it are the suite's own
+    assert all(re.fullmatch(r"1h( \d+m)?", text) for _, _, text in got["ages"]), got
     assert {"home", "divider", "rrow"} <= {at for _, at, _ in got["ages"]}, got
