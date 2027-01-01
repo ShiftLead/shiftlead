@@ -18,7 +18,7 @@ from shiftlead.ui import app as uiapp
 
 UI = pathlib.Path(__file__).resolve().parents[1] / "src" / "shiftlead" / "ui"
 CHIP = {"text": "live 10-10 15:41 · main +7", "title": "td549", "cls": "behind", "at": "", "rest": ""}
-DRAWN = '<span class="mono behind" id="buildchip" title="td549">live 10-10 15:41 · main +7</span>'
+DRAWN = '<span class="mono reading behind" id="buildchip" title="td549">live 10-10 15:41 · main +7</span>'
 
 # each template that extends base.html, and the page that renders it
 PAGES = {
