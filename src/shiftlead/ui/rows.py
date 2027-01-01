@@ -134,7 +134,7 @@ COOKIE_AGE = 10  # seconds the page sends them: past the wait's bound, short of 
 # the record's own fields `view()` and `state_rows` read beyond `SHAPE_KEYS` and `LIGHT_KEYS` (§4.5 *The Inbox's own
 # time*, *How fresh*; TD-3262): a delta that moves one asks a build. Never a name `view()` gives what it derives
 # (`alarms`, `flag`, `where`, `ready`, the cadence and held marks): the keeper reads the host agent's records, where
-# those are `identity_alarms`, `git`, `checks` and `held_missed`. A test reads which fields the two read, changes each
+# those are `identity_alarms` and `git`. A test reads which fields the two read, changes each
 # over records in each state and finds every change that moves a state row moving `_shape`
 ROW_KEYS = (
     "pending",
@@ -143,8 +143,6 @@ ROW_KEYS = (
     "git",  # the unpushed row's flag and where, and Ready to close
     "dir",
     "repo",
-    "checks",  # the cadence-check-failed rows
-    "held_missed",  # the merged-without-its-read row
     "review",
     "restart_wanted",
     "restart_ceiling",

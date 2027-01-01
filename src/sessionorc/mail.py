@@ -289,7 +289,6 @@ PERSON_ONLY = frozenset(
         "set_reach",
         "commit_defs",
         "promote",
-        "clear_mark",
         "restart",
         "relaunch",
         "notify_test",

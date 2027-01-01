@@ -1370,12 +1370,11 @@ def test_the_manager_brief_names_none_of_the_four_jobs_the_tick_took():
     ):
         assert gone not in text, gone
     assert "one `ao send --wait` naming the PR" not in text
-    assert "`held_missed`" in text  # the template says it (TD-114)
     # rule 4 types into no node's pane, so the one line a manager still sends is to a member on another host
     assert "except to a member on another host" in text and "for the debt alone" in text
-    assert "`checks` in `--json`" in text and "`held_missed` on the member's record" in text
-    assert "**The reminder is the host agent's**" in text and "as a `system` note" in text
-    assert "say *recorded*, never *verified*" in text  # rule 10: the review row is self-attested
+    assert "**The reminder is the host agent's**" in text
+    assert "design §6 rules 10–12 have no rule" in text and "`held_missed`" not in text
+    assert "say *recorded*, never *verified*" in text  # the review row is self-attested
     steps = [ln[:2] for ln in text.splitlines() if ln[:1].isdigit() and ln[1:3] == ". "]
     assert steps == ["1.", "2.", "3.", "4.", "5."]  # the relay step went, the round's end is step 5
 

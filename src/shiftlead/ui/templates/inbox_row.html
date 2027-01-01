@@ -1086,24 +1086,6 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {{ state_snooze(e) }}
   <button class="btn sm primary" data-act="mode" data-via="inbox" data-id="{{ e.sid }}" data-unattended="0"{{ help_attr('held-mail') }}>Hand back</button>
   {{ open_btn(e, 'Open') }}
-  {%- elif e.mark == 'cadence' %}
-  {#- §4.5a **Inbox row: cadence check failed** (§6 rule 10, TD-258): the member was told once and
-      the PR still fails, or it failed already merged, which no re-report cures. **Dismiss** takes
-      the mark off (`clear_mark`); the read stays on the record, and a later failing read is a row
-      again. It leaves by itself when a later read passes. -#}
-  <span class="st"{{ help_attr('cadence-failed') }}>cadence check failed — the host agent told the member once; what is left is yours to judge</span>
-  <span class="grow"></span>
-  {{ state_snooze(e) }}
-  {{ open_btn(e, 'Open') }}
-  <button class="btn sm ghost" data-act="clear_mark" data-id="person" data-sid="{{ e.sid }}" data-kind="cadence" data-pr="{{ e.pr }}"{{ help_attr('cadence-failed') }}>Dismiss</button>
-  {%- elif e.mark == 'held' %}
-  {#- §4.5a **Inbox row: merged without its read** (§6 rule 11, TD-258): the member's second held
-      PR merged with no reply from its reader. No Snooze: a merge is done, and the row is read or
-      dismissed. **Dismiss** marks the crossings dismissed (`clear_mark`); the next one is a note. -#}
-  <span class="st"{{ help_attr('held-missed') }}>merged without its read — the host agent undoes nothing: a revert is your word</span>
-  <span class="grow"></span>
-  {{ open_btn(e, 'Open') }}
-  <button class="btn sm ghost" data-act="clear_mark" data-id="person" data-sid="{{ e.sid }}" data-kind="held"{{ help_attr('held-missed') }}>Dismiss</button>
   {%- elif e.row == 'unpushed' %}
   {#- §4.5a **Inbox row: state** (TD-081): the row had only **Details**, which is not an answer to
       it. **Reopen and push** is the one-press Resume with a first prompt **the page wrote** —
@@ -1144,10 +1126,6 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <span class="st"{{ help_attr('idle-open') }}>idle · open work — its team has no manager, so it is yours to judge</span>
   {%- elif e.row == 'held_mail' %}
   <span class="st"{{ help_attr('held-mail') }}>held · mail waiting — Hand back returns it to its team and its doorbell</span>
-  {%- elif e.mark == 'cadence' %}
-  <span class="st"{{ help_attr('cadence-failed') }}>cadence check failed — the host agent told the member once; what is left is yours to judge</span>
-  {%- elif e.mark == 'held' %}
-  <span class="st"{{ help_attr('held-missed') }}>merged without its read — the host agent undoes nothing: a revert is your word</span>
   {%- elif e.row == 'unpushed' %}
   <span class="st">exited with work that is only here — the row goes when it is pushed, or the session is forgotten</span>
   {%- else %}
@@ -1174,8 +1152,6 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- endif %}
 {%- endset %}
 {%- set right %}
-  {%- if e.mark == 'cadence' %}<button class="btn sm ghost" data-act="clear_mark" data-id="person" data-sid="{{ e.sid }}" data-kind="cadence" data-pr="{{ e.pr }}"{{ help_attr('cadence-failed') }}>Dismiss</button>
-  {%- elif e.mark == 'held' %}<button class="btn sm ghost" data-act="clear_mark" data-id="person" data-sid="{{ e.sid }}" data-kind="held"{{ help_attr('held-missed') }}>Dismiss</button>{% endif %}
   {%- if e.sid %}{{ open_btn(e, 'Details' if e.row == 'unpushed' else 'Open') }}{% endif %}
 {%- endset %}
 {{ bar(left, right) }}
