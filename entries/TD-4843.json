@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4843",
+ "holder": null,
  "branch": "design-td-4843",
  "pr": 7600,
  "entered_at": "2027-01-01T10:35:50Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "38865a9e536df38ded11fdfae8453f0ff706c699",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "38865a9e536df38ded11fdfae8453f0ff706c699",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T10:35:50Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked 38865a9e against the code; all 8 minor, none blocks; carry into TD-4848..4851. (1) TD-4843 Not worth keeping, clause 3, compares a kept-script read with TD-4831's private-window 330 ms; use the design's same-method 357. (2) One read whose app.js missed the cache leaves that page unjudged (smoke_tasks.judge needs 3 of 3); say so or read again. (3) 4.5 rule 4 'a repeat load, as the budget reads it (Page loads)': Page loads and 6-policies say the second load. (4) Item 3 and TD-4849 'but for one' is not exact: claimed entries' titles and priorities and the Completed rows also come from the ledger reading and send the summary. (5) Synopsis, What it assumes: 'the same holds' does not say what changes. (6) Synopsis gives 186 to 119 and 63 without saying the columns were read at loads 21 and 15. (7) The cost of compiling after a promote is accepted without its frequency: app.js was touched by 57 commits on main since 18 December. (8) TD-4850 has --tasks take the page as an option 'as 4.5 and 6 say', but neither says it: both have it read the Queue pages. The second read's point that a persistent context has no Browser for tracing does not hold here: with ~/ao-shots' Playwright, context.browser is set and start_tracing gives a trace.",
+   "by": "ao-shiftlead-fact-check-td-4843",
+   "to": "merge",
+   "head": "38865a9e536df38ded11fdfae8453f0ff706c699",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4843",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T10:36:25Z",
+    "ended": "2027-01-01T10:39:02Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 821035,
+      "cache_write": 137235,
+      "input": 18,
+      "output": 11810,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7492
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T10:39:02Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "38865a9e536df38ded11fdfae8453f0ff706c699",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
