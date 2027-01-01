@@ -32,6 +32,8 @@ from shiftlead import homes
 from shiftlead.stage_acts import Act, Reading, choose
 from shiftlead.stage_end import TRY_AGAIN, _answers, _apply, _stage_or_none, destination
 from shiftlead.stage_make import Made, _ask, _back
+from shiftlead.stage_start import CHECK_WAITS
+from shiftlead.stage_waits import road
 from shiftlead.stagerecord import StageStore
 
 NO_READING_FOR = timedelta(hours=1)
@@ -221,7 +223,10 @@ def _refused(
         stage = _stage_or_none(doc, key) if s.stage_known else None
         if stage is None:
             return _to_person(store, record, s, doc, person, f"The merge was refused: {why}.", "merge-stage-gone")
-        raw = destination(stage, outcome, doc).get("refused", "person")
+        move = destination(stage, outcome, doc)
+        if outcome == CHECK_WAITS and record.get("verdicts"):  # it came by the road of `work-pushed` (§4.9c)
+            move = road(doc, stage)
+        raw = move.get("refused", "person")
         where = destination({"refused": raw}, "refused")
         if where["to"] == "person":
             context = f"The merge was refused: {why}."

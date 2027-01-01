@@ -636,34 +636,102 @@ def _kind_at(facts: Facts, records: Records, tid: str, ref: str) -> str:
     return ledgerboard.first_word(entry["fields"].get("kind")) if entry is not None else ""
 
 
+def _left_open(facts: Facts, records: Records, tid: str, pr: PullRequest) -> tuple[dict[str, Any] | None, str]:
+    """`(the entry at the head, "")` of a pull request that changes the ledger and the board alone and leaves the
+    entry open, else `(None, why not)`. The reading both waits and `_waiting_mark` share; the precheck is not asked."""
+    outside = [f for f in pr.files if not reports.filing([f], records.filing)]
+    if outside:
+        return None, f"pull request #{pr.number} changes {outside[0]}, outside the ledger and the board"
+    archived = any(f.endswith(f"/archive/{tid}.md") for f in pr.files)
+    head = None if archived else _entry_at(facts, records, tid, pr.head)
+    return head, "" if head is not None else f"pull request #{pr.number} archives {tid}"
+
+
 def _records_alone(facts: Facts, records: Records, tid: str, pr: PullRequest, archived: str) -> dict[str, Any]:
     """The entry at the head of a pull request that makes its entry wait (`check-waits`, `build-waits`): its precheck
     green, the ledger and the board alone changed, and the entry left open."""
     if not pr.precheck:
         raise Refused(f"pull request #{pr.number}'s precheck is not green at its head")
-    outside = [f for f in pr.files if not reports.filing([f], records.filing)]
-    if outside:
-        raise Refused(f"pull request #{pr.number} changes {outside[0]}, outside the ledger and the board")
-    head = None if any(f.endswith(f"/archive/{tid}.md") for f in pr.files) else _entry_at(facts, records, tid, pr.head)
+    head, why = _left_open(facts, records, tid, pr)
     if head is None:
-        raise Refused(f"pull request #{pr.number} archives {tid}: {archived}")
+        raise Refused(f"{why}: {archived}" if " archives " in why else why)
     return head
+
+
+def _handed_nothing(record: dict[str, Any], facts: Facts, repo: str = "") -> PullRequest | None:
+    """The open pull request of this repo, the org's own, that an `other` or a `not-needed` leaves (§4.9c *An end that
+    hands nothing over keeps its pull request*): the one the record names, else the one on the worktree's branch where
+    that holds this entry's id and no other. None: there is none. `Refused` where the forge did not say."""
+    branch, number = record.get("branch"), record.get("pr")
+    if not number:
+        branch = facts.branch()
+        if not branch or stage_work.named_ids(branch, record["id"], repo) != {record["id"]}:
+            return None
+    pr = facts.pull_request(branch, number)
+    if pr is None or pr.fork or pr.state != "OPEN":
+        return None
+    if pr.outside == reports.LOGIN_UNREAD:
+        raise Refused(f"{pr.outside}: try again")
+    return None if pr.outside else pr
+
+
+def _waiting_mark(facts: Facts, records: Records, around: Around, tid: str, pr: PullRequest) -> str | None:
+    """The wait outcome whose mark such a pull request takes, where it makes its entry wait, else None. The mark says
+    what a merge would mean, not that it may merge: the precheck, a draft, the Log line and the count are not asked."""
+    base = _entry_at(facts, records, tid, pr.base)
+    if base is None:
+        return None
+    kind = ledgerboard.first_word(base["fields"].get("kind"))
+    head = None if kind == "design-first" else _left_open(facts, records, tid, pr)[0]
+    if head is None:
+        return None
+    if kind == "live-check":
+        added = _holding(facts, records, tid, head, pr.head, base.get("blocked_raw"), pr.base)
+        return CHECK_WAITS if added else None
+    return BUILD_WAITS if _no_wait(facts, records, around, tid, pr, head, base) is None else None
+
+
+def _no_wait(
+    facts: Facts,
+    records: Records,
+    around: Around,
+    tid: str,
+    pr: PullRequest,
+    head: dict[str, Any],
+    base: dict[str, Any],
+) -> str | None:
+    """`stage_waits.no_wait` of `pr`, its readings taken from the forge."""
+
+    def open_at_head(item: str) -> str | None:
+        return facts.text_at(f"{records.ledger}/{item}.md", pr.head)
+
+    return no_wait(
+        tid,
+        head,
+        base,
+        moved=_moved_readme(facts, records, pr.base) is not None,
+        today=datetime.now(UTC).date(),
+        read=open_at_head,
+        parts=_new_parts(facts, records, tid, pr),
+        around=around,
+    )
+
+
+def _read_verdict(record: Mapping[str, Any], number: int) -> bool:
+    """Whether a review stage has given the record's pull request `number` a verdict: a stage passed gave none."""
+    verdicts = (record.get("verdicts") or {}).values()
+    return record.get("pr") == number and any(not v.get("passed") for v in verdicts)
 
 
 def _check_waits(
     record: dict[str, Any], stage: dict[str, Any], facts: Facts, records: Records, repo: str = ""
 ) -> PullRequest:
     """`check-waits`'s fact (§4.9c *A live check under a flow*): a live check's pull request of ledger and board files
-    alone, unread by any review stage, that leaves the entry open behind a blocker it adds and that holds."""
+    alone that leaves the entry open behind a blocker it adds and that holds."""
     if stage["does"] not in flow3.WRITES:
         raise Refused(f"{CHECK_WAITS} is taken on a design or build stage alone")
     tid = str(record["id"])
     pr = _pushed_pr(record, facts, repo)
-    if record.get("verdicts") and record.get("pr") == pr.number:
-        raise Refused(
-            f"a review stage has given pull request #{pr.number} a verdict, which is never merged past: end with "
-            f"{flow3.OTHER}, which goes to the person"
-        )
     base = _entry_at(facts, records, tid, pr.base)
     if base is None or ledgerboard.first_word(base["fields"].get("kind")) != "live-check":
         raise Refused(f"{tid} is not a live check on {pr.base}: {CHECK_WAITS} is a live check's alone")
@@ -724,20 +792,7 @@ def _check_build_waits(
             f"pull request #{pr.number} adds no note to {tid}'s Log whose words start `build waits: `: write what it "
             f'waits for with `ledger.py note {tid} "build waits: …"`'
         )
-
-    def open_at_head(item: str) -> str | None:
-        return facts.text_at(f"{records.ledger}/{item}.md", pr.head)
-
-    why = no_wait(
-        tid,
-        head,
-        base,
-        moved=_moved_readme(facts, records, pr.base) is not None,
-        today=datetime.now(UTC).date(),
-        read=open_at_head,
-        parts=_new_parts(facts, records, tid, pr),
-        around=around,
-    )
+    why = _no_wait(facts, records, around, tid, pr, head, base)
     if why is not None:
         raise Refused(f"pull request #{pr.number} does not make {tid} wait: {why}")
     return pr, waits
@@ -1037,6 +1092,11 @@ def end(  # noqa: C901 — TD-3724
         found: tuple[int, int] | None = None  # a review's counts, on its row alone
         post: Callable[[], None] | None = None  # a review's comment, posted once nothing can refuse the end
         where_kept = records or Records()
+        mark: str | None = outcome if outcome in (CHECK_WAITS, BUILD_WAITS) else None  # what a merge would mean
+        hands_nothing = outcome in (flow3.OTHER, "not-needed") and kind in flow3.WRITES
+        if hands_nothing and (kept := _handed_nothing(record, facts, repo)):
+            record["branch"], record["pr"] = record.get("branch") or kept.branch, kept.number
+            mark = _waiting_mark(facts, where_kept, around or Around(), tid, kept)
         if outcome == "work-pushed":
             pr, left = _check_pushed(record, stage, where, doc, facts, where_kept, repo)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
@@ -1044,6 +1104,9 @@ def end(  # noqa: C901 — TD-3724
             record["last_step"] = pr.number if left else None
         elif outcome == CHECK_WAITS:
             pr = _check_waits(record, stage, facts, where_kept, repo)
+            live_check = True  # `_check_waits` refuses every other entry
+            if _read_verdict(record, pr.number):  # never merged past: the road of the stage's `work-pushed`
+                where = road(doc, stage)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
             record["last_step"] = None
         elif outcome == BUILD_WAITS:
@@ -1073,11 +1136,12 @@ def end(  # noqa: C901 — TD-3724
         )
         if post is not None:
             post()
-        # the merge of this pull request alone closes the record with its entry open (§4.9c *A merge the person takes
-        # over*): kept through a refused merge and a wait on the person, cleared by any other outcome taken
-        record["check_waits"] = record["pr"] if outcome == CHECK_WAITS else None
-        if kind in flow3.WRITES:  # a build's wait outlasts its reviews, a refused merge and a wait on the person
-            record["build_waits"] = record["pr"] if outcome == BUILD_WAITS else None
+        # the merge of the marked pull request alone closes the record with its entry open (§4.9c *A merge the person
+        # takes over*): a wait outlasts its reviews, a refused merge and a wait on the person, and only a design or
+        # build stage's end writes or clears it
+        if kind in flow3.WRITES:
+            record["check_waits"] = record["pr"] if mark == CHECK_WAITS else None
+            record["build_waits"] = record["pr"] if mark == BUILD_WAITS else None
         run = run_of(record, caller, session, _reading(spent, tid))
         pushed = facts.fetched_head(str(record["branch"])) if head is None and record.get("branch") else None
         went = _apply(

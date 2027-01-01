@@ -273,7 +273,7 @@ def test_the_26th_move_at_a_cap_of_25_goes_to_the_person():
 
 def test_not_needed_offers_archive_and_build_it_anyway():
     store = _store()
-    assert _end(store, "not-needed", "already done")["went"] == "person"
+    assert _end(store, "not-needed", "already done", facts=Fake(None))["went"] == "person"
     answers = store.intent["answers"]
     assert answers[stage_end.ARCHIVE] == {"archive": True} and answers[stage_end.BUILD_ANYWAY] == "build"
     assert store.intent["context"] == "already done"
@@ -290,8 +290,8 @@ def test_a_question_an_end_raises_links_what_the_pull_requests_head_holds():
     store = _store(branch="td7-thing")
     assert _end(store, "not-needed", "done", facts=Fake(_pr(), fetched="f" * 40))["went"] == "person"
     assert store.linked == "f" * 40
-    store = _store()  # no branch yet: nothing to read, so no synopsis link
-    assert _end(store, "not-needed", "done")["went"] == "person" and store.linked is None
+    store = _store()  # no branch and no pull request: nothing to read, so no synopsis link
+    assert _end(store, "not-needed", "done", facts=Fake(None))["went"] == "person" and store.linked is None
 
 
 @pytest.mark.parametrize(
@@ -1178,10 +1178,14 @@ def test_check_waits_is_refused_on_a_build_entry_an_archive_a_code_file_and_a_re
     assert store.writes == 0
 
 
-def test_check_waits_is_refused_on_a_pull_request_a_review_stage_gave_a_verdict():
-    store = _store(pr=9, branch="td7-thing", verdicts={"review": {"head": HEAD, "stage": "review", "outcome": "ship"}})
-    with pytest.raises(Refused, match="never merged past: end with other"):
-        _end(store, "check-waits", "waits", _waits())
+@pytest.mark.parametrize(
+    ("verdict", "went"),
+    [({"outcome": "ship"}, "review"), ({"outcome": "changes-wanted"}, "review"), ({"passed": True}, "merge")],
+)
+def test_check_waits_on_a_pull_request_a_review_stage_has_read_goes_by_work_pusheds_road(verdict, went):
+    store = _store(pr=9, branch="td7-thing", verdicts={"review": {"head": HEAD, **verdict}})
+    assert _end(store, "check-waits", "waits", _waits())["went"] == went
+    assert store.record["check_waits"] == 9 and store.record["build_waits"] is None
 
 
 def test_check_waits_is_no_review_stages_outcome():
