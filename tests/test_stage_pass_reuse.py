@@ -71,9 +71,9 @@ def test_an_entrys_row_is_found_by_number_and_a_work_orders_is_no_entrys() -> No
         {"id": "TD-007", "title": "padded"},
         {"id": "TD-7", "title": "second"},
     ]
-    rows = stage_fetch._by_entry(entries)
-    assert stage_fetch._row_of(rows, "TD-7") is entries[2]
-    assert stage_fetch._row_of(rows, "TD-8") is None
+    rows = stage_fetch.by_entry(entries)
+    assert stage_fetch.row_of(rows, "TD-7") is entries[2]
+    assert stage_fetch.row_of(rows, "TD-8") is None
 
 
 @pytest.fixture

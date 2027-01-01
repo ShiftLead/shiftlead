@@ -416,3 +416,23 @@ def test_a_kill_spends_no_never_took_and_a_never_took_spends_no_kill() -> None:
     assert counted(choose(killed_once, Reading(holder=both, **GO))) == ("offer-again", "never-took", False)
     took_once = held(entered_at="2026-12-04T09:00:00Z", history=[took_no_turn()])
     assert counted(choose(took_once, Reading(holder=KILLED, **GO))) == ("offer-again", "killed", False)
+
+
+# -- an entry that waits is offered no session (§4.9c, TD-3763) -----------------------------------------------
+
+
+@pytest.mark.parametrize("nothing_to_read", [False, True], ids=["offer", "pass"])
+def test_a_record_with_no_holder_whose_entry_waits_takes_no_act(nothing_to_read: bool) -> None:
+    waiting = Reading(**GO, entry_waits=True, nothing_to_read=nothing_to_read)
+    assert choose(rec(), waiting) is None
+    after = Reading(**GO, nothing_to_read=nothing_to_read)
+    assert named(choose(rec(), after)) == (("pass" if nothing_to_read else "offer"), "")
+
+
+def test_a_wait_stops_no_other_act_on_a_record() -> None:
+    assert named(choose(held(), Reading(**GO, entry_waits=True, holder=Holder(ended=True)))) == ("offer-again", "lost")
+    assert choose(held(), Reading(**GO, entry_waits=True, holder=Holder())) is None  # at work: left alone
+    marked = Reading(**GO, entry_waits=True, gate=True)
+    assert named(choose(rec(), marked)) == ("reconcile", "mark-waiting")
+    merging = rec(waits="merging", pr=4)
+    assert named(choose(merging, Reading(entry_waits=True, pr_state="open"))) == ("reconcile", "merging")

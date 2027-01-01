@@ -698,7 +698,7 @@ class RepoFacts:
     @cached_property
     def entry_rows(self) -> Mapping[int, dict[str, Any]]:
         """`entries` by number, made once."""
-        return _by_entry(self.entries)
+        return by_entry(self.entries)
 
 
 def judged_files(
@@ -717,7 +717,7 @@ def judged_files(
     return (head, files_at(root, record["pr"], head)) if head else (None, None)
 
 
-def _by_entry(entries: Iterable[dict[str, Any]]) -> dict[int, dict[str, Any]]:
+def by_entry(entries: Iterable[dict[str, Any]]) -> dict[int, dict[str, Any]]:
     """The repo's entry rows by number, the first of each. A work order's row is no entry's, whatever its id."""
     out: dict[int, dict[str, Any]] = {}
     for e in entries:
@@ -726,8 +726,8 @@ def _by_entry(entries: Iterable[dict[str, Any]]) -> dict[int, dict[str, Any]]:
     return out
 
 
-def _row_of(rows: Mapping[int, dict[str, Any]], tid: str) -> dict[str, Any] | None:
-    """`tid`'s row of `_by_entry`'s, by number since a file's id may be padded."""
+def row_of(rows: Mapping[int, dict[str, Any]], tid: str) -> dict[str, Any] | None:
+    """`tid`'s row of `by_entry`'s, by number since a file's id may be padded."""
     return rows.get(ledgerboard._num(tid))
 
 
@@ -757,7 +757,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
     if live is None and repo.held is None:
         return None
     on = entry_on(repo.root, repo.ref, repo.read, tid, repo.index)
-    row = _row_of(repo.entry_rows, tid)
+    row = row_of(repo.entry_rows, tid)
     read_at, files = judged_files(repo.root, live, repo.doc, repo.rows, repo.protected) if live else (None, None)
     marked = bool(live and live.get("set_aside_from"))
     written_under = live.get("flow") if live else None

@@ -1577,3 +1577,13 @@ async def test_a_lifts_pr_is_left_to_the_person_by_its_first_held_entry(home, by
     if by == "question":
         home.person_inbox.append(person_ask("m-l", about="TD-7", repo="fx"))
     assert "pr:fx#5" not in await read(home)
+
+
+async def test_one_whose_record_waits_on_a_date_is_not_read_and_has_a_whole_wait_once_it_comes(home):
+    """§4.9c *An entry that waits is offered no session* (TD-3763): `pr_waits` reads it `gate`, team started or not."""
+    home._host_rec = {"teams": {}}
+    put(home)
+    then = on("stopped", team="fx")
+    gated = {**then, "why": "gate", "on": "until", "words": "TD-7 waits until 2027-01-01"}
+    prs(home, pr(5), waits={5: gated})
+    await ends(home, lambda: home._pr_waits["fx"].update({"5": then}), ORDER_WAIT)

@@ -1610,3 +1610,39 @@ def test_a_remembered_refusal_is_forgotten_once_its_hour_is_over_with_no_room(st
     world.reach = replace(world.reach, refusals=refusals)
     later = facts(may_start=True, within_size=False, now=NOW + stage_pass.CLAIM_RETRY)
     assert step(store, put(store, holder=None), later, world.reach).act is None and refusals == {}
+
+
+# -- an entry that waits is offered no session (§4.9c, TD-3763) ------------------------------------------------------
+
+LATER = {"gates": {"until": ["2999-01-01"], "events": []}}
+
+
+def test_a_waiting_record_is_not_offered_or_written_and_takes_no_place(store, monkeypatch):
+    """Its `until` date is ahead: no session, no write, and the stage's one place goes to another entry. The day come,
+    the same record is offered at its stage."""
+    waiting = row("TD-7", **LATER)
+
+    def facts_of(_repo: Any, tid: str, _record: Any) -> EntryFacts:
+        entry = waiting if tid == TID else row(tid)
+        return replace(offerable(tid), entry=entry, within_size=False)
+
+    monkeypatch.setattr(stage_pass, "facts_on", facts_of)
+    before = put(store)
+    world, one = World(), stage_size.Limits({"build": 1})
+    rows = (waiting, row("TD-8"))
+    got = stage_pass.team_pass(store, limited(store, one, *rows), no_sessions(), world.reach, local="home")
+    assert [(s.tid, s.act.name if s.act else None) for s in got.steps] == [(TID, None), ("TD-8", "offer")]
+    assert store.entry(TID) == before
+
+    waiting = row("TD-7")
+    got = step(store, store.entry(TID), facts(entry=waiting, may_start=True, within_size=True), world.reach)
+    assert got.act.name == "offer" and store.entry(TID)["stage"] == before["stage"]
+
+
+def test_a_waiting_entrys_lost_holder_is_cleared_and_counted_and_its_fresh_start_waits(store):
+    world = World()
+    waiting = facts(entry=row(TID, **LATER), may_start=True, within_size=True)
+    got = step(store, put(store, holder="s1", offers=1), waiting, world.reach)
+    assert (got.act.name, got.act.case) == ("offer-again", "lost") and world.ended == ["s1"]
+    assert (store.entry(TID)["holder"], store.entry(TID)["offers"]) == (None, 2)
+    assert step(store, store.entry(TID), waiting, world.reach).act is None

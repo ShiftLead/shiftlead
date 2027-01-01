@@ -1892,7 +1892,7 @@ is agent code and needs no grant; a session doing the same work does.
              the pull request, so it reads *<TD-n> waits for its parts, and nothing takes its pull request*
              (`parts`);
            - **its entry waits** for a date, an event or a decision, on a stage record with no holder (`gate`, with the
-             wait's words; §4.9c *An entry that waits is offered no session*; *designed, not built*, TD-3763), or
+             wait's words; §4.9c *An entry that waits is offered no session*), or
              behind an entry that still blocks it (*designed, not built*, TD-3768): not
              read, whether its team is started or not, since nothing is to act until the wait ends. The same holds while
              its record waits for another pull request (`gate` with `on: pr`, *TD-465 waits for #437*; §4.9c *A finished
@@ -1961,7 +1961,7 @@ is agent code and needs no grant; a session doing the same work does.
            entry's work here: one the seat has an order for reads *no team of <repo> is started*, and any other
            the last, which is as true of it.
 
-         **One whose entry waits is not read** (*designed, not built*, TD-3762; one a stage record carries, TD-3763). A pull request no record carries that
+         **One whose entry waits is not read** (*designed, not built*, TD-3762; one a stage record carries is read as its record's `gate` is). A pull request no record carries that
          the reading's `pr_orders.entry_waits` names (§4.4 *A pull request whose entry waits is no work order*), held by
          a session or not, whatever its checks, is parked until its entry's gate lifts. It would otherwise read
          *no session holds it and no flow carries it* and make the card *needs you* over a date the person set. Its

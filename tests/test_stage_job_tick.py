@@ -648,3 +648,23 @@ def test_the_run_passes_an_only_when_stage_and_merges_the_job_the_same_tick(stor
         gate_land=a_gate_land(gated, landed),
     )
     assert started == [] and gated == [(4, "abc")] and landed == [(4, "abc")]
+
+
+@pytest.mark.parametrize(
+    ("row", "on", "words"),
+    [
+        ({"blocked_by": ["decision (Paul)"]}, "person", "TD-7 waits on your decision"),
+        ({"blocked_by": ["decision (techlead)"]}, "decision", "TD-7 waits on decision (techlead)"),
+        ({"gates": {"until": ["2026-12-26"], "events": []}}, "until", "TD-7 waits until 2026-12-26"),
+        ({"gates": {"until": [], "events": [{"name": "live"}]}}, "event", "TD-7 waits on event (live)"),
+    ],
+    ids=["the person", "another", "a date", "an event"],
+)
+@pytest.mark.parametrize("team", ["t", "other"], ids=["started", "not started"])
+def test_a_record_with_no_holder_whose_entry_waits_reads_gate(row, on, words, team):
+    entries = [{"id": "TD-7", "kind": "build", **row}]
+    got = pr_waits([staged(team=team)], entries=entries, person="paul")["5"]
+    assert (got["why"], got["on"], got["words"]) == ("gate", on, words)
+    held_one = pr_waits([staged(holder="ao-x@h")], entries=entries, person="paul")["5"]
+    assert held_one["why"] == "held", "a session at work on it is read as today"
+    assert why(pr_waits([staged(waits="merging")], entries=entries, person="paul")) == "merging"

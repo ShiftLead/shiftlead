@@ -432,7 +432,7 @@ def test_rule_13_is_still_read_where_every_team_of_the_repo_is_anothers(host, mo
     _a, _make, root = host
     name = root.rsplit("/", 1)[-1]
     monkeypatch.setattr(agent_stage, "board_orders", lambda _reading: [])
-    monkeypatch.setattr(agent_stage, "pr_readings", lambda _reading: {"prs": {}, "orders": []})
+    monkeypatch.setattr(agent_stage, "pr_readings", lambda _reading: {"prs": {}, "orders": [], "entries": []})
     handed, h = _pass_over(host, theirs=["ao"], teams=["ao"])
     assert handed == []
     assert h._board_waits[name] == {"1234abcd": {"why": "elsewhere"}} and h._pr_waits[name] == {
