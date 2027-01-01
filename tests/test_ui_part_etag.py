@@ -101,7 +101,8 @@ def test_the_full_page_carries_the_validator_its_first_read_is_answered_with(cli
 def test_the_servers_clock_words_are_app_jss(client):
     js = client.get("/static/app.js").text
     listed = re.search(r'const CLOCKED = "([^"]+)";', js)[1]
-    assert listed == ", ".join(f".{c}[{a}]" for c, a in CLOCK_WORDS)
+    # …and `[data-doing-at]` with no `dage` class (TD-4811)
+    assert listed == ", ".join([*(f".{c}[{a}]" for c, a in CLOCK_WORDS), "[data-doing-at]"])
 
 
 def test_the_digest_empties_each_clock_words_text_and_nothing_else():
