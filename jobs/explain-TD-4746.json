@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-4746",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-01T00:05:49Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2027-01-01T00:05:49Z",
  "question": "8d31d3e19163295a",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "The Sessions page took nearly four seconds to open. Its two main speed-ups are already on your running copy. This is the final timing check that tells you whether the page now really answers in half a second and is ready within one.",
+  "matters": "Without the check, nobody knows whether the page met its target on your busy machine, where the designers expected it to land close to the limit. If it still misses, the check names what is slow and files the cure; skipped, that slowness goes unnoticed.",
+  "weigh": [
+   "The missing change keeps live updates going for a minute after you leave a page. It is merged but not yet on your running copy.",
+   "The check only loads the page a few times and changes nothing. If the change is still not live on 2 January, it waits again."
+  ],
+  "recommend": "Read it later",
+  "because": "Timing it now would measure a copy without the last piece, so the figures would need taking again. A day's wait gives one result you can trust, and a month's wait gains nothing.",
+  "wait": "You already have most of the speed-up, so a day costs little. The reading lets the Sessions page work close, or starts the next fix."
+ },
+ "explained": "2027-01-01T00:07:35Z",
  "items": [],
  "given_up": null,
  "asked": {
