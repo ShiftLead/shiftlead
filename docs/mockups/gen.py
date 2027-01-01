@@ -351,11 +351,10 @@ TEAMS = [
     ("ao-grind", "org.yml", "manager-ao-1", 0, "shiftlead"),
     ("cadence-sweep", "dev-cadence/.shiftlead.yml", "sweeper", 0, "dev-cadence"),
 ]
-# what a stopped team's header says: its folded sessions and *wound down <t> ago* when every one of
-# them declared out of work (§4.9a), else *stopped*; a definition no session carries is the same
+# what a stopped team's header says: *stopped*, beside its folded sessions; a definition no session carries is the same
 # card, empty, headed by what the definition says
 STOPPED = {
-    "ao-grind": {"folded": 4, "wound": "6h", "place": "kmaster / shiftlead"},
+    "ao-grind": {"folded": 4, "place": "kmaster / shiftlead"},
     "cadence-sweep": {"def": "Manager sweeper · 1 member · dev-cadence"},
 }
 
@@ -608,11 +607,10 @@ def team_desktop(team_first=False):
         sub = st.get("place") or st.get("def", "")
         fold = (f'<span class="btn sm ghost" title="a stopped team\'s cards are folded away — click to show or hide them">▸ {st["folded"]} sessions</span>'
                 if st.get("folded") else "")
-        when = f'wound down {st["wound"]} ago' if st.get("wound") else "stopped"
         grid += (f'<div style="display: flex; align-items: center; gap: 10px; border: 1px solid #cbd0d6; border-radius: 8px; '
                  f'padding: 10px 14px; background: #eceef1;" title="defined in {source}">'
                  f'<span style="font-weight: 600; font-size: 15px;">{team}</span><span class="meta">{sub}</span>'
-                 f'<span style="flex-grow: 1;"></span><span class="meta">{when}</span><span class="btn sm ghost">Members…</span><span class="btn sm primary">Start</span>{fold}<span class="btn sm ghost" title="About these controls — what each does, when you would press it, what it does not do (design §4.5a, TD-157)" style="min-width: 26px; padding: 0 6px; font-style: italic; font-family: Georgia, serif;">i</span></div>')
+                 f'<span style="flex-grow: 1;"></span><span class="meta">stopped</span><span class="btn sm ghost">Members…</span><span class="btn sm primary">Start</span>{fold}<span class="btn sm ghost" title="About these controls — what each does, when you would press it, what it does not do (design §4.5a, TD-157)" style="min-width: 26px; padding: 0 6px; font-style: italic; font-family: Georgia, serif;">i</span></div>')
     cards = grid
     # TD-071 (6): the note's sort order is the glyphs a person scans for, not words about them
     ORDER_PILLS = " → ".join([pill("needs"), pill("limited"), pill("stalled"), pill("unreachable", "unreachable (non-volatile)"),

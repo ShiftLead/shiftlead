@@ -224,7 +224,7 @@ def held_for(r: Session, records: Iterable[Session]) -> bool:
     """Whether a record is a **held** seat (§6 rule 3 *A stopped team's seats are held*): a seat (`seat` set),
     supervised, unattended, neither suspended nor sat out, carrying a `team`, whose team's `seats_held_by` gives a
     word. `records` may hold every team's: the team's own are read. The single test for the fill's hold,
-    `stop_held`, `seats_held` and the reply line (§4.10)."""
+    `stop_held` and the reply line (§4.10)."""
     if not (r.seat and r.supervised and r.unattended and r.team) or r.superseded_by or r.suspended:
         return False
     if r.sit_out or sat_out(r):

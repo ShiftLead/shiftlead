@@ -647,7 +647,7 @@ is agent code and needs no grant; a session doing the same work does.
      time is `until`), and the seat is held where they say `person` or `until` — one helper,
      `work.seats_held_by(records) -> {by, at} | None`; and one predicate over it, `work.held_for(r, records)` — a
      record that is a seat (`seat` set), supervised, unattended, neither suspended nor sat out, whose team's
-     `seats_held_by` gives a word — the single test for the fill's hold, `stop_held`, `seats_held` and the
+     `seats_held_by` gives a word — the single test for the fill's hold, `stop_held` and the
      reply line (§4.10). It reads ends, not whether the team wound down, so a
      person's Close of the seat of a team whose members had all declared out of work holds it too, and a seat
      rule 3 closed twenty minutes after a Wind down does not turn the team's word into the tick's. A held seat

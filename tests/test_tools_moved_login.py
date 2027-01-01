@@ -102,4 +102,4 @@ async def test_a_nodes_report_carries_its_own_mark_and_the_page_draws_its_words(
 
     monkeypatch.setattr(app_mod, "agent_call", call)
     with TestClient(app_mod.create_app()) as c:
-        assert f'<div class="note toolwarn">{WORDS}</div>' in c.get("/tools").text
+        assert f'<div class="note toolwarn tlline">{WORDS}</div>' in c.get("/tools").text

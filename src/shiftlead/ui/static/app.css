@@ -125,9 +125,9 @@ html.phonefocus body { padding: 0; }
 .barend { display: flex; align-items: center; justify-content: flex-end; gap: 6px 14px; min-width: 0; } .barend > :not(.readings) { flex: none; }
 .readings { display: inline-flex; align-items: center; min-width: 0; overflow: hidden; font-family: "JetBrains Mono", monospace; font-size: var(--t-small); color: var(--topdim); white-space: nowrap; }
 .readings > * { flex: none; }
-.readings > * + * { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--topline); }
+.readings > .reading + .reading { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--topline); }
 #usagechip:not(:has([data-account])) { display: none; }  /* no account to read: no empty place in the strip */
-#usagechip:not(:has([data-account])) + *, #usagechip:not(:has([data-account])) + .hidden + * { margin-left: 0; padding-left: 0; border-left: 0; }
+#usagechip:not(:has([data-account])) + .reading, #usagechip:not(:has([data-account])) + .hidden + .reading { margin-left: 0; padding-left: 0; border-left: 0; }
 .tools { display: inline-flex; align-items: center; gap: 2px; }
 .tools .btn.light { height: 26px; padding: 0 7px; border-color: transparent; color: var(--topdim); }
 .tools .btn.light.on { background: var(--tab-on); color: #fff; }
@@ -155,7 +155,7 @@ html.phonefocus body { padding: 0; }
   .topbar { padding-block: 4px; row-gap: 0; }
   .topbar :is(.tab, .tools .btn.light, #entrybtn, #newmenu > summary) { height: 40px; box-sizing: border-box; }
   .topbar :is(.wordmark, .readings > *) { line-height: 40px; }
-  .readings > * + * { border-image: linear-gradient(transparent 28%, var(--topline) 28% 72%, transparent 72%) 1; }  /* the hairline keeps its words' height */
+  .readings > .reading + .reading { border-image: linear-gradient(transparent 28%, var(--topline) 28% 72%, transparent 72%) 1; }  /* the hairline keeps its words' height */
   #buildchip a { display: inline-block; }
   .topbar .menu :is(a, button) { min-height: 40px; display: flex; align-items: center; }
 }
@@ -643,7 +643,7 @@ body.popped .page { padding: 10px 12px; } body.popped .termbox, body.popped .ter
 .kv details.toldfold > summary::before { content: "▸"; margin-right: 4px; }
 .kv details.toldfold[open] > summary::before { content: "▾"; }
 .kv dd.told { grid-column: 1 / -1; display: none; margin: 2px 0 4px; font-size: var(--t-small); line-height: 1.5; overflow-wrap: anywhere; color: var(--muted); }
-.kv dd:has(> details.toldfold[open]) + dd.told { display: block; }
+.kv dd.toldrow:has(> details.toldfold[open]) + dd.told { display: block; }
 .kv dd.told p, .kv dd.told ul { margin: 0 0 6px; } .kv dd.told ul { padding-left: 16px; }
 /* each part's source above it (TD-1017): smaller and in italics, so it reads as a label and never as the text */
 .kv dd.told .toldhead { font-size: var(--t-cap); font-style: italic; color: var(--muted); margin: 8px 0 2px; }
@@ -1319,7 +1319,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .toolspage .tlname, .toolspage .tlwhere, .toolspage .tlstate { min-width: 0; overflow-wrap: anywhere; }
 .toolspage .toolloginname { font-weight: 600; }
 .toolspage .toolfolder { font-size: var(--t-mono-s); }
-.toolspage .tlwhere > div + div { margin-top: 2px; }
+.toolspage .tlwhere > .tlline + .tlline { margin-top: 2px; }
 .toolspage .tlacts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
 .toolspage .toolstate { font-size: var(--t-small); white-space: nowrap; }
 .toolspage .toolstate::before { content: "●"; margin-right: 6px; color: var(--muted); }
@@ -1856,7 +1856,7 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
   .spendpage .sptable tr:last-child { border-bottom: 0; } .spendpage .spsubtotal { background: var(--hover); }
   .spendpage .sptable td { padding: 0; border: 0; order: 2; min-width: 0; overflow-wrap: anywhere; } .spendpage .sptable td:empty { display: none; }
   .spendpage .sptable td:first-child { order: 0; flex: 1 1 calc(100% - 9em); }
-  .spendpage .sptable tr:not(:has(.spfig)) td:first-child { flex-basis: 100%; }  /* Shape's queues have no figure: the stage, then its numbers */
+  .spendpage .sptable tr.sprow:not(:has(.spfig)) td:first-child { flex-basis: 100%; }  /* Shape's queues have no figure: the stage, then its numbers */
   .spendpage .sptable .spfig { order: 1; flex: 0 1 auto; margin-left: auto; white-space: normal; }
   .spendpage .spentries td:nth-child(2) { flex: 1 0 100%; }
   .spendpage .sptable tr::after { content: ""; order: 2; flex: 1 0 100%; }
@@ -2086,7 +2086,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .flfields label > :is(input, select) { min-width: 0; }  /* a pick shrinks to its card, never past it */
 .flfields label span { color: var(--fg); }
 .setarea .page.flowspage .flfields input.input[type=number] { width: 58px; }
-.flfields label:has(> .fltouch) { flex: 1 1 100%; }
+.flfields label.fltouchrow { flex: 1 1 100%; }
 .setarea .page.flowspage .flfields input.input.fltouch { flex: 0 1 40em; }  /* an audit's touching: globs, TD-3037 */
 .flkeys .mono { color: var(--fg); }  /* an audit's batch:, fixes: and coverage: line, TD-3089 */
 .flkeys, .flrepo { overflow-wrap: anywhere; }  /* a repo's long touching: or a problem wraps in its card, TD-3178 */
@@ -2504,7 +2504,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .page .btn.sm:is(.ghost, .link) { min-width: 40px; justify-content: center; }
   .tsum .bar, .tsum .blocks { height: 40px; }  /* each segment is a link */
   .menu :is(a, .menutoggle), .rollup-list :is(.ru-go, .ru-menu > :is(a, button)) { align-items: center; }
-  label:has(> input:is([type="checkbox"], [type="radio"])):where(:not(.setarea *, .radio)) { min-height: 40px; }
+  label.ticklabel:has(> input:is([type="checkbox"], [type="radio"])):where(:not(.setarea *, .radio)) { min-height: 40px; }
 
   .rollup-list :is(.ru-go, .ru-dots-btn) { min-height: 40px; }
   .rail .railline { align-items: center; }
@@ -2716,7 +2716,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 /* A move stays among its repo's cards (§4.5 screen 12; TD-3504). From a drag's start the card's mates stay and all else in
    the lists fades where it stands; the one line says where it would land */
 @media (prefers-reduced-motion: no-preference) { #queuelists .qcard, #queuelists .qcards > *, #queuelists .qgroup > * { transition: opacity .16s; } }
-#queuelists.qdg > :not(.qmate):not(:has(.qmate)), #queuelists.qdg :has(.qmate) > :not(.qmate):not(:has(.qmate)) { opacity: .25; }
+#queuelists .qfaded { opacity: .25; }
 .qcards > .qcard.tkt.dropbefore { box-shadow: 0 -4px 0 var(--link); }
 .qcards > .qcard.tkt.dropafter { box-shadow: 0 4px 0 var(--link); }
 /* the line's number, the place the dragged card would take (§4.5 screen 12 *A move stays among its repo's cards*) */

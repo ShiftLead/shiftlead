@@ -416,7 +416,7 @@ def test_the_chips_are_made_beside_the_view(ui, path):
 
 @pytest.mark.parametrize("path", [url("s#TD-20", False), "/queue"])
 def test_a_chip_that_fails_leaves_the_page_without_it(ui, path):
-    none = '<span class="mono hidden" id="buildchip">'
+    none = '<span class="mono reading hidden" id="buildchip">'
     assert none not in ui.get(path).text
 
     def boom(*a, **k):

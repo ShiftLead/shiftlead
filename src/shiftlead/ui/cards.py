@@ -277,7 +277,7 @@ def _held_words(s: Mapping[str, Any]) -> dict[str, Any] | None:
 def stop_held_line(s: Mapping[str, Any]) -> str:
     """§4.5a card **held** line (§6 rule 3 *A stopped team's seats are held*, TD-1564): on a seat whose view carries
     `stop_held`, *held: team stopped (by you | at its stop time) — n questions wait for Start*, `n` the view's
-    `asks_waiting` as the home's `seats_held` counts it, *held: team stopped — waits for Start* with none
+    `asks_waiting`, *held: team stopped — waits for Start* with none
     waiting; "" without the mark."""
     words = _held_words(s)
     if words is None:
