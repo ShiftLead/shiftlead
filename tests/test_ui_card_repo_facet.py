@@ -70,7 +70,9 @@ def test_a_stopped_team_with_a_repo_reading_draws_its_repo_facet(tmp_path, monke
     assert not card["live"] and card["summary"]["drawn"] == drawn_facets(card["summary"]) == ["repo"]
 
 
-def test_the_repo_pages_cards_draw_none():
+def test_the_repo_pages_cards_carry_it_hidden_by_the_style():
+    """TD-4830: the Repo page's summaries are the making's, their Repo facet in the markup, so the load's digest is the
+    stream's; the page's style shows none, nor a summary holding nothing else. The repo's line keeps its own."""
     from shiftlead.ui.app import team_groups
 
     views = [
@@ -78,8 +80,8 @@ def test_the_repo_pages_cards_draw_none():
         sess("t2", team="t", repo="/r/main", state="exited"),
     ]
     readings = {"/r/main": {"name": "main", "root": "/r/main", "ledger": {"entries": []}, "prs": {"open": []}}}
-    for repo_page, drawn in ((False, ["repo", "motion", "face"]), (True, ["motion", "face"])):
-        (g,) = team_groups(views, [row("t", "main")], readings, {}, repo_page=repo_page)
-        assert g["summary"]["drawn"] == drawn and g["summary"]["repo"]
-    app = (UI / "app.py").read_text()
-    assert app.count("repo_page=True") == 1  # the Repo page's own call
+    (g,) = team_groups(views, [row("t", "main")], readings, {})
+    assert g["summary"]["drawn"] == ["repo", "motion", "face"] and g["summary"]["repo"]
+    css = (UI / "static" / "app.css").read_text()
+    rule = ".repopage .tgroup > .tsum > .frepo, .repopage .tgroup > .tsum:not(:has(> :not(.frepo)))"
+    assert rule + " { display: none; }" in css

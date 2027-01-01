@@ -190,8 +190,10 @@ def test_a_page_draws_from_the_omitted_reading_what_it_drew_from_the_whole_one(t
         r = c.get(path)
         assert r.status_code == 200
         pages.append(r.text)
-    # the two renders are a moment apart: an age in seconds (*read 0s ago*) may cross a second between them
-    first, second = (re.sub(r' data-asked="[^"]*"', "", re.sub(r"\b\d+s ago", "Ns ago", p)) for p in pages)
+    # the two renders are a moment apart: an age in seconds (*read 0s ago*) may cross a second between them, and so
+    # may the digest of a part that holds one (`#drawnsums`, TD-4830)
+    ticks = r' data-asked="[^"]*"|<script type="application/json" id="drawnsums">.*?</script>'
+    first, second = (re.sub(ticks, "", re.sub(r"\b\d+s ago", "Ns ago", p)) for p in pages)
     assert first == second
     # the page drew the parts of the reading an omit could have cost it
     drawn = {

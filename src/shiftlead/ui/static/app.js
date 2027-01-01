@@ -5453,6 +5453,11 @@
   // `groups` null means the flat grid: one unnamed section, no header anywhere. A part left out of an item keeps
   // what is drawn, and an empty one takes it away (§4.5 *What an open page is sent*): the list comes whole, each
   // part only where it differs from what this page was last sent.
+  // `html` as the browser would write it back is what `el` is (`AO.putHtml`'s comparison, for one element)
+  function sameElement(el, html) {
+    const t = document.createElement("template"); t.innerHTML = html.trim();
+    return !!t.content.firstElementChild && t.content.firstElementChild.outerHTML === el.outerHTML;
+  }
   function syncGroups(gs, drop = false) {
     const box = $("#groups"); if (!box) return;
     $$(".startline", box).forEach((el) => el.remove());  // out of the way of the placing below; drawn again after
@@ -5529,7 +5534,8 @@
       Object.entries(g.lanes || {}).forEach(([id, html]) => {
         const pill = $(`#card-${CSS.escape(id)} .r1 .pill`); if (!pill) return;
         const old = $(".lanecount", pill);
-        if (old && old.outerHTML === html) return;
+        if (old ? old.outerHTML === html || sameElement(old, html) : !html) return;
+        drawnSums().delete("card:" + id);  // what its pill shows moves, so the card is no longer the load's
         if (old) old.remove();
         if (html) pill.insertAdjacentHTML("beforeend", html);
       });
@@ -5571,6 +5577,55 @@
   // the Repo page's last list, cut to its repo (§4.5 *What an open page is sent*): a card sent with no list is put
   // in the item that names it
   let repoList = [];
+  // §4.5 *What a page that has just loaded does with its stream's first message* (TD-4830): the load carries a digest
+  // of each part it drew (`#drawnsums`, `partsput.load_sums`), the stream's first sending of a part carries its digest
+  // (`sums`), and a part whose two agree is left drawn. A load's digest is good once, and for a minute, the bound the
+  // server's memory has (`RESEND`). What is missed costs a draw, never a stale page.
+  const LOADED_AT = Date.now(), LOAD_SUMS_MS = 60000;
+  let loadSums = null;
+  function drawnSums() {
+    if (loadSums === null) {
+      loadSums = new Map();
+      const el = $("#drawnsums");
+      try {
+        if (el) loadSums = new Map(Object.entries(JSON.parse(el.textContent)));
+      } catch (err) {
+        console.warn("#drawnsums could not be read: every part of the first message is drawn", err);
+      }
+    }
+    if (Date.now() - LOADED_AT >= LOAD_SUMS_MS) loadSums.clear();
+    return loadSums;
+  }
+  const itemLess = (g, same) => {
+    const item = { ...g };
+    ["html", "summary"].forEach((part) => {
+      if (item[part] !== undefined && same(`${part}:${g.repo || ""}:${g.key}`)) delete item[part];
+    });
+    return item;
+  };
+  // a card's message: its `html` is taken out where it is the load's and still on the page (one not on the page is
+  // always drawn), and its digest is spent either way, as it is with its `gone`
+  function cardLess(out, load, same) {
+    const key = "card:" + out.id, put = out.html !== undefined;
+    if (put && same(key) && $(`#card-${CSS.escape(out.id)}`)) delete out.html;
+    if (put || out.event === "gone") load.delete(key);
+  }
+  // a message less the parts the load drew the same, before anything is drawn: what is then absent keeps what is drawn
+  function leaveDrawn(ev) {
+    const load = drawnSums();
+    if (!load.size) return ev;
+    const sums = ev.sums || {};
+    const same = (key) => load.has(key) && load.get(key) === sums[key];
+    const out = { ...ev };
+    cardLess(out, load, same);
+    if (ev.rollup !== undefined && same("rollup")) delete out.rollup;
+    if (ev.groups !== undefined) {
+      if (ev.groups) out.groups = ev.groups.map((g) => itemLess(g, same));
+      // this message has every item's part and the rollup, so none of theirs is wanted again
+      [...load.keys()].filter((key) => !key.startsWith("card:")).forEach((key) => load.delete(key));
+    }
+    return out;
+  }
   // a delta redraws the card; a menu the person has open stays open (TD-121), as a Deny reason stays typed
   // and a ringed card stays ringed (TD-124)
   function swapCard(old, fresh) {
@@ -5606,7 +5661,8 @@
   // so a `session` event may carry no card (§4.5 *What an open page is sent*). `repo` is the Repo page's (TD-740):
   // only its items are kept, and a new card of another repo is never put in.
   // oxlint-disable-next-line complexity -- TD-3738
-  function groupsEvent(ev, repo) {
+  function groupsEvent(message, repo) {
+    const ev = leaveDrawn(message);
     const list = ev.groups === undefined ? undefined : repo ? AO.repoItems(ev.groups, repo) : ev.groups;
     if (repo && list !== undefined) repoList = list;
     const sync = () => { if (list !== undefined) syncGroups(list, !!repo); };

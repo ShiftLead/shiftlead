@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from shiftlead.ui.app import team_groups, templates
+from shiftlead.ui.app import load_parts, team_groups, templates
 
 pytestmark = pytest.mark.unit
 
@@ -221,6 +221,7 @@ def test_the_page_renders_its_groups_and_team_badges(monkeypatch, tmp_path):
     html = templates.get_template("org.html").render(
         sessions=vs,
         groups=groups,
+        **load_parts(groups, vs),
         counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
         strip={"teams": [], "source": "", "notes": []},  # the Teams strip: its own tests are in test_ui_teams.py
         host="kmaster",
@@ -1297,7 +1298,7 @@ def test_within_one_urgency_the_persons_own_sort_first_and_the_card_says_it_is_m
     js = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
     assert "(!!b.dataset.mine - !!a.dataset.mine)" in js  # the page's re-sort keeps the same key
     html = templates.get_template("org.html").render(
-        sessions=vs, groups=None, counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
+        sessions=vs, groups=None, **load_parts(None, vs), counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
         strip={"teams": [{"name": "t"}], "source": "", "notes": []}, host="h", active="Sessions",
         agent_down=False, volatile=False, usage={},
     )  # fmt: skip
@@ -1656,6 +1657,7 @@ def test_a_defined_team_ends_its_grid_in_the_plus_card_and_no_team_has_none(monk
     html = templates.get_template("org.html").render(
         sessions=vs,
         groups=groups,
+        **load_parts(groups, vs),
         counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
         strip={"teams": [], "source": "", "notes": []},
         host="kmaster",
@@ -1736,6 +1738,7 @@ def test_a_switched_team_ends_its_grid_in_the_plus_card_on_the_sessions_page(mon
         html = templates.get_template("org.html").render(
             sessions=[],
             groups=groups,
+            **load_parts(groups),
             counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
             strip={"teams": [], "source": "", "notes": []},
             host="kmaster",

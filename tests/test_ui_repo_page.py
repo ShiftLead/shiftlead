@@ -366,7 +366,7 @@ def test_a_claimed_work_order_is_in_motion_with_the_lines_head_text():
 def test_the_repo_page_draws_a_stopped_teams_card_as_the_org_draws_it(tmp_path, monkeypatch):
     """TD-740 (§4.5 screen 11, in place of TD-476): the page draws the team's whole card by the Org's
     partials, so a stopped team's card draws only the facets that hold something, as on the Org (TD-418)
-    — its header still there — and the repo's facet once, on its line."""
+    — its header still there — and the repo's facet shown once, on its line."""
     root = str(tmp_path / "samscrape")
     fleet = [rec("g1", root, state="exited")]
     from shiftlead.ui import org as uiorg
@@ -379,7 +379,8 @@ def test_the_repo_page_draws_a_stopped_teams_card_as_the_org_draws_it(tmp_path, 
     html = c.get("/repo/samscrape").text
     assert "serviced by" in html
     top = html[html.index('id="groups"') : html.index('id="repolists"')]
-    assert 'class="rline' in top and top.count('class="facet frepo"') == 1  # the Repo facet, on the line
+    # the Repo facet on the line, and in the team's summary as the making draws it, hidden by the style (TD-4830)
+    assert 'class="rline' in top and top[: top.index("<section")].count('class="facet frepo"') == 1
     assert 'data-key="team:grind"' in top and 'class="row gap wrap ghead"' in top  # the team's card, its header
     assert "TDs in motion (0)" not in top and '<span class="kind">Doing</span>' not in top
 

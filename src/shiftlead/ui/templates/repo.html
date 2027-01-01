@@ -11,8 +11,9 @@
 <div class="page repopage" id="repopage" data-repo="{{ name }}" data-root="{{ r.root }}">
 {% include "repo_head.html" %}
 <div id="homespanel" class="homesband" hidden></div>
-<div id="groups">{% for g in groups %}{% include "org_item.html" %}{% endfor %}</div>
+<div id="groups">{% for g in items %}{% include "org_item.html" %}{% endfor %}</div>
 <div id="repolists" data-rev="{{ rows_rev }}">{% include "repo_part.html" %}</div>
+{% include "drawn_sums.html" %}
 {% from "queue_row.html" import menu_template %}{{ menu_template() }}
 </div>
 {% endblock %}

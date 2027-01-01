@@ -113,7 +113,7 @@ def _needle(sel: str) -> str:
 def _org_html(monkeypatch, tmp_path) -> str:
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
     (tmp_path / "hosts.yml").write_text("local:\n  name: kmaster\n  local: true\n")
-    from shiftlead.ui.app import team_groups, templates, view
+    from shiftlead.ui.app import load_parts, team_groups, templates, view
 
     records = [
         {
@@ -130,6 +130,7 @@ def _org_html(monkeypatch, tmp_path) -> str:
     return templates.get_template("org.html").render(
         sessions=vs,
         groups=team_groups(vs),
+        **load_parts(team_groups(vs)),
         counts=dict.fromkeys(("needs-you", "limited", "stalled?"), 0),
         strip={"teams": [], "source": "", "notes": []},
         host="kmaster",

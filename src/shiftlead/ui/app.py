@@ -201,8 +201,9 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     waits_of,
 )
 from .common import (  # re-exported: routes, templates and tests read these from the app (TD-196)
-    _CLOCK_CLASSES,  # noqa: F401
-    _CLOCKED_TAG,  # noqa: F401
+    _CLOCK_ATTR,  # noqa: F401
+    _CLOCK_ATTRS,  # noqa: F401
+    _CLOCK_TAG,  # noqa: F401
     _DATED_STATE,  # noqa: F401
     _DICT_NAMES,  # noqa: F401
     _DOING_AT,  # noqa: F401
@@ -232,6 +233,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     _amount_says,  # noqa: F401
     _and,  # noqa: F401
     _as_session_id,  # noqa: F401
+    _clocked,  # noqa: F401
     _countdown,  # noqa: F401
     _down_since,  # noqa: F401
     _from_asker_html,  # noqa: F401
@@ -629,7 +631,7 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     team_summary,  # noqa: F401
     under_way_title,  # noqa: F401
 )
-from .partsput import Card, Making
+from .partsput import Card, Making, load_sums
 from .queue import (
     CARD_SECTIONS,
     GROUP_WORD,
@@ -1360,6 +1362,46 @@ class _Static(StaticFiles):
         hashed = any(k == "v" and v for k, v in parse_qsl(scope.get("query_string", b"").decode("latin-1")))
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if hashed else "no-cache"
         return response
+
+
+def render_card(v: dict[str, Any]) -> str:
+    return templates.get_template("card.html").render(s=v)
+
+
+def load_parts(
+    groups: list[dict[str, Any]] | None,
+    sessions: Sequence[dict[str, Any]] = (),
+    ro: Any = None,
+    numbers: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """What a Sessions or Repo page's template prints of its layout: each item by `render_heads` (`items`) and each
+    card by `render_card` (`cards`), the calls a making uses, with a digest of each (`sums`, the page's
+    `#drawnsums`; §4.5 *What a page that has just loaded does with its stream's first message*, TD-4830). The cards
+    are the items' members', or on the flat page (`groups` None) the `sessions`. `ro`, the Sessions page's rollup, is
+    digested as `heads` renders it and printed with the page's three `numbers`."""
+    views = sessions if groups is None else [m for g in groups for m in g.get("members") or ()]
+    cards = {v["id"]: render_card(v) for v in views}
+    heads = render_heads(groups)
+    parts: dict[str, Any] = {"cards": cards, "items": heads}
+    plain = None
+    if ro is not None:
+        sheet = templates.get_template("rollup.html")
+        plain = sheet.render(ro=ro)
+        parts["rollup_html"] = sheet.render(ro=ro, **(numbers or {}))
+    parts["sums"] = load_sums(heads, cards, plain)
+    return parts
+
+
+def with_size_line(heads: list[dict[str, Any]], size: Any) -> list[dict[str, Any]]:
+    """The Repo page's items with its size line inside the repo's line (§4.5 screen 11 *The size line*): added after
+    the line's digest is taken, since it is the page's own and no stream sends it (TD-4830)."""
+    tail = templates.get_template("size_line.html").render(size_line=size)
+    return [
+        {**g, "html": "".join((g["html"].rstrip().removesuffix("</div>"), tail, "\n</div>"))}
+        if g["kind"] == "repo"
+        else g
+        for g in heads
+    ]
 
 
 def render_heads(groups: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
@@ -3486,9 +3528,6 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         rd.needs_cache,
     )
 
-    def render_card(v: dict[str, Any]) -> str:
-        return templates.get_template("card.html").render(s=v)
-
     settings_at = {"at": 0.0}
     settings_reads: set[asyncio.Task[None]] = set()  # the reads made beside a request: a bare task may be collected
 
@@ -4193,6 +4232,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         # the rollup's *in the Inbox* is the Inbox tab's number (TD-932); *m overdue* still counts both homes
         tabs = tab_counts(secs) if secs else {"person_needs": 0, "person_queue_n": 0, "person_fyi": 0}
         needs = secs["needs"] if secs else []
+        overdue = secs["overdue_n"] if secs else 0
 
         def draw() -> Response:
             # the page's own work as one call off the loop, as one reading (§4.5 *The Sessions page's own time*)
@@ -4220,12 +4260,12 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                         projects,
                         cards_drawn,
                     )
+                    # the layout's items, the rows in the page's order (TD-1204); the flat page's sessions are
+                    # `sessions`
+                    ro = rollup(layout, cards_drawn)
                     context = {
                         "sessions": cards_drawn,
                         "groups": layout,
-                        # the layout's items, the rows in the page's order (TD-1204); the flat page's sessions are
-                        # `sessions`
-                        "rollup": rollup(layout, cards_drawn),
                         "strip": strip,
                         "counts": counts,
                         "host": host_name(),
@@ -4235,7 +4275,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                         "usage": usage,
                         "person_needs": tabs["person_needs"],
                         "person_queue_n": tabs["person_queue_n"],
-                        "person_overdue": secs["overdue_n"] if secs else 0,
+                        "person_overdue": overdue,
                         "person_fyi": tabs["person_fyi"],
                         "node_banner": node_banner(info),
                         "host_rows": host_down_rows(cards_drawn),  # §4.2 *`unreachable` is a host's* (TD-2972)
@@ -4245,6 +4285,9 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                         "editor_note": uiconf.open_in().error,
                         "migrate_note": uiconf.migrate_note(),
                     }
+                with timing.step("render"):
+                    numbers = {k: context[k] for k in ("person_needs", "person_queue_n", "person_overdue")}
+                    context.update(load_parts(layout, cards_drawn, ro, numbers))
                 return templates.TemplateResponse(request, "org.html", context)
 
         return await asyncio.to_thread(draw)
@@ -4437,7 +4480,6 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                     info.get("balance"),
                     asked_rows,
                     spend,
-                    repo_page=True,
                     team_marks=info.get("team_marks"),
                     only=name,
                 )
@@ -4660,6 +4702,10 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                     else usage_chip_of(sessions, usage, {} if isinstance(gate, BaseException) else gate)
                 )
                 ctx["build_chip"] = build_read
+            if not part:
+                with timing.step("render"):
+                    ctx.update(load_parts(items))
+                    ctx["items"] = with_size_line(ctx["items"], ctx["size_line"])
             drawn = templates.TemplateResponse(request, "repo_part.html" if part else "repo.html", ctx)
             with timing.step("boxes"):
                 return HTMLResponse(repo_boxes.boxed(bytes(drawn.body).decode(), have), drawn.status_code)

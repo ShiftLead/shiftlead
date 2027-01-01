@@ -875,7 +875,6 @@ def team_groups(
     balance: Mapping[str, Any] | None = None,
     needs: Collection[dict[str, Any]] = (),
     spend: Mapping[str, Any] | None = None,
-    repo_page: bool = False,
     team_marks: Mapping[str, Any] | None = None,
     only: str | None = None,
 ) -> list[dict[str, Any]] | None:
@@ -925,8 +924,8 @@ def team_groups(
     whether it is started, which its Start or Wind down reads in place of its live sessions; `run` is None on any
     other team.
 
-    `repo_page`: the Repo page's cards draw no Repo facet, its line drawing it always; on the Sessions page
-    every card that draws a summary draws it first (§4.5a *team card: Repo facet*, TD-1189)."""
+    Every card that draws a summary draws the Repo facet first (§4.5a *team card: Repo facet*, TD-1189); the Repo
+    page, whose line draws it already, hides it by its style (`.repopage`)."""
     defs = {str(r["name"]): r for r in rows}
     order = {name: i for i, name in enumerate(defs)}  # definition order, within a repo (§4.9 *The Sessions page*)
     switched = uiconf.switched_teams() if isinstance(team_marks, Mapping) else {}
@@ -986,10 +985,9 @@ def team_groups(
             for m in members:
                 m["compact"], m["compact_line"] = True, compact_line(m, repos)
                 m["lane_count"] = lane_count(m, lanes)  # the member's own count, in its pill (TD-428)
-            # a team with nothing live draws only the facets that hold something (TD-418); the Repo page's
-            # cards draw no Repo facet, its line drawing it (§4.5a *team card: Repo facet*, TD-1189)
-            drawn = drawn_facets(summary) if not live else [f for f in FACETS if f != "repo" or summary.get("repo")]
-            summary["drawn"] = [f for f in drawn if f != "repo" or not repo_page]
+            # a team with nothing live draws only the facets that hold something (TD-418)
+            every = [f for f in FACETS if f != "repo" or summary.get("repo")]
+            summary["drawn"] = every if live else drawn_facets(summary)
         groups.append(
             {
                 "team": team,

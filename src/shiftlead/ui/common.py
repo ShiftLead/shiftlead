@@ -97,30 +97,44 @@ CLOCK_WORDS = (
     ("localtime", "data-at"),
     ("dage", "data-doing-at"),
 )
-_CLOCK_CLASSES = "|".join(c for c, _ in CLOCK_WORDS)
+# a clock word's tag is found from the attribute's name outward, not by trying every tag for one (TD-4830)
+_CLOCK_ATTRS = "|".join(sorted({a.removeprefix("data-") for _, a in CLOCK_WORDS}))
+_CLOCK_ATTR = re.compile(rf"data-(?:{_CLOCK_ATTRS})")
+_CLOCK_TAG = re.compile(r"<[a-z]+\s[^<>]*>")
 # …and any element with a `data-doing-at`, whatever its class: the page writes its age too (`showDoingAges`)
 _DOING_AT = r'(?<![\w-])data-doing-at="'
-_CLOCKED_TAG = re.compile(
-    rf'(<[a-z]+\s[^<>]*?(?:(?<![\w-])class="(?:[^"]*\s)?(?:{_CLOCK_CLASSES})(?:\s[^"]*)?"|{_DOING_AT})[^<>]*>)'
-    r"[^<]+"
-)
+
+
+def _clocked(tag: str) -> bool:
+    """Whether the page's clock writes the text of the element `tag` opens."""
+    if re.search(_DOING_AT, tag):
+        return True
+    found = re.search(r'(?<![\w-])class="([^"]*)"', tag)
+    classes = found[1].split() if found else []
+    return any(c in classes and re.search(rf"\s{a}(?=[=\s/>])", tag) for c, a in CLOCK_WORDS)
 
 
 def part_etag(html: bytes) -> str:
     """A part's validator (§4.5 *Responsiveness* rule 4, TD-3481): a weak `ETag`, the digest of its markup as the
     server wrote it with each clock word's text emptied."""
-
-    def empty(m: re.Match[str]) -> str:
-        tag = m[1]
-        found = re.search(r'(?<![\w-])class="([^"]*)"', tag)
-        classes = found[1].split() if found else []
-        clocked = re.search(_DOING_AT, tag) or any(
-            c in classes and re.search(rf"\s{a}(?=[=\s/>])", tag) for c, a in CLOCK_WORDS
-        )
-        return tag if clocked else m[0]
-
-    text = _CLOCKED_TAG.sub(empty, html.decode())
-    return f'W/"{hashlib.blake2b(text.encode(), digest_size=16).hexdigest()}"'
+    text = html.decode()
+    kept: list[str] = []
+    done = 0  # where the text not yet kept begins
+    for m in _CLOCK_ATTR.finditer(text):
+        at = m.start()
+        start, end = text.rfind("<", done, at), text.find(">", at)
+        if at < done or start < 0 or end < 0:
+            continue
+        tag = text[start : end + 1]
+        if not _CLOCK_TAG.fullmatch(tag) or not _clocked(tag):
+            continue
+        after = text.find("<", end + 1)
+        after = len(text) if after < 0 else after
+        if after > end + 1:
+            kept.append(text[done : end + 1])
+            done = after
+    kept.append(text[done:])
+    return f'W/"{hashlib.blake2b("".join(kept).encode(), digest_size=16).hexdigest()}"'
 
 
 templates = _Templates(directory=str(HERE / "templates"), context_processors=[_who_ctx])

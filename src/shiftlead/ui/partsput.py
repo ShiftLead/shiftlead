@@ -6,11 +6,15 @@ repo. A `lanes` part is remembered as each member's count, since a card put draw
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from .common import part_etag
 
 PARTS = ("html", "summary", "plus")  # an item's marked-up parts; its `lanes` is remembered member by member
+# the parts a loaded page holds a digest of (§4.5 *What a page that has just loaded does with its stream's first
+# message*, TD-4830): an item's `plus` and `lanes` are taken as they come
+SUMMED = ("html", "summary")
 RESEND = 60.0  # a part last put this long ago is put again, the same or not: what bounds what the memory cannot see
 _NEVER = object()  # no list has been put
 
@@ -19,6 +23,28 @@ Item = tuple[str, str]  # an item of the list: its key and its repo
 
 def digest(markup: str) -> str:
     return part_etag(markup.encode())
+
+
+def sum_key(part: str, item: Item) -> str:
+    """The key of an item's part in `#drawnsums` and a message's `sums` (`app.js`'s `leaveDrawn` makes the same)."""
+    return f"{part}:{item[1]}:{item[0]}"
+
+
+def item_of(g: dict[str, Any]) -> Item:
+    return (str(g.get("key", g.get("team", ""))), str(g.get("repo", "")))
+
+
+def load_sums(
+    groups: list[dict[str, Any]] | None, cards: Mapping[str, str], rollup: str | None = None
+) -> dict[str, str]:
+    """What a page's load carries of what it drew, its `#drawnsums`: a digest for each card, each item's header or
+    line and summary, and the rollup, by the keys a message's `sums` uses. `groups` is `render_heads`'."""
+    sums = {f"card:{sid}": digest(html) for sid, html in cards.items()}
+    for g in groups or ():
+        sums.update({sum_key(p, item_of(g)): digest(g[p]) for p in SUMMED if p in g})
+    if rollup is not None:
+        sums["rollup"] = digest(rollup)
+    return sums
 
 
 class Card:
@@ -44,7 +70,7 @@ class Making:
             return
         self.listed = []
         for g in groups:
-            item = (str(g.get("key", g.get("team", ""))), str(g.get("repo", "")))
+            item = item_of(g)
             self.listed.append({k: v for k, v in g.items() if k not in PARTS and k != "lanes"})
             self.items[item] = {p: (digest(g[p]), g[p]) for p in PARTS if p in g}
             if "lanes" in g:
@@ -52,8 +78,7 @@ class Making:
             self.where.update(dict.fromkeys(g.get("ids") or (), item))
 
     def key(self, n: int) -> Item:
-        e = self.listed[n] if self.listed is not None else {}
-        return (str(e.get("key", e.get("team", ""))), str(e.get("repo", "")))
+        return item_of(self.listed[n] if self.listed is not None else {})
 
 
 class Sent:
@@ -86,21 +111,34 @@ class Sent:
         message with nothing to carry; every other message goes."""
         msg = dict(base)
         carried: set[str] = set()
+        sums: dict[str, str] = {}  # of each part put with no memory of it: a loaded page compares them with its own
         if msg.get("event") == "gone":
             self.cards.pop(str(msg.get("id")), None)
         if card is not None and _due(self.cards.get(card.id), card.digest, now):
             msg["html"] = card.html
+            if card.id not in self.cards:
+                sums[f"card:{card.id}"] = card.digest
             carried.add(card.id)
             self.cards[card.id] = (card.digest, now)
             item = self.where.get(card.id)  # written before any `lanes` of this message is compared
             if item in self.lanes and card.id in self.lanes[item][0]:
                 self.lanes[item][0][card.id] = card.lane
-        again = self._groups(msg, making, now, always, carried) if making is not None else set()
+        again = self._groups(msg, making, now, always, carried, sums) if making is not None else set()
         if msg.get("event") == "groups" and "groups" not in msg:
             return None, again
+        if sums:
+            msg["sums"] = sums
         return msg, again
 
-    def _groups(self, msg: dict[str, Any], making: Making, now: float, always: bool, carried: set[str]) -> set[str]:
+    def _groups(
+        self,
+        msg: dict[str, Any],
+        making: Making,
+        now: float,
+        always: bool,
+        carried: set[str],
+        sums: dict[str, str],
+    ) -> set[str]:
         going = {
             (item, p): (d, markup)
             for item, parts in making.items.items()
@@ -126,6 +164,10 @@ class Sent:
                     g["lanes"] = lanes[item]
                 out.append(g)
             msg["groups"] = out
+        new = {k: d for k, (d, _) in going.items() if k[1] in SUMMED and k not in self.parts}
+        sums.update({sum_key(p, item): d for (item, p), d in new.items()})
+        if roll and self.rollup is None:
+            sums["rollup"] = roll[0]
         self.parts.update({k: (d, now) for k, (d, _) in going.items()})
         self.lanes.update({item: (dict(counts), now) for item, counts in lanes.items()})
         if roll:

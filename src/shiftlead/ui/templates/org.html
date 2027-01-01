@@ -18,7 +18,7 @@
     <input class="input" id="filter" placeholder="filter… team: state: mine unseen kind:command" title="every word must match: team:<name>, state:<pill>, mine (your own sessions), unseen (a turn you have not seen), kind:command (the command runs, hidden without it), or any text" style="width: 320px; max-width: 100%;">
   </div>
   {# design §4.5a *Sessions: rollup* (TD-176 slice 4, TD-924): counts the page's sessions and sums the live teams, re-sent when it differs #}
-  <div id="rollup">{% with ro = rollup %}{% include "rollup.html" %}{% endwith %}</div>
+  <div id="rollup">{{ rollup_html | safe }}</div>
   <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown"><span>⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} · last states kept</span> <span class="grow"></span><button class="btn sm ghost" id="retry">Retry</button></div>
   {# design §4.2 *`unreachable` is a host's* (TD-2972): one row per unreachable node, redrawn by app.js from the
      cards; no Retry — the home has no ssh to a node, which dials home itself — and hidden under the down banner #}
@@ -55,12 +55,13 @@
   <div id="groups"{% if groups is none %} class="flat"{% endif %}>
     {% if groups is none %}
     <section class="tgroup" data-team="" data-manager=""><div class="grid">
-      {% for s in sessions %}{% include "card.html" %}{% endfor %}
+      {% for s in sessions %}{{ cards[s.id] | safe }}{% endfor %}
     </div></section>
-    {% else %}{% for g in groups %}{% include "org_item.html" %}{% endfor %}{% endif %}
+    {% else %}{% for g in items %}{% include "org_item.html" %}{% endfor %}{% endif %}
   </div>
   <div class="note" id="empty" {% if sessions %}hidden{% endif %}>No sessions on {{ host }}. Start one from <b>+ Session ▾</b>: an Agent or a Shell.</div>
   <div class="note">Teams sit under their repo, repos under their project. Inside a team: the manager, then whatever needs you first. A dashed pill means the state was guessed from the screen. A <b>team</b> badge — on a card outside its team's group, or under a filter — filters the page to that team; clear the filter box to see everyone again.</div>
 </div>
+  {% include "drawn_sums.html" %}
 {% endblock %}
 {% block scripts %}<script>AO.org();</script>{% endblock %}
