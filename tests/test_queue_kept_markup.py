@@ -7,12 +7,16 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from jinja2 import ChoiceLoader, DictLoader
 from markupsafe import Markup
 from test_moved_grouped_steps import _step
 from test_moved_needs import NOW as MOVED_NOW
 from test_moved_needs import ONE, _moved, ledger_for_you
 from test_queue import _cards
 from test_queue_kept_pair import Home, Ui
+from test_ui_board import item as board_item
+from test_ui_board import report
+from test_ui_clock_words import _prs
 from test_ui_queue import NOW, mail, queue
 
 from shiftlead.ui import cardkeep, inbox, rows
@@ -254,8 +258,25 @@ def test_lines_outside_the_window_are_counted_ordered_and_found_but_not_laid():
     assert outside and all("age" not in x and "later" not in x for x in outside)
 
 
-# every field a clock word is read from, in the mail, ledger, permission, limited and stuck rows a card draws,
-# each drawn by the card's own renderer
+@pytest.mark.parametrize("what", ["a settings write", "another address"])
+def test_a_load_after_either_draws_every_card_again(monkeypatch, tmp_path, drawn, what):
+    ui = started(monkeypatch, tmp_path, Home())
+    ui.get("/queue?part=1")
+    cards = set(drawn)
+    drawn.clear()
+    ui.get("/queue?part=1")
+    assert len(cards) > 1 and len(drawn) == 1  # the piece checked
+    drawn.clear()
+    headers = {}
+    if what == "a settings write":
+        ui.client.portal.call(ui.keeper.settings_changed)
+    else:
+        headers = {"host": "other.example:8000"}
+    assert ui.client.get("/queue?part=1", headers=headers).status_code == 200
+    assert set(drawn) >= cards
+
+
+# every field a clock word is read from, in every kind of row a card draws, each drawn by the card's own renderer
 _AT = "2026-10-16T19:00:00+00:00"
 _MAIL = {"id": "m1", "from": "s-a-1", "from_name": "grinder", "at": _AT, "text": "TD-20: which way?", "on_row": ""}
 _ASKED = {"mid": "m1", "asker": "a", "name": "designer", "kind": "ask", "words": "you answered", "at": _AT}
@@ -325,10 +346,88 @@ _ROWS += [
 ]
 
 
+_WHEN = datetime(2026, 10, 16, 20, tzinfo=UTC)
+_FORK = {"number": 7, "fork": True, "checks": "green", "prechecked": False, "precheck_line": "precheck", "created": _AT}
+_NOTICE = {"key": "pr-7", "job": True, "seat": "reader", "object": "pr:7", "since": _AT}
+# the rows their own builders make, so an age a builder starts to give one is drawn here too
+_ROWS += [
+    *inbox.board_rows(report("/r/s", board_item(9, "which account? Due: 2026-09-20.", "2026-09-20", "2d"))),
+    *inbox.red_pr_rows(_prs(), [], _WHEN),
+    *inbox.login_pr_rows(_prs(), [], "kmaster", _WHEN),
+    *inbox.fork_pr_rows({"/r/s": {"name": "s", "prs": {"open": [_FORK]}}}, [], "kmaster", _WHEN),
+    *inbox.notice_rows({"/r/s": {"name": "s", "notices": [_NOTICE]}}, _WHEN),
+    *inbox.state_rows(
+        [
+            {**_VIEW, "state": "needs-you", "pending": {"kind": "question", "text": "which?"}},
+            {**_VIEW, "state": "needs-you"},
+            {**_VIEW, "state": "stalled?"},
+            {**_VIEW, "state": "working", "restart_blocked": {"at": _AT, "dirty": 1, "unpushed": 1}},
+        ]
+    ),
+]
+
+
+# mail: a handed entry and a director's act have macros of their own, and other mail is drawn by the section it is
+# in, named here as `sec` (a row with none is under *Needs you*). A digest is about no entry, so no card draws one
+_DOING = {"text": "the tests", "at": _AT}
+_ASKER = {"id": "g1", "name": "g1", "state": "exited", "doing": _DOING}
+_BLOCKED = {"state": "blocked", "text": "no key", "at": _AT, "replied": {"at": _AT}}
+_HANDED = {**_MAIL, "kind": "ask", "holder": "g1", "holder_name": "g1"}
+_NOTE = {**_MAIL, "kind": "note", "age": "1m"}
+_STEER = {**_MAIL, "kind": "steer", "default": "a", "age": "1m"}
+_ROWS += [
+    *({**r, "sec": "waiting"} for r in inbox.handed_rows([_HANDED], {"g1": _ASKER}, _WHEN)),
+    *inbox.handed_rows([{**_HANDED, "outcome": _BLOCKED}], {"g1": _ASKER}, _WHEN),
+    {
+        **inbox.handed_rows([_HANDED], {"g1": _ASKER}, _WHEN)[0],
+        "stuck": {"text": "stuck", "parts": ["for ", {"since": _AT, "age": "1m"}]},
+    },
+    {**_STEER, "bound": _LATER, "left": "2h 1m", "sec": "steering"},
+    {**_STEER, "orphaned": True},
+    {**_NOTE, "kind": "ask", "answer_given": "a", "asker_doing": {**_DOING, "age": "1m"}, "sec": "waiting"},
+    {**_NOTE, "answered": {"question": "which?", "asker": "a", "answerer": "b", "source": "s"}, "sec": "answered"},
+    {
+        **_NOTE,
+        "outcome": {"state": "done", "text": "built", "at": _AT},
+        "outcome_age": "1m",
+        "was_blocked": {"text": "no", "replied": True, "replied_at": _AT, "replied_age": "1m"},
+        "sec": "fyi",
+    },
+    {**_NOTE, "shows": "act", "sec": "fyi"},
+    {**_NOTE, "shows": "act", "review": "each"},
+]
+
+
+def test_the_rows_below_reach_every_way_a_card_draws_mail():
+    source = templates.env.loader.get_source(templates.env, "inbox_row.html")[0]
+    mail_branch = source[source.index("{%- if e.handed_row %}") : source.rindex("{%- endcall %}")]
+    ways = set(re.findall(r"\{\{ (\w+)\(e, section\) \}\}", mail_branch))
+    assert {"handed", "director_act", "ask"} <= ways
+
+    # each of those macros saying its name as it draws
+    def says(m: re.Match[str]) -> str:
+        return m[0] + (f"<i data-way={m[1]}></i>" if m[1] in ways else "")
+
+    marked = re.sub(r"\{% macro (\w+)\(e, section\) -%\}", says, source)
+    env = templates.env.overlay(loader=ChoiceLoader([DictLoader({"inbox_row.html": marked}), templates.env.loader]))
+    one = env.get_template("queue_mail.html")
+    reached = set()
+    for row in _ROWS:
+        if not row.get("row"):
+            markup = one.render(e={**row, "want": "decide"}, section=row.get("sec", "needs"), own="s")
+            reached |= set(re.findall(r"<i data-way=(\w+)>", markup))
+    assert reached == ways
+
+
+def test_the_rows_below_are_every_kind_a_card_draws():
+    own = {"board", "ledger", "stuck", *queue_mod._PR_REF_ROWS}
+    assert {r.get("row") for r in _ROWS} - {None} == own | set(queue_mod.HOLDER_ROWS)
+
+
 def _drawn_row(row, want: str) -> bytes:
     one = templates.get_template("queue_mail.html")
     e = {**row, "want": want}
-    return one.render(e=e, section="needs", origin="http://x", board_choices=[], own="s").encode()
+    return one.render(e=e, section=row.get("sec", "needs"), origin="http://x", board_choices=[], own="s").encode()
 
 
 def _moved_word(x, key: str):
