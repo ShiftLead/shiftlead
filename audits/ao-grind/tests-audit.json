@@ -1,6 +1,10 @@
 {
  "base": "f9e3a8dceaaddc4ef07e59ebb84b1854fe9dbcd1",
- "ended": null,
+ "ended": {
+  "at": "2027-01-01T04:32:29Z",
+  "outcome": "other",
+  "reason": "python outlasted its timeout of 30 minutes; its output is in /home/kmaster/.shiftlead/audits/ao-grind/tests-audit/python.output"
+ },
  "handed": [
   {
    "pr": 5780,
@@ -12,10 +16,13 @@
   }
  ],
  "holder": null,
- "measure": "running",
+ "measure": "ended",
  "measure_by": "2027-01-01T01:53:11Z",
  "offers": 0,
+ "person_reason": "python outlasted its timeout of 30 minutes; its output is in /home/kmaster/.shiftlead/audits/ao-grind/tests-audit/python.output",
+ "person_since": "2027-01-01T04:32:29Z",
  "read_from": "31393b0ca1d56083c1312dee256ee7028364fd20",
+ "repeats": 0,
  "slot_at": "2027-01-01T04:02:25Z",
  "started_at": "2027-01-01T04:00:34Z"
 }
