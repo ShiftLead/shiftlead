@@ -2,22 +2,29 @@
  "id": "TD-3762",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3762",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3762",
  "pr": 7612,
- "entered_at": "2027-01-01T14:31:38Z",
+ "entered_at": "2027-01-01T14:36:47Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "87b41953422164da3ff32f7e6c1e5b05d7b6ca6d",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T14:31:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 87b4195342. The order, map, seat, rule 13 and `ao repo` parts do what the entry says; the changed test files pass (216). 1. build-changing: a Queue card whose pull request is GREEN and whose entry waits now reads \"Working\" with no session on it, where main reads \"In review\" with a link to the pull request. `queue._state_word` (src/sessionorc/queue.py) now returns \"waits until <date>\" or \"waits on decision (techlead)\" in place of \"in review #n\". `ui/ticket._words` does not know those words, so `_holder_block` gives nothing and `_group_block` falls to \"Working\", because the card is in_progress for its open pull request. I ran one fixture on the merge base and on this head: until + green went from \"In review\" to \"Working\"; decision (techlead) + green went from \"In review\" to \"Working\". Only the red and conflicting cases read \"Working\" before. So the pull request's \"which predates this change\" is false for green ones, and TD-4859 does not say that this change caused them. The UI check's \"the card held on decision (techlead) reads Blocked\" holds only for a card with no pull request. Fix here: give the block a row in design \u00a74.5 *The block* for a card nobody holds whose pull request waits on its entry's date, event or another's decision, draw it in `ui/ticket.py`, and test it with a green pull request. Then correct or narrow TD-4859 and the pull request's text. 2. minor: `test_a_job_already_open_goes_on_and_a_lost_one_is_offered_again` (tests/test_entry_wait.py) does not hold what its name and the entry's Done when say. It asserts that no orders give no objects and that an open row's key is live. No job record is opened, no session is lost and offered again, and the draft case (\"or when the pull request is made a draft\") is not tried. Run `seat_pass` with an open job on a gated pull request, then with its session lost, then with the row a draft.",
+   "by": "ao-shiftlead-review-td-3762",
+   "to": "build",
+   "head": "87b41953422164da3ff32f7e6c1e5b05d7b6ca6d",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3762",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T14:32:41Z",
+    "ended": "2027-01-01T14:36:47Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1019048,
+      "cache_write": 161292,
+      "input": 20,
+      "output": 10604,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7063
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T14:36:47Z"
   }
  ],
  "intent": null,
