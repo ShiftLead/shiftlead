@@ -2,17 +2,18 @@
  "id": "TD-4846",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4846",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4846",
  "pr": 7605,
- "entered_at": "2027-01-01T13:05:45Z",
+ "entered_at": "2027-01-01T13:10:48Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "a386435c73f0e1b65d90d8bb341fc28644a6bf00",
+   "head": "38ffd6fa013e4d9e0d96b305e1e7bcd57febee66",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T13:05:45Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 38ffd6fa01. The five findings of the last read are fixed: the tick runs at the end of patch() with a browser test that holds the one-second tick back, and the missing tests are there. Checked here: the 211 tests of the seven Queue test files touched or nearest pass; /queue, /queue?win=month and /queue?part=1 give equal validators on a first load, a second and one from a process that keeps nothing; what the card's and the row's templates read beside their arguments is in the card's value or in cardkeep.shared; with `days` or `unseen_age` put on the digest's list, their tests fail as they should. Four minor findings, none blocking. 1. minor: tests/test_queue_kept_markup.py, test_a_second_load_draws_only_the_piece_checked_and_answers_the_same: for `/queue` the two ETag headers compared are both None (a whole page carries its validator as data-etag), and the process that keeps nothing is compared only for part=1, so the Done when's \"the same holds for /queue\" is not held by the test. It is true today (probed); compare data-etag. 2. minor: _ROWS is said to be every kind of row a card draws, in the design too, but has no board line, red PR, question, stalled? or restart row. Their ages are drawn in the clock's elements in inbox_row.html, so nothing is wrong today, but a later change to one would pass. 3. minor: the settings write, the address, the boards, a repo's prefix, the host's date and the repos registry are tested as the shared digest alone, never as a card drawn again through the page (the PR body says so); nothing tests that queue_draw hands shared() the live settings count and address, and the archived Done when still reads as if each were shown on a card. 4. minor: docs/design/4.5-ui.md, the CLOCK_KEYS passage, still says two of its words are not written by the tick, \"a board answer's age\" among them; that word is now `days` and no longer in CLOCK_KEYS, so one is left.",
+   "by": "ao-shiftlead-review-td-4846",
+   "to": "protected-read",
+   "head": "38ffd6fa013e4d9e0d96b305e1e7bcd57febee66",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4846",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T13:06:30Z",
+    "ended": "2027-01-01T13:10:48Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 805334,
+      "cache_write": 176719,
+      "input": 16,
+      "output": 10795,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7907
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 48,
+      "output": 21125,
+      "cache_read": 3728235,
+      "cache_write": 201690,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7819
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T13:10:48Z"
   }
  ],
  "intent": null,
