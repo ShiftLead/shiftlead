@@ -89,7 +89,7 @@ from shiftlead import review as reviewmod
 from shiftlead import unattended as unattended_mod
 from shiftlead.cli import stop_time as clistop
 
-from . import cardfind, cardpage, entries_review, inbox_boxes, phone, repo_board, timing, uiconf
+from . import cardfind, cardpage, entries_review, inbox_boxes, listnews, phone, repo_board, repo_boxes, timing, uiconf
 from . import cards as cards_mod
 from . import find as find_mod
 from . import help as helpmod
@@ -708,6 +708,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     PRIORITY_RANK,  # noqa: F401
     _parts,  # noqa: F401
     _seats_held,  # noqa: F401
+    _seen_words,  # noqa: F401
     _stopped,  # noqa: F401
     _tid,  # noqa: F401
     compact_in,  # noqa: F401
@@ -4031,6 +4032,7 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         parts=rows_parts,  # `rev` and the Inbox's own `inbox_rev` (TD-3262)
         present=rows_present,  # …and whether a hold that ends leaves its row standing
         of_reading=reading_step,  # the Queue's view of the `queue` reading, once a build (TD-4824)
+        repo_parts=lambda got, queue: listnews.repo_parts(got, queue, got.get("roots") or {}, PERSON),
         index=rows_index,  # the find's index, made after the rows are kept and only while the find is in use (TD-4157)
         # each build's time, a `rows` line in the home's rows file — never the press file, whose presses it would
         # push out — its `told_ms` judged by the smoke against two seconds (TD-3581)
@@ -4422,6 +4424,10 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         `open`, the lists unfolded and an anchor's id (§4.5 *Page loads*: *only what is shown*, TD-882)."""
         repos_omit(REPOS_OMIT_PAGE)
         now = datetime.now(UTC)
+        # the repo's number in the kept rows, taken before the rows are: a build kept after it is read again (TD-4775)
+        rows_rev = h.rows.repo_revs.get(name, 0)
+        # the boxes a re-read's page holds as the server drew them, left out where unmoved (TD-4775)
+        have = inbox_boxes.held_digests(request.query_params.get("have", "")) if part else {}
         # the repo readings and the Doing log as the live events run holds them, both or neither, and only a run that
         # holds this repo (§4.5 *The Repo page's own time*, TD-4774)
         taken_repos, taken_doing = from_run(_ROWS_AT.get())
@@ -4771,6 +4777,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 "host": host_name(),
                 "active": "Repos",
                 "part": bool(part),  # the re-read carries the title line and the seams, swapped in place
+                "rows_rev": rows_rev,
             }
             # only what is shown (§4.5 *Page loads*, TD-882): the counts read the lists whole first
             ctx["win"] = send_folds(lists, completed, repo_window(request.query_params), opened)
@@ -4783,7 +4790,9 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                     else usage_chip_of(sessions, usage, {} if isinstance(gate, BaseException) else gate)
                 )
                 ctx["build_chip"] = build_read
-            return templates.TemplateResponse(request, "repo_part.html" if part else "repo.html", ctx)
+            drawn = templates.TemplateResponse(request, "repo_part.html" if part else "repo.html", ctx)
+            with timing.step("boxes"):
+                return HTMLResponse(repo_boxes.boxed(bytes(drawn.body).decode(), have), drawn.status_code)
 
         # the top bar's chip reads the home only where `host` did not answer
         build_read = None if part else await chip_build(call, info or None)
@@ -10538,6 +10547,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             reshaped={},  # id → when it last changed its place
             went={},  # id → when it went, dropped if it comes back
             roots_at={},  # root → when its reading differed from the one held, or went
+            listed_at={},  # repo name → when an event last named it in `lists` (§4.5 *The Repo page's own time*)
             profiles_at={},  # profile → when a `usage` event last told of it
         )
 
@@ -10586,6 +10596,30 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             ):
                 run.to_all(run.light(focus=f), await card_delta(mine, st))
 
+    async def defined_repos() -> dict[str, str]:
+        return {t: str(d.repo) for t, d in (await h.defs()).teams.items() if d.repo}
+
+    def named(st: SimpleNamespace, *names: Iterable[str]) -> list[str]:
+        """The repos of an event's `lists`, noted with when they were named, streams or none."""
+        out = sorted(set().union(*names))
+        now = time.monotonic()
+        for n in out:
+            st.listed_at[n] = now
+        return out
+
+    def joined(run: Any, s: Stream) -> None:
+        """A full stream that joined is told the repos whose lists moved since its page was asked for (TD-4775)."""
+        st = run.state
+        if s.ended or s.light:
+            return
+        since = s.asked if s.asked is not None and s.asked >= st.seeded else None
+        every = [str(r["name"]) for r in st.repos.values() if isinstance(r, dict) and r.get("name")]
+        if names := listnews.named_since(st.listed_at, since, every):
+            s.put(json.dumps({"event": "joined", "lists": names}))
+
+    def with_lists(ev: dict[str, Any], names: list[str]) -> dict[str, Any]:
+        return {**ev, "lists": names} if names else ev
+
     def catch_up(run: Any, s: Stream) -> None:
         """A stream that joined a seeded run (TD-4774): one event per thing it is due, behind what already waits, so
         no page waits on another's joining. Due is what was noted at or after its page was asked for; where that is
@@ -10595,6 +10629,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
         if s.ended:
             return
         since = s.asked if s.asked is not None and s.asked >= st.seeded else None
+        joined(run, s)
 
         def due(at: float) -> bool:
             return since is None or at >= since
@@ -10666,6 +10701,12 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
         elif ev.get("event") == "session":
             s = ev["session"]
             was = known.get(s["id"]) or {}
+            names: list[str] = []
+            if listnews.moved_lists(was, s):
+                defined, switched = await defined_repos(), uiconf.switched_teams()
+                before = listnews.record_repos(was, repos, known.values(), defined, switched) if was else set()
+                after = listnews.record_repos(s, repos, {**known, s["id"]: s}.values(), defined, switched)
+                names = named(st, before, after)
             known[s["id"]] = s
             reshaped = not was or any(s.get(k) != was.get(k) for k in SHAPE_KEYS)
             st.went.pop(s["id"], None)
@@ -10700,6 +10741,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                 # reading: a new card is placed by its own delta's groups.
                 if run.full:
                     card = card_event(delta)
+                    card.event = with_lists(card.event, names)
                     await run.to_full(card.event, always=reshaped, card=card)
             finally:
                 # after the record's own fan-out, so a kin view that fails to draw costs only itself
@@ -10714,6 +10756,11 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                 root = str(ev.get("root"))
                 if ev.get("repo") != repos.get(root):
                     st.roots_at[root] = time.monotonic()
+                names = []
+                held_reading = repos.get(root)
+                if listnews.reading_differs(held_reading, ev.get("repo")):
+                    name = (ev.get("repo") or held_reading or {}).get("name")
+                    names = named(st, {str(name)} if name else set())
                 if ev.get("repo") is None:
                     repos.pop(root, None)
                 else:
@@ -10723,7 +10770,9 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                 # still on every push, which the Inbox re-reads its boards on (TD-670)
                 # the PR marks are the repo's, sent once for every page (§4.4 *Per-session views*, TD-617): a card
                 # looks its PRs up here, no session view carries them
-                run.to_all(run.live, repos_event(root, ev.get("repo")))
+                marked = repos_event(root, ev.get("repo"))
+                run.to_all(run.light(), marked)
+                run.to_all(run.full, with_lists(marked, names))
             else:
                 if isinstance(entry := ev.get("entry"), dict):
                     # the host agent's keep rule (§4.8 *the doing log*, TD-702), by this process's clock. A line said
@@ -10732,7 +10781,11 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
                     line = [entry.get(k) for k in ("id", "at", "text")]
                     if not any([e.get(k) for k in ("id", "at", "text")] == line for e in doing.get(team, [])):
                         doing[team] = doing_kept([*doing.get(team, []), entry], datetime.now(UTC))
-                run.to_all(run.live, ev)
+                team = str(ev.get("team") or "")
+                defined = await defined_repos()
+                names = named(st, listnews.team_repos(team, repos, known.values(), defined, uiconf.switched_teams()))
+                run.to_all(run.light(), ev)
+                run.to_all(run.full, with_lists(ev, names))
             if run.full:
                 run.mark()
         elif ev.get("event") == "op":
@@ -10755,6 +10808,10 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             # only a `gone` names a session; a `usage` event carries a profile, and popping on it
             # would one day evict a live session by coincidence
             went = str(ev.get("id") or "")
+            names = []
+            if went_rec := known.get(went):
+                defined, switched = await defined_repos(), uiconf.switched_teams()
+                names = named(st, listnews.record_repos(went_rec, repos, known.values(), defined, switched))
             gone_rec = known.pop(went, None)
             now = st.went[went] = time.monotonic()
             st.drawn.pop(went, None)
@@ -10766,7 +10823,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
             try:
                 if not run.full:
                     return
-                await run.to_full(ev, always=True)
+                await run.to_full(with_lists(ev, names), always=True)
                 # A card's *under* chip names another record, so the session that went is not the only
                 # card now out of date: every card listing it as a controller has to be redrawn, or it
                 # keeps naming and linking to a session that is gone until the page is reloaded (review
@@ -10847,7 +10904,19 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — 
 
     # the run keeps the reading the Org, the Repo page and a card draw, so it is sent what they read (TD-754)
     # its headers' redraw gives way to the rows' build (TD-3463)
-    fan = Fanout(lambda: LocalClient(), fan_seed, fan_step, fan_regroup, omit=REPOS_OMIT_PAGE, clear=h.rows.clear)
+    def fan_seeded(run: Any) -> None:  # the streams that joined before the seeding (TD-4775)
+        for s in run.live:
+            joined(run, s)
+
+    fan = Fanout(
+        lambda: LocalClient(),
+        fan_seed,
+        fan_step,
+        fan_regroup,
+        omit=REPOS_OMIT_PAGE,
+        clear=h.rows.clear,
+        seeded=fan_seeded,
+    )
     app.state.fan = fan  # the listener ends its kept run at shutdown
     h.fan = fan  # its fleet names a lead in the mode switch's answer (TD-2444)
     # §4.5 *A reconnect reloads once, never in a loop* (TD-694): a page opening `/events` in a loop is

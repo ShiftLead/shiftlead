@@ -859,7 +859,7 @@ def test_a_hold_that_ends_over_a_row_still_standing_moves_the_revisions_it_is_in
         keeper.hold([("id", "m-2")], keeper.press())
         assert await keeper.build_once()
         assert keeper.rev == rev + 1 and keeper.inbox_rev == inbox_rev + 2
-        assert json.loads(sent[-1]) == {"event": "rows", "rev": keeper.rev, "inbox": keeper.inbox_rev}
+        assert json.loads(sent[-1]) == {"event": "rows", "rev": keeper.rev, "inbox": keeper.inbox_rev, "repos": {}}
 
     asyncio.run(run())
 
@@ -931,7 +931,7 @@ def test_a_build_that_clears_the_down_mark_moves_inbox_and_says_it(tmp_path, mon
         home.down = False
         assert c.portal.call(once) and k.down is None
         assert k.inbox_rev == inbox + 1 and k.rev == rev
-        assert pushed and pushed[-1] == {"event": "rows", "rev": rev, "inbox": inbox + 1}
+        assert pushed and pushed[-1] == {"event": "rows", "rev": rev, "inbox": inbox + 1, "repos": k.repo_revs}
         assert c.portal.call(once) and k.inbox_rev == inbox + 1  # and once only
 
 

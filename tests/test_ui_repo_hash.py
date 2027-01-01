@@ -65,7 +65,7 @@ def test_the_repo_page_unfolds_the_list_its_hash_names():
     # the unfolding is the *+n more* press's own, so a re-read keeps it (`opened`, sent whole by `open`)
     assert "opened.forEach((k) => unfold(k, true))" in body
     # a row past its list's fold was not sent (TD-882): the lists' read asks for it by its id, once, then lands
-    assert show.index("sought.add(id); want = id; return reread();") < show.index("box.contains(row)")
+    assert show.index("sought.add(id); opened.add(id); want = id; return reread();") < show.index("box.contains(row)")
     assert 'if (ask.length) q.set("open", ask.join(","));' in body
     assert 'if (asked && want === asked) { want = ""; showHash(); }' in body
     # …and the board's row is the Queue card's row partial, which carries the id the link names (TD-903)

@@ -413,7 +413,7 @@ def test_the_repo_pages_doing_sends_its_newest_rows_and_the_rest_on_its_read(tmp
     c = _client(tmp_path, monkeypatch)
 
     def doing(html: str) -> str:
-        return html[html.index('<section class="rsec" id="doing">') :]
+        return html[html.index('<section class="rsec" id="doing"') :]
 
     page = doing(c.get("/repo/samscrape").text)
     # what the team cards send: each of the three teams' newest fifty, cut team by team
