@@ -3050,9 +3050,10 @@ def _parked_mark(
     pr: Mapping[str, Any] | None,
     parked: Mapping[str, str] | None,
 ) -> Mapping[str, str] | None:
-    """What holds a row's pull request while nobody claims the entry, `{on, why}`, or None: a date, an event or
-    another's decision (§4.4 *A pull request whose entry waits is no work order*). The row then reads the word it
-    reads with no pull request, and the ticket card's block reads the wait (§4.5 screen 12 *The block*)."""
+    """What holds a row's pull request while nobody claims the entry, `{on, why}`, or None: a date, an event,
+    another's decision or an entry that blocks it (§4.4 *A pull request whose entry waits is no work order*). The row
+    then reads the word it reads with no pull request, and the ticket card's block reads the wait (§4.5 screen 12
+    *The block*)."""
     if claims or pr is None:
         return None
     if parked and parked.get("on") != "person":
@@ -3092,8 +3093,8 @@ def _state_word(
     person's own session claiming it (TD-1567): the row is never *stalled*, and reads *with you in <name>* where
     it would read *held by <name>*; a red PR is *· being fixed* only while some claim's record is at work. `parked`
     is what `pr_orders.entry_waits` says of the row's PR (§4.4 *A pull request whose entry waits is no work order*,
-    TD-3762): such a PR never makes the row *stalled*, and on a row nobody claims, held on a date, an event or
-    another's decision, the word is the one it reads with no PR."""
+    TD-3762): such a PR never makes the row *stalled*, and on a row nobody claims, held on a date, an event,
+    another's decision or behind an entry (TD-3768), the word is the one it reads with no PR."""
     red = pr is not None and (pr.get("conflicting") or pr.get("checks") == "red" or pr.get("failing"))
     if own is None and any(_holder_stuck(rec, now, waits, on_row(e, pr, p)) for rec, p in claims):
         return "stalled"

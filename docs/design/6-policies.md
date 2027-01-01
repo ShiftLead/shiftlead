@@ -1430,7 +1430,7 @@ is agent code and needs no grant; a session doing the same work does.
              (`parts`);
            - **its entry waits** for a date, an event or a decision, on a stage record with no holder (`gate`, with the
              wait's words; §4.9c *An entry that waits is offered no session*), or
-             behind an entry that still blocks it (*designed, not built*, TD-3768): not
+             behind an entry that still blocks it (`gate` with `on: entry`, *TD-3343 waits for TD-3507*): not
              read, whether its team is started or not, since nothing is to act until the wait ends. The same holds while
              its record waits for another pull request (`gate` with `on: pr`, *TD-465 waits for #437*; §4.9c *A finished
              pull request that waits for another*; *designed, not built*, TD-4432): the one waited for is read by itself;

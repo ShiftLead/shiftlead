@@ -174,7 +174,8 @@ def _holder_block(c: Mapping[str, Any], out: dict[str, Any]) -> dict[str, Any] |
 
 
 def _parked_block(c: Mapping[str, Any], out: dict[str, Any]) -> dict[str, Any] | None:
-    """An In progress card nobody holds whose pull request waits on its entry's date, event or another's decision:
+    """An In progress card nobody holds whose pull request waits on its entry's date, event, another's decision or
+    an entry that blocks it:
     what a Waiting card would say, and the pull request (§4.5 screen 12 *The block*, TD-3762)."""
     row = next((r for r in _open(c) if r.get("parked")), None)
     if row is None or str(c.get("group") or "") != "in_progress":

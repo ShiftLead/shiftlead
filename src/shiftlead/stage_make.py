@@ -22,7 +22,7 @@ in `Made.end`, for the caller to end outside the lock. Nothing calls this yet.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -466,14 +466,21 @@ _RECONCILE: dict[str, Callable[..., Made]] = {
 }
 
 
-def _merge_again(store: StageStore, record: dict[str, Any], words: str) -> Made:
+def _merge_again(store: StageStore, record: dict[str, Any], words: str, over: Sequence[str]) -> Made:
     """*Try the merge again*: the record is `merging` at the head its verdict read, and the gate runs afresh."""
     merging = record.get("merging") or {}
     if not merging.get("head"):
         return Made(False, "the record holds no merge to try again")
     fresh = {k: v for k, v in merging.items() if k != "unread_since"}
     record.update(
-        waits="merging", merging=fresh, answers=None, asked=None, blocked=None, answer=words, gate_after_merge=False
+        waits="merging",
+        merging=fresh,
+        answers=None,
+        asked=None,
+        blocked=None,
+        answer=words,
+        answer_over=list(over),
+        gate_after_merge=False,
     )
     store.put_entry(record, "the person's answer: try the merge again", again=True)
     return Made(True)
@@ -522,7 +529,14 @@ def _adopted_answer(
         row = {"from": key, "outcome": "answer", "reason": label, "by": person, "to": key, "head": None}
         record.setdefault("history", []).append({**row, "at": _now(), **({"run": run} if run is not None else {})})
         record.update(
-            answers=None, asked=None, blocked=None, answer=label, waits="parts", holder=None, gate_after_merge=False
+            answers=None,
+            asked=None,
+            blocked=None,
+            answer=label,
+            answer_over=[],
+            waits="parts",
+            holder=None,
+            gate_after_merge=False,
         )
         store.put_entry(record, "the person's answer: Go, waits for its parts", again=True)
         return Made(True)
@@ -629,9 +643,12 @@ def _move(
     words: str,
 ) -> Made:
     """The move an answer makes: `move` from the answer map (None: *Something else*, back to the stage that asked, or
-    the blocked move where `blocked` is set), with the person's `words` kept for the next session."""
+    the blocked move where `blocked` is set), with the person's `words` kept for the next session. An offered answer
+    writes on the record `answer_over`, the entries that block it now, which hold no later offer; any other writes it
+    empty (§4.9c *An answer the question offered goes past the entries that blocked it then*)."""
+    over = list(s.behind) if move is not None else []
     if isinstance(move, dict) and move.get("merge"):
-        return _merge_again(store, record, words)
+        return _merge_again(store, record, words, over)
     blocked = record.get("blocked") or {}
     stopped = blocked.get("to")
     if move is None and stopped:
@@ -664,6 +681,7 @@ def _move(
         asked=None,
         blocked=None,
         answer=words,
+        answer_over=over,
         merging=None,
         offers=0,
         entered_at=_now(),
