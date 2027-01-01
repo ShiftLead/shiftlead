@@ -2,17 +2,18 @@
  "id": "TD-4781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4781",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4781",
  "pr": 7563,
- "entered_at": "2027-01-01T01:23:41Z",
+ "entered_at": "2027-01-01T01:24:44Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f6c0010037fd5031c912e3d7294a54eb7c541370",
+   "head": "5071af9b14fc18cc041caf598cab868c89426d80",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -210,6 +211,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T01:23:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 5071af9b14fc18cc041caf598cab868c89426d80. Both findings of the last review are answered: the design, TD-4781's Log and TD-4825 now give whoami's figures, the time in no step and the gap to DOM ready, and TD-4825's Fix and Done when cover each. I worked the medians out again from the Log's per-load figures (488, 1586, 477, 981, and 224 with whoami and rpc_settings off) and they hold. TD-4825's leads are true of the code: repo_cards runs after the reads with no step, /settings is not in _ASKS_WHOAMI, and rpc_settings calls rpc_gate again and reads _window_labels outside one_reading. No code changed, so no UI check is owed. 1. minor: docs/design/4.5-ui.md, *Read with the build live*, first bullet, says flatly that the reads being long together is the home's loop. The section's own test for that is every RPC long together with whoami among them, and whoami took 2 ms in three of the five loads, the median one included. The loop is shown for the loads where whoami was long too (532 and 105 ms) and is only likely for the rest. TD-4825's Fix 3 measures it either way, so nothing is built wrongly.",
+   "by": "ao-shiftlead-review-td-4781",
+   "to": "protected-read",
+   "head": "5071af9b14fc18cc041caf598cab868c89426d80",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T01:23:49Z",
+    "ended": "2027-01-01T01:24:44Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 226531,
+      "cache_write": 50672,
+      "input": 8,
+      "output": 2578,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5022
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 8218,
+      "cache_read": 685993,
+      "cache_write": 91829,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0363
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T01:24:44Z"
   }
  ],
  "intent": null,
