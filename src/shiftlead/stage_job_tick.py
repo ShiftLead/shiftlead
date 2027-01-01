@@ -273,7 +273,8 @@ def pr_waits(  # noqa: C901 — TD-3724
     next session from starting: for a stage record `stopped` (with `team`), `cannot_run` (`team_cannot`'s words),
     `room`, `queued` (with the `holders` it waits behind) or `next`; for a job `_seat_wait`'s. Ahead of `stopped`, a
     stage record with no holder whose entry waits for a date, an event or a decision reads `gate`, with
-    `workorders.gate_wait`'s `on` and, as `words`, its why (§4.9c *An entry that waits is offered no session*):
+    `workorders.gate_wait`'s `on` and, as `words`, its why; one behind an entry that still blocks it and its
+    `answer_over` does not hold reads `gate` with `on: entry` (§4.9c *An entry that waits is offered no session*):
     `entries` are the repo reading's and `person` the repo's.
 
     **Not carried** (no `by`): a pickable entry's work reads `room`, `queued` or `next` at the stage a new entry of its
@@ -340,6 +341,8 @@ def pr_waits(  # noqa: C901 — TD-3724
             got["why"] = r["waits"]
         elif (row := row_of(rows_by_entry, tid)) and (gate := workorders.gate_wait(row, person, f.now.date())):
             got.update(why="gate", on=gate["on"], words=gate["why"])
+        elif row and (behind := [b for b in workorders.blocked_behind(row) if b not in (r.get("answer_over") or ())]):
+            got.update(why="gate", on="entry", words=f"{tid} waits for {', '.join(behind)}")
         elif team not in f.started:
             got.update(why="stopped", team=team)
         elif words := team_words(team):

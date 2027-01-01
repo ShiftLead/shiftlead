@@ -566,8 +566,12 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         "sent_backs": sum(1 for x in ledgerboard.log_lines(f.text) if x["kind"] == "sent-back"),
         "within_size": f.within_size,
         "holds_new": f.holds_new,
-        "entry_waits": f.entry is not None and workorders.gate_wait(f.entry, f.person, f.now.date()) is not None,
+        "behind": tuple(workorders.blocked_behind(f.entry)) if f.entry is not None else (),
     }
+    over = set((live or {}).get("answer_over") or ())
+    common["entry_waits"] = f.entry is not None and (
+        workorders.gate_wait(f.entry, f.person, f.now.date()) is not None or bool(set(common["behind"]) - over)
+    )
     if live is None:
         # what the record **Back to design…** closed set aside is no work of the entry's (§4.4b)
         handed = record if record is not None and record.get("sent_back_closed") else {}
