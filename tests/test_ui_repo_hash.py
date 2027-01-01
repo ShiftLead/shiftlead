@@ -1,4 +1,4 @@
-"""TD-227 (the review of #824): the Inbox's team start row links an entry as `/repo/<name>#TD-n`, and
+"""TD-227 (the review of #824): an Inbox row links an entry as `/repo/<name>#TD-n`, and
 the Repo page folds each Technical debt list past its fourth row. A folded row is `display: none`,
 which a browser cannot scroll to, so the page unfolds the list its hash names. The hash's reading is
 JavaScript, run as itself under node; the wiring is read from the source and the template."""

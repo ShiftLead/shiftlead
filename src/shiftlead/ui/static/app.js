@@ -7193,8 +7193,8 @@
         }
       }
     }
-    // *Later* (TD-565): drawn while it holds a row coming up, a *not shown* fold, a ledger row or a team
-    // start row of its own (TD-781)
+    // *Later* (TD-565): drawn while it holds a row coming up, a *not shown* fold, or a ledger row
+    // of its own (TD-781)
     const lt = $("#sec-later");
     if (lt) lt.classList.toggle("hidden", !AO.laterHas(lt) && !rail.sec.includes("later"));
     // *Waiting on them* is empty for most people most of the time, so it draws only when it has

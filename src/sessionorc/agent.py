@@ -3848,19 +3848,6 @@ class HostAgent(
         lacks = adapters.tool_lacks(tool)
         return adapters.unattended_refusal(tool, adapters.unallowed(tool, lacks, settings_mod.load())) if lacks else ""
 
-    def _team_needs_ok(self, replays: list[Session]) -> Session | None:
-        """A team start's third test (§4.3): the first record it would start live on a tool that needs the person's
-        OK, else None. One whose replay picks its login from a list is tested by the pick, which passes over it: its
-        launch record says so (`_picked_later`), never the session's record, which keeps the login picked."""
-        return next(
-            (
-                r
-                for r in replays
-                if r.unattended and not r.seat and self._ok_missing(r) and not self._replay_picks(r, {})
-            ),
-            None,
-        )
-
     def _adapter_gone(self, s: Session, tool: str | None = None) -> bool:
         """Whether the adapter `s` would start on (`tool` as in `_start_refused`) is one its host does not have: read
         here for this host's, and from the node's word, `adapter_missing`, for a node's (§4.3, TD-3443)."""

@@ -427,7 +427,7 @@ def _item_home(
     card*): `{home, on_card, on_row, mentions}` — `queue` with the card and row its entry is on, for a question,
     steer or note one of whose refs an open card holds (the first held — `about`'s refs, then its subject and
     text's — the later held ones its mentions, TD-1467), a board line whose `Context:` names one, and a red PR
-    whose title names one (the row carries no branch); `inbox` for the rest — a state row, a promote or team-start
+    whose title names one (the row carries no branch); `inbox` for the rest — a state row, a promote
     row, mail about no entry, an entry on a completed card or found nowhere, and the gate sweep's board PR's row
     (`sweep`), which stays on the Inbox tab whatever its title names (TD-1854). `tied` says how its entry was found
     (screen 6 *What tied it*, TD-1411): `{by, ref}`, `by` where its first held ref — the one that sets `on_card` —

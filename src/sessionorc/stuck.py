@@ -121,7 +121,7 @@ class Actor:
     reason: dict[str, Any] | None = None
     since: datetime | None = None
     own: bool = False
-    team: bool = False  # a team read whole (a work order's): its reason is the team's, and it names no actor
+    team: bool = False  # no session behind it (a PR's or a job's own reason): the entry names no actor
     until: datetime | None = None  # the instant its reason names its own end at (`comes_back`), where it names one
     paused: bool = False  # the usage gate's pause holds it (§6 rule 13 *The usage gate's pause is never a need*)
 

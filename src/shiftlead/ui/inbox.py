@@ -1757,8 +1757,8 @@ def stuck_rows(  # noqa: C901 — TD-3721
     whose record is not among `records` (the page's; with none given, not checked).
 
     A `board:` entry (a decided line waiting on a session, TD-1497 slice 2) is a row here too, keyed by its line's
-    `board:<key>` with `board_repo` its repo's name, its work *the decided line on <repo>'s board* and no actor for
-    a team read whole (its name the team's, no **Open**); `stuck_onto_boards` lays it on the line's own row where the
+    `board:<key>` with `board_repo` its repo's name, its work *the decided line on <repo>'s board* and no actor (so
+    no **Open**) for a job read by its own reason; `stuck_onto_boards` lays it on the line's own row where the
     page holds one, which is then drawn in its place. A moved repo's answered
     entry is keyed `board:<repo>#TD-n`, its work *your answer on <repo>'s TD-n*, and has no line to be drawn on (§4.4b).
 
@@ -1791,14 +1791,14 @@ def stuck_rows(  # noqa: C901 — TD-3721
             if not isinstance(actor, Mapping):
                 actor = {"id": "", "name": ""}
         if board:
-            # a decided line: its work is the line (`stuck_onto_boards` names it from the row); a team read whole
-            # has no actor, its name the team's (§6 rule 13 *What the person sees*)
+            # a decided line: its work is the line (`stuck_onto_boards` names it from the row); a job read by its
+            # own reason has no actor (§6 rule 13 *What the person sees*)
             tid = key.partition("#")[2]  # `board:<repo>#TD-n`: a moved repo's answered entry, no line (§4.4b)
             work = {"about": tid, "refs": [tid] if tid else [], "repo": repo}
             if not repo or not isinstance(reason, Mapping):
                 continue
             if not isinstance(actor, Mapping):
-                actor = {"id": "", "name": str(reason.get("team") or "")}
+                actor = {"id": "", "name": ""}
         if not isinstance(reason, Mapping) or not isinstance(actor, Mapping) or not isinstance(work, Mapping):
             continue  # an ask with no `work` closed since the tick read it: the next reading drops it
         since = str(v.get("since") or "")
@@ -2138,8 +2138,6 @@ def _stuck_named(v: Mapping[str, Any], work: Mapping[str, Any], reason: Mapping[
         named.append(f"#{v['pr']}")
     if reason.get("state") == "unfillable":
         named.append(str(reason.get("why") or ""))
-    elif reason.get("state") == "team":
-        named.append(str(reason.get("team") or ""))
     return [x for x in dict.fromkeys(named) if x and x != PERSON]
 
 

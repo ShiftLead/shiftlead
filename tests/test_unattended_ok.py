@@ -339,7 +339,6 @@ async def test_a_persons_restart_of_a_session_launched_on_a_list_asks_before_it_
     s.git = {"branch": "w", "dirty": 0, "unpushed": 0, "upstream": "origin/w"}
     assert s.login and s.login_list
     monkeypatch.setattr(adapters.find("hookstub"), "gaps", LACKS_BOTH, raising=False)
-    assert agent._team_needs_ok([s]) is s  # and a team's start waits for it too
     with pytest.raises(AgentError, match="cannot run unattended here"):
         async with LocalClient() as c:
             await c.call("restart", id=sid)
@@ -460,7 +459,6 @@ async def test_a_nodes_replay_on_a_list_is_tested_by_the_pick(agent, monkeypatch
     routed = AsyncMock(return_value={"id": "ao-build@laptop"})
     monkeypatch.setattr(agent, "_route_act", routed)
     assert s.login and not await agent._start_refused(s)
-    assert agent._team_needs_ok([s]) is None
     await agent._replay(s, why, keep_mail=True)
     method, params = routed.call_args.args[:2]
     assert method == "create" and params["login_list"] and not params.get("login")
@@ -478,7 +476,6 @@ async def test_a_nodes_replay_on_a_named_login_waits_for_the_ok(agent, monkeypat
     routed = AsyncMock()
     monkeypatch.setattr(agent, "_route_act", routed)
     assert await agent._start_refused(s)
-    assert agent._team_needs_ok([s]) is s
     await agent._replay(s, "crash", keep_mail=True)
     routed.assert_not_called()
 

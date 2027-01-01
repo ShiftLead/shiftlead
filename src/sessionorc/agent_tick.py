@@ -1288,8 +1288,8 @@ class TickMixin:
         """A decided line nobody holds, after the cut-over (§4.9e *Rule 13*, TD-2539), read against what the stage pass
         last read of its job (`_board_waits`): none while no pass has read the repo, or its job waits on the person;
         the record's holder, or the seat's one running job session, read as an actor; else the job's own reason —
-        `{state: job, why}` with `repo` for *no team started* and `words` for *cannot run* — read as a team's is,
-        naming no actor."""
+        `{state: job, why}` with `repo` for *no team started* and `words` for
+        *cannot run* — naming no actor."""
         # a line's by its eight hex digits, an answered entry's by its `TD-n` (§4.4b)
         w = (self._board_waits.get(repo) or {}).get(key.removeprefix(workorders.PREFIX).rpartition("#")[2])
         if not isinstance(w, Mapping) or w.get("why") in (None, "person"):

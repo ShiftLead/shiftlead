@@ -45,7 +45,7 @@ HELP: tuple[Help, ...] = (
             "and the manager written closed when it is on call or started when it stands. Press it to run the team "
             "again after a wind-down or a stop. The start says each entry no lane will take and why. It is not a "
             "message: a running session is mailed with Message…, and a live session under one of the team's names "
-            "refuses the start."
+            "refuses the start, but for a busy seat, which is left running."
         ),
     ),
     Help(
