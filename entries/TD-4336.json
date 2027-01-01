@@ -2,17 +2,18 @@
  "id": "TD-4336",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4336",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4336",
  "pr": 7624,
- "entered_at": "2027-01-01T18:11:09Z",
+ "entered_at": "2027-01-01T18:13:48Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5ec83cca9c49c2b6cbe15235d3adafea0e26e4c6",
+   "head": "ba514db2dd072dde62b031d67fb3af5ee33641c8",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T18:11:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ba514db2dd by refs; I ran no tests, the precheck is green there. The three findings of the last review are fixed: the glossary mark is gone, and tests now cover a flow whose build leads to an only-when review alone and the offer after the gate lifts. An entry split into parts is held after its merge, since ledger.classify reads parts_open as blocked. Two minors. (1) minor: the Fix asks for _check_waits's reading of the gates to be shared in one function. The pull request's reading is shared (_records_alone), but stage_end._holding and stage_waits.no_wait each work out which blockers were added and hold; TD-4337 needs that reading for both outcomes and can join them. (2) minor: stage_end.end refuses an unknown outcome on a build stage by listing flow3.OUTCOMES and other alone, so a mistyped build-waits is answered with a list that leaves build-waits out (check-waits was left out already).",
+   "by": "ao-shiftlead-review-td-4336",
+   "to": "protected-read",
+   "head": "ba514db2dd072dde62b031d67fb3af5ee33641c8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4336",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T18:11:38Z",
+    "ended": "2027-01-01T18:13:48Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 448262,
+      "cache_write": 124877,
+      "input": 12,
+      "output": 7158,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2319
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 13008,
+      "cache_read": 1174303,
+      "cache_write": 146259,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6652
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T18:13:48Z"
   }
  ],
  "intent": null,
