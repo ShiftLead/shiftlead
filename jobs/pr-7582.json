@@ -5,21 +5,21 @@
  "object": "7582",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7582",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20270101T040034Z",
  "pr": 7582,
- "entered_at": "2027-01-01T04:53:26Z",
+ "entered_at": "2027-01-01T04:56:29Z",
  "counts": {
-  "fact-check:changes-wanted": 1,
+  "fact-check:changes-wanted": 2,
   "build:work-pushed": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "verdicts": {
   "fact-check": {
-   "head": "4e2d9fa08d99598a8f0d0e058203d09c5928d871",
+   "head": "896829beda24cf55eb05eea3e434684ecd42a036",
    "stage": "fact-check",
    "outcome": "changes-wanted"
   }
@@ -42,6 +42,15 @@
    "to": "fact-check",
    "head": "896829beda24cf55eb05eea3e434684ecd42a036",
    "at": "2027-01-01T04:53:26Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 896829beda. The other changed sentences match the code as checked; no finding asks for a code change. 1. build-changing: docs/design/4.5-ui.md, 'What the design of TD-4731 makes of it', first bullet ('The page worked on the loop'). The rewritten sentence 'The rest was what shared the interpreter: the rows' build and the making of the groups for open pages, which TD-4729 is to design' still says TD-4729 is yet to design this. That design is written (4.5 'The Sessions page's own time', #7453) and its items 1 and 2 are built (TD-4743, TD-4745); only the read, TD-4746, is left. Cure: say 'which TD-4729 designed (TD-4743 and TD-4745, built)', or end the sentence at 'open pages'. 2. minor: docs/design/4.5a-controls.md, row 'card: compact'. Removing the HEADS_EVERY clause left 'carries every member's count, by id, (\u00a74.5 *Live state*);'. Drop the comma before the parenthesis.",
+   "by": "ao-shiftlead-fact-check-job-pr-7582",
+   "to": "build",
+   "head": "896829beda24cf55eb05eea3e434684ecd42a036",
+   "at": "2027-01-01T04:56:29Z"
   }
  ],
  "closed_at": null,
