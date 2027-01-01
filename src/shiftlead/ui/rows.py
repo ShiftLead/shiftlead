@@ -82,7 +82,8 @@ keeps a reading, and a hold that ends over a row still standing moves the revisi
 build the host agent did not answer (`agent_gone`), marks the kept reading **down** until a build keeps one.
 
 **Its end** (§4.4 *What a build costs, and what is not kept*; TD-3411) — the two comparisons, their compare with the
-last and the pickle — runs on one worker thread (`_end`) and in pieces, since one C call holds the interpreter whatever
+last, each repo's part compared with its last where the two stand, no copy made (TD-4842), and the pickle — runs on
+one worker thread (`_end`) and in pieces, since one C call holds the interpreter whatever
 thread makes it: `same` walks in Python `LEVELS` down, and `pickled` gives the interpreter up at each frame. The
 reading is then put in place in one step on the loop (`_put`), with no await in it, and the one it replaces is freed
 on a thread after it, in pieces too (`let_go`).
@@ -127,6 +128,7 @@ CLEAR_AFTER = 0.1  # seconds `clear` gives a push that moved two readers of it t
 WAIT = 2.0  # the most a request waits for a first build, or for rows at or past the counts it names
 SEND_WAIT = 2.0  # one page's socket that takes longer than this to take a push is skipped, not waited on
 LEVELS = 5  # how deep `same` walks in Python; what lies below is compared by one `==` each (TD-3411)
+SMALL = 3  # from this many levels left, a repo's part is small enough for one `==` before any walk (TD-4842)
 COOKIE = "rows_at"  # the counts a press was answered with, handed to the page for its re-reads (TD-3217)
 COOKIE_AGE = 10  # seconds the page sends them: past the wait's bound, short of a later press's
 # the record's own fields `view()` and `state_rows` read beyond `SHAPE_KEYS` and `LIGHT_KEYS` (§4.5 *The Inbox's own
@@ -259,6 +261,20 @@ def same(a: Any, b: Any, levels: int = LEVELS) -> bool:
     if kind is dict:
         return all(k in b and same(v, b[k], levels - 1) for k, v in a.items())
     return all(same(x, y, levels - 1) for x, y in zip(a, b, strict=True))
+
+
+def same_unclocked(a: Any, b: Any, levels: int = LEVELS) -> bool:
+    """`unclocked(a) == unclocked(b)` read where the two stand, in pieces as `same` is, with no copy made of either
+    (TD-4842). A value both hold is not walked at all."""
+    if a is b or (levels <= SMALL and operator.eq(a, b)):  # equal with the clock's words is equal without them
+        return True
+    kind = _kind(a)
+    if levels <= 0 or kind is None or kind is not _kind(b):  # a copy is made only of what differs, and is small
+        return bool(operator.eq(unclocked(a), unclocked(b)))
+    if kind is dict:
+        keys = a.keys() - CLOCK_KEYS
+        return keys == b.keys() - CLOCK_KEYS and all(same_unclocked(a[k], b[k], levels - 1) for k in keys)
+    return len(a) == len(b) and all(same_unclocked(x, y, levels - 1) for x, y in zip(a, b, strict=True))
 
 
 class _Frames:
@@ -900,7 +916,7 @@ class RowsKeeper:
             whole = bool(got.pop("whole", True))
             # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
             end = await asyncio.to_thread(self._end, got, self._kept_parts, facts["queue"])
-            old = [self._kept, self._kept_parts, self._queue, self._step, self._index]  # freed below, not in the step
+            old = [self._kept, self._kept_parts, self._kept_by_repo, self._queue, self._step, self._index]  # freed
             numbers = dict(self.repo_revs)
             line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved, began)
         except asyncio.CancelledError:
@@ -943,7 +959,7 @@ class RowsKeeper:
         inbox_moved = was is None or not same(inbox, was[1])
         by_repo = self._repo_parts(got, queue)
         last = self._kept_by_repo  # replaced by `_put`, never changed in place
-        changed = {n for n, part in by_repo.items() if n not in last or not same(part, last[n])}
+        changed = {n for n, part in by_repo.items() if n not in last or not same_unclocked(part, last[n])}
         blob = pickled(got)
         step = None
         if queue is not None and self._of_reading is not None:

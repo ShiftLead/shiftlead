@@ -591,14 +591,15 @@ class SettingsMixin:
         agent_common.person_only(caller, "read the settings", "§5 settings.yml", self._graph())
         doc, now = settings_mod.load(), datetime.now(UTC)
         reply = await self.rpc_gate()
-        teams = {
-            name: {
-                **t,
-                **({"passed": _parse(t["until"]) <= now} if "until" in t else {}),
-                **({"starts": self._schedule_starts(name, t["schedule"], now)} if "schedule" in t else {}),
+        with reading_mod.one_reading():  # a schedule's start reads its profile's reading, as the labels below do
+            teams = {
+                name: {
+                    **t,
+                    **({"passed": _parse(t["until"]) <= now} if "until" in t else {}),
+                    **({"starts": self._schedule_starts(name, t["schedule"], now)} if "schedule" in t else {}),
+                }
+                for name, t in settings_mod.teams(doc).items()
             }
-            for name, t in settings_mod.teams(doc).items()
-        }
         team_labels(teams, doc, key_labels(accounts=False))
         out = {
             "file": str(settings_mod.settings_file()),
@@ -649,7 +650,8 @@ class SettingsMixin:
             "migrate": [],
         }
         if isinstance(profiles, list) and all(isinstance(p, str) for p in profiles):
-            out["labels"] = {p: self._window_labels(p) for p in profiles}
+            with reading_mod.one_reading():  # the profiles' files are parsed once for all the names (TD-4825)
+                out["labels"] = {p: self._window_labels(p) for p in profiles}
         if settings_mod.ui_yml().exists():
             out["migrate"].append(
                 f"{settings_mod.ui_yml()}: ui.yml is no longer read — its open_in lives under person:"
