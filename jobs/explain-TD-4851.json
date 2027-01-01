@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-4851",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-01T15:28:48Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2027-01-01T15:28:48Z",
  "question": "4460bad4312ffc64",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "Opening the Sessions page can leave it slow to answer you for its first ten seconds. Three changes meant to cure that are finished, but your running dashboard does not have them yet. This job checks, on your own dashboard, whether they worked.",
+  "matters": "You are not judging the speed changes, only whether a short note may go to review and merge. It says nothing was timed yet, and has the timing start by itself after the next update of your dashboard. Without it, nobody checks whether the page really got faster.",
+  "weigh": [
+   "The note changes no page and no program, only this job's own record, and its automatic checks passed.",
+   "Trial timings varied too much to prove a gain. If the page is still too slow, the job stays open and a fix is filed."
+  ],
+  "recommend": "Record the wait",
+  "because": "Timing the page today would only measure the old version. Recording the wait costs one short review, and the check then happens as soon as it can mean something, without you having to remember it.",
+  "wait": "Waiting breaks nothing, but the check could sit for 30 days after the changes reach you. Recording it lets the whole speed effort finish once the page passes."
+ },
+ "explained": "2027-01-01T15:30:17Z",
  "items": [],
  "given_up": null,
  "asked": {
