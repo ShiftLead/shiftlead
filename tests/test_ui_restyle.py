@@ -58,7 +58,7 @@ def _named(compound: str) -> bool:
     """Whether the compound names a class or an id outside any `:not()` or `:has()`, however deep."""
     while found := next((f for f in _functions(compound) if f[0] in ("not", "has")), None):
         compound = compound[: found[2]] + compound[found[3] :]
-    for name, arg, start, end in reversed(_functions(compound)):
+    for _, arg, start, end in reversed(_functions(compound)):
         # any of the alternatives may be the one that matches, so the list names one only where each does
         arg = ".named" if all(_named(inner) for _, inner in _split(arg, ",")) else ""
         compound = compound[:start] + arg + compound[end:]
