@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4773",
+ "holder": null,
  "branch": "design-td-4773",
  "pr": 7595,
  "entered_at": "2027-01-01T09:36:19Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "e8be7576b00e72ff6590f84a476ee4e963729fd1",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e8be7576b00e72ff6590f84a476ee4e963729fd1",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T09:36:19Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read #7595 at e8be7576 against the code at that head. Ready: the code claims hold (only Fix it and Drop it look today, both create roads are the two named, a part read again draws no Start session), and TD-4773's Done when is met. Three minor findings, none blocking, all for TD-4844's builder. (1) TD-4844 Done when: its default premise, a part whose push landed with its answer lost, cannot hold where a create lands or a whole or team's part is named; and no test holds that a part whose push was sent but is not at origin does start. (2) \u00a74.9f says a marked item is put in no new fill, but TD-4844 step 5 leaves it out only in _sorter_pass: _sorter_fill awaits before it writes its items, so a create starting in that gap has its part taken; the answer is still held. (3) TD-4773 Not worth keeping if counts recorded refusals, but a refused press is a toast and nothing has anyone record one, so an empty count shows little.",
+   "by": "ao-shiftlead-fact-check-td-4773",
+   "to": "merge",
+   "head": "e8be7576b00e72ff6590f84a476ee4e963729fd1",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4773",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T09:36:29Z",
+    "ended": "2027-01-01T09:38:10Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 356812,
+      "cache_write": 85212,
+      "input": 12,
+      "output": 2737,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4039
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T09:38:10Z"
   }
  ],
  "intent": null,
@@ -394,5 +440,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "e8be7576b00e72ff6590f84a476ee4e963729fd1",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
