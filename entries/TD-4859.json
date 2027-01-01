@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "first-read",
- "holder": null,
+ "holder": "ao-shiftlead-first-read-td-4859",
  "branch": "design-td-4859",
  "pr": 7623,
  "entered_at": "2027-01-01T17:06:17Z",
@@ -12,7 +12,7 @@
   "first-read:changes-wanted": 1
  },
  "moves": 3,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -173,7 +173,19 @@
     }
    }
   },
-  "ao-shiftlead-first-read-td-4859": {}
+  "ao-shiftlead-first-read-td-4859": {
+   "claude-sonnet-5-6": {
+    "input": 28,
+    "output": 10321,
+    "cache_read": 1486450,
+    "cache_write": 134746,
+    "turns": 14,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 0.7909
+    }
+   }
+  }
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
