@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4863",
+ "holder": null,
  "branch": "design-td-4863",
  "pr": 7619,
  "entered_at": "2027-01-01T16:00:04Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "996c6f74baa1a9517a12368ed3505ac1b31a084f",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "996c6f74baa1a9517a12368ed3505ac1b31a084f",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T16:00:04Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ship at 996c6f74; four minor findings, none blocking. (1) The ao repo add refusal (\u00a74.9f) offers 'or set it as your Personal repo on the Settings page', but personal.check refuses a checkout that holds agent-cadence, so TD-4865 should word the line to fit. (2) TD-4865's Location omits src/shiftlead/ui/entries_review.py, which its Fix changes (plain_card.html already draws 'Pick a place' for an empty place and needs no change). (3) The synopsis says such a project 'only cannot be picked' as where an entry goes; the design also bars the sorter, and so 'Sort it for me', from placing words there. (4) Two unchanged passages of \u00a74.9f (a place is 'a repo the home reads that has a ledger'; an account for 'each repo the home reads') do not say the barred repo is left out; the new paragraph does. Checked against the code: the word and path handling in _place, the sorter's case fold, entry_back --looks, what a waiting part stored as Personal can do, Start session's repo lookup, and the Worth keeping answers.",
+   "by": "ao-shiftlead-fact-check-td-4863",
+   "to": "merge",
+   "head": "996c6f74baa1a9517a12368ed3505ac1b31a084f",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4863",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T16:00:46Z",
+    "ended": "2027-01-01T16:03:07Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 853446,
+      "cache_write": 130873,
+      "input": 20,
+      "output": 10417,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.713
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T16:03:07Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "996c6f74baa1a9517a12368ed3505ac1b31a084f",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
