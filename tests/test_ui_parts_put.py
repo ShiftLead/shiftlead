@@ -37,6 +37,27 @@ def lane(n: int) -> str:
 # -- a world the server draws: a repo's line, teams with their members, the rollup --------------------------------
 
 
+def summary_of(name: str, t: dict[str, Any]) -> str:
+    """A team's summary: the Repo facet's empty place, where it draws one, and another facet."""
+    slot = '<div data-slot="facet"></div>' if t["hasfacet"] else ""
+    return (
+        f'<div class="tsum" data-team="{name}" data-v="{t["summary"]}">{slot}'
+        f'<div class="facet fmotion" data-v="{t["summary"]}">{t["summary"]}</div></div>'
+    )
+
+
+def facet_of(t: dict[str, Any]) -> str:
+    """The Repo facet, with the two things this browser picks on it."""
+    if not t["hasfacet"]:
+        return ""
+    v = t["facet"]
+    return (
+        f'<div class="facet frepo" data-v="{v}"><b class="fig">{v}</b>'
+        '<div class="lv" data-lv="open">o</div><div class="lv" data-lv="week">w</div>'
+        '<div class="wv" data-wv="day">d</div><div class="wv" data-wv="month">m</div></div>'
+    )
+
+
 class World:
     """What a making and a card's delta are drawn from. `parts` follows the server's `render_heads`."""
 
@@ -46,7 +67,8 @@ class World:
         self.rollup = self.line = "1"
 
     def team(self, name: str, *ids: str, repo: str = "r", **kw: Any) -> None:
-        self.teams[name] = {"repo": repo, "ids": list(ids), "head": "0", "summary": "0", "plus": True, **kw}
+        parts = {"head": "0", "summary": "0", "facet": "0", "hasfacet": True, "plus": True}
+        self.teams[name] = {"repo": repo, "ids": list(ids), **parts, **kw}
         for i in ids:
             self.cards.setdefault(i, {"text": "0", "count": 0})
 
@@ -68,7 +90,8 @@ class World:
                     "live": 1,
                     "ids": list(t["ids"]),
                     "html": f'<span class="head" data-v="{t["head"]}">{t["head"]}</span>',
-                    "summary": f'<div class="tsum" data-team="{name}" data-v="{t["summary"]}">{t["summary"]}</div>',
+                    "summary": summary_of(name, t),
+                    "facet": facet_of(t),
                     "plus": f'<div class="card sc plus" data-plus="{name}">+</div>' if t["plus"] else "",
                     "lanes": {i: lane(self.cards[i]["count"]) for i in t["ids"]},
                 }
@@ -403,8 +426,10 @@ def change_a_part(rnd: random.Random, w: World, op: str, team: str, sid: str) ->
         w.cards[sid]["text"] = rnd.choice("xy")
     elif op == "count":
         w.cards[sid]["count"] = rnd.randrange(3)
-    elif op in ("head", "summary"):
+    elif op in ("head", "summary", "facet"):
         w.teams[team][op] = rnd.choice("xy")
+    elif op == "hasfacet":
+        w.teams[team]["hasfacet"] = not w.teams[team]["hasfacet"]
     elif op == "plus":
         w.teams[team]["plus"] = not w.teams[team]["plus"]
     elif op == "line":
@@ -418,7 +443,8 @@ def change_a_part(rnd: random.Random, w: World, op: str, team: str, sid: str) ->
 def move_at_random(rnd: random.Random, some: Page, every: Page, new_id: str) -> None:
     """One random move of the world `some` and `every` draw, and the delta, if any, that says it."""
     w = some.w
-    ops = ("text", "count", "head", "summary", "plus", "line", "rollup", "move", "repo", "gone", "new", "delta")
+    parts = ("head", "summary", "facet", "hasfacet", "plus", "line", "rollup")
+    ops = ("text", "count", *parts, "move", "repo", "gone", "new", "delta")
     op = rnd.choice(ops)
     team = rnd.choice(sorted(w.teams))
     sid = rnd.choice(sorted(w.cards))

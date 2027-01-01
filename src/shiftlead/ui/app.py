@@ -1426,12 +1426,13 @@ def with_size_line(heads: list[dict[str, Any]], size: Any) -> list[dict[str, Any
 
 
 def render_heads(groups: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
-    """The groups as a delta carries them (§4.5a **team groups**): each header, summary and + card
+    """The groups as a delta carries them (§4.5a **team groups**): each header, summary, Repo facet and + card
     rendered, the client swapping them in place; `None` is the flat page."""
     if groups is None:
         return None
     head = templates.get_template("group_head.html")
     summary = templates.get_template("team_summary.html")
+    facet = templates.get_template("repo_facet.html")
     plus = templates.get_template("plus_card.html")
     lanecount = templates.get_template("lanecount.html").module.span
     # a project heading and a repo's line (§4.9 *The Sessions page*, TD-725): no cards, their markup whole
@@ -1451,6 +1452,10 @@ def render_heads(groups: list[dict[str, Any]] | None) -> list[dict[str, Any]] | 
             "html": head.render(g=g),
             # the summary's facets (TD-176 slice 3), swapped by the client as the header is
             "summary": summary.render(g=g) if g.get("summary") and g["summary"].get("drawn") else "",
+            # the summary's Repo facet, a part of its own (TD-4849): the summary holds its empty place
+            "facet": facet.render(m=g["summary"], on_line=True)
+            if g.get("summary") and "repo" in (g["summary"].get("drawn") or ())
+            else "",
             # the team's + card (§4.5a *team card: + card*, TD-379): put in by the client when missing
             "plus": plus.render(g=g) if g["team"] and g.get("plus") else "",
             # each member's lane count, by id (TD-484): a claim or a ledger change moves its siblings'
