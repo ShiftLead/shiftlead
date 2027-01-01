@@ -15,7 +15,7 @@
  "waits": null,
  "verdicts": {},
  "history": [],
- "closed_at": null,
+ "closed_at": "2027-01-01T00:33:39Z",
  "due": "2027-01-01T00:05:49Z",
  "question": "8d31d3e19163295a",
  "words": {
@@ -55,5 +55,6 @@
    "TD-4729, 2026-12-31: The sixth first read of #7453 answered: TD-4743 no longer keeps the events run past its last stream. Its ending is what has a page on its own sent every record as it joins; the minute, and what a joining stream is sent in its place, are one build, TD-4774 (TD-4731, merged), which now also ends a run whose first reads were not all answered. TD-4743 has the test of a record moved between a load and its join; TD-4746 waits on TD-4774 too.",
    "TD-4729, 2026-12-31: The seventh first read of #7453 answered: where the asks the asked you lines are made from move in the kept rows, the headers are made again and sent, and a page's joining does the same (TD-4743); TD-4774 too has the events run subscribe before its seed, whichever build is first; Worth keeping names each value kept in memory."
   ]
- }
+ },
+ "closed_holder": null
 }
