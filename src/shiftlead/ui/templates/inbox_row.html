@@ -995,7 +995,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
    the row kind, because a session's permission and its stalled row are two rows. A permission, a
    question and `limited` are never offered one: something is waiting on the tool's own clock. #}
 {% macro state_snooze(e) -%}
-{%- if e.row in ('stalled', 'unpushed', 'restart', 'idle_open', 'held_mail') or e.mark == 'cadence' %}
+{%- if e.row in ('stalled', 'unpushed', 'restart', 'idle_open', 'held_mail') %}
 {%- if not drawn_on_queue %}
 <details class="more"><summary class="btn sm ghost" title="set this row aside until later; the state itself is untouched">Snooze</summary>
   <div class="menu">

@@ -133,7 +133,7 @@ COOKIE = "rows_at"  # the counts a press was answered with, handed to the page f
 COOKIE_AGE = 10  # seconds the page sends them: past the wait's bound, short of a later press's
 # the record's own fields `view()` and `state_rows` read beyond `SHAPE_KEYS` and `LIGHT_KEYS` (§4.5 *The Inbox's own
 # time*, *How fresh*; TD-3262): a delta that moves one asks a build. Never a name `view()` gives what it derives
-# (`alarms`, `flag`, `where`, `ready`, the cadence and held marks): the keeper reads the host agent's records, where
+# (`alarms`, `flag`, `where`, `ready`): the keeper reads the host agent's records, where
 # those are `identity_alarms` and `git`. A test reads which fields the two read, changes each
 # over records in each state and finds every change that moves a state row moving `_shape`
 ROW_KEYS = (

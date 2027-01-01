@@ -1354,10 +1354,10 @@ def test_the_manager_brief_reads_the_records_each_round_and_ends_the_team_itself
 
 
 def test_the_manager_brief_names_none_of_the_four_jobs_the_tick_took():
-    """TD-258 slice 6, design §6 *What is left is judgement* and rules 10–12: the cadence check, the
-    merged-held-PR check, the relay of a convention change and the chase of an owed outcome are the
-    tick's, so the preset tells a manager to do none of them and to read the marks the policies leave instead. This
-    repo's own manager supplement is archived since the switch-over (TD-2531)."""
+    """TD-258 slice 6, design §6 *What is left is judgement* and rules 10–12: the chase of an owed outcome is the
+    tick's, and no cadence check, merged-held-PR check or convention relay runs (rules 10–12 have no rule), so the
+    preset tells a manager to do none of the four. This repo's own manager supplement is archived since the
+    switch-over (TD-2531)."""
     root = pathlib.Path(__file__).parents[1]
     text = (root / "src/shiftlead/briefs/manager.md").read_text()
     for gone in (

@@ -3990,7 +3990,7 @@ def test_an_entry_closed_while_snoozed_is_listed_by_its_close_not_in_the_fold():
 @pytest.mark.unit
 def test_every_row_the_home_builds_carries_its_kinds_subject(tmp_path, monkeypatch):
     """TD-566 item 3: a state row is *<kind> · <what>* — the tool for a permission, the session's
-    name otherwise —, a restart row by the mark that raised it, a cadence row by its PR, the promote
+    name otherwise —, a restart row by the mark that raised it, the promote
     row by repo, a board row its head line before `Context:`, a trail row
     its *how*; and the find matches each."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))

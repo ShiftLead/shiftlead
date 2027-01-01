@@ -98,7 +98,7 @@ def paged_files(directory: Path | str | None, pr: int, timeout: float = GH_TIMEO
     """Every file a PR changes, read whole — the forge's paginated list, never `gh pr view --json files`,
     which stops at 100 (TD-684) — with a renamed file's old name (`previous_filename`) beside its new one, or
     why it could not be read, a list the forge cut short (`FILES_CUT`) among them. The one reader of a PR's
-    files: the repo reading's (`reports.pr_files`) and `ao pr held`'s (`pr_read`), so the two never disagree
+    files: the repo reading's (`reports.pr_files`) and `ao pr held`'s (`pr_files`), so the two never disagree
     (§4.4 *A filing PR nobody holds is a work order*, TD-1810)."""
     try:
         cp = subprocess.run(
