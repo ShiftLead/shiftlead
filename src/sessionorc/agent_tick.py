@@ -1139,7 +1139,7 @@ class TickMixin:
         mine = {a: r for a, r in facts["peers"].items() if workorders.holds_pr(r, row)}
         holder = graph.get(str(wait.get("holder") or "")) if carried and why == "held" else None
         left = (
-            why in ("person", "elsewhere")
+            why in ("person", "elsewhere", "gate")
             or (bool(entry) and entry in facts["entries"])
             or n in facts["prs"]
             or reports.another_login(row)

@@ -38,7 +38,7 @@ from shiftlead import (
     stage_start,
 )
 from shiftlead import org as orgmod
-from shiftlead.stage_fetch import SessionsRead, held_read
+from shiftlead.stage_fetch import SessionsRead, by_entry, held_read, row_of
 from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_pass import JobFacts, JobStep
 from shiftlead.stage_merge import Gate, Head, Land
@@ -246,6 +246,7 @@ def pr_waits(  # noqa: C901 — TD-3724
     f: JobFacts,
     *,
     entries: Iterable[Mapping[str, Any]] = (),
+    person: str = "",
     orders: Iterable[Mapping[str, Any]] = (),
     limits: Mapping[str, stage_size.Limits] | None = None,
     held: Iterable[Mapping[str, Any]] = (),
@@ -270,7 +271,10 @@ def pr_waits(  # noqa: C901 — TD-3724
     audit's run (its filing while the home's gate on it runs, or its fix branch's while it has a
     holder). `why` is `person`, `held` (with `holder` and the `ref` it claimed), `merging`, `parts`, or what keeps its
     next session from starting: for a stage record `stopped` (with `team`), `cannot_run` (`team_cannot`'s words),
-    `room`, `queued` (with the `holders` it waits behind) or `next`; for a job `_seat_wait`'s.
+    `room`, `queued` (with the `holders` it waits behind) or `next`; for a job `_seat_wait`'s. Ahead of `stopped`, a
+    stage record with no holder whose entry waits for a date, an event or a decision reads `gate`, with
+    `workorders.gate_wait`'s `on` and, as `words`, its why (§4.9c *An entry that waits is offered no session*):
+    `entries` are the repo reading's and `person` the repo's.
 
     **Not carried** (no `by`): a pickable entry's work reads `room`, `queued` or `next` at the stage a new entry of its
     kind starts in, with the entry as `offer`; else the seat's order (`orders`) reads the seat's reasons. One that is
@@ -289,6 +293,7 @@ def pr_waits(  # noqa: C901 — TD-3724
     kinds = {str(e.get("id")): str(e.get("kind") or "") for e in entries}
     places = _Places(opened, audits, f.docs, limits, held, kinds, local)
     refused = {str(h.get("ref")) for h in held}
+    rows_by_entry = by_entry(entries)
     said: dict[str, str | None] = {}
 
     def team_words(team: str) -> str | None:
@@ -333,6 +338,8 @@ def pr_waits(  # noqa: C901 — TD-3724
             got.update(why="held", holder=_address(str(r["holder"]), local), ref=tid)
         elif r.get("waits") in ("merging", "parts"):
             got["why"] = r["waits"]
+        elif (row := row_of(rows_by_entry, tid)) and (gate := workorders.gate_wait(row, person, f.now.date())):
+            got.update(why="gate", on=gate["on"], words=gate["why"])
         elif team not in f.started:
             got.update(why="stopped", team=team)
         elif words := team_words(team):

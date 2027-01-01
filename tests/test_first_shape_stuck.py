@@ -482,7 +482,7 @@ async def test_a_repo_no_team_names_has_its_pull_requests_read_and_stale_ones_dr
     calls = _Unteamed()
     read = []
 
-    def unteamed_pr_waits(root, prs, orders, *, local):
+    def unteamed_pr_waits(root, prs, orders, entries, *, local):
         read.append((root, [p["number"] for p in prs["open"]], [o["id"] for o in orders]))
         return {"5": {"why": "no_team"}}
 
