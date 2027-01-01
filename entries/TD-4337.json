@@ -2,17 +2,18 @@
  "id": "TD-4337",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4337",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4337",
  "pr": 7649,
- "entered_at": "2027-01-01T23:44:29Z",
+ "entered_at": "2027-01-01T23:52:10Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c71b2c098b49d5223f435b0417c1140d4187f058",
+   "head": "782dd4136b29dfbb38b2e6b9ea6e8d01a81056d9",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T23:44:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 782dd4136b. The three findings of the review at c71b2c098b are fixed: a verdict names its pull request, so a refused merge of a check-waits takes the road of work-pushed only for a verdict on that pull request; a flow with no review on the route is told to run its own; the stale design clause is gone. Checked against Done when and design 4.9c. Related stage and flow test files pass here (854, 272, 112 and 72 tests); ruff and the precheck are green.",
+   "by": "ao-shiftlead-review-td-4337",
+   "to": "protected-read",
+   "head": "782dd4136b29dfbb38b2e6b9ea6e8d01a81056d9",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4337",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T23:44:41Z",
+    "ended": "2027-01-01T23:52:10Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 528528,
+      "cache_write": 117040,
+      "input": 14,
+      "output": 5892,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1599
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 12187,
+      "cache_read": 1051064,
+      "cache_write": 140720,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5798
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-01T23:52:10Z"
   }
  ],
  "intent": null,
