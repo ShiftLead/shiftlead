@@ -272,3 +272,51 @@ def test_the_page_runs_its_tick_as_the_queue_opens_and_as_a_re_reads_lists_are_p
     queue_js = js[js.index("AO.queue = function") :]
     assert queue_js.count("tickClock();") == 2
     assert queue_js.index("lists.innerHTML = readingHtml;") < queue_js.index("tickClock();")
+
+
+def _sent(store: cardkeep.Store, fleet=(), find: str = "", now: datetime = NOW, holder=None) -> None:
+    """One load's sent cards over `queue()`, by the page's own steps."""
+    reading = queue()
+    if holder:
+        reading["cards"][1]["top"]["holder"] = holder
+    view = queue_mod.queue_view(reading, now, fleet=list(fleet), draw=False)
+    picks = queue_mod.queue_picks({"find": find})
+    view = queue_mod.send_window(queue_mod.apply_picks(view, picks, {}), "day")
+    cardkeep.draw_sent(view, cardkeep.Load(store, "shared"))
+
+
+def _session(**fields) -> dict:
+    claim = [{"ref": "TD-20", "status": "claimed"}]
+    return {"id": "s-w-1", "name": "w", "repo": "/x/s", "state": "working", "progress": claim, **fields}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"fleet": [_session(unattended=True)]},  # a session's claim on a card's entry
+        {"fleet": [_session(unattended=False)]},  # the person's own session on it
+        {"find": "no-card-holds-this"},  # a pick that marks a card off
+    ],
+    ids=["claim", "own", "pick"],
+)
+def test_each_of_these_changed_alone_draws_the_card_it_is_on_again(drawn, change):
+    store = cardkeep.Store()
+    _sent(store)
+    drawn.clear()
+    _sent(store)
+    assert len(drawn) == 1  # the piece checked
+    drawn.clear()
+    _sent(store, **change)
+    assert "s#TD-20" in drawn
+
+
+def test_a_holders_limit_passing_draws_its_card_again(drawn):
+    store, later = cardkeep.Store(), NOW.replace(year=NOW.year + 1)
+    reset = NOW.replace(hour=23).isoformat()
+    holder = {"id": "s-w-1", "name": "w", "state": "limited", "limited_reset": reset}
+    assert queue_mod.limit_words(holder, NOW) != queue_mod.limit_words(holder, later)
+    _sent(store, holder=holder)
+    _sent(store, holder=holder)
+    drawn.clear()
+    _sent(store, holder=holder, now=later)
+    assert "s#TD-20" in drawn
