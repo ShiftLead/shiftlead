@@ -163,6 +163,7 @@ def test_a_load_and_the_stream_after_it_hold_equal_digests(tmp_path, monkeypatch
     if teams:
         assert shared == set(load)  # every part and card the page drew
         assert "html::repo:samscrape" in shared and any(k.startswith("summary:samscrape:") for k in shared)
+        assert {k for k in shared if k.startswith("facet:")} == {f"facet:samscrape:team:{t}" for t in ("grind", "old")}
     assert {k: load[k] for k in shared} == {k: stream[k] for k in shared}
 
 
@@ -181,7 +182,14 @@ def test_a_part_put_again_carries_no_digest():
     w, s = World(), Sent()
     w.team("t", "a")
     msg, _ = s.message({"event": "session", "id": "a"}, 0.0, card=w.card("a"), making=w.making(), always=True)
-    assert set(msg["sums"]) == {"card:a", "html::repo:r", "html:r:team:t", "summary:r:team:t", "rollup"}
+    assert set(msg["sums"]) == {
+        "card:a",
+        "html::repo:r",
+        "html:r:team:t",
+        "summary:r:team:t",
+        "facet:r:team:t",
+        "rollup",
+    }
     w.cards["a"]["text"] = w.teams["t"]["head"] = w.rollup = "moved"
     msg, _ = s.message({"event": "session", "id": "a"}, 1.0, card=w.card("a"), making=w.making(), always=True)
     assert "sums" not in msg and "html" in msg

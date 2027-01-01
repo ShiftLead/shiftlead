@@ -5480,11 +5480,23 @@
     const t = document.createElement("template"); t.innerHTML = html.trim();
     return !!t.content.firstElementChild && t.content.firstElementChild.outerHTML === el.outerHTML;
   }
+  function elementOf(html) {
+    const t = document.createElement("template"); t.innerHTML = html.trim();
+    return t.content.firstElementChild;
+  }
+  // a Repo facet sent with no summary: in place of the drawn one, or in its empty place; "" takes it away
+  function putFacet(sum, html) {
+    const old = $(".frepo", sum);
+    if (!html) { if (old) old.remove(); return; }
+    const fresh = elementOf(html), at = old || $("[data-slot]", sum);
+    showSummary(fresh, sum);  // this browser's picks, before it is inserted
+    if (at) at.replaceWith(fresh);
+  }
   function syncGroups(gs, drop = false) {
     const box = $("#groups"); if (!box) return;
     $$(".startline", box).forEach((el) => el.remove());  // out of the way of the placing below; drawn again after
     box.classList.toggle("flat", !gs);
-    const wanted = gs || [{ team: "", key: "", manager: "", ids: $$("#groups .sc:not(.plus)").map((c) => c.dataset.id), html: "", summary: "", plus: "" }];
+    const wanted = gs || [{ team: "", key: "", manager: "", ids: $$("#groups .sc:not(.plus)").map((c) => c.dataset.id), html: "", summary: "", facet: "", plus: "" }];
     // a scrolled list keeps where the person left it (TD-205): every summary's boxes are read here,
     // before anything moves — the read forces a layout, and one taken halfway through the swap let
     // the page's scroll anchoring chase a section being moved, throwing the page to the top (TD-224).
@@ -5537,19 +5549,22 @@
         head.innerHTML = g.html;
         AO.applyHelpMarks(head);  // the header's *i* panel comes back as this browser left it
       } else if (g.html !== undefined && head) head.remove();
-      // a live team's summary (TD-176 slice 3): swapped whole, between the header and the grid
+      // a live team's summary (TD-176 slice 3): swapped whole, between the header and the grid. Its Repo facet is a
+      // part of its own (TD-4849): the message's goes in the summary's place for it, else the drawn one moves there
       const sum = $(".tsum", sec);
       if (g.summary) {
-        const tpl = document.createElement("template"); tpl.innerHTML = g.summary.trim();
-        const fresh = tpl.content.firstElementChild;
-        showSummary(fresh);  // the person's own faces before it is inserted, so it lands at the height it keeps
+        const fresh = elementOf(g.summary);
+        const slot = $("[data-slot]", fresh), facet = g.facet ? elementOf(g.facet) : sum && $(".frepo", sum);
+        if (slot && facet) slot.replaceWith(facet);
+        showSummary(fresh); // the person's own faces before it is inserted, so it lands at the height it keeps
         if (sum) {
           const whys = AO.denyWhys(sum);
           sum.replaceWith(fresh); AO.restoreDenyWhys(fresh, whys);
           redrawn.push(fresh);
         }
         else { const h = $(".ghead", sec); if (h) h.after(fresh); else sec.prepend(fresh); }
-      } else if (g.summary !== undefined && sum) sum.remove();
+      } else if (g.summary !== undefined) { if (sum) sum.remove(); }
+      else if (g.facet !== undefined && sum) putFacet(sum, g.facet);
       const grid = $(".grid", sec);
       (g.ids || []).forEach((id) => { const c = $(`#card-${CSS.escape(id)}`); if (c && c.parentElement !== grid) grid.appendChild(c); });
       // each member's lane count (TD-484): a sibling's claim moves this card's count with no delta of its own
@@ -5620,7 +5635,7 @@
   }
   const itemLess = (g, same) => {
     const item = { ...g };
-    ["html", "summary"].forEach((part) => {
+    ["html", "summary", "facet"].forEach((part) => {
       if (item[part] !== undefined && same(`${part}:${g.repo || ""}:${g.key}`)) delete item[part];
     });
     return item;
@@ -6003,14 +6018,15 @@
       if (od && overdueN !== null) { AO.put(od, "textContent", String(overdueN)); od.parentElement.classList.toggle("hidden", !overdueN); }
     }
   }
-  function showSummary(sum) {
+  // `into` is what is written on: the summary `sum`, or a facet about to be put in it
+  function showSummary(into, sum = into) {
     const st = summaryState(sum);
-    $$(".lv", sum).forEach((el) => AO.put(el, "hidden", el.dataset.lv !== st.led));
-    $$(".wv", sum).forEach((el) => AO.put(el, "hidden", el.dataset.wv !== st.win));
-    $$(".fv", sum).forEach((el) => AO.put(el, "hidden", el.dataset.fv !== st.face));
-    $$(".mv", sum).forEach((el) => AO.put(el, "hidden", el.dataset.mv !== st.motion));
-    $(".fface", sum)?.classList.toggle("answering", st.face === "answer" && !!sum.dataset.answerKey);
-    $$(".seg[data-pick]", sum).forEach((seg) => {
+    $$(".lv", into).forEach((el) => AO.put(el, "hidden", el.dataset.lv !== st.led));
+    $$(".wv", into).forEach((el) => AO.put(el, "hidden", el.dataset.wv !== st.win));
+    $$(".fv", into).forEach((el) => AO.put(el, "hidden", el.dataset.fv !== st.face));
+    $$(".mv", into).forEach((el) => AO.put(el, "hidden", el.dataset.mv !== st.motion));
+    $(".fface", into)?.classList.toggle("answering", st.face === "answer" && !!sum.dataset.answerKey);
+    $$(".seg[data-pick]", into).forEach((seg) => {
       const v = st[seg.dataset.pick];
       $$("button", seg).forEach((b) => AO.putAttr(b, "aria-pressed", b.dataset.v === v ? "true" : "false"));
     });
