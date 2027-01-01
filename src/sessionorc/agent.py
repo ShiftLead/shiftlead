@@ -6517,7 +6517,7 @@ class HostAgent(
                 pushed = await asyncio.to_thread(pushed_since, s.dir, s.created)
             reading = agent_common._restart_reading(s, datetime.now(UTC), pushed=pushed)
             if reading.get("pushed"):
-                mark["pushed"] = reading["pushed"]  # the replay copies it into the `restarts` entry (§6 rule 1)
+                mark["pushed"] = reading["pushed"]  # why it is not early (§4.9a)
             if reading["early"]:
                 mark["early"] = True
                 mark["decided"] = reading["words"]  # the row's, the card's and `ao status -v`'s words

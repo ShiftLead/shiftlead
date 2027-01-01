@@ -2053,7 +2053,7 @@ class TickMixin:
         `_scale_down` leave one), and one held by another road — gated, suspended, being dropped, superseded, just
         restarted, and a natural exit (pane kept) with its profile paused (rule 1's
         once the pause ends); a kill waits on neither, since no rule replays it, and nor does a `winding` record,
-        since rules 1 and 2 pass over one (§4.9a, TD-2713): it is held *exited after a wrap-up*. A worker
+        since rule 1 passes over one (§4.9a, TD-2713): it is held *exited after a wrap-up*. A worker
         extra that declared out of work is rule 14's (`_scale_down`, before this). This home's records alone."""
         if not isinstance(s.scale, dict) or s.state != "exited" or s.host != self.host:
             return
@@ -2281,7 +2281,7 @@ class TickMixin:
         dropped *extra closed*, as rule 14's close drops them, and the record forgotten. One with unread mail is
         closed and kept, the mark standing, until the mail is read or a Start's reconcile says it; one that exited
         with work left (git not known clean) is kept as it stands, for a person to read. True for every record
-        carrying the mark: run before rules 1 and 2, so no rule restarts, replays or fills it. This home's records
+        carrying the mark: run before rule 1, so no rule restarts, replays or fills it. This home's records
         alone (`_drop_extra` refuses a node's)."""
         if not isinstance(s.scale, dict) or not s.scale.get("drop") or s.host != self.host or s.superseded_by:
             return False
