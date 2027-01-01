@@ -1107,7 +1107,11 @@ def limited_holder(holder: Any, now: datetime | None = None) -> Any:
 
 
 def _row(
-    r: Mapping[str, Any], one_repo: bool, mentioned: Mapping[str, Any] | None = None, now: datetime | None = None
+    r: Mapping[str, Any],
+    one_repo: bool,
+    mentioned: Mapping[str, Any] | None = None,
+    now: datetime | None = None,
+    limit: bool = True,
 ) -> dict[str, Any]:
     """A card's row (or its top entry) as the partials take it: `show`, `afters` (its `after`, TD-1130),
     `anchor` (the id a `/queue#TD-n` finds, its open rows alone), no `ext` — the Repo page's extras are not the
@@ -1124,7 +1128,8 @@ def _row(
         "anchor": "" if r.get("archived") else entryid.show(q, one_repo=one_repo),
         "ext": None,
         "synopsis": synopsis_view(r.get("synopsis")),  # a design entry's own line ends its title with it (TD-1536)
-        "holder": limited_holder(r.get("holder"), now),
+        # `limit` False: the holder is as a card's value holds it, its limit's word already worked out
+        "holder": limited_holder(r.get("holder"), now) if limit else r.get("holder"),
     }
 
 
@@ -1497,6 +1502,24 @@ def _explanation(e: Mapping[str, Any], explained: Mapping[str, tuple[Any, str]])
     return {**said, "pr_url": url, "synopsis": e.get("synopsis"), "detail": detail if isinstance(detail, str) else ""}
 
 
+@dataclass(frozen=True)
+class ItemDrawing:
+    """An attached item's second step in its two halves (§4.5 screen 12 *The Queue's own time* item 5, TD-4846):
+    `gather` is the row its renderer reads, and what the item's fields gain beside the markup; `paint` draws that row
+    and reads nothing else. Called, it is `draw_item`'s."""
+
+    gather: Callable[[], tuple[dict[str, Any], dict[str, Any]]]
+    drawn: Callable[[Mapping[str, Any], str], Any]
+    drawn_as: str
+
+    def paint(self, row: Mapping[str, Any]) -> Any:
+        return self.drawn(row, self.drawn_as)
+
+    def __call__(self) -> dict[str, Any]:
+        row, extra = self.gather()
+        return {"html": self.paint(row), **extra}
+
+
 @dataclass
 class _Attaching:
     """`attach`'s work: what it is handed, what the lines on the page cover, and the answer as it fills."""
@@ -1573,15 +1596,15 @@ class _Attaching:
         # a question that waits, the one asked early among them: its button is **Tell me more** (§4.9i, TD-4169)
         asks = question_of(e) if want == "decide" or (want == "answered" and answered_case(e) == "early") else None
 
-        def later() -> dict[str, Any]:
+        def gather() -> tuple[dict[str, Any], dict[str, Any]]:
             go = self.start(card, ref, str(e.get("on_row") or ""), asks[2] if asks else "") if starting else {}
-            return {
+            return (
                 # its renderer's `card` mode reads the want, and draws the item's Start session from `start`
-                "html": self.drawn({**e, "want": want, "start": go, **({"with_you": mine} if mine else {})}, drawn_as),
+                {**e, "want": want, "start": go, **({"with_you": mine} if mine else {})},
                 # an *answered — waiting on <asker>* item counts where no other session holds its entry (TD-1843,
                 # TD-1984): its button is drawn beside a holder, its count is not
-                **({"starts": True} if waiting and go and not go.get("held") else {}),
-            }
+                {"starts": True} if waiting and go and not go.get("held") else {},
+            )
 
         self.cards.setdefault(card, {}).setdefault(sec, []).append(
             {
@@ -1590,7 +1613,7 @@ class _Attaching:
                 "item": ref,
                 "key": key,
                 "page": page,
-                "later": later,
+                "later": ItemDrawing(gather, self.drawn, drawn_as),
                 "kind": kind,
                 "want": want,
                 **({"explain": said} if said else {}),
@@ -1773,7 +1796,7 @@ def card_wants(got: Mapping[str, list[Any]] | None, top: str, one_repo: bool) ->
 # serves no mail's words (`ao card` under a pane, §4.7, TD-1411): ids, kinds, names and times, never the words
 NOT_MAIL = CARD_NOT_MAIL  # a stuck row's words are the home's, not mail's
 MAIL_KEEP = ("id", "kind", "from", "from_name", "at")
-HELD_ANSWERED_KEEP = ("asker", "name", "kind", "age", "mid", "until", "board")
+HELD_ANSWERED_KEEP = ("asker", "name", "kind", "age", "days", "mid", "until", "board")
 ROW_ANSWERED_KEEP = ("mid", "asker", "name", "kind", "until", "closed_at")
 
 
@@ -2434,13 +2457,19 @@ def _line(fields: dict[str, Any], closed: Any, repo: str, sha: Any) -> _Line:
     return _Line(fields, closed, at, dated, repo, sha)
 
 
-def _laid(line: _Line, now: datetime, live: Callable[[str, Any], str]) -> dict[str, Any] | None:
+def _laid(
+    line: _Line, now: datetime, live: Callable[[str, Any], str], window: str | None = None
+) -> dict[str, Any] | None:
     """The line a load draws from `line`, its age, windows and live mark by this load's clock and promote reading; None
-    where it falls in no window."""
+    where it falls in no window. A line outside `window`, the window whose lines the request sends, is only what the
+    counts, the picks and the order read (§4.5 screen 12 *The Queue's own time* item 5)."""
     at = min(line.at, now) if line.dated and line.at else line.at
     wins = _wins(line.closed, at, now)
     if not wins:
         return None
+    if window is not None and window not in wins:
+        f = line.fields
+        return {"n": f["n"], "repo": f["repo"], "find": f["find"], "at": at, "wins": wins}
     age = _aged(line.closed, at, now)
     return {**line.fields, "at": at, "age": age, "wins": wins, "live": live(line.repo, line.sha)}
 
@@ -2566,6 +2595,7 @@ def queue_view(
     only: Collection[str] | None = None,
     draw: bool = True,
     step: ReadingStep | None = None,
+    window: str | None = None,
 ) -> dict[str, Any]:
     """The page's groups from the `queue` reading (§4.5 screen 12 *Groups*):
 
@@ -2603,7 +2633,8 @@ def queue_view(
 
     **The first step has two halves** (item 4, TD-4824): what the reading alone decides (`reading_step`), and what this
     load lays on it, its mail, clock, promote and fleet readings. `step` is the first half as made already, the
-    `queue` reading's own; with `only` it is made here, for those cards."""
+    `queue` reading's own; with `only` it is made here, for those cards.
+    With `window`, the completed lines outside it are not laid (`_laid`)."""
     sessions = as_sessions(fleet)
     read = step if step is not None and only is None else reading_step(queue, only)
     one_repo = read.one_repo
@@ -2640,7 +2671,7 @@ def queue_view(
     if only is None:  # the archived rows' lines in the order their cards are drawn
         rows_of = {str(k.card["id"]): k.lines for k in read.cards}
         unlaid += [ln for c in in_progress + waiting + up_next for ln in rows_of[str(c["id"])]]
-    lines = [laid for ln in unlaid if (laid := _laid(ln, now, live))]
+    lines = [laid for ln in unlaid if (laid := _laid(ln, now, live, window))]
     lines.sort(key=lambda ln: ln["at"], reverse=True)
     counts = {w: sum(ln["n"] for ln in lines if w in ln["wins"]) for w in WINDOWS}
 
@@ -2701,24 +2732,6 @@ def _open_card(
     top = c["top"]
     wants = card_wants(got, str(top.get("qid") or ""), one_repo)
     status = _mail_status(str(c.get("status") or ""), wants)
-
-    def later(card: dict[str, Any]) -> None:
-        head = _row(top, one_repo, mentioned, now)
-        lines = _tree([_row(r, one_repo, mentioned, now) for r in c.get("rows") or []], head)
-        draw_wants(card["wants"])
-        n = items_n(card["wants"])
-        card.update(
-            top=head,
-            rows=[r for ln in lines for r in (ln["fold"] if "fold" in ln else [ln["row"]])],
-            lines=lines,
-            session=card_session(c, sessions),
-            # a Decide or Do item but a red PR draws its own Start session (TD-1246); so does an item *with you in
-            # <name>*, with its Open session (TD-1281); the header draws its own beside them where two or more count,
-            # none where one does (TD-1340)
-            items_start=n > 0,
-            items_n=n,
-        )
-
     return {
         **c,
         "status": status,
@@ -2733,8 +2746,119 @@ def _open_card(
         # the number per repo, each with its chip, where the home reads more than one (TD-901)
         "chips": not one_repo,
         "find": k.find,
-        "later": later,
+        "later": CardDrawing(partial(_open_value, c, one_repo, mentioned, now, sessions), _finish_open),
     }
+
+
+def _gathered_wants(wants: Mapping[str, Any]) -> dict[str, Any]:
+    """A card's `wants` as its value holds it: each item's fields, the row its renderer reads (`_ctx`), and the
+    renderer (`_paint`), which the digest leaves out (`cardkeep._clockless`)."""
+
+    def item(m: Mapping[str, Any]) -> dict[str, Any]:
+        out = {k: v for k, v in m.items() if k != "later"}
+        if later := m.get("later"):
+            row, extra = later.gather()
+            out.update(extra, _ctx=row, _paint=Painter(later.paint))
+        return out
+
+    return {
+        **wants,
+        **{g: [item(m) for m in wants.get(g) or ()] for g in (*WANTS, "with_you", "answered")},
+        "read": {line: [item(m) for m in xs] for line, xs in (wants.get("read") or {}).items()},
+    }
+
+
+def _drawn_wants(wants: Mapping[str, Any]) -> dict[str, Any]:
+    """A value's `wants` with every item drawn from its `_ctx` alone."""
+
+    def item(m: Mapping[str, Any]) -> dict[str, Any]:
+        out = {k: v for k, v in m.items() if k not in ("_ctx", "_paint")}
+        if paint := m.get("_paint"):
+            out["html"] = paint(m["_ctx"])
+        return out
+
+    return {
+        **wants,
+        **{g: [item(m) for m in wants.get(g) or ()] for g in (*WANTS, "with_you", "answered")},
+        "read": {line: [item(m) for m in xs] for line, xs in (wants.get("read") or {}).items()},
+    }
+
+
+def _open_value(
+    c: Mapping[str, Any],
+    one_repo: bool,
+    mentioned: Mapping[str, Any],
+    now: datetime,
+    sessions: Sessions,
+    card: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Everything a sent open card's drawing reads (§4.5 screen 12 *The Queue's own time* item 5, TD-4846): its first
+    step, each item's row and Start session, what names its rows, who holds it and each holder's limit word. No row
+    of it is shaped."""
+
+    def limited(r: Mapping[str, Any]) -> Mapping[str, Any]:
+        held = limited_holder(r.get("holder"), now)
+        return r if held is r.get("holder") else {**r, "holder": held}
+
+    rows = c.get("rows") or []
+    return {
+        "card": {
+            **{k: v for k, v in card.items() if k not in ("later", "wants")},
+            "top": limited(c["top"]),
+            "rows": [limited(r) for r in rows],
+        },
+        "wants": _gathered_wants(card["wants"]),
+        "one_repo": one_repo,
+        "mentioned": {q: mentioned[q] for r in [c["top"], *rows] if (q := str(r.get("qid") or "")) in mentioned},
+        "session": card_session(c, sessions),
+    }
+
+
+def _finish_open(value: Mapping[str, Any]) -> dict[str, Any]:
+    """An open card drawn from its value and nothing else."""
+    held, one_repo, mentioned = value["card"], value["one_repo"], value["mentioned"]
+    head = _row(held["top"], one_repo, mentioned, limit=False)
+    lines = _tree([_row(r, one_repo, mentioned, limit=False) for r in held["rows"]], head)
+    wants = _drawn_wants(value["wants"])
+    n = items_n(wants)
+    return {
+        **held,
+        "wants": wants,
+        "top": head,
+        "rows": [r for ln in lines for r in (ln["fold"] if "fold" in ln else [ln["row"]])],
+        "lines": lines,
+        "session": value["session"],
+        # a Decide or Do item but a red PR draws its own Start session (TD-1246); so does an item *with you in
+        # <name>*, with its Open session (TD-1281); the header draws its own beside them where two or more count,
+        # none where one does (TD-1340)
+        "items_start": n > 0,
+        "items_n": n,
+    }
+
+
+@dataclass(frozen=True)
+class CardDrawing:
+    """A card's second step in its two halves (§4.5 screen 12 *The Queue's own time* item 5, TD-4846): `gather` is
+    the one value everything its drawing reads, from the card as the load has marked it, and `finish` draws the card
+    from that value alone. Called, it is `draw_card`'s."""
+
+    gather: Callable[[Mapping[str, Any]], dict[str, Any]]
+    finish: Callable[[Mapping[str, Any]], dict[str, Any]]
+
+    def __call__(self, card: dict[str, Any]) -> None:
+        card.update(self.finish(self.gather(card)))
+
+
+class Painter:
+    """An item's renderer inside a value: how it is drawn and no part of what from (`cardkeep._clockless`)."""
+
+    __slots__ = ("paint",)
+
+    def __init__(self, paint: Callable[[Mapping[str, Any]], Any]) -> None:
+        self.paint = paint
+
+    def __call__(self, row: Mapping[str, Any]) -> Any:
+        return self.paint(row)
 
 
 def _card_entries(ents: list[Mapping[str, Any]], one_repo: bool, line: dict[str, Any]) -> None:
@@ -2956,10 +3080,20 @@ def _row_refs(card: Mapping[str, Any]) -> set[str]:
     return {_spelled(str(r.get("qid") or "")) for r in [card.get("top") or {}, *(card.get("rows") or ())]} - {""}
 
 
-def _side_later(card: dict[str, Any]) -> None:
-    """A kept or loose card's second step (`queue_view`): its items drawn, and the count that start a session."""
-    draw_wants(card["wants"])
-    card["items_n"] = items_n(card["wants"])
+def _side_value(card: Mapping[str, Any]) -> dict[str, Any]:
+    """A kept or loose card's value: its rows were shaped by its first step."""
+    return {
+        "card": {k: v for k, v in card.items() if k not in ("later", "wants")},
+        "wants": _gathered_wants(card["wants"]),
+    }
+
+
+def _finish_side(value: Mapping[str, Any]) -> dict[str, Any]:
+    wants = _drawn_wants(value["wants"])
+    return {**value["card"], "wants": wants, "items_n": items_n(wants)}
+
+
+_SIDE_DRAWING = CardDrawing(_side_value, _finish_side)
 
 
 def _side_status(wants: Mapping[str, Any]) -> str:
@@ -3020,7 +3154,7 @@ def _kept_card(
         "find": _find_text([top, *rows]),
         "session": {},
         "items_start": False,
-        "later": _side_later,
+        "later": _SIDE_DRAWING,
     }
 
 
@@ -3062,7 +3196,7 @@ def _loose_card(cid: str, got: Mapping[str, list[Any]] | None, one_repo: bool) -
         "find": _find_text([top]),
         "session": {},
         "items_start": False,
-        "later": _side_later,
+        "later": _SIDE_DRAWING,
     }
 
 

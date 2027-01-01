@@ -174,8 +174,8 @@
   </div>
   <div class="qsteps-said" data-steps-said hidden></div>
   <div class="qsteps-lines">
-    {%- for x in s.lines[:3] %}{{ step_line(x) }}{% endfor %}
-    {%- if s.lines | length > 3 %}<details class="qsteps-rest"><summary class="meta">{{ s.lines | length - 3 }} more</summary>{% for x in s.lines[3:] %}{{ step_line(x) }}{% endfor %}</details>{% endif %}
+    {%- for x in s.lines[:3] %}{{ x.markup }}{% endfor %}
+    {%- if s.lines | length > 3 %}<details class="qsteps-rest"><summary class="meta">{{ s.lines | length - 3 }} more</summary>{% for x in s.lines[3:] %}{{ x.markup }}{% endfor %}</details>{% endif %}
   </div>
 </div>
 {%- endmacro %}

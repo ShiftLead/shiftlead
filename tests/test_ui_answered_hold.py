@@ -368,7 +368,7 @@ def test_a_closed_carried_line_draws_the_row_answered_with_its_foot(tmp_path):
     to = {"id": "TD-61", "title": "the carried work", "for_page": "pickable", "added": DECIDED, "owner": "grinder"}
     (row,) = _rows(_board_repos(tmp_path, carried=[_carried("TD-60")], extra=[to]), [])
     a = row["answered"]
-    assert a["kind"] == "board" and a["asker"] == "TD-061" and a["board"]["to"] == ["TD-61"] and a["age"] == "1d"
+    assert a["kind"] == "board" and a["asker"] == "TD-061" and a["board"]["to"] == ["TD-61"] and a["days"] == "1d"
     html = _render(row)
     assert '<span class="st qans">answered — waiting on TD-061</span>' in html
     assert "you answered “Go” on the board, 1d ago — carried to TD-61" in plain_ages(html)
@@ -441,7 +441,7 @@ def test_a_kept_wait_keeps_its_age(tmp_path):
     (r,) = repos.values()
     r["ledger"]["entries"][0]["kept_waiting"] = {"decision (paul)": DECIDED}
     (row,) = _rows(repos, [])
-    assert row["answered"]["age"] == "1d" and f"on the board, 1d ago — it waits until {UNTIL}" in plain_ages(
+    assert row["answered"]["days"] == "1d" and f"on the board, 1d ago — it waits until {UNTIL}" in plain_ages(
         _render(row)
     )
 

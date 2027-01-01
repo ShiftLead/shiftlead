@@ -39,7 +39,10 @@ def test_three_open_step_entries_leave_up_next_for_the_box(tmp_path):
     s = box["steps"]
     assert s["n"] == 3 and s["open"] and s["ref"] == "TD-001"
     assert s["items"] == [{"card": f"m#TD-00{n}", "item": f"m#TD-00{n}"} for n in (1, 2, 3)]
-    html = str(templates.env.get_template("queue_ticket.html").module.steps(s))
+    module = templates.env.get_template("queue_ticket.html").module
+    for x in s["lines"]:  # as `cardkeep.draw_sent` gives each line its markup
+        x["markup"] = module.step_line(x)
+    html = str(module.steps(s))
     assert "entries each wait" in html and "finished" not in html and "data-done" not in html
     assert html.count('data-words="done"') == 3 and html.count('data-words="not yet"') >= 3
 
