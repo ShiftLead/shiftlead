@@ -2,22 +2,29 @@
  "id": "TD-4847",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4847",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4847",
  "pr": 7639,
- "entered_at": "2027-01-01T20:05:41Z",
+ "entered_at": "2027-01-01T20:07:57Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ff355b1a72d30408fe2498063a469bf0b830c0ee",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T20:05:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at ff355b1a72. I recomputed the figures from the builder's saved read (read1.json, twenty loads), the live /api/timing and the UI's journal. The medians and ranges, the five overlapped loads, eight of ten slow loads at 340 ms or more against 319 at most, the 239 ms for the four steps and no differing kept card all hold. One figure does not. 1. build-changing: docs/ledger/TD-4884.md, Fix: \"some 110 to 140 ms of each load's server total is in no step\" is false. Total less the slowest read, chips, attach, view, cards and render leaves 108 to 403 ms, a median 139; nine of the twenty loads are over 140. In the ten loads over a second it is 119 to 403, a median 172, and about 400 in the two slowest (warm 0 and warm 8). So it is no fixed cost: it grows on the very loads this entry is to cure, and the designer is told the opposite. Give the range and the median, and say that it grows on the slow loads. 2. minor: the same Fix names a late UI loop for \"the two other slow loads\" only (lag 204 and 305 ms). Of the eight counted as the home's, the slowest load of all (warm 8, 2.28 s) had lag 422 ms beside reads of 806, and cold 2 (1.02 s) had 124 beside 342. A late UI loop also lengthens an RPC as the page times it, so those two do not point at the home alone. Say so there; the design's \"The loads past it are held by the reads from the home\" would be truer as \"most of the loads past it\". Not counted as a finding: the branch now conflicts with main in docs/ledger/TD-3190.md (main gained TD-4851's log line in #7636). Take main's copy and run the ledger.py note again in the same push.",
+   "by": "ao-shiftlead-review-td-4847",
+   "to": "build",
+   "head": "ff355b1a72d30408fe2498063a469bf0b830c0ee",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4847",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T20:06:34Z",
+    "ended": "2027-01-01T20:07:57Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 209863,
+      "cache_write": 59028,
+      "input": 8,
+      "output": 2418,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5626
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T20:07:57Z"
   }
  ],
  "intent": null,
