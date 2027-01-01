@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -77,11 +78,17 @@ def test_a_second_load_draws_only_the_piece_checked_and_answers_the_same(monkeyp
     drawn.clear()
     second = ui.get(path)
     assert second.status_code == 200 and len(drawn) == min(cards, 1)
-    assert second.headers.get("etag") == first.headers.get("etag")
-    if "part=1" in path:
-        # a process that keeps nothing answers with the same validator
-        fresh = started(monkeypatch, tmp_path / "fresh", Home()).get(path)
-        assert fresh.headers["etag"] == first.headers["etag"]
+    assert _validator(second) == _validator(first)
+    # a process that keeps nothing answers with the same validator
+    fresh = started(monkeypatch, tmp_path / "fresh", Home()).get(path)
+    assert _validator(fresh) == _validator(first)
+
+
+def _validator(answer) -> str:
+    """A part's `ETag` header; a whole page's is on its lists, as `data-etag`."""
+    if found := answer.headers.get("etag"):
+        return found
+    return re.search(r'id="queuelists" data-etag="([^"]+)"', answer.text)[1]
 
 
 def test_after_a_build_that_changes_one_card_that_card_alone_is_drawn(monkeypatch, tmp_path, drawn):
@@ -247,7 +254,8 @@ def test_lines_outside_the_window_are_counted_ordered_and_found_but_not_laid():
     assert outside and all("age" not in x and "later" not in x for x in outside)
 
 
-# every field a clock word is read from, in the row kinds a card draws, each drawn by the card's own renderer
+# every field a clock word is read from, in the mail, ledger, permission, limited and stuck rows a card draws,
+# each drawn by the card's own renderer
 _AT = "2026-10-16T19:00:00+00:00"
 _MAIL = {"id": "m1", "from": "s-a-1", "from_name": "grinder", "at": _AT, "text": "TD-20: which way?", "on_row": ""}
 _ASKED = {"mid": "m1", "asker": "a", "name": "designer", "kind": "ask", "words": "you answered", "at": _AT}
