@@ -340,7 +340,7 @@ def test_a_live_teams_members_are_compact_and_the_header_drops_its_chips():
     assert "▾ 1 live · 1 ended</button>" in head and "working" not in unfolded and "1 working" in head
 
 
-def test_a_wound_down_team_shows_what_it_left():
+def test_a_stopped_team_shows_what_it_left():
     """§4.5a *team card: summary*, *card: compact* (TD-181, built by TD-192): a team whose members
     have all exited carries the three facets — the Repo facet from the live readings, TDs in motion
     from the claims the last records hold, and Doing, since nobody can be waiting — and its members
@@ -1175,7 +1175,7 @@ def test_the_flat_pages_rollup_counts_its_sessions_on_load_and_on_a_delta(tmp_pa
 
 def test_a_scheduled_team_with_nothing_live_says_when_it_starts(monkeypatch):
     """§4.5a team card **starts** note (§6 *Schedule*, TD-133 slice 3): a team whose schedule the settings
-    read carries says *starts at the reset · <t>* beside *stopped* or *wound down*, by the *stops* note's
+    read carries says *starts at the reset · <t>* beside *stopped*, by the *stops* note's
     formatter, from the read's `starts`; *held for a node's link* while a passed reset waits, *no reading
     yet* with no instant; nothing on a live team, nothing without a schedule."""
     from sessionorc.models import stop_note

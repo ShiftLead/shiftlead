@@ -2111,7 +2111,7 @@ def test_a_roles_message_line_is_on_the_view_the_titles_and_the_team_header(tmp_
     assert who[1].endswith("— an ask fills the seat → techlead-ao-1 (on call)")  # nobody holds the seat
     assert who[2] == "Grinder: its own card" and len(who) == 3  # plain carries no line
     row = {"name": "ao-grind", "roles": roles, "live": 3, "source": None, "projects": [], "manager": "manager-ao-1",
-           "techlead": "techlead-ao-1", "seats": [], "members": 2, "wound_down": None, "concluded": None}  # fmt: skip
+           "techlead": "techlead-ao-1", "seats": [], "members": 2}  # fmt: skip
     (g,) = [g for g in uiapp.team_groups(views, [row]) if g["team"] == "ao-grind"]
     head = uiapp.templates.get_template("group_head.html").render(g=g)
     # TD-252: the header draws no line; the team's help panel carries the lines under their paragraph

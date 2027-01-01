@@ -21,8 +21,6 @@ DEFS = [
         "techlead": "tl",
         "roles": [{"role": "manager", "names": ["lead"]}, {"role": "designer", "names": ["d1", "d2"]}],
         "seats": [{"name": "tl", "role": "techlead"}],
-        "wound_down": True,
-        "wound_down_age": "3h",
     },
 ]  # fmt: skip
 
@@ -226,7 +224,7 @@ def test_a_stopped_team_with_a_person_held_manager_stubs_no_person():
     card, and none named *person* (TD-1210)."""
     defs = [
         {"name": "solo", "repo": "samscrape", "manager": "person",
-         "roles": [{"role": "grinder", "names": ["s1", "s2"]}], "wound_down": True, "wound_down_age": "1h"},
+         "roles": [{"role": "grinder", "names": ["s1", "s2"]}]},
     ]  # fmt: skip
     repos = _repos()
     ms = [_s("s1", "exited", team="solo")]

@@ -42,7 +42,7 @@ def test_a_team_with_nothing_live_keeps_its_card_below_the_live_ones_and_no_team
     a group with no members, because its card is where Start lives."""
     (g,) = team_groups([sess("ao-a", "a", team="ao-grind", state="exited")])
     assert g["team"] == "ao-grind" and g["live"] == 0 and g["ids"] == ["ao-a"] and not g["defined"]
-    rows = [{"name": "zz-idle", "manager": "orc", "members": 2, "repo": "r", "project": "p", "wound_down": None}]
+    rows = [{"name": "zz-idle", "manager": "orc", "members": 2, "repo": "r", "project": "p"}]
     views = [sess("ao-a", "a", team="ao-grind", state="exited"), sess("ao-b", "b"), sess("ao-c", "c", team="live")]
     groups = team_groups(views, rows)
     assert [g["team"] for g in groups] == ["live", "", "ao-grind", "zz-idle"]  # live, No team, stopped
@@ -1649,8 +1649,8 @@ def test_a_defined_team_ends_its_grid_in_the_plus_card_and_no_team_has_none(monk
         {"id": "ao-sh", "name": "sh1", "state": "idle", "dir": "/tmp/x", "kind": "agent", "adapter": "shell"},
     ]
     rows = [
-        {"name": "live", "manager": "orc", "members": 1, "projects": ["p"], "wound_down": None},
-        {"name": "never-run", "manager": "orc", "members": 2, "projects": ["p"], "wound_down": None},
+        {"name": "live", "manager": "orc", "members": 1, "projects": ["p"]},
+        {"name": "never-run", "manager": "orc", "members": 2, "projects": ["p"]},
     ]
     vs = [view(r, records) for r in records]
     groups = team_groups(vs, rows)
@@ -1702,8 +1702,8 @@ def test_a_delta_carries_the_plus_card_for_a_defined_team_and_none_for_the_rest(
         {"id": "ao-sh", "name": "sh1", "state": "idle", "dir": "/tmp/x", "kind": "agent", "adapter": "shell"},
     ]
     rows = [
-        {"name": "live", "manager": "orc", "members": 1, "projects": ["p"], "wound_down": None},
-        {"name": "never-run", "manager": "orc", "members": 2, "projects": ["p"], "wound_down": None},
+        {"name": "live", "manager": "orc", "members": 1, "projects": ["p"]},
+        {"name": "never-run", "manager": "orc", "members": 2, "projects": ["p"]},
     ]
     heads = {h["team"]: h for h in render_heads(team_groups([view(r, records) for r in records], rows))}
     assert set(heads) == {"live", "never-run", "badge-only", ""}
@@ -1730,7 +1730,7 @@ def test_a_switched_team_ends_its_grid_in_the_plus_card_on_the_sessions_page(mon
             {"id": "ao-g1", "name": "b-1", "state": "working", "dir": "/tmp/r", "kind": "agent", "team": "sw-only"},
             {"id": "ao-x1", "name": "stray-1", "state": "idle", "dir": "/tmp/r", "kind": "agent", "team": "badge-only"},
         ]
-        rows = [{"name": "sw-def", "manager": "orc", "members": 1, "projects": ["p"], "wound_down": None}]
+        rows = [{"name": "sw-def", "manager": "orc", "members": 1, "projects": ["p"]}]
         marks = {"sw-only": {"started": {"since": "2026-12-08T00:00:00Z", "by": "person"}}}
         groups = team_groups([view(r, records) for r in records], rows, team_marks=marks)
         assert {g["team"]: g["plus"] for g in groups} == {"sw-only": True, "sw-def": True, "badge-only": False}

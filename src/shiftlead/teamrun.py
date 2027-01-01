@@ -655,7 +655,7 @@ def lanes(call: Call, org: orgmod.Org, name: str, host: str, *, no_lane: bool = 
     """What every lane the start creates holds before it (design §4.5a team card **Start**, *What the
     lanes hold, before the start*; TD-262, built by TD-265; TD-558, built by TD-563): the manager's where
     its role carries one and each member role's once — the lanes the team's records carry once it runs
-    — each read against its checkout's ledger as rules 6 and 8 read it (`ledger.lane_matches` over the
+    — each read against its checkout's ledger as rule 6 reads it (`ledger.lane_matches` over the
     home's `repos` reading), an entry counted only where nothing holds it and worded by what it counts
     under (`ledger.classify`, §4.4 *Whether a session can take an entry is one answer*): *grinder: 3
     pickable, 1 live check · designer: 0*. Returns `{line, empty, roles}`, `roles` as `{role: {n,

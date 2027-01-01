@@ -850,7 +850,7 @@ def parse_team(value: Any, drop: bool = False, switched: bool | None = None) -> 
 
     def on_work(v: Any) -> str:
         if v not in ON_WORK:
-            raise ValueError(f"on_work is ask, start or off (§6 rule 8), not {v!r}")
+            raise ValueError(f"on_work is ask, start or off, not {v!r}")
         return str(v)
 
     def flow(v: Any) -> str:

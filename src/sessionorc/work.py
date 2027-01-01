@@ -110,8 +110,9 @@ def begun_past(began: datetime, end: datetime) -> bool:
 def _how_stopped(r: Session) -> str | None:
     """One record's word on how its team stopped: `person`, `until`, or None for neither. Its end's own mark is
     `ended` where it stands, else `closer`: a Close after a kill never overrides the kill. The tick's close of a
-    Wind down's member, a rule 9 close and a record's close of itself read `person` where its mark's `by` or its
-    `wrapup_by` is the person's, and a manager's by the `wound_down_by` its close or `closed_for` carries (§4.9a
+    Wind down's member, an older record's rule 9 close and a record's close of itself read `person` where its
+    mark's `by` or its `wrapup_by` is the person's, and a manager's by the `wound_down_by` its close or
+    `closed_for` carries (§4.9a
     *What it leaves*, TD-1898)."""
     mark = r.ended if isinstance(r.ended, Mapping) else r.closer if isinstance(r.closer, Mapping) else {}
     if mark.get("by") == "person":

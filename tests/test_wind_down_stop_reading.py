@@ -1,8 +1,7 @@
-"""A Wind down's stop reading and the member-wise reading (design §4.9a *A Wind down marks its members*, *What it
-leaves*, §6 rule 8, TD-1898 Fix items 4 and 5): the tick's close of a marked member, a rule 9 close and a record's
+"""A Wind down's stop reading (design §4.9a *A Wind down marks its members*, *What it
+leaves*, TD-1898 Fix item 4): the tick's close of a marked member, an older record's rule 9 close and a record's
 close of itself read `person` where the mark or the wrap-up is the person's; a manager by its `wound_down_by`; an
-exit naming nobody by the person's mark where a later send cleared `wrapup_at`; and `finished_alone` replays nobody
-while the team is being ended, nor any record a Wind down closed or marked."""
+exit naming nobody by the person's mark where a later send cleared `wrapup_at`."""
 
 from __future__ import annotations
 

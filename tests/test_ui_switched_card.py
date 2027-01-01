@@ -72,17 +72,14 @@ def test_a_switched_team_a_file_still_defines_reads_its_mark_too():
             "members": 0,
             "repo": "ledgerboard",
             "project": "",
-            "wound_down": None,
         }
     ]
     assert acts(one(live(), STARTED, rows)) == {"stop"}
     assert acts(one(live(), STOPPED, rows)) == {"start"}
 
 
-def test_a_mark_wins_over_a_concluded_or_startable_reading_and_its_press_says_nothing_it_does_not_do():
+def test_a_mark_wins_over_a_flow_change_and_its_press_says_nothing_it_does_not_do():
     row = {"name": "lb-grind", "manager": "person", "members": 0, "repo": "ledgerboard", "project": "", "live": 1}
-    row |= {"wound_down": None, "concluded": {"names": ["build-td-1"], "at": "", "restart": False}}
-    row |= {"startable": {"closes": ["build-td-1"], "leaves": []}}
     flows = {"lb-grind": {"changed": [{"act": "rename", "line": "a is now b"}]}}
     for marks, want in ((STARTED, {"stop"}), (STOPPED, {"start"})):
         (g,) = [g for g in team_groups(live("idle"), [row], flows=flows, team_marks=marks) if g["team"] == "lb-grind"]
