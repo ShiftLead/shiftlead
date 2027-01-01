@@ -4,12 +4,17 @@ whose entry waits is no work order*, TD-3762)."""
 from __future__ import annotations
 
 import subprocess
+from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from test_queue import _cards, _rec, _repo
+from test_queue import _entry as _entry_text
+from test_stage_job_pass import World, facts, put, session, store  # noqa: F401 — `store` is a fixture
 
 from sessionorc import workorders
 from shiftlead import stage_job, stage_job_pass, teamrun
+from shiftlead.ui import ticket
 
 T0 = datetime(2026, 10, 12, 12, 0, tzinfo=UTC)
 HOUR = timedelta(hours=1)
@@ -125,10 +130,59 @@ async def test_the_tick_keeps_the_map_and_orders_the_pull_request_once_the_gate_
     assert agent._repos[root]["pr_orders"]["orders"] == []
 
 
-def test_a_job_already_open_goes_on_and_a_lost_one_is_offered_again():
-    """The seat's job is live while its pull request is open, whatever the orders say (`live_keys`)."""
-    assert stage_job.pr_objects([], {}, {}) == {}, "no order, so no new job"
-    assert "pr-5" in stage_job_pass.live_keys([], [_row()], {})
+@pytest.mark.parametrize("draft", [False, True], ids=["gated", "made a draft"])
+def test_a_job_already_open_goes_on_and_a_lost_one_is_offered_again(store, draft):  # noqa: F811
+    """§4.4, *A job already open goes on*: its pull request is no order any more, and the job is read as before."""
+    row = _row(draft=draft)
+    held = {"5": {"entry": "TD-663", "on": "until", "why": "TD-663 waits until 2027-01-10"}}
+    orders, _, _ = workorders.red_prs([row], [], T0 + 3 * HOUR, {}, HOUR, entry_waits=held)
+    objects = stage_job.pr_objects(orders, {}, {})
+    assert orders == [] and objects == {}
+    put(store, "pr-5", "unheld-pull-requests", holder="s-9", pr=5)
+    live = stage_job_pass.live_keys(orders, [row])
+
+    def run(**sessions):
+        w = World()
+        f = facts(live=live, rows=(row,), sessions=sessions)
+        (got,) = stage_job_pass.seat_pass(store, "unheld-pull-requests", objects, f, w.reach())
+        return got, w
+
+    got, w = run(**{"s-9": session("s-9", ref="pr:5")})
+    assert got.act is None and w.started == w.ended == [] and not store.job("pr-5").get("closed_at")
+    got, w = run()  # its session is lost
+    assert got.act.name == "offer-again" and w.started == ["pr-5"] and not store.job("pr-5").get("closed_at")
+
+
+def _card_of(tmp_path, wait: Mapping[str, str], blocked: str, *, claimed: bool = False) -> dict:
+    """The Queue card of one entry whose green pull request `wait` holds, read through the tick's map."""
+    gates = {"Blocked_by": blocked} if blocked else {}
+    root, r = _repo(tmp_path, "r", [_entry_text(663, "a change", Priority="High", **gates)])
+    r["prs"]["open"] = [{"number": 5, "branch": "td663-x", "checks": "green"}]
+    r["pr_orders"] = {"entry_waits": {"5": dict(wait)}}
+    records = [_rec("build-1", root, "TD-663")] if claimed else []
+    (card,) = _cards({root: r}, records)["cards"]
+    return card
+
+
+@pytest.mark.parametrize(
+    ("on", "why", "blocked", "word", "said"),
+    [
+        ("until", "TD-663 waits until 2027-01-10", "", "Jan 10", "waits until then"),
+        ("event", "TD-663 waits on event (flake)", "", "Event", "waits on event (flake)"),
+        ("decision", "TD-663 waits on decision (techlead)", "decision (techlead)", "Blocked",
+         "waits on decision (techlead)"),
+    ],
+)  # fmt: skip
+def test_the_card_of_a_green_pull_request_whose_entry_waits_says_the_wait(tmp_path, on, why, blocked, word, said):
+    card = _card_of(tmp_path, {"entry": "TD-663", "on": on, "why": why}, blocked)
+    assert card["group"] == "in_progress"
+    b = ticket.block(card)
+    assert (b["word"], [x["text"] for x in b["lines"]], b["css"]) == (word, [said, "#5"], "waiting")
+
+
+def test_a_claimed_entrys_card_reads_in_review_as_before(tmp_path):
+    wait = {"entry": "TD-663", "on": "until", "why": "TD-663 waits until 2027-01-10"}
+    assert ticket.block(_card_of(tmp_path, wait, "", claimed=True))["word"] == "In review"
 
 
 def _page_reading(root: str, waits: dict, **kw) -> dict:
