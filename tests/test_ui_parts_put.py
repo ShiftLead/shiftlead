@@ -154,7 +154,8 @@ def test_a_part_last_put_a_minute_ago_is_put_again_and_a_card_by_its_next_delta(
     assert making(s, w, RESEND - 0.1) == (None, set())
     assert "html" not in delta(s, w, "a", RESEND - 0.1)
     msg, _ = making(s, w, RESEND)
-    assert set(msg) == {"event", "groups", "rollup"} and {"html", "summary", "plus", "lanes"} <= set(msg["groups"][1])
+    assert set(msg) == {"event", "groups", "rollup"}
+    assert {"html", "summary", "facet", "plus", "lanes"} <= set(msg["groups"][1])
     assert "html" in delta(s, w, "a", RESEND)
 
 

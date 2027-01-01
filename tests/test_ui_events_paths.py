@@ -85,7 +85,7 @@ def test_a_gone_carries_the_groups_on_the_full_stream_even_unchanged_and_nothing
     pushed = first_then({"event": "gone", "id": "ghost"})
     evs = received(client(monkeypatch, tmp_path, pushed, wait=0), "/events")
     (went,) = [e for e in evs if e["event"] == "gone"]
-    parts = ("html", "summary", "plus", "lanes")
+    parts = ("html", "summary", "facet", "plus", "lanes")
     listed = [{k: v for k, v in g.items() if k not in parts} for g in evs[0]["groups"]]
     assert went["id"] == "ghost" and went["groups"] == listed and "rollup" not in went
     light = received(client(monkeypatch, tmp_path, pushed, wait=0), "/events?light=1")
