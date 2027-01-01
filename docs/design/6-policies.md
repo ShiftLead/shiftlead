@@ -3435,27 +3435,35 @@ is agent code and needs no grant; a session doing the same work does.
     - **It tells of a Queue that keeps the browser busy** (TD-4492; built by TD-4496, the reads in
       `scripts/smoke_tasks.py`): last of all, the browser half reads the main thread's tasks of `/queue` and
       `/queue?filter=needs-you` as §4.5 *Responsiveness* rule 4 (*How the figure is read*) says, three reads of each,
-      the two pages in turn, each after a load that is not read, one browser context a page so its cache is warm. A read
+      the two pages in turn, each after a load that is not read. Each page is read in a browser of its own with a profile
+      on disk, in a temporary folder removed after the run however it ended (the smoke makes that folder, so a child it
+      cuts leaves none behind), and three loads that are not read come before a page's first read (built by TD-4850;
+      *How the figure is read*). A read
       is a Playwright trace of one load up to five seconds after its first paint, not ten: no unasked re-read is sent
       before that, so it holds the load's own tasks, and the hidden document (above), on which a re-read draws whole,
-      does not change it. Each page is to be read from a profile on disk, loaded three times unread before its first
-      read (TD-4850, *designed, not built*; *How the figure is read*). A page that says its rows are still loading is
-      not read. The log has a line a page, its median by processor time and by the clock, the size of the largest task of any read and the load (the median of the
+      does not change it. A page that says its rows are still loading is not read, and a read whose trace does not show
+      `app.js` taken from the profile's code cache is no figure (*not judged: 0 of 3 reads (app.js compiled afresh)*).
+      The log has a line a page, its median by processor time and by the clock, the size of the largest task of any read
+      and the load (the median of the
       one-minute loads as the reads started): *tasks Queue /queue · 176 ms of processor time (427 by the clock),
       largest 98 · load 30.1 on 24 CPUs*. Over 300 ms at a load the rule judges at, the promote's note has a line,
       *Queue keeps the browser busy: 340 ms of tasks over 300 ms after the first paint — load 30.1 on 24 CPUs* (*Queue,
       needs you* for the other); past that load the log's line ends *not judged* and the note has none. A page with
       fewer than three figures judges nothing, the log saying why (*tasks Queue /queue · not judged: 0 of 3 reads (the
       rows are still loading)*): a browser that gives no trace, or one with no processor times, a read that failed, or
-      no time left. A read's trace is stopped only once the main thread has answered after the window, waited for up to
+      no time left, or `app.js` not from the cache. A read's trace is stopped only once the main thread has answered
+      after the window, waited for up to
       10 seconds, since a task still running as a trace stops is not in it (past that the page is not read, the log
       saying why). It fails nothing. It takes some 40 seconds, starts no read that could end past `DEADLINE` (a read's
-      two loads at their bound, its window and that wait, 55 seconds), and is counted in the child's uncut timeout; a
+      loads at their bound, its window and that wait: 95 seconds for a page's first read, 55 for each after), and is
+      counted in the child's uncut timeout; a
       child cut in these reads, or exiting nonzero in them (a browser that died, say), has failed nothing, since its
       pages are done, and the log says the exit. The reading before the install skips them, and so does a
       run where a page has failed other than by being slow, which fails the build at once. The two reads by hand are the
-      same functions: `scripts/smoke.py --tasks` reads the installed UI's two pages, or those of an address given after
-      it, and exits, `--reads` (nine) reads of each over `--window` (ten) seconds, printing each read and the medians;
+      same functions: `scripts/smoke.py --tasks` reads the installed UI's two Queue pages, or those of an address given
+      after
+      it, and exits (`--page /`, repeatable, reads the pages named in their place: the Sessions page among them),
+      `--reads` (nine) reads of each over `--window` (ten) seconds, printing each read and the medians;
       over ten seconds a re-read can land, and a hidden document would draw it whole, so there the document stays seen
       and the two places it says so to the home are changed in the page before they are sent: its stream's `visible` is
       sent false, and its count read goes without `watching` (never by Playwright's routing of requests, which turns the

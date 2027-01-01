@@ -9,6 +9,7 @@ import socket
 import subprocess
 import threading
 import time
+from pathlib import Path
 
 import pytest
 import uvicorn
@@ -71,7 +72,7 @@ def test_a_trace_without_processor_times_gives_no_figure(events):
 def _rows(ms: float, load: float, route: str = "/queue", n: int = 3, **kw) -> list[dict]:
     name = dict((r, p) for p, r in tasks.PAGES)[route]
     row = {"tasks": name, "route": route, "ms": ms, "clock": 427.0, "largest": 98.0, "load": load, "rereads": []}
-    return [row | kw for _ in range(n)]
+    return [row | {"cached": True} | kw for _ in range(n)]
 
 
 def _half(rows: list[dict]) -> list[dict]:
@@ -119,13 +120,44 @@ def test_a_page_not_read_is_said_in_the_log_with_why(tmp_path, stub, capsys):  #
     assert f"tasks Queue, needs you {NEEDS} · not judged: 0 of 3 reads (no time left before the deadline)" in lines
 
 
+def _compile(consumed: int | None = None, url: str = "http://ui/static/app.js?v=1", rejected: bool = False) -> dict:
+    data = {"url": url} | ({"consumedCacheSize": consumed, "cacheRejected": rejected} if consumed is not None else {})
+    return {"name": "v8.compile", "ph": "X", "ts": PAINT, "pid": MAIN[0], "tid": MAIN[1], "args": {"data": data}}
+
+
+def _trace(*compiles: dict, ms: float = 70) -> bytes:
+    return json.dumps({"traceEvents": [_paint(), _task(10, 80, ms), *compiles]}).encode()
+
+
+@pytest.mark.parametrize(
+    "compiles,cached",
+    [
+        ((_compile(2000),), True),
+        ((_compile(),), False),
+        ((_compile(2000, rejected=True),), False),
+        ((_compile(2000), _compile()), False),
+        ((), None),
+        ((_compile(2000, url="http://ui/static/other.js"),), None),
+    ],
+)
+def test_a_trace_says_whether_app_js_came_from_the_cache(compiles, cached):
+    assert tasks.cache_of(json.loads(_trace(*compiles))["traceEvents"]) is cached
+
+
+CACHED = _trace(_compile(2000))
+
+
 class _Traced:
-    """A fake browser for the reads: `loading` pages say their rows are loading, `trace` is what tracing gives."""
+    """A fake `chromium` for the reads: `loading` pages say their rows are loading, `trace` is what tracing gives."""
 
-    def __init__(self, loading: tuple[str, ...] = (), trace: bytes | Exception = b""):
+    def __init__(self, loading: tuple[str, ...] = (), trace: bytes | Exception = CACHED):
         self.loading, self.trace, self.contexts, self.gotos = loading, trace, [], []
+        self.profiles: list[Path] = []
 
-    def new_context(self, service_workers):
+    def launch_persistent_context(self, profile, service_workers):
+        profile.mkdir()
+        (profile / "Code Cache").write_text("x")
+        self.profiles.append(profile)
         self.contexts.append(context := _Context(self))
         return context
 
@@ -139,10 +171,13 @@ class _Traced:
 
 class _Context:
     def __init__(self, browser: _Traced):
-        self.browser, self.scripts = browser, []
+        self.browser, self.scripts, self.closed = browser, [], False
 
     def add_init_script(self, script):
         self.scripts.append(script)
+
+    def close(self):
+        self.closed = True
 
     def new_page(self):
         browser = self.browser
@@ -169,18 +204,64 @@ class _Context:
         return Page()
 
 
-def _reads(browser, capsys, end: float | None = None, bound: float = 20.0) -> list[dict]:
-    tasks.smoke_reads(browser, "http://ui", bound, time.monotonic() + 3600 if end is None else end, "init")
+def _reads(browser, capsys, end: float | None = None, bound: float = 20.0, root: Path | None = None) -> list[dict]:
+    end = time.monotonic() + 3600 if end is None else end
+    tasks.smoke_reads(browser, "http://ui", bound, end, "init", root)
     return [r for r in map(json.loads, capsys.readouterr().out.splitlines()) if "tasks" in r]
 
 
-def test_the_reads_are_three_of_each_in_turn_one_context_a_page_each_after_an_unread_load(capsys):
-    trace = json.dumps({"traceEvents": [_paint(), _task(10, 80, 70)]}).encode()
-    browser = _Traced(trace=trace)
-    rows = _reads(browser, capsys)
-    assert [r["route"] for r in rows] == ["/queue", NEEDS] * 3 and all(r["ms"] == 70.0 for r in rows)
+def test_three_unread_loads_before_a_pages_first_read_one_profile_a_page_and_none_after(tmp_path, capsys):
+    browser = _Traced()
+    rows = _reads(browser, capsys, root=tmp_path)
+    assert [r["route"] for r in rows] == ["/queue", NEEDS] * 3 and all(r["ms"] == 70.0 and r["cached"] for r in rows)
     assert [c.scripts for c in browser.contexts] == [["init"], ["init"]]
-    assert browser.gotos == [f"http://ui{r}" for r in ["/queue", "/queue", NEEDS, NEEDS] * 3]
+    # each read is its unread loads and the traced one: three unread before a page's first, one before each later
+    first, later = ([f"http://ui{r}"] * n for r, n in (("/queue", 4), ("/queue", 2)))
+    needs_first, needs_later = [f"http://ui{NEEDS}"] * 4, [f"http://ui{NEEDS}"] * 2
+    assert browser.gotos == first + needs_first + (later + needs_later) * 2
+    assert len(set(browser.profiles)) == 2 and all(c.closed for c in browser.contexts)
+    assert not list(tmp_path.iterdir())
+
+
+def test_a_failed_runs_profile_folder_is_removed_too(tmp_path, capsys):
+    class Interrupted(_Traced):
+        def start_tracing(self, page, categories):
+            raise KeyboardInterrupt  # what no read catches
+
+    browser = Interrupted()
+    with pytest.raises(KeyboardInterrupt):
+        _reads(browser, capsys, root=tmp_path)
+    assert browser.profiles and all(c.closed for c in browser.contexts) and not list(tmp_path.iterdir())
+
+
+def test_the_childs_profiles_are_in_a_folder_the_smoke_removes_even_where_it_cuts_the_child(tmp_path, monkeypatch):
+    got = []
+
+    def run(argv, *a, **kw):
+        got.append(folder := Path(argv[argv.index("--profiles") + 1]))
+        (folder / "smoke-profiles-x").mkdir()  # the child's, left behind by a cut
+        raise subprocess.TimeoutExpired(argv, kw["timeout"])
+
+    monkeypatch.setattr(sm.subprocess, "run", run)
+    sm.browser(tmp_path / "python", "http://ui")
+    assert got and not got[0].exists()
+
+
+def test_a_read_that_compiled_app_js_afresh_is_said_and_not_judged(capsys):
+    rows = _reads(_Traced(trace=_trace(_compile(), ms=900)), capsys)
+    lines, note = tasks.judge(rows, 24)
+    assert lines[0] == f"tasks Queue /queue · not judged: 0 of 3 reads ({tasks.FRESH})" and not note
+
+
+def test_a_read_whose_trace_says_nothing_of_app_js_is_not_judged():
+    lines, note = tasks.judge(_rows(900, 10, cached=None), 24)
+    assert lines[0].endswith(f"not judged: 0 of 3 reads ({tasks.UNSAID})") and not note
+
+
+def test_a_read_from_the_cache_is_judged_and_one_that_was_not_is_left_out_of_the_median():
+    rows = _rows(340, 10) + _rows(5000, 10, n=1, cached=False)
+    lines, note = tasks.judge(rows, 24)
+    assert "340 ms of processor time" in lines[0] and note
 
 
 @pytest.mark.parametrize(
@@ -197,13 +278,12 @@ def test_a_read_that_cannot_be_made_says_why_and_raises_nothing(capsys, browser,
 
 def test_a_browser_lost_in_the_first_pages_read_leaves_the_other_pages_reads_said_not_raised(capsys):
     class Dies(_Traced):
-        def new_context(self, service_workers):
+        def launch_persistent_context(self, profile, service_workers):
             if self.contexts:
                 raise RuntimeError("Target closed")
-            return super().new_context(service_workers)
+            return super().launch_persistent_context(profile, service_workers)
 
-    trace = json.dumps({"traceEvents": [_paint(), _task(10, 80, 70)]}).encode()
-    rows = _reads(Dies(trace=trace), capsys)
+    rows = _reads(Dies(), capsys)
     assert [r.get("not_read") for r in rows] == [None, "RuntimeError: Target closed"] * 3
 
 
@@ -221,7 +301,9 @@ def test_the_childs_exit_fails_nothing_once_the_task_reads_have_begun(tmp_path, 
 
 def test_no_read_starts_that_could_end_past_the_time_left(capsys):
     browser = _Traced()
-    rows = _reads(browser, capsys, end=time.monotonic() + tasks.worst(20.0) - 1)
+    # time for a later read's two loads is not time for a first read's four
+    assert tasks.worst(20.0) < tasks.worst(20.0, unread=tasks.WARM)
+    rows = _reads(browser, capsys, end=time.monotonic() + tasks.worst(20.0, unread=tasks.WARM) - 1)
     assert [r["not_read"] for r in rows] == [tasks.NO_TIME] * 6 and not browser.gotos
 
 
@@ -233,7 +315,7 @@ def test_the_uncut_timeout_grows_by_the_reads_and_the_child_is_told_what_is_left
         return subprocess.CompletedProcess(argv, 0, "", "")
 
     monkeypatch.setattr(sm.subprocess, "run", run)
-    assert tasks.reads_bound(sm.PAGE_BOUND) == 330.0
+    assert tasks.reads_bound(sm.PAGE_BOUND) == 410.0  # 2 × (95 + 2 × 55)
     sm.browser(tmp_path / "python", "http://ui", timeout=123.0)
     argv, timeout = got[0]
     assert timeout == 123.0 and argv[argv.index("--tasks-left") + 1] == "123"
@@ -273,19 +355,28 @@ def test_tasks_by_hand_runs_under_the_smoke_venv_against_the_installed_ui_or_the
     (venv / "bin").mkdir(parents=True)
     (venv / "bin" / "python").touch()
     assert sm.tasks("", 9, 10.0, unit=tmp_path / "none", venv=venv) == 0
-    assert got[0][2:] == ["--browser", "http://127.0.0.1:8765", "--tasks", "--reads", "9", "--window", "10"]
+    assert got[0][2:-2] == ["--browser", "http://127.0.0.1:8765", "--tasks", "--reads", "9", "--window", "10"]
+    assert got[0][-2] == "--profiles" and not Path(got[0][-1]).exists()
     assert sm.tasks("http://scratch:1", 3, 5.0, venv=venv) == 0 and got[1][3] == "http://scratch:1"
     assert sm.tasks("", 9, 10.0, venv=tmp_path / "no-venv") == 1 and len(got) == 2
+    assert sm.tasks("", 5, 10.0, ["/"], venv=venv) == 0 and got[2][-4:-2] == ["--page", "/"]
+    assert sm.task_pages(["/", "/nowhere"]) == (("Sessions", "/"), ("/nowhere", "/nowhere"))
+    assert sm.task_pages(None) == tasks.PAGES
 
 
 # A page that works its main thread after its first paint (a fixed amount of work, so its processor time does not
 # depend on the machine's load), and says it is looked at every way `app.js` could tell the home, plus every way it
 # could send something but a GET. Its quiet view does the same and no work.
-PAGE = """<!doctype html><html><body><p>Queue</p><iframe name=sink hidden></iframe>
+APP_JS = "".join(f"function f{i}(a) {{ return a + {i}; }}\n" for i in range(200))
+
+PAGE = """<!doctype html><html><body><p>Queue</p><script src="/static/app.js"></script>
+<iframe name=sink hidden></iframe>
 <form method=post action=/sent target=sink><input name=x></form><script>
 const ws = new WebSocket(`ws://${location.host}/events`);
 ws.onopen = () => { ws.send(JSON.stringify({ visible: document.visibilityState === "visible" }));
-  ws.send(JSON.stringify({ seen: document.visibilityState })); };
+};
+// said by a page still open a second on: an unread load's page, closing, reads as hidden
+setTimeout(() => ws.send(JSON.stringify({ seen: document.visibilityState })), 1000);
 fetch("/api/person/inbox?counts=1&watching=1");
 setTimeout(() => fetch("/queue?part=1&watching=1"), 200);  // a re-read, after the paint
 fetch("/sent", { method: "POST", body: "x" });
@@ -320,6 +411,10 @@ def queue_pages():
         async for text in ws.iter_text():
             said.append(json.loads(text))
 
+    @app.get("/static/app.js")
+    async def app_js():
+        return Response(APP_JS, media_type="text/javascript", headers={"Cache-Control": "max-age=3600"})
+
     @app.get("/late/queue")  # quiet but for one long task that starts inside a 3 s window and ends past it
     async def late():
         return HTMLResponse(PAGE.replace("BUSY", "false").replace("LATE", "true"))
@@ -330,6 +425,10 @@ def queue_pages():
             return Response("{}", media_type="application/json")
         busy = "false" if "filter" in request.query_params else "true"
         return HTMLResponse(PAGE.replace("BUSY", busy).replace("LATE", "false"))
+
+    @app.get("/")  # the Sessions page: quiet, and saying all that a Queue page says
+    async def sessions():
+        return HTMLResponse(PAGE.replace("BUSY", "false").replace("LATE", "false"))
 
     @app.get("/{route:path}")
     async def other(route: str):
@@ -354,10 +453,24 @@ def test_tasks_reads_a_busy_page_apart_from_a_quiet_one_and_tells_the_home_nothi
     ms = {ln.split(" · ")[0]: int(ln.split(" · ")[1].split()[0]) for ln in p.stdout.splitlines() if "median" in ln}
     assert ms["median Queue /queue"] > 100 > ms["median Queue, needs you /queue?filter=needs-you"], p.stdout
     assert "re-read landed, with body (200)" in p.stdout
+    assert p.stdout.count("app.js from the cache") == 2, p.stdout  # a real browser's profile, after its unread loads
     assert {method for method, _, _ in asked} == {"GET"}
     assert not any("watching" in query for _, _, query in asked)
     assert [m for m in said if "visible" in m] and not any(m.get("visible") for m in said)
     assert {m["seen"] for m in said if "seen" in m} == {"visible"}  # the document stays seen: a re-read draws
+
+
+@pytest.mark.integration
+def test_tasks_reads_the_sessions_page_when_asked_by_get_alone(queue_pages, browser_python):
+    url, said, asked = queue_pages
+    argv = [browser_python, str(SCRIPT), "--browser", url, "--tasks", "--page", "/", "--reads", "1", "--window", "3"]
+    p = subprocess.run(argv, capture_output=True, text=True, timeout=120)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "median Sessions / ·" in p.stdout and "Queue" not in p.stdout
+    assert {path for _, path, _ in asked if not path.startswith("/static")} <= {"/", "/queue", "/api/person/inbox"}
+    assert {method for method, _, _ in asked} == {"GET"}
+    assert not any("watching" in query for _, _, query in asked)
+    assert [m for m in said if "visible" in m] and not any(m.get("visible") for m in said)
 
 
 @pytest.mark.integration

@@ -75,8 +75,8 @@ HTTP half alone judges.
     "$HOME/.local/share/shiftlead-venv/bin/python" scripts/smoke.py --tasks
 
 `--tasks` reads the installed UI's two Queue pages (or those of an address given after it) the same way by hand,
-`--reads` reads of each over `--window` seconds, prints each read and the medians, and exits: the page stays seen, so
-a re-read draws as a person's does, and every request but a GET is answered in the page (`smoke_tasks.SILENT`).
+`--reads` reads of each over `--window` seconds, prints each read and the medians, and exits; `--page /` (repeatable)
+reads the pages named in their place. The page stays seen, so a re-read draws as a person's does, and every request but a GET is answered in the page (`smoke_tasks.SILENT`).
 """
 
 from __future__ import annotations
@@ -162,7 +162,7 @@ MISSING = object()  # no reading before the install of a route or read
 def browser_timeout(bound: float = PAGE_BOUND, pause: float = RETRY_PAUSE) -> float:
     """The browser half's uncut timeout: every load it may make at its bound — a page's two loads and its one
     retry with the pause before it, five pages, then the Queue's task reads (`smoke_tasks.reads_bound`) — and
-    `BROWSER_SLACK` (765 s at the smoke's own bounds)."""
+    `BROWSER_SLACK` (845 s at the smoke's own bounds)."""
     return len(PAGES) * (2 * bound + pause + bound) + smoke_tasks.reads_bound(bound) + BROWSER_SLACK
 
 
@@ -907,7 +907,10 @@ def browser(
     argv += ["--tasks-left", f"{timeout:g}"]  # no task read starts that could end past it
     cut = False
     try:
-        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        # the task reads' profiles are made in a folder of this process's, so a child that is cut leaves none behind
+        with smoke_tasks.profiles() as folder:
+            argv += ["--profiles", str(folder)]
+            p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
         out, err, code = p.stdout, p.stderr, p.returncode
     except subprocess.TimeoutExpired as e:
         out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -963,6 +966,7 @@ def browse(
     once: bool = False,
     settle: float = 0.0,
     tasks_left: float | None = None,
+    profiles: str | None = None,
 ) -> int:
     """`--browser`, under the smoke venv: each page loaded twice in headless Chromium, the second with the
     first's cache; one JSON line per page, its `error` an uncaught script error or a load that failed, its `dom`
@@ -981,7 +985,8 @@ def browse(
 
     With `tasks_left` (`--tasks-left`, the smoke's, never `--once`'s), the Queue's task reads come last
     (`smoke_tasks.smoke_reads`), none that could end past that many seconds from the start; a page that failed, other
-    than by being slow, leaves them out, since the build is failed for it at once."""
+    than by being slow, leaves them out, since the build is failed for it at once. Their browsers' profiles are made
+    in `profiles` (`--profiles`), else in the temp directory."""
     retried = set(retried or ())
     started = time.monotonic()
     try:
@@ -1051,7 +1056,7 @@ def browse(
                 print(json.dumps({"page": page, "route": route, "widths": _widths(pg, bound)}), flush=True)
             pg.close()
         if tasks_left is not None and not once and not failed:
-            smoke_tasks.smoke_reads(b, base, bound, started + tasks_left, UNSEEN)
+            smoke_tasks.smoke_reads(pw.chromium, base, bound, started + tasks_left, UNSEEN, profiles)
     finally:
         try:
             b.close()
@@ -1096,7 +1101,20 @@ def _load_once(pg: Any, page: str, route: str, base: str, bound: float, errors: 
     return {"page": page, "route": route, "error": error, "load": secs, "slow": slow}
 
 
-def tasks_browse(base: str, bound: float, reads: int, window: float) -> int:
+def task_pages(routes: list[str] | None) -> tuple[tuple[str, str], ...]:
+    """`--page`'s routes as `(name, route)`, the Queue's two where none is given."""
+    names = {route: name for name, route in PAGES + smoke_tasks.PAGES}
+    return tuple((names.get(r, r), r) for r in routes) if routes else smoke_tasks.PAGES
+
+
+def tasks_browse(
+    base: str,
+    bound: float,
+    reads: int,
+    window: float,
+    routes: list[str] | None = None,
+    profiles: str | None = None,
+) -> int:
     """`--browser --tasks`, under the smoke venv: the reads by hand (`smoke_tasks.by_hand`)."""
     try:
         from playwright.sync_api import sync_playwright
@@ -1107,7 +1125,8 @@ def tasks_browse(base: str, bound: float, reads: int, window: float) -> int:
         print(f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}", file=sys.stderr, flush=True)
         return UNAVAILABLE
     try:
-        return smoke_tasks.by_hand(b, base, bound, reads, window, os.cpu_count())
+        pages = task_pages(routes)
+        return smoke_tasks.by_hand(pw.chromium, base, bound, reads, window, os.cpu_count(), pages, profiles)
     finally:
         try:
             b.close()
@@ -1115,7 +1134,15 @@ def tasks_browse(base: str, bound: float, reads: int, window: float) -> int:
             pw.stop()
 
 
-def tasks(url: str, reads: int, window: float, *, unit: Path = UNIT, venv: Path = SMOKE_VENV) -> int:
+def tasks(
+    url: str,
+    reads: int,
+    window: float,
+    routes: list[str] | None = None,
+    *,
+    unit: Path = UNIT,
+    venv: Path = SMOKE_VENV,
+) -> int:
     """`--tasks`, at a person's or a live check's hand: the reads of `url`, else of the installed UI, under the smoke
     venv's python."""
     python = venv / "bin" / "python"
@@ -1123,7 +1150,10 @@ def tasks(url: str, reads: int, window: float, *, unit: Path = UNIT, venv: Path 
         print(SKIPPED, flush=True)
         return 1
     argv = [str(python), str(Path(__file__).resolve()), "--browser", url or base_of(*address(unit)), "--tasks"]
-    return subprocess.run(argv + ["--reads", str(reads), "--window", f"{window:g}"]).returncode
+    argv += ["--reads", str(reads), "--window", f"{window:g}"]
+    argv += [a for route in routes or () for a in ("--page", route)]
+    with smoke_tasks.profiles() as folder:
+        return subprocess.run(argv + ["--profiles", str(folder)]).returncode
 
 
 def setup(venv: Path = SMOKE_VENV) -> int:
@@ -1296,6 +1326,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--once", action="store_true", help=argparse.SUPPRESS)  # `--before`'s browser half
     ap.add_argument("--tasks-left", type=float, default=None, help=argparse.SUPPRESS)
     ap.add_argument("--tasks", nargs="?", const="", metavar="URL", help="read the Queue's long tasks, then exit")
+    ap.add_argument("--page", action="append", metavar="ROUTE", help="with --tasks: a page to read in the Queue's place")
+    ap.add_argument("--profiles", default=None, help=argparse.SUPPRESS)
     ap.add_argument("--reads", type=int, default=smoke_tasks.HAND_READS, help="with --tasks: reads of each page")
     window = smoke_tasks.HAND_WINDOW
     ap.add_argument("--window", type=float, default=window, help="with --tasks: seconds after the first paint")
@@ -1303,13 +1335,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.setup:
         return setup()
     if args.browser and args.tasks is not None:
-        return tasks_browse(args.browser, args.bound, args.reads, args.window)
+        return tasks_browse(args.browser, args.bound, args.reads, args.window, args.page, args.profiles)
     if args.browser:
         retried = {r for r in args.retried.split(",") if r}
         left = args.tasks_left
-        return browse(args.browser, args.bound, args.pause, retried, args.once, settle=args.settle, tasks_left=left)
+        return browse(
+            args.browser, args.bound, args.pause, retried, args.once,
+            settle=args.settle, tasks_left=left, profiles=args.profiles,
+        )  # fmt: skip
     if args.tasks is not None:
-        return tasks(args.tasks, args.reads, args.window)
+        return tasks(args.tasks, args.reads, args.window, args.page)
     sha = os.environ.get("SHIFTLEAD_PROMOTE_SHA") or None
     frm = os.environ.get("SHIFTLEAD_PROMOTE_FROM") or None
     if args.before:
