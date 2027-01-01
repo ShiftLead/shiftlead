@@ -2,18 +2,19 @@
  "id": "TD-4884",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4884",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4884",
  "pr": 7647,
- "entered_at": "2027-01-01T21:52:39Z",
+ "entered_at": "2027-01-01T21:56:54Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "95feec8d1e258f5171327e3219c8dee49e0c668f",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "95feec8d1e258f5171327e3219c8dee49e0c668f",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T21:52:39Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready to merge at 95feec8d1e. 2 findings of my own, both minor; neither changes what is built. The first read's five still stand as minors for TD-4892/TD-4893; I checked its first two in the code and they hold. 1. minor. Item 6 says list is live and never a build behind. The home pushes a record only when it is marked by a save, or at the tick's whole push (agent_serve.py _push_built; TICK_SECONDS is 2), so what no save marks reaches the keeper up to a tick later than a list asked now would give it. TD-4893 could say so where it writes item 6 as built. 2. minor. TD-4884's Not worth keeping if counts loads with an rpc_ step among the last twenty in /api/timing, with no press made meanwhile. That record does not say whether a press was made, and a load that asks intake alone after an intake event carries rpc_intake by design, so it counts against the one in five. TD-4894 step 2 should leave those out by name. Checked and holding: every figure in item 6 against docs/history/TD-4884.md and TD-4847.md (medians 628 and 368, some 280 with the search gone, 0.55 and 0.75 s, the two loads at 1.9 and 1.2 s); whoami's mode is set once at the home's start (agent.py:777); the settings read beside the page is no step of the load's timing (app.py person_settings); the intake event is sent on every note save and on a Personal repo change; a kept build always restamps its time, so the two-minute rule holds on a quiet home; the synopsis's shape, 29 lines, no code words. No control, model work or primer matter is touched.",
+   "by": "ao-shiftlead-second-read-td-4884",
+   "to": "fact-check",
+   "head": "95feec8d1e258f5171327e3219c8dee49e0c668f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4884",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T21:53:33Z",
+    "ended": "2027-01-01T21:56:54Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1503879,
+      "cache_write": 109764,
+      "input": 32,
+      "output": 11407,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5135
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T21:56:54Z"
   }
  ],
  "intent": null,
