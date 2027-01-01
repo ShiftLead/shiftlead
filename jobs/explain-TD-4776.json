@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-4776",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-01T03:22:33Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2027-01-01T03:22:33Z",
  "question": "4548440869fc3615",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "A repo's page took two to three seconds to answer. Both fixes are merged, but the running dashboard has only one. This last step times the page for real, so you learn whether it now opens as quickly as promised.",
+  "matters": "Whether the speed-up gets checked soon or is left unproven for a month. If the page is still slow, this check is what finds out, and either names the cause or waits for the Sessions page work, then reads again.",
+  "weigh": [
+   "The second fix was not yet running when this was written. If a session starts before it is, it measures nothing and may ask again.",
+   "The check only loads pages and reads their times. It changes nothing on your running dashboard."
+  ],
+  "recommend": "Read it later",
+  "because": "The fixes are finished, and only a timing on the running dashboard shows whether they worked. Not yet would leave that unknown for 30 days, though the missing piece may be running far sooner.",
+  "wait": "Waiting breaks nothing, and answering once the second fix is running avoids a wasted try. No other work is known to be held up by this."
+ },
+ "explained": "2027-01-01T03:24:13Z",
  "items": [],
  "given_up": null,
  "asked": {
