@@ -13,12 +13,6 @@
   "reason": "merged at 1668be4d84f6"
  },
  "filing_head": "1668be4d84f6406eb73989460021344d9cbee433",
- "handed": [
-  {
-   "pr": 7616,
-   "read_from": "da0d4418c04ed60f1d6c6ad624bda9d9ef726670"
-  }
- ],
  "holder": null,
  "offers": 1,
  "read_from": "c3017e0ba1211759d5e2bf42b37390148ebdf845",
