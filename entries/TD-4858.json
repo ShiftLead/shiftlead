@@ -2,22 +2,29 @@
  "id": "TD-4858",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4858",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4858",
  "pr": 7617,
- "entered_at": "2027-01-01T15:20:13Z",
+ "entered_at": "2027-01-01T15:24:39Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "75715c3c93a5157c911ef4063f928858c97b9b18",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T15:20:13Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 75715c3c93. Both page tests are sound: with queue_draw's settings count fixed, and with its address fixed, the matching case of test_a_load_after_either_draws_every_card_again fails. The board, red PR, question, stalled? and restart rows the entry names are in the list. 1. build-changing: \"every kind of row a card draws\" is not true yet (docs/design/4.5-ui.md \u00a74.5 The Queue's own time item 5; also docs/history/TD-4858.md, the comment over _ROWS and the name test_the_rows_below_are_every_kind_a_card_draws in tests/test_queue_kept_markup.py). A card also draws mail rows through macros of their own in inbox_row.html that no row in _ROWS reaches: an entry handed to a seat (`handed_row`, macro `handed`, from inbox.handed_rows; queue._own_rule_home leaves it to be homed by its refs) and a director's act (`shows: act`, macro `director_act`; director_home puts it on the card of its `about`). Both draw clocked ages. Seen: with `<b>{{ e.age }}</b>` put at the top of `handed`, and then of `director_act`, all 79 cases of the list's tests still pass; the same change in `red_pr_row` fails 15 and in `notice_row` 3. So the gap the entry was filed for is still open for these two, while the design says it is closed. The new guard cannot see it: these rows have no `row` key and it drops None, so it checks only the kinds keyed by `row`. Fix: add a row from inbox.handed_rows (with a blocked outcome and the holder's `doing`) and a director act (and digest, if a card draws one) to _ROWS, and have the guard cover the mail shapes too, or name what it covers. I drew one of each with today's templates and every clocked word passed, so no code under src/ should need to change. Otherwise narrow the sentence to the rows tested, though the entry's Done when asks for \"every kind\".",
+   "by": "ao-shiftlead-review-td-4858",
+   "to": "build",
+   "head": "75715c3c93a5157c911ef4063f928858c97b9b18",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4858",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T15:20:57Z",
+    "ended": "2027-01-01T15:24:39Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 376404,
+      "cache_write": 90910,
+      "input": 12,
+      "output": 5592,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9144
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T15:24:39Z"
   }
  ],
  "intent": null,
