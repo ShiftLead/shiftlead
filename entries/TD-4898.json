@@ -2,22 +2,29 @@
  "id": "TD-4898",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4898",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4898",
  "pr": 7659,
- "entered_at": "2027-01-01T23:42:46Z",
+ "entered_at": "2027-01-01T23:45:49Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "960d0c36818348f8794cacf1b9c800bdfbd2b96d",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-01T23:42:46Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7659 at 960d0c36 against TD-4898, the design and the code. 6 findings, 2 must be fixed. 1. build-changing. \"Which pin\" (design 4.4) opens a road round the sandbox-node guard of 4.4a (TD-3886). There, the pin's source must be the hosts.yml entry's `cadence:`, \"asked before the launcher is called, in the tree whose pin it will read\", and the home's pull refuses a commit naming another, \"so the checkout never holds one\". The new text runs the pin on origin/<default>, which no pull has vetted, and neither it nor TD-4927 mentions that check. An agent in the box that merges a changed `source` would have the home run that code on the next `ao td reserve`. Say that the source check applies to origin's pin before its tree is made or run (and add it to TD-4927, with a test). The Reach line and history also speak only of \"a newer commit\"; `source` can change too. 2. build-changing. TD-4898 \"Worth keeping\", third line: nobody could look up either test for the row. Rows drawn from host `pulls` are stored nowhere, a pull writes no trail line, the attention trail records session records only (agent_attention.py `_trail_append` takes a Session), and `attention_snoozed` holds only a current until-time, overwritten or popped. So \"no pull: row is ever drawn\" and \"snoozes more often than they clear its cause\" cannot be counted. Either the design names a log line (e.g. when a checkout first reads left behind, and when it stops, with its cause) or the line changes to something that can be counted. 3. minor. 4.4 \"Which pin\", last paragraph: \"All come right at the next pull, and the row that says the pull is held up is their cure\" is untrue for a repo with `pull` off: 6 says it gets no row, and nothing pulls it. 4. minor. 6 / 4.5a: an old index.lock together with MERGE_HEAD or a rebase names both in `why`, but `cause` is one of `lock` or `busy` and neither section says which; builders would pick differently, and the `lock` words would offer `rm` in the middle of a merge. 5. minor. 4.5a row, session at work: it offers `git -C <root> pull --ff-only` while the row itself says a session is mid-turn there, which is what the pull waits to avoid (6: tracked files move only while it sits at the composer). Say what the person risks, or offer it only after the session rests. 6. minor. TD-4927 Fix 1: \"a child process that is killed at its time\" should say its process group. The launcher's `git clone`/`fetch` is a grandchild; killing only the child leaves it writing in the cache with the cache lock released.",
+   "by": "ao-shiftlead-first-read-td-4898",
+   "to": "design",
+   "head": "960d0c36818348f8794cacf1b9c800bdfbd2b96d",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4898",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T23:43:44Z",
+    "ended": "2027-01-01T23:45:49Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1101338,
+      "cache_write": 139596,
+      "input": 22,
+      "output": 9198,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7605
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-01T23:45:49Z"
   }
  ],
  "intent": null,
