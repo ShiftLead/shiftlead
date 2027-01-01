@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3763",
+ "holder": null,
  "branch": "build-td-3763",
  "pr": 7598,
  "entered_at": "2027-01-01T09:31:39Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "9e9af05a641fd1ab503f22721945c2bfdfb65146",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "9e9af05a641fd1ab503f22721945c2bfdfb65146",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T09:31:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 9e9af05a64. Every Done when case holds in the code; the nine changed test files pass in a clean clone (739), and with the three reading places taken out (choose, pr_waits, rule 13) the new tests of each fail. Three minor findings, none blocking; the first two are the earlier read's, checked again and true. (1) minor: workorders.gate_wait (src/sessionorc/workorders.py:906) writes again the until/event test that ledger.gate_waits has (src/sessionorc/ledger.py:138). (2) minor: stage_tick.unteamed_pr_waits (src/shiftlead/stage_tick.py:1198) logs a warning on every pass for a repo no team names whose ledger or board names no person; the reading itself goes on (tried with no board, an unreadable board and a broken .shiftlead.yml). (3) minor: _stuck_pr's docstring (src/sessionorc/agent_tick.py:1130) lists what leaves a pull request unread and does not name the new gate case.",
+   "by": "ao-shiftlead-protected-read-td-3763",
+   "to": "merge",
+   "head": "9e9af05a641fd1ab503f22721945c2bfdfb65146",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3763",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T09:32:20Z",
+    "ended": "2027-01-01T09:36:37Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 425695,
+      "cache_write": 104741,
+      "input": 12,
+      "output": 4874,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0206
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T09:36:37Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9e9af05a641fd1ab503f22721945c2bfdfb65146",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
