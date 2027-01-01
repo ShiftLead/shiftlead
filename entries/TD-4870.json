@@ -2,17 +2,17 @@
  "id": "TD-4870",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4870",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4870",
  "pr": 7633,
- "entered_at": "2027-01-01T23:19:39Z",
+ "entered_at": "2027-01-01T23:23:01Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "97aa2a627c9ff2270444ceda7ef5a136514754e4",
+   "head": "db1b12c023746eb77c0fd342612e2a881661b4db",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -694,6 +694,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T23:19:39Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at db1b12c. Two findings, one blocking. 1. build-changing. Design \u00a74.9k, \"What is the session's own\", rule 2 would let a removal of the home folder pass, for the seat and for the person's written rules. It says that after `eval` or `source` every name is unknown, \"HOME and the other two among them\", and that a variable used with an operator is unknown; and that \"an unknown one with no `/` beside it is passed by, as now\". It is not as now for HOME: today permits.py turns `$HOME` into `~` before anything else, whatever ran first. Run against today's check, each of these is refused: `source .venv/bin/activate && rm -rf $HOME`, `eval true; rm -rf \"$HOME\"`, `rm -rf \"${HOME:?}\"`, `unset X; rm -rf $HOME`. Under rule 2 as written the first three have an unknown HOME with no `/`, so they name no place and an allow passes. TD-4873's refusals test unknown names only in forms with a `/` or a mktemp name, so a build that does this passes its Done when. \"What this gives up\" does not name it, and rule 2's lead says what is not named is read as today. Fix: a HOME the command may have changed is never passed by (read `$HOME` and `${HOME...}` as the home folder too, as today, or leave it to the person wherever it stands), say so in rule 2, and add these commands to TD-4873's refusals. 2. minor. \u00a74.9k says the home writes the \"read all of it\" line at every fill of the seat, and the synopsis says the seat is told \"each time it is started, even with instructions of your own\". A replay that is not a fill drops that line: agent_tick.py `_replay` cuts the stored prompt at the filled-for line and adds one back only when given a closing, which the crash replay and the login move do not give (\u00a76 rule 3: \"a replay for any other why adds no such line\"). A director on the person's own brief, restarted that way, has no instruction to read the whole while the looser script check holds. Fix: TD-4874 writes the line at every launch and replay of the seat, or the synopsis says fill.",
+   "by": "ao-shiftlead-first-read-td-4870",
+   "to": "design",
+   "head": "db1b12c023746eb77c0fd342612e2a881661b4db",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4870",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T23:19:49Z",
+    "ended": "2027-01-01T23:23:01Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1487835,
+      "cache_write": 127437,
+      "input": 28,
+      "output": 18898,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8475
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 112,
+      "output": 82941,
+      "cache_read": 5889407,
+      "cache_write": 668151,
+      "turns": 56,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0912
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-01T23:23:01Z"
   }
  ],
  "intent": null,
