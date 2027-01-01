@@ -2,22 +2,29 @@
  "id": "TD-4750",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4750",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4750",
  "pr": 7622,
- "entered_at": "2027-01-01T17:32:33Z",
+ "entered_at": "2027-01-01T17:34:49Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5a43dc58ac0f9697f6a339052916236b03a95f4f",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T17:32:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on #7622, read at 5a43dc58ac. The code removal is sound: the three rules, the lapsed-cache restart and the fields only they used are gone with no caller left, and rules 1, 3, 4 and 5 keep what they need. What must change is text that now says what the code does not do, and the missing screenshots. 7 findings, 4 blocking. Found by reading; I ran no tests. 1 (blocking, build-changing) docs/design/4.9a-winding-down.md:311-316, *An owed outcome rides the hand-off*, still says a restart declared by a supervised, unattended member that is not a seat \"is not refused while it owes one\", by \"\u00a76 rule 2's own test\". `_ending` (src/sessionorc/agent.py:6465) now refuses the word to every session that owes an outcome, as the pull request's body and grinder.md say. Rewrite the passage: the declaration is always refused while one is owed, and the debt rides only rule 1's replays, a login move and a person's Restart. The later \"So a member that is not supervised ... is still refused\" goes with it. 2 (blocking, build-changing) The texts disagree on who restarts a member that declared. \u00a74.9a *What is done with it* (4.9a:356) and briefs/grinder.md say its controller may, by `ao close` and `ao new`. briefs/manager.md tells that controller \"nothing of yours ... never `ao new` it yourself\", and \u00a74.8 (4.8-capabilities-roles.md, *A restart is the tick's*) says \"never a controller\". Before this change \u00a74.9a gave the controller only a member that is not supervised; that limit was dropped. Choose one and say it in all four places. 3 (blocking, build-changing) docs/design/4.5a-controls.md:404 (*flow changed \u2014 Apply*) still lists the mark *flow changed \u2014 restarts when it next works* on a node member. This pull request removes it (`NODE_RESTART` and its branch in ui/cards.py `flow_mark`). Take it out of the row. 4 (blocking) The UI check has no screenshots. The change edits ui/cards.py, inbox.py, app.js and focus.html, and this repo's rule (design \u00a74.9b *A UI change is verified by its builder*) asks for them under docs/mockups/reviews/ for any change under src/shiftlead/ui/. \"Removals, so nothing new to screenshot\" is not an exception it has; the sister removal #7591 committed two. Commit the Focus header with a restart wanted chip and the Inbox with its restart rows, each cited by its line. 5 (minor) src/sessionorc/agent.py:6520 says of `mark[\"pushed\"]` \"the replay copies it into the `restarts` entry (\u00a76 rule 1)\". Only rule 2 did that, and it is gone; nothing copies it now. 6 (minor) Stale mentions of rule 2 as a rule that acts: src/sessionorc/agent_tick.py:2056 (\"rules 1 and 2 pass over one\") and :2284 (\"run before rules 1 and 2\"), and docs/design/4.9-org-team-project.md:700 (\"never restarted, replayed or filled by rules 1 and 2\"). 7 (minor) tests/test_no_rule_restarts.py shows rule 2's removal only, though the body says it shows the Done when. Its one member carries `restart_wanted`, on which the old `_brief_restart` returned at once, and `brief_changed` is never set, so rule 7 is not tried. Its directory is no git checkout and `lane_seen` is unset, so the old `_lane_news` would have taken the ledger's entry as already seen and sent nothing. Use a member for each rule, in the state that rule acted on.",
+   "by": "ao-shiftlead-review-td-4750",
+   "to": "build",
+   "head": "5a43dc58ac0f9697f6a339052916236b03a95f4f",
+   "findings": {
+    "all": 7,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4750",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T17:32:41Z",
+    "ended": "2027-01-01T17:34:49Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 706028,
+      "cache_write": 174101,
+      "input": 14,
+      "output": 8846,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.711
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T17:34:49Z"
   }
  ],
  "intent": null,
