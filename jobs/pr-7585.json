@@ -5,18 +5,25 @@
  "object": "7585",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7585",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lifts/2027-01-01T0448Z",
  "pr": 7585,
- "entered_at": "2027-01-01T05:58:03Z",
+ "entered_at": "2027-01-01T05:59:29Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "bd8674ff681e21ce052a5c8ec75ccad2cc8a0555",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "bd8674ff681e21ce052a5c8ec75ccad2cc8a0555",
    "at": "2027-01-01T05:58:03Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at bd8674ff68. The one line removed and the Log line added are what the sweep writes. At the quoted commit a7cf890bb9, and at promote/live now, TD-4820's build (#7568) is an ancestor, TD-4817 and TD-4820 are archived, and the file-contains text is in TD-4818. No other blocker is left; main has not changed the entry since; precheck green.",
+   "by": "ao-shiftlead-review-job-pr-7585",
+   "to": "protected-read",
+   "head": "bd8674ff681e21ce052a5c8ec75ccad2cc8a0555",
+   "at": "2027-01-01T05:59:29Z"
   }
  ],
  "closed_at": null
