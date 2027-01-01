@@ -2,16 +2,16 @@
  "id": "explain-TD-4870",
  "seat": "explainer",
  "object": "TD-4870",
- "team": null,
+ "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": null,
+ "holder": "ao-shiftlead-job-explain-td-4870",
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-01T20:29:56Z",
  "counts": {},
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "verdicts": {},
  "history": [],
@@ -21,5 +21,24 @@
  "words": null,
  "explained": null,
  "items": [],
- "given_up": null
+ "given_up": null,
+ "asked": {
+  "ask": "Should the permission-prompt design go back once more to fix the order its two first builds land in?",
+  "answers": [
+   "Send it back once \u2014 A designer session reorders the two builds and answers the four smaller points; the first read then checks it again.",
+   "Go to the second read \u2014 The second reader takes the design as it stands; the order of the two builds stays wrong unless that reader or a builder changes it.",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked"
+  ],
+  "recommend": "Send it back once",
+  "because": "The fault would let the seat approve scripts it has not read for a while, and changing the order is a small edit.",
+  "context": "Read at d397da87. Five findings, one blocking. 1. build-changing. The looser script check ships before the seat can read the script. Design \u00a74.9k \"What is the session's own\" justifies rule 3 (here-document bodies no longer read as command lines, for an allow by a holder of permit) with \"the seat has read the whole of it. So rule 3 holds only where someone reads\", and \"The seat never allows what it has not read whole\". But TD-4873 (rule 3, with \"the seat: yes\") has no Blocked by, and TD-4874 (ao prompt, and the director.md text that has the seat read every part before an allow) is Blocked by TD-4873, so it must land after. In between, the seat still reads pending.text (director.md \"Each prompt\"; describe_tool_input keeps 200 characters), TD-4873 edits its Allow bullet, and the home stops refusing script text it has not been shown. A long python3 here-document can then be allowed on its first 200 characters. Fix: TD-4873 waits on TD-4874 (drop the reverse block and move the scratch-folder wording), or rule 3 is built with or after TD-4874; say the order in \u00a74.9k. 2. minor. Rule 3 says text is taken out where \"the home can tell that no shell reads it\", and takes out a cat/tee body written to .json, .toml, .yml or .md. A runner reads some of those with a shell: cat > package.json <<'EOF' with {\"scripts\":{\"x\":\"rm -rf ~\"}} and then npm run x names no shell word, and a lone ~ or / is no place in a taken-out text. Today it is refused. \"What this gives up\" speaks of a script's own language, not of this; name it there, or leave those endings in where the command runs such a runner. 3. minor. The end of the wait applies to every unattended session, including one whose person set permission_prompts: ask or all (\u00a74.2a, \u00a74.9b). Today its prompt falls through to a dialog they can still answer in the terminal hours later; under \u00a74.9k it is refused at 30 minutes, and no setting keeps \"hold, then ask in the terminal\" (a wait of 0 holds nothing). Neither \u00a74.9k nor the synopsis says this. 4. minor. Synopsis: \"What it assumes\" leaves out the assumption the looser check rests on, that the seat does read the whole command before it allows (only its brief asks it; the home checks nothing of it). \"The key choices\" says written rules widen, and leaves out that they also tighten: one that names .git or .claude alone now goes to the person (\u00a74.9k). 5. minor. TD-4873 Why: \"39 ... of which one named a place that was not the session's own or no place at all\" is garbled and reads as the reverse of what is meant; and its Done when and history/TD-4870.md say two of the 39 stay refused (the other worktree, and the shell script run with tools from the home folder).",
+  "pr": 7633,
+  "title": "The seat that answers permission prompts can allow almost none, so sessions wait hours for the person",
+  "parent": null,
+  "parent_title": null,
+  "design_pr": null,
+  "waiting": [],
+  "given": []
+ }
 }
