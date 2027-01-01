@@ -371,3 +371,27 @@ def test_under_two_addresses_each_pages_links_are_its_own_and_a_build_draws_for_
         _move(c, home, "m-3", "which branch?"), _idle(keeper)
         assert draws.n == n + 1 and keeper._boxes[0].origin == "http://other.example"
         assert "which branch?" in _page(c, headers=OTHER) and draws.n == n + 1
+
+
+def test_a_set_waiting_for_another_address_is_not_made_over_one_that_stands(tmp_path, monkeypatch):
+    home, ui, draws = _made(monkeypatch, tmp_path)
+    here, there = "http://testserver", "http://other.example"
+    with TestClient(ui.create_app()) as c:
+        _settle(c)
+        keeper = ui_rows(c)
+        _open(keeper)
+        _page(c)
+        draws.reset()
+        draws.block = threading.Event()
+        _move(c, home, "m-3", "which branch?")
+        assert draws.started.wait(5)  # the set for `here` is being drawn
+        of = rows.Stamp(keeper.inbox_rev, keeper._put_at)
+        assert c.portal.call(lambda: keeper.boxes(of, there, own=False)) is None  # another address: its own
+        waiting = c.portal.start_task_soon(lambda: keeper.boxes(of, there, own=False))
+        _until(lambda: keeper._next_boxing is not None)
+        assert c.portal.call(lambda: keeper.boxes(of, here, own=False)) is None  # back: `here` is the last asked
+        _build(c)
+        draws.block.set()
+        assert waiting.result(5) is None
+        _idle(keeper)
+        assert draws.n == 1 and keeper._boxes[0].origin == here

@@ -712,13 +712,17 @@ class RowsKeeper:
 
     def _boxes_after_put(self) -> None:
         """A reading was put in place: with a page's stream open and an address asked for, make its boxes where
-        neither the kept set nor the one being made stands for it."""
+        neither the kept set nor the one being made stands for it. Where one does, a set still waiting its turn for
+        another address is dropped: made after it, it would take its place."""
         if self._boxes_of is None or (origin := self._origin) is None or not list(self._streams()):
             return
         of = Stamp(self.inbox_rev, self._put_at)
         drawn = (self._boxes[0] if self._boxes else None, self._boxing.drawn if self._boxing else None)
         if not any(d is not None and self._stands(d, of, origin) for d in drawn):
             self._want_boxes(origin)
+        elif (m := self._next_boxing) is not None and m.drawn.origin != origin:
+            self._next_boxing = None
+            m.made.set_result(None)  # whoever waits on it draws its own
 
     async def _boxer(self) -> None:
         """Make the sets of boxes asked for, one at a time, apart from the builder: a build never waits for one."""
