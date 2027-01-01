@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4827",
+ "holder": null,
  "branch": "design-td-4827",
  "pr": 7580,
  "entered_at": "2027-01-01T04:43:49Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "25158122b1b798bf6ee4f3d91e2523da17f14fc7",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "25158122b1b798bf6ee4f3d91e2523da17f14fc7",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -150,6 +155,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T04:43:49Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 25158122b1. Ready. Recomputed from TD-4787's five loads: both items 181, 454, 509, 311, 305; item 1 alone median 465; item 2 alone 416; settings waited beside 585; DOM ready about 680; 596 is 0.9 of 662. The code claims checked against app.py and queue.py hold, the Worth keeping answers hold (nothing stored, both tests can be looked up), and TD-4834's gate is added when TD-4833 is archived (4.9b). 6 minor: (1) synopsis rules out 'Allowing this page more time', which the design nowhere weighs; (2) a row= or r: unit naming a loose card's row needs that loose card attached too (card_page_ids reads the attached cards, queue.py:2818 and 2879), and design item 1 and TD-4833 Fix 1 speak only of items; the existing byte test (row=other%23TD-9) would catch a build that misses it; (3) Not worth keeping if reads at load up to 25, TD-4834 step 1 judges up to 36; (4) '(item 2 above)' means TD-4786's list, not this one; (5) synopsis leaves out the assumption that whoami asked beside the other reads does not lengthen them; (6) synopsis 'onto every card, nearly two hundred of them' reads as under 200 cards: 193 is the cards holding rows, of 702 open and 2,208 completed.",
+   "by": "ao-shiftlead-fact-check-td-4827",
+   "to": "merge",
+   "head": "25158122b1b798bf6ee4f3d91e2523da17f14fc7",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4827",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T04:44:44Z",
+    "ended": "2027-01-01T04:46:43Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1520353,
+      "cache_write": 122056,
+      "input": 30,
+      "output": 12271,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.763
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T04:46:43Z"
   }
  ],
  "intent": null,
@@ -165,5 +211,10 @@
  },
  "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "25158122b1b798bf6ee4f3d91e2523da17f14fc7",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
