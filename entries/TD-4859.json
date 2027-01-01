@@ -2,17 +2,18 @@
  "id": "TD-4859",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4859",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4859",
  "pr": 7623,
- "entered_at": "2027-01-01T18:47:21Z",
+ "entered_at": "2027-01-01T18:50:28Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "2c4f2a826a6b05430e5e7b41fd160c168fb13eb5",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "2c4f2a826a6b05430e5e7b41fd160c168fb13eb5",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T18:47:21Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 2c4f2a826a. Ship; three minor, the first read's, each checked again and none changes what TD-4867 builds. Checked against the code: ui/ticket._words tests a 'red PR' prefix no row has, so a red row falls to Working; queue._left_red passes every repo's live records to workorders.holds_pr while the work order passes the repo's own; a claimed row already has a holder and no unattended, and with_you is set on need rows alone, so nothing is stored twice; rule 13 skips a draft and a fork, and a fork's Inbox row needs green checks, so Stalled is theirs as written; 90 of the last 1,000 PRs are on a branch beginning with an entry id (47 td<n>, 43 td-<n>). 1 minor: \u00a74.5 'Three kinds ask the person' places a stuck PR's row by its branch, else its title; one a stage record carries is placed by that record's entry first (ui/queue._stuck_home). 2 minor: Worth keeping's 'Not worth keeping if' can be looked up but cannot come out true: such a branch is needed, not enough, for either word to be drawn. 3 minor: the synopsis reads as if all 27 of 31 broken PRs were on build and design stage branches; the history says only other branches.",
+   "by": "ao-shiftlead-second-read-td-4859",
+   "to": "fact-check",
+   "head": "2c4f2a826a6b05430e5e7b41fd160c168fb13eb5",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4859",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T18:47:36Z",
+    "ended": "2027-01-01T18:50:28Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1472983,
+      "cache_write": 103312,
+      "input": 32,
+      "output": 10859,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3822
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T18:50:28Z"
   }
  ],
  "intent": null,
