@@ -18,7 +18,7 @@ from sessionorc.models import DEAD, Session, has_control, reference_of
 def sat_out(record: Any) -> bool:
     """Whether a record is a member its team's flow sat out (design §4.9c *Switching*): `closed_for: {why:
     sit_out}`, or a run-only member whose run ended, read the same way (`run_ended`, §4.9 *A member started
-    from the form*, TD-1166). Rules 1, 2 and 7 never recreate it."""
+    from the form*, TD-1166). Rule 1 never recreates it."""
     mark = record.get("closed_for") if isinstance(record, Mapping) else getattr(record, "closed_for", None)
     return isinstance(mark, Mapping) and mark.get("why") in ("sit_out", "run_ended")
 

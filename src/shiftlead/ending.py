@@ -349,10 +349,10 @@ def ending_unnamed(s: Mapping[str, Any], names: Mapping[str, str] | None = None,
 
 
 def restart_words(entry: Mapping[str, Any]) -> str:
-    """One `restarts` entry as `ao status -v` says it (design §4.7, §4.10 *A lapsed cache is started
-    again, not rung*, TD-467): *cache lapsed · idle 5h · 191k* for the doorbell's restart — the hours
-    idle and the context's tokens the entry carries — and the `why` as written for the rest, *· failed*
-    where its close or replay did not take. Never raises: a malformed field is left out."""
+    """One `restarts` entry as `ao status -v` says it (design §4.7, TD-467): *cache lapsed · idle 5h · 191k*
+    for an old record's lapsed-cache restart — the hours idle and the context's tokens the entry carries — and
+    the `why` as written for the rest, *· failed* where its close or replay did not take. Never raises: a
+    malformed field is left out."""
     why = str(entry.get("why") or "") or "restarted"
     words = why
     if why == "cache":

@@ -6,6 +6,7 @@ before the switch-over's marker or after it."""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
@@ -13,6 +14,7 @@ from conftest import park_ticks
 
 from sessionorc.client import LocalClient
 
+BRIEFS = Path(__file__).resolve().parents[1] / "src" / "shiftlead" / "briefs"
 BOTH = [True, pytest.param(False, marks=pytest.mark.first_shape)]
 
 
@@ -57,3 +59,16 @@ async def test_the_tick_leaves_a_member_a_removed_rule_acted_on(agent, tmp_path,
         assert not closed.called and not created.called and not sent.called
         assert agent.sessions[sid] is rec and rec.restarts == [] and rec.inbox == []
         await person.call("kill", id=sid)
+
+
+@pytest.mark.parametrize("brief", sorted(BRIEFS.glob("*.md")) + [BRIEFS.parent / "skill.md"], ids=lambda p: p.name)
+def test_no_shipped_brief_promises_a_removed_rule(brief):
+    text = " ".join(brief.read_text().split()).lower()
+    for gone in (
+        "host agent starts you again",
+        "closes you and starts you again",
+        "your brief changed",
+        "follows you",
+        "lane gained an entry",
+    ):
+        assert gone not in text, f"{brief.name} still promises: {gone!r}"

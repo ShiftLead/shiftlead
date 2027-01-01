@@ -1521,7 +1521,7 @@ class Session:
     # all. `early` marks one declared inside `RESTART_EARLY` of the record's own start by a run that
     # reported nothing new, pushed nothing of its own and read under its context bound — a run that is
     # over before it began did not run out of context, unless the home read it over its bound or it
-    # pushed (TD-1900, `pushed: <sha>` then kept here for the replay's `restarts` entry) — and
+    # pushed (TD-1900, `pushed: <sha>` then kept here, why it is not early) — and
     # `repeat: {ref}` beside it one whose `done` an earlier run reported
     # or that leaves a claim a third time (`agent_common._restart_reading`, TD-249): the word
     # stands, and a controller does not act on it. It and `out_of_work` clear each other, the later

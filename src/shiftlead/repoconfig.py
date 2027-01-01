@@ -963,7 +963,7 @@ class Role:
             (TECHLEAD_PLACEHOLDER, techlead or NO_TECHLEAD),
             (MANAGER_PLACEHOLDER, manager or NO_MANAGER),
             (CONTEXT_PLACEHOLDER, context or NO_CONTEXT),
-            # an owner word narrows what the home tells the member of (§6 rule 6), never its lane's words
+            # an owner word narrows which entries are the member's (§6 rule 6), never its lane's words
             (LANE_PLACEHOLDER, ", ".join(_no_owner(lane if lane is not None else self.lane)) or "(none given)"),
         )
         for slot, value in fills:
