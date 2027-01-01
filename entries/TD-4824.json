@@ -2,22 +2,29 @@
  "id": "TD-4824",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4824",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4824",
  "pr": 7566,
- "entered_at": "2027-01-01T02:40:17Z",
+ "entered_at": "2027-01-01T02:47:41Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "7c44abad27229be2e4f0d4fd9116f3b93158ac62",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T02:40:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7c44abad27. The code does what TD-4824 asks; what must change is the UI check's widths line and a wrong design reference in the code. Checked: the kept half with each load's clock, mail and promote reading laid on it gives what the old code gave (windows, order, kept cards, ages); nothing in a load writes to the shared half; making and freeing it stalled another thread no more than about 6 ms in a synthetic reading of 700 open and 2,200 completed cards. The new load test fails when the route is changed not to pass the kept half. The queue, card and rows tests I ran (browser ones left out) pass. I did not measure the `view` times again. 1. BLOCKING (build-changing). The UI check says `page_widths.py` was not run. This repo's review rule (docs/briefs/reviewer.md) asks any pull request that changes src/shiftlead/ui/ for a line saying what it found, and calls a UI check without it changes wanted; TD-4786, also with no visual change, ran it. I ran it at this head on a `look_home.py --v2` home, `--page /queue`: nothing found. So the cure is to run it and replace that line in the pull request's body. No screenshot is asked for, since nothing visible changes. 2. Minor. Code and test cite *The Queue's own time* item 3 for this rule; the design has it as item 4 (item 3 is the live read). Places: queue.py, `ReadingStep`'s docstring and `queue_view`'s \"two halves\" paragraph; rows.py, the comment over `_of_reading` (the module docstring there says item 4, rightly); tests/test_queue_reading_step.py's docstring. 3. Minor. Design \u00a74.5 item 4 says the half is made once a build. While the find is in use it is made a second time after each build: `rows_index` -> `find_index` -> `queue_view(queue, now, mail)` in app.py passes no `step`. Hand the kept half to the index, or say so in item 4. 4. Minor. Design \u00a74.5 *Not taken*, under item 4, still says of keeping the view with the rows that \"it is item 3's cure for `view` if the cuts are not enough, and only its first step\". Item 4 has now taken part of that step; the sentence should point there.",
+   "by": "ao-shiftlead-review-td-4824",
+   "to": "build",
+   "head": "7c44abad27229be2e4f0d4fd9116f3b93158ac62",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4824",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T02:40:51Z",
+    "ended": "2027-01-01T02:47:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 695139,
+      "cache_write": 124584,
+      "input": 16,
+      "output": 9962,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.335
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T02:47:41Z"
   }
  ],
  "intent": null,
