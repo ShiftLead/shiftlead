@@ -2,22 +2,29 @@
  "id": "TD-4811",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4811",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4811",
  "pr": 7553,
- "entered_at": "2026-12-31T23:57:33Z",
+ "entered_at": "2027-01-01T00:08:56Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "43dd88ee4a679031b20e9ac7ab365f09459b15ca",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2026-12-31T23:57:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 43dd88ee4a. The server's memory and the page's handling follow item 2 of the design; I found no fault in the behaviour. One new test is flaky and must be fixed before this merges. 1. build-changing: `tests/test_ui_parts_put.py:229`, `test_one_teams_claim_sends_the_list_whole_and_that_teams_parts_alone`, fails at random: 11 of 120 repeats of the unchanged code. The fixture's records and readings are stamped with the real time at import, so team `db`'s summary draws \"oldest 6s \u00b7 read 6s ago\". Those ages are bare, so they are rightly part of the digest. When a second turns between the two makings, `db`'s summary is rightly sent and the assertion fails. It would fail about one precheck in eleven, main's included. Freeze the clock the views are drawn with, or give the fixture's readings a time whose drawn age cannot turn within the test. The product code needs no change for this. 2. minor: no test covers `Run._send` putting the `redraw` on `run.waiting`. With that loop removed, the tests in test_ui_parts_put, test_ui_events_paths and test_ui_events_sent still pass (the one failure seen was finding 1's, and it passed when repeated). The node tests use their own `Page.put`, which does the redraws itself. One test on `Home`, where a team's repo changes and its members' cards then arrive, would hold it. 3. minor: some *Done when* lines have no test: the top bar's three numbers moving with no rollup sent and being drawn at the next poll; a repo's line going A, B, A (`World.making` draws one fixed line); and, after Apply, the flows moving and the marks dropping. The Apply test only reads the source for a `finally`. 4. minor: the archived entry's log reads \"archived: Resolved \u2014 /var/tmp/shiftlead-1000/9b95d812/why.md\": the path of a scratch file in place of the reason, which will soon name nothing. Put the reason there through the helper. 5. minor: `src/shiftlead/ui/fanout.py`'s docstring names `sent.py`; the module is `partsput.py`. 6. minor: left stale by this change: the head comments of `rollup.html`, `repo_line.html` and `team_summary.html` say they are re-sent with the groups on every delta, and `lanecount.html` speaks of \"the groups payload every delta carries\".",
+   "by": "ao-shiftlead-review-td-4811",
+   "to": "build",
+   "head": "43dd88ee4a679031b20e9ac7ab365f09459b15ca",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4811",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-31T23:58:27Z",
+    "ended": "2027-01-01T00:08:56Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1101963,
+      "cache_write": 147687,
+      "input": 20,
+      "output": 13423,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6704
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T00:08:56Z"
   }
  ],
  "intent": null,
