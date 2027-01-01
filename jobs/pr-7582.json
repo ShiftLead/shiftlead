@@ -5,17 +5,35 @@
  "object": "7582",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7582",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20270101T040034Z",
  "pr": 7582,
- "entered_at": "2027-01-01T04:43:40Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2027-01-01T04:45:39Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "4e2d9fa08d99598a8f0d0e058203d09c5928d871",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4e2d9fa08d. The changed wording I checked matches the code at that head, and no sentence asks the code to change. One thing must change before merge: main has since taken TD-4829's design (#7578), and #7582 now conflicts with it in docs/design/4.5-ui.md and docs/design/4.5a-controls.md. In 4.5 'Responsiveness', the 'What an open page is sent' heading here says 'TD-4829 to design what is left', which is false on main: it is designed, and TD-4830 and TD-4831 are not built. Rework: bring main in, take main's wording for that heading (dropping this PR's change to it), and in 4.5a's 'Sessions: rollup' row keep both this PR's edit and main's new TD-4830 sentence.",
+   "by": "ao-shiftlead-fact-check-job-pr-7582",
+   "to": "build",
+   "head": "4e2d9fa08d99598a8f0d0e058203d09c5928d871",
+   "at": "2027-01-01T04:45:39Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
