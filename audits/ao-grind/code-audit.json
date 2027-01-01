@@ -7,10 +7,12 @@
   "reason": "TD-4860, TD-4861, TD-4862, TD-4863, TD-4864 filed, and one finding added to TD-4594"
  },
  "filing": 7616,
- "filing_head": "1668be4d84f6406eb73989460021344d9cbee433",
- "filing_merge": {
-  "since": "2027-01-01T15:06:57Z"
+ "filing_gate": {
+  "at": "2027-01-01T15:07:17Z",
+  "outcome": "merged",
+  "reason": "merged at 1668be4d84f6"
  },
+ "filing_head": "1668be4d84f6406eb73989460021344d9cbee433",
  "handed": [
   {
    "pr": 7616,
