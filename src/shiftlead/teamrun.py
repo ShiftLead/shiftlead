@@ -35,9 +35,7 @@ from sessionorc.gitinfo import work_left
 from sessionorc.instants import instant
 from sessionorc.models import DEAD, is_ended, winding
 from sessionorc.shape import lane_stage
-from sessionorc.work import (
-    sat_out,
-)  # one reading each for the card and the home (rules 8, 9)
+from sessionorc.work import sat_out  # one reading for the card and the home
 from shiftlead import flowdefs, repoconfig, teams
 from shiftlead import org as orgmod
 
@@ -50,16 +48,13 @@ WRAPUP_POLL = 2.0  # seconds between reads while a stop waits for the members to
 STOP_TIMEOUT = 300.0  # the default wrap-up window (§4.9)
 
 
-def waiting_of_home(call: Call, *, strict: bool = False) -> Waiting:
+def waiting_of_home(call: Call) -> Waiting:
     """What each live session waits on, from the home's `host` reading (§4.9a *Waiting is read,
     never declared*, TD-274): the person inbox is a person's to read, so a session's `ao team status`
-    asks the home for the references and bounds, never the text. `{}` from an agent without it —
-    unless `strict`, for a caller about to close sessions, which a failed read must not license."""
+    asks the home for the references and bounds, never the text. `{}` from an agent without it."""
     try:
         got = (call("host") or {}).get("waiting")
     except AgentError:  # an agent that answers no `host`: an older one, a stub
-        if strict:
-            raise
         return {}
     return {str(k): list(v) for k, v in got.items() if isinstance(v, list)} if isinstance(got, dict) else {}
 
@@ -638,7 +633,7 @@ def repos_via(call: Call) -> orgmod.ReposOf:
     return repos_of
 
 
-NOTHING_TO_PICK = "nothing to pick: every lane is empty, so the team will wind down as soon as it starts"
+NOTHING_TO_PICK = "nothing to pick: every lane is empty, so its members will have no work to take"
 # Stop now after the cut-over (§4.9d *Start and Wind down*): `ao team stop --now` and the page refuse it alike
 NO_STOP_NOW = "after the switch-over Wind down ends no session: a stop time is the harder stop"
 

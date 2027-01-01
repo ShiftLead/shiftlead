@@ -273,7 +273,7 @@ is agent code and needs no grant; a session doing the same work does.
     at once on the login they name, whatever its usage. Whoever starts one chose the login, and may want the session open
     for when the account has room; at the tool's limit its state reads `limited`, and the gate pauses it as it does any.
     With a start time it waits, as *A start waits for its account* says.
-  - **The first shape's starts read the person's line alone**: rules 1, 2, 7 and 8's restarts of a member and the
+  - **The first shape's starts read the person's line alone**: rules 1, 2 and 7's restarts of a member and the
     fills of a team's own seats. None of them runs after the cut-over (§4.9e *What decides which shape runs*), and they
     go with the first shape (TD-2056), so they are left as they are.
 
@@ -575,13 +575,6 @@ is agent code and needs no grant; a session doing the same work does.
      something already due fills at once** — a question in the mail a Start keeps (`keep_mail`;
      the held create moves the mail as a fill does), a member `needs-you` from the first minute —
      by this rule and no Start-time case: the Start itself is never a cause.
-     **A replay of the team writes its seats the same way**: a replay hands every seat record they replay — the manager on call, the techlead, any seat with a trigger — to `create` with `held` and `keep_mail`: `closed`, no
-     pane, the launch record, the mail moved, `closer: {by: start, why: held}`, its `restarts` entry
-     the replay's (`why: work` or `schedule`, the start's `ids`, `start` and `of`) with **`held:
-     true`**. A replayed seat is on call again with its trigger standing, and the first tick fills it
-     only for a cause, as after a Start; a seat that ended with a question in its mail is filled on
-     that tick. A seat the definition asks to be watched (`unattended: false`) replays live, as a Start makes it (a held record is an unattended seat's), and a standing manager (`on_call: false`) is no seat and replays live too; a session's own
-     start time (§6 *Start time*) is not a team's replay and creates what it was set for.
      **A fill says why it came**: the prompt a fill hands `create` is the brief, filled again as
      rule 7 has it, with **one closing line** in fixed words — *[shiftlead] you are filled for: <by>
      — <member or the question's id>* — the cause as `seat_due` carries it, so the seat's first
@@ -673,7 +666,7 @@ is agent code and needs no grant; a session doing the same work does.
      waiting on a held seat lapses at its bound and a `steer` takes its default, as on any closed seat. The
      next **Start** lifts it: `create` replaces each closed record in place with a fresh one carrying no
      `stop_held`, its members and its `asks` seat started live (or `scheduled`, a start time's, which is not
-     `DEAD`) and a seat a start replays held carrying the start's own closer (`{by: start, why: held}`),
+     `DEAD`) and a seat a Start writes held carrying the start's own closer (`{by: start, why: held}`),
      which `_how_stopped` reads as neither word — so a team with members has someone live, a team of seats
      alone reads no word, and a held seat is filled on its standing cause on the next pass, its mail intact — a seat the person
      killed, `exited` rather than closed, keeps its mail through the Start as a closed one does (the Start's
@@ -838,7 +831,7 @@ is agent code and needs no grant; a session doing the same work does.
      holding only waiting claims is between entries, and a designer — which holds designs open while
      their steers run, and so was never told — is told as a grinder is (TD-820: 955 of the
      designer's 4,105 requests in a week were over 300k). **A replay carries the waiting claims**:
-     every replay of the tick's that keeps mail (rules 1, 2, 7 and 8, `_replay`) copies the old run's
+     every replay of the tick's that keeps mail (rules 1, 2 and 7, `_replay`) copies the old run's
      waiting claims onto the new record, as a succession carries its claims (§4.9, TD-706), each
      stamped with the replay's `at` — a renewal of the lease, which §4.8 *A claim is a lease* reads as
      claiming again — so no other member takes a design whose steer is still running; `left` names
@@ -1975,11 +1968,9 @@ is agent code and needs no grant; a session doing the same work does.
      of work, it closes, and new work fills whichever extra is held. Its out-of-work declaration ends only its
      own run. A filled extra is otherwise a member:
      rules 1, 2, 4, 5 and 7 apply to it (rule 1's restart replays the record and is no start of the crew; an
-     extra `exited` after declaring out of work is closed held, never restarted — one exited with work left kept as it stands, its claims with it, for a person to read), no start replays it — every start of the team first reconciles its held extras to the merged `max`: a
-     person's (`ao team start`, Apply's *starts*) writes the missing and removes the surplus; a replaying start, which reads no definition, only remove the held extras the merged `max` no longer holds (every one
-     at `off` or `0`, one whose name's number is past its line's written ceiling; one with unread mail kept), and a
-     missing extra waits for the person's next Start or Apply, since its launch record is the one the line's next
-     kept member would get (§4.9 *An extra*) — so a `max` changed while the team was down is read at its next run — and a team that stops closes it with the rest, held for the next
+     extra `exited` after declaring out of work is closed held, never restarted — one exited with work left kept as it stands, its claims with it, for a person to read), no start replays it — a person's start of the team (`ao team start`, Apply's *starts*) first reconciles its held extras to the merged `max`, writing the missing and removing the surplus (one with unread mail kept); a
+     missing extra waits for that press, since its launch record is the one the line's next
+     kept member would get (§4.9 *An extra*) — so a `max` changed while the team was down is read at its next such start — and a team that stops closes it with the rest, held for the next
      run. Each fill and close writes **`scale.last: {at, did: fill | hold | stopped | unstuck, why}`** on the extra's
      record (*filled: 4 pickable, every grinder claimed*; *back to held: out of work*; *stopped: host full, 30
      live*), which the team card's *td-max* line reads (§4.9).

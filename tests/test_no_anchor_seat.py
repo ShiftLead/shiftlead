@@ -137,10 +137,7 @@ def test_ao_team_list_and_members_name_no_anchor(tmp_path, monkeypatch, capsys):
 
 
 def test_nothing_to_pick_says_no_anchor_seat():
-    assert (
-        teamrun.NOTHING_TO_PICK
-        == "nothing to pick: every lane is empty, so the team will wind down as soon as it starts"
-    )
+    assert teamrun.NOTHING_TO_PICK == "nothing to pick: every lane is empty, so its members will have no work to take"
     html = (REPO / "src/shiftlead/ui/templates/base.html").read_text()
     assert "the anchor seat's too" not in html
 

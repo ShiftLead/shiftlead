@@ -582,8 +582,8 @@ BOARD_ACTS = ("snooze", "done", "decide", "hand")  # `hand`: Have a session do i
 LOOK_KINDS = board_mod.LOOK_KINDS
 WORKS = board_mod.WORKS
 
-# the home's pull readings by repo name (`host`'s `pulls`, §6 *Pull*), kept fresh by the app as
-# `work_marks` keeps its marks: what the *behind* note's tail says
+# the home's pull readings by repo name (`host`'s `pulls`, §6 *Pull*), kept fresh by the app: what
+# the *behind* note's tail says
 PULLS: dict[str, Any] = {}
 
 

@@ -6076,7 +6076,7 @@
     if (picks && picks.empty) {
       const dlg = $("#startdlg");
       $("#starthead").textContent = `Start ${name}?`;
-      $("#starttext").textContent = "Nothing to pick: every lane is empty, so the team will wind down as soon as it starts.";
+      $("#starttext").textContent = "Nothing to pick: every lane is empty, so its members will have no work to take.";
       // the definition's renames and removals (§4.9, TD-706)
       $("#startmoved").textContent = b.dataset.moved || "";
       $("#startmoved").hidden = !b.dataset.moved;

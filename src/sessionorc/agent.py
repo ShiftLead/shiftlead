@@ -4913,7 +4913,7 @@ class HostAgent(
         self._save(s)
 
     async def rpc_mark_wind_down(self, id: str, caller: Any = None) -> dict[str, Any]:
-        """A Wind down's mark on a finished member it sends nothing (design §4.9a *A wind-down closes its
+        """A Wind down's mark on a finished member it sends nothing (design §4.9a *A Wind down marks its
         members*, TD-1898): declared and settled, so no wrap-up is typed, and `{at, by, waits: false}` is
         written; the home closes nothing for it. An acting call (`mail.ACTING_RPCS`), so the gate
         checks it as `send`'s; routed to a node's member as `send` is. `by` is the caller's, as `closer_of`

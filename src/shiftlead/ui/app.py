@@ -3014,7 +3014,7 @@ class Readings:
 
     async def pull_marks(self) -> None:
         """The home's pull readings (`host`'s `pulls`, §6 *Pull*) into `inbox.PULLS`, which the
-        *behind* origin note's tail reads (TD-263); at most once in `DEFS_TTL`, `work_marks`' idiom.
+        *behind* origin note's tail reads (TD-263); at most once in `DEFS_TTL`.
         An agent that cannot give them — an older one, a node — leaves the note without a tail."""
         now = time.monotonic()
         if now - self.pull_cache["at"] <= DEFS_TTL:
@@ -3180,7 +3180,7 @@ class Readings:
     async def person_waits(self, fresh: bool = False, settle: WaitsSettle | None = None) -> Any:
         """What each session waits on, from the person inbox (`waits_of`, §4.5a **waiting** mark,
         TD-274), for the surfaces that do not read the inbox themselves — the events stream, Focus,
-        the sessions list — read at most once in `DEFS_TTL` seconds, `work_marks`' idiom; `{}` when
+        the sessions list — read at most once in `DEFS_TTL` seconds; `{}` when
         the inbox cannot be read (a node's link down), and no card then says it waits.
 
         `fresh` is a load of the Sessions page's own read (§4.5 *The Sessions page's own time*, TD-4743), as

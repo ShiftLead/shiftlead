@@ -359,7 +359,7 @@ def test_a_start_reads_the_lanes_and_every_lane_empty_asks_start_anyway(world, c
     assert '<dialog id="startdlg"' in page and ">Start anyway</button>" in page and ">Cancel</button>" in page
     js = (Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()
     assert 'if (b && b.dataset.teamAct === "start") return startPress(b);' in js
-    assert "Nothing to pick: every lane is empty, so the team will wind down as soon as it starts." in js
+    assert "Nothing to pick: every lane is empty, so its members will have no work to take." in js
     assert "if (picks && picks.empty)" in js
 
 

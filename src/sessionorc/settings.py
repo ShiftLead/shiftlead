@@ -689,10 +689,8 @@ ON_WORK = (
     "ask",
     "start",
     "off",
-)  # §6 rule 8: what a team does when a lane of it gains work (wound down, or a finished member)
-ON_WORK_DEFAULT = (
-    "start"  # §6 rule 8, §5: what a team with no `on_work` key has (Paul, 2026-10-08, TD-457; `ask` until then)
-)
+)  # `teams.<team>.on_work`: still accepted and read by nothing, until TD-4759 drops the key
+ON_WORK_DEFAULT = "start"  # what a team with no `on_work` key has
 BALANCE_KEYS = ("prs", "oldest", "review")
 TERMINAL_KEYS = ("size", "face", "copy_on_select", "grid")
 TERMINAL_SIZE = (8, 32)  # a readable monospace size in px, either way of the Focus pane's default 13
@@ -810,7 +808,7 @@ def parse_team(value: Any, drop: bool = False, switched: bool | None = None) -> 
     key, says which), `until` (an
     instant, §6 *Team stop time*) and `reserve` (a flat percent added to the profile's reserve
     for the team's sessions, §6 *Usage gate*), `balance` (§6 *Balance*),
-    `on_work` (§6 rule 8: `ask`, `start` or `off`) and `flow` (§4.9c: the name of the flow the team
+    `on_work` (`ask`, `start` or `off`, read by nothing) and `flow` (§4.9c: the name of the flow the team
     runs now — the client checks it against the team's `flows:`; this code, `sessionorc`, reads no definition) and
     `size` (§4.9 *A team's size*: `{<member line>: <n ≥ 0>}`, the whole map replaced; the client names the
     lines), and `max` (§4.9 *Scaling with the work*, td-max: a map validated as `size`'s, keyed by a member line's

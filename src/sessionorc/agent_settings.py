@@ -1708,9 +1708,9 @@ class SettingsMixin:
             raise RpcError(str(e)) from None
 
     def _team_head(self, team: str, doc: dict[str, Any] | None = None) -> dict[str, Any]:
-        """A team's head (§4.9d *The page*): running with its live count, else wound down or stopped, `by` saying who
-        stopped it (`person`, `until`, `other`). After the cut-over a switched team's is read off its started mark and
-        nothing else (*Started is a mark the home keeps*): running while started, else stopped with `by` the mark's
+        """A team's head (§4.9d *The page*): running with its live count, else stopped, `by` saying who stopped it
+        (`person`, `until`, `other`). After the cut-over a switched team's is read off its started mark and nothing
+        else (*Started is a mark the home keeps*): running while started, else stopped with `by` the mark's
         `stopped.by` (none for a team never started) and `finishing`, its unattended sessions still live while they
         end (a person's own session with the badge is not the team's work, and a seat is counted against no team)."""
         records = [r for r in self._graph().values() if r.team == team]

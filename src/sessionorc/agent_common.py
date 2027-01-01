@@ -1516,7 +1516,7 @@ def _restart_reading(s: Session, now: datetime, pushed: str | None = None) -> di
 def subagents_live(s: Session, now: datetime) -> bool:
     """A **live subagent** (design §4.2 *Working on its own*, TD-734): `subagents` above zero and a
     subagent's hook within `STALL_AFTER` of `now` (`subagent_at`), so a lost `SubagentStop` never
-    reads live for good. The one reading the view's `subagents_live` and §6 rules 3, 4 and 9 take."""
+    reads live for good. The one reading the view's `subagents_live` and §6 rules 3 and 4 take."""
     if s.subagents <= 0 or not s.subagent_at:
         return False
     try:
@@ -1528,7 +1528,7 @@ def subagents_live(s: Session, now: datetime) -> bool:
 def shells_live(s: Session, now: datetime) -> bool:
     """A **live background shell** (design §4.2 *A background shell task*, TD-766): a task on the record's
     `shells` whose `since` is within `SHELL_WAIT` of `now`, so a server left running holds no rule for
-    good. The view's `shells_live` and §6 rules 3, 4 and 9 read it beside `subagents_live`."""
+    good. The view's `shells_live` and §6 rules 3 and 4 read it beside `subagents_live`."""
     for sh in s.shells or ():
         try:
             if now - _parse(str(sh.get("since"))) <= SHELL_WAIT:
@@ -1539,7 +1539,7 @@ def shells_live(s: Session, now: datetime) -> bool:
 
 
 def on_its_own(s: Session, now: datetime) -> bool:
-    """Working on its own (§4.2): a live subagent or a live background shell — what rules 3, 4 and 9
+    """Working on its own (§4.2): a live subagent or a live background shell — what rules 3 and 4
     read as not idle, and what the tick's flips push."""
     return subagents_live(s, now) or shells_live(s, now)
 
