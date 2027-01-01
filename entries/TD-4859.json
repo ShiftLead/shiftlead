@@ -2,22 +2,29 @@
  "id": "TD-4859",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4859",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4859",
  "pr": 7623,
- "entered_at": "2027-01-01T16:50:09Z",
+ "entered_at": "2027-01-01T16:52:36Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "cfb2e283340b91f0b3b54597628db650d90e21d5",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T16:50:09Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4859, #7623, read at cfb2e283. One finding blocks, two are minor. 1. build-changing: the design reads \"no session is on it\" from the entry row's holder, but the session that mends a red pull request usually holds `pr:<n>`, not the entry. A team's work order is claimed as `pr:<n>` (docs/design/4.4-host-agent.md, \"A red PR nobody holds is a work order\"). `sessionorc/queue._claims` (line 2077) puts such a claim in `other`, never in `held`, so the row has no claim and no holder. The same holds for a session whose checkout is on the PR's branch (`workorders.holds_pr`). So the card reads grey Conflicting or Failing while a session mends it. It never turns Stalled either, since `_left_red` counts that session as holding the PR. This contradicts the new 4.5 paragraph (\"no session is on it\", \"until a session holds the entry (Working) or a day has passed (Stalled)\") and the synopsis (\"A session at work comes first\", \"will name the session that is mending them\"). It also defeats the third Worth keeping line: a red PR handed to a session at once by work order would still read Conflicting with no holder. TD-4867 names only ui/ticket.py, and its tests hold the entry by a claim on the entry, so they would pass with this case wrong. Decide what the card reads when a live record holds the PR but not the entry (for example Working with that session's name, which needs the Queue reading to carry it on the row), then make the block table, the paragraph, TD-4867 (Fix, Location, Done when), the Worth keeping line and the synopsis agree. 2. minor: the synopsis says \"It asks nothing of you: a team picks such a pull request up by itself\". It leaves out the design's own exception: where no team services the repo, the pull request asks the person once due and the card reads You (docs/synopses/TD-4859.md). 3. minor: \"a team takes it as a work order\" is not true of every red PR that reaches this row. A fork's PR and a draft are no work order (4.4), yet `_repo_prs` matches a PR to its entry by branch name whether or not it is either, so such a card reads Conflicting, and Stalled after a day, with no team ever taking it. Say so in the paragraph.",
+   "by": "ao-shiftlead-first-read-td-4859",
+   "to": "design",
+   "head": "cfb2e283340b91f0b3b54597628db650d90e21d5",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4859",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T16:50:59Z",
+    "ended": "2027-01-01T16:52:36Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 897641,
+      "cache_write": 122575,
+      "input": 20,
+      "output": 3938,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6195
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T16:52:36Z"
   }
  ],
  "intent": null,
