@@ -2,16 +2,17 @@
  "id": "TD-4859",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4859",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4859",
  "pr": 7623,
- "entered_at": "2027-01-01T18:44:00Z",
+ "entered_at": "2027-01-01T18:47:21Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b0b53ff92f09459bfab8f1e7cf4a039051481518",
+   "head": "2c4f2a826a6b05430e5e7b41fd160c168fb13eb5",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -470,6 +471,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T18:44:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 2c4f2a826a. Ship; three minor, none changes what TD-4867 builds. 1: \u00a74.5 'Three kinds ask the person' places a stuck PR's row by its branch, else its title; a PR a stage record carries is placed by that record's entry first (\u00a76 rule 13 What the person sees; ui/inbox work.about = the stuck entry), so a build-/design-branch PR finds its card even where the title names none. 2: Worth keeping's 'Not worth keeping if' cannot come out true: 90 of the last 1,000 PRs were on branches beginning with an entry id, and such a branch is needed but not enough for the words to be drawn (the PR must also turn red with no session on the entry). 3: the synopsis reads as if the 27 of 31 broken PRs were all on build and design stage branches; the history says only that they were on other branches.",
+   "by": "ao-shiftlead-first-read-td-4859",
+   "to": "second-read",
+   "head": "2c4f2a826a6b05430e5e7b41fd160c168fb13eb5",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4859",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T18:44:31Z",
+    "ended": "2027-01-01T18:47:21Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1681052,
+      "cache_write": 131607,
+      "input": 32,
+      "output": 16080,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8554
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 140,
+      "output": 57752,
+      "cache_read": 8197260,
+      "cache_write": 537571,
+      "turns": 70,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5478
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T18:47:21Z"
   }
  ],
  "intent": null,
