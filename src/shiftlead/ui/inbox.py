@@ -2560,7 +2560,7 @@ def _waiting_names(words: str) -> str:
         teams, *rest = words[len("pickable by ") :].split(" · ")
         named = [teams]
         for part in rest:
-            if m := re.match(r"for (.+)$|(.+?) (?:wound down|stopped) — ", part):
+            if m := re.match(r"for (.+)$|(.+?) stopped — ", part):
                 named.append(m.group(1) or m.group(2))
         return " ".join(named)
     m = re.match(r".+ — by (.+)$", words)
