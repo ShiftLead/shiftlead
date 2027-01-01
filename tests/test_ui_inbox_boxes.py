@@ -120,7 +120,7 @@ def _poll(c: TestClient, q: str = "", **kw) -> dict:
 def _page(c: TestClient, q: str = "", **kw) -> str:
     r = c.get(f"/inbox{q}", **kw)
     assert r.status_code == 200, r.text
-    return re.sub(r'[0-9a-f]+:[0-9]+[.][0-9]+', "AT", r.text)  # the page's own moment
+    return re.sub(r"[0-9a-f]+:[0-9]+[.][0-9]+", "AT", r.text)  # the page's own moment
 
 
 def test_two_loads_draw_once_and_are_what_a_load_of_its_own_draws(tmp_path, monkeypatch):
@@ -191,7 +191,7 @@ def test_with_no_stream_open_a_build_makes_none_and_the_next_load_makes_and_keep
 @pytest.mark.parametrize("meanwhile", ["no stream", "the making raised", "a second build while it is made"])
 def test_boxes_from_before_a_move_are_never_served_after_it(tmp_path, monkeypatch, meanwhile):
     home, ui, draws = _made(monkeypatch, tmp_path)
-    with TestClient(ui.create_app()) as c, ThreadPoolExecutor(1) as pool:
+    with TestClient(ui.create_app()) as c:
         _settle(c)
         draws.reset()
         keeper = ui_rows(c)
