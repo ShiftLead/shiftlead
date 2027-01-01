@@ -2,17 +2,18 @@
  "id": "TD-4773",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4773",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4773",
  "pr": 7595,
- "entered_at": "2027-01-01T09:29:27Z",
+ "entered_at": "2027-01-01T09:32:37Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "80194843f7c34f0ef04d60eabbcf55a57c8e4d50",
+   "head": "e8be7576b00e72ff6590f84a476ee4e963729fd1",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T09:29:27Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at e8be7576. Three minor findings, none blocking. (1) TD-4844 Done when: the default premise 'a part whose push landed with its answer lost' cannot hold for tests where the create lands, or the part is started again after a refusal, since the look would refuse it; and no test holds that a part whose push was sent but is not in Personal does start, so a build refusing every pushed part passes. (2) \u00a74.9f says a marked item is put in no new fill, but TD-4844 step 5 leaves it out only where _sorter_pass computes what is due: _sorter_fill awaits the login read and the launch before writing its items, so a create that starts in that gap still has its part taken into the fill (harmless to the words, since the answer is held). (3) TD-4773 Not worth keeping if: a refused press is a toast and nothing has anyone record it, so an empty count over 180 days shows little.",
+   "by": "ao-shiftlead-first-read-td-4773",
+   "to": "second-read",
+   "head": "e8be7576b00e72ff6590f84a476ee4e963729fd1",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4773",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T09:30:21Z",
+    "ended": "2027-01-01T09:32:37Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 647296,
+      "cache_write": 113248,
+      "input": 16,
+      "output": 9289,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6107
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 40,
+      "output": 21836,
+      "cache_read": 1872087,
+      "cache_write": 229194,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3224
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T09:32:37Z"
   }
  ],
  "intent": null,
