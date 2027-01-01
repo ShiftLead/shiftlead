@@ -21,7 +21,7 @@ from conftest import scratch_dir
 from fastapi.testclient import TestClient
 from test_rank_per_repo import _two
 from test_ui_repo_own_time import PAGE, asked_of, on_the_repo, run_of  # noqa: F401
-from test_ui_sessions_own_time import NOW, Page, app, built, home, member, reading, until  # noqa: F401
+from test_ui_sessions_own_time import NOW, Page, app, ask, built, home, member, reading, until  # noqa: F401
 
 from sessionorc import rank
 from sessionorc.models import Session
@@ -569,7 +569,12 @@ def seeded_part(two, monkeypatch):
     r["prs"]["open"].append(
         {"number": 900, "title": "another", "created": NOW, "checks": "red", "red_since": NOW, "author": "eye"}
     )
-    r["ledger"]["recent"] = []
+    r["ledger"]["entries"] = [
+        {"id": "TD-222", "title": "decide it", "for_page": "for-you", "kind": "decision", "owner": "grinder",
+         "priority": "medium", "blocked_by": ["decision (paul)"], "pickable": "no"},
+    ]  # fmt: skip
+    r["homes"] = {"band": {"homes": [{"name": "laptop", "this": False, "seen": NOW, "teams": {}, "entries": 1}]}}
+    two.entries = [{**ask("g3"), "closed_at": NOW, "closed_reason": "replied"}]
     r["completed"] = [{"id": "TD-8", "title": "done", "closed": NOW, "sha": "a" * 40, "pr": 5}]
     two.host = {
         "promotes": {
@@ -600,6 +605,8 @@ def test_the_part_drawn_a_minute_and_an_hour_apart_has_equal_digests(seeded_part
             html = c.get(PAGE + "?part=1").text
             return dict(re.findall(r'data-box="([^"]+)" data-have="([^"]+)"', html))
 
+        html = c.get(PAGE).text
+        assert "answered — waiting on g3" in html and "homeline" in html, "the answered row and the second home"
         first = digests()
         assert {"head", "size", "debt", "waiting", "doing", "col-review", "col-merged"} <= set(first)
         for later in (timedelta(minutes=1), timedelta(hours=1)):
@@ -615,6 +622,44 @@ def test_a_reread_with_nothing_moved_sends_no_box_and_a_doing_line_sends_doing(t
         two.doing["grind"].insert(0, {"id": "g2", "text": "a new line", "at": NOW})
         got = c.get(PAGE, params={"part": "1", "have": have}).text
         assert 'data-box="doing"' in got and "a new line" in got and 'data-box="waiting"' not in got
+
+
+def test_another_repos_card_moved_in_up_next_leaves_this_pages_columns_as_they_were(two, monkeypatch):
+    from shiftlead.ui import app as ui
+
+    two.repos[two.root]["ledger"]["entries"] = [
+        {"id": f"TD-{n}", "title": "t", "for_page": "pickable", "kind": "build", "owner": "grinder",
+         "priority": "medium", "blocked_by": [], "pickable": "yes"}
+        for n in (1, 2)
+    ]  # fmt: skip
+
+    def queued(qid: str, repo: str, place: int) -> dict:
+        top = {"qid": qid, "repo": repo, "id": qid.split("#")[1], "title": "t", "state": "", "holder": None}
+        return {"id": qid, "repos": [repo], "group": "up_next", "place": place, "places": [], "top": top, "rows": []}
+
+    order = ["samscrape#TD-1", "other#TD-7", "other#TD-8", "samscrape#TD-2"]
+    fake = ui.LocalClient
+    real = fake.call
+
+    async def call(self, method, **kw):
+        if method == "queue":
+            cards = [queued(q, q.split("#")[0], n) for n, q in enumerate(order, 1)]
+            return {"cards": cards, "completed": [], "other_work": [], "at": None}
+        return await real(self, method, **kw)
+
+    monkeypatch.setattr(fake, "call", call)
+    with TestClient(app()) as c:
+
+        def columns() -> dict:
+            html = c.get(PAGE + "?part=1").text
+            assert "samscrape#TD-2" in html and "data-uprank" in html
+            return {k: d for k, d in re.findall(r'data-box="([^"]+)" data-have="([^"]+)"', html) if "col-" in k}
+
+        was = columns()
+        order[:] = ["other#TD-8", "samscrape#TD-1", "samscrape#TD-2", "other#TD-7"]
+        assert columns() == was
+        order[:] = ["samscrape#TD-2", "samscrape#TD-1", "other#TD-7", "other#TD-8"]
+        assert columns() != was, "a move of this repo's own is seen"
 
 
 # -- the move's neighbours -------------------------------------------------------------------------
