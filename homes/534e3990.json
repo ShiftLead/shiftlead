@@ -8,11 +8,7 @@
  },
  "login": "eyecantell",
  "claims": {},
- "branches": {
-  "td-4818-inbox-live-read": {
-   "by": "ao-shiftlead-build-td-4818"
-  }
- },
- "seen": "2027-01-01T07:34:36Z",
- "mark": "a244bb9fceb060e5"
+ "branches": {},
+ "seen": "2027-01-01T07:36:38Z",
+ "mark": "346a8f32238057c9"
 }
