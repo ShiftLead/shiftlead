@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": "parts",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -404,7 +404,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2027-01-01T23:57:10Z",
  "sent_back": 0,
  "spent_before": {
   "ao-shiftlead-design-td-4323": {
