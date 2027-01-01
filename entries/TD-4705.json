@@ -2,22 +2,29 @@
  "id": "TD-4705",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4705",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4705",
  "pr": 7560,
- "entered_at": "2027-01-01T00:24:31Z",
+ "entered_at": "2027-01-01T00:26:31Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9d331632d317d0104548c1b84c48fb8179cd09c1",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -113,6 +120,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T00:24:31Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 9d331632d3. Every median, range and load in the design, history, ledger and PR body matches the builder's saved output of the 20 loads; promote/live is 9a34dedff6 and the cure named is the one design 4.5 item 3 gives. Two findings, neither blocking. (1) minor: item 3 asks for each load with its steps, lag and machine load, but only medians and ranges are kept; the Log line in docs/ledger/archive/TD-4705.md opens 'Every load's figures:' and then points to a file holding medians alone. (2) minor: docs/history/TD-4705.md leaves out rpc_settings, asked before the RPCs it lists: its median is 35 ms cold and 18 warm, but it took 1,032 ms of one cold load's 2,268 and 365 to 461 ms of three others, so view is not the only thing in the slow loads; worth a line for TD-4824's builder.",
+   "by": "ao-shiftlead-review-td-4705",
+   "to": "protected-read",
+   "head": "9d331632d317d0104548c1b84c48fb8179cd09c1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4705",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T00:25:18Z",
+    "ended": "2027-01-01T00:26:31Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 199738,
+      "cache_write": 61751,
+      "input": 8,
+      "output": 2440,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5828
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T00:26:31Z"
   }
  ],
  "intent": null,
