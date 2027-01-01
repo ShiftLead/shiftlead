@@ -2579,7 +2579,7 @@ def test_a_start_says_what_the_lanes_hold_and_stops_at_empty_lanes_unless_anyway
     assert cli.main(["team", "start", "ao-grind"]) == 1
     err = capsys.readouterr().err
     assert (
-        "nothing to pick: every lane is empty, so the team" in err
+        "nothing to pick: every lane is empty, so its members" in err
         and "(grinder: 0 · hunter: 0 · no lane: TD-5 (no lane takes design-first))" in err
     )
     assert "anchor" not in err  # no seat's lane to name (§4.9b *No anchor seat*, TD-757)
