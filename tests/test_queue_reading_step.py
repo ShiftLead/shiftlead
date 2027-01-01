@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import copy
-import logging
 import re
 from datetime import timedelta
 
@@ -90,7 +89,7 @@ def test_a_half_made_before_is_laid_by_the_loads_own_clock_and_never_written():
     assert all(not {"age", "wins", "live", "off", "entries"} & set(ln.fields) for _, _, ln in step.completed)
 
 
-def test_a_half_that_cannot_be_made_costs_the_build_nothing_and_is_said(caplog):
+def test_a_half_that_cannot_be_made_costs_the_build_nothing_and_is_said(monkeypatch):
     async def build() -> dict:
         return {"rows": [], "queue": {"cards": []}}
 
@@ -102,6 +101,9 @@ def test_a_half_that_cannot_be_made_costs_the_build_nothing_and_is_said(caplog):
         assert await keeper.build_once()
         return keeper
 
-    with caplog.at_level(logging.WARNING):
-        keeper = asyncio.run(run())
-    assert keeper._step is None and keeper._queue == {"cards": []} and "could not be made" in caplog.text
+    # the logger itself: what another test leaves of the logging set-up decides what `caplog` sees
+    said: list[str] = []
+    monkeypatch.setattr(rows.log, "warning", lambda msg, *a, **k: said.append(msg))
+    keeper = asyncio.run(run())
+    assert keeper._step is None and keeper._queue == {"cards": []}
+    assert any("could not be made" in m for m in said)
