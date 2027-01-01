@@ -2,22 +2,29 @@
  "id": "TD-4829",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4829",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4829",
  "pr": 7578,
- "entered_at": "2027-01-01T03:56:43Z",
+ "entered_at": "2027-01-01T04:00:50Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "6367efce008d7e213d2eb7c9375185d3862834b6",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T03:56:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 6367efce00. No blocking findings; three minor. (1) TD-4829 Worth keeping, Stores or adds: names the digests a loaded page carries, not that the events stream's messages gain them too (sums, on each part's first sending), which the design adds. (2) TD-4831 Done when lets the 300 ms bound be missed if a cure entry is filed, and TD-4830 Done when holds no bound; the TD-4829 Done when asks it of the build's. (3) TD-4830 Fix step 3 says repo_page goes with what reads it in org.py: it is read at ui/repo.py:1018, and org.py:894 only names it in a docstring.",
+   "by": "ao-shiftlead-first-read-td-4829",
+   "to": "second-read",
+   "head": "6367efce008d7e213d2eb7c9375185d3862834b6",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4829",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T03:57:43Z",
+    "ended": "2027-01-01T04:00:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1218371,
+      "cache_write": 172164,
+      "input": 22,
+      "output": 20434,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0149
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T04:00:50Z"
   }
  ],
  "intent": null,
