@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-4859",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-01T17:42:37Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2027-01-01T17:42:37Z",
  "question": "ad75a7c521a0d0ae",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "When a card's pull request conflicts or fails its checks, the Queue card says Working even if nobody is on it. This design makes the card name who is mending it, or say Conflicting or Failing, so you can trust the word Working.",
+  "matters": "Built as now written, a card could name a session from a different project, only because its pull request has the same number or branch name. You would think the work was in hand when nobody was on it, which is the fault this design is meant to cure.",
+  "weigh": [
+   "The gain is modest: where no session has claimed the entry, only 4 of 31 recent broken pull requests would show on their card.",
+   "All four reads found something to fix, but this gap is small and its cure known. If another read finds more, dropping it is reasonable."
+  ],
+  "recommend": "One more pass",
+  "because": "The design is nearly done, and the cure is one limit the team's own hand-out of broken pull requests already applies. Dropping it now leaves a card that tells you something untrue.",
+  "wait": "Nothing breaks: teams still pick up broken pull requests, and only the card's word is wrong. One more pass lets the build start once the design passes and merges."
+ },
+ "explained": "2027-01-01T17:44:01Z",
  "items": [],
  "given_up": null,
  "asked": {
