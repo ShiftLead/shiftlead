@@ -5458,11 +5458,6 @@
   // `groups` null means the flat grid: one unnamed section, no header anywhere. A part left out of an item keeps
   // what is drawn, and an empty one takes it away (§4.5 *What an open page is sent*): the list comes whole, each
   // part only where it differs from what this page was last sent.
-  // `html` as the browser would write it back is what `el` is (`AO.putHtml`'s comparison, for one element)
-  function sameElement(el, html) {
-    const t = document.createElement("template"); t.innerHTML = html.trim();
-    return !!t.content.firstElementChild && t.content.firstElementChild.outerHTML === el.outerHTML;
-  }
   function elementOf(html) {
     const t = document.createElement("template"); t.innerHTML = html.trim();
     return t.content.firstElementChild;
