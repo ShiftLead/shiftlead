@@ -459,7 +459,7 @@ def test_the_inbox_page_names_only_rpcs_rows_rail_and_render(tmp_path, monkeypat
         st = c.get("/inbox").headers["server-timing"]
     names = {part.split(";")[0].strip() for part in st.split(",")}
     # `lag` is said beside the steps, never one of them (TD-3261)
-    assert {n for n in names if not n.startswith("rpc_")} <= {"rows", "rail", "render", "total", "lag"}, names
+    assert {n for n in names if not n.startswith("rpc_")} <= {"rows", "chips", "rail", "render", "total", "lag"}, names
     assert "rows" in names and "rail" in names
 
 

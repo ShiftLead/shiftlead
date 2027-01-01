@@ -1222,7 +1222,8 @@ def build_chip(info: dict[str, Any] | None) -> dict[str, str] | None:
     """The top bar's **build** chip on every page (design §4.5a, TD-539): `build.chip` over the
     running host agent's `built_from` from `host`, always drawn. How far main is ahead, the live
     commit's time, the pending commits and *promoting…* / *held* are the home's own `promotes`
-    reading when it holds one, with a main, for the checkout the build came from and read the same
+    reading when it holds one, with a main, for the repo the build came from (its checkout or the
+    tree the home makes for its runs, `promote.built_here`) and read the same
     live commit — so the chip and the Inbox's Promote row agree — and otherwise main is measured
     here, on the UI's side, as `ao status -v` measures it (§4.4). The page's own `build.info()` is
     named where it differs, and each linked node marked stale. None only when the agent did not
@@ -1238,7 +1239,7 @@ def build_chip(info: dict[str, Any] | None) -> dict[str, str] | None:
         for name, r in (info.get("promotes") or {}).items():
             if not isinstance(r, dict) or not r.get("root") or r.get("live") != commit:
                 continue
-            if Path(str(r["root"])).resolve() != Path(source).resolve() or not r.get("main"):
+            if not promote.built_here(str(r["root"]), source) or not r.get("main"):
                 continue
             # the row's own test (`promote_rows`: main set and live ≠ main), so the two are drawn
             # together; a live main does not descend from has no count, and says so
