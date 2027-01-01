@@ -8854,8 +8854,8 @@
   // grip / ⤒ ↑ ↓*; the Queue page, TD-771, and the Repo page's Technical debt, TD-770): a press on a
   // card's header folds or opens it, which this browser remembers; an Up next card moves by its grip or
   // ⤒ ↑ ↓, at once on the page, and back with the home's reason in `#qwhy` when it refuses. Up next's key order is
-  // the box's `data-uprank`, the whole order whatever the page hides; on the Queue its drawn order, the repos taking
-  // turns, is `data-upnext`.
+  // the box's `data-uprank`: on the Queue the whole order whatever the page hides, with its drawn order, the repos
+  // taking turns, in `data-upnext`; on a Repo page that repo's cards alone.
   // `still`, on the Queue page (TD-1761): `latest()` the latest reading's key order, `moved(latest)` told of a move
   // sent and the reading's order with it, `refused()` of a refusal — the Repo page's board passes none; `mates()`
   // the Up next cards and stubs as `AO.qArrow` reads them, whose moves then stay among their repo's cards (TD-3504)
