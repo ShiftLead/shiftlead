@@ -436,6 +436,22 @@ def test_a_card_that_holds_an_entry_of_both_moves_both():
     assert move(both) == (True, True, True)
 
 
+@pytest.mark.parametrize(
+    "what",
+    [
+        lambda b: b.lists["/repos/r"]["lists"][0]["rows"][0].update(age="2m"),
+        lambda b: b.cards[0]["top"].update(age="2m"),
+    ],
+)
+def test_a_word_the_clock_moved_moves_no_number(what):
+    assert move(what, q=False)[1:] == (False, False)  # `rev` is this keeper's default compare's, clock and all
+
+
+def test_a_repos_part_holds_the_builds_own_lists_and_no_copy_of_them():
+    got = {"lists": {"/repos/r": {"lists": [{"key": "pickable", "rows": []}]}}}
+    assert listnews.repo_parts(got, None, {"r": "/repos/r"}, "person")["r"]["lists"] is got["lists"]["/repos/r"]
+
+
 def test_the_minutes_build_with_nothing_moved_moves_none():
     assert move(lambda b: None, q=False) == (False, False, False)
 
