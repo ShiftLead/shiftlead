@@ -16,7 +16,7 @@
  },
  "moves": 4,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "verdicts": {
   "fact-check": {
    "head": "bf85db2ba8cd42b2986d3cbf36417dad2ee806f8",
@@ -71,7 +71,7 @@
    "at": "2027-01-01T05:14:12Z"
   }
  ],
- "closed_at": null,
+ "closed_at": "2027-01-01T05:15:39Z",
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
   "docs/design/**",
@@ -83,5 +83,6 @@
   "head": "bf85db2ba8cd42b2986d3cbf36417dad2ee806f8",
   "stage": "fact-check",
   "outcome": "ship"
- }
+ },
+ "closed_holder": null
 }
