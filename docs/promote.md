@@ -5,7 +5,7 @@ The systemd units and every session's `ao` run a **non-editable** install in
 running. Until 2026-09-17 the install was editable: one merged RPC change broke `ao progress` for
 every worker for 31 minutes, and any branch checked out in this checkout was live at once.
 **The home promotes** (design §6 *Promote*, TD-132): it reads `.shiftlead.yml`'s `promote:` block and makes
-main's head live on the person's press — **Promote** on the Inbox's promote row, or `ao promote shiftlead` from
+main's head live on the person's press — **Promote** on the Queue (the promote line, or the promote row under **Also for you**), or `ao promote shiftlead` from
 the person's own shell (refused to every session but that shell; an agent started by hand in it passes the gate, and
 presses it no more than any other agent) — or by its own policy when `auto` is on (the Settings page),
 once main's head reads green. It installs from a detached worktree at main's head (TD-2314), so neither the install
@@ -19,7 +19,7 @@ and a failed smoke puts back what was live (design §6 *The smoke*); its browser
 `~/.local/share/shiftlead-venv/bin/python scripts/smoke.py --setup`, run once by hand.
 
 **The pair by hand** is for a first install, before the host agent runs, and for when the home cannot promote
-because no press can run: the host agent does not answer, or neither the Inbox row nor `ao promote` runs (an `ao`
+because no press can run: the host agent does not answer, or neither the Queue's **Promote** nor `ao promote` runs (an `ao`
 or a host agent gone while a promote replaces it is no such case until 20 minutes have passed since that promote
 started); the person types it themselves, in a terminal outside ShiftLead or a shell pane of theirs (Open shell
 here needs a host agent that answers); a `!` line in a ShiftLead-run session runs as that session, where

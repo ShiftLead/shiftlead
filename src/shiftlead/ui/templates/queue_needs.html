@@ -11,7 +11,10 @@
 {% macro section(id, title, part) -%}
 {%- if part.cards or part.snoozed %}
 <section class="rsec qneeds" id="{{ id }}">
-  <div class="row gap rsh"><span class="h2">{{ title }}</span>{% if part.cards %} <span class="meta qneedn">({{ part.cards | length }})</span>{% endif %}</div>
+  {#- one that holds only snoozed rows is that line alone (§4.5d *Snooze stays*) #}
+  {%- if part.cards %}
+  <div class="row gap rsh"><span class="h2">{{ title }}</span> <span class="meta qneedn">({{ part.cards | length }})</span></div>
+  {%- endif %}
   <div class="qcards">{% for c in part.cards %}{{ one(c) }}{% endfor %}{% for c in part.snoozed %}{{ one(c) }}{% endfor %}</div>
   {%- if id == 'qalso' %}<button type="button" class="rrow meta mono more qneedmore"{% if not part.more %} hidden{% endif %}>+{{ part.more }} more</button>{% endif %}
   {%- if part.snoozed %}<div class="qnote qsnoozed">{{ part.back }} <button type="button" class="btn sm ghost qsnoozeshow" aria-expanded="false">show</button></div>{% endif %}

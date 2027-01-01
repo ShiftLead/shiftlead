@@ -310,3 +310,9 @@ def test_also_for_you_folds_past_three_and_no_pick_applies_while_the_queue_is_no
 
 def test_an_alert_that_arrives_is_told_apart_from_a_new_row_of_also(got):
     assert got["diff"] == {"alerts": 1, "asks": 1, "gone": ["a1"]}
+
+
+def test_a_section_holding_only_snoozed_rows_is_that_line_alone(tmp_path, monkeypatch):
+    html = app(monkeypatch, tmp_path, [mail("m-1", snoozed_until="2099-01-03T00:00:00+00:00")]).get("/queue").text
+    section = html[html.index('id="qalerts"') : html.index('id="qreview"')]
+    assert "1 snoozed, back" in section and ">Alerts</span>" not in section

@@ -11229,6 +11229,7 @@
       const fold = el.closest("details.qfold"); if (fold && !fold.open) fold.open = true;  // an archived row's ✓ n done
       const more = el.closest("details.qsteps-rest"); if (more && !more.open) more.open = true;  // a line under *n more*
       const rd = el.closest("details.qread"); if (rd && !rd.open) rd.open = true;  // a Read item's fold
+      const need = el.closest(".qneed"); if (need) openNeed(need);  // *+n more*, the snoozed line (§4.5d)
       const owner = el.closest(".qcard");
       if (owner && owner.classList.contains("folded")) qc.toggleFold(owner);
       AO.qLayRest();  // a landing on a card or a row, a find's too (TD-4495)
@@ -11293,16 +11294,21 @@
     }
     // `?row=<key>` (§4.5d *The links move with the rows*): the row of *Alerts* or *Also for you*, or its promote line,
     // brought into view and marked until the page is left, opening *+n more*, the snoozed line or a folded group, and
-    // dropping the picks that hide it; the server has answered a row now on a card, or gone
+    // dropping the picks that hide it; the server has answered a row now on a card, or gone. A promote that needs the
+    // person is a row of the sections and has no line
+    let landedKey = "";  // the row marked, marked again on the node each draw puts in its place
     function needRow(key) {
-      if (key.startsWith("promote:")) return $(`.qpromote[data-qid="${CSS.escape("promote-" + key.slice("promote:".length))}"]`, lists);
+      if (key.startsWith("promote:")) {
+        const line = $(`.qpromote[data-qid="${CSS.escape("promote-" + key.slice("promote:".length))}"]`, lists);
+        if (line) return line;
+      }
       const msg = needsBox && $(`.mailrow[data-msg="${CSS.escape(key)}"]`, needsBox);
       return msg ? msg.closest(".qneed") : null;
     }
     function openNeed(at) {
       const sec = at.closest(".qneeds");
       if (sec && at.classList.contains("qover")) { sec.classList.add("qopen"); const b = $(".qneedmore", sec); if (b) b.hidden = true; }
-      if (at.dataset.snoozed !== undefined) { const b = $(".qsnoozeshow", sec); if (b) b.click(); }
+      if (at.dataset.snoozed !== undefined) { const b = $('.qsnoozeshow[aria-expanded="false"]', sec); if (b) b.click(); }
       const group = at.closest(".qgroup"); if (group) toggleGroup(group, true);
     }
     function landNeed() {
@@ -11311,9 +11317,11 @@
       if (!at) return;
       if (at.classList.contains("qoff")) { picks = AO.qPicks(""); if (findbox) findbox.value = ""; apply(); }
       openNeed(at);
+      landedKey = key;
       at.classList.add("landed");
       at.scrollIntoView({ block: "center" });
     }
+    function markLanded() { const at = landedKey && needRow(landedKey); if (at) at.classList.add("landed"); }
     // oxlint-disable-next-line complexity -- TD-3740
     function showHash() {
       const raw = AO.hashId(location.hash);
@@ -11513,7 +11521,7 @@
     let freed = "";  // the card a refused press was on: its hold ends for the patch that follows the refusal
     // oxlint-disable-next-line complexity -- TD-3740
     function holds(el) {
-      const id = el.dataset.card, a = document.activeElement;
+      const id = el.dataset.card || el.dataset.need, a = document.activeElement;
       if (id && id === freed) return false;
       if (el.querySelector(`details.more[open], details.qdots[open], ${AO.qBoxed}`)) return true;
       if (id === boxOn && !!document.querySelector("dialog[open]")) return true;
@@ -11564,6 +11572,12 @@
       const id = cardId(e.target);
       if (!id || !e.target.closest("button")) return;
       boxOn = id;
+      setTimeout(() => { if (!document.querySelector("dialog[open]")) boxOn = ""; else begun(); }, 0);
+    }, true);
+    if (needsBox) needsBox.addEventListener("click", (e) => {
+      const c = e.target.closest(".qneed[data-need]");
+      if (!c || !e.target.closest("button")) return;
+      boxOn = c.dataset.need;
       setTimeout(() => { if (!document.querySelector("dialog[open]")) boxOn = ""; else begun(); }, 0);
     }, true);
     lists.addEventListener("focusout", () => setTimeout(release, 0));
@@ -11860,6 +11874,7 @@
         const n = swapIn(el, r, "promote:" + k);
         if (n !== el) { AO.qPromoteGone(n, pd.gone.includes(k)); AO.qPromoteRestore(n); AO.reopenFolds(n); }
       });
+      markLanded();
     }
     // the two sections' cards: a value patched in place, a row the reading dropped *gone — refresh*, one arriving left
     // for Refresh and counted in the bar (§4.5d *The page holds still*)
@@ -11881,6 +11896,7 @@
         AO.restoreRowErrs(n, errs); AO.remarkPresses(n); AO.reopenFolds(n);
       });
       AO.qNeedsPick(needsBox, picks, teams, servedQueue());
+      markLanded();
     }
     function drawBar(diff) {
       if (!bar) return;
@@ -11945,14 +11961,19 @@
       const focusIn = !!(document.activeElement && lists.contains(document.activeElement));
       // a hidden page's draw keeps the node of a card with a menu or a box open, and nothing else held; a words box in
       // a card keeps its node in any draw
-      const stayed = before.filter((c) => c.querySelector(AO.qBoxed) || (opts.keepOpen
-        && (c.querySelector("details.more[open], details.qdots[open]") || (c.dataset.card === boxOn && !!document.querySelector("dialog[open]")))))
+      const keeps = (c) => c.querySelector(AO.qBoxed) || (opts.keepOpen
+        && (c.querySelector("details.more[open], details.qdots[open]")
+          || ((c.dataset.card || c.dataset.need) === boxOn && !!document.querySelector("dialog[open]"))));
+      const stayed = before.filter(keeps)
         .map((c) => {
           let p = c.previousElementSibling; while (p && !p.matches(".qcard[data-card]")) p = p.previousElementSibling;
           const g = c.closest(".qgroup");
           return { node: c, prev: p ? p.dataset.card : "", group: g ? g.dataset.group : "" };
         });
-      passed = stayed.length > 0;  // a kept node is not the reading's copy
+      // the same for a card of *Alerts* or *Also for you*: its place is after the card before it in its section
+      const needStayed = AO.qNeedCards(needsBox).filter(keeps).map((c) => ({ node: c, section: c.closest(".qneeds"),
+        prev: c.previousElementSibling ? c.previousElementSibling.dataset.need : "" }));
+      passed = stayed.length + needStayed.length > 0;  // a kept node is not the reading's copy
       drawing = true;
       // the answer stands until this draw's own replaces it (TD-3760); a hidden page's draw leaves its ask owed
       // (TD-4157: a tab left behind would else keep the find's index in use)
@@ -11967,8 +11988,11 @@
       const fresh = $("#qneedsbox", lists);  // the two sections stand above *Entries to review*
       if (fresh && needsBox) {
         const open = !!$("#qalso.qopen", needsBox);
+        const shown = $$('.qsnoozeshow[aria-expanded="true"]', needsBox).map((b) => b.closest(".qneeds").id);
         needsBox.replaceChildren(fresh);
         if (open && $("#qalso", needsBox)) $("#qalso", needsBox).classList.add("qopen");
+        shown.forEach((id) => { const b = $(`#${id} .qsnoozeshow`, needsBox); if (b) b.click(); });
+        keepNeeds(needStayed, fresh);
       }
       hold(parse(readingHtml));  // before the tick: the reading is compared as the server wrote it
       tickClock();
@@ -12011,6 +12035,7 @@
         AO.restoreRowErrs(needsBox, needErrs); AO.remarkPresses(needsBox); AO.reopenFolds(needsBox);
         AO.restoreDenyWhys(needsBox, needWhys); AO.reopenMenus(needsBox, needMenus);
       }
+      markLanded();
       wire();
       if (!stubbed()) history.replaceState(restMark(history.state), "");
       drawing = false; countedWith = countKey();
@@ -12036,6 +12061,22 @@
         if (nx && (!same || (focusIn && !lists.contains(document.activeElement)))) nx.focus({ preventScroll: true });
       }
       if (opts.slide) slide(was);
+    }
+    // each kept card of the two sections back in the drawn copy `into`: in its row's place, else, its row gone, after
+    // the card it followed, its section brought along where the reading draws none
+    function keepNeeds(cards, into) {
+      const at = (key) => AO.qNeedCards(needsBox).find((c) => c.dataset.need === key);
+      cards.forEach((k) => {
+        const there = at(k.node.dataset.need);
+        if (there) { there.replaceWith(k.node); return; }
+        const prev = k.prev && at(k.prev), q = $(`#${k.section.id} .qcards`, needsBox);
+        if (prev) { prev.after(k.node); return; }
+        if (q) { q.prepend(k.node); return; }
+        AO.qNeedCards(k.section).filter((c) => !cards.some((x) => x.node === c)).forEach((c) => c.remove());
+        const more = $(".qneedmore", k.section); if (more) more.hidden = true;
+        $(".qcards", k.section).prepend(k.node);
+        if (k.section.id === "qalerts") into.prepend(k.section); else into.append(k.section);
+      });
     }
     // FLIP: First (the old places, `was`), Last (drawn now), Invert (a transform back to the old place), Play
     function slide(was) {
@@ -12090,6 +12131,10 @@
         m.dataset.for = picks.find; m.textContent = `${ref.replace(/^.*#/, "")} is new — Refresh`;
       }
     }
+    // whether a part is a reading: the served Queue's, or, on a page loaded while it was not served, one saying so,
+    // which draws the two sections and the promote lines (§4.5d *Drawn whatever else fails*)
+    const isReading = (root) => !!($("#qcounts", root)
+      || (filters && filters.dataset.served === "0" && $("#noqueue", root)));
     let winOut = "";  // the window the read that is out asks for
     // the window's lines drawn in; a window the answer came without (an older home) is not asked again on every apply
     const widen = (fresh, win) => { drawWindow(fresh); if (AO.qWinFetch(loaded(), win) === win) short = win; };
@@ -12130,7 +12175,7 @@
         const fresh = html === null ? null : parse(html);
         // a page loaded unserved has no chips: the first served read reloads it (nothing was drawn to move)
         if (fresh && $("#qcounts", fresh) && filters && filters.dataset.served === "0") { location.reload(); return; }
-        if (!fresh || !$("#qcounts", fresh)) { notLive(); return; }
+        if (!fresh || !isReading(fresh)) { notLive(); return; }
         if (sent < lastMove) return;  // it left before the last rank move: a stale order never replaces the moved one
         // a reading's shape is its own (TD-3246): a stubbed one on a page drawing Up next whole is dropped, and a whole
         // one on a stubbed page is the rest
@@ -12196,7 +12241,7 @@
     // returning to the tab re-reads at once and draws whole, unless a hold began before the reading arrived
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) { pointerOn = ""; touchOn = ""; gate.hidden(); return; }
-      gate.ask({ whole: !$$(".qgroup .qcard[data-card]", lists).some(holds), returned: true })
+      gate.ask({ whole: ![...$$(".qgroup .qcard[data-card]", lists), ...AO.qNeedCards(needsBox)].some(holds), returned: true })
         .then(() => { if (findOwed && !document.hidden) askFind(); });
     });
     function heldIn(root, ref, sel = ".qgroup .qcard") {
@@ -12346,7 +12391,7 @@
     showDoingAges(lists);
     // the page as served is the first reading (TD-1761)
     readingHtml = servedHtml;
-    if ($("#qcounts", lists)) {  // not parsed here: the first idle step's, or whoever needs it first (TD-4494)
+    if (isReading(lists)) {  // not parsed here: the first idle step's, or whoever needs it first (TD-4494)
       unparsed = servedHtml; tag = lists.dataset.etag || ""; readFind = new URLSearchParams(location.search).get("find") || "";
     }
     // the served reading first, then what is out of the window (§4.5 *Responsiveness* rule 4, TD-4494, TD-4495)
