@@ -7,9 +7,10 @@ from typing import Any
 import pytest
 
 from sessionorc import reports
+from sessionorc.prmatch import branch_ids, may_be_work
 from shiftlead.stage_acts import Act, Reading, choose
 from shiftlead.stage_job import named_prs
-from shiftlead.stage_work import branch_ids, entry_work, may_be_work
+from shiftlead.stage_work import entry_work
 
 
 def pr(number: int, branch: str, **over: Any) -> dict[str, Any]:

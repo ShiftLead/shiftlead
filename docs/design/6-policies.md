@@ -1498,7 +1498,7 @@ is agent code and needs no grant; a session doing the same work does.
            entry's work here: one the seat has an order for reads *no team of <repo> is started*, and any other
            the last, which is as true of it.
 
-         **One whose entry waits is not read** (*designed, not built*, TD-3762; one a stage record carries is read as its record's `gate` is). A pull request no record carries that
+         **One whose entry waits is not read** (built by TD-3762; one a stage record carries is read as its record's `gate` is). A pull request no record carries that
          the reading's `pr_orders.entry_waits` names (§4.4 *A pull request whose entry waits is no work order*), held by
          a session or not, whatever its checks, is parked until its entry's gate lifts. It would otherwise read
          *no session holds it and no flow carries it* and make the card *needs you* over a date the person set. Its
