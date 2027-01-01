@@ -2,18 +2,19 @@
  "id": "TD-4843",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4843",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4843",
  "pr": 7600,
- "entered_at": "2027-01-01T10:31:28Z",
+ "entered_at": "2027-01-01T10:35:50Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "38865a9e536df38ded11fdfae8453f0ff706c699",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "38865a9e536df38ded11fdfae8453f0ff706c699",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T10:31:28Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read 38865a9e against the code; all minor, none blocks. The nine stylesheet rules named are the nine that break the new rule (app.css 128/158, 130, 1323, 2720; 647, 1860, 2090, 2508, 2720's second half); RESEND, REPOS_EVERY, PARTS, SUMMED, age_of, render_heads, syncGroups, leaveDrawn exist as cited; the digest empties clock words (common.part_etag), so item 2 holds. The first read's five stand: (1) TD-4843 Not worth keeping, third clause, compares a kept-script read with 330 ms read in a private window; use the design's same-method 357 ms. (2) A read whose app.js missed the cache judges nothing and smoke_tasks.judge needs 3 of 3 reads, so one miss leaves the page unjudged that promote: say so or say it is read again. (3) 4.5 rule 4 says 'a repeat load, as the budget reads it (Page loads)'; Page loads and 6-policies read the second load. (4) 'But for one' in item 3 and TD-4849 is not exact: team_summary.html also draws from the ledger reading a claimed entry's title and priority letter and the Completed rows, so a close, a retitle or a priority change sends the summary too. (5) Synopsis, What it assumes, second bullet: 'the same holds' does not say what changes. New: (6) Item 4 accepts the compile and cache-write cost as 'once a browser for each such promote' without counting them: static_url hashes the file, and app.js changed on main 57 times in the last 14 days, so on this home a person's load is often one of the first two; the design and the synopsis should say that figure where they weigh cutting the script. (7) The synopsis gives 186 to 119 and 63 with no word that the two columns were read at loads of 21 and 15, which the design says is part of the gain. (8) TD-4850's Fix does not say how the trace is taken: read_once uses browser.start_tracing, and a Playwright context launched on a profile on disk has no Browser object, so the builder needs another road (a CDP session's tracing); name it.",
+   "by": "ao-shiftlead-second-read-td-4843",
+   "to": "fact-check",
+   "head": "38865a9e536df38ded11fdfae8453f0ff706c699",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4843",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T10:32:21Z",
+    "ended": "2027-01-01T10:35:50Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 984470,
+      "cache_write": 109385,
+      "input": 22,
+      "output": 9613,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3317
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T10:35:50Z"
   }
  ],
  "intent": null,
