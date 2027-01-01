@@ -2,19 +2,19 @@
  "id": "TD-4781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4781",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4781",
  "pr": 7563,
- "entered_at": "2027-01-01T02:23:24Z",
+ "entered_at": "2027-01-01T02:25:00Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5071af9b14fc18cc041caf598cab868c89426d80",
+   "head": "4ce25e625eb50824a379fada7812a04c7f8caa6f",
    "stage": "review",
    "outcome": "ship"
   },
@@ -336,6 +336,59 @@
     "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
    },
    "at": "2027-01-01T02:23:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 4ce25e625eb50824a379fada7812a04c7f8caa6f. Since the last SHIP (5071af9b14) the branch gained a merge of main and one reworded bullet, which answers that review's minor: the home's loop is now said to be shown in the loads where whoami was long too, and only likely in the rest. I worked the medians out again from the Log's per-load figures (488, 1586, 477, 981, and 224 with whoami and rpc_settings off) and they hold. TD-4825's leads are still true of the code at this head, it merges cleanly with main, and the precheck is green. No code changed, so no UI check is owed. 1. minor: docs/ledger/TD-4825.md, Why, first bullet, still says the design reads the reads being long together as the home's loop, without the new limit (shown in two of the five loads, likely in the rest); the pull request's body says the same. Fix 3 has the builder find the holder either way, so nothing is built wrongly.",
+   "by": "ao-shiftlead-review-td-4781",
+   "to": "protected-read",
+   "head": "4ce25e625eb50824a379fada7812a04c7f8caa6f",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-01T02:24:16Z",
+    "ended": "2027-01-01T02:25:00Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 30,
+      "output": 11722,
+      "cache_read": 1093221,
+      "cache_write": 146811,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6277
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "fa6e121eda85d7f17ac0381b00180c57fa672ba730cdae5c13d8bb32be788a12"
+   },
+   "at": "2027-01-01T02:25:00Z"
   }
  ],
  "intent": null,
