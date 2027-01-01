@@ -24,6 +24,7 @@ from sessionorc.models import is_ended
 from shiftlead import flow3, flow_added, repoconfig, teams
 from shiftlead import org as orgmod
 from shiftlead.stage_fetch import idle_stamp
+from shiftlead.stagerecord import OTHER
 
 log = logging.getLogger(__name__)
 
@@ -117,6 +118,20 @@ TO_PERSON = (
     "make, and each round to account for. Write the file in your scratch directory, for someone who has read nothing "
     "of the work, and run the same command again with `--question <file>`. You need not foresee it."
 )
+
+
+# after words the person typed as *Something else* (§4.9c *Every question can be told to wait*): no code reads them, so
+# the session is told what to do with words that only ask to wait
+ONLY_WAIT = (
+    "If these words only ask that the work wait, change nothing: end the stage with `other`, saying what it waits for "
+    "and until when, and make *Not yet* the recommended answer of its question."
+)
+
+
+def _typed(answer: str) -> bool:
+    """Whether `answer` opens with the head of *Something else*, in any case (`stagerecord.answer_move`'s own test)."""
+    head, colon, _ = answer.partition(":")
+    return bool(colon) and head.strip().casefold() == OTHER.partition(":")[0].casefold()
 
 
 # Where the flow does a step the cadence gives the session, the mechanics say so (design §4.9c, TD-3588): the words name
@@ -434,6 +449,8 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
         lines.append(f"It came to this stage by a move whose reason was: {work.came}")
     if work.answer:
         lines.append(f"The person's answer that sent it here, in their own words: {work.answer}")
+        if _typed(work.answer):
+            lines.append(ONLY_WAIT)
     lines.append(
         '\nEnd the stage with one command, run in your worktree: **`ao stage end <outcome> [--reason "…"]`**. Until '
         "you run it you are working, and a red check or a failing test is no outcome. The home checks each outcome's "

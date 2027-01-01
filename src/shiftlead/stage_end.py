@@ -725,7 +725,8 @@ def goes(
 
 def _answers(stage: dict[str, Any], key: str, outcome: str, where: dict[str, Any], stopped: bool) -> dict[str, Any]:
     """The answers a move to the person offers, each to the move it makes (§4.9c): `blocked` takes the stopped move,
-    `archive` is the home's, and *Something else* (added by the store) goes back to the stage that asked."""
+    `archive` is the home's. The store adds *Not yet* and then *Something else*, which goes back to the stage that
+    asked."""
     out: dict[str, Any] = {}
     if stopped:
         out[CARRY_ON] = {"blocked": True}

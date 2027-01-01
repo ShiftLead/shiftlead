@@ -702,3 +702,19 @@ def test_a_moved_repos_grinder_is_told_to_write_no_gate_for_a_live_check_that_wa
     text = (Path(stage_start.__file__).parent / "briefs" / "grinder.md").read_text(encoding="utf-8")
     assert "live-td<m>)`, section and gate" not in person_words.fill(text, True)
     assert "live-td<m>)`, section and gate" in person_words.fill(text, False)
+
+
+@pytest.mark.parametrize("answer", ["Something else: hold until Friday", "something ELSE : wait"])
+def test_a_session_started_by_typed_words_is_told_what_words_that_only_ask_to_wait_mean(answer):
+    got = stage_start.told(
+        {"name": "B", "does": "build"}, "build", stage_start.Work("TD-7", answer=answer), adds_review=False
+    )
+    assert stage_start.ONLY_WAIT in got and got.index(answer) < got.index(stage_start.ONLY_WAIT)
+
+
+@pytest.mark.parametrize("answer", [None, "Back to design — a session designs it again", "Something else entirely"])
+def test_a_session_started_by_an_offered_answer_is_told_nothing_of_waiting(answer):
+    got = stage_start.told(
+        {"name": "B", "does": "build"}, "build", stage_start.Work("TD-7", answer=answer), adds_review=False
+    )
+    assert stage_start.ONLY_WAIT not in got
