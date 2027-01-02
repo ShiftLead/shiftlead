@@ -3268,7 +3268,7 @@ is agent code and needs no grant; a session doing the same work does.
   checkout's root is mid-turn. The home reads it from what the anchor rule reads (`occupants`, §9
   invariant 2), with shells counted too: every record of ours whose `dir` is that root, and a
   container node's record over the same path while its link is up, is at rest — `idle`, `exited` or
-  `closed`; `working`, `needs-you`, `stalled?`, `limited` and `unreachable` are not rest, since a
+  `closed`; `working`, `needs-you`, `stalled?`, `limited`, `scheduled` and `unreachable` are not rest, since a
   turn may be under way or about to resume — and every live session the adapters see there outside
   shiftlead (a plain `claude` in a terminal, `external_sessions`, §4.3) reports `idle` from the
   tool's own registry (`status`: busy | idle | shell). One the home cannot read the state of is
@@ -3330,9 +3330,16 @@ is agent code and needs no grant; a session doing the same work does.
     beside a lock file. For the same reason a revert and a bisect count as operations too: `BUSY` is `index.lock` and the
     markers `worktreesweep.OPERATIONS` lists. Once the operation is over, the next pass names the branch if that is
     still wrong. The Repos card's *refused* follows, since `why` is asked in the same order.
-  - **A session at work is read whatever the cause.** A session in the middle of a turn may be why the checkout is on
+  - **A checkout with commits of its own has parted from origin.** The row is drawn only where the checkout lacks
+    commits of origin's, so with commits of its own as well git refuses a push of them, every time. The cure is two
+    commands (§4.5a): a branch at its `HEAD`, which keeps them, and then `git reset --keep`, which puts the checkout
+    where origin is, leaves changes not committed as they are, and stops where one is in a file it would change. The
+    reading's `why` says it too: *<n> commits of its own, and origin has moved on — the person's to move to a branch*,
+    where a checkout that only holds commits origin lacks keeps *the person's to push*.
+  - **A session at work is read whatever the cause.** At work here is not at rest by (2) above: in a turn, waiting on the
+    person, held by a usage limit, stalled, not started yet. Such a session may be why the checkout is on
     another branch, or in a rebase, and a command typed by the person would change the files under it. So every such
-    reading also carries **`at_work`**: `{name}` where a session in the root is not at rest by (2) above, `name` null for
+    reading also carries **`at_work`**: `{name}` where a session in the root is not at rest, `name` null for
     one that cannot be read, and null where all are at rest. Where it is set the row gives the reason, no command and no
     advice but to leave the checkout as it is until that session is done (§4.5a). `cause` stays what it is, so the row
     says the rest at the first pass after the session rests. `occupant` stays the *waiting* reading's alone.
