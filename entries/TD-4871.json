@@ -2,17 +2,18 @@
  "id": "TD-4871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4871",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4871",
  "pr": 7632,
- "entered_at": "2027-01-02T05:10:00Z",
+ "entered_at": "2027-01-02T05:14:05Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,12 @@
   "first-read": {
    "head": "81eb77bd407b25f52a5a13373796c1a284d5f100",
    "stage": "first-read",
+   "outcome": "ship",
+   "pr": 7632
+  },
+  "second-read": {
+   "head": "81eb77bd407b25f52a5a13373796c1a284d5f100",
+   "stage": "second-read",
    "outcome": "ship",
    "pr": 7632
   }
@@ -525,6 +532,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T05:10:00Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #7632 at 81eb77bd against the code at that head and main at d46d553c. No blocker; five minor findings, the first three being the first read's, each checked again. The closing words (replied, declined for a Delete, not_clear, withdrawn, merged, settled, asker_gone), the trail's words, closer_of, the incident's settled words, the CI spell's rerun, the counts read and every passage the block cites are as the design says. 1. minor: the head conflicts with main in docs/design/4.7-cli.md (a test merge fails there alone), since TD-3902 merged in #7634. Keep main's --counts line (n need you: a alerts, b also for you, c on cards) and add TD-4881's entries_n ending and others to it. Stale with it: \u00a74.10 Wait in all, 'and until TD-3902 is built the Inbox's and the Queue's', and \u00a74.4's row, 'two with TD-3902'. 2. minor: \u00a74.10 What ends the reminder says an ask that names no entry or pull request ends when its session is closed (asker_gone). The director seat's close is excepted (agent_attention.py _asker_gone returns early for it, TD-1934): its questions stay open until a forget, so they are counted on. TD-4881's test 'its asker closed where the ask names no reference' should say so. 3. minor: the synopsis's What it assumes leaves out that a prompt the tool gives up on by itself reads 'answered in the terminal' and is counted as the person's, which can flatter the half-ended-by-you measure. 4. minor: \u00a74.10 does not say what turning daily summary off does to the daily kinds and the others. Only TD-4881's last Done-when clause does (none is then sent at once), and its earlier clause, 'no kind is moved off at once in a home where the summary does not count it', can be read the other way. So with it off, six kinds sent today are sent nowhere: say it in \u00a74.10 What can be set, in the setting's help line in \u00a74.5a, and in the synopsis, since Paul would weigh it. 5. minor: Worth keeping's Stores or adds names one file, attention.json. The design also keeps the watch's lines for 90 days in watch.json (\u00a74.10 What is kept), which it does not name.",
+   "by": "ao-shiftlead-second-read-td-4871",
+   "to": "fact-check",
+   "head": "81eb77bd407b25f52a5a13373796c1a284d5f100",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T05:10:09Z",
+    "ended": "2027-01-02T05:14:05Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2318722,
+      "cache_write": 124911,
+      "input": 44,
+      "output": 12533,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.964
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T05:14:05Z"
   }
  ],
  "intent": null,
