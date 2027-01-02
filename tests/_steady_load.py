@@ -2,7 +2,9 @@
 
 Chromium ends the loads then under way in ``net::ERR_NETWORK_CHANGED``, the test's own server on 127.0.0.1
 included: a page then fails to load, or loads with no ``app.js``. ``STEADY`` goes before a script's source, which
-calls ``steady(pg)`` on each page; only that error is loaded again, twice at most."""
+calls ``steady(pg)`` on each page; only that error is loaded again, twice at most. A load it cuts off can also be
+said to be *interrupted by another navigation* to ``chrome-error://``, the browser's page for a load that failed
+(TD-4929): that is loaded again too."""
 
 STEADY = r"""
 def steady(pg):
@@ -15,7 +17,8 @@ def steady(pg):
             try:
                 got = goto(url, **kw)
             except Exception as e:
-                if not left or "net::ERR_NETWORK_CHANGED" not in str(e):
+                failed = cut or "net::ERR_NETWORK_CHANGED" in str(e) or "chrome-error://chromewebdata" in str(e)
+                if not left or not failed:
                     raise
                 continue
             if not cut or not left:

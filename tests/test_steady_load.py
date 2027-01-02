@@ -8,8 +8,12 @@ from _steady_load import STEADY
 CHANGED = "net::ERR_NETWORK_CHANGED"
 
 
+INTERRUPTED = 'Navigation to "u" is interrupted by another navigation to "chrome-error://chromewebdata/"'
+
+
 class Page:
-    """A page whose loads end as ``ends`` says in turn: ``raise:<error>``, ``sub:<error>`` (a part of it) or ``ok``."""
+    """A page whose loads end as ``ends`` says in turn: ``raise:<error>``, ``sub:<error>`` (a part of it), ``both``
+    (a part cut off, and the load interrupted) or ``ok``."""
 
     def __init__(self, *ends):
         self.ends, self.loads, self.failed = list(ends), 0, None
@@ -23,6 +27,9 @@ class Page:
         how, _, error = self.ends.pop(0).partition(":")
         if how == "raise":
             raise RuntimeError(f"Page.goto: {error}")
+        if how == "both":
+            self.failed(SimpleNamespace(url=url, failure=CHANGED))
+            raise RuntimeError("Page.goto: Timeout")
         if how == "sub":
             self.failed(SimpleNamespace(url=url, failure=error))
         return self.loads
@@ -36,7 +43,7 @@ def load(*ends):
     return page, lambda: page.goto("u")
 
 
-@pytest.mark.parametrize("cut", [f"raise:{CHANGED}", f"sub:{CHANGED}"])
+@pytest.mark.parametrize("cut", [f"raise:{CHANGED}", f"sub:{CHANGED}", f"raise:{INTERRUPTED}", "both"])
 def test_a_load_a_network_change_cut_off_is_made_again(cut):
     page, go = load(cut, "ok")
     assert go() == 2
