@@ -1487,7 +1487,7 @@ async def test_a_serviced_repos_lifts_stuck_row_is_on_the_first_held_card_and_ne
     index = queue_mod.card_index(home._queue)
     sections = inbox_sections([], now=NOW, states=stuck_rows(got, now=NOW), cards=index)
     [row] = [r for r in sections["needs"] if r.get("row") == "stuck"]
-    assert (row["home"], row["on_card"]) == ("queue", first)
+    assert (row["home"], row["on_card"]) == ("card", first)
 
 
 async def test_a_lifts_stuck_row_with_no_card_stays_in_the_inbox(home):
@@ -1498,7 +1498,7 @@ async def test_a_lifts_stuck_row_with_no_card_stays_in_the_inbox(home):
     lifts_reading(home)
     got = await read(home)
     sections = inbox_sections([], now=NOW, states=stuck_rows(got, now=NOW), cards={})
-    assert [r["home"] for r in sections["needs"] if r.get("row") == "stuck"] == ["inbox"]
+    assert [r["home"] for r in sections["needs"] if r.get("row") == "stuck"] == ["also"]
 
 
 @pytest.mark.parametrize("by", ["gate", "question"])

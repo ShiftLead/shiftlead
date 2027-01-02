@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from conftest import queue_needs
 from fastapi.testclient import TestClient
 
 from sessionorc import diskbook, notify, scratch
@@ -300,7 +301,7 @@ async def test_a_spell_is_told_once(agent, sent):
         (
             "samscrape/prd",
             "shiftlead · kmaster temporary space low (seats): 10% free. Largest: ao-big (at least 1,200 files)\n"
-            "http://kmaster:8765/inbox?row=disk_low%3Akmaster%3Aseats",
+            "http://kmaster:8765/queue?row=disk_low%3Akmaster%3Aseats",
         )
     ]
 
@@ -366,7 +367,7 @@ def test_the_inbox_draws_the_row_and_its_snooze(tmp_path: Path, monkeypatch):
 
     monkeypatch.setattr(ui, "LocalClient", Fake)
     c = TestClient(ui.create_app())
-    html = c.get("/inbox").text
+    html = queue_needs(c)
     assert "kmaster temporary space low (seats): 10% free. Largest: ao-big (at least 1,200 files), pip (1 file)" in html
     assert 'data-sid="disk_low:kmaster:seats" data-row="disk_low" data-when="1w"' in html
     assert 'data-msg="disk_low:kmaster:seats"' in html  # the message's `?row=` lands on it

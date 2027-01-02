@@ -383,7 +383,9 @@ def test_the_boards_are_read_once_and_off_the_loop(monkeypatch, tmp_path, road):
             u.build()
         boards = Boards(u)
         assert 'id="boardadd"' in u.get(url("s#TD-20", False)).text
-        assert boards.on_loop == [False]
+        # with the host agent down the kept rows stand, and the boards their build offers with them: no read at all
+        # (§4.5d *Drawn whatever else fails*, TD-3902)
+        assert boards.on_loop == ([] if road == "home down" else [False])
         boards.on_loop.clear()
         u.get(url("s#TD-20"))
         assert boards.on_loop in ([], [False])

@@ -196,14 +196,14 @@ def test_the_row_counts_in_needs_you_and_draws_on_its_pull_requests_card():
     (row,) = rows
     assert row["text"].endswith("2 times") and row["subject"] and WHY in row["text"]
     got = inbox_sections([], states=rows, now=NOW)
-    assert got["count"] == 1 and got["needs"][0]["home"] == "inbox"
+    assert got["count"] == 1 and got["needs"][0]["home"] == "also"
     home = queue_mod.item_home({**row, "entry": "TD-5"}, {"shiftlead#TD-005": ("shiftlead#TD-005", "shiftlead#TD-005")})
-    assert (home["home"], home["on_card"]) == ("queue", "shiftlead#TD-005")
+    assert (home["home"], home["on_card"]) == ("card", "shiftlead#TD-005")
     assert queue_mod.want_of(row, "needs") == "do" and queue_mod.item_ref(row) == ""
     # a pull request nobody holds names no entry: its card is the one the reading's `pr:` key names
     index = {"shiftlead#TD-005": ("shiftlead#TD-005", "shiftlead#TD-005"), "pr:shiftlead#7": ("", "shiftlead#TD-005")}
     home = queue_mod.item_home(row, index)
-    assert (row["entry"], home["home"], home["on_card"]) == (None, "queue", "shiftlead#TD-005")
+    assert (row["entry"], home["home"], home["on_card"]) == (None, "card", "shiftlead#TD-005")
 
 
 def test_on_a_card_both_presses_stand_in_the_answer_bar():
@@ -211,7 +211,7 @@ def test_on_a_card_both_presses_stand_in_the_answer_bar():
     from shiftlead.ui import ticket
 
     row = notice_rows({"/r/s": {"name": "s", "notices": [{"key": JOB, "job": True, "object": "pr:7"}]}}, NOW)[0]
-    drawn = templates.get_template("queue_mail.html").render(e={**row, "home": "queue", "want": "do"}, section="needs")
+    drawn = templates.get_template("queue_mail.html").render(e={**row, "home": "card", "want": "do"}, section="needs")
     html = str(ticket.item(drawn, "do")["html"])
     bar = html[html.index('<div class="row gap wrap qabar">') :]
     assert 'data-act="notice_offer"' in bar and 'data-act="notice_dismiss"' in bar and "mfoot" not in html

@@ -138,9 +138,9 @@ def test_refs_close_from_the_readings_and_a_gap_only_note_by_its_days_alone():
 
 def test_a_director_note_draws_on_its_first_abouts_card_else_the_inbox():
     index = {"shiftlead#TD-7": ("card-7", "shiftlead#TD-7")}
-    inbox = {"home": "inbox", "on_card": "", "on_row": "", "mentions": [], "tied": None}
+    inbox = {"home": "notes", "on_card": "", "on_row": "", "mentions": [], "tied": None}
     on = ui_queue.director_home({"shows": "fyi", "abouts": ["shiftlead#TD-7", "shiftlead#4"]}, index, inbox)
-    assert (on["home"], on["on_card"]) == ("queue", "card-7")
+    assert (on["home"], on["on_card"]) == ("card", "card-7")
     assert ui_queue.director_home({"shows": "watch", "abouts": ["shiftlead#TD-9"]}, index, inbox) is inbox
     assert ui_queue.director_home({"shows": "fyi", "abouts": ["shiftlead#gap:x"]}, index, inbox) is inbox
     assert ui_queue.want_of({"shows": "recommend", "kind": "note"}, "") == "read"
@@ -582,8 +582,8 @@ def test_a_recommend_draws_under_its_question_and_a_board_key_note_on_its_lines_
     """Finding 6: a `recommend` leaves its own place and is drawn under the question it joins
     — a seat's ask by its id, a `decide` line by its key — wherever that row is; a note about a board line takes
     that line's home; either, where its question or line is drawn nowhere, keeps its own (the Inbox)."""
-    card = {"home": "queue", "on_card": "card-7", "on_row": "shiftlead#TD-7", "mentions": [], "tied": None}
-    inbox = {"home": "inbox", "on_card": "", "on_row": "", "mentions": [], "tied": None}
+    card = {"home": "card", "on_card": "card-7", "on_row": "shiftlead#TD-7", "mentions": [], "tied": None}
+    inbox = {"home": "notes", "on_card": "", "on_row": "", "mentions": [], "tied": None}
     ask = {"id": "m-q", "kind": "ask", "text": "Which?", **card}
     line = {"id": "board:/r:1", "row": "board", "key": "board:0000000b", "kind": "decide", **card}
     fyi_line = {"id": "board:/r:2", "row": "board", "key": "board:0000000c", "kind": "act", **inbox}
@@ -597,9 +597,9 @@ def test_a_recommend_draws_under_its_question_and_a_board_key_note_on_its_lines_
     assert ask["director_recommends"] == [{"id": "m-1", "text": "Take A.", "repo": ""}]
     assert line["director_recommends"] == [{"id": "m-2", "text": "Take B.", "repo": ""}]
     assert [e["id"] for e in out["fyi"]] == ["m-3", "m-4", "m-5"], "a joined recommend is drawn only under it"
-    assert (rec_gone["home"], on_line["home"], on_line["on_card"]) == ("inbox", "queue", "card-7")
+    assert (rec_gone["home"], on_line["home"], on_line["on_card"]) == ("notes", "card", "card-7")
     assert on_line["tied"] == {"by": "about", "ref": "board:0000000b"}
-    assert (on_inbox_line["home"], on_inbox_line["on_card"]) == ("inbox", ""), "its line is in the Inbox"
+    assert (on_inbox_line["home"], on_inbox_line["on_card"]) == ("notes", ""), "its line is in the Inbox"
 
 
 def test_a_director_ask_draws_by_its_first_about_never_its_words():
@@ -614,21 +614,21 @@ def test_a_director_ask_draws_by_its_first_about_never_its_words():
     base = {"id": "m-a", "kind": "ask", "from": "director", "to": [PERSON], "answers": ["Go — I go", "Not now — no"]}
     on_pr = ui_queue.item_home({**base, "about": "shiftlead#4081", "abouts": ["shiftlead#4081"]}, index, needs=True)
     assert (on_pr["home"], on_pr["on_card"], on_pr["tied"]) == (
-        "queue", "card-7", {"by": "about", "ref": "shiftlead#TD-7"}
+        "card", "card-7", {"by": "about", "ref": "shiftlead#TD-7"}
     )  # fmt: skip
     loose = ui_queue.item_home({**base, "about": "shiftlead#77", "abouts": ["shiftlead#77"]}, index, needs=True)
-    assert (loose["home"], loose["on_card"]) == ("queue", "loose:shiftlead#77"), "a PR naming no entry: its loose card"
+    assert (loose["home"], loose["on_card"]) == ("card", "loose:shiftlead#77"), "a PR naming no entry: its loose card"
     gap = {**base, "about": "shiftlead#gap:x", "abouts": ["shiftlead#gap:x"], "text": "File this? See TD-9."}
-    assert ui_queue.item_home(gap, index, needs=True)["home"] == "inbox", "a gap key: no card, never by its words"
+    assert ui_queue.item_home(gap, index, needs=True)["home"] == "notes", "a gap key: no card, never by its words"
     on_key = {**base, "about": "board:0000000b", "abouts": ["board:0000000b"], "text": "Which? TD-9"}
     homed = {**on_key, **ui_queue.item_home(on_key, index, needs=True)}
-    assert homed["home"] == "inbox"
-    line = {"id": "board:/r:1", "row": "board", "key": "board:0000000b", "kind": "decide", "home": "queue",
+    assert homed["home"] == "notes"
+    line = {"id": "board:/r:1", "row": "board", "key": "board:0000000b", "kind": "decide", "home": "card",
             "on_card": "card-7", "on_row": "shiftlead#TD-7", "mentions": [], "tied": None}  # fmt: skip
     out = {"needs": [line, homed], "snoozed": []}
     ui_queue.director_joins(out)
     assert (homed["home"], homed["on_card"], homed["tied"]) == (
-        "queue",
+        "card",
         "card-7",
         {"by": "about", "ref": "board:0000000b"},
     )

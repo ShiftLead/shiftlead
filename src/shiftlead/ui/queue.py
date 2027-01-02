@@ -63,7 +63,6 @@ from shiftlead.ui import findrule
 from .common import (
     _age,
     card_path,
-    clauses,
     close_state,
     editor_file_link,
     promote_reading,
@@ -186,7 +185,7 @@ def lifts_home(held_up: Iterable[str], index: Mapping[str, tuple[str, str]], inb
     if not (first := first_by_key(held_up, index)):
         return inbox
     card, row = index[first][:2]
-    return {"home": "queue", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": "lifts", "ref": first}}
+    return {"home": "card", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": "lifts", "ref": first}}
 
 
 def mail_then_yours(
@@ -280,7 +279,7 @@ def _stuck_home(e: Mapping[str, Any], index: Mapping[str, tuple[str, str]], inbo
         return inbox
     card, row = index[held[0]][:2]
     return {
-        "home": "queue",
+        "home": "card",
         "on_card": card,
         "on_row": row,
         "mentions": [],
@@ -297,7 +296,7 @@ def _holder_home(e: Mapping[str, Any], index: Mapping[str, tuple[str, str]], inb
         return inbox
     ref = _refs(got[1])[0]
     return {
-        "home": "queue",
+        "home": "card",
         "on_card": got[0],
         "on_row": got[1],
         "mentions": [],
@@ -384,7 +383,7 @@ def _unplaced_home(
     card, row, ref = got
     if kind != "board" and by != "pr":
         by = "about" if ref in about else "words"
-    home = {"home": "queue", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": by, "ref": ref}}
+    home = {"home": "card", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": by, "ref": ref}}
     return _with_holds(home, e, inbox, index, entries)
 
 
@@ -406,7 +405,7 @@ def _placed_home(
     else:
         mentions = [index[r][1] for r in refs[1:] if r in index and index[r][1] != row]
     home = {
-        "home": "queue",
+        "home": "card",
         "on_card": card,
         "on_row": row,
         "mentions": list(dict.fromkeys(mentions)),
@@ -468,7 +467,7 @@ def _item_home(
     `entries`, where it is given) less its home entry, in order, each `{id, show, href, repo_href, drawn}` — `show`
     bare for the line's own repo, `drawn` where an open card holds its row — the item's *holds* line. With `index`
     None (the snoozed section) it carries neither; with `{}` (no Queue) both, from the text and `entries`."""
-    inbox: dict[str, Any] = {"home": "inbox", "on_card": "", "on_row": "", "mentions": [], "tied": None}
+    inbox: dict[str, Any] = {"home": "notes", "on_card": "", "on_row": "", "mentions": [], "tied": None}
     if e.get("row") == "board" and index is not None:
         covers = covered(e, entries)
         inbox = {**inbox, "covers": covers, **line_holds(e, covers, "", entries, index)}
@@ -540,7 +539,7 @@ def director_home(
         card, row = index[ref][:2]
     else:
         return inbox
-    return {"home": "queue", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": "about", "ref": ref}}
+    return {"home": "card", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": "about", "ref": ref}}
 
 
 _MD_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
@@ -565,7 +564,7 @@ def digest_acts(sections: Mapping[str, list[dict[str, Any]]]) -> None:
                 text = str(a.get("text") or "")
                 link = _MD_LINK.search(text)
                 ref = (a.get("abouts") or [a.get("about") or ""])[0]
-                href = card_path(a["on_card"]) if a.get("home") == "queue" and a.get("on_card") else None
+                href = card_path(a["on_card"]) if a.get("home") == "card" and a.get("on_card") else None
                 listed.append(
                     {
                         "id": str(aid),
@@ -610,11 +609,11 @@ def director_joins(sections: Mapping[str, list[dict[str, Any]]], drawn: Collecti
             line = by_key.get(abouts[0]) if abouts else None
             if line is not None:
                 e.update(
-                    home=line.get("home", "inbox"),
+                    home=line.get("home", "notes"),
                     on_card=line.get("on_card", ""),
                     on_row=line.get("on_row", ""),
                     mentions=[],
-                    tied={"by": "about", "ref": abouts[0]} if line.get("home") == "queue" else None,
+                    tied={"by": "about", "ref": abouts[0]} if line.get("home") == "card" else None,
                 )
             kept.append(e)
         got[:] = kept
@@ -738,9 +737,9 @@ def ledger_home(e: Mapping[str, Any], index: Mapping[str, tuple[str, str]] | Non
     "<repo>#TD-n"}`, None in *Later*."""
     refs = _refs(f"{e.get('name') or ''}#{e.get('id') or ''}")
     if not index or not refs or refs[0] not in index:
-        return {"home": "inbox", "on_card": "", "on_row": "", "mentions": [], "tied": None}
+        return {"home": "notes", "on_card": "", "on_row": "", "mentions": [], "tied": None}
     card, row = index[refs[0]]
-    return {"home": "queue", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": "entry", "ref": refs[0]}}
+    return {"home": "card", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": "entry", "ref": refs[0]}}
 
 
 # the mail kinds whose `about` links its entry's design PR (§4.5 screen 6 *An item about a design links the
@@ -967,7 +966,7 @@ def split_later(
         for e in g.get("rows") or []:
             home = ledger_home(e, index)
             link = design_link(e, index)  # an item about a design links its PR (TD-1531)
-            if home["home"] == "queue":
+            if home["home"] == "card":
                 moved.append({**e, **home, **link, "later_section": "later"})
             elif not (asked and covered_by(e, asked)):
                 keep.append({**e, **link})
@@ -978,7 +977,7 @@ def split_later(
         for e in lines or ():
             home = item_home(e, index, entries=entries)
             link = design_link(e, index)
-            if home["home"] == "queue":
+            if home["home"] == "card":
                 moved.append({**e, **home, **link, "later_section": "coming"})
             else:
                 # the Inbox's own row of a line no card holds draws its *holds* line too (TD-1380)
@@ -1435,7 +1434,7 @@ def _covered_by_lines(sections: Mapping[str, Any], later: Any) -> tuple[set[str]
     # `Context:` or `Parts:`, or `Part of` one so named while it carries `decision (paul)` — on every card of the
     # page, not only the line's own (TD-1380). The strip set is read before anything is drawn: every placed Decide
     # or Do board line's covered entries (`covers`, else `line_names`) and the row it is drawn on.
-    placed = [(e, sec) for sec in CARD_SECTIONS for e in sections.get(sec) or () if e.get("home") == "queue"] + [
+    placed = [(e, sec) for sec in CARD_SECTIONS for e in sections.get(sec) or () if e.get("home") == "card"] + [
         (e, "needs") for e in later or () if e.get("later_section") == "coming"
     ]
     strip_rows: set[str] = set()
@@ -1463,7 +1462,7 @@ def _lifts_drawn(sections: Mapping[str, Any], later: Any) -> tuple[dict[str, Any
     unreplied = {
         (str(e.get("on_card") or ""), str(e.get("id") or ""))
         for e in every
-        if e.get("home") == "queue" and blocked_unreplied(e)
+        if e.get("home") == "card" and blocked_unreplied(e)
     }
     return lifts, unreplied
 
@@ -1683,7 +1682,7 @@ def _placed(sections: Mapping[str, Any], later: Any) -> Iterator[tuple[Mapping[s
             yield e, "needs", "later", e.get("row_id"), False
     for sec in CARD_SECTIONS:
         for e in sections.get(sec) or ():
-            if e.get("home") == "queue":
+            if e.get("home") == "card":
                 yield e, sec, sec, e.get("id"), True
         if sec == "needs":
             for e in later or ():
@@ -2383,58 +2382,6 @@ def green_said(g: Mapping[str, Any], subject: bool = False) -> list[str | dict[s
     return [head, *([" "] if age else []), *age, f", {tail}"]
 
 
-def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
-    """Recently completed's promote lines (§4.5a *Queue page, Recently completed: promote line*, §6 *The newest
-    green commit*; TD-2406): one per repo whose promote reading carries `green`, in repo-name order — *`<repo>` · live
-    `<sha7>` · main `<sha7>`, n ahead · <main's checks part> · passed precheck: `<sha7>` <subject> · <age>, m behind
-    main* — the checks part the reading's `checks` alone in the Inbox row's words, never a failure's, a standing wait's
-    or `auto`'s clause. In no count; keyed `promote-<repo>` (`qid`); its press is the Inbox row's
-    **Promote `<sha7>`**."""
-    out: list[dict[str, Any]] = []
-    for repo, r in sorted((promotes or {}).items()) if isinstance(promotes, Mapping) else ():
-        if not isinstance(r, Mapping) or not isinstance(r.get("green"), Mapping) or not r["green"].get("sha"):
-            continue
-        if r.get("elsewhere") is not None:  # another home promotes it (§4.4c *One for all*)
-            continue
-        g = r["green"]
-        main7 = str(r.get("main") or "")[:7]
-        green = {
-            "sha": str(g["sha"]),
-            "sha7": str(g["sha"])[:7],
-            "at": str(g.get("at") or ""),
-            "age": _age(g.get("at"), now),
-            "behind": g.get("behind"),
-            "subject": str(g.get("subject") or ""),
-        }
-        checks = str(r.get("checks") or "unknown")
-        if r.get("prechecking") and r.get("prechecking") == r.get("main"):
-            part = f"prechecking {main7}"
-        elif checks == "failed":
-            part = f"checks failed on {main7}"
-        elif checks == "unknown" and r.get("checks_why"):
-            part = f"checks unknown — {r['checks_why']}"
-        else:
-            part = f"checks {checks}"
-        ahead = r.get("ahead")
-        main = f"main {main7 or 'unknown'}" + (f", {ahead} ahead" if isinstance(ahead, int) and ahead else "")
-        live = str(r.get("live") or "")[:7] or "unknown"
-        said = clauses(str(repo), f"live {live}", main, part, green_said(green, subject=True))
-        # the changes the press would bring live, the promote line's block (§4.5 screen 12 *The block*, TD-3494)
-        behind = green["behind"]
-        ready = ahead - behind if isinstance(ahead, int) and isinstance(behind, int) and ahead > behind else None
-        out.append(
-            {
-                "repo": str(repo),
-                "qid": f"promote-{repo}",
-                "text": said_text(said),
-                "parts": said,
-                "green": green,
-                "ready": ready,
-            }
-        )
-    return out
-
-
 class _Line(NamedTuple):
     """A *Recently completed* line as the `queue` reading alone decides it (`fields`), with what a load's clock and
     promote reading make the rest of it from (`_laid`). Never written: a load lays a copy."""
@@ -2631,7 +2578,7 @@ def queue_view(
       partials, and `chips` on each where the home reads more than one repo: its `places` (a Waiting card's
       `would_be`, TD-918) are drawn each with its repo;
     - `other`: the *other work* lines, each hold that names no open entry, with its holder;
-    - `promote`: Recently completed's promote lines (`promote_lines`, TD-2406), in no count;
+    - `promote`: Recently completed's promote lines, filled by the page from the promote rows (`needs.promote_lines`);
     - `upnext`: the whole Up next order as it is drawn, in turns, each card's id; `uprank`: the same cards in key
       order, which the numbers, a card's mates and a move's place are read from (§4.5 screen 12 *The repos take
       turns*);
@@ -2711,7 +2658,7 @@ def queue_view(
     view = {
         "completed": {"lines": lines, "counts": counts},
         # the promote lines (TD-2406): at the group's head, above any kept card, in no count
-        "promote": promote_lines(promotes, now),
+        "promote": [],  # the page lays `needs.promote_lines` of the Inbox rows in (§4.5d *The promote line*)
         "kept": kept,
         "loose": loose,
         "in_progress": in_progress,

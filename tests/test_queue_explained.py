@@ -199,7 +199,7 @@ def _line_draws(context: str, *explained: int) -> list[str]:
     """What an unmoved repo's board line draws where TD-050 and its part TD-048 ask, the entries in `explained` each
     with words of their own: each drawn item's `about`."""
     line = {"row": "board", "kind": "decide", "repo_name": "r", "id": "board:/r:3", "key": "board:k1", "text": "Pick.",
-            "context": context, "parts": ["TD-048"], "decided": None, "home": "queue", "on_card": "r#TD-050",
+            "context": context, "parts": ["TD-048"], "decided": None, "home": "card", "on_card": "r#TD-050",
             "on_row": "r#TD-050"}  # fmt: skip
     rows = [ledger_row(n, "r#TD-050") for n in (48, 50)]
     for row, n in zip(rows, (48, 50), strict=True):

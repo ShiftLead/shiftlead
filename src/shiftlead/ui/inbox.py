@@ -57,7 +57,7 @@ from shiftlead import stage_job, stage_seats, teamrun, teams
 from shiftlead.ending import clock as ending_clock
 from shiftlead.ending import exit_words
 
-from . import findrule
+from . import findrule, needs
 from . import render as rendermod
 from .cards import MODE_VIA_WORDS, _clock, _first_line, alarm_note, alarm_to_view, fill_words, subagent_held
 from .common import (
@@ -347,6 +347,8 @@ def state_rows(  # noqa: C901 — TD-3721
             "name": name,
             "subject": subject,
             "team": v.get("team") or "",
+            # the record's repo by name, which *Also for you* is picked by (§4.5d *The filters*); no ref is read by it
+            "in_repo": Path(str(v["repo"])).name if v.get("repo") else "",
             "role": v.get("role") or "",
             "role_icon": v.get("role_icon") or "",
             "role_label": v.get("role_label") or "",
@@ -840,6 +842,7 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
                 said.append(f", {ahead} commit{'' if ahead == 1 else 's'} ahead")
             said.append(f" · checks failed on {str(pre['sha'])[:7]}" if pre else f" · checks {checks}")
             if green:
+                at_green = len(said)
                 said += [" · ", *green_said(green)]
         if held:
             said.append(f" · auto {'on' if r.get('auto') else 'off'} · held")
@@ -852,6 +855,14 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
         elif failed and r.get("auto") and blocks:
             said.append(f" · auto retries when main moves past {blocks[:7]}")
         text = said_text(said)
+        # the promote line's sentence (§4.5d *The promote line*): the row's whole, the passed commit with its subject
+        line_parts = list(said)
+        ready = None
+        if green and not by_hand:
+            line_parts[at_green : at_green + len(green_said(green)) + 1] = [" · ", *green_said(green, subject=True)]
+            behind_main = green["behind"]
+            if isinstance(ahead, int) and isinstance(behind_main, int) and ahead > behind_main:
+                ready = ahead - behind_main  # the changes the press would bring live
         when = str(
             (failed or {}).get("at") or (flight or {}).get("at") or (held or {}).get("at") or r.get("moved") or ""
         )
@@ -868,6 +879,10 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
                 "age": _age(when, at),
                 "text": text,
                 "parts": said,
+                "line_parts": line_parts,
+                "ahead": ahead,
+                "ready": ready,
+                "main": main,
                 "live_why": r.get("live_why") if not live else None,
                 # a copy installed by hand reads no checks: its press goes through them (§4.5a, TD-1554)
                 # …nor a standing wait whose own `why` already says it (TD-2335)
@@ -1048,7 +1063,7 @@ def lifts_homed(sections: Mapping[str, list[dict[str, Any]]]) -> None:
         kept = []
         for e in rows:
             if e.get("row") == "red_pr" and (held_up := e.get("lifts_held")) is not None:
-                if e.get("home") != "queue":
+                if e.get("home") != "card":
                     continue
                 if others := [q.partition("#")[2] for q in held_up if q != e.get("on_row")]:
                     also = f"also holds up {', '.join(others)}"
@@ -1920,10 +1935,10 @@ def stuck_onto_handed(
 
 def _holder_where(h: Mapping[str, Any]) -> str:
     """Where a holder's state row is drawn, as a stuck row on another surface names it (§6 rule 13): *on <TD-n>*,
-    the claim its card draws it on, or *in the Inbox*."""
-    if h.get("home") == "queue":
+    the claim its card draws it on, or *on the Queue*."""
+    if h.get("home") == "card":
         return f"on {h.get('on_row') or 'its card'}"
-    return "in the Inbox"
+    return "on the Queue"
 
 
 def _holder_rank(r: Mapping[str, Any]) -> int:
@@ -1942,7 +1957,7 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
       row (`HOLDER_ROWS`) is drawn **on the same surface** (both in the Inbox, or both on one card) is a line under
       that holder row alone: the stuck row is dropped, and the decided line's row goes back under *Waiting on them*
       (`waiting_on` its words), in no number. On two surfaces each row is drawn, the stuck words ending *— its holder
-      row is on <TD-n>* or *— its holder row is in the Inbox* (`holder_where`, which `stuck_cut` keeps).
+      row is on <TD-n>* or *— its holder row is on the Queue* (`holder_where`, which `stuck_cut` keeps).
 
     A row at *waiting* (its `waiting`) is left as it is: it is in no number already. The holder row's
     `stuck_lines` are its lines, oldest first, the rest of one reason cut to *— <actor>, as on <first work>*.
@@ -1980,7 +1995,7 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
             if it.get("waiting") or h is None:
                 kept.append(r)
                 continue
-            same = h.get("home") == r.get("home") and (h.get("home") != "queue" or h.get("on_card") == r.get("on_card"))
+            same = h.get("home") == r.get("home") and (h.get("home") != "card" or h.get("on_card") == r.get("on_card"))
             if not same:
                 it["holder_where"] = _holder_where(h)
                 it["parts"] = [
@@ -2041,7 +2056,7 @@ def stuck_cut(rows: list[dict[str, Any]]) -> None:
     for r, it in sorted(found, key=lambda p: str(p[1].get("at") or "")):
         if not str(it.get("name") or ""):
             continue
-        surface = str(r.get("on_card") or "") if r.get("home") == "queue" else ""
+        surface = str(r.get("on_card") or "") if r.get("home") == "card" else ""
         k = (surface, str((it.get("actor") or {}).get("id") or ""), str(it.get("reason_base") or ""))
         if k not in first:
             first[k] = it
@@ -3213,6 +3228,7 @@ def inbox_sections(  # noqa: C901 — TD-3721
     entries_open: Mapping[str, Mapping[str, Any]] | None = None,
     recommended: Collection[str] = (),
     archived_week: int = 0,
+    stops: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """Design §4.5 screen 6: the person inbox split into the page's three sections, plus what is
     snoozed — and, from TD-069 step 2, the **session states** (`states`, from `state_rows`) joined
@@ -3266,11 +3282,11 @@ def inbox_sections(  # noqa: C901 — TD-3721
       instead of in FYI, uncounted, newest first, so what was decided in the person's name is
       never mixed in with the notes.
 
-    **Where a row is drawn** (§4.5 screen 6, TD-748, built by TD-771): with `cards`, the open Queue
-    cards' entries (`ui.queue.card_index`), every row is tagged `home: inbox|queue` with the `on_card` and
-    `on_row` it is drawn on and its `mentions` (`ui.queue.item_home`); a view rule, so the sections and the
-    counts are what they were, and `queue_n` is how many counted rows the Queue draws. Without `cards`
-    every row is `home: inbox`. A question's bare `TD-n` is its asker's repo's (TD-1509), named through `roots`
+    **Where a row is drawn** (§4.5d *Where each thing goes*, TD-3902): with `cards`, the open Queue
+    cards' entries (`ui.queue.card_index`), a row a card holds is tagged `home: card` with the `on_card` and
+    `on_row` it is drawn on and its `mentions` (`ui.queue.item_home`); every other is `alerts`, `also` or `notes`
+    (`needs.place`, by its kind and `stops`, the home's restart keys). `queue_n`, `alerts_n` and `also_n` split the
+    counted rows. A question's bare `TD-n` is its asker's repo's (TD-1509), named through `roots`
     (`{name: root}`, `queue.repo_roots`) as the Queue's reading names it. `entries_open` is the open entries by
     `<repo>#TD-n` (`ledger_for_you`'s `entries`): a board line covers its `decision (paul)` members `Part of` a
     `Context:` entry through it, and is homed and draws its *holds* line by them (`ui.queue.covered`, TD-1380);
@@ -3420,6 +3436,8 @@ def inbox_sections(  # noqa: C901 — TD-3721
     # several stuck rows with one actor and reason on one surface read once (§6 rule 13, TD-1497)
     for rows in out.values():  # per section: a *waiting* row never cuts a counted one
         stuck_cut(rows)
+    # alerts, also for you or notes, for every row no card holds (§4.5d *Where each thing goes*, TD-3902)
+    needs.place(out, stops)
     # an undecided line covering only members asked early counts in no **Needs you (n)**, top bar or rail (§4.4 *A
     # question whose entry only waits is asked early*, TD-2172): its early mark is the reading's (`item_home`)
     return {
@@ -3437,12 +3455,15 @@ def section_counts(out: Mapping[str, Any], today: str) -> dict[str, int]:
     waits is asked early*, TD-2172) — `queue_n` those the Queue draws, `overdue_n` its board rows past their `Due:`
     (`today` a civil date in this host's calendar), and `fyi_n`. Counted again by a read that holds rows out
     (`drop_held`, TD-3262)."""
-    counted = [e for e in out["needs"] if not (e.get("early") and e.get("row") == "board")]
+    counted = [e for e in out["needs"] if needs.counted(e)]
     return {
         "count": len(counted),
-        "fyi_n": len(out["fyi"]),
+        # a promote row that needs nobody is the Queue's promote line, never the Inbox's (§4.5d, TD-3902)
+        "fyi_n": sum(1 for e in out["fyi"] if e.get("row") != "promote"),
         "overdue_n": sum(1 for e in counted if e.get("row") == "board" and e.get("due") and str(e["due"]) < today),
-        "queue_n": sum(1 for e in counted if e.get("home") == "queue"),
+        "queue_n": sum(1 for e in counted if e.get("home") == needs.CARD),
+        "alerts_n": sum(1 for e in counted if e.get("home") == needs.ALERTS),
+        "also_n": sum(1 for e in counted if e.get("home") == needs.ALSO),
     }
 
 
@@ -3755,7 +3776,7 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
     if kind == "ledger":
         named(ASKED, f"held by {e.get('held')}", "" if e.get("with_you") else e.get("held"))
         named(ASKED, f"with you in {e.get('with_you')}", e.get("with_you"))
-        if e.get("home") == "queue" and e.get("why") != "yours" and not e.get("with_you"):
+        if e.get("home") == "card" and e.get("why") != "yours" and not e.get("with_you"):
             named(ASKED, f"held until {e.get('until')}", e.get("until"))
         named(ASKED, f"added {e.get('added')}", e.get("added"))
         ans = e.get("answered") if isinstance(e.get("answered"), Mapping) else None
@@ -4030,7 +4051,7 @@ def rail_rows(
         }
         for sec, rows in [*((s, sections.get(s) or ()) for s in RAIL_SECTIONS), ("coming", ahead), ("later", ledger)]
         for e in rows
-        if e.get("home") != "queue"  # drawn on its Queue card, not on this page (§4.5 screen 6 *Where a row is drawn*)
+        if needs.on_inbox_page(e)  # not drawn on this page (§4.5d *Where each thing goes*)
         and not _uncounted(e)  # *waiting, then yours* and the like stay in the list, counted nowhere (TD-1926)
     ]
 

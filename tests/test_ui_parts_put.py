@@ -300,7 +300,7 @@ El.prototype.insertAdjacentHTML = function (_w, html) {
 const input = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 const groups = body.appendChild(new El("div", { id: "groups" }));
 const rollup = body.appendChild(new El("div", { id: "rollup" }));
-for (const id of ["personneeds", "queueneeds"]) body.appendChild(new El("span", { id }));
+for (const id of ["queuealerts", "queueneeds"]) body.appendChild(new El("span", { id }));
 let kept = null;
 const out = [];
 for (const step of input.steps) {
@@ -544,15 +544,15 @@ def test_the_top_bars_numbers_reach_the_rollup_at_the_next_poll_with_no_rollup_s
     w.team("t", "a")
     p = Page(w)
     rollup = (
-        '<div class="rollup"><span data-queue-needs="">0</span><span data-inbox-needs="">0</span>'
+        '<div class="rollup"><span data-queue-needs="">0</span>'
         '<span class="overdue hidden"><span data-inbox-overdue="">0</span></span></div>'
     )
     p.put({"event": "groups", "rollup": rollup}, set())
-    p.steps += ["look", {"counts": {"needs": 13, "queue_n": 6, "overdue_n": 4}}, "look"]
+    p.steps += ["look", {"counts": {"needs": 13, "alerts_n": 6, "overdue_n": 4}}, "look"]
     before, after = run_page(tmp_path, p.steps)
     said = [json.dumps(x["page"][1]) for x in (before, after)]
-    assert not any(f'"{n}"' in said[0] for n in (7, 6, 4))
-    assert all(f'"{n}"' in said[1] for n in (7, 6, 4))
+    assert not any(f'"{n}"' in said[0] for n in (13, 4))
+    assert all(f'"{n}"' in said[1] for n in (13, 4))  # *n on the Queue* is the two numbers' sum, 6 + 7
 
 
 async def test_a_card_whose_item_moved_with_no_delta_of_its_own_is_redrawn_on_the_apps_run(home):

@@ -1838,3 +1838,19 @@ def git_renames(request, tmp_path_factory, monkeypatch):
 def plain_ages(html: str) -> str:
     """A page's words with each clock word out of its element (`clock_words.html`), to read a sentence whole."""
     return re.sub(r'<span class="age"[^>]*>(.*?)</span>', r"\1", html)
+
+
+def queue_needs(client, q: str = "") -> str:
+    """The Queue page's **Alerts** and **Also for you** as `/queue` draws them (§4.5d, TD-3902): what needs the person
+    and is on no card, which the Inbox page drew before."""
+    got = client.get(f"/queue{q}")
+    assert got.status_code == 200, got.text
+    return got.text.split('<div id="qneeds">', 1)[1].split('<div id="qreview"', 1)[0]
+
+
+def tab_numbers(html: str) -> tuple[int, int]:
+    """The Queue tab's two numbers as a page's top bar draws them (§4.5d *The tab's two numbers*, TD-3902): the alerts,
+    then everything else that needs the person; 0 where a badge is empty."""
+    got = [re.search(rf'id="{name}">(\d*)</span>', html) for name in ("queuealerts", "queueneeds")]
+    assert all(got), "the top bar draws both badges"
+    return int(got[0][1] or 0), int(got[1][1] or 0)

@@ -102,9 +102,9 @@ def test_a_mail_items_back_from_a_card_page_rings_it_there(tmp_path, monkeypatch
     c = client(monkeypatch, tmp_path, fake(queue(), [mail("m1", "which one?", about="TD-21")]))
     html = c.get("/inbox/m1?back=" + quote("/card/s%23TD-20")).text
     assert 'id="msgback" href="/card/s%23TD-20?item=m1"' in html
-    # anything else under /card is no Back: a path with more in it reads as the Inbox's
+    # anything else under /card is no Back: a path with more in it reads as none, the row's address on the Queue
     html = c.get("/inbox/m1?back=" + quote("/card/s%23TD-20/../x")).text
-    assert 'id="msgback" href="/inbox#m1"' in html
+    assert 'id="msgback" href="/queue?row=m1"' in html
 
 
 def test_card_page_find_reads_the_view():

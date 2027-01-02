@@ -182,11 +182,11 @@ def test_the_rows_render_as_the_design_draws_them():
     assert '<span class="meta ru-dim" title="git: not a repository">could not look</span>' in quiet
     assert grind.count('<i class="s-') == 3 and "<b>1</b> of 3" in grind
     assert design.count('class="ru-stub"') == 4 and "wound down" not in design and " of " not in design
-    # the needs-you number and its menu: *answer needed* to the facet, *asked you* to the Inbox, a line a member
+    # the needs-you number and its menu: *answer needed* to the facet, *asked you* to the Queue, a line a member
     assert '<button type="button" class="ru-c ru-ans"' in grind and ">3</button>" in grind
     assert 'href="#tsum-grind" data-open-team="grind"' in grind
-    assert 'href="/inbox?team=grind&amp;sec=needs&amp;kind=questions"' in grind
-    assert 'href="/inbox?row=m-1"' in grind and 'href="/inbox?row=m-2"' in grind
+    assert 'href="/queue?team=grind&amp;filter=needs-you"' in grind
+    assert 'href="/inbox/m-1"' in grind and 'href="/inbox/m-2"' in grind
     assert 'href="#card-n1" data-open-card="n1"' in norepo and "asked you" not in norepo
     # the ⋯ items: the card's own acts by their buttons, the links, Add entry… by the repo
     assert 'data-addentry="samscrape"' in grind and 'href="/new?team=grind"' in grind

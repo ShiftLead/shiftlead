@@ -135,7 +135,7 @@ def _index(first: str) -> dict:
 def test_the_item_is_on_the_card_first_by_key_and_names_the_others_and_moves_with_the_order(first):
     [row] = inbox.red_pr_rows({"/r": _reading()}, [], now=NOW)
     home = ui_queue.item_home(row, _index(first))
-    assert (home["home"], home["on_card"], home["mentions"]) == ("queue", queue_mod.qid("r", first), []), (
+    assert (home["home"], home["on_card"], home["mentions"]) == ("card", queue_mod.qid("r", first), []), (
         "no word on the other"
     )
     sections = {"needs": [{**row, **home}]}

@@ -151,21 +151,21 @@ def _restart(sid, **kw):
 def test_the_restart_row_is_a_do_item_on_its_card_and_in_no_inbox_section():
     secs, v = holder_view([_restart("g1", record_restartable=True)], [hold("g1", "s#TD-20", at(1))])
     (e,) = secs["needs"]
-    assert (e["home"], e["on_card"], e["tied"]) == ("queue", "s#TD-20", {"by": "holder", "ref": "s#TD-020"})
+    assert (e["home"], e["on_card"], e["tied"]) == ("card", "s#TD-20", {"by": "holder", "ref": "s#TD-020"})
     assert secs["queue_n"] == 1
     (c,) = [c for c in v["in_progress"] + v["up_next"] + v["waiting"] if c["id"] == "s#TD-20"]
     (m,) = [m for m in c["wants"]["do"] if m.get("holder")]
     assert m["id"] == "g1:restart" and "qistart" not in str(m["html"])
     # an exited holder holding no entry an open card holds keeps its row in the Inbox
     secs, _v = holder_view([_restart("g2")], [hold("g2", "s#TD-3", at(1))])
-    assert [e["home"] for e in secs["needs"]] == ["inbox"]
+    assert [e["home"] for e in secs["needs"]] == ["alerts"]
 
 
 def test_a_dismissed_or_snoozed_restart_row_is_drawn_on_its_card_all_the_same():
     row = _restart("g1")
     for raw in (f"dismissed:{row['at']}", "2999-01-01T00:00:00Z"):
         secs, _v = holder_view([row], [hold("g1", "s#TD-20", at(1))], {"g1|restart": raw})
-        assert [(e["home"], e["on_card"]) for e in secs["needs"]] == [("queue", "s#TD-20")], raw
+        assert [(e["home"], e["on_card"]) for e in secs["needs"]] == [("card", "s#TD-20")], raw
         assert not secs["snoozed"], "not in the Inbox's *Snoozed (n)* fold"
     # in the Inbox, the dismissal stands
     secs, _v = holder_view([row], [hold("g1", "s#TD-3", at(1))], {"g1|restart": f"dismissed:{row['at']}"})
@@ -179,9 +179,9 @@ def test_a_stuck_line_goes_under_the_pending_row_first_then_the_restart_row():
 
 def test_a_stalled_row_listed_before_the_restart_row_leaves_the_stuck_line_to_the_restart_row():
     # TD-1916: the rank is held in its use — a first-wins pick would keep the line on the stalled row
-    stalled = {"row": "stalled", "sid": "s", "home": "inbox"}
-    restart = {"row": "restart", "sid": "s", "home": "inbox"}
-    line = {"row": "stuck", "id": "ask:m-1", "home": "inbox", "at": "a", "reason_base": "r", "text": "stuck 1h",
+    stalled = {"row": "stalled", "sid": "s", "home": "notes"}
+    restart = {"row": "restart", "sid": "s", "home": "notes"}
+    line = {"row": "stuck", "id": "ask:m-1", "home": "notes", "at": "a", "reason_base": "r", "text": "stuck 1h",
             "actor": {"id": "s"}}  # fmt: skip
     out = {"needs": [stalled, restart, line], "steering": [], "waiting": [], "snoozed": []}
     stuck_onto_holders(out, lambda r: "")

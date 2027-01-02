@@ -253,7 +253,7 @@ def test_push_alone_tells_with_telegram_off(home):
 def test_both_sends_on_both_channels_and_telegram_links_the_inbox(home):
     tg, pushed = run_push(home, push=push_ch("both"), link="https://x.ts.net")
     assert len(pushed) == 1 and len(tg) == 1
-    assert tg[0] == f"{pushed[0]}\nhttps://x.ts.net/inbox"
+    assert tg[0] == f"{pushed[0]}\nhttps://x.ts.net/queue"
 
 
 def test_fallback_sends_telegram_only_when_no_push_service_took_the_line(home, tmp_path):
@@ -312,7 +312,7 @@ def test_push_tell_sends_the_line_to_every_device_tagged_watch():
     assert watch.push_tell("shiftlead · a line", push_ch(devices=(DEV, other)), logged.append, child=child) is True
     argv, job, bound = calls[0]
     assert argv[:6] == ["doppler", "run", "--project", "p", "--config", "c"] and argv[-1] == "--push"
-    assert job["payloads"] == [{"body": "a line", "path": "/inbox", "tag": "watch"}]
+    assert job["payloads"] == [{"body": "a line", "path": "/queue", "tag": "watch"}]
     assert job["sub"] == "https://x.ts.net" and [d["id"] for d in job["devices"]] == ["a" * 16, "b" * 16]
     assert logged == [
         f"push failed on device {'b' * 16}: the push service answered 410",

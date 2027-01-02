@@ -327,7 +327,7 @@ def _line(**kw) -> dict:
 def _ledger_row(n: int, **kw) -> dict:
     q = f"r#TD-{n:03d}"
     return {"row": "ledger", "id": f"TD-{n:03d}", "row_id": f"ledger:r:TD-{n:03d}", "name": "r", "why": "decision",
-            "later_section": "later", "home": "queue", "on_card": q, "on_row": q, **kw}  # fmt: skip
+            "later_section": "later", "home": "card", "on_card": q, "on_row": q, **kw}  # fmt: skip
 
 
 @pytest.mark.unit
@@ -346,7 +346,7 @@ def test_an_act_line_decided_have_a_session_do_it_still_asks_and_a_decided_decid
 
 @pytest.mark.unit
 def test_the_waiting_line_covers_its_entry_on_its_card():
-    pressed = {**_line(decided={"text": FIXED, "date": "Nov 7"}), "home": "queue", "on_card": "r#TD-050",
+    pressed = {**_line(decided={"text": FIXED, "date": "Nov 7"}), "home": "card", "on_card": "r#TD-050",
                "on_row": "r#TD-050", "covers": ["r#TD-050"]}  # fmt: skip
 
     def drawn(e, sec):

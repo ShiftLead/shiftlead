@@ -17,11 +17,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 from test_ui_press_draw import APP_JS, PROBE
-from test_ui_queue import NOW, client, fake, queue
+from test_ui_queue import client, fake, queue
 
 from shiftlead.ui import app as uiapp
+from shiftlead.ui import common, needs
 from shiftlead.ui.app import inbox_sections, promote_rows, templates
-from shiftlead.ui.queue import promote_lines, queue_view
 
 LIVE, MAIN, GREEN = "4" * 40, "9" * 40, "7" * 40
 AT = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
@@ -46,6 +46,11 @@ PASSED = " · passed precheck: 7777777 5m, 2 behind main"
 def row(**kw) -> dict:
     (r,) = promote_rows({"shiftlead": reading(**kw)}, AT)
     return r
+
+
+def promote_lines(promotes, at) -> list[dict]:
+    """The Queue's promote lines as the page makes them (§4.5d *The promote line*): from the FYI promote rows."""
+    return needs.promote_lines({"fyi": promote_rows(promotes, at)})
 
 
 def render(r: dict, section: str) -> str:
@@ -166,31 +171,49 @@ def test_a_refusal_comes_back_in_the_rpcs_words_and_is_drawn_in_place(page):
 # ── the Queue's promote line ─────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_one_line_per_green_repo_in_repo_name_order_in_the_inbox_rows_checks_words():
+def test_one_line_per_fyi_repo_in_repo_name_order_with_the_rows_sentence_and_the_commits_subject():
     promotes = {
-        "zz": reading(),
-        "aa": reading(prechecking=MAIN, auto=True, acts={"prechecking": "9999999"}),
-        "mm": reading(green=None),
-        "ff": reading(checks="failed", failed={"sha": "8" * 40, "why": "x"}, stale={"why": "w"}),
-        "uu": reading(checks="unknown", checks_why="gh not answering"),
+        "zz": reading(auto=True),
+        "aa": reading(auto=True, acts={"settles": "2026-12-16T12:04:00+00:00"}),
+        "mm": reading(green=None, auto=True),
+        # each needs the person, so its row is in Also for you and it has no line (§4.5d)
+        "nn": reading(),
+        "ff": reading(auto=True, checks="failed", failed={"sha": MAIN, "why": "x"}),
     }
     got = promote_lines(promotes, AT)
-    assert [x["repo"] for x in got] == ["aa", "ff", "uu", "zz"] and [x["qid"] for x in got][0] == "promote-aa"
-    tail = " · passed precheck: 7777777 TD-1: a fix · 5m, 2 behind main"
-    assert [x["text"] for x in got] == [
-        "aa · live 4444444 · main 9999999, 3 ahead · prechecking 9999999" + tail,
-        "ff · live 4444444 · main 9999999, 3 ahead · checks failed on 9999999" + tail,  # no failure's or wait's clause
-        "uu · live 4444444 · main 9999999, 3 ahead · checks unknown — gh not answering" + tail,
-        "zz · live 4444444 · main 9999999, 3 ahead · checks pending" + tail,
-    ]
+    assert [x["repo"] for x in got] == ["aa", "mm", "zz"] and got[0]["qid"] == "promote-aa"
+    texts = [common.said_text(x["parts"]) for x in got]
+    assert "passed precheck: 7777777 TD-1: a fix · 5m, 2 behind main" in texts[0] and "auto on" in texts[0]
+    assert "passed precheck" not in texts[1] and got[1]["block"] == {"css": "open", "word": "3", "sub": "not live yet"}
+    assert got[0]["block"] == {"css": "done", "word": "1", "sub": "ready to go live"} and got[0]["button"] == "now"
     assert got[0]["green"]["sha"] == GREEN
-    assert promote_lines({"zz": reading(green=None)}, AT) == [] and promote_lines(None, AT) == []
+    assert promote_lines({}, AT) == []
 
 
-def test_the_line_is_in_no_count_and_follows_the_reading_not_the_snooze():
-    bare, with_line = queue_view(queue(), NOW), queue_view(queue(), NOW, promotes={"s": reading()})
-    assert bare["promote"] == [] and [x["qid"] for x in with_line["promote"]] == ["promote-s"]
-    assert with_line["n"] == bare["n"] and with_line["completed"]["counts"] == bare["completed"]["counts"]
+def test_each_fyi_form_of_the_row_has_its_line():
+    flight = {"sha": MAIN, "by": "person", "at": AT.isoformat()}
+    failed = {"sha": "8" * 40, "why": "smoke", "exit": 2, "tail": ["boom"]}
+    forms = {
+        "inflight": reading(inflight=flight),
+        "retry": reading(auto=True, failed=failed),
+        "notnow": reading(auto=True, unmet={"name": "clean", "text": "the checkout is dirty"}),
+        "byhand": reading(live=MAIN, by_hand=True),
+    }
+    got = {x["repo"]: x for x in promote_lines(forms, AT)}
+    assert sorted(got) == sorted(forms)
+    assert got["inflight"]["button"] == "" and got["inflight"]["block"] == {
+        "css": "done",
+        "word": "Going live",
+        "sub": MAIN[:7],
+    }
+    assert got["retry"]["failed"] == failed and got["retry"]["button"] == "promote" and got["retry"]["unmet"] is None
+    assert got["notnow"]["unmet"] == "the checkout is dirty"
+    assert got["byhand"]["block"]["word"] == "Not tagged" and got["byhand"]["button"] == "promote"
+
+
+def test_the_line_is_in_no_count():
+    sections = inbox_sections([], states=promote_rows({"s": reading(auto=True)}, AT), now=AT)
+    assert sections["count"] == 0 and needs.promote_lines(sections)[0]["qid"] == "promote-s"
 
 
 class _Host:
@@ -223,12 +246,14 @@ def _completed(html: str) -> str:
 
 def test_the_queue_draws_the_line_at_the_head_of_recently_completed_keyed_and_uncounted(tmp_path, monkeypatch):
     bare = client(monkeypatch, tmp_path, _Host(queue(), {})).get("/queue?part=1").text
-    html = client(monkeypatch, tmp_path, _Host(queue(), {"s": reading()})).get("/queue?part=1").text
+    html = client(monkeypatch, tmp_path, _Host(queue(), {"s": reading(auto=True)})).get("/queue?part=1").text
     g = _completed(html)
-    line = f'<div class="qpromote tkt row gap wrap" data-qid="promote-s" data-repo="s" data-sha="{GREEN}">'
+    line = 'id="promote-s" data-qid="promote-s" data-repo="s"'
     assert line in g and html.count('data-qid="promote-s"') == 1
     assert g.index(line) < g.index('class="rlist qdone"')  # at the panel's head, above the lines
-    assert "s · live 4444444 · main 9999999, 3 ahead · checks pending · passed precheck: 7777777 TD-1: a fix" in g
+    assert (
+        "s · live 4444444 · main 9999999, 3 commits ahead · checks pending · passed precheck: 7777777 TD-1: a fix" in g
+    )
     assert f'data-repo="s" data-green="1" data-sha="{GREEN}"' in g
     assert ">Promote 7777777</button>" in g
     # in no group's count and no number: the headings and the counts read as without it
@@ -241,12 +266,16 @@ def test_the_line_is_drawn_above_a_kept_card_whatever_the_picks_and_though_no_li
     q = queue()
     q["completed"] = []  # the window lists no line: the panel is drawn for it, its count (0)
     q["cards"][0]["rows"], q["cards"][0]["done"] = [], 0
-    html = client(monkeypatch, tmp_path, _Host(q, {"s": reading()})).get("/queue?part=1&find=nothing-at-all").text
+    html = client(monkeypatch, tmp_path, _Host(q, {"s": reading(auto=True)})).get("/queue?part=1").text
     g = _completed(html)
     assert 'data-qid="promote-s"' in g and '<span class="qshare" data-of="0">' in g
     src = (APP_JS.parents[1] / "templates" / "queue_part.html").read_text()
-    head, kept = '{% if q.promote %}<div class="qpromotes">', '{% if q.kept %}<div class="qcards qkepts">'
+    head, kept = "{{ promote_lines_html(q.promote) }}\n  {#- a kept card", '{% if q.kept %}<div class="qcards qkepts">'
     assert src.index(head) < src.index(kept)
+    # a find that names nothing in it, and **Needs you**, hide it (§4.5d *The filters*)
+    for query in ("find=nothing-at-all", "filter=needs-you"):
+        hidden = client(monkeypatch, tmp_path, _Host(q, {"s": reading(auto=True)})).get(f"/queue?part=1&{query}").text
+        assert 'class="qpromote tkt row gap wrap qoff"' in hidden
 
 
 # ── the line's patch code, under node ────────────────────────────────────────────────────────────────────────────

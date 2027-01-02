@@ -33,7 +33,7 @@ def queue(group: str = "up_next") -> dict:
 
 
 def item(id: str, sec: str = "fyi", **e) -> dict:
-    return {"id": id, "home": "queue", "on_card": "s#TD-1", "on_row": "s#TD-1", **e}
+    return {"id": id, "home": "card", "on_card": "s#TD-1", "on_row": "s#TD-1", **e}
 
 
 def test_the_edge_is_amber_for_a_want_then_teal_waiting_then_green_in_progress_then_grey():

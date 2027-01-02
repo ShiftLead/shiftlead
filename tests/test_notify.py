@@ -107,7 +107,7 @@ def test_a_line_is_structured_fields_and_a_link_never_what_a_session_wrote():
         "shiftlead · grinder-ao-1 (ao-grind) asks you a question · TD-229"
     )
     assert notify.alarm_line("w", "t") == "shiftlead · identity alarm on w (t)"
-    assert notify.row_link("http://k:1", "ao-x-w|permission") == "http://k:1/inbox?row=ao-x-w%7Cpermission"
+    assert notify.row_link("http://k:1", "ao-x-w|permission") == "http://k:1/queue?row=ao-x-w%7Cpermission"
     assert notify.mail_link("http://k:1", "m-ab12") == "http://k:1/inbox/m-ab12"
     assert notify.row_link("", "k") == "" and notify.message("x", "") == "x"
     assert notify.argv("samscrape/prd")[:6] == ["doppler", "run", "--project", "samscrape", "--config", "prd"]
@@ -181,7 +181,7 @@ async def test_a_row_is_told_once_after_the_hold_and_again_only_as_a_new_row(age
             (
                 "samscrape/prd",
                 "shiftlead · grinder-x-1 (x-grind) needs you: permission\n"
-                "http://kmaster:8765/inbox?row=ao-x-w%7Cpermission",
+                "http://kmaster:8765/queue?row=ao-x-w%7Cpermission",
             )
         ]
         assert "/secret/path" not in sent[0][1], "never what a session wrote"
@@ -460,6 +460,20 @@ async def test_a_blocked_outcome_and_a_restart_row_are_told(agent, sent, tmp_pat
         agent.sessions.pop(s.id, None)
 
 
+async def test_the_persons_read_says_which_restart_rows_stop_someone(agent, sent, tmp_path):
+    """§4.5d *The row's kind says which are alerts*: `stops` is the restart rows on §4.10's list, before the hold."""
+    t0 = datetime.now(UTC)
+    s = _session(agent, tmp_path, state="exited", since=_z(t0))
+    try:
+        async with LocalClient() as person:
+            assert (await person.call("inbox"))["stops"] == []
+            s.restart_ceiling = {"at": _z(t0), "count": 3}
+            assert (await person.call("inbox"))["stops"] == [f"{s.id}|restart"]
+    finally:
+        agent.sessions.pop(s.id, None)
+
+
+@pytest.mark.asyncio
 async def test_a_row_whose_hold_ends_while_a_page_is_visible_is_not_told_then_or_later(agent, sent, tmp_path):
     _on()
     t0 = datetime.now(UTC)
@@ -544,7 +558,7 @@ async def test_send_a_test_is_the_persons_and_sends_whatever_on_says(agent, sent
         got = await person.call("notify_test")
         assert got["sent"] is True and got["result"].startswith("sent at")
         assert sent[-1][0] == "samscrape/prd" and sent[-1][1].startswith("shiftlead · a test from ")
-        assert sent[-1][1].endswith("\nhttp://k:1/inbox")
+        assert sent[-1][1].endswith("\nhttp://k:1/queue")
         assert (await agent.rpc_host())["notify"]["last_ok"] == got["at"]
         sid = (
             await person.call(
@@ -637,7 +651,7 @@ async def test_a_stopped_holders_row_is_linked_to_its_card(agent, sent, tmp_path
         links = sorted(t.split("\n")[1] for _, t in sent)
         assert links == [
             "http://kmaster:8765/card/s%23TD-020?row=s%23TD-021&item=ao-x-w%3Apermission",
-            "http://kmaster:8765/inbox?row=ao-x-o%7Cquestion",
+            "http://kmaster:8765/queue?row=ao-x-o%7Cquestion",
         ]
     finally:
         agent._queue = None

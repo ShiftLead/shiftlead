@@ -329,7 +329,7 @@ class NotifyMixin:
         """A row's push (§4.10 *What a push carries*): `{body, path, tag}` — the line after *shiftlead ·*, the
         page's path alone, and the row's key (`more` for *and more need you*)."""
         if item is None:
-            return {"body": notify.body(notify.MORE), "path": "/inbox", "tag": "more"}
+            return {"body": notify.body(notify.MORE), "path": "/queue", "tag": "more"}
         key, row = item
         if row.card is not None:
             path = notify.queue_path(*row.card, row.link)
@@ -373,7 +373,7 @@ class NotifyMixin:
 
     async def rpc_notify_test(self, channel: Any = None, device: Any = None, caller: Any = None) -> dict[str, Any]:
         """**Send a test** (§4.5a **You**: **Telegram**, §4.10): one message now with the saved
-        secrets and link, whatever `on` says — *shiftlead · a test from <home>* and the Inbox's
+        secrets and link, whatever `on` says — *shiftlead · a test from <home>* and the Queue's
         address — answering the send's result in words. `channel: push` with a `device` id is **Send a
         test to this device** (§4.10 *Told on the home-screen app too*). A person's own
         (`mail.PERSON_ONLY`), at the home alone (`modes.HOME_EDITS` forwards it from a node)."""
@@ -391,7 +391,7 @@ class NotifyMixin:
                 "notify.telegram.secrets is not set: save the Doppler project/config that holds "
                 "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID first (design §4.10)"
             )
-        link = f"{base}/inbox" if (base := settings_mod.telegram_link(doc)) else ""
+        link = f"{base}/queue" if (base := settings_mod.telegram_link(doc)) else ""
         why = await self._notify_run(tg["secrets"], notify.message(notify.test_line(self.home or self.host), link))
         at = now_iso()
         if why is None:
@@ -416,7 +416,7 @@ class NotifyMixin:
         dev = next((d for d in pdoc["devices"] if isinstance(device, str) and d.get("id") == device), None)
         if dev is None:
             raise RpcError(f"notify_test: no device {device!r} is listed (design §4.10)")
-        payload = {"body": notify.body(notify.test_line(self.home or self.host)), "path": "/inbox", "tag": "test"}
+        payload = {"body": notify.body(notify.test_line(self.home or self.host)), "path": "/queue", "tag": "test"}
         _, statuses, why = await self._push_send(secrets, [payload], only=device)
         at = now_iso()
         status = statuses.get((device, 0), why or push_mod.NO_ANSWER)

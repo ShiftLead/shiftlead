@@ -7,7 +7,7 @@
 "use strict";
 
 const KEY = new URL(self.location.href).searchParams.get("k") || "";
-const FALLBACK = { body: "something needs you", path: "/inbox", tag: "more" };
+const FALLBACK = { body: "something needs you", path: "/queue", tag: "more" };
 
 // The app's own page for a path, or null: a path is kept only when it resolves on this origin (the URL parser drops
 // tabs and newlines, so `/\t/evil.example` would otherwise leave it).
@@ -21,7 +21,7 @@ function payloadOf(data) {
   let got = null;
   try { got = data ? data.json() : null; } catch (e) { got = null; }
   const ok = got && typeof got === "object" && ["body", "path", "tag"].every((k) => typeof got[k] === "string" && got[k]);
-  return ok ? { body: got.body, path: inApp(got.path) ? got.path : "/inbox", tag: got.tag } : FALLBACK;
+  return ok ? { body: got.body, path: inApp(got.path) ? got.path : "/queue", tag: got.tag } : FALLBACK;
 }
 
 self.addEventListener("push", (event) => {
@@ -33,7 +33,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = inApp(event.notification.data && event.notification.data.path) || inApp("/inbox");
+  const url = inApp(event.notification.data && event.notification.data.path) || inApp("/queue");
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const w of wins) {

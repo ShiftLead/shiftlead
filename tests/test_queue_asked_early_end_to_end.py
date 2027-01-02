@@ -192,11 +192,12 @@ def test_the_repo_page_draws_a_line_covering_only_early_members_early(tmp_path, 
 
     monkeypatch.setenv("SHIFTLEAD_INBOX_BOARD_SHOW", "all")
     c = client(monkeypatch, tmp_path, Fake)
-    for page in ("/repo/r", "/inbox"):
-        html = c.get(page).text
-        early = re.findall(r"Asked early: your answer acts ([^<.]*)", html)
-        assert "once TD-003 closes" in early, f"{page}: the line, in TD-001's place"
-        assert "once TD-004 closes" in early, f"{page}: TD-003's own row"
+    # off the Repo page the line is on no card, so under the Queue's *Also for you* (§4.5d), and the entry's own row
+    # stays in the Inbox's *Later*
+    for line_page, row_page in (("/repo/r", "/repo/r"), ("/queue", "/inbox")):
+        for page, ends in ((line_page, "once TD-003 closes"), (row_page, "once TD-004 closes")):
+            early = re.findall(r"Asked early: your answer acts ([^<.]*)", c.get(page).text)
+            assert ends in early, f"{page}: {'the line, in TD-001s place' if 'TD-003' in ends else 'TD-003s own row'}"
     html = c.get("/repo/r").text
     assert html.count('data-copy="board:abc12345"') == 1, "the line drawn once"
     assert 'data-answer="Not yet"' in html, "its answers drawn whole"
