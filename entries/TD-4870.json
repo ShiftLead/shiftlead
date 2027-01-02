@@ -2,17 +2,17 @@
  "id": "TD-4870",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4870",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4870",
  "pr": 7633,
- "entered_at": "2027-01-02T00:07:17Z",
+ "entered_at": "2027-01-02T00:09:52Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "db1b12c023746eb77c0fd342612e2a881661b4db",
+   "head": "46b82185309b1cb6aab27e596f70e76348d22eb8",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -818,6 +818,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T00:07:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 46b82185. 1. build-changing. The count that is to bring the looser script check back to Paul cannot be counted as designed. \u00a74.9k \"What is the session's own\" and TD-4870 Worth keeping count fills \"whose allow the home refused for a script's text that is no place\". But the same design has `ao prompt` say beforehand whether the home would refuse an allow, \"so that a seat never learns it by trying\" (\u00a74.9k \"The whole command\", TD-4874), and has director.md tell the seat to deny a script the check would stop at. So the seat no longer tries, the home refuses nothing, and the count stays near 0 however many prompts are stopped for a script's text. The synopsis tells Paul this question comes back to them if more than one in five are. Count what the seat saw instead, for example fills whose `ao prompt` output said an allow would be refused for a script's text that is no place, and say so in \u00a74.9k, Worth keeping and the history. 2. minor. \"These three changes clear few of them\" (\u00a74.9k) and \"nearly all carried a script or a folder name\" (synopsis) understate what was measured: the history says the 19 clearable-looking refusals and two newer ones were run through the check and none passes, and the other refusals are refused by construction. The synopsis clause \"that is more than the 17 first counted\" also has no meaning for someone who never saw a 17. Say that none of the refusals checked would have passed. 3. minor. \u00a74.9k rule 1 lists the builtins that make `$TMPDIR` read as today when given a variable as a name: read, mapfile, printf -v, declare, export. It leaves out their synonyms and siblings typeset, readarray, readonly, local and getopts. `N=TMP; N+=DIR; typeset -g \"$N=/etc\"; rm -rf $TMPDIR/x` meets none of the listed conditions, so the scratch folder is filled in and allowed; today's check refuses it. `declare -n r=$N; r=/etc` also gets by, since the name given is `r`. Carry these into TD-4873's list and refusals. 4. minor. \u00a74.9k rule 2 and TD-4873 except \"an option's value\" from `.git`/`.claude` alone, and give only the glued `=` form. Whether `--exclude .git` or `find -name .git` is a value is not said, and the check is tool-agnostic. Say that only a value glued by `=` is excepted (which `rm -rf .git` requires). 5. minor. \u00a74.4 still says a hook's call holding a permission is counted \"up to ten minutes after\"; an unattended one is to hold 30. Neither the design diff nor TD-4876 names that line.",
+   "by": "ao-shiftlead-first-read-td-4870",
+   "to": "design",
+   "head": "46b82185309b1cb6aab27e596f70e76348d22eb8",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4870",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T00:07:25Z",
+    "ended": "2027-01-02T00:09:52Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 430260,
+      "cache_write": 114351,
+      "input": 12,
+      "output": 8751,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5879
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 148,
+      "output": 105970,
+      "cache_read": 8020463,
+      "cache_write": 808530,
+      "turns": 74,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0962
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T00:09:52Z"
   }
  ],
  "intent": null,
