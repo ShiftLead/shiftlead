@@ -2,16 +2,17 @@
  "id": "TD-4871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4871",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4871",
  "pr": 7632,
- "entered_at": "2027-01-02T05:06:44Z",
+ "entered_at": "2027-01-02T05:10:00Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,10 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5fd6707114721b6baf84d99804ca6f5b9be52f38",
+   "head": "81eb77bd407b25f52a5a13373796c1a284d5f100",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship",
+   "pr": 7632
   }
  },
  "history": [
@@ -470,6 +472,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T05:06:44Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #7632 at 81eb77bd. Paul's cut is made (how = person, without or unknown; merged and settled named and tested in TD-4878 and TD-4881), and so are the three minors of the fourth read. No blocker; three minor findings. 1. minor: the head conflicts with main in docs/design/4.7-cli.md, since TD-3902 merged (#7634). The resolution keeps main's new `--counts` line (`n need you: a alerts, b also for you, c on cards`) and adds TD-4881's `entries_n` ending to it; this side's `needs you n (inbox n \u00b7 queue n)` is the old line. \"and until TD-3902 is built the Inbox's and the Queue's\" in \u00a74.10 Wait in all is stale too. 2. minor: \u00a74.10 What ends the reminder says an open ask with no entry or pull request ends when its session is closed (`asker_gone`). The director seat's close is an exception: its questions stay open (agent_attention.py _asker_gone, TD-1934), and only a forget ends them. 3. minor: the synopsis leaves out an assumption the design makes: a prompt the tool gives up on itself reads \"answered in the terminal\" and is counted as Paul's, which can flatter the half-ended-by-you measure until TD-4877's three-minute wait.",
+   "by": "ao-shiftlead-first-read-td-4871",
+   "to": "second-read",
+   "head": "81eb77bd407b25f52a5a13373796c1a284d5f100",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T05:07:06Z",
+    "ended": "2027-01-02T05:10:00Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2449551,
+      "cache_write": 173081,
+      "input": 36,
+      "output": 12316,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0605
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 134,
+      "output": 75884,
+      "cache_read": 9084854,
+      "cache_write": 680926,
+      "turns": 67,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3913
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T05:10:00Z"
   }
  ],
  "intent": null,
