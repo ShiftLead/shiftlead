@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3902",
+ "holder": null,
  "branch": "build-td-3902",
  "pr": 7634,
  "entered_at": "2027-01-02T04:45:47Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,12 @@
   "review": {
    "head": "254efa3be5ff1d827e4d1b5aae5cd7f413214324",
    "stage": "review",
+   "outcome": "ship",
+   "pr": 7634
+  },
+  "protected-read": {
+   "head": "254efa3be5ff1d827e4d1b5aae5cd7f413214324",
+   "stage": "protected-read",
    "outcome": "ship",
    "pr": 7634
   }
@@ -628,6 +634,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T04:45:47Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 254efa3be5ff1d827e4d1b5aae5cd7f413214324. The protected part is sound: `stops` holds exactly the restart rows a phone is told of (a seat's plain fills exhausted is left out, a held one is in), and only the addresses and the word Queue change in what is sent. Three minor points, none worth holding the merge. 1. minor: a new function adds a complexity mark that names an open entry. The loop in patchNeeds (app.js) carries `oxlint-disable-next-line complexity -- TD-3740`; main has 39 such marks and this head 40. Design \u00a76 (No function in this repo's code is over a complexity of ten) says no later change adds one: a new function over ten is made simpler or marked `whole:` with its reason. Cut it, or leave it to TD-3740, whose work it now joins. 2. minor, raised by the last review and still so: a snoozed row whose time comes is drawn under the reader and not counted in the bar, since patchNeeds unhides any card whose snoozed mark has gone. \u00a74.5d (The page holds still) leaves a row that arrives for Refresh. Read in the code, not driven again. 3. minor, wider than the last review said: older passages still describe the old places. \u00a74.5a's rows Inbox row: red PR and Inbox row: fork's PR say one no card holds is counted on the Inbox tab, which is now false; those rows, the Queue tab row and \u00a74.10 (the link is the row) say `home: queue`, and so do comments in app.py and queue.py, where the code writes `card`. \u00a74.5d says it holds where they differ. Checked: the 76 changed test files pass here, 1,878 tests, the browser ones among them. cadence/precheck is green on this head. The four screenshots match their lines. I did not run the whole suite or drive the page by hand.",
+   "by": "ao-shiftlead-protected-read-td-3902",
+   "to": "merge",
+   "head": "254efa3be5ff1d827e4d1b5aae5cd7f413214324",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3902",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T04:45:59Z",
+    "ended": "2027-01-02T05:01:56Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1992609,
+      "cache_write": 256952,
+      "input": 24,
+      "output": 11531,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6849
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T05:01:56Z"
   }
  ],
  "intent": null,
@@ -667,6 +714,10 @@
  "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "254efa3be5ff1d827e4d1b5aae5cd7f413214324",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
