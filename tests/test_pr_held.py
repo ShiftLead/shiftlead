@@ -278,17 +278,3 @@ def test_the_team_header_counts_prs_waiting_and_an_ask_row_draws_its_pr():
     assert 'href="https://github.com/eyecantell/agentorc/pull/12"' in html and ">#12</a>" in html
     html = templates.get_template("inbox_rows.html").render(rows=[{**e, "pr_url": ""}], section="needs")
     assert ">#12</span>" in html and "/pull/12" not in html
-
-
-def test_the_inbox_mark_of_a_chain_names_its_readers():
-    # review of TD-315 slice 3: a chain has no top-level `reader`, so the mark says *its readers'*
-    from sessionorc import held
-    from shiftlead.ui.inbox import held_mark
-
-    v = {"id": "w", "dir": "/nowhere", "held_missed": [held.crossing(n, ["src/a.py"], "t") for n in (845, 846)]}
-    texts = {}
-    for name, review in (("old", {"reader": "techlead", "held": ["src/**"]}), ("chain", {"chain": [], "bound": "2h"})):
-        mark = held_mark({**v, "review": review})
-        assert mark is not None, name
-        texts[name] = json.dumps(mark["parts"])
-    assert "the techlead's read" in texts["old"] and "its readers' read" in texts["chain"]

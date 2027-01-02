@@ -71,7 +71,7 @@ def test_every_name_in_the_list_is_an_rpc_that_refuses_a_session_before_reading_
     # inbox_old (TD-2639); pr_hand (TD-3151); intake, intake_add, intake_act, intake_approve (TD-3635); repo_about
     # (TD-3634); prefs_accept, prefs_discard, prefs_groom, prefs_interview (TD-663); repo_homes_act (TD-3956); term_open
     # (TD-4447); personal_read, personal_set (TD-3640)
-    assert len(mail.PERSON_ONLY) == 77
+    assert len(mail.PERSON_ONLY) == 76
     assert set(rpcs) >= mail.PERSON_ONLY, sorted(mail.PERSON_ONLY - set(rpcs))
     bare = HostAgent.__new__(HostAgent)
     bare.sessions = {}  # the one thing the check reads: a caller this host does not hold is a session

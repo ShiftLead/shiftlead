@@ -485,7 +485,6 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     board_waiting_on,  # noqa: F401
     board_waits,  # noqa: F401
     board_work_words,  # noqa: F401
-    cadence_marks,  # noqa: F401
     ci_not_run_kinds,
     ci_not_run_rows,
     delegated_for,  # noqa: F401
@@ -497,7 +496,6 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     fork_pr_rows,
     handed_rows,  # noqa: F401
     held_mail_mark,  # noqa: F401
-    held_mark,  # noqa: F401
     held_row,
     horizon_left,
     horizon_of,  # noqa: F401
@@ -2131,7 +2129,6 @@ PERSON_ACTIONS = (
     "attention_snooze",
     "promote",
     "ci_rerun",
-    "clear_mark",
     "suspend",
     "identity_log",
     "identity_ack",
@@ -2196,13 +2193,6 @@ def _until(get: Callable[..., list[tuple[str, ...]]]) -> Callable[..., list[tupl
     return lambda p, b, k: get(p, b, k) if str(b.get("until") or "").strip() else []
 
 
-def _clear_mark(_p: Mapping[str, Any], b: Mapping[str, Any], _k: Any) -> list[tuple[str, ...]]:
-    sid, kind = str(b.get("sid") or "").strip(), str(b.get("kind") or "").strip()
-    if kind == "cadence":
-        return [("id", f"{sid}:cadence:{b.get('pr')}")]
-    return [("id", f"{sid}:held")] if kind == "held" else []
-
-
 def _alarm(_p: Mapping[str, Any], b: Mapping[str, Any], _k: Any) -> list[tuple[str, ...]]:
     sid = str(b.get("id") or "").strip()  # a record's list, or with none the host's own
     return [("row", sid, "alarm")] if sid else [("id", "host:alarm")]
@@ -2248,7 +2238,6 @@ HOLDS: dict[str, Callable[[Mapping[str, Any], Mapping[str, Any], Any], list[tupl
     "person/attention_snooze": _until(lambda _p, b, _k: [("row", str(b.get("id") or ""), str(b.get("kind") or ""))]),
     "person/identity_ack": _alarm,
     "person/identity_log": _alarm,
-    "person/clear_mark": _clear_mark,
     "person/killed_dismiss": lambda _p, b, _k: [("id", str(b.get("key") or "").strip())] if b.get("key") else [],
     "person/notice_offer": _notice,
     "person/notice_dismiss": _notice,
@@ -10212,18 +10201,6 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 more.update(await asyncio.to_thread(prefs_mod.home_target))
                 more.update(_press_args(body))  # a fetch and a commit: an operation (§4.4)
             got = await call(action, **more)
-            return JSONResponse({"ok": True, **got})
-        if action == "clear_mark":
-            # design §4.5a **Inbox row: cadence check failed** and **merged without its read** (§6
-            # rules 10 and 11, TD-258): **Dismiss** — `clear_mark`, the person's own, on the
-            # member's record: `cadence` with the PR whose row it is, `held` for its crossings
-            sid, kind = str(body.get("sid") or "").strip(), str(body.get("kind") or "").strip()
-            pr = body.get("pr")
-            if not sid or kind not in ("cadence", "held"):
-                raise HTTPException(400, "clear_mark names the session and the mark: cadence or held")
-            if kind == "cadence" and (isinstance(pr, bool) or not isinstance(pr, int)):
-                raise HTTPException(400, "clear_mark cadence names the PR")
-            got = await call("clear_mark", id=sid, kind=kind, pr=pr if kind == "cadence" else None)
             return JSONResponse({"ok": True, **got})
         if action == "suspend":
             # design §4.8a *An alarm's answers* (TD-077 a2): **Suspend** — a person's own act, and

@@ -1,7 +1,6 @@
 """The person's own bookkeeping on their inbox (TD-108 step 1): design §4.10 and TD-069 step 0 — snooze,
 dismiss, pause, resume, go with it, the attention store — as a mixin `HostAgent` inherits (delete is mail's,
-`agent_mail.py`), and the person's Dismiss on the Inbox's mark rows (`rpc_clear_mark`, from `agent_wake.py` in TD-317
-slice 2). Moved as written; the state it reads is the agent's.
+`agent_mail.py`). Moved as written; the state it reads is the agent's.
 """
 
 from __future__ import annotations
@@ -33,8 +32,6 @@ from sessionorc import (
     workorders,
 )
 from sessionorc import board as board_mod
-from sessionorc import cadence as cadence_mod
-from sessionorc import held as held_mod
 from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import queue as queue_mod
@@ -308,16 +305,10 @@ class InboxMixin(OpsMixin):
         # `promote` (§4.5a *Inbox row: promote*, TD-132): keyed `promote:<repo>`, a repo and not a
         # record, so Snooze is by time alone and a later merge does not wake the row
         # `idle_open` (§4.5a *Inbox row: idle · open work*, TD-259): a record's row, keyed as `stalled` is
-        # `held_mail` (§4.5a *Inbox row: held · mail waiting*, TD-1440) the same way; not `held`, which is
-        # *merged without its read*'s
-        # `cadence:<pr>` (§4.5a *Inbox row: cadence check failed*, TD-258): a record's row and one a
-        # PR, so the key carries the PR's number
+        # `held_mail` (§4.5a *Inbox row: held · mail waiting*, TD-1440) the same way
         # `red_pr` (§4.5a *Inbox row: red PR*, TD-613): keyed `red_pr:<repo>:<n>`, a PR and not a record
         # `fork_pr` (§4.5a *Inbox row: fork's PR*, TD-1292): keyed `fork_pr:<repo>:<n>`, the same way
         # `login_pr` (§4.5a *Inbox row: another login's PR*, TD-3151): keyed `login_pr:<repo>:<n>`, the same way
-        cadence = (
-            kind.startswith("cadence:") and kind[8:].isascii() and kind[8:].isdigit() and kind[8:] == str(int(kind[8:]))
-        )
         # `ci_not_run` (§4.5a *Inbox row: CI not starting*, TD-687): keyed `ci_not_run:<owner>`, by time alone
         rows = (
             *ATTENTION_KINDS,
@@ -336,10 +327,10 @@ class InboxMixin(OpsMixin):
             "left_behind",  # §4.5a *Inbox row: processes left behind* (TD-2137): `left_behind:<host>`, by time alone
             "room_wait",  # §4.5a *Inbox row: waiting for room* (TD-2887): `room_wait:<host>`, by time alone
         )
-        if not cadence and kind not in rows:
+        if kind not in rows:
             raise RpcError(
                 f"unknown row kind {kind!r}; the state rows are: "
-                f"{', '.join(ATTENTION_KINDS)}, alarm, restart, idle_open, held_mail, cadence:<pr>, promote, work, "
+                f"{', '.join(ATTENTION_KINDS)}, alarm, restart, idle_open, held_mail, promote, work, "
                 "red_pr, fork_pr, login_pr, ci_not_run, disk_low, memory_low, left_behind, room_wait"
             )
         key = f"{self._addr(id)}|{kind}"
@@ -2801,39 +2792,6 @@ class InboxMixin(OpsMixin):
         if since is None:
             return True
         return _parse(since) + mail.MAIL_RETENTION > now
-
-    async def rpc_clear_mark(
-        self, id: str, kind: str = "", pr: int | None = None, caller: Any = None
-    ) -> dict[str, Any]:
-        """Dismiss's half of the two rows the tick's reads raise (design §4.5a, §6 rules 10 and 11,
-        TD-258). `kind: cadence` with `pr` takes `row` off that PR's `checks` entry — the entry
-        stays as the record of the read, and a fail read later, at a new head or after a new `done`, is the row again —
-        and the row's snooze with it; `kind: held` marks every standing `held_missed` entry
-        `dismissed`, kept so that its PR is never read as a crossing again. A person's own,
-        refused to a session as `set_settings` is, and the home's alone (`modes.HOME_EDITS`): both
-        fields are home-owned, a node's member's too. `{id, kind, cleared}`: `cleared` the PRs
-        whose mark went, empty when none stood."""
-        agent_common.person_only(caller, "dismiss a mark", "§4.5a", self._graph())
-        if self.mode != "home":
-            raise RpcError("clear_mark runs at the home (design §6 rules 10 and 11): this host is a node")
-        s = self._find(self._addr(id))
-        addr = self._address(s)
-        if kind == "cadence":
-            if isinstance(pr, bool) or not isinstance(pr, int):
-                raise RpcError("clear_mark cadence needs the PR whose row to dismiss")
-            s.checks, stood = cadence_mod.dismiss(s.checks, pr)
-            cleared = [pr] if stood else []
-            if self.attention_snoozed.pop(f"{addr}|cadence:{pr}", None) is not None:
-                self.attention_store.save(self.trail, self.attention_snoozed)
-        elif kind == "held":
-            s.held_missed, cleared = held_mod.dismiss(s.held_missed, now_iso())
-        else:
-            raise RpcError(f"unknown mark {kind!r}; the marks a person dismisses are: cadence, held")
-        if cleared:
-            self._save(s)
-            await self._push_changes()
-            log.info("%s: %s row dismissed by the person: %s", addr, kind, ", ".join(f"#{n}" for n in cleared))
-        return {"id": addr, "kind": kind, "cleared": cleared}
 
 
 def _for_kept(e: MailEntry, now: datetime, *, inbox: bool) -> bool:

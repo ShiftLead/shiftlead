@@ -1112,14 +1112,6 @@ class HostAgent(
         self._left_watch = memory_mod.LeftWatch()  # the left-behind spell's run of walks (§4.6, TD-2137)
         self._seat_count_task: asyncio.Task[None] | None = None  # §6 rule 3's `gh` read, detached
         self._seat_counted_at = datetime.min.replace(tzinfo=UTC)
-        # rule 10 (TD-258): the detached run of the cadence check, one PR a run, and when it last ran
-        self._cadence_task: asyncio.Task[None] | None = None
-        self._cadence_read_at = datetime.min.replace(tzinfo=UTC)
-        # rule 12 (TD-258): the detached read of each root's docs/cadence-changes.md, and when it last ran
-        self._conventions_task: asyncio.Task[None] | None = None
-        self._conventions_read_at = datetime.min.replace(tzinfo=UTC)
-        # and the `(root, line)` info lines it logged while their condition lasts, each logged once (TD-1046)
-        self._conventions_quiet: set[tuple[str, str]] = set()
         # the event runner (TD-1376): the detached gate sweep, the UTC day each root was last swept, and the
         # `(root, why)` lines it logged while their condition lasts, each logged once
         self._sweep_task: asyncio.Task[None] | None = None
@@ -1132,12 +1124,6 @@ class HostAgent(
         # and each root's forge visibility, read once per agent start for its host-log gates (TD-1388): kept in
         # memory, never in the saved repo facts; a failed read is not kept, so the next due reading tries again
         self._visibility: dict[str, str] = {}
-        # rule 11 (TD-258): the detached read of merged PRs against `held:`, when it last ran, what
-        # was settled (address, the record's `created`, PR) and when each PR was last tried
-        self._held_task: asyncio.Task[None] | None = None
-        self._held_read_at = datetime.min.replace(tzinfo=UTC)
-        self._held_settled: set[tuple[str, str, int]] = set()
-        self._held_tried: dict[tuple[str, int], float] = {}
         # §4.9 *What is left at the home has a history*: one committer, so one git at a time
         self._defs_lock = asyncio.Lock()
         self._defs_task: asyncio.Task[None] | None = None
@@ -4392,7 +4378,8 @@ class HostAgent(
         **A rename** (design §4.9 *A member renamed or removed in the definition*, TD-706): a launch that
         hands `name` — kept when absent, as `profile` is — and differs from the launch record's is
         marked on `relaunch` as `name`, and the record's next replay (a person's Restart,
-        rule 3's fill) creates under it, succeeding this record (`create`'s `succeeds`). **`dropped:
+        rule 1's crash restart, rule 3's fill) creates under it, succeeding this record (`create`'s `succeeds`).
+        **`dropped:
         true`** beside `sit_out` is a removal from the definition: it lifts the sit-out's seat refusal,
         since a seat the definition drops is marked as any member is, and rule 3 never fills a sat-out
         seat; it is marked on `sit_out`.
@@ -6063,7 +6050,7 @@ class HostAgent(
             )
         entry = ProgressEntry(ref=_ref(ref), status=status, pr=_pr(pr), why=why, source=_source(source))
         if said and said["word"] == "unknown":
-            entry.ci = "unknown"  # pending is refused at the declaration since TD-658: no new `ci: pending`
+            entry.ci = "unknown"  # pending is refused at the declaration since TD-658
         new_claim = status == "claimed" and entry.source == "declared"
         if new_claim and (words := self._balance_refusal(s, entry.ref, caller)):
             raise RpcError(words, balance=self._balance_of(s))
