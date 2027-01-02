@@ -58,6 +58,15 @@ def made(monkeypatch, tmp_path):
         u.gate.set()
 
 
+@pytest.fixture
+def asks_all(monkeypatch):
+    """The pages' reads asked, as where the keeper holds no answer for them (`test_queue_kept_answers` has the road
+    where it does, TD-4893)."""
+    from shiftlead.ui import rows
+
+    monkeypatch.setattr(rows.RowsKeeper, "answers", lambda self: {})
+
+
 async def _until(pred, bound: float = 5.0) -> bool:
     end = time.monotonic() + bound
     while time.monotonic() < end:
@@ -68,7 +77,7 @@ async def _until(pred, bound: float = 5.0) -> bool:
 
 
 @pytest.mark.parametrize("path", PAGES)
-def test_whoami_is_asked_once_beside_list_and_host(made, path):
+def test_whoami_is_asked_once_beside_list_and_host(made, path, asks_all):
     home = made.home
     started = {m: threading.Event() for m in ("whoami", "list", "host")}
     seen: dict[str, bool] = {}
@@ -88,7 +97,7 @@ def test_whoami_is_asked_once_beside_list_and_host(made, path):
 
 
 @pytest.mark.parametrize("path", PAGES)
-def test_the_banner_is_this_loads_whoami_and_a_failed_one_keeps_the_last(made, path):
+def test_the_banner_is_this_loads_whoami_and_a_failed_one_keeps_the_last(made, path, asks_all):
     home, c = made.home, made.client
 
     async def late() -> None:

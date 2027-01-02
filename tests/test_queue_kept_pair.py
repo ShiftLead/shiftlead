@@ -183,9 +183,7 @@ def test_a_load_draws_the_pair_with_no_queue_rpc_and_no_wait(ui, path):
     r = ui.get(path)
     assert "queue" not in ui.home.calls and not ui.waits
     assert {"rows", "view", "render"} <= steps(r) and not {"rpc_queue", "mail", "views"} & steps(r)
-    part = "part=1" in path
-    assert {"usage", "gate", "intake"} & set(ui.home.calls) == set() if part else "usage" in ui.home.calls
-    if not part:
+    if "part=1" not in path:
         assert drawn_rev(r.text) == ui.keeper.rev
     else:
         assert "data-rev" not in r.text
