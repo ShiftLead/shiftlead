@@ -2,16 +2,16 @@
  "id": "explain-TD-4898",
  "seat": "explainer",
  "object": "TD-4898",
- "team": null,
+ "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": null,
+ "holder": "ao-shiftlead-job-explain-td-4898",
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-02T02:15:19Z",
  "counts": {},
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "verdicts": {},
  "history": [],
@@ -21,5 +21,25 @@
  "words": null,
  "explained": null,
  "items": [],
- "given_up": null
+ "given_up": null,
+ "asked": {
+  "ask": "Should the warning about a folder that stops updating appear at once when you switch it to old work, not after a day?",
+  "answers": [
+   "Yes, say so \u2014 A design session keeps the timing, says in the design and synopsis that old work is warned about at once, and fixes the three small points.",
+   "No, always wait \u2014 A design session changes the timing so the day is counted from when updating stopped, which means storing that time, and fixes the three small points.",
+   "Go on as is \u2014 No further design round; the next reader takes it, and the words saying you are told after a day stay wrong unless someone fixes them.",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked"
+  ],
+  "recommend": "Yes, say so",
+  "because": "The warning is true when it appears, and timing it from the project's own history needs nothing new stored.",
+  "context": "TD-4898, first read of #7659 at c21ee905: one thing to fix, three minor. The code the design rests on (the id call, the pull's order, the launcher's tests and tree, the id script's exit 2, the director's merge tree) reads as the design says. 1. build-changing. \"Told after a day\" is not what the definition does. \u00a76 \"A checkout left behind is told\" times the row from the committer date of the oldest commit HEAD lacks, not from when pulls stopped. A person who checks out a branch made last week in the main folder, or bisects there, gets the counted row at the next pass (about 5 minutes, promote.PROMOTE_EVERY), and a `behind` record is written for a short excursion, which Worth keeping then counts. The text says otherwise: \u00a74.5a \"has not been able to pull for a day\", \u00a76 \"a person goes back to main ... Both are told after the same day\", the synopsis \"When it cannot do so for a day\". \u00a76 names only two immediate cases (home off, pull turned back on). Either change the clock, or say in \u00a76, \u00a74.5a and the synopsis (with the assumption under What it assumes) that an old branch, detached HEAD or bisect is told at once, and test it. 2. minor. Worth keeping, third line: \"no id-pin record names a pull that was refused or waiting, so a pull a few minutes later would have served\" does not follow for `pull off` (pull turned off: no later pull comes, and \u00a74.4 \"Which pin\" says the pin run still applies there) or `pull none` (after a restart). A home whose only uses were `off` would be judged not worth keeping. 3. minor. \u00a74.5a's commands need `<root>` and `<default>`, but the reading's fields \u00a76 lists (\"The row reads fields\": behind, cause, lock, lock_at, markers, branch, own, at_work) carry neither, and promote.pull's reading has no default branch today. Name where the row gets them, or a builder will write `main`. 4. minor. \u00a74.4 \"Which pin\" carries dated facts in the design (\"(samscrape, 2027-01-01)\", \"Measured on kmaster (2027-01-01, ...)\"). This repo's rule puts those in docs/history/TD-4898.md, which already holds both.",
+  "pr": 7659,
+  "title": "A repo's checkout can stop updating for a week with nobody told, and then no ids can be taken for it",
+  "parent": null,
+  "parent_title": null,
+  "design_pr": null,
+  "waiting": [],
+  "given": []
+ }
 }
