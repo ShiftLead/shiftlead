@@ -386,6 +386,39 @@ async def test_a_reader_silent_past_its_bound_is_killed(tmp_path, child):
     await _sent_everything_after(child, repos)
 
 
+async def test_a_stall_of_the_homes_own_loop_is_not_the_readers_silence(tmp_path, child):
+    # design §4.4 *The home's own stall is never the reader's silence* (TD-4970)
+    repos = _two_repos(tmp_path)
+    await child.read(repos, archives(repos), _job([]))
+    child.within = 2.0
+    real, held = child._receive, []
+
+    async def receive():
+        if not held:  # the loop is held past the limit once the pass waits, and the reader answers meanwhile
+            held.append(True)
+            asyncio.get_running_loop().call_soon(time.sleep, 3.0)
+        return await real()
+
+    child._receive = receive
+    got, _moved, _took = await child.read(repos, archives(repos), _job([]))
+    assert held and got["cards"] and child.proc is not None
+
+
+async def test_a_silent_reader_is_given_twenty_waits_of_a_second(monkeypatch):
+    loop = asyncio.get_running_loop()
+    real, waits = loop.call_later, []
+
+    def at_once(delay, callback, *args):
+        waits.append(delay)
+        return real(0, callback, *args)
+
+    monkeypatch.setattr(loop, "call_later", at_once)
+    with pytest.raises(TimeoutError):
+        async with queuereader.answer_limit(queuereader.ANSWER_WITHIN):
+            await loop.create_future()
+    assert waits == [1.0] * 20
+
+
 async def test_an_ended_reader_is_begun_again_and_sent_everything(tmp_path, child):
     repos = _two_repos(tmp_path)
     await child.read(repos, archives(repos), _job([]))
