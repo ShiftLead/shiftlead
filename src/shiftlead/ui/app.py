@@ -7920,23 +7920,34 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
 
     def review_draw(request: Request, got: Any, why: str, queue: Any) -> tuple[Any, str]:
         """*Entries to review* drawn from the home's `intake` reading (§4.9f, TD-3639), and its digest; `why` is why
-        it could not be read, said in the section's place."""
-        ctx = {
-            "r": entries_review.view(got, datetime.now(UTC), entries_review.titles(queue)) if got else None,
-            "why": why,
-            "earlier": bool(request.query_params.get("earlier")),
-        }
-        return part_draw(request, "queue_review.html", ctx)
+        it could not be read, said in the section's place. `queue` is the reading the titles its parts ask about are
+        looked for in. The making, the template and the digest are the step `review` (TD-4892)."""
+        with timing.step("review"):
+            view = None
+            if got:
+                titles = entries_review.titles(queue, entries_review.asked(got))
+                view = entries_review.view(got, datetime.now(UTC), titles)
+            ctx = {"r": view, "why": why, "earlier": bool(request.query_params.get("earlier"))}
+            answer = templates.TemplateResponse(request, "queue_review.html", ctx)
+            return answer, part_etag(answer.body)
 
     @app.get("/queue/review")  # a part of the Queue and no page: its refusal is JSON
     async def queue_review(request: Request):
         """*Entries to review* alone (§4.9f, TD-3639), which the Queue re-reads on the `intake` event and its poll,
         its digest as `ETag`; `304` where the request's `If-None-Match` is that digest. A home that cannot be read is
-        the home's status, so the page changes nothing it has drawn."""
+        the home's status, so the page changes nothing it has drawn. The titles come from the kept pair's `queue`
+        reading where the pair stands; the home is asked for `queue` only where it does not and a part asks
+        (§4.5 *The Queue's own time* item 6, TD-4892)."""
+        got = await call("intake")
         queue = None
-        with contextlib.suppress(HTTPException):  # its titles alone, for *Is this TD-214?*: the section draws without
-            queue = await call("queue", omit=["completed.entries"])
-        answer, tag = review_draw(request, await call("intake"), "", queue)
+        if got and entries_review.asked(got):
+            pair = await h.pair()
+            if pair is not None and pair.stands and pair.queue is not None:
+                queue = pair.queue
+            else:
+                with contextlib.suppress(HTTPException):  # its titles alone: the section draws without
+                    queue = await call("queue", omit=["completed.entries"])
+        answer, tag = review_draw(request, got, "", queue)
         if request.headers.get("if-none-match") == tag:
             return Response(status_code=304, headers={"ETag": tag})
         answer.headers["ETag"] = tag

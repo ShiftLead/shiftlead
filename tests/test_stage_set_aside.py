@@ -93,6 +93,12 @@ class Facts:
     def fetched_head(self, branch: str) -> str | None:
         return None
 
+    def branch(self) -> str | None:
+        return None
+
+    def pull_request(self, branch: str | None, number: int | None) -> PullRequest | None:
+        return None
+
 
 class Store:
     def __init__(self, rec: dict[str, Any]) -> None:
