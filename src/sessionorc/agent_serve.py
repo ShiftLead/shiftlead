@@ -534,7 +534,9 @@ class ServeMixin:
         a client that has half-closed (`shiftlead-agent rpc`, which shuts its writing side once stdin ends) is still
         answered. A client that has gone has its call let go (`_let_call_go`) and its connection freed, so a call
         that never ends holds no descriptor. A call still pending at `DISPATCH_SLOW` is logged once with what it
-        awaits (`_log_pending`), and again with its age when it answers."""
+        awaits (`_log_pending`), and again with its age when it answers. A large reply to a connection that is not
+        subscribed is sent by a thread (`bigsend`, TD-4971); a subscribed one has events written between its replies,
+        and two writers would mix them."""
         task = asyncio.ensure_future(self._dispatch(req, **_peer_args(writer), conn=writer))
         start = time.monotonic()
         peer = _peer_args(writer)["peer"]
@@ -553,7 +555,12 @@ class ServeMixin:
         if slow:
             age = time.monotonic() - start
             log.info("rpc %s from %s answered after %.0fs", _said(req.get("method")), _said(req.get("caller")), age)
-        writer.write(_reply_text(req, task.result()))
+        line = _reply_text(req, task.result())
+        if len(line) > agent_common.LARGE_ANSWER and writer not in self._subscribers:
+            sent = await self._answers.send(writer, line, _said(req.get("method")))
+            if sent is not None:
+                return sent
+        writer.write(line)
         await writer.drain()
         return True
 
