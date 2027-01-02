@@ -96,8 +96,10 @@ def test_an_ask_before_the_rows_are_read_says_so_and_never_nothing_matched(tmp_p
 
 
 def test_an_ask_with_no_queue_in_the_build_says_the_home_served_none(tmp_path, monkeypatch):
+    # the ask itself waits for the first build, however slow: with no `queue` the page answers without waiting for
+    # one, so no page says when the rows are read, and an ask past `rows.WAIT` is answered 503, still loading
+    monkeypatch.setattr(rows, "WAIT", 60.0)
     with TestClient(_followed(monkeypatch, tmp_path, queue_down=True), base_url="http://localhost") as c:
-        _built(c)
         assert c.get(ASK, params={"q": "long"}).status_code == 502
 
 
