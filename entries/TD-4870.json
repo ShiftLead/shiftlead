@@ -2,17 +2,18 @@
  "id": "TD-4870",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4870",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4870",
  "pr": 7633,
- "entered_at": "2027-01-02T00:53:57Z",
+ "entered_at": "2027-01-02T00:57:45Z",
  "counts": {
   "design:work-pushed": 8,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "46b82185309b1cb6aab27e596f70e76348d22eb8",
+   "head": "d87bd792fedec9da0496536522491a3cf03916a5",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -942,6 +943,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T00:53:57Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at d87bd792; both minor. (1) TD-4870 Worth keeping, first test, cannot tell success from today: it fails only if under half of the seat's fills end in an allow or deny that stood, and today's figures in its own Why already give 55 of 112 (3 allows, 25 denials, 27 denials after a refusal), one short of half. The design has the seat deny more, so it passes with no new allow. The script-check trigger (more than one fill in five) likewise sits above today's 18 of 112, so it does not fire if sessions write no plainer. A count of allows that stood, and a trigger set against today's rate, would show it. (2) 4.5a Prompts pick (TD-4875) says under off that a session's own prompt ends untold, and under recommends that such prompts end with no word to the phone; TD-4877, which stops that message, is blocked by TD-4875, so until it lands the phone is still told at one minute. Have TD-4877 add those words, or TD-4875 ship them without them.",
+   "by": "ao-shiftlead-first-read-td-4870",
+   "to": "second-read",
+   "head": "d87bd792fedec9da0496536522491a3cf03916a5",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4870",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T00:55:02Z",
+    "ended": "2027-01-02T00:57:45Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 570227,
+      "cache_write": 110961,
+      "input": 14,
+      "output": 3084,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5318
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 168,
+      "output": 123802,
+      "cache_read": 9077490,
+      "cache_write": 947934,
+      "turns": 84,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.9378
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T00:57:45Z"
   }
  ],
  "intent": null,
