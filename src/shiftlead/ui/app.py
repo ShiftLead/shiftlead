@@ -2096,15 +2096,19 @@ REPOS_MEMO_TTL = 2.0
 # set inside the rows' build (TD-3192): there the board's and the ledger's reads derive, and everywhere else in a
 # process that keeps the rows they read what the build kept
 _DERIVING: contextvars.ContextVar[bool] = contextvars.ContextVar("rows_deriving", default=False)
-# a rows' build's seven reads as they answered, `(ok, answer or failure)` by `_asked_key` (§4.4, TD-4156)
+# the reads a rows' build makes together, as they answered, `(ok, answer or failure)` by `_asked_key` (§4.4, TD-4156)
 _ASKED: contextvars.ContextVar[dict[tuple[str, str], tuple[bool, Any]] | None] = contextvars.ContextVar(
     "rows_asked", default=None
 )
 
 
+# the build's answers a Queue or card page draws from beside `list` (§4.5 *The Queue's own time* item 6, TD-4893)
+_KEPT_ANSWERS = ("host", "usage", "gate", "whoami", "intake")
+
+
 def _asked_key(method: str, params: Mapping[str, Any]) -> tuple[str, str]:
-    """A read's name among a build's seven. `watching` is no part of it: it only tells the home that someone looks
-    and changes nothing in the answer."""
+    """A read's name among those a build makes together. `watching` is no part of it: it only tells the home that
+    someone looks and changes nothing in the answer."""
     return method, json.dumps({k: v for k, v in params.items() if k != "watching"}, sort_keys=True, default=str)
 
 
@@ -2605,8 +2609,8 @@ class Readings:
         self.watching: Callable[[], bool] = lambda: False
 
     async def call(self, method: str, **params: Any) -> Any:
-        """One host-agent RPC of this reader's. A rows' build's seven reads (`_ask_together`) answer here with what
-        they got; each other call of a build's adds up its wait (`timing.Work`), which with the seven's makes the
+        """One host-agent RPC of this reader's. The reads a rows' build makes together (`_ask_together`) answer here
+        with what they got; each other call of a build's adds up its wait (`timing.Work`), which with theirs makes the
         time it waited, and the rest its own work (§4.4 *What a build costs*, TD-3411, TD-4156)."""
         if (asked := _ASKED.get()) and (got := asked.get(_asked_key(method, params))) is not None:
             ok, value = got
@@ -2780,10 +2784,10 @@ class Readings:
             tell_runs(set())
 
     async def rows_build(self) -> dict[str, Any]:
-        """The rows' one build (TD-3192, TD-3217), its seven reads asked together (`_ask_together`): the `repos` reading
-        once, without the parts no row of it reads (`REPOS_OMIT_INBOX`, TD-3410), the records, the person inbox and the
-        `queue` reading, then what is true for everyone — every repo's board rows, derived again only for the repos
-        whose reading moved — and a person's view of it by name: the ledger's rows that wait on them, each repo's
+        """The rows' one build (TD-3192, TD-3217), its eleven reads asked together (`_ask_together`): the `repos`
+        reading once, without the parts no row of it reads (`REPOS_OMIT_INBOX`, TD-3410), the records, the person inbox
+        and the `queue` reading, then what is true for everyone — every repo's board rows, derived again only for the
+        repos whose reading moved — and a person's view of it by name: the ledger's rows that wait on them, each repo's
         derived again only where its reading or what it reads beside it moved (TD-3245), and the cards' mail, derived
         whole. Each derivation runs off the loop. It answers the counts it was made from and whether its `queue` reading
         is under its repo readings (`rows.made_from`), how long it waited for the host agent's answers (`read_ms`) and
@@ -2805,9 +2809,9 @@ class Readings:
         }
 
     async def _ask_together(self) -> dict[tuple[str, str], tuple[bool, Any]]:
-        """A build's seven reads, asked at once (§4.4 *A build's reads are made together*, TD-4156): each answer, or the
-        failure it met, by `_asked_key`, for `call` to give where the derivation asks for it. It returns once every read
-        has ended, a cancelled build's too."""
+        """A build's eleven reads, asked at once (§4.4 *A build's reads are made together*, TD-4156): each answer, or
+        the failure it met, by `_asked_key`, for `call` to give where the derivation asks for it. It returns once every
+        read has ended, a cancelled build's too."""
         work = timing.work_now()
         asks: list[tuple[str, dict[str, Any]]] = [
             ("settings", {}),
@@ -2818,6 +2822,11 @@ class Readings:
             ("repos", {"omit": list(REPOS_OMIT_INBOX)}),  # what no row of it reads stays at the home (TD-3410)
             ("ops", {"failed": True}),
             ("host", {}),
+            # no row is made of these four: they are kept for the Queue and a card's page (`_KEPT_ANSWERS`, TD-4893)
+            ("usage", {}),
+            ("gate", {}),
+            ("whoami", {}),
+            ("intake", {}),
         ]
 
         async def ask(method: str, params: dict[str, Any]) -> tuple[bool, Any]:
@@ -2842,9 +2851,10 @@ class Readings:
 
     async def _rows_build(self) -> dict[str, Any]:
         asked = await self._ask_together()
+        answers = {m: got for (m, _), (ok, got) in asked.items() if ok and m in _KEPT_ANSWERS}
         token = _ASKED.set(asked)
         try:
-            return await self._rows_derive()
+            return {**await self._rows_derive(), "answers": answers}
         finally:
             asked.clear()  # a task the build left behind asks for itself
             _ASKED.reset(token)
@@ -2883,7 +2893,7 @@ class Readings:
         )
         repos_n = {str(root): v.get("n") for root, v in (repos or {}).items() if isinstance(v, dict)}
         made = {"counts": counts, "whole": whole, "repos_n": repos_n, "roots": await self.repo_roots(), "queue": queue}
-        made["records"] = mail_records(fleet)
+        made["records"], made["fleet"] = mail_records(fleet), fleet
         return {**everyone, "people": people, **made}
 
     async def person_rows(
@@ -3644,12 +3654,19 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
     # this UI's own standing with the host agent (§4.8a *The UI must not run under a pane*, TD-2456)
     who_last = {"note": ""}
 
+    def say_who(request: Request, who: Any = None) -> None:
+        """The page's banner from the `whoami` answer `who`; the last note where there is none."""
+        if who is not None:
+            who_last["note"] = who_note(who)
+        request.state.who_note = who_last["note"]
+
     async def read_who(request: Request) -> None:
+        who = None
         try:
-            who_last["note"] = who_note(await call("whoami"))
+            who = await call("whoami")
         except Exception:  # noqa: BLE001 — the host agent down or too old to answer: it never costs the page
             log.debug("the whoami read failed; the last note stands", exc_info=True)
-        request.state.who_note = who_last["note"]
+        say_who(request, who)
 
     @app.middleware("http")
     async def who_am_i(request: Request, call_next: Any) -> Any:
@@ -3920,6 +3937,7 @@ def create_app() -> FastAPI:  # noqa: C901 — TD-3731
         home_reading=home_reading,
         person_waits=person_waits,
         read_who=read_who,
+        say_who=say_who,
         read_settings=read_settings,
         kept_sections=rd.kept_sections,
         asked_rows=rd.asked_rows,
@@ -7709,10 +7727,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         build and no copy. Where the pair does not stand the cards come from the `queue` RPC and are drawn with the
         rows kept, taken before the RPC is asked, with no second wait. Where no rows are kept, or the pair has no
         `queue` reading, the whole road is the RPC and then the rows at or past it. `rev` is that of the rows drawn,
-        None where none are kept. The other reads are asked at once: `whoami`, `list`, `host`, and for a page `usage`,
-        `gate` and `also`; each comes back as its answer or the failure it met. `choices`, the boards a row may be put
-        on, are the kept rows' where rows are drawn from them (*The card page's own time*, TD-4819), None where this
-        read came by none."""
+        None where none are kept. The other reads are `whoami`, `list`, `host`, and for a page `usage`, `gate` and
+        `also`: where the pair stands each is the keeper's (`RowsKeeper.answers`, item 6, TD-4893), and those it does
+        not hold, every one where the pair does not stand, are asked at once; each comes back as its answer or the
+        failure it met. `choices`, the boards a row may be put on, are the kept rows' where rows are drawn from them
+        (*The card page's own time*, TD-4819), None where this read came by none."""
         repos_omit(REPOS_OMIT_INBOX)
         with timing.step("rows"):
             pair = await h.pair()
@@ -7720,8 +7739,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
         rev = None if h.rows.peek() is None else h.rows.rev
         agent_down, got, why = False, None, ""
         step = None  # the view's half that was made with the kept reading, where that reading is drawn (TD-4824)
+        kept_reads: dict[str, Any] = {}  # shared with the keeper and every load: never written
         if mine is not None and pair.queue is not None and pair.stands:
             got, step = pair.queue, pair.step
+            kept_reads = h.rows.answers()  # in one step with the pair
         else:
             try:
                 got = await call("queue")
@@ -7733,10 +7754,17 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             if mine is None:
                 wait_for_queue(got)  # the cards' mail is read at or past the cards (TD-3217)
         asks = ["list", "host", *([] if request.query_params.get("part") else ["usage", "gate", *also])]
+        missing = [m for m in asks if m not in kept_reads]
         # `whoami` beside them (`_ASKS_WHOAMI`), every answer waited for, so the banner is this load's (TD-4833);
         # `read_who` raises nothing and keeps the last note where its read failed
-        _, *answers = await asyncio.gather(h.read_who(request), *(call(m) for m in asks), return_exceptions=True)
-        said = dict(zip(asks, answers, strict=True))
+        who = []
+        if "whoami" in kept_reads:
+            h.say_who(request, kept_reads["whoami"])
+        else:
+            who = [h.read_who(request)]
+        answers = await asyncio.gather(*who, *(call(m) for m in missing), return_exceptions=True)
+        said = {m: kept_reads[m] for m in asks if m in kept_reads}
+        said.update(zip(missing, answers[len(who) :], strict=True))
         fleet, listed = said["list"], True
         if isinstance(fleet, BaseException):
             if not isinstance(fleet, HTTPException):

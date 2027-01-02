@@ -40,7 +40,8 @@ def test_a_capture_never_asks_for_the_person_inbox_and_refuses_what_is_no_read(r
     home = _Home(tmp_path)
     ui = _home_app(monkeypatch, tmp_path, home)
     got, asked = _captured(replay, ui, home)
-    assert "inbox" not in asked and {"repos", "list", "queue", "doing_log"} <= set(asked)
+    assert not {"inbox", "intake"} & set(asked)
+    assert {"repos", "list", "queue", "doing_log", "usage", "gate", "whoami"} <= set(asked)
     assert got[replay.key("repos", {"omit": ["completed"]})] == home.repos, "`repos` is asked for whole"
 
     async def writes(self):

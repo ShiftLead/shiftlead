@@ -186,8 +186,8 @@ class Work:
     threads (`off`), the decoding of the host agent's answers left out as its wait is (`read`); `gc`, the garbage
     collections that ran on those threads meanwhile, which `cpu` counts too; `parts`, each named part's wall time
     less its waits for the host agent's answers (`part`); `waited`, the time the build waited for those answers: the
-    wait for its seven reads, asked together, plus each later call's own; `reads`, each call's own wait, which for the
-    seven overlap, so they do not sum to `waited`. Wall time past `waited` and `cpu` is waiting too: for the
+    wait for the reads it asks together, plus each later call's own; `reads`, each call's own wait, which for those
+    asked together overlap, so they do not sum to `waited`. Wall time past `waited` and `cpu` is waiting too: for the
     interpreter, the loop or a core."""
 
     def __init__(self) -> None:

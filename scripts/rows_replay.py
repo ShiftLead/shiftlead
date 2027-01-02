@@ -8,8 +8,8 @@
 
 `capture` runs one build of this checkout's on the live home, by reads alone (`identity.READS` and the few named in
 `ALSO_READ`; any other call is refused here, before it is made), and saves each answer in `<file>`, readable by its
-owner alone and refused inside a repository, since it holds the home's records. The person inbox, which the home
-refuses a session, is never asked for: an empty one stands in for it.
+owner alone and refused inside a repository, since it holds the home's records. The person inbox and `intake`, which
+the home refuses a session, are never asked for: an empty one stands in for each.
 
 `time` builds on that file, nothing pressed and nothing asked of the home: after a first build, one with **nothing
 moved**, one after the **largest repo's `n` moved**, its reading the same, and one after **the largest repo's ledger
@@ -52,10 +52,12 @@ HERE = Path(__file__).resolve().parent.parent / "src"
 ALSO_READ = frozenset({"settings", "host"})
 WHOLE = ("repos", "queue")  # asked for whole, so a checkout that leaves out other parts is replayed on the same file
 EXTRA = ("doing_log",)  # what an older checkout's build asks for and this one's does not
+# …and for `intake`, which the home refuses a session as it does the person inbox
+NO_NOTES = {"rev": 0, "repos": [], "places": [], "unreadable": [], "notes": []}
 EMPTY = {"entries": [], "trail": [], "handed": [], "rev": 1, "attention_snoozed": {}, "archived_week": 0}
 CASES = ("nothing moved", "largest repo moved", "largest repo's ledger moved")
 # what a build answers beside its rows (`find`: a checkout from before TD-4157, read by `--other`)
-SAID = ("counts", "whole", "read_ms", "repos_n", "work", "queue", "find")
+SAID = ("counts", "whole", "read_ms", "repos_n", "work", "queue", "find", "fleet", "answers")
 BEAT = 0.002  # seconds between the heartbeat's wakes, in `end`
 # the named parts: the class method or the app module's function a build runs, in both checkouts by the same name
 PARTS = {
@@ -97,6 +99,8 @@ async def capture(call: Callable[..., Any]) -> dict[str, Any]:
     async def keep(method: str, **params: Any) -> Any:
         if method == "inbox":
             return json.loads(json.dumps(EMPTY))
+        if method == "intake":
+            return json.loads(json.dumps(NO_NOTES))
         if method not in READS | ALSO_READ:
             refused.append(method)
             raise Refused(f"the build called {method}, which is not a read this script knows")
@@ -189,6 +193,8 @@ class Replay:
         t = time.perf_counter()
         try:
             kept = self.inbox if method == "inbox" else self.answers.get(key(method, params))
+            if method == "intake":
+                kept = pickle.dumps(NO_NOTES)
             if kept is None:
                 self.missing.add(method)
                 raise LookupError(f"{method} was not captured")
