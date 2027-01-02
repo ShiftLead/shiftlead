@@ -160,8 +160,9 @@ notify:                                       # §4.10 *Told on Telegram when no
              secrets: "samscrape/prd",        # the Doppler project/config holding TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID — a name, never a value; absent, ShiftLead keeps the two itself (TD-4702, designed, not built, TD-4720), §4.10 *Kept without Doppler*
              link: "http://kmaster:8765"}     # how the person's phone reaches the UI (§4.5b); the row's address is appended; absent, reach.url
   push: {on: true,                            # §4.10 *Told on the home-screen app too* (TD-1302): off stops every device's push and keeps the subscriptions; absent, on
-         telegram: both,                      # both (default) | fallback — Telegram sends a row only when no device took it
+         telegram: both,                      # both (default) | fallback — Telegram sends a row only when no device took it; gone with TD-4880 (designed, not built), when every home does the second
          secrets: "samscrape/prd"}            # the Doppler project/config holding VAPID_PRIVATE_KEY; absent, telegram.secrets (once TD-4720 is built, the place push.json records: ShiftLead's own key, or the config a home was already sending from). The devices are ~/.shiftlead/push.json, never here
+  daily: "08:00"                              # §4.10 *The day's summary* (TD-4871; designed, not built, TD-4881): when the one summary is sent, the home's local time; off sends none; absent, 08:00
 reach:                                        # §4.5b *The setting*: the person's route to the UI's route port; written by `ao connect` (`set_reach`; `set_settings` refuses the key) or by hand in this file, absent until then
   route: tailscale                            # tailscale | cloudflare (TD-656, built when asked)
   url: "https://kmaster.tail1234.ts.net"      # what a phone opens
