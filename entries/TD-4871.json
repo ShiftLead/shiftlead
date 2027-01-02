@@ -2,17 +2,17 @@
  "id": "TD-4871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4871",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4871",
  "pr": 7632,
- "entered_at": "2027-01-02T02:59:25Z",
+ "entered_at": "2027-01-02T03:03:37Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8a3ebb834de16f084ddb058389283791418e3c39",
+   "head": "2edf1f8c4227d1ad2e686ad43aa85e85009c4655",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T02:59:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2edf1f8c42. Four findings, three to fix before it ships. 1. build-changing: \"Nothing that needs the person is left out of both\" (\u00a74.10 The two ways; synopsis What it rules out; the picture Paul saw, \"so nothing is left out\") is not what the rules do. \"Everything else that needs the person\" is \"daily, in the total alone\": it is never new (New is a row of a kind in the table of ways, or an entry's question or step) and never still standing, and a summary is sent only where something is new or stands. So where all that waits is a fork's or another login's PR, a due board line, a paused steer or a gone asker's debt, no message is ever sent, by either way. Either make a newly counted row of these bring the summary (TD-4881 and its tests with it), or say they are counted only on a day something else sends one, and tell Paul, since the yes was to nothing being left out. 2. build-changing: \u00a74.10 What ends the reminder gives \"a permission, a question on a pane, a plain needs you\" a Snooze \"under Alerts\". Those rows have none today: state_snooze (inbox_row.html:997-1000) draws one only for stalled, unpushed, restart, idle_open and held_mail, and \u00a74.5a Inbox row: state says the same. \u00a74.5d keeps Snooze on the kinds that have it today, and TD-4881 says to add none. The cell should read \"none\". 3. build-changing: \u00a74.10 What is kept says \"a person's press that ends a row is `person` whatever its kind\", and its table records otherwise. The person's Close, Kill, Resume or Forget of a session at a permission leaves \"the session was closed\", \"the session exited\", \"resumed\" or \"forgotten\" (agent_common.py:905-916, agent.py:2678), none holding \"by you\", so the state row reads `unknown`. A sessions-killed incident whose last line settles by the person's Close, Forget or Restart reads `itself`. An ask closed because the person closed its asker reads `itself`. Only the restart row's presses are said to leave their word (TD-4878 item 4). The Worth keeping test counts the share ended by the person, so say which presses count and have them leave a word, or narrow the sentence and the test. 4. minor: \"Stopped \u00b7 more need you, open the Queue\" is the line past the burst whatever it holds back, warnings among them, so the first word can overstate the cost.",
+   "by": "ao-shiftlead-first-read-td-4871",
+   "to": "design",
+   "head": "2edf1f8c4227d1ad2e686ad43aa85e85009c4655",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T03:00:19Z",
+    "ended": "2027-01-02T03:03:37Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2793893,
+      "cache_write": 185726,
+      "input": 38,
+      "output": 15005,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1725
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 56,
+      "output": 34967,
+      "cache_read": 3302422,
+      "cache_write": 303331,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8933
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T03:03:37Z"
   }
  ],
  "intent": null,
