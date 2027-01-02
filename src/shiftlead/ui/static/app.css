@@ -1721,6 +1721,13 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .qsleg b { color: var(--fg); font-weight: 600; margin-right: 3px; font-variant-numeric: tabular-nums; }
 .qsleg i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
 .qhend { margin-left: auto; display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* §4.5d *Notes* (TD-3903): the link at the control line's right end, and the page's one column */
+.qnotes { white-space: nowrap; }
+.qhline .qhend[hidden] + .qnotes { margin-left: auto; }
+.inboxpage.notespage { max-width: 1100px; }
+.inboxpage.notespage .isec.hidden { display: none; }
+.inboxpage.notespage .mailrow.landed { outline: 2px solid var(--link); outline-offset: 1px; }
+.inboxpage.notespage #nfind { font: inherit; font-size: var(--t-small); padding: 4px 9px; width: 18em; max-width: 100%; }
 .qteams { display: contents; }
 .qteams > .qsub:first-child { margin-right: 4px; }
 .qtdiv { width: 1px; align-self: stretch; background: var(--border); margin: 0 6px 0 8px; }

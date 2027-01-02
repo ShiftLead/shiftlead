@@ -1,0 +1,218 @@
+{#- The **Notes** page's rows (design §4.5d *Notes*, §4.5a **Notes page**; TD-3903): one renderer per kind of row, each
+    button its Inbox row's of today by the same `data-act`, so the same call with the same question first, and no other
+    control. A row draws the first the section's table names and keeps the rest in **⋯**. A session's name is the link to
+    its Focus that **Open** was; **Open** is a button on stuck work alone, and on a handed entry or a board line stuck. -#}
+{% import "inbox_row.html" as r with context %}
+{% import "queue_row.html" as qrow %}
+{% from "file_link.html" import file_link %}
+{% from "clock_words.html" import ends_in, said %}
+
+{% macro who(name, open, title) -%}
+{%- if open %}<a class="ref" href="/focus/{{ open }}" title="{{ title }} — open its Focus">{{ name }}</a>
+{%- else %}<span class="ref" title="{{ title }}">{{ name }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro team(e) -%}
+<a class="badge team" href="/notes?find={{ (e.team or 'No team') | urlencode }}" data-team="{{ e.team or '' }}" title="{% if e.team %}team {{ e.team }}{% else %}no team{% endif %} — its notes">{{ e.team or 'No team' }}</a>
+{%- endmacro %}
+
+{% macro age(at, words) -%}
+<span class="grow"></span><span class="st age" data-since="{{ at or '' }}">{{ words or '' }}</span>
+{%- endmacro %}
+
+{% macro mail_head(e, name, open, title, kind) -%}
+<div class="row gap wrap mhead">
+  {{ who(name, open, title) }} {{ team(e) }}
+  <span class="badge kindmark k-{{ e.kind }}">{{ kind }}</span>
+  {%- if e.pr is number %} {% if e.pr_url %}<a class="ref" href="{{ e.pr_url }}" target="_blank" rel="noopener">#{{ e.pr }}</a>{% else %}<span class="ref">#{{ e.pr }}</span>{% endif %}{% endif %}
+  {%- if e.about %} <span class="st">re {{ e.about | shown_id(e.text_repo) }}</span>{% endif %}
+  {{- r.design_link(e) }}
+  <span class="grow"></span>
+  <a class="pagelink st" href="/message/{{ e.id }}?back=/notes" title="the whole entry, with its thread">whole entry ›</a>
+  {%- if e.carries %}<span class="st age" data-since="{{ e.outcome.at or '' }}">{{ e.outcome_age or e.age or '' }}</span>
+  {%- else %}<span class="st age" data-since="{{ e.at or '' }}">{{ e.age or '' }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{# ── the buttons ── each its Inbox row's `data-act` #}
+{% macro dismiss(e, cls, role='', confirm='') -%}
+{%- set ids = e.dismiss_ids or [e.id] %}
+<button class="{{ cls }}"{% if role %} role="{{ role }}"{% endif %} type="button" data-act="{{ 'dismiss' if ids | length > 1 or confirm else 'unmail' }}" data-id="person" data-msg="{{ e.id }}"{% if ids | length > 1 %} data-msgs="{{ ids | join(' ') }}"{% endif %}{% if confirm %} data-confirm="{{ confirm }}"{% endif %}>Dismiss</button>
+{%- endmacro %}
+
+{% macro put(e, cls, role='') -%}
+<button class="{{ cls }}"{% if role %} role="{{ role }}"{% endif %} type="button" data-act="board_add" data-id="person" data-msg="{{ e.id }}" data-board="{{ e.board_default or '' }}" data-text="{{ e.text or '' }}" title="{% if e.board_moved %}a new entry in the ledger with these words as your step, with a Due date{% else %}one line on a board, with a Due date{% endif %} — landed on origin — and this entry dismissed">{{ 'Make it an entry' if e.board_moved else 'Put on the board' }}</button>
+{%- endmacro %}
+
+{% macro reply(e, cls, role='') -%}
+<button class="{{ cls }}"{% if role %} role="{{ role }}"{% endif %} type="button" data-act="reply" data-id="person" data-msg="{{ e.id }}" data-from="{{ e.get('from') }}" data-name="{{ e.from_name or e.get('from') }}" data-quote="{{ e.text }}" data-when-note="{{ e.reply_when or '' }}">Reply</button>
+{%- endmacro %}
+
+{# first drawn, the rest under ⋯ #}
+{% macro dismiss_and_put(e, confirm='') -%}
+<div class="row gap wrap mfoot">
+  {%- set words = r.state_line(e, e.from_name or e.get('from')) | trim %}
+  {%- if words and not e.carries %}<span class="st">{{ words }}</span>{% endif %}
+  <span class="grow"></span>
+  {{ dismiss(e, 'btn sm ghost', '', confirm) }}
+  {%- call qrow.dots(['Make it an entry' if e.board_moved else 'Put on the board']) %}{{ put(e, '', 'menuitem') }}{% endcall %}
+</div>
+{%- endmacro %}
+
+{# ── the kinds ── #}
+{% macro note(e, section) -%}
+{{ mail_head(e, e.from_name or e.get('from'), e.from_open, e.get('from'), e.kind) }}
+{{ r.body(e) }}
+{%- if e.carries %}{{ r.answer_given(e) }}{{ r.outcome_line(e) }}{% endif %}
+{%- if e.shows == 'act' %}
+<div class="row gap wrap mfoot"><span class="st">the director acted for you</span><span class="grow"></span>{{ dismiss(e, 'btn sm ghost') }}</div>
+{%- else %}{{ dismiss_and_put(e) }}{% endif %}
+{%- endmacro %}
+
+{% macro answered(e) -%}
+{%- set a = e.answered %}
+{%- set asker = e.asker_name or a.asker or 'the asker' %}
+{%- set by_rules = a.answerer == 'rules' %}
+{%- set answerer = 'your permissions: rules' if by_rules else (e.from_name or e.get('from')) %}
+<div class="row gap wrap mhead">
+  {{ who(answerer, '' if by_rules else e.from_open, e.get('from')) }}
+  {%- if a.level %} <span class="st">· at {{ a.level }}</span>{% endif %}
+  {{ team(e) }}
+  <span class="badge kindmark k-answered">answered for you</span>
+  {%- if e.about %} <span class="st">re {{ e.about | shown_id(e.text_repo) }}</span>{% endif %}
+  <span class="grow"></span>
+  <a class="pagelink st" href="/message/{{ e.id }}?back=/notes" title="the whole entry, with its thread">whole entry ›</a>
+  <span class="st age" data-since="{{ e.at or '' }}">{{ e.age or '' }}</span>
+</div>
+<div class="st asked">{{ who(asker, e.asker_open, a.asker or '') }} asked</div>
+<div class="body md quoted">{% if a.question %}{{ shaped(a.question, origin, e.text_repo).lead }}{% else %}—{% endif %}</div>
+<div class="st asked">{{ answerer }} answered</div>
+{{ r.body(e) }}
+{%- if by_rules %}
+<div class="st dflt" title="change it in settings.yml's permissions:">rule: {{ a.source or '—' }} — change it there</div>
+<div class="row gap wrap mfoot"><span class="grow"></span>{{ dismiss(e, 'btn sm ghost') }}</div>
+{%- else %}
+<div class="st dflt">source: {{ a.source or '—' }}
+{%- if e.pref_file %}{% set ed = editor_file_link(e.pref_file, folder=('.shiftlead/' in e.pref_file)) %}{% if ed %} {{ file_link(ed, "Open file", "open " ~ e.pref_file ~ " in " ~ ed.label, "btn sm ghost") }}{% endif %}{% endif %}</div>
+<div class="row gap wrap mfoot">
+  <span class="grow"></span>
+  <button class="btn sm" type="button" data-act="reply" data-id="person" data-msg="{{ e.id }}" data-from="{{ a.asker or '' }}" data-name="{{ asker }}" data-quote="{{ a.question or '' }}" data-when-note="{{ e.asker_when or '' }}" title="your answer instead: it goes to {{ asker }} on the question's own thread">Overrule</button>
+  {%- call qrow.dots(['Dismiss']) %}{{ dismiss(e, '', 'menuitem') }}{% endcall %}
+</div>
+{%- endif %}
+{%- endmacro %}
+
+{% macro waiting_question(e) -%}
+{{ mail_head(e, e.from_name or e.get('from'), e.from_open, e.get('from'), e.kind) }}
+{{ r.body(e) }}
+{{ r.answer_given(e) }}
+{%- if e.asker_doing %}<div class="st">doing: {{ e.asker_doing.text }}</div>{% endif %}
+<div class="row gap wrap mfoot">
+  <span class="st">answered · waiting on {{ e.from_name or e.get('from') }} to report the outcome</span>
+  <span class="grow"></span>
+  {{ dismiss(e, 'btn sm ghost', '', 'Dismiss this? It says you do not need to hear back: the debt ends and ' ~ (e.from_name or e.get('from')) ~ ' is told.') }}
+  {%- call qrow.dots(['Reply']) %}{{ reply(e, '', 'menuitem') }}{% endcall %}
+</div>
+{%- endmacro %}
+
+{% macro stuck_line(e) -%}
+<div class="row gap wrap stuckline"><span class="badge kindmark k-stuck">stuck</span><span class="st">{{ said(e.stuck.parts or [e.stuck.text]) }}</span><span class="grow"></span>
+  {%- if e.stuck.open %}<a class="btn sm" href="/focus/{{ e.stuck.open }}"{{ help_attr('stuck-open') }}>Open</a>{% endif %}</div>
+{%- endmacro %}
+
+{% macro handed(e) -%}
+{%- set en = e.entry or {} %}
+<div class="row gap wrap mhead">
+  <span class="ref">you</span><span class="st">→</span>{{ who(e.holder_name, e.holder_open, e.holder) }} {{ team(e) }}
+  <span class="badge kindmark k-{{ e.kind }}">{{ 'look' if e.look else 'entry' ~ (' · ' ~ en.type if en.type else '') }}</span>
+  {%- if en.repo %} <span class="st">for {{ en.repo }}</span>{% endif %}
+  <span class="grow"></span>
+  <a class="pagelink st" href="/message/{{ e.id }}?back=/notes" title="the whole entry, with its thread">whole entry ›</a>
+  <span class="st age" data-since="{{ e.at or '' }}">{{ e.age or '' }}</span>
+</div>
+{{ r.body(e) }}
+{{ r.outcome_line(e) }}
+{%- if e.holder_doing %}<div class="st">doing: {{ e.holder_doing.text }}</div>{% endif %}
+{%- if e.holder_waits %}<div class="st dflt routed">{{ e.holder_waits }}</div>{% endif %}
+{%- if e.stuck %}{{ stuck_line(e) }}{% endif %}
+<div class="row gap wrap mfoot">
+  <span class="st">handed · waiting on {{ e.holder_name }} to {% if e.look %}read the look and report what it found{% else %}report the entry and its PR{% endif %}</span>
+  <span class="grow"></span>
+  {{ dismiss(e, 'btn sm ghost', '', 'Dismiss this? It says you do not need to hear back: the debt ends and ' ~ e.holder_name ~ ' is told. A draft PR it opened stays open.') }}
+</div>
+{%- endmacro %}
+
+{% macro stuck(e) -%}
+<div class="row gap wrap mhead">
+  {{ who(e.name, e.actor.id if e.actor else '', 'the first session that is not acting on it') }}
+  <span class="badge kindmark k-stuck">stuck</span>
+  {{ age(e.at, e.age) }}
+</div>
+{{ r.subj(e) }}
+<div class="body">{{ said(e.parts or [e.text]) }}</div>
+<div class="row gap wrap mfoot">
+  <span class="st">waiting{% if e.waiting_until %}{{ ends_in(e.waiting_until, ': its reason ends in ', e.until_words) }}{% endif %}</span>
+  <span class="grow"></span>
+  {%- if e.open %}<a class="btn sm" href="/focus/{{ e.open }}"{{ help_attr('stuck-open') }}>Open</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro board(e) -%}
+<div class="row gap wrap mhead">
+  <span class="ref" title="{{ e.board }}">{{ e.repo }}</span>
+  <span class="badge kindmark k-board">board</span>
+  {{- r.design_link(e) }}
+  <span class="grow"></span>
+  {%- if e.key %}<button class="mono boardkey" type="button" data-copy="{{ e.key }}" data-copied="copied {{ e.key }}" title="the line's id: a click copies it">{{ e.key }}</button>{% endif %}
+  <span class="st" title="Due: {{ e.due }}">{{ e.ahead or e.due_tag }}</span>
+</div>
+{{ r.subj(e) }}
+<div class="body md">{{ md(e.lead if e.lead is defined else e.text, origin, repo=e.repo_name or "") }}</div>
+{%- if e.detail %}{{ r.fold(e.id, false, 'board', e) }}{% endif %}
+{%- if e.decided %}<div class="st decided">decided: {{ e.decided.text }} · {{ e.decided.date }}</div>{% endif %}
+{%- if e.stuck %}{{ stuck_line(e) }}{% endif %}
+{%- if e.waiting_on %}<div class="st waitingon">{{ e.waiting_on }}</div>{% endif %}
+{%- if e.reanswer and not e.applying %}<div class="st reanswer">being rewritten — you can still answer it as it was</div>{{ r.answer_row(e, 'board') }}{% endif %}
+<div class="row gap wrap mfoot">
+  <span class="grow"></span>
+  {{ r.board_done(e, 'btn sm') }}
+  {%- call qrow.dots(['Reply'] + (['Open board'] if e.editor else [])) %}
+  <button role="menuitem" type="button" data-act="board_reply" data-id="person" data-board="{{ e.board }}" data-key="{{ e.key or '' }}"{% if e.line is not none %} data-line="{{ e.line }}"{% endif %} data-refs='{{ (e.refs or [])|tojson }}' data-name="{{ e.repo_name or e.repo }}'s board" data-foot="{{ r.reply_foot(e) }}">Reply</button>
+  {%- if e.editor %}{{ file_link(e.editor, 'Open board', ("open " ~ e.board ~ " at line " ~ e.line) if e.line is not none else ("open the item's file on " ~ e.board), "", role="menuitem") }}{% endif %}
+  {%- endcall %}
+</div>
+{%- endmacro %}
+
+{% macro trail(e) -%}
+<div class="row gap wrap mhead">
+  {%- if e.sid %}<span class="ref" title="{{ e.sid }}">{{ e.name or e.sid }}</span>{% elif e.name %}<span class="ref">{{ e.name }}</span>{% endif %}
+  {{ team(e) }}
+  <span class="badge kindmark k-trail">trail</span>
+  <span class="st">{% if e.kind == 'board reply' %}replied: {{ e.how }}{% else %}resolved: {{ e.how or 'resolved' }}{% endif %}</span>
+  {%- if e.count and e.count > 1 %} <span class="st">&times;{{ e.count }}</span>{% endif %}
+  {{ age(e.at, e.age) }}
+</div>
+{%- if e.text %}<div class="body">{{ e.text }}</div>{% endif %}
+{{ dismiss_and_put(e) }}
+{%- endmacro %}
+
+{% macro row(e, section) -%}
+{#- `isec` is the Inbox section the row came from, which its find reads by -#}
+{%- set key = row_key(e)[0] %}
+<div class="mailrow{% if e.row == 'board' %} boardrow{% elif e.row == 'trail' %} trailrow{% elif e.row %} staterow{% endif %}" tabindex="0" data-msg="{{ key }}" data-at="{{ e.when }}" data-section="notes-{{ section }}" data-team="{{ e.team or '' }}"
+  {%- if e.row == 'board' %} data-kind="board" data-text="{{ e.text }}"{% if e.sig %} data-sig="{{ e.sig }}"{% endif %}
+  {%- elif e.row %} data-kind="{{ 'trail' if e.row == 'trail' else 'state' }}" data-row="{{ e.row }}"
+  {%- else %} data-kind="{{ e.kind }}" data-page="/message/{{ e.id }}" data-target="mail:{{ e.id }}"{% if e.dismiss_ids | length > 1 %} data-msgs="{{ e.dismiss_ids | join(' ') }}"{% endif %}{% endif %}
+  {{- r.paths_attr(e) }} data-find="{{ row_find(e, e.isec) }}"{{ refs_attr(e, e.isec) }}>
+{%- if e.handed_row %}{{ handed(e) }}
+{%- elif section == 'answered' %}{{ answered(e) }}
+{%- elif e.row == 'board' %}{{ board(e) }}
+{%- elif e.row == 'trail' %}{{ trail(e) }}
+{%- elif e.row %}{{ stuck(e) }}
+{%- elif section == 'waiting' %}{{ waiting_question(e) }}
+{%- else %}{{ note(e, section) }}{% endif %}
+{{ r.rowerr(e) }}
+</div>
+{%- endmacro %}
+
+{%- for e in rows %}{{ row(e, section) }}{% endfor %}

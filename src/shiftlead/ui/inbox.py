@@ -3338,6 +3338,10 @@ def inbox_sections(  # noqa: C901 — TD-3721
     settles.update(
         {str(w["by"]): e["id"] for e in entries if isinstance(w := _outcome_of(e).get("was"), dict) and w.get("by")}
     )
+    # …and that of a handed entry that stands as `blocked`: its own row is the need (§4.5d *What came of an answer*)
+    settles.update(
+        {str(o["by"]): e["id"] for e in handed if (o := _outcome_of(e)).get("state") == "blocked" and o.get("by")}
+    )
     for e in entries:
         snoozed = instant(e.get("snoozed_until"))
         outcome = _outcome_of(e)

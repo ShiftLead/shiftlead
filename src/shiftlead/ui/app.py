@@ -108,6 +108,7 @@ from . import find as find_mod
 from . import help as helpmod
 from . import inbox as inbox_mod
 from . import needs as needs_mod
+from . import notes as notes_mod
 from . import ops as opsmod
 from . import render as rendermod
 from . import rows as rows_mod
@@ -690,6 +691,7 @@ from .queue import (
     walk_mine,
     want_of,
 )
+from .queue import row_key as queue_row_key
 from .repo import (  # re-exported: routes, templates and tests read these from the app (TD-196)
     COMPLETED_FOLD,  # noqa: F401
     ENTRY_PREFIX,
@@ -8004,8 +8006,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
             where, e = needs_mod.landing(rd.sections, key)
             if where == "card" and e is not None:
                 return RedirectResponse(notify.queue_path(str(e["on_card"]), None, str(e["id"])), status_code=303)
-            if where == "mail":
-                return RedirectResponse(notify.mail_path(key), status_code=303)
+            if where == "notes":
+                return RedirectResponse(f"/notes?row={quote(key, safe='')}", status_code=303)
             gone = where == "gone"
         drawn = await draw_page(request, rd, partial(queue_draw, request, rd))
         return await part_page(request, rd, drawn, "queue.html", row_gone=gone, **drawn.more)
@@ -9539,6 +9541,94 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
 
     ledger_view = h.ledger_view  # `Readings.ledger_view`: the Queue draws these rows on their cards (TD-771)
 
+    async def notes_read() -> tuple[Mapping[str, Any], Mapping[str, Any], bool]:
+        """What **Notes** is made from (§4.5d *Notes*): the Inbox's sections and the person inbox as read, from the
+        kept Inbox part where there is one, else derived for this request, with whether the host agent is down."""
+        if (kept := await h.inbox_kept()) is not None:
+            return kept["sections"], kept["got"], kept["down"] is not None
+        try:
+            fleet = await call("list")
+            part = await inbox_reading(h, fleet, await h.queue_cards())
+        except HTTPException as e:
+            if e.status_code != 503:
+                raise
+            return {}, {}, True
+        return part["sections"], part["got"], False
+
+    async def notes_data(params: Mapping[str, str]) -> dict[str, Any]:
+        """The Notes page's sections, each its newest ten unless it is asked for whole: `all` names sections (`1`: every
+        one), `find` reads them all, and `row` the one that holds its row."""
+        secs, got, down = await notes_read()
+        find = str(params.get("find") or "").strip()
+        named = str(params.get("all") or "").split(",")
+        key = needs_mod.row_key(str(params.get("row") or ""))
+        standing = frozenset(str(e.get("id")) for e in got.get("entries") or ())
+        drawn = notes_mod.sections(secs, standing)
+
+        def make() -> dict[str, Any]:
+            template = templates.get_template("notes_rows.html")
+            out = []
+            for name, title in notes_mod.SECTIONS:
+                rows = drawn[name]
+                at = next((i for i, e in enumerate(rows) if key and key in (queue_row_key(e)[0], e.get("key"))), None)
+                whole = bool(find) or "1" in named or name in named or (at is not None and at >= notes_mod.TOP)
+                sent = rows if whole else rows[: notes_mod.TOP]
+                out.append(
+                    {
+                        "name": name,
+                        "title": title,
+                        "n": len(rows),
+                        "more": len(rows) - len(sent),
+                        "open": name not in notes_mod.SHUT or at is not None,
+                        "dismiss": name in notes_mod.DISMISS_ALL and bool(rows),
+                        "html": Markup(template.render(rows=sent, section=name, origin="")),
+                    }
+                )
+            return {
+                "sections": out,
+                "find": find,
+                "agent_down": down,
+                "archived_week": int(secs.get("archived_week") or 0),
+                "new": notes_mod.new_stamps(drawn),
+            }
+
+        return await timing.off(make)
+
+    @app.get("/notes", response_class=HTMLResponse)
+    async def notes_page(request: Request):
+        """design §4.5d *Notes*, §4.5a **Notes page** (TD-3903): what needs nobody, in six sections."""
+        repos_omit(REPOS_OMIT_INBOX)
+        await h.read_who(request)
+        data = await notes_data(request.query_params)
+        down = data["agent_down"]
+        usage, build = ({}, None) if down else await page_chips(call, h.kept_records())
+        ctx = {
+            **data,
+            "host": host_name(),
+            "active": "Notes",
+            "volatile": hosts.local_host().volatile,
+            "origin": page_origin(request),
+            "board_choices": await asyncio.to_thread(board_choices),
+            "usage": usage,
+            "build_chip": build,
+            **tab_counts((await notes_read())[0]),
+        }
+        return templates.TemplateResponse(request, "notes.html", ctx)
+
+    @app.get("/api/notes/new")
+    async def api_notes_new():
+        """The stamps the Queue's ***Notes · n new*** counts (§4.5d *New*)."""
+        repos_omit(REPOS_OMIT_INBOX)
+        return JSONResponse({"new": notes_mod.new_stamps(notes_mod.sections((await notes_read())[0]))})
+
+    @app.get("/api/notes")
+    async def api_notes(request: Request):
+        """The Notes page's re-read: each section's rows and numbers, and the stamps the Queue's link counts."""
+        repos_omit(REPOS_OMIT_INBOX)
+        data = await notes_data(request.query_params)
+        data["sections"] = {s["name"]: {**s, "html": str(s["html"])} for s in data["sections"]}
+        return JSONResponse(data)
+
     @app.get("/inbox", response_class=HTMLResponse)
     async def inbox_page(request: Request):
         """design §4.5 screen 6 / §4.5a **Inbox page** (TD-069 steps 1 and 2): full width, the
@@ -9788,6 +9878,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
             return "addressed to you — no longer in your inbox; nothing to answer here"
         return "between sessions — not addressed to you, nothing to answer here"
 
+    @app.get("/message/{mid}", response_class=HTMLResponse)
     @app.get("/inbox/{mid}", response_class=HTMLResponse)
     async def inbox_entry_page(request: Request, mid: str):  # noqa: C901 — TD-3732
         """design §4.5 screen 6 *The message page*, §4.5a **Inbox message page** (TD-129, built by
@@ -9807,7 +9898,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         # …or a card's page (TD-1762): its path alone, used as is, and Back rings the item there (`item=`), no
         # fragment (§4.5 screen 12 *The card's page*)
         on_card = bool(re.fullmatch(r"/card/[^/?#\\\s]+", back))
-        back = back if back.startswith("?") or on_queue or on_card else ""
+        # …or the Notes page (§4.5d *The message page*, TD-3903): Back marks the row there
+        on_notes = back == "/notes" or back.startswith("/notes?")
+        back = back if back.startswith("?") or on_queue or on_card or on_notes else ""
         # a message no card of the Queue holds has no place to land on: `held=0` (TD-2429)
         fragment = "" if request.query_params.get("held") == "0" else f"#{mid}"
         ctx: dict[str, Any] = {
@@ -9817,7 +9910,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
             "build_chip": await chip_build(call),
             "volatile": hosts.local_host().volatile,
             "mid": mid,
-            "back_url": f"{back}?{urlencode({'item': mid})}"
+            "back_url": f"{back}{'&' if '?' in back else '?'}{urlencode({'row': mid})}"
+            if on_notes
+            else f"{back}?{urlencode({'item': mid})}"
             if on_card
             else f"{back}{fragment}"
             if on_queue

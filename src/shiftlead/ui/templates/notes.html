@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Notes · ShiftLead{% endblock %}
+{% block icon %}page-inbox{% endblock %}
+{#- design §4.5d *Notes* (TD-3903): one centred column, what the Inbox's *Layout* gives a section, with no rail and no
+    team chips. No tab: it is opened from the Queue's control line. The last two sections are shut until opened. -#}
+{% block body %}
+<div class="page inboxpage notespage" data-find="{{ find }}" data-new='{{ new | tojson }}'>
+  <div class="row gap wrap"><span class="h1">Notes</span><a class="btn sm ghost" href="/queue">‹ Queue</a>
+    <span class="grow"></span>
+    <input id="nfind" type="search" placeholder="find" aria-label="find in notes" value="{{ find }}">
+  </div>
+  <p class="note">Nothing here waits for you. A note leaves after 7 days.</p>
+  <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown"><span>⚠ <b>{{ host }}</b>: <span id="agentdownwhy">host agent unreachable</span> — no mail can be read until it is back</span> <span class="grow"></span><a class="btn sm ghost" href="/notes">Retry</a></div>
+  <div class="inboxcol">
+  {%- for s in sections %}
+  <details class="isec nsec{% if not s.n %} hidden{% endif %}" id="nsec-{{ s.name }}" data-sec="{{ s.name }}"{% if s.open %} open{% endif %}>
+    <summary class="row gap wrap sechead"><span class="h2">{{ s.title }}</span><span class="meta n">{{ s.n }}</span>
+      <span class="grow"></span>
+      {%- if s.dismiss %}<button class="btn sm ghost ndismiss" type="button" title="dismiss the rows on screen — never one that arrived after the page was drawn">Dismiss all</button>{% endif %}
+    </summary>
+    <div class="inboxrows" id="rows-{{ s.name }}">{{ s.html }}</div>
+    <button type="button" class="btn sm ghost inboxmore nmore"{% if not s.more %} hidden{% endif %}>+{{ s.more }} more</button>
+  </details>
+  {%- endfor %}
+  <p class="note">{% if archived_week %}{{ archived_week }} moved to the archive this week · <span class="mono">ao inbox --old</span>{% endif %}</p>
+  </div>
+</div>
+{% include "board_add.html" %}
+{% endblock %}
+{% block scripts %}<script>AO.notes();</script>{% endblock %}

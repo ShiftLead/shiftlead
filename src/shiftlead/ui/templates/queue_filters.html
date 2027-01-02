@@ -38,6 +38,8 @@
         <input type="search" name="find" id="qfindbox" value="{{ picks.find }}" placeholder="find in the cards" aria-label="find an id, or words on a card or its page">
       </form>
     </span>
+    {#- §4.5d *Notes* (TD-3903): no tab; drawn while the Queue is not served too, as the page itself is -#}
+    <a class="qf qnotes" id="qnotes" href="/notes" title="what needs nobody">Notes</a>
   </div>
   <div class="qsum qserved"{% if off %} hidden{% endif %}>{{ summary(q.bar or [], sw) }}</div>
 </div>

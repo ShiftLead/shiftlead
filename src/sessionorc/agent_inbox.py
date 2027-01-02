@@ -2632,7 +2632,10 @@ class InboxMixin(OpsMixin):
         if len(trail) != len(self.trail):
             self.trail = trail
             self.attention_store.save(self.trail, self.attention_snoozed)
-        kept = [e for e in self.person_inbox if self._keep(e, now, inbox=True, person=True)]
+        # what the person inbox holds now: an aged FYI left for the archive just above, so a question whose note
+        # went goes with it in this same sweep
+        noted = frozenset(e.id for e in self.person_inbox)
+        kept = [e for e in self.person_inbox if self._keep(e, now, inbox=True, person=True, held=noted)]
         if len(kept) != len(self.person_inbox):
             self.person_inbox = kept
             self.person_store.save(kept)
@@ -2767,7 +2770,13 @@ class InboxMixin(OpsMixin):
         or `steer` is untouched (`e.open`, above). `held`: the ids the person inbox still holds — a director
         note's outbox copy stays while the person's does, so `inbox --sent` names it (§4.9b; review of #5164).
         `director`: the copy is the director seat's, whose person's answers (its inbox) and the asks they answer (its
-        outbox) are kept `FOR_DAYS`, so a `direct` send's `--for` can be read as long as it is good (§4.9b, TD-1938)."""
+        outbox) are kept `FOR_DAYS`, so a `direct` send's `--for` can be read as long as it is good (§4.9b, TD-1938).
+        **The person's copy of a question reported `done` or `dropped`** is kept while the note `outcome.by` names is
+        in `held`, the person inbox, and goes in the sweep that finds it gone (§4.10 *The question stays with its
+        result*, §4.5d *What came of an answer*, TD-3903): counted from its answer it would leave the note alone."""
+        o = e.outcome or {}
+        if person and o.get("state") in ("done", "dropped") and o.get("by") and mail.MAIL_RETENTION is not None:
+            return o["by"] in held
         if e.open or e.owes_for(session_inbox=inbox and not person) or mail.MAIL_RETENTION is None:
             # `owes`: a question that was answered and not reported back is kept until it is
             # (design §4.10 *Outcomes*) — the follow-up `--thread` names it, and the person's
