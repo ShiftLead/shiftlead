@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-4871",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-02T03:39:37Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2027-01-02T03:39:37Z",
  "question": "d990a533c80f70c4",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "This design cuts the noise on your phone: what has stopped is sent at once, the rest comes in one morning message. It also records how each thing ended, so you can later tell whether the noise really fell.",
+  "matters": "Sometimes a question to you closes by itself because its work was finished. The design does not say how to record that. Left open, the record could miscount those questions, and you could wrongly judge the new messages useful or noisy.",
+  "weigh": [
+   "What gets sent to your phone, and everything you already agreed to, stays the same whichever you pick.",
+   "The plain summary has a mistake too: closing a session does not always end its question, which can stay in your morning count."
+  ],
+  "recommend": "One more round",
+  "because": "The record is built first and everything later is compared with it, so a mistake there is hard to undo. The correction is a few lines, and going on would probably have the next reader send it back anyway.",
+  "wait": "Your phone stays as noisy as now. The three builds wait on this design, and the record must then run ten days before messages change."
+ },
+ "explained": "2027-01-02T03:41:13Z",
  "items": [],
  "given_up": null,
  "asked": {
