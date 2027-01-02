@@ -3535,11 +3535,15 @@ is agent code and needs no grant; a session doing the same work does.
   the oldest commit it lacks landed more than **`PULL_STALE`** (one day) ago. The Inbox then has one row for the repo,
   *Inbox row: checkout left behind* (§4.5a), counted, which says why and what to do. The row goes by itself at the first pass
   that pulls, or that finds nothing lacking.
-  - **The clock is read from git and nothing is stored.** Each reading whose `outcome` is *refused* or *waiting* carries
+  - **The clock is read from git, and none is stored.** Each reading whose `outcome` is *refused* or *waiting* carries
     **`behind: {commits, since}`**, or null where the checkout lacks nothing: how many commits of `origin/<default>` `HEAD`
     does not hold, and the committer time of the oldest of them on origin's first-parent line, as a promote's
     `ahead_since` is read. It is read for every such outcome, a checkout on another branch and a fetch that failed
-    among them, from the ref as last fetched. So a restart of the home changes nothing, and a second home reads the same.
+    among them, from the ref as last fetched. So a restart of the home changes nothing, and a second home reads the same. A
+    pass that could not read it leaves `behind` out: there is no row from that pass, and nothing is recorded.
+  - **Each time is recorded**, once when the checkout becomes left behind and once when it no longer is, a **pull** turned
+    off among the ends, in the home's log of what it witnesses, kind `checkout` (§4.4 *The kinds*). The row and the
+    readings keep no past, and whether the row does any good is asked months later.
   - **One wait for every reason.** Most clear within a day by themselves: a session rests, a person goes back to
     `main`. A session that never rests and a file nobody removes do not, and both are told after the same day.
   - **Not told.** A repo whose **pull** is off: the person took the checkout. A fetch that fails while the checkout holds
@@ -3551,7 +3555,11 @@ is agent code and needs no grant; a session doing the same work does.
     the pull.
   - **The row reads fields, never the words of `why`.** Such a reading also carries **`cause`**: *lock* (with `lock`, the
     file's full path, and `lock_at`), *busy* (with `markers`), *branch* (with `branch`, null for a detached `HEAD`), *own*
-    (with `own`, the count of its commits), *session*, or *git* for anything else git refused, a fetch among them.
+    (with `own`, the count of its commits), *session*, or *git* for anything else git refused, a fetch among them. It is
+    the cause of the first thing that stopped the pass, as `why` is. **A merge, a rebase or a cherry-pick under way is
+    always *busy***, whatever the age of a lock file beside it: *lock* is for an old lock file that stands alone, since
+    removing one in the middle of a merge is no cure for the merge. *busy* then carries `lock` and `lock_at` too, where
+    the lock is an old one. A younger lock file alone, or one whose time cannot be read, is *busy*.
 
   **A lock file left behind is the person's to remove** (TD-4898; *designed, not built*, TD-4928). Git keeps
   `index.lock` while it writes the index, and a `git` that is killed leaves it. The pull leaves the checkout alone for
@@ -3564,7 +3572,8 @@ is agent code and needs no grant; a session doing the same work does.
     long as its message is open in an editor. Nor does finding no process with the file open, since git closes the
     file and keeps the lock by its being there. Removing it under a live `git` can lose what the person had staged,
     against a cost of one command typed. So the rule stands: the one change the home makes in a person's checkout is
-    a fast-forward. The row gives the command, and says what to look for first.
+    a fast-forward. The row gives the command, and says what to look for first; beside a merge or a rebase it gives
+    none, and names the file.
   - **No button does it either.** It would be a second kind of change in a person's checkout, for something seen once.
 - **Sync: a mechanical sync PR is merged at the home** (TD-681; steps 1 and 2 built as `sessionorc.sync.check`
   by TD-685 slice 1, and replaced by the bump's check, TD-1015; the pass, the evidence, the gate, the merge and the setting by slice 2, as
