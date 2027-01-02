@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-4754",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-02T07:33:20Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2027-01-02T07:33:20Z",
  "question": "873a1a13b5aaf329",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "Each worker session used to have a lane, a rule for which work it could pick. Teams no longer work that way. This change removes the leftover code and page counts, so sessions working on ShiftLead later have less dead code to trip over.",
+  "matters": "The code passed all four reviews; only the design text is behind. Sessions build from the design. Merged as it stands, it would tell them that session cards still show a lane count, and that two removed pieces of code still exist.",
+  "weigh": [
+   "Every review found leftovers in new places, so a fifth could too. The last one says how to search: by the name of everything removed.",
+   "You are asked because the work has come back more than twice, which your permission for tonight leaves to you."
+  ],
+  "recommend": "Fix them first",
+  "because": "It is a few lines, and the places are already named. The final clean-up is told to search for certain old words, and two of the outdated passages contain none of them, so it could miss those.",
+  "wait": "Nothing running breaks. Removing the old team members, sizes and screens (TD-4755) cannot start until this merges, and the rest of the clean-up follows that."
+ },
+ "explained": "2027-01-02T07:35:08Z",
  "items": [],
  "given_up": null,
  "asked": {
