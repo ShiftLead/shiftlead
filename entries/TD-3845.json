@@ -2,11 +2,11 @@
  "id": "TD-3845",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
+ "stage": "build",
  "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-27T02:15:22Z",
+ "entered_at": "2027-01-02T04:41:56Z",
  "counts": {},
  "moves": 0,
  "offers": 0,
@@ -108,6 +108,15 @@
    "to": "review",
    "head": null,
    "at": "2026-12-27T02:15:22Z"
+  },
+  {
+   "from": "review",
+   "outcome": "no-pull-request",
+   "reason": "its review stage has no pull request to read",
+   "by": "home",
+   "to": "build",
+   "head": null,
+   "at": "2027-01-02T04:41:56Z"
   }
  ],
  "intent": null,
