@@ -327,7 +327,6 @@ class InboxMixin(OpsMixin):
             "held_mail",
             "promote",
             "work",
-            "lanes",
             "red_pr",
             "fork_pr",
             "login_pr",
@@ -341,7 +340,7 @@ class InboxMixin(OpsMixin):
             raise RpcError(
                 f"unknown row kind {kind!r}; the state rows are: "
                 f"{', '.join(ATTENTION_KINDS)}, alarm, restart, idle_open, held_mail, cadence:<pr>, promote, work, "
-                "lanes, red_pr, fork_pr, login_pr, ci_not_run, disk_low, memory_low, left_behind, room_wait"
+                "red_pr, fork_pr, login_pr, ci_not_run, disk_low, memory_low, left_behind, room_wait"
             )
         key = f"{self._addr(id)}|{kind}"
         if until:
