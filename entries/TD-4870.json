@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4870",
+ "holder": null,
  "branch": "design-td-4870",
  "pr": 7633,
  "entered_at": "2027-01-02T01:03:04Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "d87bd792fedec9da0496536522491a3cf03916a5",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "d87bd792fedec9da0496536522491a3cf03916a5",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -1043,6 +1048,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T01:03:04Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at d87bd792; two findings, both minor. The claims checked against the code hold (rm -rf .git, find . -name .git and D=.git pass today's check; a ; left on the own worktree under an unmatched quote reads as another member's; the hook writes reason; _route_act files after any decide). (1) TD-4873 Why still says most of the 39 refusals would be refused still; 4.9k, the history, the synopsis and TD-4870's last log line say none would pass: make it all. (2) TD-4870 Worth keeping, first line: 'Nothing is added to a session that meets no prompt' follows, and contradicts, 'Every session's brief grows by one paragraph, and so does each helper's start'; drop it or say nothing else is added. The five minors of the second read are on the same head and are not counted again.",
+   "by": "ao-shiftlead-fact-check-td-4870",
+   "to": "merge",
+   "head": "d87bd792fedec9da0496536522491a3cf03916a5",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4870",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T01:03:16Z",
+    "ended": "2027-01-02T01:05:18Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 951305,
+      "cache_write": 163642,
+      "input": 18,
+      "output": 11823,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.868
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T01:05:18Z"
   }
  ],
  "intent": null,
@@ -1094,6 +1140,10 @@
  "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "d87bd792fedec9da0496536522491a3cf03916a5",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
