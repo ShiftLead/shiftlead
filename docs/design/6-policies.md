@@ -3305,7 +3305,8 @@ is agent code and needs no grant; a session doing the same work does.
     does not hold, and the committer time of the oldest of them on origin's first-parent line, as a promote's
     `ahead_since` is read. It is read for every such outcome, a checkout on another branch and a fetch that failed
     among them, from the ref as last fetched. So a restart of the home changes nothing, and a second home reads the same. A
-    pass that could not read it leaves `behind` out: there is no row from that pass, and nothing is recorded.
+    pass that could not read it, or could not count what `own` says (below), leaves `behind` out: there is no row from
+    that pass, and nothing is recorded.
   - **Each time is recorded**, once when the checkout becomes left behind and once when it no longer is, a **pull** turned
     off among the ends, in the home's log of what it witnesses, kind `checkout` (§4.4 *The kinds*). The row and the
     readings keep no past, and whether the row does any good is asked months later.
@@ -3328,10 +3329,11 @@ is agent code and needs no grant; a session doing the same work does.
     the pull.
   - **The row reads fields, never the words of `why`.** Such a reading carries **`root`**, the checkout's full path, and
     **`default`**, the default branch's name as the pass read it (`origin/HEAD`'s), which the row's commands are written
-    with, whatever the cause. It also carries **`cause`**: *lock* (with `lock`, the
-    file's full path, and `lock_at`), *busy* (with `markers`), *branch* (with `branch`, null for a detached `HEAD`), *own*
-    (with `own`, the count of its commits), *session*, or *git* for anything else git refused, a fetch among them. It is
-    the cause of the first thing that stopped the pass, as `why` is.
+    with, whatever the cause, and `from`, the commit at `HEAD`. It also carries **`cause`**: *lock* (with `lock`, the
+    file's full path, and `lock_at`), *busy* (with `markers`), *branch* (with `branch`, null for a detached `HEAD`, which
+    has `own` too), *own* (with `own`, the count of its commits), *session*, or *git* for anything else git refused, a
+    fetch among them (with `files` and `more`, below). It is the cause of the first thing that stopped the pass, as
+    `why` is.
   - **The pass asks in this order**: the fetch and the two commits (*git*); whether the checkout is on its default branch
     and already at origin's head, which is *current* whatever else is there; **a git operation under way or a lock file
     (*busy*, *lock*); only then the branch**; commits of its own; a session at work; the fast-forward (*git*). Today the
@@ -3346,6 +3348,18 @@ is agent code and needs no grant; a session doing the same work does.
     where origin is, leaves changes not committed as they are, and stops where one is in a file it would change. The
     reading's `why` says it too: *<n> commits of its own, and origin has moved on — the person's to move to a branch*,
     where a checkout that only holds commits origin lacks keeps *the person's to push*.
+  - **A detached `HEAD` can hold commits that no branch does.** A `git switch` from there goes through, and git only warns
+    that they are left behind, after which nothing but the reflog has them. So for a detached `HEAD` `own` is the count of
+    commits `HEAD` holds and no branch does, neither a local one nor one of origin's as last fetched. Where it is not
+    zero the row names them, and gives the command that puts a branch there before the one that switches. Commits on a
+    named branch need nothing: the branch keeps them.
+  - **A file in the way is named.** A fast-forward that would overwrite a changed file, or one git does not track, is
+    refused with a line that says so and then the files, each on a line of its own that starts with a tab. The reading
+    keeps them as **`files`**, the first five as git writes them, and **`more`**, the count of the rest; `why` is git's first
+    line and then those names, so the Repos card and the board's note name them too. The row names them and says in
+    words how to clear the way, with no command: whether the change is to be kept is the person's to say, and a stash put
+    back after the pull meets the same files. For any other refusal `files` is empty, and the row has git's first line
+    alone.
   - **A session at work is read whatever the cause.** At work here is not at rest by (2) above: in a turn, waiting on the
     person, held by a usage limit, stalled, not started yet. Such a session may be why the checkout is on
     another branch, or in a rebase, and a command typed by the person would change the files under it. So every such
