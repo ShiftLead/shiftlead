@@ -371,7 +371,7 @@ def test_the_fallbacks_archive_answer_says_the_open_pull_request_is_closed():
     _ended(store, "not-needed", can_ask=False)
     assert store.intent["answers"][closed] == {"archive": True} and stage_end.ARCHIVE not in store.intent["answers"]
     store = _store()
-    _ended(store, "not-needed", can_ask=False)
+    _ended(store, "not-needed", can_ask=False, facts=Facts(None))
     assert stage_end.ARCHIVE in store.intent["answers"]
 
 
