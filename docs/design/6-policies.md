@@ -303,8 +303,7 @@ is agent code and needs no grant; a session doing the same work does.
      and did not close, from the old record's `progress`, which the new record does not keep but for
      its waiting claims, rule 5);
      **the mail is kept**: every replay of the tick's is a `create` with `keep_mail` (§4.9b), so the closed run's inbox and outbox move
-     to the new record and a reply to an `ask` the run before sent — a reader's to a held PR's,
-     rule 11 — lands on a thread the new record holds; `why` is `crash` or `fill` (and `start`, `schedule` and others, each named where it is written),
+     to the new record and a reply to an `ask` the run before sent — a reader's to a held PR's — lands on a thread the new record holds; `why` is `crash` or `fill` (and `start`, `schedule` and others, each named where it is written),
      and a replay that failed keeps its `why` and adds `error` (the text), so a failed entry still
      says what it was trying. **A lost brief** (§4.1 *A launch whose hook never comes is recovered*, TD-717): a supervised record marked *no hook since launch*, a seat included, is closed by the tick and replayed once on the next tick with `why: lost-brief`, counted in `RESTART_CEILING` and not in the fill ceiling, a seat's replay repeating its fill's context (the sorter's is never replayed, but filled afresh: §4.9f *A fill that ends with no answer*, *Built by TD-3636*); a record that came from such a replay and loses its brief again is not replayed and is the person's (*Inbox row: restart*, *brief lost twice*). At the ceiling the policy stops, writes `restart_ceiling: {at, count}`
      on the record, and the session is a person's: the card's slot says *restarts exhausted · 3 in
@@ -668,7 +667,7 @@ is agent code and needs no grant; a session doing the same work does.
          its own naming nobody after the person wound it down, its `wind_down.by` the person where a
          later send of the person's cleared its `wrapup_by`, read by its `wind_down.at` against the stop
          time's stamp as `wrapup_at` is (TD-1895). The manager (`work.manager_of`) carries no member's mark
-         (§4.9a *The manager is not marked*; an inert one changes nothing here) and reads by its `wrapup_by`.
+         (§4.9a *A Wind down marks its members*; an inert one changes nothing here) and reads by its `wrapup_by`.
          A tick's close for any other cause names nobody; such a close after a session's wind-down reads as
          that session's, `other`.
 
@@ -726,13 +725,8 @@ is agent code and needs no grant; a session doing the same work does.
      work* in the slot for a person or its manager to judge. **A stage's, a job's or an audit's session is never this
      rule's** (§4.9e): the stage pass nudges it, by a line of its own, before it may read it silent (§4.9c act 4
      *Nudged before it is replaced*, TD-3383), so one rule owns each session's nudge.
-  **What is left is judgement, and a seat holds it.** Four jobs a standing manager's round once held read
-  fields and scripts and no screen — the cadence check (agent-cadence's gate, §5 *The seams*;
-  `agent-cadence run check_cadence.py --json` gives a verdict per row), the held-path check (a merged PR's files against `held:`, the reader's reply in a
-  mailbox the home holds), the relay of `docs/cadence-changes.md` (a file as merged, a list of
-  headings) and the chase of an owed outcome (the record's `owed()`) — and they are rules 10, 11
-  and 12 below and rule 4's owed clause: each fixed text and a mark, an Inbox row where a second
-  failure earns one, none typed by a session. What is left reads a screen or weighs words: an
+  **What is left is judgement, and a seat holds it.** The chase of an owed outcome (the record's `owed()`) is rule 4's
+  owed clause: fixed text and a mark, typed by no session. What is left reads a screen or weighs words: an
   `ask` addressed to the manager, a permission on an unattended member (rare, since an unattended
   launch skips them — the Claude Code adapter's `--dangerously-skip-permissions`, §4.8; a profile's
   `permission_prompts: ask` or `all` does not, on a switched home a flow stage's or audit's `prompts`, §4.2a *On a
@@ -945,240 +939,13 @@ is agent code and needs no grant; a session doing the same work does.
      `wind_down`) — is restarted by no rule: rule 1's lost-brief
      replay (`_lost_brief`) and its restart (`_crashed`) pass over it. The number stays, as rule 8's does.
 
-  10. **The cadence check** (`sessionorc.cadence`; the Inbox row from `ui/inbox.py`
-     `cadence_marks`). The script's verdict needs no reader, so the home runs it, not the
-     manager. A `done` whose PR's required checks had failed or were still running was refused at the
-     declaration (§4.8 *A `done` with a PR is told what its checks read*, TD-637, TD-658), so what
-     reaches this rule is a PR green or merged when declared — a later push that turns it red is this
-     rule's *fail* — and a derived `done`; an entry still carrying `ci: pending` from before TD-658 is
-     cleared by this rule's read at that head, as it was. The script's `ci` row reads an open PR as
-     the declaration does: where its base branch requires checks, it judges those and `cadence/precheck`
-     alone, and a run nothing requires that failed is a note, not a *fail*. A base that requires
-     `cadence/precheck` and nothing else counts here as one that requires no check (§4.9c *What the forge
-     itself refuses on main*), but a head with no such status is *unknown* there, `precheck` set or not. A
-     merged PR, and an open one whose base requires no check, is judged on every run on its head. With nothing required the
-     declaration takes every run too and names no failure as not required, so only a merged PR can
-     *fail* here on a failure its declaration named as not required: one declared while open against
-     a required set and read by this rule after the merge. For a supervised member, not a seat, each `progress` entry `done` carrying `pr` —
-     declared or derived, so a PR merged from the member's branch is one too (§4.4 *Repo facts*,
-     `reports.derive`) — that the record's **`checks: [{pr, at, sha, verdict, failed, told, row,
-     merged, read_by}]`** (home-owned) does not hold at that head is checked **at the home** on
-     the reports' five-minute cadence, detached as `seat_count`'s read is: the script run `--json`
-     in the registry root the record's `repo` names, at the home (a node's member's checkout is at
-     the same absolute path, §4.4a; a path the home cannot see, or a root without the script — a
-     repo not on agent-cadence — gives no reading), one PR per run; its exit of 2 (no such PR) ends
-     the reading, and an `unknown` verdict is kept and read again on the next cadence, nothing
-     told. The entry keeps the head it was read at, so a PR whose head moved is read again: the
-     head and the PR's state are read from the repo's PR reading (§4.4 *Repo facts*: its open PRs
-     and those it saw close, each with its head), so a PR is asked no more often than that reading
-     reads it, and only a PR the reading lacks is one `gh pr view` before the script; a head
-     neither can give is no reading. A merged PR's head no longer moves, and nor does one closed
-     unmerged, so its entry carries `merged` or `closed` (a PR found closed at the head it was
-     read at is marked so with no second run) and a settled read of it stands with nothing asked,
-     until the member's own new `done` names the PR — so a PR reopened after it was marked is read
-     again only at that `done` (a derived entry is written anew at every derivation, so its date
-     is no report). Of the PRs waiting, the one longest unread is looked at first. A pass takes
-     `told` away with `row`, so a fail after it is a first fail again. **`pass`** writes the entry
-     and nothing else. **`fail`** the first time for that PR — `told` empty — is one fixed line to
-     the member, rule 5's two ways: typed into the idle composer of an unattended member on the
-     home's own host (never into an attended session, invariant 5: it is told by the clause),
-     *[shiftlead] PR #842 failed the cadence check: review, ledger — fix it, then report `ao
-     progress done TD-257 --pr 842` again*, the row names from the script's `rule` field and never
-     its `detail`, and on a working member the clause at the end of every `ao` reply, *(PR #842
-     fails the cadence check: review, ledger)*, read at the home as rule 5's is; `told` marks it.
-     **The second** fail of the same PR — read again at a new head, or after a new `done` names
-     it, and still failing — or **a fail read on a PR already merged**, which no re-report cures,
-     is the **Inbox row: cadence check failed** (§4.5a), under *Needs you*, counted, `#842` a
-     link, the failed rows named, and `row` on the entry; a later pass removes the row and leaves
-     the entry as the record of what was read. **A PR closed unmerged** asks nobody: its fail is no
-     line, no clause and no row, and a row an earlier read set goes once the entry is `closed`.
-     Nothing can cure it, since a PR closed on purpose (a moot lift, a filing PR found moot) gets no
-     review a reader would pass, and its member's `done` or `drop` already said it is over. **The `review` row is still self-attested**: the
-     script proves the comment was posted before the merge, not that it was honest, and the home
-     adds beside the verdict what it alone knows — *read by techlead-ao-1* when a mailbox it holds
-     has an `ask` carrying `pr: 842` with a reply from the seat on its thread (§4.9b *The
-     reader*), *recorded* otherwise — and never says *verified*; the reader is kept on the entry
-     as `read_by` the first time the reply is seen, since mail is pruned and the read is not. `ao
-     status -v` prints the record's last check per PR; a member on a node is checked as any (the
-     script runs at the home) and told by the clause alone, as rule 5 tells it. **Not this
-     rule's**: a PR from a session with no `progress` entry naming it (a person's anchor — the
-     cadence is theirs to run). **The gate is agent-cadence's `check_cadence.py`** (§5 *The seams*; [ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), *Decision* 2; TD-1011): `check_cadence.py --pr <n> --json`, run in
-     the checkout (`cadence.check`) — in a repo that pins agent-cadence (dev-cadence TD-129) the pinned tree's,
-     through the resolver (`agent-cadence run check_cadence.py`, §5 *How the readers find agent-cadence*), and
-     only in a repo that keeps synced copies its own `scripts/check_cadence.py` — its rows kept as above, and a run that does not end in the script's time is no
-     reading. There is no `gate:` key and no repo without a gate: a repo that lacks the script is
-     unserved (§5), so the home runs no gate there and its review stage never merges; the Repo page
-     and `ao doctor` say *unserved: no gate*, and nothing is written on the record.
-  11. **Merged without its read** (`sessionorc.held`, the tick's `_held_pass` and `_held_line`;
-     the Inbox row from `ui/inbox.py` `held_mark`). `ao pr held <n>` is the author's own read of
-     its record's `review` against the PR's files (§4.9b *The reader*); whether a held PR merged
-     without the reader's reply, the home checks. For a supervised member whose record carries
-     `review`, each `done` with a PR — the member's own word or a derived one, since a declared
-     `done` stands in a derived one's place (§9 invariant 10) — is read at the home once the PR
-     has **merged**: the PR's changed files and its merge time (the paginated file list `ao pr held` reads,
-     renamed files' old names matched too, TD-1804, and `mergedAt` by its own call, five PRs a pass on the reports' cadence, the longest unread
-     first; a PR not merged yet is read again, a settled one no more — kept in memory, so a
-     restarted home reads each once more, and a PR merged longer ago than half the mail's
-     retention is settled unjudged, since the reply that would clear it may be pruned — in the
-     record's registry root at the home; the matching lives in `sessionorc.held`, where `ao pr
-     held` reads it, since the package rule runs one way) against the record's `held:` globs; a
-     PR touching none is not held, and the reading ends. A held one looks for its read **in the
-     mail the home holds**, link by link (`review_links`; the one-reader form is a chain of one,
-     §4.9c *What this replaces*): the PR is **read** when **every link whose paths it
-     touches** has, on the thread of an `ask` of the record's carrying `pr: <n>` addressed to that
-     link's reader — the seat, by its name, the match `ao pr held` makes (`addressed`) — a reply
-     from that reader, whatever it says, since a reader answers `pass`, `merged` or `findings` and
-     never stays silent (§4.9b); **or** one such thread holds a reply with the verdict `merged`,
-     since only the last reader holding the PR merges it (§4.9c); **or** one holds the person's
-     reply, where an ask went up past its bound and the PR became the person's, the rest of its
-     chain with it (§4.9c *What this replaces*); for `reader: person`, the same `ask` to the
-     person, replied by the person alone. So a chain's PR merged after its first reader's `pass`
-     and before its last reader's reply is a crossing, as a one-reader PR merged before its reply
-     is. `held.read_by(s, pr, files)` walks `review_links` against the PR's files, `addressed` (in
-     `sessionorc.held`, re-exported by `shiftlead.review`) matching each reply's sender and each
-     ask's addressee to a link's reader; the older `{reader, held}` reads as before. The mail read
-     is the record's own — its `ask` in its outbox, the reply in its inbox — and, since mail is
-     pruned, the `read_by` rule 10 kept on the PR's `checks` entry — one sender, so for a chain
-     the read of the one link it matches, and once mail is pruned a chain keeps that link's read
-     and no more. Neither found, **fifteen minutes after the merge** (`held.GRACE`: the reader
-     merges first and replies after, and the home may read in between), is a crossing, written to
-     the record as **`held_missed: [{pr, at, paths, told, dismissed}]`** (home-owned): the member
-     gets one fixed line, rule 5's two ways — typed into the idle composer of an unattended member
-     on the home's host, else the clause on its next `ao` reply, said once, `told` marking either
-     — *[shiftlead] PR #845 touched held paths (`src/sessionorc/agent_tick.py`) and merged without
-     the techlead's read — a held PR waits for `ao msg --kind ask --pr <n> <seat> "…"` and the
-     reply before the merge* — and the person gets one `system` note, FYI and uncounted, naming
-     the PR, the paths and the member, since a gate was passed and the person should know each
-     time; the **second** crossing by the same member — two entries on `held_missed` not
-     `dismissed` — is the **Inbox row: merged without its read** (§4.5a), under *Needs you*,
-     counted, each `#<n>` a link, Open the member, Dismiss marking the entries `dismissed`
-     (`clear_mark`; they stay, so no PR is a crossing twice). The home undoes nothing: a revert is
-     a person's word, or the reader's finding on a later thread. **Not a crossing**: a PR the
-     reader merged itself, which replied; a PR whose record carries no `review` (a person's own session's); a
-     PR merged before the record carried `review`; a files read that failed — no reading, read
-     again next cadence, never a crossing by default. A node's member is read as rule 10 reads
-     one.
-  12. **Conventions relayed** (`sessionorc.conventions`, the tick's `_conventions_pass`).
-     agent-cadence's SessionStart hook prints the new entries of `docs/cadence-changes.md` to a
-     session that starts, so only a session that outlives a change needs telling, and the tick
-     tells it by one note. For each registry root at the home whose checkout holds
-     `scripts/cadence_changes.py` (in agent-cadence's source `files/scripts/cadence_changes.py`, §5 *The seams*; in a pinned repo the pinned tree's, run through the resolver, §5 *How the readers find agent-cadence*, which reads agent-cadence's own changes, *In a pinned repo* below) — every served repo's — the home runs it `--json` on the reports' cadence — it reads
-     the file as merged, `origin/<default>`, as a replay reads a brief's file (rule 7) — taking each entry's
-     `heading` and `landed`; a root without the script, or whose origin has no default branch
-     (exit 2), gives no reading. On each supervised member record of that root, not a seat (every
-     fill starts cold, and the hook tells it) and not finished (`out_of_work`: never sent to, and
-     its next start is told at its start) and not `scheduled`, `exited` or `closed` (it runs again
-     as a new record, which the hook tells), the home keeps **`conventions_seen: {at, headings}`**
-     (home-owned), written at the first reading after the create as the headings whose `landed`
-     is at or before the record's `created` — an entry whose `landed` the script could not read
-     (`None`: the `git log` call failed or timed out) is left for the next reading — and when
-     that reading or a later one holds a heading `conventions_seen` does not, landed after
-     `created`, the member gets **one `note` from `system`**: *docs/cadence-changes.md gained 1
-     entry since you started: "2026-09-29 — a review comment's first line carries the verdict" —
-     read it on `origin/main`, then go on* — each as the script's `date` and `title` fields give
-     it, three at most and *and n more*, nothing a session wrote — and the headings join
-     `conventions_seen`, so each is told once. It is mail: the doorbell wakes the member under
-     every rule the doorbell has, one unit of the wake budget, and a node's member is reached as
-     any mail reaches it. A member restarted by any rule starts with no `conventions_seen`, is
-     written afresh at its create, and the hook has told it. **The manager's `relayed.json` is
-     gone**: nothing reads it, and neither the preset nor this repo's supplement names the step.
-     **In a pinned repo** (TD-1025) the changes are agent-cadence's own and arrive by a bump: the
-     repo carries no `docs/cadence-changes.md` once migrated, and the bump PR's body lists the entries
-     between the two pins for its reviewer alone (dev-cadence's private plan *2026-10-25-pinned-not-synced*, *Decision* 7). **The script reads
-     them, not the home**, and the home's call is the same: the resolver runs the script from the tree
-     of the *checkout's* pin (§5), and the script reads the pin on **`origin/<default>`**
-     (`docs/cadence.toml` there, as a replay reads a brief's file) and the `cadence-changes.md` of the
-     agent-cadence commit it names, from the launcher's cache, never the repo: the commit's tree on disk
-     first, `trees/<commit>/`, else the launcher's bare clone of the source, `sources/<the first 16 hex
-     digits of the source's sha256>.git`. It imports none of the launcher's code: it finds both by the
-     cache's layout, which is the launcher's frozen interface, and makes its own clone or fetch under the
-     cache's one lock, `lock`, so a change to that layout or to the launcher's patterns is made in the script too
-     (in a tree with no pin on origin it reads as today, the repo's own file; run from inside the checkout it reads, as that checkout's synced copy is, the pin on origin is
-     not read: origin's file is the repo's own path as today, so once migrated it gives none, never exit
-     2, in `--json` and `--hook` alike, with no *behind* line; that copy runs only while the main
-     checkout is unpinned, since the hooks run the main checkout's pin, so a worktree branched before the migration runs the pinned tree's script once the main
-     checkout pins — in a session ShiftLead starts, or on the seed's current SessionStart line; under an
-     older line nothing runs, or the worktree's own copy, which says nothing (dev-cadence TD-149) — and
-     the wordings below for it stand), the lock taken only to clone or fetch (origin's pin commit in neither the trees nor the clone),
-     non-blocking with a 20-second deadline, a miss exit 2 — the walk's reads take none, as
-     `--hook`'s do; `source` and `ref` both come from origin's `[agent-cadence]` table, parsed with `tomllib` and
-     checked by the script's copies of the launcher's patterns, a table that fails either read as no pin; the clone is origin's source's,
-     and a walk commit naming another source is skipped as one the cache lacks.
-     In `--json`, when origin's pin commit has no tree on disk and is not in the clone, it is one fetch of the source bounded at 60 seconds (the cache's lock is held for it,
-     so this bound, not the launcher's 300, is what other launchers on the machine may wait), or with no clone one clone at the launcher's bound, once a run; one that
-     fails, or after which that commit is still absent, is exit 2, no reading this pass (an earlier
-     commit of the walk the cache lacks is skipped, never fetched for); its `ref` stays the repo's
-     `origin/<default>`; and a pinned root's run is bounded at the resolver's tree bound
-     (`cadence.TREE_TIMEOUT`, 330, which covers the lock's 20-second wait and a first clone's 300 seconds together, a fetch being 60; a first clone that
-     overruns the bound with the walk is retried on the next pass, which finds the clone made, accepted) rather than the 180 seconds an unpinned one keeps, a run past it no reading — per call: the
-     resolve that finds the tree is bounded on its own, so the first pass after a bump may spend both. A source that cannot be reached is tried again on each pass, each costing that root, and any launcher
-     waiting on the lock, up to the fetch's 60 seconds, or a
-     clone's 300 while there is none; passes never overlap (the tick starts one
-     only once the last is done), so it delays only this rule, which is accepted.
-     Its `--json` keeps today's shape, each `landed` being when the entry reached the repo — the commit
-     time, on `origin/<default>`, of the commit whose pin last brought it in (the migration's merge, a bump's, or the adopt
-     commit of a repo adopted pinned, which plays the migration's part throughout). It is read in one walk: the first-parent commits that change `docs/cadence.toml` on
-     `origin/<default>`, oldest first (so a bump merged with a merge commit lands at the merge), each pinned commit's file read once — the walk assigns `landed` only; the
-     entries listed are the headings of the file at origin's current pin — each heading given the commit where it last
-     came in — the first of its latest run of presence in the walk — so an entry withdrawn by a
-     rollback and brought back lands again at the rebump, and a member created inside the rollback is
-     told it, while one that already holds it in `conventions_seen` is not told twice. A commit in the walk that has no `[agent-cadence]` table, a ref that does
-     not parse, a pinned commit the cache cannot give (a force-pushed source), or one lacking
-     `files/docs/cadence-changes.md` is skipped, and a skipped commit neither starts nor ends a run: runs are over the readable commits, so a
-     heading first present at a skipped commit lands at the next readable one — later than it came, a
-     member created between the two told what its SessionStart hook may have printed, accepted. So `conventions_seen`, `created` and `sort` are read
-     exactly as above, and a member that outlives a bump is told what the bump brought. Every entry the
-     retired copy carried lands at the migration's merge: a member whose `conventions_seen` was written
-     from the copy holds those headings already, and one created before the migration whose first
-     reading falls after it — a window of one reading — is told them in one note, three named and *and n more*. The window is that one reading — or a first reading taken from a lagging, unpinned checkout, which
-     gives none — however long
-     the checkout lags: `sort` only adds to `conventions_seen`, so an empty reading from a lagging
-     checkout clears nothing, and a member created after the migration holds those headings untold as
-     landed before its `created`. One script serves both ends. Its `--hook` keeps today's
-     rule, a heading of origin's file not in the worktree's own, or dated within its 14 days — or absent from the file of the pin before the oldest bump commit within them
-     (a first-parent commit on `origin/<default>` whose `docs/cadence.toml` names another `ref` than its
-     parent's readable pin — so the migration and an adopt, whose parent has none, are never bump commits — by committer date — a settings edit to the same file is passed over), so the entries of
-     every bump in the window, written long before it, reach a session started after it (one `git log
-     --first-parent --since` of the file, each commit's `ref` against its parent's, one `git show` of the
-     oldest's parent's file, one read of the cache); where the cache lacks that parent's pinned commit the clause adds
-     nothing —
-     less its per-worktree marker: origin's file is that of origin's pin, and the worktree's own is its pin's (the
-     tree on disk, else the clone's object), or, in a worktree branched before the migration, its retired copy
-     (while origin holds no pin, a worktree's pin is not read and the unpinned rule stands: the migration
-     PR's own worktree, which has lost its copy, is printed every entry once, with that rule's line that its
-     `docs/` are behind), so once merged a migration tells only what it brought and a bump what it brought, with no walk of
-     every pin commit, only the bump lookup above; a
-     worktree whose own file cannot be read is told only what is dated within the 14 days.
-     Its *behind* line is the worktree's pin against origin's (*this worktree pins `<old7>`, `origin/main` pins `<new7>` — rebase; `agent-cadence path cadence.md` prints the path of the rules it runs now*, before the migration *this worktree carries its own copy; `origin/main` pins `<new7>` — rebase*, and
-     before an adopt *this worktree runs no agent-cadence; `origin/main` pins `<new7>` — rebase*),
-     printed when the two pins differ unless the clone proves origin's pin an ancestor of the worktree's
-     (a clone lacking either commit proves nothing, so the line prints), entries or none, once per worktree per origin pin
-     (the pin joins the marker, printed or not). It fetches no source (the repo's own fetch,
-     TD-044, as today) and takes no lock (its child is stopped at 25 seconds; reading the clone's
-     objects needs none), so a commit the cache lacks says nothing there: a session starting while the
-     cache lacks origin's pin is told nothing but its *behind* line, and the home's
-     first reading, after its `created`, records those headings untold — accepted, as the checkout's lag is — while a member that predates
-     the bump is told by the home; the heading's format stays agent-cadence's (its parity row), never parsed a
-     second time here. That reading is agent-cadence's change, filed in its ledger; ShiftLead's half is
-     the note (TD-1046). Since the repo holds no file, and a member's worktree branched before the bump
-     resolves the old pin, **a pinned repo's note carries each told entry's `body`** (agent-cadence holds
-     an entry to three lines; the note names three at most, each body's lines joined by a space, a body over 300 characters cut to its first 300 and *…*), and names the file by the resolver's typed command (§5 *The seams*,
-     as the brief slots name the gate): *agent-cadence's cadence-changes.md gained 1 entry since you
-     started: "2026-10-27 — …": <its body> — after rebasing onto `origin/main`, `<python> <launcher>
-     path cadence-changes.md` prints its path; go on* — for a member on a node (`host` not the
-     home's), whose container has neither path, the command is `agent-cadence path cadence-changes.md`,
-     the link `ao host up` puts on its `PATH`. **The checkout's pin selects the script**, and
-     the home never moves the checkout: while it is pinned before agent-cadence's change, or has not yet pulled the migration (unpinned, its copy reads a file origin no longer has),
-     or holds a pin beside a `docs/cadence-sync.lock` (`cadence.pinned` false while the lock stands, so
-     its copy is read, though the hooks, by `cadence.hook_pinned`, run the tree), the old script
-     runs, gives no entries, and nobody is told — nor is a member created in that window told later of
-     what landed before its `created`. Once the checkout's pin carries the change, every later bump is
-     read from origin however far the checkout lags, so the lag matters once. Nothing warns of it, since
-     the same pin's SessionStart hook tells a starting session nothing either; the home logs a root's empty reading (entries, none) at info, pinned or
-     not, once per root while it lasts; no reading at all keeps today's line, now
-     carrying its reason (every exit 2 prints one as its last stderr line), and a pinned root whose tree cannot
-     be made, which today passes silently, logs *pinned, no tree: <why>* (the why from `cadence.tree`)
-     once per root and line.
+  10. **No rule.** The home runs no cadence check on a member's `done` and keeps none on a record. The stage merge,
+     the sync merge and the home's own merges run agent-cadence's gate before they merge (§5 *The seams*, §4.9c
+     *The merge gate under a flow*). The number stays, as rule 8's does.
+  11. **No rule.** The home reads no merged pull request for a missed read. A protected change is read by a review
+     stage of its flow or by the person before it merges (§4.9c). The number stays.
+  12. **No rule.** The home relays no convention change: a session reads the repo's conventions at its start
+     (agent-cadence's SessionStart hook, §4.3), and a stage's session is fresh. The number stays.
   13. **Stuck work** (`sessionorc.stuck`, the tick's `_stuck_pass`; TD-1470; Paul, 2026-11-06: *nothing asks
      whether open work has a live session able to act on it*). Every other rule acts on a session; this one
      asks of the **work**, each tick at the home, whether any live session is able to act on it, and where
@@ -1418,9 +1185,7 @@ is agent code and needs no grant; a session doing the same work does.
 
            **A snoozed row counts as a row.** The person set that pull request aside by their own press, and the snooze
            ends by its time, so no second row takes its place meanwhile; a snoozed question (*Never stuck*, below)
-           is another matter, since it was asked by a session that waits. The two rows a member's pull request could
-           have, *cadence check failed* and *merged without its read*, come from rules 10 and 11, which act on no
-           member after the cut-over (§4.9e).
+           is another matter, since it was asked by a session that waits.
 
          **While the home's login is unread** (§4.4 of that name) the row of a pull request not handed over, a fork's
          aside, does not say whose it is: it is treated as one of a repo not read, so nothing of it opens and its
@@ -3610,8 +3375,8 @@ is agent code and needs no grant; a session doing the same work does.
      step 4's are. Once reviewed, the bump goes on to step 4. A bump is the only mechanical PR since the
      lock's road left, so the home posts no SHIP comment of its own on any PR: `sync-check` signs only the
      gate's BLOCK (step 4).
-  4. **The gate** is rule 10's: agent-cadence's `check_cadence.py --pr <n>`. It is run in the
-     registry checkout, as rule 10 runs it: in a pinned repo the tree the registry checkout's pin names, through
+  4. **The gate** is agent-cadence's `check_cadence.py --pr <n>` (§5 *The seams*). It is run in the
+     registry checkout: in a pinned repo the tree the registry checkout's pin names, through
      the resolver (`agent-cadence run check_cadence.py`), and in a repo that keeps synced copies the default
      branch's copy of the script, `scripts/check_cadence.py`. In a repo whose tree is older than
      `OLDEST` the script is older than the shapes this build reads, so its exit code alone judges and

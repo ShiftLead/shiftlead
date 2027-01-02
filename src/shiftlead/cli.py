@@ -58,7 +58,6 @@ from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
 from sessionorc import unanswered as unanswered_mod
 from sessionorc.adapters import short_model
-from sessionorc.cadence import said as cadence_said
 from sessionorc.client import AgentError, AgentUnavailable
 from sessionorc.client import call_sync as _call_sync
 from sessionorc.gitinfo import work_left
@@ -452,8 +451,6 @@ def cmd_status(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
                 print(f"{'':<{w}}      report: {line}")
             if line := slices_line(s):
                 print(f"{'':<{w}}      slices: {line}")
-            if checks := s.get("checks"):  # design §6 rule 10 (TD-258): the last check per PR
-                print(f"{'':<{w}}      checks: {'; '.join(cadence_said(c) for c in checks)}")
             if s.get("findings"):
                 print(f"{'':<{w}}      filed:  {', '.join(_finding(f) for f in s['findings'])}")
             # the wait rides on the declaration's line, or stands alone without one (§4.5a **waiting**)
@@ -8701,12 +8698,10 @@ def unread_line(args: argparse.Namespace) -> None:
     goes to stderr, so a caller parsing stdout never meets it. A command that never reached the
     agent (`ao --skill`, `ao roles`) has no response to read and prints nothing."""
     m = clientmod.last_mail
-    if not m or not (m.get("unread") or m.get("owed") or m.get("context") or m.get("cadence")):
+    if not m or not (m.get("unread") or m.get("owed") or m.get("context")):
         return
     lines = []
-    declare = str(m.get("context") or "")  # §6 rule 5 (TD-190): past the role's context bound
-    # §6 rule 10 (TD-258): an open PR of its own fails the cadence check — rides as it does
-    over = "; ".join(x for x in (declare, str(m.get("cadence") or "")) if x)
+    declare = over = str(m.get("context") or "")  # §6 rule 5 (TD-190): past the role's context bound
     if n := int(m.get("unread") or 0):
         lines.append(mailmod.unread_line(n))
         if m.get("wake_budget_spent"):

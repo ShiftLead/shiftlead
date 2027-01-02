@@ -234,9 +234,6 @@ HOME_OWNED = frozenset(
         "seat_model",
         "login_list",
         "permission_prompts",
-        "checks",
-        "conventions_seen",
-        "held_missed",
         "review",
         "context_bound",
         "person_asks",
@@ -376,9 +373,9 @@ class ProgressEntry:
     # did not declare. Neither touches the claim's status, `pr` or `why` (§9 invariant 10).
     slices: list[dict[str, Any]] = field(default_factory=list)
     # On a declared `done` naming a PR (§4.8 *A `done` with a PR is told what its checks read*,
-    # TD-637): `pending` while a required check of the PR's head still ran at the declaration, until
-    # rule 10's read at a head clears it; `unknown` when the home could not read them. Not `checks`,
-    # which rule 10's record field and the PR reading already use.
+    # TD-637): `unknown` when the home could not read them. A stored `pending`, from before TD-658
+    # refused it at the declaration, is read and drawn as nothing. Not `checks`, which the PR reading
+    # already uses.
     ci: str | None = None
     # claimed with `--force`: the homes' step ends no such claim for what another home holds (§4.4c)
     forced: bool = False
@@ -1176,16 +1173,13 @@ def report_ref(session: dict[str, Any], prs: Mapping[int, str] | None = None) ->
     mark** (design §4.5a card **report line**, TD-182, built by TD-193): one word after the PR's
     number, *merged* or *closed*, when `prs` (the readings' PRs of the record's repo, by number, as
     their state) holds it so. An open PR, one the readings do not hold, and `prs` None leave it
-    unmarked — never guessed. A `done` the declaration found with checks still running reads
-    *· checks pending* until rule 10 reads its head (§4.8, TD-637), unless the PR is marked already.
+    unmarked — never guessed.
     Display only: the record is not touched. Empty with no entry."""
     head = report_head(session)
     if not head:
         return ""
     pr = head.get("pr")
     mark = f" {prs[pr]}" if pr and prs and prs.get(pr) in PR_MARKS else ""
-    if not mark and pr and head.get("status") == "done" and head.get("ci") == "pending":
-        mark = " · checks pending"
     ref = head["ref"] + ("~" if head.get("source", "declared") != "declared" else "")
     if pr and head["ref"] == f"#{pr}":
         return ref + mark
@@ -1697,23 +1691,6 @@ class Session:
     # acts on, and `login_moves`, one `{at, from, to}` per move made. Both the node's, written by the host it runs on.
     moving: dict[str, Any] | None = None
     login_moves: list[dict[str, Any]] = field(default_factory=list)
-    # What the home read of this member's PRs with `scripts/check_cadence.py` (design §6 rule 10,
-    # TD-258): one entry per PR, `{pr, at, sha, verdict, failed}` — the head it was read at, the
-    # script's verdict and the `rule` of each failed row — with `merged` once the PR is, `told`
-    # when the member was told of a fail, `row` while the Inbox row stands, and `read_by` once a
-    # reader's reply on the PR's `ask` was seen. The home's: the tick writes it, and Dismiss
-    # (`clear_mark`) takes `row` off.
-    checks: list[dict[str, Any]] = field(default_factory=list)
-    # The entries of `docs/cadence-changes.md` this member has been told of or started with (design
-    # §6 rule 12, TD-258): `{at, headings}` — written at the first reading after the create as the
-    # headings landed at or before `created`, a later one landed after it joining as its `system`
-    # note is sent. A restart's record starts without it. The home's, written by the tick alone.
-    conventions_seen: dict[str, Any] | None = None
-    # The held PRs of this member that merged without their reader's reply (design §6 rule 11,
-    # TD-258): one entry per crossing, `{pr, at, paths}` — the held paths it touched — with `told`
-    # once the member was and `dismissed` once the person dismissed its row. Two entries not dismissed
-    # are the Inbox row. The home's: the tick writes it, and Dismiss (`clear_mark`) marks it.
-    held_missed: list[dict[str, Any]] = field(default_factory=list)
     # Who reads this session's PRs before they merge (design §4.9b *The reader*, TD-093):
     # `{reader, held, bound}` from its role preset's `review:`, written at start. The home stores
     # it and times nothing; the author's own `ao` reads it to decide whether a PR is held.

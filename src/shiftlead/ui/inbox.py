@@ -26,9 +26,7 @@ from urllib.parse import quote
 from markupsafe import Markup
 
 from sessionorc import board as board_mod
-from sessionorc import cadence as cadence_mod
 from sessionorc import entryid, hosts, ledgerboard, roomwait
-from sessionorc import held as held_mod
 from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
@@ -312,54 +310,6 @@ def _parts_text(parts: Collection[Mapping[str, str]]) -> str:
     return "".join(p["text"] for p in parts)
 
 
-def cadence_marks(v: dict[str, Any], names: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
-    """Design §4.5a **Inbox row: cadence check failed** (§6 rule 10, TD-258): one `{pr, at, parts}`
-    for each `checks` entry of the record carrying `row` — a PR that failed the cadence check twice,
-    or failed already merged. The words are fixed and the record's: the failed rows by the script's
-    `rule` names, never its `detail`; beside *review*, *read by <seat>* when the home saw the
-    reader's reply on the PR's `ask` and *recorded* when it did not; and when it was read. `names`
-    gives the reader's record its name, where the page holds that record; its id is said otherwise."""
-    if v.get("superseded_by") or not isinstance(v.get("checks"), list):
-        return []
-    out = []
-    for c in cadence_mod.rows([c for c in v["checks"] if isinstance(c, dict) and isinstance(c.get("pr"), int)]):
-        by = str(c.get("read_by") or "")
-        note = f"read by {(names or {}).get(by) or by}" if by else "recorded"
-        failed = [
-            f"{r} ({note})" if r == "review" else str(r)
-            for r in (c.get("failed") if isinstance(c.get("failed"), list) else [])
-        ]
-        tail = f"fails the cadence check: {', '.join(failed) or 'no row named'}"
-        if read := _clock(c.get("at")):
-            tail += f" · read {read}"
-        parts = _pr_parts([c["pr"]], v.get("repo") or v.get("dir"), tail)
-        out.append({"pr": c["pr"], "at": str(c.get("row") or c.get("at") or ""), "parts": parts})
-    return out
-
-
-def held_mark(v: dict[str, Any]) -> dict[str, Any] | None:
-    """Design §4.5a **Inbox row: merged without its read** (§6 rule 11, TD-258): `{at, parts}` for a
-    record whose `held_missed` holds two crossings the person has not dismissed (`held.row`), else
-    None — the first is a note and the member's line. The PRs and the held paths are the entries'."""
-    if v.get("superseded_by") or not isinstance(v.get("held_missed"), list):
-        return None
-    left = held_mod.row([c for c in v["held_missed"] if isinstance(c, dict) and isinstance(c.get("pr"), int)])
-    if not left:
-        return None
-    reader = str((v.get("review") or {}).get("reader") or "") if isinstance(v.get("review"), dict) else ""
-    chained = isinstance(v.get("review"), dict) and "chain" in v["review"]  # a flow's chain (§4.9c, TD-315)
-    whose = "the person's" if reader == "person" else "its readers'" if chained else "the techlead's"
-    paths = list(
-        dict.fromkeys(str(p) for c in left for p in (c.get("paths") if isinstance(c.get("paths"), list) else []))
-    )
-    more = f" and {len(paths) - held_mod.NAMED} more" if len(paths) > held_mod.NAMED else ""
-    tail = f"touched held paths and merged without {whose} read"
-    if paths:
-        tail += f" · {', '.join(paths[: held_mod.NAMED])}{more}"
-    parts = _pr_parts([c["pr"] for c in left], v.get("repo") or v.get("dir"), tail)
-    return {"at": max(str(c.get("at") or "") for c in left), "parts": parts}
-
-
 def state_rows(  # noqa: C901 — TD-3721
     views: Collection[dict[str, Any]],
     *,
@@ -500,19 +450,6 @@ def state_rows(  # noqa: C901 — TD-3721
             rows.append({**row, "at": got[0] or v.get("since") or "", "age": "", "parts": got[1]})
         if mark := held_mail_mark(v, names, now):
             rows.append({**base(v, "held_mail", mark[1]), "at": mark[0], "age": ""})
-        for c in cadence_marks(v, names):
-            # one row a PR, and the PR in the row's kind: it is the snooze's key (`cadence:<pr>`)
-            row = base(
-                v,
-                f"cadence:{c['pr']}",
-                _parts_text(c["parts"]),
-                subject=kind_subject("cadence check failed", f"#{c['pr']}"),
-            )
-            rows.append({**row, **c, "at": c["at"] or row["at"], "age": "", "mark": "cadence"})
-        if held := held_mark(v):
-            prs = ", ".join(f"#{p['text'][1:]}" for p in held["parts"] if p.get("text", "").startswith("#"))
-            row = base(v, "held", _parts_text(held["parts"]), subject=kind_subject("merged without its read", prs))
-            rows.append({**row, "at": held["at"] or row["at"], "age": "", "mark": "held", "parts": held["parts"]})
         if alarms := v.get("alarms"):
             row = base(v, "alarm", alarm_note(alarms))
             # an alarm row is as old as its newest alarm, not as its session: what the order is

@@ -196,8 +196,8 @@ def test_the_row_template_draws_hand_back_open_and_snooze(tmp_path, monkeypatch)
     assert 'href="/focus/ao-x-tl"' in str(html) and 'data-row="held_mail"' in str(html)
 
 
-def test_the_rows_kind_is_not_merged_without_its_reads():
-    """Snooze's kind is `held_mail`, never `held`, which is *merged without its read*'s."""
+def test_the_rows_kind_is_held_mail():
+    """Snooze's kind is `held_mail`, never a bare `held`."""
     from shiftlead.ui.inbox import STATE_SUBJECTS
 
     assert STATE_SUBJECTS["held_mail"] == "held · mail waiting" and "held" not in STATE_SUBJECTS

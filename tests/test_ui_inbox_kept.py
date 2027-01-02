@@ -501,7 +501,6 @@ def _kept_with(rows_: list[dict], sec: str = "needs") -> dict:
 
 
 _PERM_ROW = {"row": "permission", "sid": "s", "id": "s:permission", "call": "c1"}
-_CADENCE_ROW = {"row": "cadence:7", "sid": "s", "id": "s:cadence:7"}
 HELD = [
     ("session/allow", {"sid": "s"}, {"call": "c1"}, _PERM_ROW),
     ("session/deny", {"sid": "s"}, {"call": "c1"}, _PERM_ROW),
@@ -515,7 +514,6 @@ HELD = [
      {"row": "promote", "sid": "promote:r", "id": "promote:r"}),
     ("person/identity_ack", {}, {"id": "s"}, {"row": "alarm", "sid": "s", "id": "s:alarm"}),
     ("person/identity_log", {}, {"id": "s"}, {"row": "alarm", "sid": "s", "id": "s:alarm"}),
-    ("person/clear_mark", {}, {"sid": "s", "kind": "cadence", "pr": 7}, _CADENCE_ROW),
     ("person/killed_dismiss", {}, {"key": "k1"}, {"row": "killed", "sid": "k1", "id": "k1"}),
     ("person/notice_offer", {}, {"root": "/r", "key": "pr-7"}, {"row": "notice", "root": "/r", "key": "pr-7"}),
     ("person/notice_dismiss", {}, {"root": "/r", "key": "pr-7"}, {"row": "notice", "root": "/r", "key": "pr-7"}),
@@ -621,13 +619,10 @@ RECORDS = {
     "working": {**_BASE, "state": "working"},
     "closed": {**_BASE, "state": "closed"},
 }
-_CHECK = {"pr": 7, "row": _T0, "at": _T0, "failed": ["review"], "fails": 2, "state": "failed"}
 # what each field is changed to: the shapes a record carries, then plain values
 CHANGES = {
     "git": [{"dirty": True, "unpushed": 3, "branch": "b"}, {"dirty": False, "unpushed": 0, "branch": "c"}, {}],
     "identity_alarms": [_ALARM, []],
-    "checks": [[_CHECK], []],
-    "held_missed": [[{"pr": 8, "at": _T0, "paths": ["a"]}, {"pr": 9, "at": _T0, "paths": ["b"]}], []],
     "pending": [_perm("C"), _perm("A", text="Bash: rm")],
     "pendings": [[_perm("D"), _perm("A")], [_perm("A")]],
     "doing": [{"text": "reading", "at": _T0}],
@@ -684,7 +679,7 @@ def test_every_field_that_moves_a_records_state_row_moves_the_keepers_fingerprin
     the record's state rows moves the keeper's own fingerprint (`rows._shape`), so its delta asks a build."""
     _still(monkeypatch)
     fields = _fields_read()
-    assert {"identity_alarms", "git", "checks"} <= fields
+    assert {"identity_alarms", "git"} <= fields
     missed = []
     for k in sorted(fields):
         for name, r in RECORDS.items():
@@ -699,22 +694,19 @@ def test_every_field_that_moves_a_records_state_row_moves_the_keepers_fingerprin
     assert not missed, missed
 
 
-def test_an_alarm_a_failed_check_and_unpushed_work_each_ask_a_build(monkeypatch):
-    """The review's three: on an exited record with no row, an identity alarm raised (a build at once), a cadence check
-    failed twice and newly unpushed work each draw a row and move the fingerprint."""
+def test_an_alarm_and_unpushed_work_each_ask_a_build(monkeypatch):
+    """The review's three: on an exited record with no row, an identity alarm raised (a build at once) and newly
+    unpushed work each draw a row and move the fingerprint."""
     _still(monkeypatch)
     r = RECORDS["exited_clean"]
     assert _view_rows(r) == []
     alarm = {**r, "identity_alarms": _ALARM}
     assert [x["row"] for x in _view_rows(alarm)] == ["alarm"]
     assert rows._shape(alarm) != rows._shape(r) and rows._urgent(alarm) != rows._urgent(r)
-    checked = {**r, "checks": [_CHECK]}
-    assert [x["row"] for x in _view_rows(checked)] == ["cadence:7"]
-    assert rows._shape(checked) != rows._shape(r)
     unpushed = {**r, "git": {"dirty": True, "unpushed": 3, "branch": "b"}}
     assert [x["row"] for x in _view_rows(unpushed)] == ["unpushed"]
     assert rows._shape(unpushed) != rows._shape(r)
-    for name in ("alarms", "flag", "where", "ready", "cadence"):  # names `view()` gives what it derives
+    for name in ("alarms", "flag", "where", "ready"):  # names `view()` gives what it derives
         assert name not in rows.ROW_KEYS + rows.URGENT_KEYS
 
 

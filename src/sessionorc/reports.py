@@ -851,7 +851,7 @@ def _gh_prs(
             "url": str(p.get("url") or ""),
             "state": str(p.get("state") or "").lower(),  # open · closed · merged
             "branch": str(p.get("headRefName") or ""),
-            "head": str(p.get("headRefOid") or ""),  # rule 10 reads an open PR's head here (TD-332)
+            "head": str(p.get("headRefOid") or ""),
             "base": str(p.get("baseRefName") or ""),  # whose required checks a `done` reads (TD-637)
             "author": str(author.get("login") or "") if isinstance(author, dict) else "",
             "draft": bool(p.get("isDraft")),
