@@ -2,22 +2,30 @@
  "id": "TD-4969",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4969",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4969",
  "pr": 7704,
- "entered_at": "2027-01-02T10:26:51Z",
+ "entered_at": "2027-01-02T10:28:53Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "17422d7884dc5caee64d739f76464099493178c1",
+   "stage": "review",
+   "outcome": "ship",
+   "pr": 7704
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +63,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T10:26:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #7704 at 17422d7884. The five loads, their steps and the medians (first byte 265 ms, DOM ready 759 ms) match the script's output, and the live copy's own /api/timing holds the same five server totals. The live copy was 9341f56379, which contains #7686. The Done when is met. Two findings, both minor. 1. minor: the design is left without the result. docs/design/4.5-ui.md, \"The Sessions page's own time\", still ends at TD-4746's read (782 ms and 1.25 s, both over), and \"What groups keeps\" still says \"If the live read finds groups still holding the first byte\". The archived entry's Resolved line points to that section, which does not hold this read. TD-4746, TD-4851 and TD-4894 each wrote theirs there. The Done when does not ask for it. 2. minor: the Log does not say why the first load was slow. It asked the home for repos and doing_log (329 and 363 ms); loads 2 to 5 took both from the events run an earlier page had left live. A plain GET just before the five, also asking both, had a server total of 712 ms and is not in the Log. So the median is a warm load's, as TD-4746's was (it warmed up first), and the two loads seen here that asked for both were over 500 ms.",
+   "by": "ao-shiftlead-review-td-4969",
+   "to": "protected-read",
+   "head": "17422d7884dc5caee64d739f76464099493178c1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4969",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T10:27:00Z",
+    "ended": "2027-01-02T10:28:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 858998,
+      "cache_write": 97961,
+      "input": 22,
+      "output": 7150,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0986
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T10:28:53Z"
   }
  ],
  "intent": null,
