@@ -4852,13 +4852,10 @@ class TickMixin:
                 if "open" in (r.get("prs") or {}):
                     numbers = {str(p.get("number")) for p in prs if isinstance(p, dict)}
                     asked = {n: a for n, a in asked.items() if n in numbers}
-                # no reader chain runs after the cut-over, so no held PR waits to be asked (§4.9e)
-                has_reader = not self._first_shape_off and held_mod.has_reader(root, graph, self._repos)
-                unasked = held_mod.unasked(prs, asked, has_reader)
                 # recomputed from the mail at every pass, a saved entry kept only where its ask is gone (TD-704)
                 reads = held_mod.merge_reads(fresh.get(root) or {}, old.get("reads") or {}, held_ids, numbers)
                 new = {
-                    "orders": orders, "told": told, "held": held, "asked": asked, "unasked": unasked, "reads": reads,
+                    "orders": orders, "told": told, "held": held, "asked": asked, "reads": reads,
                     "filing": filing, "gate": gate, "person": person, "entry_waits": entry_waits,
                 }  # fmt: skip
                 if new == {
@@ -5293,11 +5290,9 @@ class TickMixin:
             return None
         roots = sorted({m.repo for m in members if m.repo and m.repo in self._repos})
         waiting = [str(w["oldest"]) for m in members if m.seat and (w := m.prs_waiting(home=self.host))]
-        bounds = [d for m in members if (d := balance_mod.span((m.review or {}).get("bound")))]
         got = balance_mod.crossed(
-            bal, roots, self._repos, min(waiting) if waiting else None,
-            min(bounds) if bounds else balance_mod.REVIEW_BOUND, now,
-        )  # fmt: skip
+            bal, roots, self._repos, min(waiting) if waiting else None, balance_mod.REVIEW_BOUND, now
+        )
         if got is None:
             return ...
         crossed, repo = got
@@ -5324,12 +5319,10 @@ class TickMixin:
         return {name: str(r["live"]) for name, r in self._promotes.items() if r.get("live") and not r.get("live_why")}
 
     def _held_keys(self, roots: list[str]) -> dict[str, list[str]]:
-        """Each root's held key for the PR read (§4.4 *A held PR nobody asked is marked*, TD-789):
-        `held.repo_key` from the graph, and the union over the roots of one remote (`by_remote` reads
-        it once for them all, at the first root's key on a pass where no `remote` is read yet). After the cut-over
-        no record's `review` is read, so the key is the repo's own `held:` alone (§4.9e)."""
-        records = [] if self._first_shape_off else list(self._graph().values())
-        own = {r: held_mod.repo_key(r, records) for r in roots}
+        """Each root's held key for the PR read (§4.4 *Protected paths*, TD-789):
+        `held.repo_key`, and the union over the roots of one remote (`by_remote` reads
+        it once for them all, at the first root's key on a pass where no `remote` is read yet)."""
+        own = {r: held_mod.repo_key(r) for r in roots}
         union: dict[str, set[str]] = {}
         for r in roots:
             remote = str((self._repos.get(r) or {}).get("remote") or "") or r

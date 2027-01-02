@@ -183,8 +183,7 @@ way, without `--fork-ok`, until it is handed over (design §4.4, TD-3149). A ses
 ShiftLead never hands it one as a work order. Self-authored PRs get an independent cheaper-model review before merge; doc-only PRs get a
 fact-check against the repo. **A protected change** — a PR touching a path in `.shiftlead.yml`'s `held:` — is read, where
 its flow's route has one, by a review stage with `only-when: protected-files`, never by an ask (design §4.9c *A review that runs only sometimes*).
-Since the switch-over (design §4.9e) nobody asks a reader and `ao pr held` answers that no PR is held, for every PR:
-that is no leave to merge one. A stage's session never merges; `merge` is the home's, after the flow's review stages
+Since the switch-over (design §4.9e) nobody asks a reader. A stage's session never merges; `merge` is the home's, after the flow's review stages
 (§4.9c *The merge gate under a flow*). Flow by flow: `design-wise` reads it on its build route (*Build* → *Review* →
 *Protected read*); its design route, `build-review` and `build` have no such stage, so there it merges after the
 route's own reads (on `build`, its builder's independent review) with no further one. A session that holds no stage

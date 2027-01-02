@@ -41,7 +41,6 @@ from sessionorc.models import (
     context_over,
     normalize_context,
     normalize_ref,
-    normalize_review,
     owner_word,
     report_line,
 )
@@ -196,7 +195,7 @@ CONTEXT_AGAIN = timedelta(minutes=20)
 # profile's, so a client that does not hand it yet must not move a member onto the default. `name` (TD-703,
 # built by TD-706) is kept the same way: handed, it is a rename, and the record's next replay creates
 # under it, succeeding the old record (§4.9 *A member renamed or removed in the definition*)
-RELAUNCH_KEYS = ("prompt", "prompt_from", "lane", "review", "profile", "name", "seat")
+RELAUNCH_KEYS = ("prompt", "prompt_from", "lane", "profile", "name", "seat")
 RELAUNCH_KEPT = ("profile", "name")
 # A round-log line (design §4.8 *A session's round log*, TD-191): one line, a manager's round says
 # who did what, so it is allowed more than `doing`'s 200 characters.
@@ -861,7 +860,7 @@ def _prune_tallies(r: Session) -> None:
 LAUNCH_KEYS = (
     "name", "dir", "adapter", "profile", "repo", "worktree", "argv", "unattended", "prompt", "capabilities",
     "lane", "role", "ledger", "team", "project", "run_until", "wrapup_prompt", "pause_prompt", "resume_prompt",
-    "seat", "builtin", "review", "context_bound", "prompt_from", "start_context", "start_parts", "run_only",
+    "seat", "builtin", "context_bound", "prompt_from", "start_context", "start_parts", "run_only",
     "scale",
     "login", "seat_model", "login_list", "stage", "permission_prompts",
 )  # fmt: skip
@@ -1009,14 +1008,6 @@ def _lane(refs: list[str]) -> list[str]:
         return ["free-pick", *owners]
     # deduped after canonicalisation: `--lane TD-027,td-27` is one reference, so the record keeps it once
     return [*dict.fromkeys(_ref(r) for r in refs), *owners]
-
-
-def _review(review: Any) -> dict[str, Any] | None:
-    """A role preset's `review:` as the record keeps it (design §4.9b *The reader*, TD-093)."""
-    try:
-        return normalize_review(review)
-    except ValueError as e:
-        raise RpcError(str(e)) from None
 
 
 def _scale(scale: Any) -> dict[str, Any] | None:

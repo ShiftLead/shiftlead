@@ -323,7 +323,6 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     repos_of,  # noqa: F401
     restart_note,  # noqa: F401
     role_icons,  # noqa: F401
-    role_review,
     routed_around,  # noqa: F401
     rpc,  # noqa: F401
     run_log_name,
@@ -340,7 +339,6 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     suggested_answers,  # noqa: F401
     suggested_heads,  # noqa: F401
     team_brief_ids,
-    team_reader,  # noqa: F401
     teams_for_form,  # noqa: F401
     teams_view,  # noqa: F401
     templates,  # noqa: F401
@@ -4550,7 +4548,6 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                     standing,
                     now,
                     sessions,
-                    [g["members"] for g in serving],
                     str(info.get("home") or hosts.home_name()),
                 )
             rel = (r.get("ledger") or {}).get("path") or ""
@@ -5519,20 +5516,6 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
         """**Repo**'s choices on the picked host, re-read when Host changes (§4.5a, TD-294)."""
         return await repos_on(host)
 
-    @app.get("/api/team_review")
-    async def api_team_review(team: str = "", dir: str = "", host: str = ""):
-        """The line under New session's **Team** picker (design §4.5a): the reader a session started
-        in `team` from `dir` gets when its role has none — `dir`'s repo read on the picked host."""
-        if not team:
-            return {"review": None, "line": ""}
-        if (h := away_host(host)) and dir.strip():
-            try:
-                cfg = await config_on(call, h, dir.strip())
-            except ValueError as e:
-                return {"review": None, "line": f"⚠ {e}"}
-            return await asyncio.to_thread(team_reader, team, dir, cfg)
-        return await asyncio.to_thread(team_reader, team, dir)
-
     @app.get("/api/team_line")
     async def api_team_line(team: str = "", line: str = ""):
         """New session's **member line** fill (design §4.5a, §4.9 *A member started from the form*, TD-1167):
@@ -5705,13 +5688,6 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
         # picker was ticked with the team's live manager when the team was picked.
         profile = "" if launch else profile or (preset.profile if preset else None) or ""
         adapter = adapter or profile_adapter(profile)
-        review = await asyncio.to_thread(role_review, preset)
-        if team.strip() and adapter != "shell":
-            got = await asyncio.to_thread(
-                team_reader, team.strip(), dir.strip(), cfg if away else None, preset.name if preset else None
-            )
-            if got.get("flow") or review is None:  # under a flow the flow's reader, its own set aside (§4.9c)
-                review = got["review"]
         text = prompt.strip() or brief
         # what the brief was made from (design §6 rule 7, TD-217): only when the brief is the preset's
         made_from = None if prompt.strip() else made_from
@@ -5743,7 +5719,6 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
             # a `with-td-` name's empty lane stays empty (§4.5 screen 12 *Beside another holder*, TD-1984)
             lane=refs or (list(preset.lane) if preset and not is_beside(name.strip()) else []),
             role=preset.name if preset else "",
-            review=review,  # who reads its PRs (design §4.9b *The reader*): the role's, else the team's
             # §4.8 *A role has a context bound*: a default one only for an unattended session (TD-249)
             context_bound=preset.bound_for(unattended == "on") if preset else None,
             **({"prompt_from": made_from} if made_from else {}),
@@ -6205,14 +6180,9 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
             roles = (await asyncio.to_thread(org_here))[0].roles
             # a machine node's config reads across the link, blocking on this loop: a worker thread's
             preset = await asyncio.to_thread(repoconfig.resolve_role, cfg, plan["role"], roles)
-            review = await asyncio.to_thread(role_review, preset)
-            if team:  # a role's own `review:` wins, else the team's reader (§4.9) — under a flow, the flow's (§4.9c)
-                got = await asyncio.to_thread(team_reader, team, root, node_cfg, preset.name)
-                if got.get("flow") or review is None:
-                    review = got["review"]
         except (KeyError, ValueError) as e:
             raise HTTPException(400, str(e).strip('"')) from None
-        except OSError as e:  # the node stopped answering between the plan and the role or its reader
+        except OSError as e:  # the node stopped answering between the plan and the role
             raise HTTPException(409, unanswered(away, str(e))) from None
         # the `project` badge, as New session's: the repo's project, from the same function (§4.9, TD-1043);
         # the badge alone, since this session starts at the prompt with no text to carry a Project block
@@ -6246,7 +6216,6 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
             capabilities=[g for g in dict.fromkeys(preset.grants) if g in GRANTS],  # as New session ticks them
             lane=[],
             role=preset.name,
-            review=review,
             context_bound=preset.bound_for(False),
             ledger=cfg.ledger,
             controllers=[plan["manager"]] if plan["manager"] else [],
@@ -6627,10 +6596,6 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
             profs, _default = profiles_mod.load()
             if preset.profile and preset.profile not in profs:
                 return await form(f"the role {preset.name} names the profile {preset.profile}, which is not defined")
-            review = await asyncio.to_thread(role_review, preset)
-            got = await asyncio.to_thread(team_reader, team, root, None, preset.name)
-            if got.get("flow") or review is None:  # as **Open a session** takes it
-                review = got["review"]
             # the `project` badge, as New session's (§4.9, TD-1043): the badge alone, not the Project block
             project, _block = await asyncio.to_thread(teams.reach_block, org, root, host_name())
             # the card as `ao card` prints it under a pane, never on a kept card (§4.5 screen 12, TD-1903), cut from
@@ -6662,7 +6627,6 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
                     capabilities=[g for g in dict.fromkeys(preset.grants) if g in GRANTS],
                     lane=[lane] if lane else [],  # none beside a holder (TD-1984)
                     role=preset.name,
-                    review=review,
                     context_bound=preset.bound_for(False),
                     ledger=cfg.ledger,
                     controllers=[manager] if manager else [],

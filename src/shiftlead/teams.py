@@ -29,7 +29,6 @@ from typing import Any
 
 from sessionorc import brief as brief_mod
 from sessionorc import logins, naming, teamstore
-from sessionorc.models import REVIEW_BOUND
 
 # The one wrap-up text (design §4.5a **Wrap up**, §4.9 `ao team stop`), kept in `sessionorc.models` since the
 # home sends it too (a sit-out, §4.9c). The UI imports it from here, so the card, the CLI and the home send
@@ -129,12 +128,10 @@ class Launch:
     tags: bool = False  # the techlead seat's `tags: true` beside its trigger: it tags its repo's entries (TD-730)
     ledger: str | None = None
     host: str = ""  # the host this session lands on; "" is the host the start runs on
-    review: dict[str, Any] | None = None  # who reads its PRs, from its role (design §4.9b *The reader*)
     context_bound: int | None = None  # tokens past which rule 5 tells it to end its run (§4.8, TD-190)
     prompt_from: dict[str, Any] | None = None  # what `prompt` was made from (§6 rule 7, TD-217)
     # its role's own `review:` was set aside under the team's flow (the first shape's item 2, §4.9c *What this
     # replaces*)
-    set_aside: bool = False
     unlisted: bool = False  # no agent-cadence to list the person's layers (§4.8, TD-1016): said once at start
     pool_size: int = 0  # a pool member's definition's member count, for its held line (§4.9b, TD-1476)
     scale: str = ""  # an extra's line or seat (§4.9 *Scaling with the work*, TD-1545): written held, `scale: {line}`
@@ -170,7 +167,6 @@ class Launch:
             "supervised": True,
             # a seat's ending is its own: the record says it is one, so no crash restart acts on it
             **({"seat": self.seat_params()} if self.trigger else {}),
-            **({"review": dict(self.review)} if self.review else {}),
             **({"context_bound": self.context_bound} if self.context_bound else {}),
             **({"prompt_from": self.prompt_from} if self.prompt_from else {}),
             **({"scale": {"line": self.scale}} if self.scale else {}),
@@ -859,30 +855,6 @@ class Compiled:
     cfg: repoconfig.RepoConfig | None = None  # the home repo's file, for what `flow_redundant` reads
     readers: dict[str, str] = field(default_factory=dict)  # a review seat's role → its name (`_readers`)
 
-    @property
-    def reader(self) -> dict[str, Any] | None:
-        """The reader a member stage's role gets (the first shape's item 2): the techlead on the repos' `held:` when the
-        flow holds a review stage the team can staff — never a `review:` with no `held:`, which would hold every path —
-        else None. A flow whose review is more than the techlead on every held path — another seat's stage, a stage
-        naming a path set, more than one — gives the chain (§4.9c *What this replaces*,
-        the first shape's "The record carries the chain", TD-315): one link per review stage in the flow's order,
-        `reader` the seat's name, `held` that stage's paths; None where a stage has no reader or nothing to hold,
-        which the start refuses in its own words."""
-        stages = self.flow.review_stages
-        if not stages:
-            return None
-        if len(stages) == 1 and stages[0].role == flowdefs.REVIEW_ROLE and not stages[0].held:
-            if not self.techlead or not self.held:
-                return None
-            return {"reader": "techlead", "held": sorted(self.held), "bound": REVIEW_BOUND}
-        links = []
-        for st in stages:
-            paths = repoconfig.held_for(self.cfg, st.held) if self.cfg is not None else None
-            if not (who := self.readers.get(st.role)) or not paths:
-                return None
-            links.append({"stage": st.name, "reader": who, "held": sorted(paths)})
-        return {"chain": links, "bound": REVIEW_BOUND}
-
     def sits_out(self, role: str) -> bool:
         """A member of `role` sits out: its role is a member stage's of another listed flow and of no
         stage of the current one (§4.9c *What this replaces*, the first shape's "Members the flow does not use sit
@@ -917,12 +889,6 @@ def compiled(org: orgmod.Org, team: orgmod.TeamDef, host: str, here: str, files:
         cfg=cfg,
         readers=_readers(team),
     )
-
-
-def chain_line(review: dict[str, Any]) -> str:
-    """A chain's readers in the order they read, for the line a session started into the team is
-    told (§4.9c, TD-315): *ui-reader-ao-1 on src/shiftlead/ui/\\*\\*, then techlead-ao-1 on …*."""
-    return ", then ".join(f"{x['reader']} on {', '.join(x['held'])}" for x in review.get("chain") or [])
 
 
 def _readers(team: orgmod.TeamDef) -> dict[str, str]:
@@ -979,10 +945,9 @@ def flow_redundant(
     """What `ao org check` warns of, per team, under its current flow (design §4.9c *What this replaces*, the first
     shape's "What is shown"):
     each key written that the flow would fill with the same value — what a repo may delete. A
-    member's `lane:` equal to its stage's, compared in its written order (its pick order);
-    `entries.feature` equal to the role of the stage whose lane holds `design-first` (the first shape's item 4); and a
-    member stage's role's `review:` in the repo's own `roles:` equal to the reader the flow gives (the first shape's
-    item 2), its `held` compared as a set. A team with no usable current flow warns of nothing."""
+    member's `lane:` equal to its stage's, compared in its written order (its pick order), and
+    `entries.feature` equal to the role of the stage whose lane holds `design-first` (the first shape's item 4). A team
+    with no usable current flow warns of nothing."""
     under = compiled(org, team, host, here, files)
     if under is None:
         return []
@@ -1000,22 +965,6 @@ def flow_redundant(
         out.append(
             f"team {team.name}: entries.feature: {design.role} is what flow {flow.name} fills — {src} may drop it"
         )
-    reader, cfg = under.reader, under.cfg
-    if reader is None or cfg is None:
-        return out
-    roles = dict.fromkeys(m.role for m in team.members if m.role)
-    for role in roles:
-        stage = flow.stage_of(role)
-        review = (cfg.roles.get(role) or {}).get("review")
-        if stage is None or stage.review or not review:
-            continue
-        same = review.get("reader") == reader.get("reader") and review.get("bound", REVIEW_BOUND) == reader["bound"]
-        if same and set(review.get("held") or ()) == set(reader.get("held") or ()):
-            where = cfg.path.name if cfg.path else repoconfig.FILE
-            out.append(
-                f"team {team.name}: {role}'s review: in {where} is the reader flow {flow.name} gives — "
-                f"the repo may drop it (a session outside a flow still reads it)"
-            )
     return out
 
 
@@ -1066,12 +1015,6 @@ def _launch(  # noqa: C901 — TD-3726
         lane = list(member.lane)
     else:
         lane = list(stage.lane) if stage is not None and stage.lane else list(role.lane)
-    # the first shape's item 2 (§4.9c *What this replaces*): under a flow every role's own `review:` is set aside, and a
-    # member stage's role takes the flow's reader; a seat, the manager and a member outside the flows take none
-    review = dict(role.review) if role.review else None
-    if under is not None:
-        member_stage = stage is not None and not stage.review and not lead and not seat
-        review = under.reader if member_stage else None
     told = None
     if under is not None:  # `{flow}` draws every review stage with its seat and its paths (§4.9c, TD-315)
         links = flowdefs.review_links(under.flow, under.cfg, under.readers, techlead)
@@ -1119,79 +1062,11 @@ def _launch(  # noqa: C901 — TD-3726
         trigger=_trigger(member) if seat or (lead and member.on_call) else None,
         ledger=cfg.ledger,
         host=host if host != here else "",
-        review=review,
         # a seat takes no default bound (§4.8 *The bound has two layers*): only one its role's definition wrote
         context_bound=None if seat and role.context_default else role.context_bound,
         prompt_from=prompt_from,
-        set_aside=under is not None and bool(role.review),
         unlisted=unlisted,
     )
-
-
-def team_review(team: orgmod.TeamDef, roles: dict[str, Any]) -> dict[str, Any] | None:
-    """The reader a person's session in the team takes when its role carries no `review:` of its own
-    (design §4.9 *A person in the team*, TD-160): `{reader: techlead, held, bound}` when the
-    definition holds a techlead seat — `held` the union of the `held:` lists of the team's member
-    roles, so a person is held to the paths its workers are held to, no more — else None. `roles`
-    maps a member role's name to its resolved role (anything with `.review`); a role it lacks, or
-    one with no `review:`, adds nothing, and a team whose members hold no path gives None."""
-    if team.techlead is None:
-        return None
-    held: set[str] = set()
-    for m in team.members:
-        review = getattr(roles.get(m.role), "review", None)
-        if review:
-            held.update(review.get("held") or [])
-    if not held:
-        return None
-    return {"reader": "techlead", "held": sorted(held), "bound": REVIEW_BOUND}
-
-
-def flow_review(
-    org: orgmod.Org,
-    team: orgmod.TeamDef,
-    cfg: repoconfig.RepoConfig,
-    role: str | None = None,
-    *,
-    read: repoconfig.Reader | None = None,
-) -> tuple[bool, dict[str, Any] | None]:
-    """The reader a session started into `team` outside a start takes under the team's current flow
-    (the first shape's items 2 and 3, design §4.9c *What this replaces*): `(True, reader)` when the team runs a usable
-    flow — a person's session (`role` None) and a member stage's role take the flow's reader, any other role none, its
-    own `review:` set aside — else `(False, None)`, and the caller keeps today's rule. `cfg` is the team's repo."""
-    name = current_flow(team)
-    try:
-        flow = flowdefs.load(name, cfg, org.roles, read=read) if name else None
-    except (OSError, ValueError):
-        return False, None
-    if flow is None or not flow.usable:
-        return False, None
-    # `listed` is the current flow alone: only `.reader` is read here, never `.sits_out`
-    c = Compiled(
-        flow=flow,
-        held=list(cfg.held or ()),
-        listed=[flow],
-        techlead=team.techlead is not None,
-        cfg=cfg,
-        readers=_readers(team),
-    )
-    stage = flow.stage_of(role) if role else None
-    takes = role is None or (stage is not None and not stage.review)
-    return True, c.reader if takes else None
-
-
-def team_roles(team: orgmod.TeamDef, cfg: repoconfig.RepoConfig, overlay: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    """The team's member roles resolved against one repo's file and the org's overlay, for
-    `team_review`: a role that does not resolve there is left out, never an error — the reader is a
-    safety net, and a start must not fail on a role it would only have read."""
-    out: dict[str, Any] = {}
-    for m in team.members:
-        if m.role and m.role not in out:
-            try:
-                out[m.role] = repoconfig.resolve_role(cfg, m.role, overlay)
-            except (KeyError, ValueError):
-                continue
-    return out
 
 
 def _trigger(member: Spec) -> dict[str, Any]:
@@ -1407,14 +1282,8 @@ def plan(  # noqa: C901 — TD-3726
             )
     p.extras = _extras(team, p, under, seen)
     _check_flows(org, team, host, here, files)
-    if under is not None:
-        # the first shape's item 2 (§4.9c *What this replaces*): a role's own `review:` set aside under a flow is said
-        # once, at start
-        aside = sorted({x.role for x in p.launches if x.set_aside})
-        for role in aside:
-            p.notes.append(f"{role}'s review: set aside — the flow says what waits")
-        if p.sit_out:
-            p.notes.append(f"{', '.join(p.sit_out)}: sits out under {under.flow.name}")
+    if under is not None and p.sit_out:
+        p.notes.append(f"{', '.join(p.sit_out)}: sits out under {under.flow.name}")
     # One line per finding, not per session: a team's members share a brief, and four copies of
     # the same sentence is how a warning gets ignored.
     by_finding: dict[str, list[str]] = {}

@@ -47,7 +47,7 @@ from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
-from sessionorc.models import GRANTS, normalize_context, normalize_review, owner_word
+from sessionorc.models import GRANTS, normalize_context, owner_word
 
 FILE = paths.REPO_FILE
 # Keys the file once carried and nothing ever read (TD-149 (1)): each is decided elsewhere, so a
@@ -797,7 +797,6 @@ class Role:
     label: str | None = None  # the display label (§4.8 *The names*); None is the default, `display`
     message: str | None = None  # when to message it (§4.8, TD-171): one sentence, or None for none
     controllers: list[str] = field(default_factory=list)
-    review: dict[str, Any] | None = None  # who reads its PRs (design §4.9b *The reader*, TD-093)
     kind: str = DEFAULT_KIND  # §4.9c (TD-309): `worker`, `seat`, `manager` or `plain`, from its definition
     context_bound: int | None = None  # tokens past which §6 rule 5 tells it to end its run (§4.8, TD-190)
     context_default: bool = False  # no layer said `context:`: the bound is `DEFAULT_CONTEXT`'s (TD-249)
@@ -1397,12 +1396,9 @@ def _role_block(name: str, raw: Any, where: str) -> dict[str, Any]:  # noqa: C90
             # it was set is kept, so `ao org check` can name the file the block came from
             out[k] = True
         elif k == "review":
-            # §4.9b *The reader* (TD-093): checked by the one function the host agent also applies,
-            # so a typo is a line naming the key when the file is read, never a PR nobody holds
-            try:
-                out[k] = normalize_review(v, chain=False)
-            except ValueError as e:
-                raise ValueError(f"{here}.{e}") from None
+            # §4.8: the reader chain is gone (TD-4753), so the key is accepted and read by nothing; only that it was
+            # set is kept, so `ao org check` can name the file the block came from
+            out[k] = True
         elif k == "context":
             # §4.8 *A role has a context bound* (TD-190): `{bound: 200k}`, or `none` to take a
             # built-in's away — checked by the one function the host agent's create applies too
@@ -1544,8 +1540,9 @@ def visible(roots: Collection[Path | str] = ()) -> list[dict[str, Any]]:
                     row["problems"] = [str(e)]
                 else:
                     row["usable"] = True
-                    # a `prompts:` it still sets is read by nothing (§4.8 *A role carries no prompts*, TD-3248)
+                    # a `prompts:` or `review:` it still sets is read by nothing (§4.8 *A role carries no prompts*)
                     row["prompts"] = bool(block.get("prompts"))
+                    row["review"] = bool(block.get("review"))
             out.append(row)
     return out
 
@@ -1609,13 +1606,6 @@ def resolve_role(cfg: RepoConfig, name: str, roles_overlay: dict[str, dict[str, 
             role.guide = block["guide"] or DEFAULT_GUIDE
         if "message" in block:
             role.message = block["message"]
-        if "review" in block:
-            # every layer through the one check — the org's `roles:` is checked when read too (TD-149), and
-            # `normalize_review` is idempotent, so a second pass over its output changes nothing
-            try:
-                role.review = normalize_review(block["review"], chain=False)
-            except ValueError as e:
-                raise ValueError(f"{src} roles.{name}.{e}") from None
         if "context" in block:
             try:
                 role.context_bound = normalize_context(block["context"])

@@ -102,14 +102,14 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
       {%- endif %}
       {# design §4.5a New session **Team** picker (§4.9 *A person in the team*, TD-160, built by TD-173):
          picking one narrows the Directory list to the team's checkouts, filters Role to its roles
-         plus `plain`, ticks its live manager under Controllers, starts a role under you, and says
-         which reader the session's held PRs get. The terminal's form is `ao new --team`. #}
+         plus `plain`, ticks its live manager under Controllers and starts a role under you.
+         The terminal's form is `ao new --team`. #}
       <div class="field"><label>Team</label>
         <select class="input" name="team" id="team">
           <option value="">none</option>
           {% for t in form_teams %}<option value="{{ t.name }}"{% if t.name == prefill.team %} selected{% endif %} data-dirs='{{ t.dirs | tojson }}' data-roles="{{ t.roles | join(',') }}" data-manager="{{ t.manager }}" data-host="{{ t.host }}" data-lines='{{ (t.lines or []) | tojson }}' data-notrunning="{{ t.not_running }}" data-logins='{{ (t.logins or []) | tojson }}'>{{ t.name }}{% if t.host != host %} · on {{ t.host }}{% endif %}</option>{% endfor %}
         </select>
-        <span class="note" id="teamnote">optional: its badge and group, its manager as a controller, the team's techlead for its held PRs</span>
+        <span class="note">optional: its badge and group, and its manager as a controller</span>
       </div>
       {#- **Repo** (§4.5a New session **the form**, TD-284 slice 4; TD-294): the registered checkouts on the picked host,
           narrowed by Team, each *name · path*; the last choice, *another directory…*,
