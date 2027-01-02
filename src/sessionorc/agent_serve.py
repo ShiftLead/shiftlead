@@ -30,8 +30,6 @@ from sessionorc import (
     stall,
     termhome,
 )
-from sessionorc import cadence as cadence_mod
-from sessionorc import held as held_mod
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import (
     LOGIN_ACTS,
@@ -47,7 +45,6 @@ from sessionorc.instants import instant
 from sessionorc.models import (
     Session,
     context_over_text,
-    now_iso,
 )
 
 
@@ -791,17 +788,7 @@ class ServeMixin:
             # and the context bound's clause (§6 rule 5, TD-190): a member working past its bound is
             # not interrupted, so every reply it reads says so
             over = context_over_text({"context": s.context, "context_bound": s.context_bound}) if s else ""
-            # and rule 10's clause (TD-258): an open PR of its own fails the cadence check
-            failing = cadence_mod.clause(s.checks) if s is not None and s.supervised and s.seat is None else ""
-            # and rule 11's (TD-258): a held PR of its own merged without its read — said once, on
-            # this reply, to a member the tick has not typed it to; it rides the same field
-            if s is not None and s.supervised and (crossed := held_mod.untold(s.held_missed)):
-                reader = str((s.review or {}).get("reader") or "")
-                failing = "; ".join(x for x in (failing, held_mod.clause(crossed, reader)) if x)
-                for c in crossed:
-                    c["told"] = now_iso()
-                self._save(s)
-            if s is not None and ((n := s.unread()) or owed or over or failing):
+            if s is not None and ((n := s.unread()) or owed or over):
                 # The same line carries the debt (design §4.10 *Outcomes*): *briefs are skimmed, a
                 # refusal is not*, and this is the cheapest thing that is neither.
                 resp["mail"] = {"unread": n, "wake_budget_spent": s.wake_budget_spent()}
@@ -809,8 +796,6 @@ class ServeMixin:
                     resp["mail"]["owed"] = owed
                 if over:
                     resp["mail"]["context"] = over
-                if failing:
-                    resp["mail"]["cadence"] = failing
         return resp
 
     async def _create_on_node_for_part(self, params: dict[str, Any], caller: Any, target: str) -> Any:

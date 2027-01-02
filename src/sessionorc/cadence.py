@@ -1,12 +1,9 @@
-"""Design §6 *Keeping a team running*, rule 10 (TD-247, TD-258): the cadence check as a policy of
-the tick. The script's verdict needs no reader — `scripts/check_cadence.py --pr <n> --json` gives a
-status per row — so the home runs it on every `done` a supervised member reports with a PR, keeps
-what it read on the record's `checks`, and tells the member in fixed words. Nothing here is typed
-by a session, and the words name the script's `rule` field, never its `detail`.
+"""agent-cadence as the host agent reads it: its gate, its pin and its precheck (design §5 *The seams*,
+TD-1011). The gate is `scripts/check_cadence.py --pr <n> --json`, which the stage merge, the sync merge and
+the home's own merges run (`check`).
 
-The gate is agent-cadence's script (§5 *The seams*, TD-1011): there is no `gate:` key, and in
-agent-cadence's own source it is the script under `files/`. A checkout without it has no gate and is
-unserved (§5): the home runs nothing there and writes nothing on the record.
+The gate is agent-cadence's script: there is no `gate:` key, and in agent-cadence's own source it is the script
+under `files/`. A checkout without it has no gate and is unserved (§5): the home runs nothing there.
 
 A repo that pins agent-cadence (`docs/cadence.toml`'s `[agent-cadence]`, dev-cadence TD-129) carries no copy:
 its gate is the pinned tree's script, run through **the resolver** (`command`, §5 *How the readers find
@@ -27,10 +24,6 @@ import time
 import tomllib
 from pathlib import Path
 from typing import Any
-
-from sessionorc import held as held_mod
-from sessionorc import naming
-from sessionorc.models import PERSON, Session
 
 SCRIPT = "scripts/check_cadence.py"
 VERDICTS = ("pass", "fail", "unknown")
@@ -387,26 +380,6 @@ def head(root: Path | str, pr: int, timeout: float = 20.0) -> tuple[str, str] | 
     return sha, state
 
 
-def head_from(reading: Any, pr: int) -> tuple[str, str] | None:
-    """The PR's head and state from the repo's PR reading (`reports.pr_reading`, kept by the home's
-    repo pass): its open PRs and every PR it saw close in the month — so a PR is asked of `gh` no
-    more often than that reading reads it (TD-332). None for a reading that failed, or one that does
-    not hold the PR or its head (a reading older than the PR, or written before it kept heads)."""
-    if not isinstance(reading, dict) or "error" in reading:
-        return None
-    for row in (*(reading.get("open") or []), *(reading.get("recent") or [])):
-        if isinstance(row, dict) and row.get("number") == pr:
-            sha, state = str(row.get("head") or ""), str(row.get("state") or "")
-            return (sha, state) if sha and state in STATES else None
-    return None
-
-
-def settled(old: dict[str, Any] | None) -> bool:
-    """Whether an entry's PR no longer moves — merged, or closed unmerged — so its read stands until a
-    new `done` names the PR (TD-332: a closed one was asked for its head on every pass)."""
-    return bool(old and (old.get("merged") or old.get("closed")))
-
-
 def check(
     root: Path | str,
     pr: int,
@@ -450,115 +423,3 @@ def parse(text: str, pr: int) -> dict[str, Any] | None:
         return None
     rows = [r for r in got.get("rows") or [] if isinstance(r, dict)]
     return {"verdict": got["verdict"], "failed": [str(r.get("rule")) for r in rows if r.get("status") == "fail"]}
-
-
-def entry_of(checks: list[dict[str, Any]], pr: int) -> dict[str, Any] | None:
-    return next((c for c in checks if c.get("pr") == pr), None)
-
-
-def stale(old: dict[str, Any] | None, done_at: str) -> bool:
-    """Whether the entry must be looked at again **without asking for the head**: never read, an
-    `unknown` kept from the last cadence, or a `done` naming the PR after the read. A merged PR's
-    head no longer moves, so a settled read of one stands."""
-    return old is None or old.get("verdict") == "unknown" or done_at > str(old.get("at") or "")
-
-
-def record(
-    old: dict[str, Any] | None, pr: int, sha: str, merged: bool, got: dict[str, Any], at: str, *, closed: bool = False
-) -> dict[str, Any]:
-    """The entry one read leaves: `{pr, at, sha, verdict, failed}`, `merged` once the PR is (`closed`
-    once it is closed unmerged), and
-    the marks. **`pass`** removes `row` and `told`. **`fail`** on a merged PR — which no re-report
-    cures — or read again after the member was told (`told`, whatever was read in between but a
-    pass) sets `row`, the Inbox row's mark. A PR **closed unmerged** never has `row`: nothing can
-    cure its fail, and nobody need (TD-1908). **`unknown`** tells nothing and changes no mark.
-    `read_by` is carried."""
-    new: dict[str, Any] = {"pr": pr, "at": at, "sha": sha, "verdict": got["verdict"], "failed": list(got["failed"])}
-    if merged:
-        new["merged"] = True
-    elif closed:
-        new["closed"] = True
-    for key in ("told", "row", "read_by"):
-        if old and old.get(key):
-            new[key] = old[key]
-    if got["verdict"] == "pass":
-        new.pop("row", None)
-        new.pop("told", None)  # a fail after a pass is a first fail again, and told anew
-    elif got["verdict"] == "fail" and (merged or new.get("told")):
-        new.setdefault("row", at)
-    if closed and not merged:
-        new.pop("row", None)
-    return new
-
-
-def rows(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The entries the **Inbox row: cadence check failed** draws (§4.5a): one row a PR — never one
-    closed unmerged, whose `row` an older read may still carry (TD-1908)."""
-    return [c for c in checks if c.get("row") and not (c.get("closed") and not c.get("merged"))]
-
-
-def dismiss(checks: list[dict[str, Any]], pr: int) -> tuple[list[dict[str, Any]], bool]:
-    """Dismiss's write: `row` taken off the PR's entry, which stays as the record of the read —
-    `told` kept, so a fail read later — at a new head, or after a new `done` names the PR — is
-    the row again. The list, and whether
-    a row stood."""
-    stood = any(c.get("pr") == pr and c.get("row") for c in checks)
-    return [{k: v for k, v in c.items() if k != "row"} if c.get("pr") == pr else c for c in checks], stood
-
-
-def untold(c: dict[str, Any]) -> bool:
-    """A first fail the member has not been told of. A merged PR's fail is the row's, not a line's,
-    and one closed unmerged is nobody's (TD-1908)."""
-    return c.get("verdict") == "fail" and not c.get("told") and not c.get("merged") and not c.get("closed")
-
-
-def _what(c: dict[str, Any]) -> str:
-    return ", ".join(str(r) for r in c.get("failed") or []) or "no row named"
-
-
-def line(c: dict[str, Any], ref: str) -> str:
-    """The fixed line typed into an idle member's composer."""
-    return (
-        f"[shiftlead] PR #{c['pr']} failed the cadence check: {_what(c)} — fix it, then report "
-        f"`ao progress done {ref} --pr {c['pr']}` again"
-    )
-
-
-def clause(checks: list[dict[str, Any]]) -> str:
-    """The clause at the end of every `ao` reply while an open PR of the member's fails: *PR #842
-    fails the cadence check: review, ledger*. "" when none does — a merged PR's fail is the row's,
-    and one closed unmerged is nobody's (TD-1908)."""
-    return "; ".join(
-        f"PR #{c['pr']} fails the cadence check: {_what(c)}"
-        for c in checks
-        if c.get("verdict") == "fail" and not c.get("merged") and not c.get("closed")
-    )
-
-
-def read_by(s: Session, pr: int, extras: dict[str, str] | None = None) -> str | None:
-    """Who read the PR, as the home alone knows it (§4.9b *The reader*): the sender of a `reply` on
-    the thread of an `ask` of this record's that carries `pr`, when that sender was one the ask
-    named and is not the person. None otherwise — the `review` row is then *recorded*, the
-    script's own word for a comment that was posted, and never *verified*. `extras` (`held.extras_of`)
-    reads an extra seat as its seat, so an extra's reply to an ask of its seat is a read (§4.9, TD-1547)."""
-    asks = {e.root or e.id: e for e in s.outbox if e.kind == "ask" and e.pr == pr}
-    for r in s.inbox:
-        ask = asks.get(r.root) if r.kind == "reply" else None
-        if ask is None or r.from_ == PERSON:
-            continue
-        if held_mod.as_seat(r.from_, extras) in {held_mod.as_seat(x, extras) for x in ask.to}:
-            return r.from_
-    return None
-
-
-def _bare(address: str) -> str:
-    return naming.split_address(address)[0]
-
-
-def said(c: dict[str, Any]) -> str:
-    """One check as `ao status -v` prints it: *#842 fail: review, ledger · review recorded*."""
-    text = f"#{c.get('pr')} {c.get('verdict')}"
-    if c.get("verdict") == "fail":
-        text += f": {_what(c)}"
-    who = c.get("read_by")
-    return text + (f" · review read by {who}" if who else " · review recorded")

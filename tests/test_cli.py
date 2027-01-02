@@ -1354,10 +1354,10 @@ def test_the_manager_brief_reads_the_records_each_round_and_ends_the_team_itself
 
 
 def test_the_manager_brief_names_none_of_the_four_jobs_the_tick_took():
-    """TD-258 slice 6, design §6 *What is left is judgement* and rules 10–12: the cadence check, the
-    merged-held-PR check, the relay of a convention change and the chase of an owed outcome are the
-    tick's, so the preset tells a manager to do none of them and to read the marks the policies leave instead. This
-    repo's own manager supplement is archived since the switch-over (TD-2531)."""
+    """TD-258 slice 6, design §6 *What is left is judgement* and rules 10–12: the chase of an owed outcome is the
+    tick's, and no cadence check, merged-held-PR check or convention relay runs (rules 10–12 have no rule), so the
+    preset tells a manager to do none of the four. This repo's own manager supplement is archived since the
+    switch-over (TD-2531)."""
     root = pathlib.Path(__file__).parents[1]
     text = (root / "src/shiftlead/briefs/manager.md").read_text()
     for gone in (
@@ -1370,12 +1370,11 @@ def test_the_manager_brief_names_none_of_the_four_jobs_the_tick_took():
     ):
         assert gone not in text, gone
     assert "one `ao send --wait` naming the PR" not in text
-    assert "`held_missed`" in text  # the template says it (TD-114)
     # rule 4 types into no node's pane, so the one line a manager still sends is to a member on another host
     assert "except to a member on another host" in text and "for the debt alone" in text
-    assert "`checks` in `--json`" in text and "`held_missed` on the member's record" in text
-    assert "**The reminder is the host agent's**" in text and "as a `system` note" in text
-    assert "say *recorded*, never *verified*" in text  # rule 10: the review row is self-attested
+    assert "**The reminder is the host agent's**" in text
+    assert "design §6 rules 10–12 have no rule" in text and "`held_missed`" not in text
+    assert "say *recorded*, never *verified*" in text  # the review row is self-attested
     steps = [ln[:2] for ln in text.splitlines() if ln[:1].isdigit() and ln[1:3] == ". "]
     assert steps == ["1.", "2.", "3.", "4.", "5."]  # the relay step went, the round's end is step 5
 

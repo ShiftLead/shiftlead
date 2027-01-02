@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from conftest import park_ticks, wait_for
 
-from sessionorc import build, cadence, conventions, paths, sessionbin
+from sessionorc import build, cadence, paths, sessionbin
 from sessionorc.agent import HostAgent
 from sessionorc.client import LocalClient
 
@@ -289,9 +289,9 @@ async def test_a_pane_with_no_answering_bin_keeps_the_agents_directory(agent, ve
 
 @pytest.mark.unit
 def test_an_unpinned_repos_scripts_run_under_the_agents_own_interpreter(tmp_path, monkeypatch):
-    """The conventions read, the precheck's argv and the merge gate's: the units' `python3` is the system's."""
+    """The precheck's argv and the merge gate's: the units' `python3` is the system's."""
     (tmp_path / "scripts").mkdir()
-    for rel in (conventions.SCRIPT, cadence.SCRIPT, f"scripts/{cadence.PRECHECK_SCRIPT}"):
+    for rel in (cadence.SCRIPT, f"scripts/{cadence.PRECHECK_SCRIPT}"):
         (tmp_path / rel).write_text("")
     ran = []
 
@@ -300,12 +300,11 @@ def test_an_unpinned_repos_scripts_run_under_the_agents_own_interpreter(tmp_path
         return subprocess.CompletedProcess(argv, 2, "", "")
 
     monkeypatch.setattr(subprocess, "run", run)
-    conventions.read(tmp_path)
     cadence.check(tmp_path, 7)
     (argv, _env), _why = cadence.precheck_script(tmp_path)
     got = [a for a in [*ran, argv] if a[0] != "git"]
-    assert [a[0] for a in got] == [sys.executable] * 3
-    assert [a[1] for a in got] == [conventions.SCRIPT, cadence.SCRIPT, f"scripts/{cadence.PRECHECK_SCRIPT}"]
+    assert [a[0] for a in got] == [sys.executable] * 2
+    assert [a[1] for a in got] == [cadence.SCRIPT, f"scripts/{cadence.PRECHECK_SCRIPT}"]
     # the lines a person or a session types keep the word: they run on their own PATH
     assert cadence.precheck_typed(tmp_path, 7).startswith("python3 ")
     assert "python3 scripts/" in cadence.precheck_person(tmp_path, 7)

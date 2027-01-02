@@ -1,6 +1,6 @@
 """Whether a PR waits for its reader (design §4.9b *The reader*, TD-093): the author's own `ao`
 reads its record's `review` and checks the PR's changed files against `held:`. For that read the host agent only
-stores the setting; once the PR has merged, the home checks the same thing itself (§6 rule 11).
+stores the setting.
 
 `held:` is a list of path globs: a pattern names paths from the repo root, `**` spans any number
 of directories, `*` and `?` stay inside one, and a pattern ending in `/` names everything under
@@ -15,9 +15,8 @@ from collections.abc import Callable
 from functools import lru_cache
 from typing import Any
 
-# the glob match, the files read and `addressed` are `sessionorc`'s since §6 rule 11 reads them at
-# the home (TD-258 slice 2; TD-349 for a chain): the package rule runs one way, so `ao pr held`
-# reads them from there
+# the glob match, the files read and `addressed` are `sessionorc`'s, which reads them at the home too:
+# the package rule runs one way, so `ao pr held` reads them from there
 from sessionorc.held import GH_TIMEOUT, addressed, held_paths, match, matches, pr_files  # noqa: F401
 from sessionorc.models import PERSON, review_links
 

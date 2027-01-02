@@ -474,7 +474,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     `files_commit` is at or after the oldest agent-cadence commit this build reads (*Which agent-cadence*,
     below); under dev-cadence TD-129, the pin in `docs/cadence.toml`, resolved (*How the readers find
     agent-cadence*, below);
-  - **the gate**, agent-cadence's `check_cadence.py` (§6 rule 10);
+  - **the gate**, agent-cadence's `check_cadence.py` (*The gate is no key*, below);
   - **the ledger**, in ledgerboard format at `ledger:` — a file, or a v2 directory of one file per entry
     (§4.4 *Either layout*; default `docs/ledger` where that is a directory, else `docs/technical_debt.md`) — the format
     `ShiftLead/ledgerboard`'s `SPEC.md` defines and its package reads — the one parser,
@@ -487,7 +487,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   counts registered repos' locks (*Which agent-cadence*'s raise, TD-1016's) passes over it. **In the
   source every agent-cadence path a reader names is under `files/`** — `files/docs/cadence.md`,
   `files/scripts/check_cadence.py`, `ledger.py`, `cadence_changes.py`, `ledgerboard.py`,
-  `cadence_layer.py` — and every copy-era reader (the slots, rule 12's relay, the ledgerboard header,
+  `cadence_layer.py` — and every copy-era reader (the slots, the ledgerboard header,
   the layer listing) and the resolver prefix it there, as §4.4's id counter reads
   `files/scripts/ledger_next_id.py`.
 
@@ -546,7 +546,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     the checkout and judged by its exit code — in a repo that pins agent-cadence the pinned tree's, through the
     resolver (said *agent-cadence run check_cadence.py*, *How the readers find agent-cadence*), in agent-cadence's
     own source its `files/` copy, and only in a repo that keeps synced copies `python3 scripts/check_cadence.py`
-    (`cadence.check`) — its rows kept on the record's checks entry (§6 rule 10).
+    (`cadence.check`).
     A repo's own extra check is agent-cadence's precheck (cadence §4.12), which the gate reads. A `gate:`
     left in a `.shiftlead.yml` is read by nothing, and `ao org check` names it (*gate: is gone — a
     repo's extra check is agent-cadence's precheck*).
@@ -712,7 +712,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     auditor's, hunter's, manager's and sweeper's templates, the stage and audit templates and the standard `design`,
     `docs`, `code` and `tests` briefs were read against their guides, and what they share with one is a step in the
     brief's own order, or reaches further than the guide's line.
-  Convention notices (§6 rule 12) run in every served repo. The SessionStart line (§4.3) is carried by
+  The SessionStart line (§4.3) is carried by
   ShiftLead's launch for every session it starts (`CADENCE_HOOK_LINE`), so a repo whose own
   `.claude/settings.json` lacks it gets a warning on the Repo page, *no SessionStart line: a session
   started outside ShiftLead misses the cadence's nudge*, and nothing more. The line has **vintages**, each
@@ -756,7 +756,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   agent, at the home, reads `ledger:`, `board:`, `worktree_setup:`, `settle:` and `held:` (and `worktree_disposable:`,
   *designed, not built*, TD-3783, which a node's host agent reads too, for the closes it runs) and the three
   requirements as it reads `promote:` (`sessionorc`'s own readers, each its key alone) — for the repo facts (§4.4: the
-  seam state and the lacks the Repo page and `ao doctor` draw), the gate run (§6 rule 10 runs at the home), the
+  seam state and the lacks the Repo page and `ao doctor` draw), the gate run (the home's), the
   write-back (§4.4: the board's path), a worktree's creation, the repo's held key (`sessionorc.held.repo_key`, §4.4
   *A held PR nobody asked is marked, never ordered*) and the Sync policy's held paths (`sessionorc.sync.held_globs`,
   §4.9c *What is the repo's*). The `shiftlead` code the host agent runs in its own process

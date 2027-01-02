@@ -43,8 +43,6 @@ from sessionorc.mail import as_person, self_decide_refusal
 # their work tree are the home's; a node's `settings.yml` is a replica nobody commits.
 # **`restart`** (§6 rule 2 *A person's restart*, TD-250): the launch record it replays and the marks it
 # clears are the home's; a node's member is closed and created from the home, over the link.
-# **`clear_mark`** (§4.5a, §6 rules 10 and 11, TD-258): Dismiss on the two rows writes `checks` and
-# `held_missed`, which the home owns on every record, a node's member's too.
 # **`relaunch`** (§4.9c *Switching*, TD-309 slice 5): the launch record it replaces and the mark it writes
 # are the home's, a node member's too.
 # **`notify_test`** (§4.10 *Told on Telegram*, TD-319): only the home sends, so a node's Send a test is
@@ -85,7 +83,6 @@ HOME_EDITS = frozenset(
         "board_reply_hand",
         "ledger_decide",
         "ledger_lift_reply",
-        "clear_mark",
         "commit_defs",
         "restart",
         "relaunch",
@@ -311,7 +308,6 @@ FORWARDED = frozenset(
         "board_reply_hand",
         "ledger_decide",
         "ledger_lift_reply",
-        "clear_mark",
         "killed_dismiss",
         "notice_offer",
         "notice_dismiss",
