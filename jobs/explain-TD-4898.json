@@ -15,7 +15,7 @@
  "waits": null,
  "verdicts": {},
  "history": [],
- "closed_at": null,
+ "closed_at": "2027-01-02T02:36:46Z",
  "due": "2027-01-02T02:15:19Z",
  "question": "348e2777bdacfda3",
  "words": {
@@ -51,5 +51,6 @@
   "design_pr": null,
   "waiting": [],
   "given": []
- }
+ },
+ "closed_holder": null
 }
