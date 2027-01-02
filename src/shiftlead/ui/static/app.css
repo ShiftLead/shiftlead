@@ -2848,6 +2848,6 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qbar .qalertbtn { color: var(--stalled-fg); background: var(--stalled-bg); border-color: var(--stalled); font-weight: 600; }
 .qpfail { display: block; color: var(--muted); }
 .qplog summary { cursor: pointer; }
-.qneedmore[hidden], .qhiddenline[hidden] { display: none; }
+.qneedmore[hidden], .qhiddenline[hidden], .qneeds .rsh[hidden] { display: none; }
 .badge.alerts { color: var(--stalled-fg); background: var(--stalled-bg); border-color: var(--stalled); }
 .qneedmore { background: none; border: 0; padding: 6px 2px; cursor: pointer; color: var(--muted); }

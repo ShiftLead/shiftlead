@@ -10876,13 +10876,30 @@
     delete el.dataset.own; delete el.dataset.left;
     AO.qNeedsTally(el.closest(".qneeds"));
   };
-  // a section's heading counts the cards it still draws, and one left with none, nothing snoozed, is not drawn
+  // a section's heading counts the cards it still draws; one with snoozed rows alone is their line and no heading, and
+  // one left with neither is not drawn
   AO.qNeedsTally = function (sec) {
     if (!sec) return;
     const here = AO.qNeedCards(sec).filter((el) => el.dataset.left === undefined);
-    const n = sec.querySelector(".qneedn");
-    if (n) n.textContent = `(${here.filter((el) => el.dataset.snoozed === undefined).length})`;
+    const open = here.filter((el) => el.dataset.snoozed === undefined).length;
+    const n = sec.querySelector(".qneedn"), head = sec.querySelector(".rsh");
+    if (n) n.textContent = `(${open})`;
+    if (head) head.hidden = !open;
     sec.hidden = !here.length;
+  };
+  // a patched section's snoozed line, its count and day the reading's words, and the heading a row coming back brings
+  // (§4.5d *Snooze stays*). Both wait while a card the reading holds snoozed is still drawn open, a pointer on it
+  AO.qNeedsLine = function (sec, from) {
+    const waits = AO.qNeedCards(from).some((r) => r.dataset.snoozed !== undefined && AO.qNeedCards(sec).some((el) =>
+      el.dataset.need === r.dataset.need && el.dataset.snoozed === undefined && el.dataset.left === undefined));
+    if (waits) return;
+    const line = sec.querySelector(".qsnoozed"), words = from && from.querySelector(".qsnoozed");
+    if (!words) { if (line) line.remove(); }
+    else if (line) line.firstChild.textContent = words.firstChild.textContent;
+    else (sec.querySelector(".qneedmore") || sec.querySelector(".qcards")).after(words.cloneNode(true));
+    const head = from && from.querySelector(".rsh");
+    if (head && !sec.querySelector(".rsh")) sec.prepend(head.cloneNode(true));
+    AO.qNeedsTally(sec);
   };
 
   // oxlint-disable-next-line complexity -- TD-3737
@@ -11942,14 +11959,21 @@
         const n = swapIn(el, r, "need:" + k);
         if (n === el) return;
         ["qoff", "qover"].forEach((c) => n.classList.toggle(c, el.classList.contains(c)));
-        n.hidden = el.hidden;
+        // a row that was snoozed, or woke, leaves for the section's line or comes out from behind it (*Snooze stays*)
+        const snoozed = n.dataset.snoozed !== undefined;
+        if (snoozed === (el.dataset.snoozed !== undefined)) n.hidden = el.hidden;
+        else n.hidden = snoozed && !$('.qsnoozeshow[aria-expanded="true"]', n.closest(".qneeds"));
         if (!left && el.dataset.own !== undefined) n.dataset.own = "1";
         const row = n.querySelector(".mailrow"), m = row && row.dataset.msg;
         AO.restoreRowErrs(n, empty && !left && AO.pressErrs[m] ? { ...errs, [m]: AO.pressErrs[m] } : errs);
-        if (row && !row.isConnected) AO.qNeedOwn(k, true);  // a press still kept takes its row off this copy too
+        if (row && !row.isConnected) {
+          AO.qNeedOwn(k, true);  // a press still kept takes its row off this copy too
+          if (snoozed) recs.delete("need:" + k);  // …and a snoozed row's copy is put in again once it is answered
+        }
         AO.remarkPresses(n); AO.reopenFolds(n);
         AO.qNeedsTally(n.closest(".qneeds"));
       });
+      $$(".qneeds", needsBox).forEach((sec) => AO.qNeedsLine(sec, reading && reading.querySelector("#" + sec.id)));
       AO.qNeedsPick(needsBox, picks, teams, servedQueue());
       markLanded();
     }

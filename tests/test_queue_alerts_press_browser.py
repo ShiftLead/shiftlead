@@ -23,6 +23,25 @@ ALLOW = state("p", "permission", call="c1", state="needs-you")
 REFUSED = state("q", "permission", call="c2", state="needs-you")
 
 
+def _snooze(entries: list, mid: str, until: str | None) -> None:
+    entries[:] = [{**e, "snoozed_until": until} if e["id"] == mid else e for e in entries]
+
+
+def _home(fake_home, entries: list, build):
+    """The fake home, storing a snooze, and refusing `q`'s decide."""
+
+    class Home(fake_home):
+        async def call(self, method, **kw):
+            if method == "inbox_snooze":
+                _snooze(entries, kw["msg"], kw.get("until"))
+                return await build()
+            if method == "decide" and kw.get("id") == "q":
+                raise AgentError("the tool had already moved on")
+            return await super().call(method, **kw)
+
+    return Home
+
+
 @pytest.fixture
 def served(tmp_path, monkeypatch):
     from shiftlead.ui import app as ui
@@ -45,15 +64,9 @@ def served(tmp_path, monkeypatch):
     monkeypatch.setattr(rows.RowsKeeper, "__init__", init)
     Fake = fake(queue(), entries)
 
-    class Refusing(Fake):
-        async def call(self, method, **kw):
-            if method == "decide" and kw.get("id") == "q":
-                raise AgentError("the tool had already moved on")
-            return await super().call(method, **kw)
-
     # the fake home holds no record: each permission is pending as its row says
     monkeypatch.setattr(ui, "permission_entry", lambda s, call: {"tool_use_id": call})
-    app = client(monkeypatch, tmp_path, Refusing).app
+    app = client(monkeypatch, tmp_path, _home(Fake, entries, lambda: build())).app
 
     async def build():
         if keepers:
@@ -63,6 +76,11 @@ def served(tmp_path, monkeypatch):
     async def drop(key: str):
         entries[:] = [e for e in entries if e["id"] != key]
         states[:] = [s for s in states if s["sid"] != key]
+        await build()
+
+    @app.get("/_test/snooze/{mid}")
+    async def snooze(mid: str):
+        _snooze(entries, mid, "2099-01-03T09:00:00+00:00")
         await build()
 
     @app.get("/_test/add/{mid}")
@@ -137,6 +155,40 @@ with sync_playwright() as p:
         out["card"] = card("q:permission")
         drop("q")
         out["later"] = card("q:permission")
+    elif name in ("snooze", "only-snoozed"):
+        def line():
+            got = pg.locator("#qalerts .qsnoozed")
+            return " ".join(got.inner_text().split()) if got.count() else ""
+        def head(): return heading() if pg.locator("#qalerts .rsh").is_visible() else ""
+        def press(k, when):
+            c = pg.locator(f'.qneed[data-need="{k}"]')
+            c.locator("summary", has_text="Snooze").click()
+            c.locator(f'[data-act="snooze"][data-when="{when}"]').click()
+            pg.wait_for_timeout(2000)
+            reread()
+        if name == "snooze":
+            press("m-other", "1h")
+            out["snoozed"] = [card("m-other"), head(), line()[:10]]
+            reread()
+            out["later"] = [card("m-other"), head()]
+            pg.locator("#qalerts .qsnoozeshow").click()
+            out["shown"] = card("m-other")
+            press("m-other", "now")
+            out["woken"] = [card("m-other"), head(), line()]
+        else:
+            for k in ("p", "q"):
+                drop(k)
+            pg.locator("#qbar button:has-text('Refresh')").click()
+            pg.wait_for_timeout(800)
+            press("m-ask", "1h")
+            press("m-other", "1h")
+            out["all"] = [head(), line()[:10]]
+            pg.reload()
+            pg.wait_for_function("() => window.AO && document.querySelector('#qalerts .qsnoozeshow')")
+            pg.wait_for_timeout(800)
+            pg.locator("#qalerts .qsnoozeshow").click()
+            press("m-ask", "now")
+            out["woken"] = [card("m-ask"), head(), line()[:10]]
     elif name == "hidden":
         pg.fill("#qfindbox", "database")
         pg.wait_for_timeout(500)
@@ -183,6 +235,21 @@ def test_an_allow_takes_its_card_with_it_and_is_never_gone(browser_python, serve
 def test_a_refused_allow_draws_its_row_again(browser_python, served):
     got = _run(browser_python, served, "refused")
     assert got == {"card": "drawn", "later": "gone"}
+
+
+def test_a_snooze_takes_its_card_to_the_sections_line_and_now_brings_it_back(browser_python, served):
+    got = _run(browser_python, served, "snooze")
+    assert got == {
+        "snoozed": ["hidden", "(3)", "1 snoozed,"],
+        "later": ["hidden", "(3)"],
+        "shown": "drawn",
+        "woken": ["drawn", "(4)", ""],
+    }
+
+
+def test_a_section_whose_rows_are_all_snoozed_is_the_line_alone_without_a_reload(browser_python, served):
+    got = _run(browser_python, served, "only-snoozed")
+    assert got == {"all": ["", "2 snoozed,"], "woken": ["drawn", "(1)", "1 snoozed,"]}
 
 
 def test_a_new_row_the_find_hides_is_in_no_count(browser_python, served):
