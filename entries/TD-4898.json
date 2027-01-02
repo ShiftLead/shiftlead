@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4898",
+ "holder": null,
  "branch": "design-td-4898",
  "pr": 7659,
  "entered_at": "2027-01-02T04:14:24Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "821e139a6d5ba2d775edf72cc736a76267929164",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "821e139a6d5ba2d775edf72cc736a76267929164",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -674,6 +679,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T04:14:24Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "TD-4898, fact-check of #7659 at 821e139a: ready. Four minor findings, none blocking. The code claims checked (pull's order and rest states, BUSY and OPERATIONS, the id road, read_pin's tests, pin_at, witness kinds) hold. Worth keeping has its three answers, each countable; no work is given to a model; synopsis is 40 lines. 1. minor: \u00a76 and \u00a74.5a say the oldest missing commit 'landed' over a day ago, but behind.since is its committer time; after a fast-forward or plain push of older commits the row comes at once. Say 'committer time' and add the assumption to the synopsis. 2. minor: \u00a74.4 'What follows the pin that ran' does not name as still the checkout's the ledger path and layout passed as --ledger/--archive, nor docs/cadence.toml's settings the script reads from its directory. 3. minor: docs/history/TD-4898.md has lines under \u00a74.4 and \u00a76 only; the \u00a74.5a row, \u00a74.5d's two lines and \u00a74.4a's sentence have none under their sections. 4. minor: \u00a74.4 'So no call is worse off than before' is too strong: when origin's tree cannot be made in time the call has already spent up to half of what was left, so the script gets less time to race for the counter, and this repeats on each call.",
+   "by": "ao-shiftlead-fact-check-td-4898",
+   "to": "merge",
+   "head": "821e139a6d5ba2d775edf72cc736a76267929164",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4898",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T04:15:07Z",
+    "ended": "2027-01-02T04:17:29Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1411657,
+      "cache_write": 152295,
+      "input": 26,
+      "output": 13410,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8845
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T04:17:29Z"
   }
  ],
  "intent": null,
@@ -714,6 +760,10 @@
  "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "821e139a6d5ba2d775edf72cc736a76267929164",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
