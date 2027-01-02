@@ -570,8 +570,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     text_refs,  # noqa: F401
     with_standings,
 )
-from .org import (  # noqa: F401
-    # re-exported: routes, templates and tests read these from the app (TD-196)
+from .org import (  # re-exported: routes, templates and tests read these from the app (TD-196)
     COMPLETED_HOVER,  # noqa: F401
     COMPLETED_ROWS,  # noqa: F401
     COMPLETED_WORD,  # noqa: F401
@@ -602,7 +601,7 @@ from .org import (  # noqa: F401
     _holders_width,  # noqa: F401
     _https,  # noqa: F401
     _KindBars,  # noqa: F401
-    _ledger_parts,
+    _ledger_parts,  # noqa: F401
     _own_stop,  # noqa: F401
     _pr_states,  # noqa: F401
     _reading_of,  # noqa: F401
