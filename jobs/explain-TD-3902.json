@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-3902",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-02T01:31:51Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2027-01-02T01:31:51Z",
  "question": "0bdd55622caf4f86",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "This puts alarms, and questions that belong to no entry, at the top of the Queue, so you stop missing them on the Inbox page. In December 25 such rows sat there, one for 111 days. It is built, but not merged.",
+  "matters": "If it merges as it is, a question you answer in the new sections can soon read \"gone \u2014 refresh\", as if your answer had missed. It was sent. Rows that end elsewhere say the same, while the page says it is up to date and shows no Refresh button.",
+  "weigh": [
+   "Nothing is lost either way: answers are sent, and reloading the page in your browser should clear the stale row.",
+   "This was the fourth review, and each found something new. Another could too, though the earlier faults are all fixed."
+  ],
+  "recommend": "Fix them first",
+  "because": "These sections exist so you can trust what they say about urgent things. A row that casts doubt on an answer you just gave undermines that, and each fault has a small cure the page already uses elsewhere.",
+  "wait": "Until it merges, these rows stay on the Inbox page. Two more parts wait on it: moving notes to their own page, and counting advice passed up to you."
+ },
+ "explained": "2027-01-02T01:33:19Z",
  "items": [],
  "given_up": null,
  "asked": {
