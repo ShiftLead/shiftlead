@@ -3493,7 +3493,7 @@ is agent code and needs no grant; a session doing the same work does.
   <default>` per repo per pass (the promote's own fetch where the repo has one, never a second),
   then `git merge --ff-only origin/<default>` when two things hold. **(1) Git allows**: the checkout
   is on its default branch (`origin/HEAD`'s); no merge, rebase, cherry-pick or index lock is under
-  way (the list `board.busy` keeps, `BUSY`); and the fast-forward itself goes through — git refuses one that
+  way (the list `board.busy` keeps, `BUSY`; a revert and a bisect join it, *designed, not built*, TD-4928); and the fast-forward itself goes through — git refuses one that
   would overwrite a locally changed tracked file, so a dirty file elsewhere (an unsaved memory note
   under `docs/claude-memory/`) stops nothing and nothing of the person's is overwritten, and a
   checkout with a commit of its own is left alone, `--ff-only` refusing it. The policy makes no
@@ -3556,8 +3556,22 @@ is agent code and needs no grant; a session doing the same work does.
   - **The row reads fields, never the words of `why`.** Such a reading also carries **`cause`**: *lock* (with `lock`, the
     file's full path, and `lock_at`), *busy* (with `markers`), *branch* (with `branch`, null for a detached `HEAD`), *own*
     (with `own`, the count of its commits), *session*, or *git* for anything else git refused, a fetch among them. It is
-    the cause of the first thing that stopped the pass, as `why` is. **A merge, a rebase or a cherry-pick under way is
-    always *busy***, whatever the age of a lock file beside it: *lock* is for an old lock file that stands alone, since
+    the cause of the first thing that stopped the pass, as `why` is.
+  - **The pass asks in this order**: the fetch and the two commits (*git*); whether the checkout is on its default branch
+    and already at origin's head, which is *current* whatever else is there; **a git operation under way or a lock file
+    (*busy*, *lock*); only then the branch**; commits of its own; a session at work; the fast-forward (*git*). Today the
+    branch is asked first. But a rebase detaches `HEAD`, and a merge can be under way on any branch, so the operation
+    would be read as *branch*, and the row would give a `git switch` that git refuses in the middle of one, as it does
+    beside a lock file. For the same reason a revert and a bisect count as operations too: `BUSY` is `index.lock` and the
+    markers `worktreesweep.OPERATIONS` lists. Once the operation is over, the next pass names the branch if that is
+    still wrong. The Repos card's *refused* follows, since `why` is asked in the same order.
+  - **A session at work is read whatever the cause.** A session in the middle of a turn may be why the checkout is on
+    another branch, or in a rebase, and a command typed by the person would change the files under it. So every such
+    reading also carries **`at_work`**: `{name}` where a session in the root is not at rest by (2) above, `name` null for
+    one that cannot be read, and null where all are at rest. Where it is set the row gives the reason, no command and no
+    advice but to leave the checkout as it is until that session is done (§4.5a). `cause` stays what it is, so the row
+    says the rest at the first pass after the session rests. `occupant` stays the *waiting* reading's alone.
+  - **A merge, a rebase, a cherry-pick, a revert or a bisect under way is always *busy***, whatever the age of a lock file beside it: *lock* is for an old lock file that stands alone, since
     removing one in the middle of a merge is no cure for the merge. *busy* then carries `lock` and `lock_at` too, where
     the lock is an old one. A younger lock file alone, or one whose time cannot be read, is *busy*.
 
@@ -3566,14 +3580,14 @@ is agent code and needs no grant; a session doing the same work does.
   the file whatever its age, as now. **Its age is what tells the two apart**: older than **`LOCK_LEFT`** (one hour), by its
   modification time, the reading's `why` is *a git lock file left since <date and time>: <its full path>*, in place of
   *a git operation under way (index.lock)*. Younger, or with its time unreadable, the words are as now; where another marker
-  stands too (`MERGE_HEAD`, a rebase, a cherry-pick), they name both. The words change at an hour; the row still waits for
+  stands too (`MERGE_HEAD`, a rebase), they name both. The words change at an hour; the row still waits for
   its day.
   - **The home does not remove it.** An hour does not prove that it was left: `git commit -a` holds the lock for as
     long as its message is open in an editor. Nor does finding no process with the file open, since git closes the
     file and keeps the lock by its being there. Removing it under a live `git` can lose what the person had staged,
     against a cost of one command typed. So the rule stands: the one change the home makes in a person's checkout is
-    a fast-forward. The row gives the command, and says what to look for first; beside a merge or a rebase it gives
-    none, and names the file.
+    a fast-forward. The row gives the command, and says what to look for first; beside a merge or a rebase, or while a
+    session is at work there, it gives none, and names the file.
   - **No button does it either.** It would be a second kind of change in a person's checkout, for something seen once.
 - **Sync: a mechanical sync PR is merged at the home** (TD-681; steps 1 and 2 built as `sessionorc.sync.check`
   by TD-685 slice 1, and replaced by the bump's check, TD-1015; the pass, the evidence, the gate, the merge and the setting by slice 2, as
