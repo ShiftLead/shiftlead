@@ -9,7 +9,7 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import park_ticks
+from conftest import park_ticks, unaged
 from test_ui_entry import client, fake, world
 
 from sessionorc import hosts, reports
@@ -193,7 +193,7 @@ def test_a_page_draws_from_the_omitted_reading_what_it_drew_from_the_whole_one(t
     # the two renders are a moment apart: an age in seconds (*read 0s ago*) may cross a second between them, and so
     # may the digest of a part that holds one (`#drawnsums`, TD-4830)
     ticks = r' data-asked="[^"]*"|<script type="application/json" id="drawnsums">.*?</script>'
-    first, second = (re.sub(ticks, "", re.sub(r"\b\d+s ago", "Ns ago", p)) for p in pages)
+    first, second = (re.sub(ticks, "", re.sub(r"\b\d+s ago", "Ns ago", unaged(p))) for p in pages)
     assert first == second
     # the page drew the parts of the reading an omit could have cost it
     drawn = {

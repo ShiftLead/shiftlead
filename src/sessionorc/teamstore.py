@@ -28,7 +28,7 @@ LABEL_MAX = 60
 BEFORE = "after the switch-over"
 STALE = "changed since this page read it — reload"
 GONE = "this went at the switch-over: use the team page"  # a first-shape verb or control, §4.9e
-GONE_SET = (  # `ao team size` and `ao team max` after the cut-over (§4.7 *`ao team set`*, TD-3001)
+GONE_SET = (  # `ao team size` after the cut-over (§4.7 *`ao team set`*, TD-3001)
     "this went at the switch-over: use the team page, or `ao team set <team> --at-once <stage>=<n>` or `--most <n>`"
 )
 FIRST_SHAPE_KEYS = ("on_work", "flow", "size", "max")  # `settings.yml` team keys only the first shape's verbs write

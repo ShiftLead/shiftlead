@@ -67,7 +67,6 @@ def test_what_a_failed_reading_keeps_from_running():
         "the usage gate",
         "retiring the anchor seats",
         steps.KEEP,
-        "filling a short line",
         "starting the scheduled teams",
         "typing the first prompts",
         "ringing the doorbells",

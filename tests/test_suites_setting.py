@@ -149,7 +149,7 @@ async def test_a_change_reaches_every_holder_with_no_restart(suite_dir, agent):
         # a clear goes back to the host's own
         got = await person.call("set_settings", scale={"suites": {agent.host: None, "elsewhere": None}})
         assert suites.read_limit(suite_dir) == own and got["suites"]["set"] is None
-        assert "suites" not in settings_mod.load()["scale"], "an emptied suites: is dropped, the rest of scale: kept"
+        assert "suites" not in settings_mod.load().get("scale", {}), "an emptied suites: is dropped"
         if slot is not None:
             assert slot.limit()[0] == own
         for bad, says in (

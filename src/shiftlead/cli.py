@@ -15,7 +15,6 @@ import subprocess
 import sys
 import urllib.parse
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as dt_time
 from importlib import resources
@@ -1519,7 +1518,7 @@ def cmd_org(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
 
 def _first_shape_gone(args: argparse.Namespace, words: str = teamstore.GONE) -> int | None:
     """The exit of a first-shape team verb after the cut-over (§4.9e *What decides which shape runs*), else None:
-    `words` its refusal, `teamstore.GONE_SET` for `size` and `max`, which name `ao team set`."""
+    `words` its refusal, `teamstore.GONE_SET` for `size`, which names `ao team set`."""
     if teamstore.first_shape_off():
         return fail(args, words, 1)
     return None
@@ -1685,9 +1684,6 @@ def cmd_team_start(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
             print(f"{b['name']} left running ({b['state']})")
         for rec in result["sessions"]:
             print(_team_line(rec, args.name, p))
-        if extras := result.get("extras"):  # td-max's held extras (§4.9 *Scaling with the work*, TD-1545)
-            names = ", ".join(str(r.get("name") or r.get("id")) for r in extras)
-            print(f"{names}: written held as extras — filled when their line or seat is short")
         for warning in result.get("unrepeatable", []):
             print(f"{warning} (TD-042: a brief describes the job, not the run)", file=sys.stderr)
         for note in result.get("notes", []):
@@ -2074,11 +2070,6 @@ def cmd_team_list(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
                         print(f"{'':<{w}}  {line}")
                 if unread:  # a node's checkout this host cannot read: not judged here
                     print(f"{'':<{w}}  flows not read from here: {unread}")
-            if r.get("td_max"):  # *td-max: grinder-ao 3–6 +1 (+1 at 14:02: …)* (§4.9 *What the person sees*)
-                # each scaling line's range on a live team, as the card's members line; *on* where nothing is live
-                scaling = r.get("scaling") if r["live"] else None
-                lines = [x["range"] + (f" ({x['last']})" if x["last"] else "") for x in scaling or []]
-                print(f"{'':<{w}}  td-max: {'; '.join(lines) or 'on'}")
             if r.get("sizes"):  # *size: grinder-ao 2 (file says 1)* (§4.9 *A team's size*)
                 print(f"{'':<{w}}  size: {', '.join(r['sizes'])}")
             if r.get("differences"):  # …a seat the run lacks, under a flow or none (§4.9c, TD-399), a rename (TD-703)
@@ -3420,25 +3411,7 @@ def _team_setting_line(
         parts.append(f"balance {_balance_words(t['balance'])}")
     if words := teamrun.size_words(t.get("size"), team):  # §4.9 *A team's size*: a line its size differs on
         parts.append("size " + ", ".join(words))
-    parts += [f"max.{key} set aside: {why}" for key, why in _max_set_aside(t, team, org)]
     return f"{_shown_as(name, t.get('label'))}: " + " · ".join(parts)
-
-
-def _max_set_aside(t: dict[str, Any], team: orgmod.TeamDef | None, org: orgmod.Org | None) -> list[tuple[str, str]]:
-    """The settings line's half of `teamrun.set_aside_max` (§4.9 *Scaling with the work*, *What does not*): the
-    file's `max` keys, read against the definition — none without one, as `size_words` says the number alone.
-    With the org, a key on a member line the name allows is read against the team's plan too (a lane in no
-    stage), where the plan can be made here."""
-    if team is None or not isinstance(t.get("max"), dict):
-        return []
-    # the file's keys as `with_settings` reads them (a whole number each), so `ao org check` says the same
-    team = replace(team, max={str(k): v for k, v in t["max"].items() if isinstance(v, int) and not isinstance(v, bool)})
-    plan = None
-    if org is not None and any(m.name in team.max and not teamrun.max_refusal(team, m.name) for m in team.members):
-        with contextlib.suppress(teams.TeamError, ValueError, OSError, AgentError, AgentUnavailable):
-            org = replace(org, teams={**org.teams, team.name: team})
-            plan = teams.plan(org, team.name, hosts.local_host().name, files=teamrun.files_via(call_sync))
-    return teamrun.set_aside_max(team, plan)
 
 
 def _schedule_words(t: dict[str, Any]) -> str:
@@ -3583,29 +3556,6 @@ def cmd_team_size(args: argparse.Namespace) -> int:
             call_sync, org, name, args.line, args.n, hosts.local_host().name,
             caller=os.environ.get("SHIFTLEAD_SESSION") or None,
         )  # fmt: skip
-    except (ValueError, teams.TeamError, AgentError) as e:
-        return fail(args, str(e), 1)
-    return emit(args, got, lambda: print(got["text"]))
-
-
-def cmd_team_max(args: argparse.Namespace) -> int:
-    """`ao team max <team> <name> <n>` and `ao team max <team> off|on` (design §4.7, §4.9 *Scaling with the work*,
-    TD-1545): the line's or seat's ceiling written to `teams.<team>.max.<name>`, or the team's `max: off`, or the
-    whole key removed, through `set_settings` (`teamrun.set_max`) — a person's own, refused to a session."""
-    if (gone := _first_shape_gone(args, teamstore.GONE_SET)) is not None:
-        return gone
-    if os.environ.get("SHIFTLEAD_SESSION"):
-        return fail(args, "ao team max writes a person's setting: refused to a session (design §4.7)", 1)
-    if args.line in ("off", "on") and args.n is None:
-        line, n = "", args.line
-    elif args.n is None:
-        return fail(args, "ao team max <team> <name> <n>, or ao team max <team> off|on", 2)
-    else:
-        line, n = args.line, args.n
-    try:
-        org = _org_here()
-        name = _defined_team(args, org)
-        got = teamrun.set_max(call_sync, org, name, line, n, hosts.local_host().name)
     except (ValueError, teams.TeamError, AgentError) as e:
         return fail(args, str(e), 1)
     return emit(args, got, lambda: print(got["text"]))
@@ -7436,12 +7386,6 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: C901 — TD-3718
     q.add_argument("line", help="the member line's name: (its role where it writes none)")
     q.add_argument("n", type=int, help="a whole number from 0; on a live team, members started or wound down to match")
     q.set_defaults(fn=cmd_team_size)
-
-    q = add_team("max", help="how many sessions a line or seat may run with the work (§4.9 Scaling with the work)")
-    q.add_argument("name")
-    q.add_argument("line", help="the member line's or asks seat's name, or off | on for the whole team")
-    q.add_argument("n", type=int, nargs="?", help="its ceiling; at or below its size: no scaling")
-    q.set_defaults(fn=cmd_team_max)
 
     q = add_team(
         "add", help="start a member line's next member for this run alone (§4.9 A member started from the form)"

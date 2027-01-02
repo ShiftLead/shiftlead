@@ -24,7 +24,6 @@ RED_PRS = "reading the red pull requests"
 QUEUE = "reading the Queue"
 KEEP = "keeping the teams running"
 MAIL = "closing the mail past its time"
-SEAT_MOVE = "moving a seat's mail"
 
 # What each step relies on having finished **in this tick** (§4.4, the same table in words). A step named here is not
 # run on a tick where one it needs failed, or was itself not run. A step that ends, closes, starts, removes or merges,
@@ -49,10 +48,8 @@ NEEDS: dict[str, tuple[str, ...]] = {
     "the usage gate": (READ,),
     "retiring the anchor seats": (READ, GIT),
     KEEP: (READ, GIT),
-    "filling a short line": (READ,),
     "starting the scheduled teams": (READ,),
-    SEAT_MOVE: (READ,),
-    "moving a question its seat cannot answer": (MAIL, SEAT_MOVE),
+    "moving a question its seat cannot answer": (MAIL,),
     "reading the stuck work": (KEEP,),
     "typing the first prompts": (READ,),
     "ringing the doorbells": (READ,),

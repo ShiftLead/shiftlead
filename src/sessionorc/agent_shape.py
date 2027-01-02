@@ -150,17 +150,7 @@ class ShapeMixin:
             else:
                 held_by = [r for r in crew if r.seat is not None and r.name == st["reader"]]
                 held_by.sort(key=lambda r: (r.state not in DEAD, str(r.created or "")))
-                # the seat's queue is the union of its records' — its own and its extras' (§4.9 *A scaled seat
-                # holds its review stage*, TD-1547): an ask waits on one record, so the counts add
-                extras = [
-                    r
-                    for r in crew
-                    if r.seat is not None
-                    and not r.superseded_by
-                    and isinstance(r.scale, dict)
-                    and r.scale.get("line") == st["reader"]
-                ]
-                ws = [w for r in [*held_by[-1:], *extras] if (w := r.prs_waiting(home=self.host))]
+                ws = [w for r in held_by[-1:] if (w := r.prs_waiting(home=self.host))]
                 q.update({"n": sum(w["n"] for w in ws), "oldest": min((w["oldest"] for w in ws), default=None)})
             queues.append(q)
         shape_mod.take(self._shape, team, now, members, queues, balance_mod.REVIEW_BOUND)

@@ -181,10 +181,10 @@ def _named(name: str, repos: dict[str, dict[str, Any]]) -> set[str]:
     return _of_remote({k for k, r in repos.items() if named(k, r) == name}, repos)
 
 
-def _read_state(e: Any, to: str, extras: dict[str, str] | None = None) -> str:
+def _read_state(e: Any, to: str) -> str:
     """`open`, `answered` or `closed`, for the addressee `to`'s copy `e`: a seat that passed the ask up reads
     `closed` from the pass on, whatever later closes its copy (§4.9b) — each passer by its `passes` entry."""
-    if e.passed_up and to != PERSON and any(as_seat(by, extras) == to for by in e.passers()):
+    if e.passed_up and to != PERSON and any(_bare(by) == to for by in e.passers()):
         return "closed"
     if e.closed_by:
         return "answered"
@@ -198,17 +198,16 @@ def reads(
 ) -> dict[str, dict[str, list[dict[str, Any]]]]:
     """`pr_orders.reads` as the mail the home holds gives it (§4.4 *The PR's reads*, TD-704), by root and PR
     number (a string, as the reading is saved): for each addressee an ask carrying the PR went to — a seat by id,
-    an extra's copy as its seat's (`extras_of`), the copy in `person_inbox` as `person` — its **latest** such
+    the copy in `person_inbox` as `person` — its **latest** such
     ask by `at`, as `{id, to, at, state, verdict, again}`, in the order the asks were sent. `state` is
     `_read_state`'s; `verdict` the word of the reply `closed_by` names, read from the outbox of whichever
     record sent it, `''` for none; `again` true only on the person's copy of a take-up question (`unanswered`,
     `pr`) answered with its first answer, *Ask the reader again*. An ask counts for the repo its envelope's
     `repo` stamp names, and only where the stamp is empty for the roots `asks` gives it."""
-    extras = extras_of(graph.values())
     found: list[tuple[Any, str, str | None]] = []
     for sid, s in graph.items():
         if s.seat or s.role == "techlead":
-            seat = as_seat(sid, extras)
+            seat = _bare(sid)
             found += [(e, seat, s.team) for e in s.inbox]
     found += [(e, PERSON, None) for e in person_inbox]
     replies = {e.id: e for s in graph.values() for e in s.outbox if e.kind == "reply"}
@@ -217,7 +216,7 @@ def reads(
         if not _pr_ask(e):
             continue
         roots = _named(e.repo, repos) if e.repo else _sender_roots(e, to, team, graph, repos)
-        state = _read_state(e, to, extras)
+        state = _read_state(e, to)
         reply = replies.get(e.closed_by or "")
         entry = {
             "id": e.id,
@@ -281,34 +280,6 @@ def merge_reads(
 
 def _bare(address: str) -> str:
     return naming.split_address(address)[0]
-
-
-def extras_of(records: Iterable[Session]) -> dict[str, str]:
-    """Each extra seat's bare id → its seat's own (§4.9 *A scaled seat holds its review stage*, TD-1547): a
-    record carrying `seat` whose `scale.line` names a seat answers for that seat's name wherever a reader is
-    matched by name. The seat's id is the extra's with its name swapped for the line's (`ao-<scope>-<name>`)."""
-    out: dict[str, str] = {}
-    for r in records:
-        line = r.scale.get("line") if r.seat is not None and isinstance(r.scale, dict) else None
-        if line and r.name and r.name != line and r.id.endswith(r.name):
-            out[r.id] = r.id[: -len(r.name)] + str(line)
-    return out
-
-
-def as_seat(address: str, extras: dict[str, str] | None) -> str:
-    """A bare address read as the seat it answers for: an extra's its seat's id, any other as it is."""
-    base = _bare(address)
-    return (extras or {}).get(base, base)
-
-
-def seat_address(address: str, extras: dict[str, str] | None) -> str:
-    """An address read as its seat's, its host kept (an extra runs on its seat's host): `ao-x-tl-2@laptop` →
-    `ao-x-tl@laptop`; an address that is no extra's is returned as it is."""
-    base, host = naming.split_address(address)
-    seat = (extras or {}).get(base)
-    if seat is None:
-        return address
-    return f"{seat}@{host}" if host else seat
 
 
 def addressed(addr: str, readers: list[str]) -> str | None:

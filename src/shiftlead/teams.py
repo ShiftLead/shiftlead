@@ -20,7 +20,6 @@ container node sharing the path), and otherwise from the checkout on that host, 
 
 from __future__ import annotations
 
-import dataclasses
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -34,7 +33,6 @@ from sessionorc import logins, naming, teamstore
 # home sends it too (a sit-out, §4.9c). The UI imports it from here, so the card, the CLI and the home send
 # the same words — one code path, not two.
 from sessionorc.models import WRAPUP_PROMPT as WRAPUP_PROMPT
-from sessionorc.shape import lane_stage
 from shiftlead import flowdefs, layers, prefs, profiles, repoconfig
 from shiftlead import org as orgmod
 
@@ -132,7 +130,6 @@ class Launch:
     prompt_from: dict[str, Any] | None = None  # what `prompt` was made from (§6 rule 7, TD-217)
     unlisted: bool = False  # no agent-cadence to list the person's layers (§4.8, TD-1016): said once at start
     pool_size: int = 0  # a pool member's definition's member count, for its held line (§4.9b, TD-1476)
-    scale: str = ""  # an extra's line or seat (§4.9 *Scaling with the work*, TD-1545): written held, `scale: {line}`
     missing_primer: str = ""  # its role's `primer:`, named and not in the checkout: a log line when written (§4.9d)
 
     def create_params(self, controllers: list[str]) -> dict[str, Any]:
@@ -167,7 +164,6 @@ class Launch:
             **({"seat": self.seat_params()} if self.trigger else {}),
             **({"context_bound": self.context_bound} if self.context_bound else {}),
             **({"prompt_from": self.prompt_from} if self.prompt_from else {}),
-            **({"scale": {"line": self.scale}} if self.scale else {}),
         }
 
     def seat_params(self) -> dict[str, Any] | None:
@@ -197,8 +193,6 @@ class Plan:
     flow: str | None = None  # the flow the team runs now, compiled into the launches (§4.9c); None: no flow
     sit_out: list[str] = field(default_factory=list)
     """Members not started: their role is a stage of another listed flow and of none of the current one (§4.9c)."""
-    extras: list[Launch] = field(default_factory=list)
-    """Each line's and seat's extras, written held after the launches (§4.9 *Scaling with the work*, TD-1545)."""
 
     @property
     def launches(self) -> list[Launch]:
@@ -1095,50 +1089,6 @@ def sweep_seat(team: orgmod.TeamDef, switch: dict[str, Any] | None) -> orgmod.Se
     )
 
 
-def _extras(team: orgmod.TeamDef, p: Plan, under: Compiled | None, seen: set[str]) -> list[Launch]:
-    """The extras a Start writes held (§4.9 *Scaling with the work*, TD-1545): for each member line and seat
-    that may scale, one per name `TeamDef.extra_names` gives past its size, each the launch its line's last
-    kept member runs — its profile, lane, brief and reader under the current flow — renamed, unattended, and
-    marked `scale: {line}`; a seat's extra carries its trigger alone, `{trigger: asks}`, never `tags` or a
-    `pool`. A line the flow sits out, or whose role is no stage of it, writes none (its lane has no queue), as
-    does, with no flow, one whose lane gives no stage (`shape.lane_stage`: a hunter's area lane), and so does
-    one whose members run attended (`unattended: false`): an extra is the tick's to fill."""
-    bases: list[tuple[str, Launch]] = []
-    if team.techlead is not None and p.techlead is not None:
-        bases.append((team.techlead.name, p.techlead))
-    by_name = {x.name: x for x in p.seats}
-    bases += [(s.name, by_name[s.name]) for s in team.seats if not s.pool and s.name in by_name]
-    for m in team.members:
-        if under is not None and under.flow.stage_of(m.role) is None:
-            continue  # sat out, or a lane in no stage: *its lane has no queue to read*
-        line = [x for x in p.members if x.name in m.names()]
-        if line and under is None and lane_stage(line[-1].lane) is None:
-            continue  # with no flow, a lane in no stage (a hunter's area lane): *its lane has no queue to read*
-        if line and line[-1].unattended:  # a line a person watches is no tick's to fill
-            bases.append((m.name, line[-1]))
-    out: list[Launch] = []
-    for name, base in bases:
-        for extra in team.extra_names(name):
-            if extra in seen:
-                raise TeamError(f"team {team.name}: two sessions would be called {extra!r} — a name is one session")
-            seen.add(extra)
-            out.append(
-                dataclasses.replace(
-                    base,
-                    name=extra,
-                    scale=name,
-                    unattended=True,
-                    trigger={"trigger": "asks"} if base.seat else None,
-                    tags=False,
-                    pool_size=0,
-                )
-            )
-    return out
-
-
-EXTRAS = _extras  # the real one, which a test of the extras puts back over conftest's stub
-
-
 def plan(  # noqa: C901 — TD-3726
     org: orgmod.Org,
     name: str,
@@ -1278,7 +1228,6 @@ def plan(  # noqa: C901 — TD-3726
                     under=under,
                 )
             )
-    p.extras = _extras(team, p, under, seen)
     _check_flows(org, team, host, here, files)
     if under is not None and p.sit_out:
         p.notes.append(f"{', '.join(p.sit_out)}: sits out under {under.flow.name}")

@@ -98,16 +98,6 @@ def test_a_seats_pass_up_closes_the_passer_and_the_persons_copy_is_the_persons_e
 
 
 @pytest.mark.unit
-def test_an_extras_copy_and_reply_are_its_seats():
-    author = _rec("ao-g", repo="/a", team="t")
-    extra = _rec("ao-x-techlead-2", name="techlead-2", seat={"name": "techlead"}, scale={"line": "techlead"})
-    extra.inbox = [_ask("m-1", closed_by="r-1")]
-    extra.outbox = [_reply("r-1", "pass", sender=extra.id)]
-    by = _one(held.reads(_graph(author, extra), [], _repos("/a")))
-    assert list(by) == ["ao-x-techlead"] and by["ao-x-techlead"]["verdict"] == "pass"
-
-
-@pytest.mark.unit
 def test_again_is_the_take_up_answered_with_ask_the_reader_again_alone():
     author, lead = _rec("ao-g", repo="/a", team="t"), _rec("ao-tl", role="techlead", team="t")
     stamp = {"unanswered": {"why": "limited"}, "closed_by": "p-1"}

@@ -254,7 +254,7 @@ def test_every_why_the_tick_closes_with_has_its_words():
     assert {stage_start.FINISHED, stage_start.NO_HOLDER} <= found
     found |= {"finished"}  # `_finished_close`'s default
     found -= {"wind_down"}  # its words name the presser (test_a_wind_downs_close_names_its_presser_from_the_mark)
-    assert {"login-move", "lost-brief", "host_full", "retired", "its job record no longer names it"} <= found
+    assert {"login-move", "lost-brief", "retired", "its job record no longer names it"} <= found
     missing = sorted(w for w in found if w not in TICK_WHY)
     assert not missing, f"tick closes with no words on the card: {missing}"
     for why in found:

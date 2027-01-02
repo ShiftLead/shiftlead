@@ -34,7 +34,6 @@ from sessionorc.client import AgentError
 from sessionorc.gitinfo import work_left
 from sessionorc.instants import instant
 from sessionorc.models import DEAD, is_ended, winding
-from sessionorc.shape import lane_stage
 from sessionorc.work import sat_out  # one reading for the card and the home
 from shiftlead import flowdefs, repoconfig, teams
 from shiftlead import org as orgmod
@@ -166,8 +165,7 @@ def on_call(s: dict[str, Any]) -> bool:
     """A seat with nobody in it (§4.9b, §6 rule 3): a record carrying `seat` that is `exited` or
     `closed`. Its id and its grants survive the close, so whoever fills it is the controller a
     session names now (design §4.5a New session **Controllers**, TD-269)."""
-    # a held extra is capacity its seat stands for, never a seat on call (§4.9 *Scaling with the work*)
-    return bool(s.get("seat")) and is_ended(s) and not s.get("scale")
+    return bool(s.get("seat")) and is_ended(s)
 
 
 # A Start's and an Apply's line for a manager on call, written held (§6 rule 3, TD-410): the card's words
@@ -195,8 +193,8 @@ def write_director(call: Call, org: orgmod.Org, caller: str | None = None) -> li
     defines it (`teams.director_create`) and no record holds it — a record of its trigger, not superseded, in any
     state: the seat is there, held or filled, and its next fill reads its launch record. Its directory is made
     first. Returns the notes to say: the line written, or why not. A director refused (a profile that asks, one
-    unknown, a brief not read), a refused create or a home not read is said and the start stands, as an extra's
-    is — the director is the org's, never the team's. A session's own Start or Apply (`caller`) writes none and
+    unknown, a brief not read), a refused create or a home not read is said and the start stands
+    — the director is the org's, never the team's. A session's own Start or Apply (`caller`) writes none and
     says so: the seat holds `permit`, which a session cannot grant (§4.8)."""
     if getattr(org, "director", None) is None:  # no director defined: nothing to read or write
         return []
@@ -459,9 +457,9 @@ def _sweep_record(team: orgmod.TeamDef, s: Mapping[str, Any]) -> bool:
 
 def busy_seats(team: orgmod.TeamDef, crew_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The seats a person's start leaves running (design §4.9a *A busy seat is left alone*, TD-1569): `[{id, name,
-    state}]`, each record that is a seat (`seat` set, or its name in `seat_names`; the on-call manager and a filled
-    extra among them, never a standing manager nor the sweep seat) and is live, not suspended, named exactly a seat
-    name — or carrying `scale` with one once its suffix is stripped — and not idle with nothing running and clean and
+    state}]`, each record that is a seat (`seat` set, or its name in `seat_names`; the on-call manager among
+    them, never a standing manager nor the sweep seat) and is live, not suspended, named exactly a seat
+    name, and not idle with nothing running and clean and
     pushed (`_safe_idle`)."""
     seats = seat_names(team, crew_rows)
     bases = set(_seat_whens(team))
@@ -473,8 +471,7 @@ def busy_seats(team: orgmod.TeamDef, crew_rows: list[dict[str, Any]]) -> list[di
         is_seat = isinstance(s.get("seat"), Mapping) or name in seats
         if not is_seat or _sweep_record(team, s):
             continue
-        named = name in bases or (bool(s.get("scale")) and re.sub(r"-\d+$", "", name) in bases)
-        if named and not _safe_idle(s):
+        if name in bases and not _safe_idle(s):
             busy.append({"id": str(s["id"]), "name": name, "state": state_words(s)})
     return busy
 
@@ -579,10 +576,6 @@ def rows(org: orgmod.Org, sessions: list[dict[str, Any]]) -> list[dict[str, Any]
                     for s in t.seats
                 ],
                 "members": sum(len(m.names()) for m in t.members),
-                # td-max (§4.9 *What the person sees*, TD-1548): the header's mark, and each line or seat that
-                # scales as its range, its extras and its newest fill or stop
-                "td_max": td_max_on(t),
-                "scaling": scale_lines(t, crew),
                 # each line its size sets to other than its count (§4.9 *A team's size*, TD-1164)
                 "sizes": size_words(t.size, t),
                 # the definition's roles in its order, each with the names that hold it — the team's
@@ -881,100 +874,6 @@ def undeclared(call: Call, org: orgmod.Org, plan: teams.Plan, host: str) -> str 
     return None
 
 
-def write_extras(  # noqa: C901 — TD-3726
-    call: Call, plan: teams.Plan, controllers: list[str], caller: str | None, wind_down: bool = False
-) -> tuple[list[dict[str, Any]], list[str]]:
-    """The Start's reconcile of the held extras to the merged `max` (§4.9 *Scaling with the work*, §6 rule 14,
-    TD-1545), after the team's sessions: each of the plan's extras written `create(held=True)` with its launch
-    record, `scale: {line}` among it, and the controllers the line's next kept member gets. A held extra's
-    record is written again, so its launch record is the one the line runs now (a profile, brief, lane or flow
-    changed while the team was down), its mail kept; a filled one is left to its run; a closed record the
-    plan now reads as an extra — a size lowered while the team was down — is superseded as one, mail kept, as
-    a member's is (`keep_mail_for`); a name another live record holds is left to it and said. A held extra the
-    plan no longer reads — a `max` lowered, its line renamed or removed — is removed (`remove`); a live one,
-    or one with unread mail, is said and left. A refused create or removal is said, and the start stands: an extra is
-    capacity, never the team. `wind_down` (`set_max`'s lowered ceiling on a live team) drops a live surplus extra
-    as well: the home sends it the wrap-up and forgets it once closed (`relaunch` `drop_extra`), never a
-    sit-out. Returns `(records written, notes)`."""
-    on = {"host": plan.host} if plan.host else {}
-    verdicts: dict[str, Any] = {}
-    written: list[dict[str, Any]] = []
-    notes: list[str] = []
-    try:  # the team's sessions exist by now: a read that fails writes no extra and is said, never a failed start
-        records = call("list")
-        surplus = _surplus_extras(plan, records)
-        if not plan.extras and not surplus:
-            return [], []
-        for x in plan.extras:
-            rec = _current(x.name, records)
-            if rec is not None and rec.get("scale") and rec.get("state") not in DEAD:
-                continue  # a filled extra runs on the launch record it was filled from: the next Start's
-            v = call("name_check", dir=str(x.dir), name=x.name, repo=str(x.dir), **on)
-            if v.get("verdict") in ("live", "suspended"):
-                notes.append(
-                    f"{x.name}: not written as an extra of {x.scale} — {v.get('holder') or x.name} holds the name"
-                )
-                continue
-            verdicts[x.name] = v
-        keeps, notes_kept = keep_mail_for(call, verdicts, caller)
-    except Exception as e:  # noqa: BLE001 — whatever the transport raised, the answer is the same
-        return [], [f"no extras written — the home could not be read: {e}"]
-    notes += notes_kept
-    for x in plan.extras:
-        if x.name not in verdicts:
-            continue
-        params = {**x.create_params(controllers), "held": True}
-        if x.name in keeps:
-            params["keep_mail"] = True
-        try:
-            written.append(call("create", **params))
-        except AgentError as e:
-            notes.append(f"{x.name}: the extra of {x.scale} was not written — {e}")
-    for r in surplus:
-        line = (r.get("scale") or {}).get("line") or "its line"
-        if r.get("state") not in DEAD and r.get("scale", {}).get("drop"):
-            notes.append(f"{r.get('name')}: a live extra of {line} the max no longer holds — dropped once closed")
-            continue
-        if r.get("state") not in DEAD and wind_down:
-            try:
-                call("relaunch", id=r["id"], drop_extra=True)
-                notes.append(
-                    f"{r.get('name')}: a live extra of {line} the max no longer holds — wound down, dropped once closed"
-                )
-            except AgentError as e:
-                notes.append(
-                    f"{r.get('name')}: a live extra of {line} the max no longer holds was not wound down — {e}"
-                )
-            continue
-        if r.get("state") not in DEAD:
-            notes.append(f"{r.get('name')}: a live extra of {line} the max no longer holds — left to its run")
-            continue
-        if n := int(r.get("unread") or 0):  # its mail waits for a fill: never dropped with the record
-            notes.append(f"{r.get('name')}: the held extra of {line} kept — {n} unread message(s) wait for it")
-            continue
-        try:
-            call("remove", id=r["id"])
-            notes.append(f"{r.get('name')}: the held extra of {line} removed — the max no longer holds it")
-        except AgentError as e:
-            notes.append(f"{r.get('name')}: the held extra of {line} was not removed — {e}")
-    return written, notes
-
-
-def _surplus_extras(plan: teams.Plan, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The team's current extras (records carrying `scale`) the plan no longer reads as one — past a lowered
-    `max`, or of a line the definition renamed or removed (§4.9 *Scaling with the work*, TD-1545). A name the
-    plan launches is no surplus: the Start's create supersedes it as a kept member (the +'s adopt)."""
-    keep = {x.name for x in plan.extras} | {x.name for x in plan.launches}
-    mine = crew(plan.team, records)
-    names = dict.fromkeys(str(r.get("name") or "") for r in mine if r.get("scale"))
-    out = []
-    for n in names:
-        r = _current(n, mine)
-        if n and n not in keep and r is not None and r.get("scale") and not persons(r):
-            out.append(r)
-    return out
-
-
 def start(  # noqa: C901 — TD-3726
     call: Call, org: orgmod.Org, name: str, host: str, *, profile: str | None = None, caller: str | None = None
 ) -> tuple[teams.Plan, dict[str, Any]]:
@@ -1020,7 +919,7 @@ def start(  # noqa: C901 — TD-3726
                 raise teams.TeamError(f"team {name} was not started — {d} does not exist on {plan.host}")
     # the `list` `_start_moves` reads, read before the name check, and a person's start's first reading taken
     # from it (§4.9a *A busy seat is left alone*, TD-1569): each busy seat is left running — a launch's name is
-    # neither checked, kept mail for, nor created; one with no launch (a filled extra) is only skipped
+    # neither checked, kept mail for, nor created
     listed = call("list")
     succeeds, removals = _start_moves(plan, listed)
     team = org.teams.get(name)
@@ -1130,8 +1029,6 @@ def start(  # noqa: C901 — TD-3726
             created.append(call("create", **params(m, [lead_id] if lead_id else [])))
     except Exception as e:
         raise PartialStart(name, created, plan, e) from e
-    extras, extra_notes = write_extras(call, plan, [lead_id] if lead_id else [], caller)
-    notes += extra_notes
     notes += write_director(call, org, caller)
     # §9 invariant 5, as TD-041 made it a gate: no session acts on an interactive one, so a member
     # the definition starts interactive carries `controllers: [lead]` that can never fire. The list
@@ -1147,7 +1044,6 @@ def start(  # noqa: C901 — TD-3726
         "moved": moved,  # the definition's renames and removals (§4.9, TD-706): *grind-1 → mill-1*, *hunt removed*
         "manager": lead_id or None,
         "sessions": created,
-        "extras": extras,  # the held extras written (§4.9 *Scaling with the work*, TD-1545)
         "out_of_reach": out_of_reach,
         "unrepeatable": list(plan.warnings),
         "notes": notes,
@@ -1324,25 +1220,14 @@ def _pairing(
     """`renames`, with the newcomers an applied orphan already holds (its `relaunch` mark's `name`), each
     by name with the orphan that holds it."""
     mine = crew(plan.team, sessions)
-    # a closed record of a name the plan reads as an extra is no orphan: a size lowered on a line that scales
-    # gives it `scale` at the Start's reconcile (`write_extras`), never a sit-out (§4.9 *Scaling with the work*,
-    # TD-1545)
     names = {x.name for x in plan.launches} | set(plan.sit_out)
-    extras = {x.name for x in plan.extras}  # a live one is the −'s to turn, so it still reads removed here
-    gone = [
-        n
-        for n in dict.fromkeys(str(r.get("name") or "") for r in mine)
-        if n
-        and n not in names
-        and not (n in extras and all(r.get("state") in DEAD for r in mine if r.get("name") == n))
-    ]
+    gone = [n for n in dict.fromkeys(str(r.get("name") or "") for r in mine) if n and n not in names]
     orphans = [
         r
         for n in gone
         if (r := _current(n, mine)) is not None
-        and not (r.get("sit_out") or sat_out(r) or r.get("superseded_by") or r.get("run_only") or r.get("scale"))
-    ]  # a run-only member, live or exited inside its run, is neither: it ends with the run (§4.9, TD-1166);
-    # nor is an extra, which no definition names by its own name (§4.9 *Scaling with the work*, TD-1545)
+        and not (r.get("sit_out") or sat_out(r) or r.get("superseded_by") or r.get("run_only"))
+    ]  # a run-only member, live or exited inside its run, is neither: it ends with the run (§4.9, TD-1166)
     carried = {str(r.get("name")) for r in badged(plan.team, sessions) if not r.get("superseded_by")}
     newcomers = [x for x in plan.launches if x.name not in carried]
     held: dict[str, dict[str, Any]] = {}
@@ -1987,11 +1872,6 @@ def apply(call: Call, org: orgmod.Org, name: str, host: str, *, caller: str | No
             out["skipped"].append(row)
             continue
         out["applied"].append(row)
-    if any(r["act"] == "start" for r in out["applied"]):
-        # Apply's *starts* write the extras a Start would (§4.9 *Scaling with the work*, TD-1545)
-        extras, said = write_extras(call, plan, [lead_id] if lead_id else [], caller)
-        out["extras"] = [str(r.get("id")) for r in extras]
-        out["notes"] = [*director, *said]
     if out["applied"]:
         witness_press(call, "apply", name, team_dir(plan))
     return out
@@ -2238,7 +2118,6 @@ def members_view(
     name: str,
     sessions: list[dict[str, Any]],
     roles: list[str] | None = None,
-    lane_why: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """The Members dialog's listing: the manager, the techlead seat, and each member entry as the
     definition writes it — role · name · lane · count — with the sessions holding it and their
@@ -2249,9 +2128,7 @@ def members_view(
     its `size` — the sessions the line runs — with `count` its file's, `words` as the row reads it (*2
     (file says 1)*), `down` the session its **−** winds down on a live team, and `next_start` on a team
     with nothing live whose size is above its count (*· from the next Start*, §4.9 *A team's size*,
-    TD-1165): **− / +** are live on every team, a repo's included. Each member entry, the manager, the techlead
-    seat and each of `seats` carries `up_to` (`_up_to`), the **up to** field's reading (§4.5a *Members dialog*
-    **up to**, td-max, TD-1545); `lane_why` is the member lines whose lane is in no stage (`lane_refusals`)."""
+    TD-1165): **− / +** are live on every team, a repo's included."""
     team = teams.find(org, name)
     twice = team.twice_named()
     mine = crew(name, sessions)
@@ -2265,15 +2142,6 @@ def members_view(
     def held(n: str) -> dict[str, Any]:
         s = by_name.get(n)
         return {"name": n, "id": s["id"] if s else "", "state": s.get("state") if s else "not live"}
-
-    scaled = {x["name"]: x for x in scale_lines(team, sessions)}
-
-    def up_to(n: str) -> dict[str, Any]:
-        got = _up_to(team, n, (lane_why or {}).get(n, ""), [held(x) for x in team.extra_names(n)])
-        # the line read as its range and extras, its newest fill or stop beside it (§4.9 *What the person sees*)
-        if n in scaled and not got["why"]:
-            got.update(range=scaled[n]["range"], last=scaled[n]["last"])
-        return got
 
     editable = bool(team.source and org.path and Path(team.source) == Path(org.path))
     repo = Path(team.source).parent.name if team.source else "the repo"
@@ -2297,7 +2165,6 @@ def members_view(
                 # since the line's name cannot tell the two apart (TD-268, TD-1165); a line sized 0 names none
                 "twice": any(n in twice for n in names),
                 "shared": [n for n in names if n in twice],
-                "up_to": up_to(m.name),
             }
         )
     out: dict[str, Any] = {
@@ -2307,48 +2174,14 @@ def members_view(
         # the reason the card's disabled Members… gives (§4.5a *Members… on a repo-defined team*, TD-229)
         "note": "" if editable else f"defined in {repo}'s .shiftlead.yml — changed by PR",
         "live": up,
-        "manager": {**held(team.manager.name), "up_to": up_to(team.manager.name)}
-        if team.manager.role != orgmod.PERSON
-        else None,
-        "techlead": {**held(team.techlead.name), "up_to": up_to(team.techlead.name)} if team.techlead else None,
+        "manager": held(team.manager.name) if team.manager.role != orgmod.PERSON else None,
+        "techlead": held(team.techlead.name) if team.techlead else None,
         "members": entries,
-        # each seat under `seats:` a row of its own carrying **up to** alone (no − / +, no Remove), disabled with
-        # its reason where it may not scale (*one pass covers the repo*, *a pool is a fallback, not capacity*)
-        "seats": [{**held(x.name), "trigger": x.trigger, "up_to": up_to(x.name)} for x in team.seats],
+        "seats": [{**held(x.name), "trigger": x.trigger} for x in team.seats],
         "twice": twice,
         "next": {r: team.next_name(r) for r in [*(roles or []), *(m.role for m in team.members)]},
     }
     return out
-
-
-def _up_to(team: orgmod.TeamDef, name: str, lane_why: str, extras: list[dict[str, Any]]) -> dict[str, Any]:
-    """The Members dialog's **up to** field for the line or seat `name` (§4.5a *Members dialog* **up to**, §4.9
-    *Scaling with the work*): `value` the written ceiling, `0` on one stored at `0`, the default ceiling (its size
-    + 2, `default` true) where none is written and the team is on td-max, None — blank — on a team at `off`;
-    `why`, in the dialog's short words, where it may not scale (the field drawn disabled, no value); `size` the
-    sessions it runs at its size; `extras` its extras' names and states as `extra_names` gives them, the
-    highest-placed last, so a lowered field's confirm can name the live ones it winds down."""
-    why = team.scale_refusal(name) or ("its lane has no queue to read" if lane_why else "")
-    out: dict[str, Any] = {"why": why, "value": None, "default": False, "size": team._sized(name), "extras": []}
-    if why:
-        return out
-    out["extras"] = extras
-    if isinstance(team.max, dict) and name in team.max:
-        out["value"] = team.max[name]
-    elif team.max != "off":
-        out.update(value=team._sized(name) + 2, default=True)
-    return out
-
-
-def lane_refusals(call: Call, org: orgmod.Org, name: str, host: str) -> dict[str, str]:
-    """Each member line of `name` whose lane, with no flow, is in no stage (`_plan_lane_refusal`), read on one
-    plan: the dialog draws its **up to** disabled. {} where the plan cannot be read — the write says why."""
-    team = teams.find(org, name)
-    try:
-        plan = teams.plan(org, name, host or hosts.local_host().name, files=files_via(call))
-    except (teams.TeamError, ValueError, OSError):
-        return {}
-    return {m.name: why for m in team.members if (why := _plan_lane_refusal(team, plan, m.name))}
 
 
 def _names(org: orgmod.Org, name: str) -> list[str]:
@@ -2641,234 +2474,6 @@ def resize(  # noqa: C901 — TD-3726
     made = ", ".join(str(r.get("name") or r.get("id")) for r in out["created"])
     out["text"] = said + "".join(f" — {w}" for w in said_too)
     out["text"] += f" — started {made} under {lead_id or 'you'}" if made else ""
-    return out
-
-
-def max_refusal(team: orgmod.TeamDef, name: str) -> str:
-    """Why `name` takes no **up to**, in the words `ao team max` and the dialog say (§4.7, §4.9 *Scaling with the
-    work*): *lead-ao-1 is the manager: one lead per team*, *sweeper is on swept: one pass covers the repo*, a pool,
-    a name the definition does not give; "" where it may scale."""
-    why = team.scale_refusal(name)
-    if not why:
-        return ""
-    if name == team.manager.name and team.manager.role != orgmod.PERSON:  # a person lead is no line: its own words
-        return f"{name} is the manager: {why}"
-    seat = next((x for x in team.seats if x.name == name), None)
-    if seat is not None and seat.pool:
-        return f"{name} is a pool: {why}"
-    if seat is not None:
-        return f"{name} is on {seat.trigger}: {why}"
-    return why
-
-
-def scaling_names(team: orgmod.TeamDef) -> list[str]:
-    """The techlead seat, each member line and each seat that may scale, in the definition's order (§4.9
-    *Scaling with the work*): what a raise from `off` writes at `0` beside the one it raises."""
-    names = [team.techlead.name] if team.techlead is not None else []
-    names += [m.name for m in team.members] + [x.name for x in team.seats]
-    return [n for n in dict.fromkeys(names) if not team.scale_refusal(n)]
-
-
-def _extra_of(s: Mapping[str, Any]) -> str:
-    """The line or seat a record is an extra of (its `scale.line`), or ''."""
-    sc = s.get("scale")
-    return str(sc.get("line") or "") if isinstance(sc, Mapping) else ""
-
-
-def _clock(at: Any) -> str:
-    """An ISO instant in the host's clock, *14:02*, with the day once it is not today (*Mon 14:02*), as the
-    card's stops note reads one; '' where it does not parse."""
-    got = instant(at)
-    if got is None:
-        return ""
-    t = got.astimezone()
-    return f"{'' if t.date() == datetime.now().astimezone().date() else t.strftime('%a ')}{t:%H:%M}"
-
-
-def scale_last_words(last: Mapping[str, Any] | None) -> str:
-    """A `scale.last` as the team card, the Members dialog and `ao team list` draw it (§4.9 *What the person
-    sees*): `did: fill` *+1 at 14:02: <why>*, `did: stopped` *+0: <why>*; '' for any other."""
-    if not isinstance(last, Mapping):
-        return ""
-    why = str(last.get("why") or "").strip()
-    if last.get("did") == "fill":
-        at = _clock(last.get("at"))
-        return f"+1{f' at {at}' if at else ''}" + (f": {why}" if why else "")
-    if last.get("did") == "stopped":
-        return "+0" + (f": {why}" if why else "")
-    return ""
-
-
-def scale_lines(team: orgmod.TeamDef, sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Each line or seat of `team` that scales, in the definition's order (§4.9 *What the person sees*, td-max,
-    TD-1548): its `name`, `size`, ceiling `max`, `live` extras, the live ones `idle` (a seat's alone), `range`
-    as the card's members line, the Members dialog and `ao team list` read it — *grinder-ao 3–6 +1*,
-    *techlead-ao-1 1–3 +2 idle* — and `last`, the newest `fill` or `stopped` among its extras' `scale.last` in
-    `scale_last_words`' words. A line or seat whose ceiling is at or below its size (stored at `0`, or a team at
-    `off`) scales not, and is left out: it is drawn plain."""
-    mine = [s for s in crew(team.name, sessions) if not s.get("superseded_by")]
-    seats = {x.name for x in team.seats} | ({team.techlead.name} if team.techlead is not None else set())
-    out = []
-    for name in scaling_names(team):
-        if not team.extra_names(name):
-            continue
-        extras = [s for s in mine if _extra_of(s) == name]
-        up = [s for s in extras if s.get("state") not in DEAD]
-        idle = sum(1 for s in up if s.get("state") == "idle") if name in seats else 0
-        size, top = team._sized(name), team.ceiling(name)
-        words = f"{name} {size}–{top}"
-        if up:
-            words += f" +{len(up)}" + (" idle" if idle == len(up) else f", {idle} idle" if idle else "")
-        lasts = [
-            x
-            for s in extras
-            if isinstance(s.get("scale"), Mapping)
-            and isinstance(x := s["scale"].get("last"), Mapping)
-            and x.get("did") in ("fill", "stopped")
-        ]
-        newest = max(lasts, key=lambda x: str(x.get("at") or ""), default=None)
-        out.append(
-            {
-                "name": name,
-                "size": size,
-                "max": top,
-                "live": len(up),
-                "idle": idle,
-                "range": words,
-                "last": scale_last_words(newest),
-            }
-        )
-    return out
-
-
-def td_max_on(team: orgmod.TeamDef) -> bool:
-    """Whether the team card's header carries **td-max** (§4.9 *What the person sees*): the team's `max` is not
-    `off` and a line or seat of it may scale (its ceiling above its size)."""
-    return team.max != "off" and any(team.extra_names(n) for n in scaling_names(team))
-
-
-def extra_badge(s: Mapping[str, Any], fleet: list[dict[str, Any]]) -> str:
-    """A live extra's place in its role badge, *extra k of n* (§4.9 *What the person sees*): k its place among
-    its line's extras by the number its name carries, n how many extras the line has, held ones among them
-    (records of the same team carrying the same `scale.line`, not superseded); '' for a record that is no extra."""
-    line = _extra_of(s)
-    if not line:
-        return ""
-    team = s.get("team")
-    sibs = {str(x.get("id")): x for x in fleet if x.get("team") == team and _extra_of(x) == line}
-    sibs[str(s.get("id"))] = dict(s)
-    alike = [x for x in sibs.values() if not x.get("superseded_by")]
-
-    def place(x: Mapping[str, Any]) -> tuple[int, str]:
-        n = str(x.get("name") or "")
-        k = n[len(line) + 1 :] if n.startswith(f"{line}-") else ""
-        return (int(k) if k.isdigit() else 1 << 30, n)
-
-    alike.sort(key=place)
-    k = next((i for i, x in enumerate(alike, 1) if str(x.get("id")) == str(s.get("id"))), 0)
-    return f"extra {k} of {len(alike)}"
-
-
-def set_max(call: Call, org: orgmod.Org, name: str, line: str, n: int | str, host: str = "") -> dict[str, Any]:
-    """`teams.<team>.max` written through `set_settings` (a person's own, refused to a session) — `ao team max`, and
-    the Members dialog's **up to** (§4.7, §4.9 *Scaling with the work*, td-max, TD-1545). `n` a whole number: the
-    line's or seat's ceiling, refused where it may not scale (`max_refusal`) and below 0; one at or below its size
-    is stored as `0`, no scaling at any size; on a team written `off` it replaces the `off` with that one ceiling
-    and writes every other line or seat that may scale at `0`, so one raise turns on one line. `off` (`line` "")
-    writes the team's `max: off`, replacing any written ceilings; `on` removes the whole `max` key, every line then
-    on its default ceiling (size + 2). On a live team the extras follow at once (`_reconcile_live`): the new ones
-    written held, a held one past the ceiling removed, a live one past it wound down and dropped once closed
-    (`relaunch` `drop_extra`, never a sit-out); on a team
-    with nothing live the setting is all, read by its next Start's reconcile. `host` is where the team's
-    checkout is read for the plan."""
-    team = teams.find(org, name)
-    if n in ("off", "on"):
-        got = call("set_settings", teams={name: {"max": "off" if n == "off" else None}})
-        words = "off — no line or seat runs extras" if n == "off" else "on — each line and seat on its default ceiling"
-        out = {"team": name, "max": (got.get("teams") or {}).get(name, {}).get("max"), "text": f"{name}: {words}"}
-        return _reconcile_live(call, org, name, got, host, out)
-    if isinstance(n, bool) or not isinstance(n, int) or n < 0:
-        raise teams.TeamError(f"{line}: an up to is a whole number of sessions, 0 or more, not {n!r}")
-    if why := max_refusal(team, line) or _lane_refusal(call, org, name, line, host):
-        raise teams.TeamError(why)
-    size = len(team.line(line).names()) if any(m.name == line for m in team.members) else 1
-    stored = n if n > size else 0  # at or below the size: no scaling at any size, and nothing clears the key
-    if team.max == "off":
-        ceilings = {x: 0 for x in scaling_names(team)}
-    else:
-        ceilings = dict(team.max) if isinstance(team.max, dict) else {}
-    ceilings[line] = stored
-    got = call("set_settings", teams={name: {"max": ceilings}})
-    said = f"{line}: up to {stored}" if stored else f"{line}: no scaling — {n} is at or below its size {size}"
-    out = {"team": name, "line": line, "max": (got.get("teams") or {}).get(name, {}).get("max"), "text": said}
-    return _reconcile_live(call, org, name, got, host, out)
-
-
-def _lane_refusal(call: Call, org: orgmod.Org, name: str, line: str, host: str) -> str:
-    """A worker line whose lane is in no stage takes no **up to** (§4.9 *Scaling with the work*): with no flow,
-    its compiled lane gives no stage (`shape.lane_stage`, a hunter's area lane) — *hunt's lane is in no stage:
-    its lane has no queue to read*. "" for a seat, under a flow (which sits out a line in no stage, so it
-    writes no extra), and where the plan cannot be read: the setting is written and the next Start says why."""
-    if not any(m.name == line for m in teams.find(org, name).members):
-        return ""
-    try:
-        plan = teams.plan(org, name, host or hosts.local_host().name, files=files_via(call))
-    except (teams.TeamError, ValueError, OSError):
-        return ""
-    return _plan_lane_refusal(teams.find(org, name), plan, line)
-
-
-def _plan_lane_refusal(team: orgmod.TeamDef, plan: teams.Plan, line: str) -> str:
-    """`_lane_refusal` on a plan already made: the member line `line`'s compiled lane, with no flow, in no stage."""
-    if not any(m.name == line for m in team.members):
-        return ""
-    lanes = [x.lane for x in plan.members if x.name in team.line(line).names()]
-    if plan.flow is None and lanes and lane_stage(lanes[-1]) is None:
-        return f"{line}'s lane is in no stage: its lane has no queue to read"
-    return ""
-
-
-def set_aside_max(team: orgmod.TeamDef, plan: teams.Plan | None = None) -> list[tuple[str, str]]:
-    """Each `teams.<team>.max` key already in `settings.yml` that names what may not scale, with its reason in
-    `max_refusal`'s words (§4.9 *Scaling with the work*, *What does not*): set aside — `ceiling` reads it as no
-    scaling and no extra is written for it — and said by `ao org check` and the team's settings line. `plan`
-    (the team's, when the caller made one) adds a worker line whose lane is in no stage; without it that case
-    is the next Start's to say. A team at `off` or with no `max` key sets nothing aside."""
-    if not isinstance(team.max, dict):
-        return []
-    out: list[tuple[str, str]] = []
-    for key in team.max:
-        why = max_refusal(team, key) or (_plan_lane_refusal(team, plan, key) if plan is not None else "")
-        if why:
-            out.append((key, why))
-    return out
-
-
-def _reconcile_live(
-    call: Call, org: orgmod.Org, name: str, got: dict[str, Any], host: str, out: dict[str, Any]
-) -> dict[str, Any]:
-    """`set_max`'s live half (§4.9 *Scaling with the work*, TD-1545): on a team with a live session, the Start's
-    reconcile (`write_extras`) run at once on the plan the written setting gives — the new extras written held
-    under the live manager, a held one past the ceiling removed, a live one wound down and dropped once closed —
-    each said on `out`'s text and
-    the records written in `extras`; on a team with nothing live the setting is all. A plan
-    that cannot be made (a brief gone) is said, the setting standing."""
-    mine = crew(name, call("list"))
-    if not live(mine):
-        return out  # the setting is all: the next Start's reconcile reads it
-    base = replace(org.teams[name], max=None)  # the written key alone: `on` removes it, which a merge never unsets
-    merged = orgmod.with_settings(replace(org, teams={**org.teams, name: base}), got.get("teams"))
-    try:
-        plan = teams.plan(merged, name, host or hosts.local_host().name, files=files_via(call))
-    except (teams.TeamError, ValueError, OSError) as e:  # the setting is written: said, never a failed write
-        out["text"] += f" · the extras follow at the next Start — the team's plan could not be read: {e}"
-        return out
-    lead = next((s for s in live(mine) if plan.manager_id in (s.get("name"), s.get("id"))), None)
-    written, notes = write_extras(call, plan, [str(lead["id"])] if lead else [], None, wind_down=True)
-    out["extras"] = [str(r.get("id")) for r in written]
-    if written:
-        out["text"] += f" · {', '.join(str(r.get('name')) for r in written)}: written held"
-    out["text"] += "".join(f"\n{n}" for n in notes)
     return out
 
 
