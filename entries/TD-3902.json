@@ -2,17 +2,18 @@
  "id": "TD-3902",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3902",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3902",
  "pr": 7634,
- "entered_at": "2027-01-02T04:20:34Z",
+ "entered_at": "2027-01-02T04:45:47Z",
  "counts": {
   "build:work-pushed": 6,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,10 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "0b960194d80a17d412090fb264d87ac9e479f96f",
+   "head": "254efa3be5ff1d827e4d1b5aae5cd7f413214324",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship",
+   "pr": 7634
   }
  },
  "history": [
@@ -573,6 +575,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T04:20:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 254efa3be5ff1d827e4d1b5aae5cd7f413214324. Both findings of the fifth review are fixed: Snooze on a card of Alerts takes it to the section's snoozed line, and \"now\" brings it back, with no reload. Two minor points, neither worth holding the merge. 1. minor: a snoozed row that comes back by itself is drawn under the reader. Seen in a browser on a fake home: with the page open and one alert snoozed, the snooze ends; the next re-read puts its card back in Alerts, the lists below move down by 100 px, and the bar reads \"live \u00b7 up to date\". \u00a74.5d (The page holds still) has a row that arrives left for Refresh and counted in \"n new alerts\". Cause: patchNeeds (app.js) unhides any card whose snoozed mark has gone, whether the person pressed \"now\" or its time came, and qNeedsDiff counts no row already in the page. Nothing is lost or wrongly said about the row itself. Leave one that woke without the person's press for Refresh, and count it. 2. minor: docs/design/4.5-ui.md (Where a row is drawn) and some comments (app.py:7398, inbox.py:4038, queue.py:954 and 1708) still name the values \"home: inbox\" and \"home: queue\"; the code now writes card, alerts, also and notes. \u00a74.5d says it holds where the two differ, so this misleads only someone who reads the older passage alone. Checked: 1931 tests in the changed test files and three files an earlier precheck run failed in all passed here. Also driven in a browser: a new alert moves nothing and shows in the bar, whose button draws it; ?row= opens a snoozed row and keeps it open over a re-read; an old /inbox?row= link lands on its row; an unknown row says it is gone; \"+n more\" stays open over a re-read; a row ended elsewhere is marked and Refresh clears it. No page errors. cadence/precheck is green on this head after an earlier red run. The four screenshots match their lines. The whole suite was not run here.",
+   "by": "ao-shiftlead-review-td-3902",
+   "to": "protected-read",
+   "head": "254efa3be5ff1d827e4d1b5aae5cd7f413214324",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3902",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T04:21:13Z",
+    "ended": "2027-01-02T04:45:47Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1427297,
+      "cache_write": 174152,
+      "input": 22,
+      "output": 13017,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9391
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 188,
+      "output": 85999,
+      "cache_read": 14701947,
+      "cache_write": 1068907,
+      "turns": 89,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 13.2124
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T04:45:47Z"
   }
  ],
  "intent": null,
