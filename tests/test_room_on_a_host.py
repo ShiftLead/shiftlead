@@ -1,7 +1,7 @@
 """Room on a host (design §4.9 *Room on a host*, TD-2512, built by TD-2886): a create asked to wait for room makes the
 room test first — the live count under `scale.live` and the `ram` half's room for one more session — and is refused
-with `no-room` and its `room` having made nothing; let through at the cap, it promises an evictable seat to its slot
-and closes it just before the launch. A create that does not wait goes on, its reply saying the host had no room."""
+with `no-room` and its `room` having made nothing. A create that does not wait goes
+on, its reply saying the host had no room."""
 
 from __future__ import annotations
 

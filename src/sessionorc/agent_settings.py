@@ -901,7 +901,7 @@ class SettingsMixin:
           the person's choice*): the running watch fill closed and the open `watch` notes closed.
         - `scale`: `{suites: {<host>: n | None}}` (§5 `scale.suites`, §6 *Suites at once*, TD-2591), a whole number,
           1 or more, or None for the host's own default; the number is written for every suite's holder at once.
-          `scale.live` is written by hand and `scale.migrated` by the home, so neither is taken here.
+          `scale.live` is written by hand and `scale.migrated` is read by nothing, so neither is taken here.
 
         - `unattended_keep`: minutes an unattended record that ended badly is kept after its end (§5, §4.4 *An ended
           unattended record goes by how it ended*, TD-3025), a whole number from 5 to 1440; a value out of bounds is
@@ -2013,7 +2013,7 @@ class SettingsMixin:
             raise RpcError("set_settings: scale is {suites: {<host>: n | null}} (design §5 settings.yml)")
         if unknown := sorted(set(map(str, change)) - {"suites"}):
             raise RpcError(
-                f"scale: {', '.join(unknown)} is not written here — scale.live by hand, scale.migrated by the home; "
+                f"scale: {', '.join(unknown)} is not written here (scale.live is by hand; nothing takes scale.migrated); "
                 "set_settings writes scale.suites (design §5)"
             )
         raw = change["suites"]

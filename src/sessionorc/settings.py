@@ -629,7 +629,7 @@ def scale(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 def default_live_cap(memory_bytes: int | None, cores: int | None) -> int | None:
-    """A host's cap on its live sessions when `scale.live` names none (§4.9 *The bounds*): half its memory at
+    """A host's cap on its live sessions when `scale.live` names none (§4.9 *The host cap*): half its memory at
     `SESSION_GB` a session, capped at twice its cores — 30 for 30 GB and 16 cores. None where neither is read."""
     caps = []
     if memory_bytes:
