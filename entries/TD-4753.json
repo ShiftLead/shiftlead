@@ -2,22 +2,30 @@
  "id": "TD-4753",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4753",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4753",
  "pr": 7702,
- "entered_at": "2027-01-02T10:16:00Z",
+ "entered_at": "2027-01-02T10:18:46Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b7f51ac80810eeddd6ed9d80ec39ef47c0fff6e6",
+   "stage": "review",
+   "outcome": "changes-wanted",
+   "pr": 7702
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +63,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T10:16:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read #7702 at b7f51ac80. The removal itself holds: old launch records and stored records drop `review` safely, the key and tick fix are right, and precheck is green. 4 findings, 2 blocking. 1 (blocking, build-changing). The PR says no brief uses the ask that carries a pull request, and the same PR adds it to four. src/shiftlead/briefs/grinder.stage.md and flows/build, build-review and td build.md now each tell the session to run `ao msg person --kind ask --pr <n>` for a protected change. Yet design 4.4 (*Asked, remembered*: 'no brief sends such an ask'), design 4.9b *The reader* ('though no brief sends such an ask'), TD-4974's Why ('No session is told to use any of it') and the PR body ('unused by any brief') say otherwise. TD-4974 removes `--pr` and lists no brief, so a builder following it leaves the four briefs naming an option that is gone, at the step that keeps a protected change from merging unread. Either drop `--pr <n>` from the four briefs (the number in the text, or --about), or correct the statements and have TD-4974 name the briefs. 2 (blocking, build-changing). Design passages still say a start fills a reader, which this PR removes from the code. 4.5a, Add entry's Open a session (line 365: 'its reader' is read, 'the reader (team_reader) is given the node's cfg'); 4.5a Inbox row ledger entry, Start session (line 380: 'its profile, grants and review'); 4.5a team header PRs waiting (line 376: absent 'when no session of the team carries review', which no session now does, while cards.prs_waiting still draws the count); 4.5 lines 4568 and 4652 ('its role, review, team'); 4.9 line 1201 ('the team's reader on its review'); and 4.4 line 2870 ('one with no held:, the union of live records' review globs'), which contradicts the key as rewritten in the same file. Rewrite each in this PR. 3 (minor). Text left stale in code: agent_tick.py _red_prs docstring still says it lists `unasked`; teamrun.py balance_now docstring still gives the bound as the shortest review.bound a live member carries; teams.py Launch keeps the comment of the removed set_aside field, now above `unlisted`; models.py normalize_context cites the removed normalize_review; .shiftlead.yml's comment on held: says a team with no flow reads a role's own review:. 4 (minor). held.py (module and repo_key docstrings) and agent_tick.py _held_keys cite design 4.4 *Protected paths*, and the design has no passage of that name. Cite *A held PR nobody asked is marked, never ordered*, or 4.9c *What is the repo's: held:*.",
+   "by": "ao-shiftlead-review-td-4753",
+   "to": "build",
+   "head": "b7f51ac80810eeddd6ed9d80ec39ef47c0fff6e6",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4753",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T10:16:43Z",
+    "ended": "2027-01-02T10:18:46Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1230385,
+      "cache_write": 240901,
+      "input": 18,
+      "output": 8014,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3336
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T10:18:46Z"
   }
  ],
  "intent": null,
