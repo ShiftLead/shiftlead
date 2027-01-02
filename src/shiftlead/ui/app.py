@@ -570,7 +570,9 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     text_refs,  # noqa: F401
     with_standings,
 )
-from .org import (  # re-exported: routes, templates and tests read these from the app (TD-196)
+from .org import (     _ledger_parts,  # noqa: F401
+    _stamped,  # noqa: F401
+ # re-exported: routes, templates and tests read these from the app (TD-196)
     COMPLETED_HOVER,  # noqa: F401
     COMPLETED_ROWS,  # noqa: F401
     COMPLETED_WORD,  # noqa: F401
