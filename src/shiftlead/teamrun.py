@@ -1464,8 +1464,8 @@ def work_orders(r: Mapping[str, Any] | None) -> list[dict[str, Any]]:
 
 def pr_orders(r: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     """A repo reading's red PRs nobody holds, `pr:<n>` (§4.4 *A red PR nobody holds is a work order*,
-    TD-613), as entries — owned by no one: every `free-pick` lane takes one (§4.9b *No anchor seat*,
-    TD-757); none from an agent that predates them, and none in an unserved repo (§5 *The seams*, TD-1011)."""
+    TD-613), as entries — owned by no one; none
+    from an agent that predates them, and none in an unserved repo (§5 *The seams*, TD-1011)."""
     if seams_mod.unserved(r):
         return []
     got = ((r or {}).get("pr_orders") or {}).get("orders")

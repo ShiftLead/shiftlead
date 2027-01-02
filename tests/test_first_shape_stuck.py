@@ -60,7 +60,7 @@ def test_a_line_someone_holds_is_still_read_against_its_holder(agent, marked):
         _mark()
     agent._read_cut_over()
     order = {"id": "board:abc", "entry": {}}
-    assert agent._stuck_order({"ao-t-w": _rec()}, {}, "/r", order, ["ao-t-w"], NOW - timedelta(hours=3), NOW)
+    assert agent._stuck_order({"ao-t-w": _rec()}, order, ["ao-t-w"], NOW - timedelta(hours=3), NOW)
 
 
 def test_the_marker_date_survives_a_restart_with_an_unreadable_file(agent):
@@ -114,7 +114,7 @@ def _job(agent, why: dict | None, graph: dict | None = None, opened: timedelta =
     if why is not None:
         agent._board_waits = {"r": {"abcdef12": why}}
     order = {"id": "board:abcdef12", "entry": {}}
-    return agent._stuck_order(graph or {}, {}, "/r", order, [], NOW - opened, NOW, repo="r")
+    return agent._stuck_order(graph or {}, order, [], NOW - opened, NOW, repo="r")
 
 
 @pytest.mark.parametrize(

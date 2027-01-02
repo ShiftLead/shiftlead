@@ -2,7 +2,7 @@
 *decided* item of a repo's attention board, listed by the repo reading beside the ledger's entries
 as **`board:<8 hex>`** — the last eight hex digits of the item's id (`YYYY-MM-DD-<8 hex>`, ledgerboard v3.0,
 TD-1881), which a snooze, a reply and the decide itself leave unchanged, and which a split v2 item keeps from its
-old `board:<key>` — pickable, High, in every `free-pick` lane of a team servicing the repo,
+old `board:<key>` — pickable, High,
 until a session closes the item.
 
 The board is read in-process through the vendored package `sessionorc.ledgerboard` (design §8 *Which side a thing
@@ -747,8 +747,8 @@ def read(root: str | Path, *, fetch: bool = True) -> dict[str, Any]:
 
 
 def entry(order: dict[str, Any]) -> dict[str, Any]:
-    """A work order as the lanes and the pages read an entry (§4.4 *Repo facts*): High, pickable,
-    `free-pick`'s kind, no owner — `owner:<word>` never narrows one out (§6 rule 6) — and marked
+    """A work order as the pages read an entry (§4.4 *Repo facts*): High, pickable,
+    no owner, and marked
     `work_order`, so a reader that counts the ledger's priorities can leave it out."""
     return {
         "id": order["id"],
@@ -1244,18 +1244,16 @@ def pr_note(pr: dict[str, Any]) -> str:
 
 
 def pr_order(pr: dict[str, Any], priorities: dict[str, str] | None = None) -> dict[str, Any]:
-    """A red PR nobody holds as the lanes and the pages read an entry: `pr:<n>`, the PR's title, High, pickable, its
-    `Context` the URL and the failing checks. `pr_order` marks it, and every `free-pick` lane takes it: the grinders'
-    pick list (§4.9b *No anchor seat*, TD-757). A sync PR's (TD-684) is marked `sync`, with `sync_since`, its
-    `reason` (`sync_reason`), which is its `Context` beside the URL, and the reading's `fork` (`true|false`; a fork's
-    sync is still an order, the person's, and a seat takes no fork's). A lifts PR's (TD-3509) is marked `lifts`, the
-    gates its body names, with `lifts_since` and `lifts_why`; its priority is the highest among the entries it lifts
-    in `priorities` (the repo's ledger, by id, lower-case as the reading keeps it), High where one is not there, and
-    its `Context` the URL and why it is open. A sweep PR's (TD-1854) is marked `sweep`, with `sweep_since`, Medium,
-    its `Context` the URL and *the gate sweep's board items*; a record PR's (TD-2222) the same, its mark `record` and
-    its `Context` *the gate sweep's record of designs' Go* (`sweep_words`). A handed-over PR's (TD-3162) is marked
-    `handed`, with `handed_since` and its `reason` (`handed_reason`), High, its `Context` the URL and *handed over:
-    <reason>*."""
+    """A red PR nobody holds as the pages read an entry: `pr:<n>`, the PR's title, High, pickable, its `Context` the URL
+    and the failing checks. `pr_order` marks it. A sync PR's (TD-684) is marked `sync`, with `sync_since`, its `reason`
+    (`sync_reason`), which is its `Context` beside the URL, and the reading's `fork` (`true|false`; a fork's sync is
+    still an order, the person's, and a seat takes no fork's). A lifts PR's (TD-3509) is marked `lifts`, the gates its
+    body names, with `lifts_since` and `lifts_why`; its priority is the highest among the entries it lifts in
+    `priorities` (the repo's ledger, by id, lower-case as the reading keeps it), High where one is not there, and its
+    `Context` the URL and why it is open. A sweep PR's (TD-1854) is marked `sweep`, with `sweep_since`, Medium, its
+    `Context` the URL and *the gate sweep's board items*; a record PR's (TD-2222) the same, its mark `record` and its
+    `Context` *the gate sweep's record of designs' Go* (`sweep_words`). A handed-over PR's (TD-3162) is marked `handed`,
+    with `handed_since` and its `reason` (`handed_reason`), High, its `Context` the URL and *handed over: <reason>*."""
     failing = list(pr.get("failing") or [])
     sync = is_sync_order(pr)
     lifts = not sync and is_lifts_order(pr)

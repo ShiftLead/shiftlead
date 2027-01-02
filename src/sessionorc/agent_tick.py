@@ -1160,7 +1160,6 @@ class TickMixin:
                     out.update({k: v for k, v in kept[m].items() if v.get("repo") == name and "#" in k})
             if roster is not None and name not in roster:
                 continue
-            teams = self._host_rec.get("teams") or {}
             peers = {a: r for a, r in graph.items() if r.repo == root}
             asked = stuck_mod.asked_refs(self.person_inbox, str(reading.get("root") or root), roots, now)
             for o in stuck_mod.orders(reading, name):
@@ -1183,7 +1182,7 @@ class TickMixin:
                 if muted:
                     continue  # on the person's card already, as the question about its entry (§6 rule 13)
                 at = _parse(entry["at"])
-                got = self._stuck_order(graph, teams, root, o, held, at, now, repo=name)
+                got = self._stuck_order(graph, o, held, at, now, repo=name)
                 if got is not None:
                     reading_, actors = got
                     stuck_new[key] = {**reading_, "repo": name}
@@ -1194,8 +1193,6 @@ class TickMixin:
     def _stuck_order(
         self,
         graph: dict[str, Session],
-        teams: dict[str, Any],
-        root: str,
         order: dict[str, Any],
         held: list[str],
         at: datetime,

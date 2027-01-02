@@ -1484,8 +1484,9 @@ class Session:
     # agent restart, where the in-memory `_last_hook` is seeded at load. Written once by the pane's host,
     # kept across saves, and carried by nothing a replay copies. None: no hook has reached it.
     hook_seen_at: str | None = None
-    # Report channels (design §4.8). `lane` is the session's lane words (`["free-pick"]`, or narrowed by
-    # `owner:<word>`); a list of references is kept as written and matched by no lane (§4.7 `--lane`).
+    # Report channels (design §4.8). `lane` is the references the session was started for, or a preset's lane words
+    # (`["free-pick"]`, narrowed by `owner:<word>`), which fill its brief (§4.4 *A lane is the work a session was
+    # started for*, §4.7 `--lane`).
     # The other two are what the session says it did.
     lane: list[str] = field(default_factory=list)
     progress: list[ProgressEntry] = field(default_factory=list)

@@ -3228,8 +3228,8 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
                 d = e.get("decided") or {}
                 said = f" · decided {d.get('text') or '?'} {d.get('date') or ''}".rstrip()
                 print(f"  {'pickable':<12} {e['id']}  {'High':<6}  {'board':<11}  {e.get('title') or ''}{said}")
-            # then a red PR nobody holds (§4.7, TD-613): every free-pick lane's, so the grinders' (§4.9b
-            # *No anchor seat*, TD-757)
+            # then a red PR nobody holds (§4.7, TD-613), a job of the seat for pull requests nobody holds
+            # (§4.9e)
             for e in teamrun.pr_orders(r):
                 if e.get("sync"):
                     continue
@@ -7312,8 +7312,8 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: C901 — TD-3718
         "--lane",
         type=_refs,
         default=[],
-        help="lane words: `free-pick` or `design-first`, narrowed by `owner:<word>`; a list of references "
-        "(`TD-027,TD-019`) is kept as written but matched by no lane (design §4.7, §4.8)",
+        help="the work the session is started for, as references (`TD-027,TD-019`), or lane words: `free-pick` or "
+        "`design-first`, narrowed by `owner:<word>`, which fill a brief (design §4.7, §4.8)",
     )
     p.add_argument(
         "--role",

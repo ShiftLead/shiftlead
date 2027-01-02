@@ -1298,7 +1298,7 @@ is agent code and needs no grant; a session doing the same work does.
        the first actor's `unanswered` stamp — `needs_you` among the
        reasons, its words a line under its pending row — as `read` gives it (with its
        `since`, `start_at`, `gate`, `ended` and the rest), rule 13's own as `{state: "stalled" | "idle",
-       since}` or `{state: "restart", word, since}` (TD-1900), and a a line's job's reasons as `{state: "job", why}`
+       since}` or `{state: "restart", word, since}` (TD-1900), and a line's job's reasons as `{state: "job", why}`
        (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539; and `failing` with its `since`,
        *designed, not built*, TD-4621), a pull request's the first five
        with `stopped` and `parts` beside them, and one nobody carries or holds as

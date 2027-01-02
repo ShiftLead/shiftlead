@@ -39,12 +39,13 @@ def test_the_new_session_forms_lane_field_names_the_lane_words(tmp_path, monkeyp
 
 
 def test_ao_new_lane_help_names_the_lane_words(capsys):
-    """`ao new --help`: `--lane` takes the lane words; a list of references is kept but matched by no lane."""
+    """`ao new --help`: `--lane` takes references, or the lane words that fill a brief."""
     with pytest.raises(SystemExit):
         cli.build_parser().parse_args(["new", "--help"])
     out = " ".join(capsys.readouterr().out.split())
-    assert "lane words: `free-pick` or `design-first`, narrowed by `owner:<word>`" in out
-    assert "a list of references (`TD-027,TD-019`) is kept as written but matched by no lane" in out
+    assert "the work the session is started for, as references (`TD-027,TD-019`)" in out
+    assert "lane words: `free-pick` or `design-first`, narrowed by `owner:<word>`, which fill a brief" in out
+    assert "matched by no lane" not in out
     assert "the references this session was handed" not in out
 
 
