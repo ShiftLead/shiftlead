@@ -1616,6 +1616,8 @@ def test_a_press_folds_its_own_menu_and_never_the_section_it_sits_in():
             # a Queue card's ⋯ is a menu (TD-914), and so is the top bar's **Repos ▾** (TD-4128)
             menu = any(f'class="more{k}"' in tag for k in ("", " qdots", " repomenu"))
             section = any(f'id="{k}"' in tag for k in ("sec-fyi", "sec-answered", "snoozedbox"))
+            # …or a Notes page section (§4.5d, TD-3903): rows with controls, never closed by a press
+            section = section or 'class="isec nsec' in tag
             # …or the board's *not shown* fold (TD-220): rows with controls, and never closed by a press
             # …or the ledger's *for you* fold (TD-368): links only, remembered by the Inbox
             fold = 'class="fold"' in tag or 'class="fold boardfold"' in tag or 'class="fold ledgerfold"' in tag

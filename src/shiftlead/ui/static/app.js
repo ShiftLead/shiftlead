@@ -6272,7 +6272,7 @@
     if (btn) btn.addEventListener("click", async (e) => {
       e.preventDefault(); e.stopPropagation();
       const on = typeof rows === "function" ? rows() : $$(rows);
-      const shown = [...on].filter((r) => !r.hidden && r.dataset.msg);  // on screen: a row the rail hides is not
+      const shown = [...on].filter((r) => !r.hidden).filter((r) => r.dataset.msg);  // on screen: a row the rail hides is not
       // a row's `data-msgs`: everything its one Dismiss takes, a question with the note of its result (TD-3903)
       const ids = shown.flatMap((r) => (r.dataset.msgs ? r.dataset.msgs.split(" ") : [r.dataset.msg]));
       if (!ids.length) return AO.toast(empty, true);
@@ -12656,11 +12656,12 @@
     });
     // a press on a row drawn here by the Inbox's renderer refreshes this page's lists (TD-771)
     if (typeof AO.refreshInboxPage !== "function") AO.refreshInboxPage = reread;
-    AO.pollInboxPage = () => { AO.readNotesLink(); return gate.poll(); };  // the top bar's tick: unasked (TD-3482)
-    AO.readNotesLink();  // ***Notes · n new*** on the control line (§4.5d)
+    AO.pollInboxPage = () => gate.poll();  // the top bar's tick: unasked (TD-3482)
     // *Entries to review* (§4.9f), read on its own event and on the poll: what it says of a note changes with time
     const review = AO.review($("#qreview", box));
     setInterval(() => review.read(), 30000);
+    AO.readNotesLink();  // ***Notes · n new*** on the control line (§4.5d), read again as notes arrive
+    setInterval(() => AO.readNotesLink(), 30000);
     const qrefresh = $("#qrefresh", box);
     if (qrefresh) qrefresh.addEventListener("click", () => review.refresh());
     // the kept rows moved (TD-3192): read again once the build is kept, not on the `queue` event before it, joined
