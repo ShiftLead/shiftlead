@@ -2539,8 +2539,8 @@ class TickMixin:
 
     def _designers(self, root: str) -> list[dict[str, Any]]:  # noqa: C901 — TD-3734
         """The repo's designers to reach as `workorders.join` reads them (design §6 rule 6 *save a design's answer*,
-        TD-1705): each live record of `root` (a node's included) that is a supervised member of a team, not a seat and
-        not an extra, not superseded, not sat out and not run-only, whose lane holds `design-first` — as `{id, lane,
+        TD-1705): each live record of `root` (a node's included) that is a supervised member of a team, not a seat, not
+        superseded, not sat out and not run-only, whose lane holds `design-first` — as `{id, lane,
         released, words}`: its address, its lane, its own `released` marks, and its newest progress word on each ref
         read along its line of successors (`superseded_by`)."""
         graph = self._graph()

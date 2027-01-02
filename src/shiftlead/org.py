@@ -1210,8 +1210,7 @@ def _refuse_old(org: Org, team: TeamDef, key: str) -> None:
 
 def _names_per_repo(org: Org, label: str) -> None:
     """An agent's name is its repo's (design §4.9 *Names are the org's*): a session's id is
-    `ao-<repo>-<name>`, so a name two teams on one repo both start is refused, naming both. Read at parse,
-    before `max` is merged, so without the extras; `ao org check` reads them on the merged org."""
+    `ao-<repo>-<name>`, so a name two teams on one repo both start is refused, naming both."""
     for other, team, n in shared_names(org):
         raise ValueError(
             f"{label}: teams {other} and {team.name} both start a session called {n!r} on {team.repo} — "
@@ -1221,9 +1220,8 @@ def _names_per_repo(org: Org, label: str) -> None:
 
 def shared_names(org: Org) -> list[tuple[str, TeamDef, str]]:
     """Each name two teams on one repo both start — `(the first team's name, the second team, the name)`,
-    in definition order — with `extras` each line's and seat's extras among the names (§4.9 *Names are the
-    org's*, *Names, the size and the ceiling*): what the parse refuses without them, and `ao org check` says of
-    the merged org with them."""
+    in definition order (§4.9 *Names are the org's*): what the parse refuses, and `ao org check` says of the
+    merged org."""
     held: dict[tuple[str, str], str] = {}
     out: list[tuple[str, TeamDef, str]] = []
     for team in org.teams.values():
