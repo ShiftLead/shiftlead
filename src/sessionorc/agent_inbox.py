@@ -216,7 +216,7 @@ class InboxMixin(OpsMixin):
         # the press, witnessed inside the person-only RPC (§4.4, TD-1386): its repo the sender's checkout's
         sender = self._graph().get(str(e.from_ or ""))
         await self._witness_press_of("send-to-reviewer", e.id, getattr(sender, "dir", None))
-        return {"id": PERSON, "msg": e.id, "handed": mid, "to": to, "read_when": self._entry_read_when(to, sent)}
+        return {"id": PERSON, "msg": e.id, "handed": mid, "to": to, "read_when": self._entry_read_when(to)}
 
     async def rpc_inbox_dismiss(self, msg: list[str] | str, caller: Any = None) -> dict[str, Any]:  # noqa: C901 — TD-3722
         """**Dismiss** and **Dismiss all** (design §4.10 *The Inbox is a queue*, TD-079): the one
@@ -932,7 +932,7 @@ class InboxMixin(OpsMixin):
             "repo": name,
             "type": kind,
             "priority": rank,
-            "read_when": self._entry_read_when(seat, sent),
+            "read_when": self._entry_read_when(seat),
         }
 
     def _entry_session(self, caller: Any, repo: Any, draft: Any) -> Session | None:
@@ -1008,37 +1008,30 @@ class InboxMixin(OpsMixin):
             "repo": name,
             "type": kind,
             "priority": rank,
-            "read_when": self._entry_read_when(to, sent),
+            "read_when": self._entry_read_when(to),
         }
 
-    def _entry_read_when(self, seat: str, sent: dict[str, Any] | None = None) -> str:
+    def _entry_read_when(self, seat: str) -> str:
         """*When it is read* for a handed entry (§4.10): an `ask`'s sentence without a bound. `seat` is the record
-        the send delivered to; `sent` the send's reply, whose `seat_choice` names a scaled seat's choice (§4.9 *Mail
-        to a scaled seat*, TD-1547): a fill, or mail its own record took, reads as the seat's own record, with
-        §4.10's scaled-seat rows (`extras`), as the send's own sentence does."""
+        the send delivered to."""
         addr = self._addr(seat)
-        choice = ((sent or {}).get("seat_choice") or {}).get(addr) or {}
-        words = choice.get("extras") or None
-        own = str(choice.get("seat") or "")
         graph = self._graph()
         d = graph.get(addr)  # the delivered record, whose facts the sentence states, as the send's own does
-        s = (graph.get(self._addr(own)) or d) if own and (addr == own or "fill" in (words or {})) else d  # reads as
         down = d is not None and d.host != self.host and not (self.links.get(d.host) or {}).get("up")
         rings = d is not None and getattr(adapters.find(d.adapter), "composer", None) is not None
         # a modal limit has no reset to name (§4.3, TD-944): read off a record of this host alone
         modal = d is not None and d.host == self.host and agent_common.limit_is_modal(d, adapters.find(d.adapter))
         held = self._held_words(d) if d is not None else None  # §6 rule 3 *A stopped team's seats are held*
         return mail.read_when(
-            s,
+            d,
             "ask",
             datetime.now(UTC),
-            seat=s is None,
+            seat=d is None,
             unreachable=down,
             rings=rings,
             lapses=False,
             modal_limit=modal,
             held=held,
-            extras=words,
         )
 
     async def rpc_board_reply(
@@ -2609,8 +2602,7 @@ class InboxMixin(OpsMixin):
                     self._lapse_or_expire(e, stamp)
                 elif e.kind == "steer":
                     continue  # the sender goes on: nothing the addressee does closes it early
-                elif r.state == "closed" and r.seat is None and r.scale is None:
-                    # a held extra is an empty seat as a seat is (§4.9 *Scaling with the work*): its mail waits
+                elif r.state == "closed" and r.seat is None:
                     self._close_entry(e.id, "expired", stamp)
                 elif is_ended(r) and r.id not in e.pending:
                     # a closed seat is an empty one (§6 rule 3): its question waits for the fill as

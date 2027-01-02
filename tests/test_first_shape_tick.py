@@ -16,10 +16,7 @@ from sessionorc.client import LocalClient
 from sessionorc.models import Session
 
 PER_RECORD = (
-    "_extra_drop",
-    "_scale_down",
     "_crash_restart",
-    "_extra_hold",
     "_seat_pass",
     "_sit_out_close",
     "_idle_nudge",
@@ -171,22 +168,6 @@ async def test_a_marker_taken_away_is_remembered_as_gone(agent):
     assert not type(agent)(tmux=agent.tmux)._first_shape_off
 
 
-@pytest.mark.parametrize("marked", BOTH, ids=["after", "before"])
-async def test_no_line_scales_after_the_marker(agent, monkeypatch, marked):
-    await park_ticks(agent)
-    if marked:
-        _mark()
-    agent._read_cut_over()
-    agent.sessions["ao-t-w"] = Session(
-        id="ao-t-w", name="w", kind="interactive", adapter="shell", dir="/tmp/x", state="idle", team="g"
-    )  # fmt: skip
-    monkeypatch.setattr("sessionorc.agent_scale._scale_line", lambda r: "w")
-    spy = AsyncMock()
-    monkeypatch.setattr(agent, "_scale_line_pass", spy)
-    await agent._scale_pass(datetime.now(UTC))
-    assert spy.await_count == (0 if marked else 1)
-
-
 @pytest.mark.parametrize("why", ["crash", "seat_due"])
 async def test_a_built_in_seat_keeps_its_mark_across_a_replay(agent, tmp_path, why):
     await park_ticks(agent)
@@ -287,18 +268,6 @@ async def test_the_tagging_seat_is_a_first_shape_one_before_the_marker(agent):
     old = _asks_seat(agent, "old")
     await _cut_over(agent, marked=False)
     assert agent._tagging_seat("/tmp/repo", [old]) is old
-
-
-@pytest.mark.parametrize("marked", BOTH, ids=["after", "before"])
-async def test_a_send_reads_no_seat_s_extras_after_the_marker(agent, monkeypatch, marked):
-    from sessionorc import seat_send
-
-    seat = _asks_seat(agent, "seat")
-    read = []
-    monkeypatch.setattr(seat_send, "extras_in_place", lambda own, records: read.append(own) or [])
-    await _cut_over(agent, marked=marked)
-    assert agent._seat_pick(agent._graph(), seat.id, "ao-t-x", "ask", None, None) is None
-    assert read == ([] if marked else [seat])
 
 
 async def test_a_first_shape_sweeper_does_not_stand_in_for_a_built_in_one_after_the_marker(agent, monkeypatch):

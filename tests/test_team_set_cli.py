@@ -232,8 +232,8 @@ def test_a_number_below_one_is_the_homes_to_refuse(home, capsys):
     assert "whole number of 1 or more" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("verb", [["size", "ao-grind", "grind", "2"], ["max", "ao-grind", "off"]])
-def test_size_and_max_after_the_cut_over_name_ao_team_set(home, capsys, monkeypatch, verb):
+@pytest.mark.parametrize("verb", [["size", "ao-grind", "grind", "2"]])
+def test_size_after_the_cut_over_names_ao_team_set(home, capsys, monkeypatch, verb):
     monkeypatch.setattr(cli.teamstore, "first_shape_off", lambda: True)
     assert cli.main(["team", *verb]) == 1
     err = capsys.readouterr().err

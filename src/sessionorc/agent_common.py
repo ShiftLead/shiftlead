@@ -157,7 +157,6 @@ FILL_CEILING = 25
 # 2026-11-22: the bound only stops a runaway): every stage's session is fresh and may ask, so it is filled far more
 TECHLEAD_FILL_CEILING = 25
 FILL_WINDOW = timedelta(hours=1)
-MOVE_FILL_BACKOFF = timedelta(minutes=10)  # the tick's mover fills one extra again no sooner (§4.9, TD-1547)
 SEAT_IDLE_GRACE = timedelta(minutes=2)
 # how long a seat whose trigger is `asks` (the techlead, the fact-checker) stays open idle with nothing
 # waiting, so a trickle of asks is one fill rather than one each (§6 rule 3, TD-1422)
@@ -165,9 +164,8 @@ SEAT_ASK_LINGER = timedelta(minutes=15)
 # how long rule 3 leaves an idle seat open on a PR of its own that no reader holds (§6 rule 3, TD-366):
 # its fact-check or CI runs in the background and wakes it; past this the seat is closed as before
 SEAT_PR_WAIT = timedelta(hours=2)
-# §6 rule 14 *Scale with the work* (td-max, TD-1546): how long a worker line's last filled extra holds the line's
-# one guard with no claim — past it the fill is a start that stuck (`did: unstuck`), never a reason to wait
-SCALE_STEP = timedelta(minutes=10)
+
+
 # how long a background shell task reads as the session working on its own (§4.2 *A background shell
 # task*, TD-766): a shell sends no heartbeat, and the waits it holds — CI, a deploy — run long
 SHELL_WAIT = timedelta(hours=2)
@@ -866,7 +864,6 @@ LAUNCH_KEYS = (
     "name", "dir", "adapter", "profile", "repo", "worktree", "argv", "unattended", "prompt", "capabilities",
     "lane", "role", "ledger", "team", "project", "run_until", "wrapup_prompt", "pause_prompt", "resume_prompt",
     "seat", "builtin", "review", "context_bound", "prompt_from", "start_context", "start_parts", "run_only",
-    "scale",
     "login", "seat_model", "login_list", "stage", "permission_prompts",
 )  # fmt: skip
 
@@ -1021,18 +1018,6 @@ def _review(review: Any) -> dict[str, Any] | None:
         return normalize_review(review)
     except ValueError as e:
         raise RpcError(str(e)) from None
-
-
-def _scale(scale: Any) -> dict[str, Any] | None:
-    """An extra's mark as the create is handed it (design §4.9 *Scaling with the work*, td-max, TD-1545):
-    `{line}`, the member line's or the seat's name it is an extra of, or None. The tick's `last` is its own,
-    never a create's, so a mark carrying anything else is refused."""
-    if scale is None:
-        return None
-    line = scale.get("line") if isinstance(scale, dict) else None
-    if not isinstance(scale, dict) or set(scale) != {"line"} or not isinstance(line, str) or not line.strip():
-        raise RpcError(f"scale is {{line: <the line's or seat's name>}} (§4.9 Scaling with the work), not {scale!r}")
-    return {"line": line.strip()}
 
 
 def permission_word(word: Any, switched: bool) -> str | None:

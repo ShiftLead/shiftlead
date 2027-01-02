@@ -538,9 +538,8 @@ def test_add_member_defaults_to_the_next_free_name_never_an_existing_one(tmp_pat
     the team's pattern with the first number no name of the team holds."""
     p = _members(tmp_path)
     t = org.load(p).teams["ao-grind"]
-    # past each line's extras on its default ceiling (§4.9 *Names, the size and the ceiling*, TD-1545)
-    assert t.next_name("grinder") == "grinder-ao-5"  # a counted entry: past its size and its extras -3, -4
-    assert t.next_name("hunter") == "hunter-ao-4"  # an unnumbered name: its pattern from 2, past -2, -3
+    assert t.next_name("grinder") == "grinder-ao-3"  # a counted entry: past its size
+    assert t.next_name("hunter") == "hunter-ao-2"  # an unnumbered name: its pattern from 2
     assert t.next_name("auditor") == "auditor"  # a role the team has no entry of: the role, while free
     p.write_text(MEMBERS_YML.replace("count: 2, name: grinder-ao,", "name: grinder-ao-1,"))
     t = org.load(p).teams["ao-grind"]
@@ -571,7 +570,7 @@ def test_add_member_refuses_a_name_a_sized_line_holds(tmp_path, monkeypatch):
     (tmp_path / "home" / "settings.yml").write_text("teams: {ao-grind: {size: {hunter-ao: 3}}}\n")
     p = _members(tmp_path)
     before = p.read_bytes()
-    for name in ("hunter-ao-2", "hunter-ao-4"):  # a sized name, and an extra's (size + 2, TD-1545)
+    for name in ("hunter-ao-2", "hunter-ao-3"):  # sized names
         with pytest.raises(ValueError, match=f"ao-grind already has {name}$"):
             org.edit_members(p, "ao-grind", add={"role": "hunter", "name": name})
     assert p.read_bytes() == before

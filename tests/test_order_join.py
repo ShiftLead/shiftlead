@@ -320,7 +320,7 @@ async def test_a_designs_answer_is_joined_before_either_store_of_a_fresh_board_r
 
 async def test_who_is_a_designer_to_reach(agent, tmp_path):
     """TD-1705 (design §6 rule 6 *save a design's answer*): a supervised member of the repo whose lane holds
-    `design-first` is a designer to reach while live; a seat, an extra, another repo's or a sat-out one never is;
+    `design-first` is a designer to reach while live; a seat, another repo's or a sat-out one never is;
     one that ended never counts."""
     await park_ticks(agent)
     led = [_e("TD-001")]
@@ -330,7 +330,7 @@ async def test_who_is_a_designer_to_reach(agent, tmp_path):
         root = str(tmp_path)
         assert [d["id"] for d in agent._designers(root)] == [des]
         rec = agent.sessions[des]
-        for k, v in (("seat", {"trigger": "questions"}), ("scale", {"of": "d"}), ("repo", "/elsewhere"),
+        for k, v in (("seat", {"trigger": "questions"}), ("repo", "/elsewhere"),
                      ("closed_for", {"why": "sit_out"}), ("run_only", True), ("supervised", False)):  # fmt: skip
             was = getattr(rec, k)
             setattr(rec, k, v)

@@ -14,7 +14,7 @@ from typing import Any
 
 from sessionorc import board, defs, gitinfo, paths, teamstore
 from sessionorc import settings as settings_mod
-from shiftlead import flow3, flowdefs, repoconfig, teamrun, teams
+from shiftlead import flow3, flowdefs, repoconfig, teams
 from shiftlead import org as orgmod
 
 GIT_TIMEOUT = 5.0
@@ -310,15 +310,6 @@ def team_lacks(
     return out
 
 
-def max_warnings(team: orgmod.TeamDef, plan: teams.Plan | None = None) -> list[str]:
-    """Each `teams.<team>.max` key in `settings.yml` naming what may not scale, set aside and said (§4.9 *Scaling
-    with the work*, *What does not*; `teamrun.set_aside_max`): a warning, as an ignored `size` key is."""
-    return [
-        f"teams.{team.name}.max.{key} in settings.yml: {why} — set aside, no extra runs for it"
-        for key, why in teamrun.set_aside_max(team, plan)
-    ]
-
-
 def check(  # noqa: C901 — TD-3726
     org: orgmod.Org,
     notes: Collection[str],
@@ -353,8 +344,7 @@ def check(  # noqa: C901 — TD-3726
     changes, a `place:` naming a team no registered repo defines, a repo a linked host's registry
     holds that this one's does not (or a linked registry that could not be read; `repos_of` asks),
     per team under a flow, each key it writes that the flow would fill with the same value
-    (`teams.flow_redundant`), and each `teams.<team>.max` key naming what may not scale, set aside
-    (`max_warnings`, §4.9 *Scaling with the work*).
+    (`teams.flow_redundant`).
 
     `stand_in` (`ao org check --root <dir>`, §4.7, TD-942) maps a registry entry, as written, to the
     directory read in its place — the same mapping `with_repos` was given: the root loop tests `<dir>`
@@ -414,11 +404,10 @@ def check(  # noqa: C901 — TD-3726
                 f"place.{team}: {host} is no linked host of {here} ({', '.join(sorted(linked)) or 'none linked'}) — "
                 "name a node under `nodes:` in hosts.yml, or this host"
             )
-    for other, team, n in orgmod.shared_names(org):  # an extra's name, the parse having refused the rest
+    for other, team, n in orgmod.shared_names(org):
         lack(
-            f"teams {other} and {team.name} both start a session called {n!r} on {team.repo} once their extras "
-            "are read — an agent's name is its repo's; rename one, or lower a `max` (design §4.9 *Names, the size "
-            "and the ceiling*)"
+            f"teams {other} and {team.name} both start a session called {n!r} on {team.repo} — an agent's name "
+            "is its repo's; rename one (design §4.9 *Names are the org's*)"
         )
     for name in sorted(org.teams):
         team = org.teams[name]
@@ -434,16 +423,13 @@ def check(  # noqa: C901 — TD-3726
                 f"(its lines: {lines}) — ignored"
             )
         if name in org.unlanded:
-            warnings.extend(max_warnings(team))
             continue  # said above, in the landing's own words
         try:
-            plan = teams.plan(org, name, here, files=files)
+            teams.plan(org, name, here, files=files)
         except (teams.TeamError, ValueError, OSError) as e:
             lack(str(e).strip('"'))
-            warnings.extend(max_warnings(team))
         else:
             warnings.extend(teams.flow_redundant(org, team, here, here, files))
-            warnings.extend(max_warnings(team, plan))
         for root, at in stand_in.items():
             host = org.landed.get(name, ("", ""))[0]
             if team.repo == Path(root).expanduser().resolve().name and host and host != here:

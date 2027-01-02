@@ -2541,19 +2541,17 @@ async def test_a_nodes_metered_turns_are_ledgered_at_the_home_once_and_its_readi
     hookstub.billing = {"api": {"billing": "metered", "prices": {"input": 1.0}}}
     hookstub.accounts = {"api": "key"}
     hookstub.spend_turns = [turn("u0", 0, 7_000_000)]  # history: never billed
+    # the home's settings, which the dial replicates whole
+    hs = home.dir / "settings.yml"
+    hs.write_text(yaml.safe_dump({"usage_gate": {"hookstub:key": {"day": "$5"}}}))
     async with node_agent(tmp_path, monkeypatch, home.dial_command()) as node:
         assert await wait_for(node.home_reachable, timeout=10.0, step=0.05), node.home_link
         await park_ticks(node)
         assert await wait_for(lambda: node._snapshot_sent, timeout=10.0, step=0.05)
-        # the dial's own push of the home's settings lands after the snapshot's reply: wait for it (it carries
-        # td-max's stamp, which only the home writes), or it replaces the replica written below (TD-1579)
-        assert await wait_for(lambda: ((settings.read() or {}).get("scale") or {}).get("migrated"), timeout=10.0)
+        # the dial's own push of the home's settings lands after the snapshot's reply: wait for it, or it replaces
+        # the replica written below (TD-1579)
+        assert await wait_for(lambda: (settings.read() or {}).get("usage_gate"), timeout=10.0)
         settings.save({"usage_gate": {"hookstub:key": {"day": "$5"}}})  # the node's replica, as the home would send it
-        # and the home's own, which the next dial replicates whole (it holds td-max's stamp from its start)
-        hs = home.dir / "settings.yml"
-        hs.write_text(
-            yaml.safe_dump({**(yaml.safe_load(hs.read_text()) or {}), "usage_gate": {"hookstub:key": {"day": "$5"}}})
-        )
         async with LocalClient() as c:
             w = await c.call("create", name="w", dir=str(tmp_path), adapter=hookstub.name, profile="api")
         await node._refresh_spend_inner()  # the read, then the seeding: cursors only

@@ -391,16 +391,6 @@ async def test_the_moves_a_note_and_a_mark_sync_and_a_hook_does_not(agent, tmp_p
     async with LocalClient(caller=a) as cl:
         sent = (await cl.call("msg", to=b, text="is this figure right?", kind="ask"))["entry"]
     recs = agent.sessions
-    # the mover: the scaled seat's move of an unread ask to another record
-    writes.clear()
-    e = next(x for x in recs[b].inbox if x.id == sent["id"])
-    monkeypatch_pick(agent, to=c)
-    assert agent._seat_move_one(recs, recs[b], recs[b], e)
-    assert _synced(writes, b, c, by="_seat_move_one"), writes  # its own saves, not `_mark`'s after them
-    # a failed fill's move back
-    writes.clear()
-    agent._send_fill_failed(recs[c], b)
-    assert _synced(writes, b, c, by="_send_fill_failed"), writes
     # a mark, a `system` note
     writes.clear()
     agent._mark(sent["id"], pending="x")
@@ -454,10 +444,6 @@ async def test_a_ticks_save_is_synced_only_where_the_mount_wants_every_save(agen
         await agent.tick()
         mine = [w.sync for w in writes if w.name == f"{a}.json"]
         assert mine and all(s is every for s in mine), (every, writes)
-
-
-def monkeypatch_pick(agent, *, to: str) -> None:
-    agent._seat_pick = lambda *a, **k: SimpleNamespace(to=to, fill=None)
 
 
 # --- the roads that carry mail to a new record (`_move_mail`'s callers) ---------------------------------------------

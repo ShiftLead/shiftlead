@@ -901,7 +901,7 @@ class SettingsMixin:
           the person's choice*): the running watch fill closed and the open `watch` notes closed.
         - `scale`: `{suites: {<host>: n | None}}` (§5 `scale.suites`, §6 *Suites at once*, TD-2591), a whole number,
           1 or more, or None for the host's own default; the number is written for every suite's holder at once.
-          `scale.live` is written by hand and `scale.migrated` by the home, so neither is taken here.
+          `scale.live` is written by hand and `scale.migrated` is read by nothing, so neither is taken here.
 
         - `unattended_keep`: minutes an unattended record that ended badly is kept after its end (§5, §4.4 *An ended
           unattended record goes by how it ended*, TD-3025), a whole number from 5 to 1440; a value out of bounds is
@@ -2013,7 +2013,7 @@ class SettingsMixin:
             raise RpcError("set_settings: scale is {suites: {<host>: n | null}} (design §5 settings.yml)")
         if unknown := sorted(set(map(str, change)) - {"suites"}):
             raise RpcError(
-                f"scale: {', '.join(unknown)} is not written here — scale.live by hand, scale.migrated by the home; "
+                f"scale: {', '.join(unknown)} is not written here (scale.live by hand; nothing takes scale.migrated); "
                 "set_settings writes scale.suites (design §5)"
             )
         raw = change["suites"]
@@ -2407,14 +2407,14 @@ class SettingsMixin:
 
     async def _migrate_reserves(self) -> None:
         """The reserves moved from profiles to accounts (§6 *A reserve is the account's*, *The migration*,
-        TD-1581), the host agent's second write of `settings.yml` outside `set_settings` beside td-max's
-        `_migrate_scale`: once per tick, first in the home's part of it, every `usage_gate:` key holding no
-        `:` moved by `settings.migrate_reserves`. A tick that finds none does nothing more. The file as it
-        stands is committed first, and the move goes on only once it is clean against HEAD, its restore
-        point (a failed commit moves nothing this tick: logged once, and after a day of such ticks the
-        person told once); a home that is no tree copies it to `settings.yml.before-TD-1581` instead,
-        never overwritten. Then one load, edit and save with no wait between, pushed to the nodes and
-        committed as a `set_settings` write is, and one `system` note says what moved."""
+        TD-1581), the host agent's own write of `settings.yml` outside `set_settings`: once per tick, first in
+        the home's part of it, every `usage_gate:` key holding no `:` moved by `settings.migrate_reserves`. A
+        tick that finds none does nothing more. The file as it stands is committed first, and the move goes on
+        only once it is clean against HEAD, its restore point (a failed commit moves nothing this tick: logged
+        once, and after a day of such ticks the person told once); a home that is no tree copies it to
+        `settings.yml.before-TD-1581` instead, never overwritten. Then one load, edit and save with no wait
+        between, pushed to the nodes and committed as a `set_settings` write is, and one `system` note says what
+        moved."""
         if self.mode != "home":
             return
         path = settings_mod.settings_file()

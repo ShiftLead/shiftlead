@@ -84,7 +84,6 @@ REASONS = {
     ("team.html", "Refused until"): "the line under the page's head",
     ("team.html", "{{ del_why }}"): "the note beside it",
     ("team_switched.html", "{{ c.cannot_run }}"): "the option's own words, and the line under the pick",
-    ("app.js", "${esc(u.why)}"): "the note beside it",
     ("app.js", '${esc(v.note || "")}'): "the line under Add member",
     ("app.js", "another entry shares a name with this line"): "the row's own words",
 }
