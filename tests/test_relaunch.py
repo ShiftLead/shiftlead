@@ -1,5 +1,5 @@
 """TD-309 slice 5, design §4.9c *Switching*: a person's Apply relaunches a live member — `relaunch {id, launch}`
-replaces `prompt`, `prompt_from`, `lane` and `review` in its launch record (an absent one removed, the rest
+replaces `prompt`, `prompt_from` and `lane` in its launch record (an absent one removed, the rest
 standing), re-records `brief`, and marks the record `relaunch: {at}`. No rule of the tick restarts it: the
 record's next replay (a person's Restart here) runs the new launch record."""
 
@@ -40,7 +40,6 @@ async def test_a_relaunch_replaces_the_launch_record_and_the_next_replay_runs_it
     made = _made_from(tmp_path, repo)
     work = tmp_path / "work"
     work.mkdir()
-    review = {"reader": "techlead", "held": ["src/**"]}
     async with LocalClient() as person:
         sid = (
             await person.call(
@@ -52,7 +51,6 @@ async def test_a_relaunch_replaces_the_launch_record_and_the_next_replay_runs_it
                 prompt="old",
                 prompt_from=made,
                 lane=["TD-1"],
-                review=review,
                 **SHELL,
             )
         )["id"]
@@ -62,10 +60,9 @@ async def test_a_relaunch_replaces_the_launch_record_and_the_next_replay_runs_it
             "relaunch", id=sid, launch={"prompt": "composed", "prompt_from": new_from, "lane": ["TD-9"]}
         )
         assert view["relaunch"]["at"] and rec.relaunch
-        assert view["relaunch"]["lane"] == ["TD-9"] and view["relaunch"]["review"] is None  # what it runs next
+        assert view["relaunch"]["lane"] == ["TD-9"]  # what it runs next
         got = _launch(sid)
         assert got["lane"] == ["TD-9"] and got["prompt_from"] == new_from and got["prompt"] == "composed"
-        assert "review" not in got  # absent from the launch handed: removed (a switch to `build`)
         assert got["dir"] == str(work) and got["adapter"] == "shell" and got["name"] == "m"  # the rest stands
         assert rec.brief and rec.brief["sources"]  # re-recorded from the new prompt_from
         assert rec.lane == ["TD-001"]  # the running record is not touched: the replay brings the new launch
@@ -74,7 +71,7 @@ async def test_a_relaunch_replaces_the_launch_record_and_the_next_replay_runs_it
         await person.call("restart", id=sid)
         new = agent.sessions[sid]
         assert new is not rec and [r["why"] for r in new.restarts] == ["person"]
-        assert new.relaunch is None and new.lane == ["TD-009"] and new.review is None
+        assert new.relaunch is None and new.lane == ["TD-009"]
         assert _launch(sid)["prompt"] == "P\nbase: first TD-9 / lane TD-9\n"  # refilled from the new prompt_from
         with contextlib.suppress(Exception):
             await person.call("kill", id=sid)

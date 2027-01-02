@@ -187,7 +187,7 @@ def _running(p: teams.Plan, without: tuple[str, ...] = ("tl",)) -> list[dict]:
     """A live record of every launch but `without`'s: the team as it ran before it had that seat."""
     rec = {"team": "t", "state": "working"}
     return [
-        {**rec, "id": f"ao-alpha-{x.name}", "name": x.name, "lane": x.lane, "review": x.review, "seat": x.seat_params()}
+        {**rec, "id": f"ao-alpha-{x.name}", "name": x.name, "lane": x.lane, "seat": x.seat_params()}
         for x in p.launches
         if x.name not in without
     ]

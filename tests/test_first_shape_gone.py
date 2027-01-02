@@ -3,9 +3,7 @@ shape runs*, TD-2076), and before it they are not."""
 
 from __future__ import annotations
 
-import argparse
 import contextlib
-import json
 
 import pytest
 import yaml
@@ -19,7 +17,7 @@ from sessionorc import paths, teamstore
 from sessionorc.client import AgentError, LocalClient
 from shiftlead import cli, teams
 from shiftlead.ui import app as uiapp
-from shiftlead.ui import common, uiconf
+from shiftlead.ui import uiconf
 
 VERBS = [
     ["team", "flow", "t"],
@@ -55,12 +53,6 @@ def test_before_the_marker_the_verb_is_not_refused_for_it(tmp_path, monkeypatch,
         cli.main(argv)
     captured = capsys.readouterr()
     assert teamstore.GONE not in captured.err + captured.out
-
-
-def test_pr_held_answers_that_none_is_held(marked, capsys):
-    assert cli.main(["pr", "held", "12", "--json"]) == 0
-    got = json.loads(capsys.readouterr().out)
-    assert got["held"] is False and got["text"] == teamstore.NO_PR_HELD
 
 
 @pytest.mark.parametrize(
@@ -101,17 +93,6 @@ def test_the_team_start_stays_after_the_marker(marked):
     assert teamstore.GONE not in got.text
 
 
-def test_a_new_session_gets_no_reader_after_the_marker(marked):
-    args = argparse.Namespace(team="t", adapter="claude-code", dir=str(marked), repo=None, role=None)
-    defaults = {"review": {"reader": "techlead", "held": ["**"], "bound": "2h"}}
-    assert cli._team_defaults(args, defaults) == ""
-    assert defaults["review"] is None
-
-
-def test_the_new_session_form_names_no_reader_after_the_marker(marked):
-    assert common.team_reader("t", str(marked)) == {"review": None, "line": teamstore.NO_PR_HELD}
-
-
 @pytest.mark.parametrize("is_off", [True, False], ids=["after", "before"])
 def test_the_repo_page_compares_the_ledger_with_the_right_teams(tmp_path, monkeypatch, is_off):
     root = str(tmp_path / "samscrape")
@@ -127,21 +108,6 @@ def test_the_repo_page_compares_the_ledger_with_the_right_teams(tmp_path, monkey
     monkeypatch.setattr(uiapp, "team_notes", lambda r, defs, fleet: (seen.append(list(defs)), real(r, defs, fleet))[1])
     assert c.get("/repo/samscrape").status_code == 200
     assert seen == [["held", "stopped"] if is_off else ["old"]]
-
-
-@pytest.mark.parametrize("is_off", [True, False], ids=["after", "before"])
-def test_the_form_drops_a_role_s_own_reader_after_the_marker(form, monkeypatch, is_off):  # noqa: F811
-    c, calls = form
-    role = "roles:\n  hunter:\n    review: {reader: techlead, held: ['src/**'], bound: 2h}\n"
-    monkeypatch.setitem(NODE_FILES, ".shiftlead.yml", role)
-    monkeypatch.setattr(teamstore, "first_shape_off", lambda: is_off)
-    data = {"name": "a1", "dir": "/srv/node/alpha", "role": "hunter", "host": "node1"}
-    if is_off:  # after the cut-over the form names a login: a node's is typed (§4.9e, TD-2068)
-        data["login_typed"] = "claude-code:main"
-    r = c.post("/new", data=data, follow_redirects=False)
-    assert r.status_code == 303, r.text
-    made = next(p for m, p in calls if m == "create")
-    assert (made.get("review") is None) is is_off
 
 
 @pytest.mark.parametrize(("verb", "started"), [("start", True), ("stop", False)])

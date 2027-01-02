@@ -35,7 +35,7 @@ NAMED = {
     },
     "hunter": {"{board}", "{cadence_guide}", "{design_dir}", "{gate}", "{ledger}", "{merge}", "{test}"},
     "manager": {"{board}", "{cadence_guide}", "{design_dir}", "{gate}", "{merge}", "{test}"},
-    "techlead": {"{board}", "{design_dir}", "{gate}", "{ledger}", "{merge}"},
+    "techlead": {"{board}", "{gate}", "{ledger}", "{merge}"},
     "auditor": {"{cadence_guide}", "{design_dir}", "{gate}", "{ledger}", "{merge}", "{test}"},
     "sweeper": {"{board}", "{cadence_guide}", "{gate}", "{merge}", "{test}"},
     "fact-checker": set(),

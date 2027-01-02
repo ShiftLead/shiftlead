@@ -129,7 +129,7 @@ def test_the_page_passes_the_picked_host_on_every_read():
     from pathlib import Path
 
     js = (Path(__file__).resolve().parent.parent / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()
-    for api in ("dir_check", "worktrees", "occupancy", "roles", "team_review"):
+    for api in ("dir_check", "worktrees", "occupancy", "roles"):
         line = next(ln for ln in js.splitlines() if f"/api/{api}?" in ln)
         assert "${hq()}" in line, api
     assert "|| away()" not in js and "away() ||" not in js  # nothing is skipped for another host now

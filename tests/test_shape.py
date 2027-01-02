@@ -489,12 +489,12 @@ async def test_a_board_order_is_in_the_lanes(agent, tmp_path):
     assert next(iter(_today(agent)["records"][g1.id]["minutes"])) == "idle_with_work"
 
 
-async def test_a_review_queue_is_its_live_seats_and_past_the_teams_least_bound(agent, tmp_path):
+async def test_a_review_queue_is_its_live_seats_and_past_two_hours(agent, tmp_path):
     await park_ticks(agent)
-    mgr, g1 = _team(agent, str(tmp_path / "repo"), review={"reader": "tl", "held": ["**"], "bound": "4h"})
-    g2 = _rec("g2", lane=["free-pick"], repo=g1.repo, controllers=[mgr.id], review={"reader": "tl", "bound": "1h"})
+    mgr, g1 = _team(agent, str(tmp_path / "repo"), review={"reader": "tl", "held": ["**"]})
+    g2 = _rec("g2", lane=["free-pick"], repo=g1.repo, controllers=[mgr.id], review={"reader": "tl"})
     tl = _rec("tl", role="techlead", seat={}, repo=g1.repo, controllers=[mgr.id], created="2026-10-14T08:00:00Z")
-    ask = MailEntry(id="m-1", from_=g1.id, to=[tl.id], at="2026-10-14T10:00:00Z", kind="ask", text="read #9")
+    ask = MailEntry(id="m-1", from_=g1.id, to=[tl.id], at="2026-10-14T09:00:00Z", kind="ask", text="read #9")
     ask.pr = 9
     tl.inbox.append(ask)
     # the seat's earlier record, ended, created later and listed after it, is not the one whose queue is read
@@ -503,7 +503,7 @@ async def test_a_review_queue_is_its_live_seats_and_past_the_teams_least_bound(a
     _add(agent, g2, tl, gone)
     assert agent._shape_pass(NOW) is True
     review = _today(agent)["queues"]["review"]
-    assert review["depth_sum"] == 1 and review["past_bound"] == 1  # 2h old: past g2's 1h, not g1's 4h
+    assert review["depth_sum"] == 1 and review["past_bound"] == 1  # older than the two hours
 
 
 async def test_a_review_queue_with_no_bound_on_a_member_reads_the_default(agent, tmp_path):

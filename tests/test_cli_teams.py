@@ -1997,30 +1997,16 @@ def _reader_org(tmp_path, *, seat: bool = True) -> None:
     write_org(tmp_path, doc)
 
 
-def test_team_review_is_the_union_of_the_member_roles_held_when_the_team_has_a_seat(world):
-    tmp_path, _ = world
-    _reader_org(tmp_path)
-    org = orgmod.load()
-    team = org.teams["ao-grind"]
-    cfg = cli.repoconfig.discover(tmp_path / "shiftlead")
-    got = teams.team_review(team, teams.team_roles(team, cfg, org.roles))
-    assert got == {"reader": "techlead", "held": ["docs/briefs/**", "src/sessionorc/**", "tests/**"], "bound": "2h"}
-    assert teams.team_review(team, {}) is None  # no member role holds a path: nothing is held
-    _reader_org(tmp_path, seat=False)
-    org = orgmod.load()
-    assert teams.team_review(org.teams["ao-grind"], teams.team_roles(team, cfg, org.roles)) is None
-
-
 @pytest.mark.first_shape
-def test_new_with_a_team_takes_its_reader_and_its_live_manager(world, capsys):
+def test_new_with_a_team_takes_its_live_manager_and_no_reader(world, capsys):
     tmp_path, state = world
     _reader_org(tmp_path)
     state["sessions"].append({"id": "ao-shiftlead-orc-ao", "name": "orc-ao", "state": "idle", "team": "ao-grind"})
     assert cli.main(["new", "me", "--team", "ao-grind"]) == 0
     (made,) = creates(state)
     assert made["team"] == "ao-grind" and made["controllers"] == ["ao-shiftlead-orc-ao"]
-    assert made["review"]["held"] == ["docs/briefs/**", "src/sessionorc/**", "tests/**"]
-    assert "held PRs read by team ao-grind's techlead on docs/briefs/**" in capsys.readouterr().out
+    assert "review" not in made
+    assert "held PRs" not in capsys.readouterr().out
 
 
 @pytest.mark.first_shape
@@ -2042,35 +2028,11 @@ def test_new_with_a_team_takes_its_manager_when_it_is_a_seat_on_call(world, caps
 
 
 @pytest.mark.first_shape
-def test_new_with_a_team_keeps_a_roles_own_review_and_a_typed_controller(world):
-    tmp_path, state = world
-    _reader_org(tmp_path)
-    state["sessions"].append({"id": "ao-shiftlead-orc-ao", "name": "orc-ao", "state": "idle", "team": "ao-grind"})
-    state["sessions"].append(
-        {"id": "ao-shiftlead-boss", "name": "boss", "state": "idle", "dir": str(tmp_path / "shiftlead")}
-    )
-    assert cli.main(["new", "me", "--team", "ao-grind", "--role", "grinder", "--controller", "boss"]) == 0
-    (made,) = creates(state)
-    assert made["review"]["held"] == ["src/sessionorc/**", "docs/briefs/**"]  # the role's, not the team's
-    assert made["controllers"] == ["ao-shiftlead-boss"]
-
-
-@pytest.mark.first_shape
-def test_new_with_a_team_and_no_seat_or_no_live_manager_says_no_reader(world, capsys):
-    tmp_path, state = world
-    _reader_org(tmp_path, seat=False)
-    assert cli.main(["new", "me", "--team", "ao-grind"]) == 0
-    (made,) = creates(state)
-    assert made["review"] is None and made["controllers"] == []
-    assert "no reader: team ao-grind has no techlead seat" in capsys.readouterr().out
-
-
-@pytest.mark.first_shape
 def test_new_with_an_undefined_team_is_the_badge_alone(world, capsys):
     tmp_path, state = world
     assert cli.main(["new", "me", "--team", "nope"]) == 0
     (made,) = creates(state)
-    assert made["team"] == "nope" and made["review"] is None
+    assert made["team"] == "nope" and "review" not in made
     assert "--team nope: no such team in the org" in capsys.readouterr().err
 
 
@@ -2452,7 +2414,7 @@ def test_balance_now_reads_the_numbers_as_the_tick_gathers_them():
         "/r/b": {"prs": {"error": "gh failed"}},
     }
     fleet = [
-        {"id": "g1", "team": "t", "state": "working", "repo": "/r/a", "review": {"bound": "90m"}},
+        {"id": "g1", "team": "t", "state": "working", "repo": "/r/a"},
         {"id": "g2", "team": "t", "state": "idle", "repo": "/r/b"},
         {
             "id": "tl",
@@ -2467,7 +2429,7 @@ def test_balance_now_reads_the_numbers_as_the_tick_gathers_them():
     ]
     got = teamrun.balance_now("t", fleet, repos, now)
     assert got == {"members": 3, "repos": ["/r/a", "/r/b"], "prs": 2, "oldest": 3 * 86400, "review": 3 * 3600,
-                   "bound": 90 * 60}  # fmt: skip
+                   "bound": 2 * 3600}  # fmt: skip
     # a failed read keeps its last `open` beside the error: could not look, as the tick reads it
     stale = {"/r/a": {"prs": {"open": [{"created": "2026-09-27T12:00:00Z"}], "error": "gh failed"}}}
     assert teamrun.balance_now("t", fleet, stale, now)["prs"] is None
@@ -2475,7 +2437,7 @@ def test_balance_now_reads_the_numbers_as_the_tick_gathers_them():
     assert rows == [
         "  open PRs: 2 (line 1) — over",
         "  oldest PR: 3d (line 2d) — over",
-        "  reader's queue: 3h (bound 1h 30m) — over",
+        "  reader's queue: 3h (bound 2h) — over",
     ]
     assert teamrun.balance_rows({"prs": 2}, {**got, "prs": None, "oldest": None}) == [
         "  open PRs: could not look (line 2)",

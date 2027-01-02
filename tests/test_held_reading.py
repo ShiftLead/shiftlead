@@ -1,5 +1,5 @@
 """TD-789, design §4.4 *A held PR nobody asked is marked, never ordered*: the repo's held key, the
-reading's per-head `held` read under `HELD_READS`, and `_red_prs`' `pr_orders.asked` and `unasked`."""
+reading's per-head `held` read under `HELD_READS`, and `_red_prs`' `pr_orders.asked`."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from sessionorc.models import PERSON, MailEntry, Session
 from sessionorc.store import RepoStore
 
 T0 = datetime(2026, 10, 16, 12, 0, tzinfo=UTC)
-CORE = {"reader": "techlead", "held": ["src/core/**"]}
+CORE = ["src/core/**"]
 
 
 def _rec(sid, repo=None, state="idle", **kw):
@@ -30,28 +30,15 @@ def _ask(pr, sender, at=T0, mid=None, **kw):
 
 
 @pytest.mark.unit
-def test_the_key_is_the_repos_held_list_or_its_named_sets_union_else_the_live_records_review(tmp_path):
+def test_the_key_is_the_repos_held_list_or_its_named_sets_union(tmp_path):
     root = str(tmp_path)
-    reviewer = _rec("ao-g", repo=root, review=CORE)
     (tmp_path / ".shiftlead.yml").write_text('held: ["docs/briefs/**", "src/a/**"]\n')
-    assert held.repo_key(root, [reviewer]) == ["docs/briefs/**", "src/a/**"]
+    assert held.repo_key(root) == ["docs/briefs/**", "src/a/**"]
     (tmp_path / ".shiftlead.yml").write_text("held: {core: [src/a/**], ui: [src/ui/**, src/a/**]}\n")
-    assert held.repo_key(root, [reviewer]) == ["src/a/**", "src/ui/**"]
-    # neither in the file: the union of the live records' `review` globs, chains included
+    assert held.repo_key(root) == ["src/a/**", "src/ui/**"]
+    # none in the file: an empty key, which reads nothing
     (tmp_path / ".shiftlead.yml").write_text("ledger: x.md\n")
-    chain = {
-        "chain": [
-            {"stage": "ui", "reader": "ui-r", "held": ["src/ui/**"]},
-            {"stage": "c", "reader": "t", "held": ["src/c/**"]},
-        ]
-    }
-    gone = _rec("ao-x", repo=root, state="exited", review={"reader": "t", "held": ["gone/**"]})
-    superseded = _rec("ao-y", repo=root, review={"reader": "t", "held": ["old/**"]}, superseded_by="ao-z")
-    other = _rec("ao-o", repo=str(tmp_path / "other"), review={"reader": "t", "held": ["elsewhere/**"]})
-    got = held.repo_key(root, [reviewer, _rec("ao-c", repo=root, review=chain), gone, superseded, other])
-    assert got == ["src/c/**", "src/core/**", "src/ui/**"]
-    # neither at all: an empty key, which reads nothing
-    assert held.repo_key(root, [_rec("ao-p", repo=root)]) == []
+    assert held.repo_key(root) == []
     assert held.match(["src/a/x.py", "README.md"], ["src/a/**"]) == ["src/a/x.py"]
 
 
@@ -335,41 +322,13 @@ def test_asked_is_the_earliest_ask_by_at_whatever_the_order_the_mail_lists_it_in
     assert held.asks(graph, [person], repos) == {"/a": {"12": {"at": T0.isoformat(), "to": PERSON}}}
 
 
-@pytest.mark.unit
-def test_unasked_needs_held_no_ask_a_green_or_unchecked_ready_pr_and_a_reader():
-    base = {"held": ["src/core/a.py"], "checks": "green"}
-    prs = [
-        {"number": 1, **base},
-        {"number": 2, **base, "checks": "none"},
-        {"number": 3, **base, "draft": True},
-        {"number": 4, **base, "sync": True},
-        {"number": 5, **base, "conflicting": True},
-        {"number": 6, **base, "checks": "red"},
-        {"number": 7, **base, "checks": "pending"},
-        {"number": 8, **base, "checks": "not_run"},
-        {"number": 9, **base, "held": []},
-        {"number": 10, "checks": "green"},  # never read
-        {"number": 11, **base},
-    ]
-    assert held.unasked(prs, {"11": {"at": "x", "to": "ao-tl"}}, True) == [1, 2]
-    assert held.unasked(prs, {}, False) == []  # nobody to ask
-    repos = _repos("/a")
-    reviewer = _rec("ao-g", repo="/a", review=CORE)
-    assert held.has_reader("/a", {"ao-g": reviewer}, repos)
-    for gone in (
-        _rec("ao-g", repo="/a", review=CORE, state="exited"),
-        _rec("ao-g", repo="/a", review=CORE, superseded_by="z"),
-    ):
-        assert not held.has_reader("/a", {"ao-g": gone}, repos)
-
-
 @pytest.mark.first_shape
-async def test_the_home_keeps_asked_past_the_mails_prune_and_a_reload_and_lists_unasked(agent, tmp_path):
+async def test_the_home_keeps_asked_past_the_mails_prune_and_a_reload(agent, tmp_path):
     from conftest import park_ticks
 
     await park_ticks(agent)
     root = str(tmp_path / "repo")
-    author = _rec("ao-g", repo=root, review=CORE, team="t", host=agent.host)
+    author = _rec("ao-g", repo=root, team="t", host=agent.host)
     lead = _rec("ao-tl", role="techlead", team="t", host=agent.host)
     lead.inbox = [_ask(12, "ao-g")]
     agent.sessions.update({author.id: author, lead.id: lead})
@@ -378,7 +337,7 @@ async def test_the_home_keeps_asked_past_the_mails_prune_and_a_reload_and_lists_
     agent._repos[root] = {"name": "repo", "root": root, "remote": "", "prs": {"open": prs}}
     await agent._red_prs(T0)
     po = agent._repos[root]["pr_orders"]
-    assert po["asked"] == {"12": {"at": T0.isoformat(), "to": "ao-tl"}} and po["unasked"] == [13]
+    assert po["asked"] == {"12": {"at": T0.isoformat(), "to": "ao-tl"}}
     # the mail pruned, the home restarted: the reading keeps the ask
     lead.inbox = []
     agent._repos = RepoStore(agent.repos_store.path).load()
@@ -387,11 +346,7 @@ async def test_the_home_keeps_asked_past_the_mails_prune_and_a_reload_and_lists_
     # the PR closes: its ask is pruned
     agent._repos[root]["prs"]["open"] = [{"number": 13, **row}]
     await agent._red_prs(T0 + timedelta(hours=14))
-    assert agent._repos[root]["pr_orders"]["asked"] == {} and agent._repos[root]["pr_orders"]["unasked"] == [13]
-    # the team wound down: its held kept, nothing unasked
-    author.state = "exited"
-    await agent._red_prs(T0 + timedelta(hours=15))
-    assert agent._repos[root]["pr_orders"]["unasked"] == [] and agent._repos[root]["prs"]["open"][0]["held"]
+    assert agent._repos[root]["pr_orders"]["asked"] == {}
 
 
 async def test_a_later_ask_on_a_later_pass_never_moves_the_kept_first_one(agent, tmp_path):
@@ -401,7 +356,7 @@ async def test_a_later_ask_on_a_later_pass_never_moves_the_kept_first_one(agent,
 
     await park_ticks(agent)
     root = str(tmp_path / "repo")
-    author = _rec("ao-g", repo=root, review=CORE, team="t", host=agent.host)
+    author = _rec("ao-g", repo=root, team="t", host=agent.host)
     lead = _rec("ao-tl", role="techlead", team="t", host=agent.host)
     auditor = _rec("ao-au", seat={"name": "audit"}, team="t", host=agent.host)
     lead.inbox = [_ask(12, "ao-g")]
@@ -422,8 +377,9 @@ async def test_the_tick_passes_each_remotes_union_of_keys_to_the_read(agent, tmp
 
     await park_ticks(agent)
     a, b = str(tmp_path / "a"), str(tmp_path / "b")
-    agent.sessions["ao-a"] = _rec("ao-a", repo=a, review={"reader": "t", "held": ["src/a/**"]}, host=agent.host)
-    agent.sessions["ao-b"] = _rec("ao-b", repo=b, review={"reader": "t", "held": ["src/b/**"]}, host=agent.host)
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / ".shiftlead.yml").write_text(f"held: [src/{name}/**]\n")
     agent._repos = {a: {"remote": "r1"}, b: {"remote": "r1"}}
     assert agent._held_keys([a, b]) == {a: ["src/a/**", "src/b/**"], b: ["src/a/**", "src/b/**"]}
     agent._repos = {a: {"remote": "r1"}, b: {"remote": "r2"}}
@@ -431,7 +387,7 @@ async def test_the_tick_passes_each_remotes_union_of_keys_to_the_read(agent, tmp
 
 
 @pytest.mark.first_shape
-async def test_asked_and_unasked_are_kept_across_a_re_read_of_the_rows(agent, tmp_path, monkeypatch):
+async def test_asked_is_kept_across_a_re_read_of_the_rows(agent, tmp_path, monkeypatch):
     """The rows are rebuilt at each read; `pr_orders` is `_red_prs`' own and carried through it."""
     from conftest import park_ticks
 
@@ -440,10 +396,11 @@ async def test_asked_and_unasked_are_kept_across_a_re_read_of_the_rows(agent, tm
     await park_ticks(agent)
     root = tmp_path / "repo"
     root.mkdir()
+    (root / ".shiftlead.yml").write_text(f"held: {json.dumps(CORE)}\n")
     reg = hosts.default_repos_registry()
     reg.parent.mkdir(parents=True, exist_ok=True)
     reg.write_text(f"{root}\n")
-    agent.sessions["ao-g"] = _rec("ao-g", repo=str(root), review=CORE, host=agent.host)
+    agent.sessions["ao-g"] = _rec("ao-g", repo=str(root), host=agent.host)
     lead = _rec("ao-tl", role="techlead", host=agent.host)
     lead.inbox = [_ask(12, "ao-g")]
     agent.sessions[lead.id] = lead
@@ -459,7 +416,7 @@ async def test_asked_and_unasked_are_kept_across_a_re_read_of_the_rows(agent, tm
     await agent._refresh_repos()
     assert keys == [["src/core/**"]]
     await agent._red_prs(T0)
-    want = {"asked": {"12": {"at": T0.isoformat(), "to": "ao-tl"}}, "unasked": [13]}
+    want = {"asked": {"12": {"at": T0.isoformat(), "to": "ao-tl"}}}
     po = agent._repos[str(root)]["pr_orders"]
     assert {k: po[k] for k in want} == want
     lead.inbox = []
@@ -495,14 +452,9 @@ def test_two_checkouts_of_one_remote_read_at_the_first_key_then_the_union(tmp_pa
 
     class Home:
         _repos = first
-        _first_shape_off = False
-        _graph = staticmethod(
-            lambda: {
-                "ao-a": _rec("ao-a", repo=a, review={"reader": "t", "held": ["src/a/**"]}),
-                "ao-b": _rec("ao-b", repo=b, review={"reader": "t", "held": ["src/b/**"]}),
-            }
-        )
 
+    for name in ("a", "b"):
+        (tmp_path / name / ".shiftlead.yml").write_text(f"held: [src/{name}/**]\n")
     union = TickMixin._held_keys(Home(), roots)
     keys.clear()
     TickMixin._read_repos(roots, first, set(roots), keys=union)

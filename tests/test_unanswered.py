@@ -14,7 +14,6 @@ from sessionorc import client as clientmod
 from sessionorc import unanswered
 from sessionorc.client import LocalClient
 from sessionorc.models import MailEntry, Pending, Session
-from shiftlead import review as reviewmod
 
 Q = "2026-11-05T10:00:00Z"  # the taken question's time
 AT = "2026-11-05T12:00:00Z"  # the read's
@@ -364,44 +363,11 @@ def test_the_entry_round_trips_and_the_cli_line():
 # -- `ao pr held`: a closed ask with no reply is the link's turn ------------------------------------------
 
 
-def test_a_closed_unanswered_ask_reads_as_the_links_turn():
-    links = [
-        {"stage": "ui-review", "reader": "ui-reader-ao", "paths": ["a"]},
-        {"stage": "review", "reader": "techlead-ao", "paths": ["b"]},
-    ]
-
-    def ask(to, *, open_=True, verdict=None, replied=None):
-        return {"id": "m", "to": [to], "at": Q, "open": open_, "verdict": verdict, "replied_at": replied}
-
-    def states(asks):
-        got = reviewmod.walk(links, asks)
-        return [r["state"] for r in got["chain"]], got["turn"], got["merges"]
-
-    # taken to the person (closed, no reply landed): the reader's turn is the author's to ask again
-    assert states([ask("ao-x-ui-reader-ao", open_=False)]) == (["next", "later"], "ui-reader-ao", "techlead-ao")
-    # a reply with no verdict still reads asked
-    assert states([ask("ao-x-ui-reader-ao", open_=False, replied=AT)])[0] == ["asked", "later"]
-    # an asked_person ask with a later pass reply reads passed
-    passed = ask("ao-x-ui-reader-ao", open_=False, verdict="pass", replied=AT)
-    assert states([passed]) == (["passed", "next"], "techlead-ao", "techlead-ao")
-    # a lapsed or expired ask on the second link: next, never asked
-    assert states([passed, ask("ao-x-techlead-ao", open_=False)]) == (["passed", "next"], "techlead-ao", "techlead-ao")
-
-
 def test_clock_names_the_day_when_not_today():
     now = datetime(2026, 11, 5, 12, tzinfo=UTC)
     other = (now - timedelta(days=2)).isoformat()
     assert unanswered.clock(other, now)[:3].isalpha()
     assert unanswered.clock("not a time", now) == "not a time"
-
-
-def test_a_withdrawn_or_declined_ask_reads_as_the_links_turn_too():
-    # §4.9b *What `ao pr held` reads meanwhile*: closed with no reply landed, whatever the reason
-    links = [{"stage": "review", "reader": "techlead-ao", "paths": ["b"]}]
-    for reason in ("withdrawn", "declined", "asker_gone"):
-        ask = {"id": "m", "to": ["ao-x-techlead-ao"], "at": Q, "open": False, "verdict": None, "replied_at": None}
-        got = reviewmod.walk(links, [{**ask, "closed_reason": reason}])
-        assert got["chain"][0]["state"] == "next" and got["turn"] == "techlead-ao"
 
 
 def test_words_fall_back_to_the_plain_line():

@@ -29,7 +29,7 @@ STORED = {
 def _record() -> Session:
     return Session(
         id="ao-t-w", name="w", kind="interactive", adapter="shell", dir="/tmp/x", state="idle", team="g",
-        supervised=True, unattended=True, review={"reader": "techlead", "held": ["**"]},
+        supervised=True, unattended=True,
     )  # fmt: skip
 
 

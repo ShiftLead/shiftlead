@@ -178,7 +178,7 @@ async def test_a_seat_only_relaunch_writes_the_seat_alone_and_marks_nothing(agen
         )["id"]
         rec = agent.sessions[sid]
         assert rec.seat is None  # the seat a Resume lost
-        launch = {"prompt": "p", "prompt_from": None, "lane": [], "review": None, "profile": "", "seat": SEAT}
+        launch = {"prompt": "p", "prompt_from": None, "lane": [], "profile": "", "seat": SEAT}
         view = await person.call("relaunch", id=sid, launch=launch)
         assert view["seat"] == SEAT and rec.seat == SEAT and _launch(sid)["seat"] == SEAT
         assert rec.relaunch is None  # no mark
@@ -204,7 +204,7 @@ async def test_a_seat_only_relaunch_leaves_a_pending_rename_standing(agent, tmp_
             )
         )["id"]
         rec = agent.sessions[sid]
-        base = {"prompt": "p", "prompt_from": None, "lane": [], "review": None, "profile": ""}
+        base = {"prompt": "p", "prompt_from": None, "lane": [], "profile": ""}
         await person.call("relaunch", id=sid, launch={**base, "name": "tl2"})
         assert rec.relaunch and rec.relaunch.get("name") == "tl2"
         mark = dict(rec.relaunch)

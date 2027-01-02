@@ -72,16 +72,6 @@ def test_the_message_page_draws_the_line(tmp_path, monkeypatch):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("path", ["briefs/grinder.stage.md", "flows/td/build.md", "flows/build-review/build.md"])
-def test_the_held_pr_authors_past_the_bound_ask_offers_both_answers_in_order(path):
-    text = (SRC / path).read_text()
-    a = text.index('--answer "Ask the reader again — I brought it back"')
-    assert a < text.index('--answer "I\'ll read it"')
-    assert "saying the reader did not answer" not in text
-    assert "nothing of why" in text and "On answer 0:" in text and "On answer 1" in text
-
-
-@pytest.mark.unit
 @pytest.mark.parametrize("path", ["briefs/grinder.md", "briefs/hunter.md"])
 def test_the_techlead_wait_take_up_says_nothing_of_why(path):
     text = (SRC / path).read_text()

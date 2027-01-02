@@ -2,7 +2,7 @@
 *Add entry form: Open a session* / *Name*: where `place:` or a team's `host:` puts the repo's team on
 another host, **Open a session** starts there — the team's checkout on that host, every name test read
 there (the routed name check, `host_worktrees` once per plan, the branch test the home's own for a
-container node and `host_branch` on a machine node), a machine node's role, reader and ledger read
+container node and `host_branch` on a machine node), a machine node's role and ledger read
 through `host_files` — and a host that does not answer, or a team with no checkout there, disables the
 session way with its reason while **Hand to the techlead** still answers."""
 
@@ -136,20 +136,11 @@ def test_a_container_nodes_team_plans_and_creates_on_its_host(tmp_path, monkeypa
 
 
 @pytest.mark.first_shape
-def test_a_machine_nodes_team_reads_its_role_reader_and_ledger_there(tmp_path, monkeypatch):
+def test_a_machine_nodes_team_reads_its_role_and_ledger_there(tmp_path, monkeypatch):
     """(a) a machine node's org-file path; (c) its ledger and role read through `host_files`, and an
     existing branch there refused in the Name row's words, the plan and the press alike."""
     world(tmp_path, team_extra={"entries": {"debt": "designer"}})
-    calls, created, readers = [], [], []
-    from shiftlead.ui import app as ui
-
-    real = ui.team_reader
-
-    def reader(team, directory, cfg=None, role=None):
-        readers.append(cfg)
-        return real(team, directory, cfg, role)
-
-    monkeypatch.setattr(ui, "team_reader", reader)
+    calls, created = [], []
     c = client(monkeypatch, tmp_path, fake(calls=calls, created=created, branches={"entry-1", "twig"}))
     got = plan(c)
     want = ("node1", NODE_DIR, "docs/node-ledger.md", "designer")
@@ -167,8 +158,6 @@ def test_a_machine_nodes_team_reads_its_role_reader_and_ledger_there(tmp_path, m
     # the node's ledger reaches the session in the composer's values block, never its start context (TD-1664)
     assert r.json()["text"].endswith(", ledger: docs/node-ledger.md") and "node-ledger" not in kw["start_context"]
     assert any(m == "host_files" for m, _ in calls), "the ledger was read on the node"
-    (cfg,) = readers
-    assert cfg is not None and cfg.ledger == "docs/node-ledger.md", "the reader is given the node's config"
 
 
 @pytest.mark.first_shape
@@ -266,26 +255,6 @@ def test_a_typed_name_that_is_not_a_slug_is_refused_on_the_node(tmp_path, monkey
     world(tmp_path)
     got = plan(client(monkeypatch, tmp_path, fake(calls=[])), name="Bad Name")
     assert got["name_why"] == ENTRY_SLUG_WHY and got["why"] == ""
-
-
-@pytest.mark.first_shape
-def test_a_node_that_stops_answering_between_the_plan_and_the_press_creates_nothing(tmp_path, monkeypatch):
-    """TD-1123: the press's plan reads the node, then its reader's read over the link (the press's
-    alone) meets a silent node: 409 in the host's words, nothing created."""
-    world(tmp_path, team_extra={"entries": {"debt": "designer"}})
-    calls, created = [], []
-    from shiftlead.ui import app as ui
-
-    def dropped(team, directory, cfg=None, role=None):
-        assert cfg is not None, "the node's config, read across the link"
-        raise OSError("the link dropped")
-
-    monkeypatch.setattr(ui, "team_reader", dropped)
-    c = client(monkeypatch, tmp_path, fake(calls=calls, created=created))
-    assert plan(c)["why"] == ""
-    r = c.post("/api/entry/session", json={"repo": "samscrape", "type": "debt", "words": "w"})
-    assert (r.status_code, r.json()["detail"]) == (409, "node1 did not answer: the link dropped")
-    assert created == []
 
 
 @pytest.mark.first_shape

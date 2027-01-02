@@ -816,7 +816,7 @@ def test_wind_down_and_stop_now_name_a_persons_session_in_their_confirm(world, c
 
 
 @pytest.mark.first_shape
-def test_the_new_session_form_offers_the_teams_and_says_their_reader(world, client):
+def test_the_new_session_form_offers_the_teams(world, client):
     tmp_path, fleet = world
     _reader_org(tmp_path)
     fleet.sessions.append({**badged("orc-ao", "ao-grind"), "id": "ao-shiftlead-orc-ao"})
@@ -824,11 +824,7 @@ def test_the_new_session_form_offers_the_teams_and_says_their_reader(world, clie
     assert '<select class="input" name="team" id="team">' in html
     assert 'value="ao-grind"' in html and 'data-manager="ao-shiftlead-orc-ao"' in html
     assert f"data-dirs='[\"{tmp_path / 'shiftlead'}\"]'" in html and 'data-roles="grinder"' in html
-    got = client.get("/api/team_review", params={"team": "ao-grind", "dir": str(tmp_path / "shiftlead")}).json()
-    assert got["line"] == "held PRs read by ao-shiftlead-tl-ao on src/sessionorc/**"
-    write_org(tmp_path, org_doc(tmp_path))  # no seat
-    got = client.get("/api/team_review", params={"team": "ao-grind", "dir": str(tmp_path / "shiftlead")}).json()
-    assert got == {"review": None, "line": "no reader: this team has no techlead seat"}
+    assert client.get("/api/team_review", params={"team": "ao-grind"}).status_code == 404
 
 
 def test_a_seat_on_call_is_a_controller_on_the_form_and_the_team_pick_ticks_it(world, client):
@@ -853,7 +849,7 @@ def test_a_seat_on_call_is_a_controller_on_the_form_and_the_team_pick_ticks_it(w
 
 
 @pytest.mark.first_shape
-def test_start_with_a_team_badges_the_session_and_fills_the_teams_reader(world, client):
+def test_start_with_a_team_badges_the_session_and_gives_it_no_reader(world, client):
     tmp_path, fleet = world
     _reader_org(tmp_path)
     data = {"name": "me", "dir": str(tmp_path / "shiftlead"), "team": "ao-grind"}
@@ -861,26 +857,7 @@ def test_start_with_a_team_badges_the_session_and_fills_the_teams_reader(world, 
     assert r.status_code == 303
     (made,) = fleet.creates()
     assert made["team"] == "ao-grind"
-    assert made["review"] == {"reader": "techlead", "held": ["src/sessionorc/**"], "bound": "2h"}
-
-
-@pytest.mark.first_shape
-def test_under_a_flow_the_form_gives_a_persons_session_the_flows_reader(world, client):
-    """The first shape's items 2 and 3 (§4.9c *What this replaces*; TD-309 slice 3a): a team running `build-review`
-    holds a person's session on the repos' `held:`, not the union of its roles' own `review:`, and the line under the
-    picker says so."""
-    tmp_path, fleet = world
-    doc = org_doc(tmp_path)
-    doc["teams"]["ao-grind"].update(techlead={"name": "tl-ao"}, flows=["build-review"])
-    doc["roles"] = {"grinder": {"review": {"reader": "techlead", "held": ["src/shiftlead/**"]}}}
-    write_org(tmp_path, doc)
-    (tmp_path / "shiftlead" / ".shiftlead.yml").write_text("held: [src/sessionorc/**, docs/briefs/**]\n")
-    got = client.get("/api/team_review", params={"team": "ao-grind", "dir": str(tmp_path / "shiftlead")}).json()
-    assert got["line"] == "held PRs read by ao-shiftlead-tl-ao on docs/briefs/**, src/sessionorc/**"
-    data = {"name": "me", "dir": str(tmp_path / "shiftlead"), "team": "ao-grind"}
-    assert client.post("/new", data=data, follow_redirects=False).status_code == 303
-    (made,) = fleet.creates()
-    assert made["review"] == {"reader": "techlead", "held": ["docs/briefs/**", "src/sessionorc/**"], "bound": "2h"}
+    assert "review" not in made
 
 
 @pytest.mark.first_shape
@@ -1052,10 +1029,10 @@ def test_a_live_team_whose_records_differ_reads_flow_changed_and_apply_relaunche
     ]
     head = _head(client.get("/").text)
     # the one live member is relaunched, and the ones the flow needs and nobody runs are started
-    assert "grind-1: relaunched — lane none → free-pick; reader none → techlead&#10;" in head
+    assert "grind-1: relaunched — lane none → free-pick&#10;" in head
     assert '<span class="meta flowchanged" title="orc-ao: starts under build-review&#10;' in head
     assert 'data-flow-apply="ao-grind"' in head and 'data-confirm="Apply build-review to ao-grind? orc-ao:' in head
-    assert "the members whose lane, reader, stage brief or profile differ are relaunched" in head  # TD-651
+    assert "the members whose lane, stage brief or profile differ are relaunched" in head  # TD-651
     got = client.post("/api/teams/ao-grind/flow/apply").json()
     assert got["ok"] and {d["name"]: d["act"] for d in got["applied"]}["grind-1"] == "relaunch"
     (sent,) = [p for m, p in fleet.calls if m == "relaunch"]
@@ -1064,7 +1041,6 @@ def test_a_live_team_whose_records_differ_reads_flow_changed_and_apply_relaunche
         "profile",
         "prompt",
         "prompt_from",
-        "review",
         "seat",  # always handed: the definition's seat, or None (TD-1455)
     ]
     assert client.post("/api/teams/nobody/flow/apply").status_code == 400

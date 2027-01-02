@@ -143,7 +143,7 @@ def test_a_start_runs_the_first_member_and_writes_the_rest_held_each_a_seat(tmp_
 def _live(p: teams.Plan, without: tuple[str, ...] = ()) -> list[dict]:
     rec = {"team": "t", "state": "working"}
     return [
-        {**rec, "id": f"ao-alpha-{x.name}", "name": x.name, "lane": x.lane, "review": x.review, "seat": x.seat_params()}
+        {**rec, "id": f"ao-alpha-{x.name}", "name": x.name, "lane": x.lane, "seat": x.seat_params()}
         | ({"profile": x.profile} if x.profile else {})
         for x in p.launches
         if x.name not in without

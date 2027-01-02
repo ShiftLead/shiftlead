@@ -170,7 +170,7 @@ async def test_the_home_recomputes_reads_every_pass_and_keeps_them_across_a_relo
 
     await park_ticks(agent)
     root = str(tmp_path / "repo")
-    author = _rec("ao-g", repo=root, team="t", host=agent.host, review={"reader": "techlead", "held": ["src/**"]})
+    author = _rec("ao-g", repo=root, team="t", host=agent.host)
     lead = _rec("ao-tl", role="techlead", team="t", host=agent.host)
     lead.inbox = [_ask("m-1")]
     agent.sessions.update({author.id: author, lead.id: lead})
