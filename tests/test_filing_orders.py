@@ -403,7 +403,7 @@ def test_the_grinder_brief_carries_the_filing_takers_path():
     start = text.index("**A filing PR** (a `pr:<n>` order marked *filing*")
     path = text[start : text.index("**Out of work**", start)]
     for step in ("`cadence-stack:`", "`ao td reserve`", "keeping both sides' item files", "fact-check it always at the head",
-                 "`ao pr held <n>`", "never a drop that leaves the PR open", "`ao progress done pr:<n> --pr <n>`"):  # fmt: skip
+                 "merge it only on their Go", "never a drop that leaves the PR open", "`ao progress done pr:<n> --pr <n>`"):  # fmt: skip
         assert step in path, step
 
 
@@ -430,7 +430,7 @@ def test_the_grinder_brief_carries_the_gate_sweep_takers_steps_by_head():
     start = text.index("**A PR the gate sweep opens**")
     path = text[start : text.index("**A filing PR** (a `pr:<n>` order marked *filing*", start)]
     for step in ("`lifts/<time>`", "`sweep/<date>`", "`notices/<repo>-sweep-<date>`", "read as a filing PR",
-                 "`read_open`", "send no second ask", "`cadence-review:`", "Where it names none, you merge it",
+                 "ask the person once it is green", "`cadence-review:`", "Where it names none, you merge it",
                  "`agent-cadence run ledger.py lift TD-n", "keeps both sides' item files", "**a lifts PR**",
                  "does not read *passed*", "leave every `- lift:` line", "event_checks.py --json`",
                  "never the exit code", "no staleness test", "edit cannot be re-done"):  # fmt: skip
