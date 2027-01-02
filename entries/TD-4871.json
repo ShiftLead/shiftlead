@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4871",
+ "holder": null,
  "branch": "design-td-4871",
  "pr": 7632,
  "entered_at": "2027-01-02T03:35:49Z",
@@ -14,13 +14,16 @@
  "moves": 7,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "design",
+  "count": "first-read:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "2edf1f8c4227d1ad2e686ad43aa85e85009c4655",
+   "head": "5fd6707114721b6baf84d99804ca6f5b9be52f38",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -356,9 +359,101 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T03:35:49Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7632 at 5fd67071. Four findings; 1 must change. 1. build-changing. \u00a74.10 leaves out how a question usually ends when its work lands. The home closes an open ask by itself when its PR merges or the entry it is about is archived (closed as `merged` or `settled`: mail.work_settles, agent_attention.py; \u00a74.10 \"A question the work settled closes itself\"; a look is excepted). The `how` table's `ask` row lists only replied, declined, go_with_it, not_clear, withdrawn, rerouted and asker_gone, so these two have no value: one builder records `itself`, another `unknown`. An ask is among the kinds the \"half ended by person or terminal\" measure counts. \"What ends the reminder\" likewise says an ask ends by \"an answer, or Delete\", and TD-4878's and TD-4881's Done-when test neither close. Fix: give `merged` and `settled` their `how`, name them (and withdraw, and the asker's end for an ask with no reference) among what ends the reminder, and add them to both builds' tests. 2. minor. Synopsis: \"An answer ends that for a session or a question, as does closing the session or deleting the question\". Closing the session does not end a question about a ledger entry or a PR: it is orphaned and stays open (\u00a74.10 \"A question about a reference outlives its asker\"), so it goes on being counted. 3. minor. \u00a74.10 and TD-4881 say `others` is in `ao inbox --counts --json` alone and no page is sent it. With a UI answering, that JSON is the body of `/api/person/inbox?counts=1` (cli.py _ui_counts, _counts), the same read the pages poll. Say how the CLI asks for it (a parameter of its own, say). 4. minor. \u00a74.5, \u00a74.5d, \u00a74.7 and \u00a75 change, and docs/history/TD-4871.md has no heading for any of them (only \u00a74.10, \u00a74.5a, \u00a74.4).",
+   "by": "ao-shiftlead-first-read-td-4871",
+   "to": "person",
+   "head": "5fd6707114721b6baf84d99804ca6f5b9be52f38",
+   "blocked": {
+    "to": "design",
+    "count": "first-read:changes-wanted"
+   },
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T03:36:49Z",
+    "ended": "2027-01-02T03:39:38Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2349216,
+      "cache_write": 182006,
+      "input": 34,
+      "output": 19767,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1607
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 98,
+      "output": 56050,
+      "cache_read": 6526020,
+      "cache_write": 497848,
+      "turns": 49,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2047
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T03:39:38Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Should the designer have one more round to fix a small gap in the design for what is sent to your phone?",
+  "context": "Read #7632 at 5fd67071. Four findings; 1 must change. 1. build-changing. \u00a74.10 leaves out how a question usually ends when its work lands. The home closes an open ask by itself when its PR merges or the entry it is about is archived (closed as `merged` or `settled`: mail.work_settles, agent_attention.py; \u00a74.10 \"A question the work settled closes itself\"; a look is excepted). The `how` table's `ask` row lists only replied, declined, go_with_it, not_clear, withdrawn, rerouted and asker_gone, so these two have no value: one builder records `itself`, another `unknown`. An ask is among the kinds the \"half ended by person or terminal\" measure counts. \"What ends the reminder\" likewise says an ask ends by \"an answer, or Delete\", and TD-4878's and TD-4881's Done-when test neither close. Fix: give `merged` and `settled` their `how`, name them (and withdraw, and the asker's end for an ask with no reference) among what ends the reminder, and add them to both builds' tests. 2. minor. Synopsis: \"An answer ends that for a session or a question, as does closing the session or deleting the question\". Closing the session does not end a question about a ledger entry or a PR: it is orphaned and stays open (\u00a74.10 \"A question about a reference outlives its asker\"), so it goes on being counted. 3. minor. \u00a74.10 and TD-4881 say `others` is in `ao inbox --counts --json` alone and no page is sent it. With a UI answering, that JSON is the body of `/api/person/inbox?counts=1` (cli.py _ui_counts, _counts), the same read the pages poll. Say how the CLI asks for it (a parameter of its own, say). 4. minor. \u00a74.5, \u00a74.5d, \u00a74.7 and \u00a75 change, and docs/history/TD-4871.md has no heading for any of them (only \u00a74.10, \u00a74.5a, \u00a74.4).",
+  "answers": {
+   "One more round \u2014 A session says what happens when a question closes because its work landed, fixes three smaller points, and it is read again.": {
+    "blocked": true
+   },
+   "Go on as it is \u2014 A session gives the design its second read with the gap still in the text, so that reader or the builders must settle it.": "second-read",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "The design sorts phone messages into those sent at once and one daily summary, uses one channel instead of two, and keeps a record of what was sent and how each thing ended. What you agreed to is unchanged.",
+   "rounds": [
+    "First read, 2 January: The first draft had gaps in how things are counted, which items count as new, and what is recorded about each message sent.",
+    "First read, 2 January: The design promised a way to end the daily reminder that did not exist for most of what it reminds you of.",
+    "First read, 2 January: Some things needing you would never have reached your phone, and parts of the record of who ended them were wrong.",
+    "First read, 2 January: The design does not say what is recorded when a question closes by itself because its pull request merged or its ledger entry was finished."
+   ],
+   "open": "Only that closing-by-itself case must change. Three smaller points are wording in the plain summary, how the command gets one list, and missing history notes. None changes what you were asked and agreed to.",
+   "links": [
+    "[Pull request #7632](https://github.com/ShiftLead/shiftlead/pull/7632)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/5fd6707114721b6baf84d99804ca6f5b9be52f38/docs/synopses/TD-4871.md)"
+   ],
+   "full": "Read #7632 at 5fd67071. Four findings; 1 must change. 1. build-changing. \u00a74.10 leaves out how a question usually ends when its work lands. The home closes an open ask by itself when its PR merges or the entry it is about is archived (closed as `merged` or `settled`: mail.work_settles, agent_attention.py; \u00a74.10 \"A question the work settled closes itself\"; a look is excepted). The `how` table's `ask` row lists only replied, declined, go_with_it, not_clear, withdrawn, rerouted and asker_gone, so these two have no value: one builder records `itself`, another `unknown`. An ask is among the kinds the \"half ended by person or terminal\" measure counts. \"What ends the reminder\" likewise says an ask ends by \"an answer, or Delete\", and TD-4878's and TD-4881's Done-when test neither close. Fix: give `merged` and `settled` their `how`, name them (and withdraw, and the asker's end for an ask with no reference) among what ends the reminder, and add them to both builds' tests. 2. minor. Synopsis: \"An answer ends that for a session or a question, as does closing the session or deleting the question\". Closing the session does not end a question about a ledger entry or a PR: it is orphaned and stays open (\u00a74.10 \"A question about a reference outlives its asker\"), so it goes on being counted. 3. minor. \u00a74.10 and TD-4881 say `others` is in `ao inbox --counts --json` alone and no page is sent it. With a UI answering, that JSON is the body of `/api/person/inbox?counts=1` (cli.py _ui_counts, _counts), the same read the pages poll. Say how the CLI asks for it (a parameter of its own, say). 4. minor. \u00a74.5, \u00a74.5d, \u00a74.7 and \u00a75 change, and docs/history/TD-4871.md has no heading for any of them (only \u00a74.10, \u00a74.5a, \u00a74.4).",
+   "recommend": "One more round",
+   "because": "The fix is a few lines of text, and without it two builders could record the same ending differently and skew the measure of noise.",
+   "by": "ao-shiftlead-first-read-td-4871"
+  },
+  "at": "2027-01-02T03:39:39Z",
+  "nonce": "afe83be2cd78-d990a533c80f70c4",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
