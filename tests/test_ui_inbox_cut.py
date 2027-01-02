@@ -132,16 +132,14 @@ def test_a_long_list_sends_its_newest_ten_and_the_numbers_of_every_row(tmp_path,
         assert _ids(_box(cut, key)) == _ids(_box(whole, key)), key
 
 
-def test_a_promote_row_older_than_ten_is_sent_in_its_place_and_not_counted_in_n():
+def test_a_long_box_is_cut_to_the_newest_ten_and_counts_the_rest():
     listed = [{"id": f"n{i}", "at": str(30 - i)} for i in range(15)]
-    listed.insert(12, {"id": "promote:samscrape", "row": "promote"})
-    listed.append({"id": "queued", "home": "queue"})  # drawn on its card, never here
     sent, more = inbox_boxes.newest(listed)
-    assert [e["id"] for e in sent] == [*(f"n{i}" for i in range(10)), "promote:samscrape"]
+    assert [e["id"] for e in sent] == [f"n{i}" for i in range(10)]
     assert more == 5
 
 
-def test_the_page_and_its_poll_send_a_promote_row_beside_the_ten(tmp_path, monkeypatch):
+def test_the_page_and_its_poll_send_no_promote_row_which_is_the_queues(tmp_path, monkeypatch):
     home = _full_home(tmp_path)
     from shiftlead.ui import app as ui
 
@@ -155,10 +153,12 @@ def test_the_page_and_its_poll_send_a_promote_row_beside_the_ten(tmp_path, monke
     with TestClient(app) as c:
         page = c.get("/inbox").text
         poll = c.get("/api/person/inbox?have=").json()
+        queue = c.get("/queue").text
     for html in (_box(page, "fyi"), poll["html"]["fyi"]):
-        assert _ids(html) == [*(f"m-note-{i:02}" for i in range(10)), "promote:samscrape"]
-        assert 'id="promote-samscrape"' in html
+        assert _ids(html) == [f"m-note-{i:02}" for i in range(10)]
+        assert 'id="promote-samscrape"' not in html
     assert poll["more"] == {"answered": 20, "fyi": 20}
+    assert 'id="promote-samscrape"' in queue  # the Queue's promote line (§4.5d *The promote line*)
 
 
 def _have(got: dict) -> str:

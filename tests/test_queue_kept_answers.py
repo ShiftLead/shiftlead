@@ -310,20 +310,20 @@ def test_a_build_under_way_when_the_home_goes_does_not_make_the_pair_stand(ui, m
     assert "whoami" in calls and SESSIONS in r.text
 
 
-def test_the_promote_reading_moves_the_parts_etag_and_no_revision(ui):
+def test_the_promote_reading_moves_the_parts_etag(ui):
+    """A completed line turned live is no row's move; a *ready to go live* reading is the Inbox's promote row, which the
+    Queue's **Also for you** draws (TD-3902), so it moves both revisions as any row does."""
     first = ui.get(PART)
     tag, revs = first.headers["ETag"], (ui.keeper.rev, ui.keeper.inbox_rev)
     assert "not yet live" in first.text
-    for promotes, drawn in ((promoting([]), None), (promoting([], green=True), "a newer one")):
+    for promotes, moved in ((promoting([]), False), (promoting([], green=True), True)):
         ui.home.answers["host"] = {"name": "kmaster", "promotes": promotes}
         ui.build()
         r = ui.get(PART, headers={"If-None-Match": tag})
         assert r.status_code == 200 and "not yet live" not in r.text
-        assert drawn is None or drawn in r.text
+        assert ("Promote ddddddd" in r.text) is moved
         tag = r.headers["ETag"]
-        assert ui.keeper.rev == revs[0]
-        if drawn is None:  # a *ready to go live* reading is the Inbox's promote row too, which moves its revision
-            assert ui.keeper.inbox_rev == revs[1]
+        assert (ui.keeper.rev != revs[0], ui.keeper.inbox_rev != revs[1]) == (moved, moved)
 
 
 def test_the_other_four_alone_move_nothing(ui):

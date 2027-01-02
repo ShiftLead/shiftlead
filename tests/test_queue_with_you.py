@@ -117,7 +117,7 @@ def _world(tmp_path, monkeypatch, asks=()):
     reading = {"at": NOW.isoformat(), "cards": [card]}
     fleet = [{"id": "p", "name": "p", "repo": "/x/samscrape", "state": "idle", "unattended": False,
               "progress": [{"ref": "TD-60", "status": "claimed"}]}]  # fmt: skip
-    item = {**row, "home": "queue", "on_card": q, "on_row": q}
+    item = {**row, "home": "card", "on_card": q, "on_row": q}
     drawn: list[dict] = []
     got = attach(
         {"needs": [item, *asks]},
@@ -173,7 +173,7 @@ def test_the_card_draws_the_item_grey_after_decide_and_do_and_its_header_keeps_t
 
     from shiftlead.ui.app import templates
 
-    ask = {**entry("m-1", "ask", text="which?"), "home": "queue", "on_card": "samscrape#TD-060",
+    ask = {**entry("m-1", "ask", text="which?"), "home": "card", "on_card": "samscrape#TD-060",
            "on_row": "samscrape#TD-060"}  # fmt: skip
     v, _, _, _ = _world(tmp_path, monkeypatch, asks=[ask])
     (c,) = v["in_progress"]

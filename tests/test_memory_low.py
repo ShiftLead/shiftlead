@@ -14,6 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from conftest import queue_needs
 from fastapi.testclient import TestClient
 
 from sessionorc import diskbook, memory, notify, scratch
@@ -551,7 +552,7 @@ async def test_a_spell_is_told_once_and_ram_under_a_snoozed_swap_row_is_told(age
         (
             "samscrape/prd",
             "shiftlead · kmaster memory low: 5% free. Your largest: worker (3.0 GB)\n"
-            "http://kmaster:8765/inbox?row=memory_low%3Akmaster%3Aram",
+            "http://kmaster:8765/queue?row=memory_low%3Akmaster%3Aram",
         )
     ]
 
@@ -600,7 +601,7 @@ def test_the_inbox_draws_the_row_and_its_snooze(tmp_path: Path, monkeypatch):
 
     monkeypatch.setattr(ui, "LocalClient", Fake)
     c = TestClient(ui.create_app())
-    html = c.get("/inbox").text
+    html = queue_needs(c)
     assert "kmaster memory low: 5% free. Your largest: worker (3.0 GB)" in html
     assert 'data-sid="memory_low:kmaster:ram" data-row="memory_low" data-when="1w"' in html
     assert 'data-msg="memory_low:kmaster:ram"' in html

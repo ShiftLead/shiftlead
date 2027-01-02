@@ -12,6 +12,7 @@ from typing import Any, NamedTuple
 
 from markupsafe import Markup
 
+from . import needs
 from .common import part_etag, templates
 from .inbox import INBOX_SECTIONS, rail_picks
 
@@ -42,16 +43,11 @@ def held_digests(value: str) -> dict[str, str]:
 
 
 def newest(rows: Sequence[Mapping[str, Any]]) -> tuple[list[Mapping[str, Any]], int]:
-    """A long list as sent, and how many rows are not: the newest `NEWEST` of its rows drawn here and every promote
-    row whatever its age, since the build chip's *main +n* links to it, each in its place."""
+    """A long list as sent, and how many rows are not: the newest `NEWEST` of its rows drawn here."""
     out: list[Mapping[str, Any]] = []
     taken = left = 0
     for e in rows:
-        if e.get("home") == "queue":  # drawn on its Queue card, never here
-            continue
-        if e.get("row") == "promote":
-            out.append(e)
-        elif taken < NEWEST:
+        if taken < NEWEST:
             out.append(e)
             taken += 1
         else:
@@ -75,6 +71,7 @@ def draw(
     more = dict.fromkeys(LONG, 0)
     for k in INBOX_SECTIONS:
         sent = sections.get(k) or []
+        sent = [e for e in sent if needs.on_inbox_page(e)]  # the rest are the Queue's (§4.5d, TD-3902)
         if k in LONG and k not in whole:
             sent, more[k] = newest(sent)
         html[k] = rows.render(rows=sent, section=k, origin=origin)
@@ -93,3 +90,4 @@ def draw(
 
 # the page draws its boxes itself when a caller did not (a test rendering the template directly, as `rail_counts`)
 templates.env.globals["inbox_boxes"] = draw
+templates.env.globals["inbox_snoozed"] = needs.inbox_snoozed

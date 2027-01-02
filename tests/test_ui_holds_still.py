@@ -425,7 +425,11 @@ def test_a_reread_patches_and_only_refresh_and_a_hidden_page_draw_whole():
     assert "lists.innerHTML" not in read
     assert "if (document.hidden || ask.whole) drawWhole({ keepOpen: true, anchor: ask.anchor }); else patch();" in read
     # a reading that fails, or answers without a served Queue, is no reading
-    assert 'if (!fresh || !$("#qcounts", fresh)) { notLive(); return; }' in read
+    assert "if (!fresh || !isReading(fresh)) { notLive(); return; }" in read
+    # …but on a page loaded unserved, where the part saying so draws the sections (TD-3902)
+    said = Q[Q.index("const isReading =") :]
+    said = said[: said.index(";")]
+    assert '$("#qcounts", root)' in said and 'filters.dataset.served === "0" && $("#noqueue", root)' in said
     assert "if (sent < lastMove) return;" in read  # a read that left before the last move is dropped
     assert 'refreshBtn.addEventListener("click"' in Q and "drawWhole({ slide: true });" in Q
 
@@ -526,7 +530,8 @@ def test_the_bar_floats_only_while_something_waits_td2117():
     assert "html:has(.qbar.qwaits) { scroll-padding-top:" in css
     assert "html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top:" in css
     # both pages' bars: on with a part, off when up to date (the same call) and when not live
-    assert js.count("AO.qbarFloat(bar, !!parts.length);") == 2
+    assert js.count("AO.qbarFloat(bar, waiting);") == 1  # the Queue's, an alert waiting too (§4.5d)
+    assert js.count("AO.qbarFloat(bar, !!parts.length);") == 1  # a card page's
     assert js.count('bar.classList.add("notlive");\n      AO.qbarFloat(bar, false);') == 2
     # a card hidden behind the floating bar does not count as in view
     assert "const edge = AO.qbarEdge(bar);" in js and "b.bottom > edge && b.top < window.innerHeight" in js

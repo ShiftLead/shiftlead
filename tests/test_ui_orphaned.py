@@ -11,7 +11,7 @@ import subprocess
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import with_origin
+from conftest import queue_needs, with_origin
 from test_ui_inbox import entry, iso, rows
 
 from sessionorc import mail
@@ -165,7 +165,7 @@ def test_the_inbox_row_and_the_reply_route_for_an_orphaned_question(subprocess_a
             assert e["standing"]["text"] == (
                 "its session was closed — nobody holds TD-149: your answer is written on agentorc's board"
             )
-            assert "your answer is written on agentorc&#39;s board" in c.get("/inbox").text
+            assert "your answer is written on agentorc&#39;s board" in queue_needs(c)
 
             assert cli.main(["inbox"]) == 0
             out = capsys.readouterr().out

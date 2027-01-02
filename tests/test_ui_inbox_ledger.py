@@ -139,8 +139,8 @@ def _row(html, rid):
 def test_later_sits_after_answered_and_holds_the_ledgers_rows_counted_there_alone(tmp_path, monkeypatch):
     """§4.5a **Inbox: Later section**: after *Answered for you*, before FYI, headed *Later (n)* with
     *not pressing · not counted*; the horizon's box and the ledger's under it, the board's first; the
-    rail's *Urgency* lists it with its count and *Kinds* lists *ledger entries*; *Needs you*'s
-    number is untouched; nothing drawn at zero."""
+    rail's *Urgency* lists it with its count and *Kinds* lists *ledger entries*; *Needs you*
+    has no number here; nothing drawn at zero."""
     from shiftlead.ui.app import ledger_for_you
 
     html = _render(ledger_for_you(_repos(tmp_path), _fleet(tmp_path), {}), tmp_path, monkeypatch)
@@ -161,7 +161,7 @@ def test_later_sits_after_answered_and_holds_the_ledgers_rows_counted_there_alon
     assert '<span class="raillabel">Later</span><span class="railn">5</span>' in line
     kind = rail[rail.index('data-value="ledger"') :]
     assert '<span class="raillabel">ledger entries</span><span class="railn">5</span>' in kind
-    assert '<span class="meta" id="n-needs"></span>' in html  # nothing in *Needs you*
+    assert 'id="n-needs"' not in html  # *Needs you* is one line to the Queue, with no count (§4.5d)
     empty = _render({"n": 0, "groups": []}, tmp_path, monkeypatch)
     assert '<section class="isec hidden" id="sec-later">' in empty and "ledgerrow" not in empty
 

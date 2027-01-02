@@ -38,7 +38,7 @@ def test_item_home_says_how_each_item_found_its_entry():
     assert item_home({**red, "title": "slice 2", "branch": "TD-10-thing"}, idx)["tied"] is None
     # the gate sweep's board PR stays on the Inbox tab whatever its title names (TD-1854)
     sweep = item_home({**red, "title": "Gate sweep (TD-10): board items", "sweep": True}, idx, needs=True)
-    assert (sweep["home"], sweep["tied"]) == ("inbox", None)
+    assert (sweep["home"], sweep["tied"]) == ("notes", None)
     fork = {"row": "fork_pr", "id": "fork_pr:s:6", "title": "fix TD-20", "repo": "s", "pr": 6}
     assert item_home(fork, idx)["tied"] == {"by": "title", "ref": "s#TD-020"}  # its own repo's (TD-1509)
     assert item_home(mail("m3", "about nothing"), idx)["tied"] is None

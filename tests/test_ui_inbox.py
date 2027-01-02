@@ -17,9 +17,10 @@ import shutil
 import subprocess
 import time
 from datetime import UTC, datetime, timedelta
+from html import unescape
 
 import pytest
-from conftest import plain_ages, scratch_dir
+from conftest import plain_ages, queue_needs, scratch_dir, tab_numbers
 from fastapi.testclient import TestClient
 
 from sessionorc import mail as mail_mod
@@ -336,10 +337,10 @@ def test_the_team_filter_has_the_data_it_filters_on_and_no_team_is_a_badge_too()
 
 
 @pytest.mark.unit
-def test_the_page_renders_its_three_sections_the_count_and_the_snoozed_affordance(monkeypatch, tmp_path):
-    """§4.5 screen 6: three sections, FYI folded by default, and the **Snoozed (n)** fold under the
-    sections, closed, listing what is set aside. The Steering section says doing nothing is a valid
-    answer."""
+def test_the_page_renders_its_sections_the_queue_line_and_the_snoozed_affordance(monkeypatch, tmp_path):
+    """§4.5 screen 6 and §4.5d *Between this build and TD-3904*: *Needs you* and *Steering* are one line that links
+    the Queue, FYI is folded by default, and the **Snoozed (n)** fold under the sections, closed, lists what is set
+    aside here — never a snoozed alert, which is the Queue's."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
     (tmp_path / "hosts.yml").write_text("local:\n  name: kmaster\n  local: true\n")
     from shiftlead.ui.app import inbox_sections, templates
@@ -350,15 +351,17 @@ def test_the_page_renders_its_three_sections_the_count_and_the_snoozed_affordanc
         entry("m-2", "steer", default="off main", bound=iso(now + timedelta(hours=1))),
         entry("m-3", "note"),
         entry("m-4", "ask", snoozed_until=iso(now + timedelta(hours=3))),
+        entry("m-5", "note", snoozed_until=iso(now + timedelta(hours=3))),
     ]
     sections = inbox_sections(es, now=now)
     html = templates.get_template("inbox.html").render(
         sections=sections, person_needs=sections["count"], host="kmaster", active="Inbox",
         agent_down=False, volatile=False, usage={},
     )  # fmt: skip
-    assert ">Needs you<" in html and ">Steering<" in html and ">FYI<" in html
-    assert "Doing nothing is a valid answer" in html
-    assert needs_line(html) == "1"  # the snoozed ask is not in it
+    assert 'What needs you is on the <a href="/queue">Queue ›</a>' in html and ">FYI<" in html
+    assert 'data-msg="m-1"' not in html and 'data-msg="m-2"' not in html and 'data-msg="m-4"' not in html
+    assert 'data-msg="m-3"' in html and 'data-msg="m-5"' in html
+    assert needs_line(html) == "0"
     fold = html[html.index('id="snoozedbox"') :]
     assert fold.index('id="snoozedbox"') == 0 and html.index('id="sec-fyi"') < html.index('id="snoozedbox"')
     assert '<span class="boardsubh">Snoozed</span> <span class="meta" id="snoozedlabel">(1)</span>' in fold
@@ -511,9 +514,10 @@ def test_the_page_the_count_and_the_poll_agree_and_reading_marks_nothing(client,
     assert got["needs"] == 1 and got["sections"]["needs"] == [ask]
     assert len(got["sections"]["steering"]) == 1 and len(got["sections"]["fyi"]) == 1
     page = client.get("/inbox")
-    assert page.status_code == 200 and needs_line(page.text) == "1"
-    assert 'class="badge needs" id="personneeds">1</span>' in page.text
-    assert 'class="badge needs" id="personneeds">1</span>' in client.get("/").text  # the Org's top bar
+    assert page.status_code == 200 and needs_line(page.text) == "0" and 'id="onqueue"' in page.text
+    assert tab_numbers(page.text) == (1, 0)
+    assert tab_numbers(client.get("/").text) == (1, 0)  # the Org's top bar
+    assert queue_needs(client).count('class="mailrow') == 2  # the ask, and the running steer under Also for you
 
     for _ in range(3):  # the poll, three times over
         assert all(e["read_at"] is None for e in client.get("/api/person/inbox").json()["entries"])
@@ -569,7 +573,10 @@ def test_ao_inbox_counts_prints_the_top_bars_numbers_and_marks_nothing(client, t
     assert {k: got[k] for k in INBOX_COUNTS} == {k: ui[k] for k in INBOX_COUNTS}
     assert got["needs"] == 1 and got["fyi_n"] == 1
     assert cli.main(["inbox", "--counts"]) == 0
-    assert capsys.readouterr().out.strip() == "needs you 1 (inbox 1 · queue 0) · FYI 1 · overdue 0 · answered 0"
+    assert (
+        capsys.readouterr().out.strip()
+        == "1 need you: 1 alerts, 0 also for you, 0 on cards · FYI 1 · overdue 0 · answered 0"
+    )
     assert all(e["read_at"] is None for e in client.get("/api/person/inbox").json()["entries"])
     assert _unread_of(client, sender) == [None]  # nothing marked in any inbox (TD-634)
 
@@ -645,13 +652,17 @@ def test_ao_inbox_counts_from_a_session_asks_the_ui_and_marks_nothing(client, tm
 
     sender = sender_session(client, tmp_path)
     _mail_to(sender, "the session's own mail")
-    body = {"needs": 7, "fyi_n": 44, "overdue_n": 2, "queue_n": 3, "answered_marks": [{}], "snoozed_n": 0, "rev": 3}
+    body = {"needs": 7, "fyi_n": 44, "overdue_n": 2, "queue_n": 3, "alerts_n": 1, "also_n": 3, "answered_marks": [{}]}
+    body |= {"snoozed_n": 0, "rev": 3}
     ui = _FakeUI(body)
     try:
         monkeypatch.setenv("SHIFTLEAD_SESSION", sender)
         capsys.readouterr()
         assert cli.main(["inbox", "--counts", "--ui", ui.url]) == 0
-        assert capsys.readouterr().out.strip() == "needs you 7 (inbox 4 · queue 3) · FYI 44 · overdue 2 · answered 1"
+        assert (
+            capsys.readouterr().out.strip()
+            == "7 need you: 1 alerts, 3 also for you, 3 on cards · FYI 44 · overdue 2 · answered 1"
+        )
         assert cli.main(["--json", "inbox", "--counts", "--ui", ui.url]) == 0
         assert json.loads(capsys.readouterr().out)["fyi_n"] == 44
         assert ui.hits == ["/api/person/inbox?counts=1"] * 2
@@ -783,11 +794,9 @@ def test_snooze_hides_and_uncounts_an_entry_and_now_brings_it_back(client, tmp_p
     assert r.status_code == 200 and r.json()["snoozed_until"] == later
     got = client.get("/api/person/inbox").json()
     assert got["needs"] == 0 and got["sections"]["needs"] == [] and got["sections"]["snoozed"] == [ask]
-    assert (
-        got["snoozed_n"] == 1
-        and 'data-when="now"' in got["html"]["snoozed"]
-        and ">Unsnooze<" not in got["html"]["snoozed"]
-    )
+    on_queue = queue_needs(client)  # a snoozed alert is at its section's foot on the Queue, not in the Inbox's fold
+    assert got["snoozed_n"] == 0 and 'data-when="now"' in on_queue and ">Unsnooze<" not in on_queue
+    assert got["html"]["snoozed"].strip() == ""
     assert ask not in got["sections"]["fyi"] and ask not in got["sections"]["steering"]
 
     assert client.post("/api/person/snooze", json={"msg": ask}).json()["snoozed_until"] is None
@@ -809,7 +818,8 @@ def test_pause_moves_a_steer_into_needs_you_and_counts_it_and_resume_gives_the_t
     assert r.status_code == 200 and r.json()["paused_at"]
     got = client.get("/api/person/inbox").json()
     assert got["needs"] == 1 and got["sections"]["needs"] == [steer] and got["sections"]["steering"] == []
-    assert ">Resume<" in got["html"]["needs"] and "paused · the clock is stopped" in got["html"]["needs"]
+    drawn = queue_needs(client)
+    assert ">Resume<" in drawn and "paused · the clock is stopped" in drawn
     # the sender was told, and the note that told it is not an instruction (§4.10)
     [told] = [e for e in client.get(f"/api/sessions/{sender}/inbox").json()["entries"] if e["from"] == "system"]
     assert "paused by the person" in told["text"]
@@ -897,7 +907,7 @@ def test_the_page_opens_the_session_a_row_is_about_only_while_its_record_is_here
     sender = sender_session(client, tmp_path)
     ask = send(sender, text="merge PR 9?", kind="ask")["id"]
     got = client.get("/api/person/inbox").json()
-    assert f'href="/focus/{sender}"' in got["html"]["needs"]
+    assert f'href="/focus/{sender}"' in queue_needs(client)
 
     client.post(f"/api/sessions/{sender}/kill")
     for _ in range(60):
@@ -1192,29 +1202,24 @@ def test_the_inbox_has_a_row_per_record_with_alarms_and_one_for_the_hosts_own_li
 
 @pytest.mark.unit
 def test_the_two_counts_say_how_they_differ(tmp_path, monkeypatch):
-    """§4.5a **Inbox page**: the top bar and the page both say the Inbox number is not the Org's
-    needs-you count — and from step 2 they say precisely how: the states are in both, the asks and
-    paused steers only in this one."""
+    """§4.5d *The tab's two numbers* (TD-3902): each of the Queue tab's badges says on hover what it counts, and that a
+    ledger entry's own need is in neither."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
     from shiftlead.ui.app import inbox_sections, templates
+    from shiftlead.ui.common import TOPBAR_TITLES
 
     sections = inbox_sections([], states=[])
     html = templates.get_template("inbox.html").render(
         sections=sections, person_needs=0, host="kmaster", active="Inbox",
         agent_down=False, volatile=False, usage={},
     )  # fmt: skip
-    for text in (
-        "the session states the Sessions page counts too",
-        "open questions sessions asked you",
-        "anything snoozed",
-    ):
-        assert text in html, text
-    from shiftlead.ui.common import TOPBAR_TITLES  # the Inbox tab's number's hover (TD-932)
-
-    inbox = TOPBAR_TITLES["inbox"]
-    assert "the session states the Sessions page counts too" in inbox and "the states alone" in inbox
-    assert "the Queue tab's number" in inbox and "the Inbox tab's number" in TOPBAR_TITLES["queue"]  # the other's rest
-    assert "filter counts cards" in TOPBAR_TITLES["queue"]
+    alerts, rest = TOPBAR_TITLES["alerts"], TOPBAR_TITLES["queue"]
+    assert "something has stopped until you act" in alerts and "Also for you" in rest and "on the Queue's cards" in rest
+    assert "ledger entry's own need is in neither" in alerts and "ledger entry's own need is in neither" in rest
+    assert "filter counts cards" in rest and set(TOPBAR_TITLES) == {"alerts", "queue"}
+    for name, badge in (("alerts", "queuealerts"), ("queue", "queueneeds")):
+        tag = re.search(rf'<span title="([^"]*)" [^>]*id="{badge}"', html)
+        assert tag and unescape(tag[1]) == TOPBAR_TITLES[name], name
 
 
 # -- the routes, against a live agent -------------------------------------------------------------
@@ -1256,9 +1261,11 @@ def test_a_permission_is_a_row_the_page_the_poll_and_the_top_bar_all_count(clien
         else:
             raise AssertionError("the pending permission never became an Inbox row")
         assert got["needs"] == before + 1
-        assert f'data-act="allow" data-id="{sid}"' in got["html"]["needs"] and "rm -rf x" in got["html"]["needs"]
-        assert f'class="badge needs" id="personneeds">{got["needs"]}</span>' in client.get("/").text
-        assert needs_line(client.get("/inbox").text) == str(got["needs"])
+        drawn = queue_needs(client)
+        assert f'data-act="allow" data-id="{sid}"' in drawn and "rm -rf x" in drawn
+        for page in ("/", "/inbox", "/queue"):
+            alerts, rest = tab_numbers(client.get(page).text)
+            assert (alerts, alerts + rest) == (got["alerts_n"], got["needs"]) and alerts >= 1, page
 
         assert client.post(f"/api/sessions/{sid}/allow", json={}).json() == {"ok": True}
         assert proc.wait(timeout=15) == 0
@@ -1300,8 +1307,9 @@ def test_an_exited_session_with_unpushed_work_is_a_row_until_it_is_forgotten(cli
     else:
         raise AssertionError("an exited session with work only here never became a row")
     assert got["needs"] == before + 1
-    assert "dirty" in got["html"]["needs"] and "tree clean" in got["html"]["needs"]  # Ready to close's words
-    assert f'href="/focus/{sid}"' in got["html"]["needs"] and ">Details<" in got["html"]["needs"]
+    drawn = queue_needs(client)
+    assert "dirty" in drawn and "tree clean" in drawn  # Ready to close's words
+    assert f'href="/focus/{sid}"' in drawn and ">Details<" in drawn
     assert client.post(f"/api/sessions/{sid}/remove").status_code == 200
     got = client.get("/api/person/inbox").json()
     assert f"{sid}:unpushed" not in got["sections"]["needs"] and got["needs"] == before
@@ -1560,8 +1568,8 @@ def test_a_press_sends_the_index_and_the_server_looks_up_what_it_means(client, t
     steer = send(sender, text="which branch?", kind="steer", default="off main", answers=["off main", "off develop"])
 
     got = client.get("/api/person/inbox").json()
-    assert got["html"]["needs"].count('data-act="answer"') == 2
-    assert got["html"]["steering"].count('data-act="answer"') == 2
+    assert got["sections"]["needs"] == [ask] and got["sections"]["steering"] == [steer["id"]]
+    assert queue_needs(client).count('data-act="answer"') == 4  # the ask's two and the steer's two
 
     r = client.post("/api/person/reply", json={"reply_to": ask, "answer": 1})
     assert r.status_code == 200 and r.json()["delivered"] == [sender]
@@ -1615,6 +1623,8 @@ def test_a_press_folds_its_own_menu_and_never_the_section_it_sits_in():
             fold = fold or 'class="bfold"' in tag
             # …or a board item's *in full*, nested in its *details* or *context* (TD-3415): remembered as they are
             fold = fold or 'class="fold infull"' in tag
+            # …or a promote line's **log** (§4.5d *The promote line*): text only, remembered as a row's folds are
+            fold = fold or 'class="fold qplog"' in tag
             # …or an explained question's *How it got here* on a card's page (TD-4168): text, never closed by a press
             fold = fold or 'class="fold qhow"' in tag
             # …or a Queue card's Read (TD-911): rows with controls, never closed by a press
@@ -1691,13 +1701,14 @@ def test_each_section_keeps_its_blurb_behind_an_i_mark_that_a_screen_reader_can_
         sections=sections, person_needs=sections["count"], host="kmaster", active="Inbox",
         agent_down=False, volatile=False, usage={},
     )  # fmt: skip
-    for sec, name in (("needs", "Needs you"), ("steering", "Steering"), ("fyi", "FYI")):
+    for sec, name in (("waiting", "Waiting on them"), ("answered", "Answered for you"), ("fyi", "FYI")):
         assert f'aria-controls="info-{sec}" aria-expanded="false" aria-describedby="info-{sec}"' in html
         assert f'aria-label="About {name}"' in html
         assert f'<p class="note secinfo" id="info-{sec}" hidden>' in html
     # the same words twice: the button's hover and the paragraph it opens
-    para = html.split('id="info-steering" hidden>')[1].split("</p>")[0]
-    assert "Doing nothing is a valid answer" in para and f'title="{para}"' in html
+    para = html.split('id="info-fyi" hidden>')[1].split("</p>")[0]
+    assert "Newest first" in para and f'title="{para}"' in html
+    assert 'id="info-needs"' not in html and 'id="info-steering"' not in html  # no heading, no mark (§4.5d)
     js = (UI / "static" / "app.js").read_text()
     assert "setupInfoMarks" in js and "stopPropagation" in js  # the i inside FYI's summary
     assert "store.set(key, on)" in js  # which are open is remembered in the browser
@@ -1937,7 +1948,7 @@ def test_the_handed_row_reaches_the_page_its_own_page_and_the_org_count(tmp_path
         assert "the Inbox hides a board item" in one.text
         assert "the thread could not be read" not in one.text and 'data-msg="m-q1"' in one.text
         org = c.get("/")
-        assert org.status_code == 200 and 'id="personneeds">2<' in org.text
+        assert org.status_code == 200 and tab_numbers(org.text) == (2, 0)
 
 
 @pytest.mark.unit
@@ -2017,11 +2028,11 @@ def test_fyi_carries_its_own_quiet_number_which_is_never_added_to_the_first(monk
     got = sections_of([entry("m-1", "ask"), entry("m-2", "note"), entry("m-3", "note")])
     assert got["count"] == 1 and got["fyi_n"] == 2
     html = templates.get_template("inbox.html").render(
-        sections=got, person_needs=got["count"], person_fyi=got["fyi_n"], host="kmaster", active="Inbox",
-        agent_down=False, volatile=False, usage={},
+        sections=got, person_alerts_n=got["alerts_n"], person_queue_n=got["count"] - got["alerts_n"],
+        person_fyi=got["fyi_n"], host="kmaster", active="Inbox", agent_down=False, volatile=False, usage={},
     )  # fmt: skip
-    assert needs_line(html) == "1"
-    assert 'id="personneeds">1</span>' in html and 'id="personfyi"' in html and ">· 2</span>" in html
+    assert needs_line(html) == "0"  # the ask is the Queue's: the page draws no row of it
+    assert tab_numbers(html) == (1, 0) and 'id="personfyi"' in html and ">· 2</span>" in html
     assert 'id="dismissall"' in html
     js = (UI / "static" / "app.js").read_text()
     # it opens by time, an entry newer than the newest this browser saw, never by its count (TD-2639)
@@ -2958,8 +2969,10 @@ def test_a_question_passed_up_reaches_the_page_as_the_askers_with_the_passers_re
     w, qid = asyncio.run(setup())
     got = client.get("/api/person/inbox").json()
     assert got["sections"]["needs"] == [qid] and got["needs"] == 1
-    html = got["html"]["needs"]
-    assert "askr2</span>" in html and "passr recommends: keep the old name" in html and "suggested by passr" in html
+    html = queue_needs(client)
+    assert "askr2</a>" in html and "passr recommends: keep the old name" in html
+    # a card draws the passer's recommendation as its first answer (§4.5 screen 12 *One answer set*)
+    assert '<span class="alabel">Keep the old name</span>' in html
     r = client.post("/api/person/reply", json={"reply_to": qid, "answer": 0})
     assert r.status_code == 200 and r.json()["delivered"] == [w]
     picked = [e for e in asyncio.run(_inbox_of(w)) if e["kind"] == "reply"]
@@ -3003,10 +3016,12 @@ def test_a_passed_up_ask_and_steer_are_each_drawn_under_their_own_heading_and_co
     aid, sid = asyncio.run(setup())
     got = client.get("/api/person/inbox").json()
     assert got["sections"]["needs"] == [aid] and got["sections"]["steering"] == [sid] and got["needs"] == 1
-    row = got["html"]["steering"]  # its one row
+    drawn = queue_needs(client)
+    row = drawn[drawn.index('id="qalso"') :]  # the steer is Also for you's one card, the ask an alert above it
     assert 'data-kind="steer" data-rkind="steering" data-section="steering"' in row
-    assert "passr4 recommends: keep the old shape" in row and "suggested by passr4" in row
-    assert 'data-rkind="questions" data-section="needs"' in got["html"]["needs"]
+    assert "passr4 recommends: keep the old shape" in row
+    assert '<span class="alabel">Keep the old shape</span>' in row
+    assert 'data-rkind="questions" data-section="needs"' in drawn
     ui = client.get("/api/person/inbox?counts=1").json()
     assert {k: ui[k] for k in INBOX_COUNTS} == {k: got[k] for k in INBOX_COUNTS}
     monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)
@@ -3174,8 +3189,9 @@ def test_deny_carries_an_optional_reason_from_every_place_it_is_offered(tmp_path
     assert deny + ' <input class="denywhy"' in js
     assert "body = AO.denyBody(w && w.value)" in js
     # the card's delta, the Focus header, the Inbox poll, a team summary's Answer needed facet and
-    # the Repo page's re-read (TD-176); the Queue's and the card page's patches and whole draws (TD-1808)
-    assert js.count("AO.restoreDenyWhys(") == 9
+    # the Repo page's re-read (TD-176); the Queue's and the card page's patches and whole draws (TD-1808), and the
+    # whole draw's *Alerts* and *Also for you* (§4.5d)
+    assert js.count("AO.restoreDenyWhys(") == 10
 
     node = shutil.which("node")
     if not node:
@@ -3210,7 +3226,14 @@ def _rail_fixture():
     ]
     states = [{"row": "permission", "id": "ao-x:permission", "sid": "ao-x", "name": "w9", "team": "cm",
                "find": "w9 run pytest?", "at": "2026-09-19T09:00:00Z", "text": "run pytest?"}]  # fmt: skip
-    return inbox_sections(es, states=states, now=datetime(2026, 9, 19, 12, tzinfo=UTC))
+    got = inbox_sections(es, states=states, now=datetime(2026, 9, 19, 12, tzinfo=UTC))
+    # the rail's arithmetic over every section: the rows are set as ones the Inbox page draws, since its *Needs you*
+    # and *Steering* rows are the Queue's now (§4.5d) and would leave those sections nothing to count
+    for name, part in got.items():
+        if name in ("needs", "steering"):
+            for e in part:
+                e["home"] = "notes"
+    return got
 
 
 @pytest.mark.unit
@@ -3307,7 +3330,7 @@ def test_the_page_draws_the_rail_pressed_from_the_url(monkeypatch, tmp_path):
     assert 'data-group="team" data-value="cm" aria-pressed="false"' in html
     assert '<button type="button" class="btn sm railclear" id="railclear" title=' in html  # enabled
     assert 'value="517"' in html and 'id="needspill"' not in html and "team:name" not in html
-    assert '<span id="n-needs">1 of 3</span>' in html.replace('class="meta" ', "")
+    assert '<span id="n-fyi">1 of 3</span>' in html.replace('class="meta" ', "")
 
 
 def test_clear_filters_holds_its_place_and_is_disabled_while_nothing_is_picked(monkeypatch, tmp_path):
@@ -3950,9 +3973,9 @@ def test_the_org_draws_a_members_open_ask_as_its_teams_asked_you_line(client, tm
 
     mid = asyncio.run(ask())
     page = client.get("/").text
-    assert f'href="/inbox?row={mid}"' in page and "asked you · 1 · " in page and "askr350: which branch?" in page
+    assert f'href="/inbox/{mid}"' in page and "asked you · 1 · " in page and "askr350: which branch?" in page
     assert "Answer needed (0)" in page, "not counted among the prompts"
-    asked = 'href="/inbox?team=ao-t350&amp;sec=needs&amp;kind=questions"'  # the rollup row's needs-you menu (TD-1204)
+    asked = 'href="/queue?team=ao-t350&amp;filter=needs-you"'  # the rollup row's needs-you menu (TD-1204)
     assert asked in page
 
     async def answer():
@@ -3961,7 +3984,7 @@ def test_the_org_draws_a_members_open_ask_as_its_teams_asked_you_line(client, tm
 
     asyncio.run(answer())
     page = client.get("/").text
-    assert f'href="/inbox?row={mid}"' not in page and "asked you · " not in page and asked not in page
+    assert f'href="/inbox/{mid}"' not in page and "asked you · " not in page and asked not in page
 
 
 @pytest.mark.unit

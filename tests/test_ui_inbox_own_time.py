@@ -55,7 +55,7 @@ class Slow(Home):
 
 def _made(monkeypatch, tmp_path):
     home = Slow(tmp_path)
-    home.entries.append(_mail("m-1"))
+    home.entries.append(_mail("m-1", "note"))  # a note: a question is drawn on the Queue, not here (§4.5d)
     return home, _app(monkeypatch, tmp_path, home)
 
 
@@ -295,7 +295,7 @@ def test_the_build_chip_knows_a_copy_built_from_the_homes_own_tree(tmp_path, mon
         source.symlink_to(tree)
     chip, ran = _chip(monkeypatch, _info(root, source))
     assert not _git_measured(ran), ran
-    assert chip["href"] == "/inbox#promote-repo" and chip["link"] == "main +1"
+    assert chip["href"] == "/queue#promote-repo" and chip["link"] == "main +1"
     assert "auto on" in chip["title"] and "measured from this checkout" not in chip["title"]
 
 

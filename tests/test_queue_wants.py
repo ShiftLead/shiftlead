@@ -28,7 +28,7 @@ def queue() -> dict:
 
 
 def item(sec: str, on_row: str, **e) -> dict:
-    return {"id": e.pop("id", "x"), "home": "queue", "on_card": e.pop("card", "s#TD-2"), "on_row": on_row, **e}
+    return {"id": e.pop("id", "x"), "home": "card", "on_card": e.pop("card", "s#TD-2"), "on_row": on_row, **e}
 
 
 def test_each_kind_lands_in_its_want():
@@ -84,7 +84,7 @@ def test_a_ledger_row_is_always_a_want_and_no_card_has_a_held_line():
     row, a Decide like any."""
     later = [
         {"row": "ledger", "id": "TD-3", "row_id": "ledger:s:TD-3", "why": "yours", "release": True,
-         "kind": "ledger · yours", "answers": ["a"], "home": "queue", "on_card": "s#TD-2", "on_row": "s#TD-3",
+         "kind": "ledger · yours", "answers": ["a"], "home": "card", "on_card": "s#TD-2", "on_row": "s#TD-3",
          "later_section": "later"},
     ]  # fmt: skip
     drawn = []

@@ -58,7 +58,7 @@ def test_a_stuck_ask_naming_a_held_entry_is_a_do_item_on_its_card_and_makes_it_n
     assert card(sections({})[2], "s#TD-20")["status"] != "needs you"
     _, secs, v = sections(reading())
     (r,) = secs["needs"]
-    assert (r["home"], r["on_card"], r["on_row"]) == ("queue", "s#TD-20", "s#TD-21")
+    assert (r["home"], r["on_card"], r["on_row"]) == ("card", "s#TD-20", "s#TD-21")
     assert r["tied"] == {"by": "stuck", "ref": "s#TD-021"}
     assert secs["count"] == 1 and secs["queue_n"] == 1
     c = card(v, "s#TD-20")
@@ -69,7 +69,7 @@ def test_a_stuck_ask_naming_a_held_entry_is_a_do_item_on_its_card_and_makes_it_n
     assert "qistart" not in m["html"]
     # a bare ref in its words is its sender's repo's; one in another repo is no card's
     assert sections(reading(about="", refs=["TD-21"]))[1]["needs"][0]["on_card"] == "s#TD-20"
-    assert sections(reading(about="", refs=["TD-21"], repo="db"))[1]["needs"][0]["home"] == "inbox"
+    assert sections(reading(about="", refs=["TD-21"], repo="db"))[1]["needs"][0]["home"] == "also"
 
 
 @pytest.mark.unit
@@ -77,7 +77,7 @@ def test_a_stuck_ask_at_waiting_is_under_waiting_on_them_in_no_number_and_leaves
     _, secs, v = sections(reading(waiting=True, waiting_until=(NOW + timedelta(minutes=20)).isoformat()))
     assert not secs["needs"] and secs["count"] == 0 and secs["queue_n"] == 0
     (r,) = secs["waiting"]
-    assert r["home"] == "queue" and r["on_card"] == "s#TD-20"
+    assert r["home"] == "card" and r["on_card"] == "s#TD-20"
     c = card(v, "s#TD-20")
     assert c["status"] != "needs you" and not c["wants"]["do"] and c["wants"]["n"]["do"] == 0
     assert [m["id"] for m in c["wants"]["read"]["waiting"]] == ["ask:m-9"]
@@ -88,7 +88,7 @@ def test_a_stuck_ask_naming_no_entry_is_an_inbox_needs_you_row_counted():
     for about in ("", "TD-99", "the build"):
         _, secs, _v = sections(reading(about=about))
         (r,) = secs["needs"]
-        assert r["home"] == "inbox" and secs["count"] == 1 and secs["queue_n"] == 0, about
+        assert r["home"] == "also" and secs["count"] == 1 and secs["queue_n"] == 0, about
 
 
 @pytest.mark.unit
@@ -263,8 +263,8 @@ def test_a_stuck_pull_request_is_a_do_item_on_its_records_entrys_card_else_on_th
     index = {"s#TD-021": ("s#TD-021", "s#TD-021"), "pr:s#5": ("s#TD-021", "s#TD-021")}
     for row in (r, named):
         got = item_home(row, index)
-        assert (got["home"], got["tied"]) == ("queue", {"by": "stuck", "ref": "s#TD-021"})
-    assert (item_home(named, {"s#TD-021": ("s#TD-021", "s#TD-021")}) or {}).get("home") != "queue"
+        assert (got["home"], got["tied"]) == ("card", {"by": "stuck", "ref": "s#TD-021"})
+    assert (item_home(named, {"s#TD-021": ("s#TD-021", "s#TD-021")}) or {}).get("home") != "card"
 
 
 def test_a_stuck_pull_request_naming_no_entry_is_an_inbox_needs_you_row():
@@ -283,7 +283,7 @@ def test_a_stuck_ask_at_waiting_with_no_instant_is_under_waiting_on_them_and_say
     _, secs, v = sections(reading(waiting=True))
     assert not secs["needs"] and secs["count"] == 0 and secs["queue_n"] == 0
     (r,) = secs["waiting"]
-    assert r["home"] == "queue" and r["on_card"] == "s#TD-20"
+    assert r["home"] == "card" and r["on_card"] == "s#TD-20"
     c = card(v, "s#TD-20")
     assert c["status"] != "needs you" and not c["wants"]["do"]
     html = ui.templates.get_template("queue_mail.html").render(e=r, section="waiting", origin="", board_choices={})

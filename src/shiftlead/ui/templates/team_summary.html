@@ -70,7 +70,7 @@
       Answer needed (n) — the Inbox's page answers it. The age moves in the browser (`data-doing-at`) -#}
   {%- macro asked_line(k) -%}
   {%- if k %}
-      <div class="asked"><a href="/inbox?row={{ k.id }}" title="{% for w in k.who %}{{ w.name }}: {{ w.text }}{{ '\n' if not loop.last }}{% endfor %}">asked you · {{ k.n }} · <span data-doing-at="{{ k.at }}">{{ k.age }}</span></a></div>
+      <div class="asked"><a href="/inbox/{{ k.id | urlencode }}" title="{% for w in k.who %}{{ w.name }}: {{ w.text }}{{ '\n' if not loop.last }}{% endfor %}">asked you · {{ k.n }} · <span data-doing-at="{{ k.at }}">{{ k.age }}</span></a></div>
   {%- endif %}
   {%- endmacro %}
   <div class="facet fface{% if m.face == 'answer' %} answering{% endif %}">

@@ -92,14 +92,11 @@ def test_the_doing_chips_carry_a_team_chip_per_team_where_two_serve_and_none_whe
     assert 'data-team="grind" aria-pressed' not in sec and 'data-who="" aria-pressed="true">all (2)' in sec
 
 
-def test_the_waiting_on_you_heading_links_the_inbox_filtered_to_the_repos_board(tmp_path, monkeypatch):
+def test_the_waiting_on_you_heading_links_the_queue_picked_to_the_repos_team(tmp_path, monkeypatch):
     root = str(tmp_path / "samscrape")
     html = client(monkeypatch, tmp_path, fake({root: reading(root)}, two_teams(root))).get("/repo/samscrape").text
     sec = html[html.index('id="waiting"') :]
-    assert (
-        '<a class="h2" href="/inbox?repo=samscrape&amp;kind=board"' in sec
-        or '<a class="h2" href="/inbox?repo=samscrape&kind=board"' in sec
-    )
+    assert '<a class="h2" href="/queue?team=samscrape"' in sec
 
 
 def two_team_world(tmp_path):

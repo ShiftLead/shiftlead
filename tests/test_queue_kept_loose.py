@@ -60,11 +60,11 @@ def test_an_open_ask_about_an_archived_entry_draws_on_its_kept_card_and_a_note_s
     note = mail("m2", "TD-3 shipped", kind="note")
     secs, v = view([ask, note])
     (a,) = [e for e in secs["needs"] if e["id"] == "m1"]
-    assert (a["home"], a["on_card"], a["on_row"]) == ("queue", "s#TD-3", "s#TD-3")
+    assert (a["home"], a["on_card"], a["on_row"]) == ("card", "s#TD-3", "s#TD-3")
     assert a["tied"] == {"by": "about", "ref": "s#TD-003"}
     assert secs["queue_n"] == 1 and secs["count"] == 1  # the Queue tab's; both tabs add up to what waits
     (n,) = [e for e in secs["fyi"] if e["id"] == "m2"]
-    assert n["home"] == "inbox"
+    assert n["home"] == "notes"
     # drawn as a card at the head of Recently completed, outside its window (30 h ago) and its count, *needs you*
     (k,) = v["kept"]
     assert k["id"] == "s#TD-3" and k["status"] == "needs you" and k["wants"]["n"]["decide"] == 1
@@ -84,7 +84,8 @@ def test_a_steer_and_a_decide_line_about_an_archived_entry_are_kept_a_watch_line
     watch = {**line, "id": "b2", "kind": "watch"}
     decided = {**line, "id": "b3", "answered": True, "stale": True}
     secs, v = view([steer], [line, watch, decided])
-    homes = {e["id"]: e["on_card"] for k in ("needs", "steering", "waiting") for e in secs[k]}
+    # the due watch line on no card is under *FYI* (§4.5d *Between this build and TD-3904*)
+    homes = {e["id"]: e["on_card"] for k in ("needs", "steering", "waiting", "fyi") for e in secs[k]}
     assert homes == {"m3": "s#TD-1", "b1": "s#TD-1", "b2": "", "b3": ""}
     (k,) = v["kept"]
     assert k["id"] == "s#TD-1" and k["wants"]["n"]["decide"] == 2 and k["of"] == 2
@@ -103,7 +104,7 @@ def test_an_ask_naming_an_entry_no_card_holds_draws_on_its_loose_card():
     # with no repo found, a bare ref matches no key and makes no loose card: the Inbox (TD-1541)
     secs, v = view([mail("m6", "TD-99, again?", repo=None), mail("m9", "or other#TD-9?", repo=None)])
     homes = {e["id"]: e["on_card"] or e["home"] for e in secs["needs"]}
-    assert homes == {"m6": "inbox", "m9": "loose:other#TD-009"}, "its qualified ref still draws"
+    assert homes == {"m6": "alerts", "m9": "loose:other#TD-009"}, "its qualified ref still draws"
     secs, v = view([ask, again, bare])
     loose = {c["id"]: c for c in v["loose"]}
     assert set(loose) == {"loose:other#TD-009", "loose:s#TD-099"}
@@ -111,9 +112,9 @@ def test_an_ask_naming_an_entry_no_card_holds_draws_on_its_loose_card():
     assert one["status"] == "needs you" and one["wants"]["n"]["decide"] == 2 and one["top"]["id"] == ""
     assert one["top"]["title"] == "is other#TD-9 done?" and one["repos"] == ["other"] and one["ids"] == []
     assert v["n"]["in_progress"] == 3 and v["n"]["needs_you"] == 3  # TD-10's card and two loose; TD-30 and two
-    # mail about no entry, and a note naming one, stay in the Inbox
+    # mail about no entry is an alert (§4.5d), and a note naming one stays with what needs nobody
     secs, v = view([mail("m7", "no id here"), mail("m8", "other#TD-9 went in", kind="note")])
-    assert all(e["home"] == "inbox" for k in ("needs", "fyi") for e in secs[k]) and v["loose"] == []
+    assert [e["home"] for k in ("needs", "fyi") for e in secs[k]] == ["alerts", "notes"] and v["loose"] == []
 
 
 def test_the_needs_you_switch_keeps_kept_and_loose_cards_and_a_chip_keeps_a_loose_one_for_its_repo():
@@ -229,12 +230,12 @@ def test_a_merge_ask_carrying_only_a_pr_draws_on_the_card_of_the_entry_its_pr_na
     ask = mail("m1", "merge it?", pr=164, repo="s")
     secs, v = pr_view([ask], {"s#164": "s#TD-021"})
     (a,) = secs["needs"]
-    assert (a["home"], a["on_card"], a["on_row"]) == ("queue", "s#TD-20", "s#TD-21")
+    assert (a["home"], a["on_card"], a["on_row"]) == ("card", "s#TD-20", "s#TD-21")
     assert a["tied"] == {"by": "pr", "ref": "s#TD-021"}
     assert not v["loose"]  # none on `loose:s#164`
     # with no repo (none stamped, no orphan stamp, no record) it has no repo to search: the Inbox
     secs, v = pr_view([mail("m2", "merge it?", pr=164, repo=None)], {"s#164": "s#TD-021"})
-    assert secs["needs"][0]["home"] == "inbox" and not v["loose"]
+    assert secs["needs"][0]["home"] == "alerts" and not v["loose"]
 
 
 def test_a_pr_only_item_whose_entry_is_on_a_completed_card_draws_on_that_kept_card():
@@ -248,7 +249,7 @@ def test_a_pr_only_item_naming_no_entry_draws_on_its_prs_loose_card_counted_on_t
     steer = {**mail("m2", "which way?", kind="steer", about="#170", repo="s"), "paused_at": at(0)}
     secs, v = pr_view([mail("m1", "merge it?", pr=170, repo="s"), steer], {})
     homes = {e["id"]: (e["home"], e["on_card"], e["on_row"], e["tied"]) for e in secs["needs"]}
-    assert homes["m1"] == ("queue", "loose:s#170", "s#170", {"by": "pr", "ref": "s#170"})
+    assert homes["m1"] == ("card", "loose:s#170", "s#170", {"by": "pr", "ref": "s#170"})
     assert homes["m2"] == homes["m1"]  # an `about` of `#n` is the same PR: one card
     assert secs["queue_n"] == 2 and secs["count"] == 2
     (c,) = v["loose"]
@@ -260,7 +261,7 @@ def test_a_pr_only_item_naming_no_entry_draws_on_its_prs_loose_card_counted_on_t
 
 def test_a_pr_only_note_stays_in_the_inbox_and_an_ask_naming_an_entry_ignores_its_pr():
     secs, _v = pr_view([mail("m1", "merged", kind="note", pr=164, repo="s")], {"s#164": "s#TD-021"})
-    assert secs["fyi"][0]["home"] == "inbox"
+    assert secs["fyi"][0]["home"] == "notes"
     secs, _v = pr_view([mail("m2", "merge?", about="TD-20", pr=164, repo="s")], {"s#164": "s#TD-021"})
     assert secs["needs"][0]["on_row"] == "s#TD-20"
 
@@ -326,10 +327,10 @@ def test_a_stopped_holders_state_rows_draw_on_its_card_and_a_seat_holding_nothin
     ]
     secs, v = holder_view(rows, holds)
     homes = {e["sid"]: (e["home"], e["on_card"], e["on_row"], e["tied"]) for e in secs["needs"]}
-    assert homes["g1"] == ("queue", "s#TD-20", "s#TD-21", {"by": "holder", "ref": "s#TD-021"})
-    assert homes["g2"][:2] == ("queue", "s#TD-20") and homes["g3"][:2] == ("queue", "s#TD-20")
-    assert homes["g4"][0] == "inbox"
-    # the Queue tab counts the three, the Inbox tab the rest: together what waits on the person
+    assert homes["g1"] == ("card", "s#TD-20", "s#TD-21", {"by": "holder", "ref": "s#TD-021"})
+    assert homes["g2"][:2] == ("card", "s#TD-20") and homes["g3"][:2] == ("card", "s#TD-20")
+    assert homes["g4"][0] in ("alerts", "also")
+    # the cards count the three, the Queue's two sections the rest: together what waits on the person
     assert (
         secs["queue_n"] == 3 and secs["count"] - secs["queue_n"] == len([r for r in rows if state_kind_counts(r)]) - 3
     )
@@ -349,10 +350,10 @@ def state_kind_counts(r):
 def test_a_snoozed_stalled_row_stays_in_the_snoozed_fold():
     rows = [state("g1", "stalled")]
     secs, _v = holder_view(rows, [hold("g1", "s#TD-20", at(1))], {"g1|stalled": "2999-01-01T00:00:00Z"})
-    assert [e["home"] for e in secs["snoozed"]] == ["inbox"] and not secs["needs"]
+    assert [e["home"] for e in secs["snoozed"]] == ["also"] and not secs["needs"]
     # its time passed: drawn on the card
     secs, _v = holder_view(rows, [hold("g1", "s#TD-20", at(1))], {"g1|stalled": "2000-01-01T00:00:00Z"})
-    assert [(e["home"], e["on_card"]) for e in secs["needs"]] == [("queue", "s#TD-20")]
+    assert [(e["home"], e["on_card"]) for e in secs["needs"]] == [("card", "s#TD-20")]
 
 
 def test_a_holders_permission_row_on_its_card_draws_allow_deny_with_its_call_and_no_snooze(tmp_path, monkeypatch):
@@ -404,7 +405,7 @@ def test_context_pr_reads_a_bare_hash_number_alone():
 
 
 def test_an_undecided_pr_only_decide_line_draws_on_the_open_card_of_its_prs_entry():
-    want = ("queue", "s#TD-20", "s#TD-21", {"by": "pr", "ref": "s#TD-021"})
+    want = ("card", "s#TD-20", "s#TD-21", {"by": "pr", "ref": "s#TD-021"})
     for context in ("PR #164", "#164", "the review (#164)"):
         assert home_of(pr_line(context), {"s#164": "s#TD-021"}) == want
     # #164 found only in the month's merged PRs, by its title
@@ -413,9 +414,9 @@ def test_an_undecided_pr_only_decide_line_draws_on_the_open_card_of_its_prs_entr
 
 
 def test_a_pr_only_line_whose_entry_is_archived_draws_on_its_kept_card_else_its_loose_card():
-    assert home_of(pr_line(), {"s#164": "s#TD-003"}) == ("queue", "s#TD-3", "s#TD-3", {"by": "pr", "ref": "s#TD-003"})
+    assert home_of(pr_line(), {"s#164": "s#TD-003"}) == ("card", "s#TD-3", "s#TD-3", {"by": "pr", "ref": "s#TD-003"})
     assert home_of(pr_line(), {"s#164": "s#TD-077"}) == (
-        "queue", "loose:s#TD-077", "s#TD-077", {"by": "pr", "ref": "s#TD-077"})  # fmt: skip
+        "card", "loose:s#TD-077", "s#TD-077", {"by": "pr", "ref": "s#TD-077"})  # fmt: skip
 
 
 def test_a_pr_only_line_naming_no_entry_draws_on_its_prs_loose_card_counted_on_the_queue_tab():
@@ -423,7 +424,7 @@ def test_a_pr_only_line_naming_no_entry_draws_on_its_prs_loose_card_counted_on_t
     secs = inbox_sections([], now=NOW, boards=[pr_line()], cards=card_index(q))
     (b,) = [e for e in secs["needs"] if e["id"] == "b1"]
     assert (b["home"], b["on_card"], b["on_row"], b["tied"]) == (
-        "queue",
+        "card",
         "loose:s#164",
         "s#164",
         {"by": "pr", "ref": "s#164"},
@@ -436,23 +437,23 @@ def test_a_pr_only_line_naming_no_entry_draws_on_its_prs_loose_card_counted_on_t
 def test_a_line_that_names_no_pr_or_no_repo_stays_in_the_inbox():
     refs = {"s#164": "s#TD-021"}
     for context in ("PR#164", "agent-cadence#164"):
-        assert home_of(pr_line(context), refs)[0] == "inbox"
+        assert home_of(pr_line(context), refs)[0] == "notes"
     no_repo = {**pr_line(), "repo_name": ""}
-    assert home_of(no_repo, refs)[0] == "inbox"
+    assert home_of(no_repo, refs)[0] == "notes"
 
 
 def test_a_context_naming_an_entry_ties_by_it_and_ignores_its_pr():
     assert home_of(pr_line("TD-20 / PR #164"), {"s#164": "s#TD-021"}) == (
-        "queue", "s#TD-20", "s#TD-20", {"by": "context", "ref": "s#TD-020"})  # fmt: skip
+        "card", "s#TD-20", "s#TD-20", {"by": "context", "ref": "s#TD-020"})  # fmt: skip
 
 
 def test_a_pr_only_line_needing_nobody_follows_its_prs_entry_to_an_open_card_alone():
     """A decided line, a `watch` or `fyi` line, and a line not yet due (`needs` false) draw on the open card of the
     PR's entry as lines naming that entry do, and stay in the Inbox where no open card holds it."""
     for line in (pr_line(), pr_line(kind="watch"), pr_line(kind="fyi"), pr_line(decided=True)):
-        assert home_of(line, {"s#164": "s#TD-021"}, needs=False)[:3] == ("queue", "s#TD-20", "s#TD-21")
-        assert home_of(line, {"s#164": "s#TD-003"}, needs=False)[0] == "inbox"
-        assert home_of(line, {}, needs=False)[0] == "inbox"
+        assert home_of(line, {"s#164": "s#TD-021"}, needs=False)[:3] == ("card", "s#TD-20", "s#TD-21")
+        assert home_of(line, {"s#164": "s#TD-003"}, needs=False)[0] == "notes"
+        assert home_of(line, {}, needs=False)[0] == "notes"
     # not yet due: the card attachment's `coming` road
     _lf, rest, moved, _unshown = split_later({"n": 0, "groups": []}, [pr_line()], pr_idx({"s#164": "s#TD-021"}))
     assert [(e["id"], e["on_row"], e["tied"]["by"], e["later_section"]) for e in moved] == [

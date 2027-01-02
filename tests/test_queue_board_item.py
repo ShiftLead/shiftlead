@@ -79,7 +79,7 @@ def test_a_decide_line_on_the_same_card_stays_decide_and_the_card_counts_the_act
     ans = html[html.index("qanswers") :]
     assert ">Alpha</span>" in ans and ">Beta</span>" in ans and ">Answer…</button>" in ans
     assert dots(html) == ["Done, Open board"]  # a decide line's Done stays behind its ⋯
-    on = {"home": "queue", "on_card": "s#TD-2", "on_row": "s#TD-2"}
+    on = {"home": "card", "on_card": "s#TD-2", "on_row": "s#TD-2"}
     got = attach({"needs": [{**a, **on}, {**d, **on}]}, lambda e, sec: Markup(f"<{e['key']}>"))
     v = queue_view(queue(), NOW, got)
     two = v["up_next"][1]

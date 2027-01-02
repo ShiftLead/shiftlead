@@ -248,10 +248,10 @@ async def test_the_persons_own_shell_draws_the_persons_mail(agent, tmp_path, mon
     monkeypatch.setattr(agent, "_id_channel", channel)
     app = uiapp.create_app()
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ui") as c:
-        home, inbox = await c.get("/"), await c.get("/inbox")
-    assert home.status_code == inbox.status_code == 200
-    assert 'id="whonote"' not in home.text and 'id="whonote"' not in inbox.text
-    assert "look at TD-7" in inbox.text
+        home, queue = await c.get("/"), await c.get("/queue")
+    assert home.status_code == queue.status_code == 200
+    assert 'id="whonote"' not in home.text and 'id="whonote"' not in queue.text
+    assert "look at TD-7" in queue.text  # a question on no card is under the Queue's *Alerts* (§4.5d)
     assert [e.read_at for e in agent.person_inbox] == [None]
 
 

@@ -5,11 +5,10 @@ motion, and the Inbox's *red PR* row for a repo no team services (§4.5a *Inbox 
 
 from __future__ import annotations
 
-import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import unaged
+from conftest import queue_needs, tab_numbers, unaged
 from fastapi.testclient import TestClient
 
 pytestmark = pytest.mark.unit
@@ -201,7 +200,7 @@ def test_the_repo_page_tags_the_red_prs_and_the_card_marks_them(tmp_path, monkey
 def test_the_inbox_draws_the_row_with_open_and_snooze_and_counts_it(tmp_path, monkeypatch):
     root = str(tmp_path / "samscrape")
     c = client(monkeypatch, tmp_path, fake({root: reading(root)}, []))
-    html = c.get("/inbox").text
+    html = queue_needs(c)
     assert "samscrape #802 · red 3h 0m · test · eye" in html
     assert 'data-sid="red_pr:samscrape:802" data-row="red_pr" data-when="1w"' in html
     assert 'href="https://x/802" target="_blank" rel="noopener" title="the pull request, on its forge">Open</a>' in html
@@ -218,9 +217,8 @@ def forked(tmp_path, monkeypatch):
 @pytest.mark.first_shape
 def test_before_the_cut_over_a_forks_sync_in_a_serviced_repo_is_a_lanes(tmp_path, monkeypatch):
     c = forked(tmp_path, monkeypatch)
-    assert "samscrape #1801" not in c.get("/inbox").text
-    page = c.get("/").text
-    assert re.search(r'id="personneeds">([^<]*)</span>', page).group(1) == ""  # #802 is serviced
+    assert "samscrape #1801" not in queue_needs(c)
+    assert tab_numbers(c.get("/").text) == (0, 0)  # #802 is serviced
 
 
 def test_after_the_cut_over_the_inbox_draws_a_forks_sync_in_a_serviced_repo(tmp_path, monkeypatch):
@@ -228,7 +226,7 @@ def test_after_the_cut_over_the_inbox_draws_a_forks_sync_in_a_serviced_repo(tmp_
     root = str(tmp_path / "samscrape")
     fork = order(1801, checks="green", failing=[], red_since=None, sync=True, sync_since=_iso(now()), reason="a fork's head", fork=True)  # fmt: skip
     c = client(monkeypatch, tmp_path, fake({root: reading(root, orders=[fork, order(802)])}, [rec("g1", root)]))
-    html = c.get("/inbox").text
+    html = queue_needs(c)
     assert "samscrape #1801 · sync · a fork&#39;s head · eye" in html and "samscrape #802" not in html
     assert 'data-sid="red_pr:samscrape:1801" data-row="red_pr"' in html
     assert c.get("/api/person/inbox").json()["needs"] == 1  # the count reads the same rows
@@ -239,21 +237,21 @@ def test_after_the_cut_over_the_org_page_counts_a_forks_sync_in_a_serviced_repo(
     serviced repo only after the cut-over, and nothing while the host agent is down."""
     from fastapi import HTTPException
 
-    def needs(html: str) -> str:
-        return re.search(r'id="personneeds">([^<]*)</span>', html).group(1)
+    def needs(html: str) -> int:
+        return sum(tab_numbers(html))
 
     root = str(tmp_path / "samscrape")
     fork = order(1801, checks="green", failing=[], red_since=None, sync=True, sync_since=_iso(now()), reason="a fork's head", fork=True)  # fmt: skip
     Fake = fake({root: reading(root, orders=[fork, order(802)])}, [rec("g1", root)])
     c = client(monkeypatch, tmp_path, Fake)
-    assert needs(c.get("/").text) == "1" == str(c.get("/api/person/inbox").json()["needs"])
+    assert needs(c.get("/").text) == 1 == c.get("/api/person/inbox").json()["needs"]
 
     class Down(Fake):
         async def call(self, method, **kw):
             raise HTTPException(503, "the host agent is down")
 
     down = client(monkeypatch, tmp_path, Down)
-    assert needs(down.get("/").text) == ""
+    assert needs(down.get("/").text) == 0
 
 
 # -- a draft is no work order (design §4.4, TD-745) -------------------------------------------------------

@@ -148,7 +148,7 @@ html.phonefocus body { padding: 0; }
 #buildchip { font-size: var(--t-small); color: var(--topdim); white-space: nowrap; vertical-align: middle; }  /* §4.5a build chip (TD-132 slice 5) */
 #buildchip.behind { color: var(--needs); font-weight: 600; } #buildchip.inflight { color: #9ec5ff; font-weight: 600; }
 #buildchip.held { color: var(--scraped); opacity: .8; } #buildchip.unknown { font-style: italic; }  /* TD-539: dim when live is main */
-#buildchip a { color: inherit; text-decoration: underline dotted; }  /* TD-581: *main +n*, a link to the Inbox's promote row */
+#buildchip a { color: inherit; text-decoration: underline dotted; }  /* TD-581: *main +n*, a link to the Queue's promote row or line */
 #usagemore { cursor: default; }
 /* every control of the bar is a finger high on a phone or a touch screen: two rows are 88 px */
 @media (max-width: 720px), (pointer: coarse) {
@@ -354,8 +354,6 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
 .inboxpage .inboxmore[hidden] { display: none; }
 .inboxpage .mailrow:hover { border-color: var(--border); }
 .inboxpage .mailrow:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
-/* §4.10 *Told on Telegram* (TD-319 slice 3): the row a `?row=` link landed on, marked until the page is left */
-.inboxpage .mailrow.landed { border-color: var(--link); box-shadow: inset 3px 0 0 var(--link); }
 /* §4.5a **Inbox row: pending** (TD-340): the frame of a press — dimmed, its controls disabled, its age the verb */
 .mailrow.pending { opacity: .6; pointer-events: none; }  /* links and the Snooze menu, which take no `disabled` */
 /* §4.5 screen 6 *Layout* / §4.10: an FYI entry newer than this browser last saw is marked **new**
@@ -2841,3 +2839,15 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .qreview .btn, .qreview select.input, .qrvearlier > summary { min-height: 44px; }
   .qpq a { display: inline-block; min-width: 40px; padding: 10px 0; }
 }
+
+/* the Queue's *Alerts* and *Also for you* (design §4.5d, TD-3902): ticket cards from the Inbox's rows */
+.qneeds { margin: 0 0 12px; }
+.qneeds .qcards { display: flex; flex-direction: column; gap: 8px; }
+.qneeds[hidden], .qneed[hidden], .qneed[data-left], .qneed.qoff, .qneeds:not(.qopen) .qneed.qover { display: none; }
+.qneed.landed, .qpromote.landed { outline: 2px solid var(--needs); outline-offset: 2px; }
+.qbar .qalertbtn { color: var(--stalled-fg); background: var(--stalled-bg); border-color: var(--stalled); font-weight: 600; }
+.qpfail { display: block; color: var(--muted); }
+.qplog summary { cursor: pointer; }
+.qneedmore[hidden], .qhiddenline[hidden], .qneeds .rsh[hidden] { display: none; }
+.badge.alerts { color: var(--stalled-fg); background: var(--stalled-bg); border-color: var(--stalled); }
+.qneedmore { background: none; border: 0; padding: 6px 2px; cursor: pointer; color: var(--muted); }
