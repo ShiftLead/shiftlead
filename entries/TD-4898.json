@@ -2,17 +2,17 @@
  "id": "TD-4898",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4898",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4898",
  "pr": 7659,
- "entered_at": "2027-01-02T01:15:24Z",
+ "entered_at": "2027-01-02T01:18:41Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e60a060b8d406143ca182694457ee74a89a2b9ea",
+   "head": "cba09c85b7c7b4c4d459b514179dfb2882007d4f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T01:15:24Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at cba09c85. The shape holds and the code claims behind it check out (the launcher makes no form test in ensure_tree, the pull asks the branch before busy). Three things to fix, six minor. 1. build-changing. \u00a74.5a Inbox row: checkout left behind, the own-commits words \"Push them, or move them to a branch\": the row exists only where the checkout lacks commits of origin's default, so with commits of its own it has diverged and git refuses that push every time. Give a cure that works (move the commits to a branch and reset, or rebase and open a pull request). 2. build-changing. \u00a74.4 Which pin, \"The other readers of a checkout's pin\": the gate sweep's checks and ledger writes do not run the checkout's pin. gatesweep.checks and the writes run _script(tree, ...) in Tree(root, base), a worktree at origin/<default>, resolved from that tree's own pin. Only eligible() and the host-log check use the checkout's. 3. build-changing. Same paragraph cites \u00a76 rule 10 for the merge check and squash message, and \"the reader of agent-cadence's changes (\u00a76 rule 12)\". main now has TD-4751 (#7655): rules 10, 11 and 12 read \"No rule\", and the changes reader (sessionorc.conventions) is gone. The merge is textually clean, so this would land false. Bring the branch to main and drop or re-point both. 4. minor. \u00a74.4 The kinds: behind/ended carry no checkout name and the record's repo is the origin's path. Two registered checkouts of one origin (which _ids_repo supports), one behind and one current, would write ended and behind on alternate passes, every pass, and spoil the count. Name the checkout in the text. 5. minor. \u00a74.4 Which pin, the second run: \"where the pin moved under the call\" and \"names another commit than the one that ran\" differ when the first run fell back to the checkout's pin: by the second wording the home retries the very tree that just failed. Say it compares with the pin read before the first run, or that a retry is meant. 6. minor. \u00a74.5a, cause session: \"was in the middle of a turn, or waiting on you\" is false for a limited record (or stalled, scheduled), which the pull also waits on (only idle, exited, closed are at rest). A usage limit can last past a day, which is when the row shows. 7. minor. Synopsis leaves out a choice the person would weigh: the home now runs the tools main names as soon as it is merged, before any pull, even where the repo's updating is off (\u00a74.4 says so). 8. minor. Synopsis, What it assumes: omits that a repo moves its pin before it declares a newer ledger format. If a repo does not, ids are still refused. 9. minor. Worth keeping: a behind with no ended is in no pair, so a row ignored for months counts against neither test. Count open ones older than a week too.",
+   "by": "ao-shiftlead-first-read-td-4898",
+   "to": "design",
+   "head": "cba09c85b7c7b4c4d459b514179dfb2882007d4f",
+   "findings": {
+    "all": 9,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4898",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T01:15:34Z",
+    "ended": "2027-01-02T01:18:41Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2170114,
+      "cache_write": 176856,
+      "input": 32,
+      "output": 19747,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1219
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 54,
+      "output": 27599,
+      "cache_read": 3066924,
+      "cache_write": 296595,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7692
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T01:18:41Z"
   }
  ],
  "intent": null,
