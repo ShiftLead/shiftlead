@@ -2,17 +2,17 @@
  "id": "TD-4871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4871",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4871",
  "pr": 7632,
- "entered_at": "2027-01-02T02:30:50Z",
+ "entered_at": "2027-01-02T02:35:31Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ec95e67c9a9f65f9d2ddc23a0c3ef563cce71822",
+   "head": "8a3ebb834de16f084ddb058389283791418e3c39",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T02:30:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7632 at 8a3ebb834d. One finding to fix, three minor. 1. build-changing. The design's way to end the daily reminder does not exist for most of what it reminds of. \u00a74.10 *The day's summary* says every at-once row still standing is counted each morning and \"A snooze is how the person ends that\"; the synopsis and the text Paul answered on say \"A snooze stops that\". But a Queue card has no Snooze (\u00a74.5 *Where a row is drawn*: \"the Queue has no Snooze\"; \u00a74.5d *Snooze stays, in these two sections alone*: \"A card has none\"; inbox_row.html says the same), and a permission, pane question or ask of a session holding an entry is drawn on a card. The identity alarm row (Suspend, Log TD, Open, Dismiss) and the sessions-killed row (Resume, Open, Dismiss; \"the row has no Snooze\" in agent_notify.py) have none either, and a killed incident stays in the summary up to a week, or a day after every session in it is settled, unless Dismissed. So TD-4881's builder cannot tell whether to add a control or not. Say per kind what ends the reminder (answer, Dismiss, Snooze where one exists), in \u00a74.10 and the synopsis, or design the missing Snooze with its \u00a74.5a row and a build. 2. minor. The record's `why` list (looking, burst, late, snoozed, off, failed, daily) has no value for push on with its key paused and Telegram off: _notify_pass marks the row told and starts no send, so nothing ever writes `failed`. Say it is `failed`. 3. minor. `how` is \"itself for the machine's rows\", and sessions killed counts among them, so a person's Dismiss or Resume of it (also a restart row's Dismiss) is recorded as `itself`. The measure \"at least half ended by person or terminal\" then counts a message the person acted on as noise. 4. minor. An ask marked *asked early* or *waiting, then yours* is sent at once and counts in no number (\u00a74.10 *What is told*), so the summary names it as still standing but leaves it out of *wait in all*, which can then be the smaller of the two.",
+   "by": "ao-shiftlead-first-read-td-4871",
+   "to": "design",
+   "head": "8a3ebb834de16f084ddb058389283791418e3c39",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T02:32:23Z",
+    "ended": "2027-01-02T02:35:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1293692,
+      "cache_write": 133493,
+      "input": 24,
+      "output": 16910,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8324
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 14655,
+      "cache_read": 1682286,
+      "cache_write": 162607,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9653
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T02:35:31Z"
   }
  ],
  "intent": null,
