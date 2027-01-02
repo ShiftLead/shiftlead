@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4971",
+ "holder": null,
  "branch": "build-td-4971",
  "pr": 7695,
  "entered_at": "2027-01-02T08:33:43Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,12 @@
   "review": {
    "head": "c14c1fd8c66fbba6053421ca294f976912530e4b",
    "stage": "review",
+   "outcome": "ship",
+   "pr": 7695
+  },
+  "protected-read": {
+   "head": "c14c1fd8c66fbba6053421ca294f976912530e4b",
+   "stage": "protected-read",
    "outcome": "ship",
    "pr": 7695
   }
@@ -104,6 +110,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T08:33:43Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c14c1fd8c6, against design \u00a74.4 and the entry's Done when. tests/test_large_answer.py passed two runs of two and tests/test_agent_gone_client.py passed; the precheck is green. The thread is the connection's only writer while it sends: the next call is not read until it ends, subscribed connections, waits, terminals and node links never reach it, and a cancelled send keeps its thread counted until it ends. Two findings, both minor and both the earlier review's, which I reproduced. 1. minor: src/sessionorc/bigsend.py, BigSender.send: the bound around _flushed is on the whole wait for earlier bytes, not on a time with nothing taken, as design \u00a74.4 and the log line say. With the bound at 1 s, a client that took 40,960 bytes in that second was closed as having taken nothing; the thread's own sending does reset its clock on each piece taken. At 60 s it needs a very slow client with earlier answers still unsent. 2. minor: same place: _flushed does not look at the agent's stop, so a stop during that wait is not ended within a second, as \u00a74.4 says, but at the bound (bound 4 s: ended 3.7 s after the stop). Before this change that wait had no bound, so it is no worse than it was.",
+   "by": "ao-shiftlead-protected-read-td-4971",
+   "to": "merge",
+   "head": "c14c1fd8c66fbba6053421ca294f976912530e4b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4971",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T08:39:21Z",
+    "ended": "2027-01-02T08:42:45Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 329545,
+      "cache_write": 78573,
+      "input": 10,
+      "output": 5746,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8095
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T08:42:45Z"
   }
  ],
  "intent": null,
@@ -119,5 +166,10 @@
  "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7",
  "last_step": null,
  "check_waits": null,
- "build_waits": null
+ "build_waits": null,
+ "merging": {
+  "head": "c14c1fd8c66fbba6053421ca294f976912530e4b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
