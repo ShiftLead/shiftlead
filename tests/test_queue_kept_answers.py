@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import re
+import threading
 import time
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
@@ -55,15 +56,22 @@ class Live(Home):
         self.failing: set[str] = set()
         self.events: asyncio.Queue | None = None
         self.heard = 0  # events the keeper has taken and come back for the next
+        self.gone = False  # the home is restarting: no subscribe is answered
+        self.subscribed = 0  # subscribes answered
 
     def client(self):
         home, base = self, super().client()
 
         class Client(base):  # type: ignore[misc, valid-type]
             async def subscribe(self, omit=None, answered=None):
+                if home.gone:
+                    raise AgentError("the home is restarting")
                 home.events = asyncio.Queue()
-                while True:
-                    yield await home.events.get()
+                if answered:
+                    answered()
+                home.subscribed += 1
+                while (event := await home.events.get()) is not None:  # None: the subscription drops
+                    yield event
                     home.heard += 1
 
             async def call(self, method, **kw):
@@ -118,6 +126,24 @@ def push(ui, event: dict) -> None:
 
 def settle(ui) -> None:
     ui.until(lambda: not ui.keeper.busy)
+
+
+SESSIONS = "is running inside the session"
+A_SESSION = {"channel": "session", "person": False, "session": "ao-x"}
+
+
+def drop(ui) -> None:
+    """The home goes: the subscription drops, and none is answered until `back`."""
+    ui.home.gone = True
+    ui.client.portal.call(ui.home.events.put, None)
+    ui.until(lambda: ui.keeper._heard_from is None)
+
+
+def back(ui) -> None:
+    """The home answers again: the keeper subscribes, and the build it then asks ends."""
+    subscribed, ends = ui.home.subscribed, ui.keeper._ends
+    ui.home.gone = False
+    ui.until(lambda: ui.home.subscribed > subscribed and ui.keeper._ends > ends and not ui.keeper.busy)
 
 
 def record(name: str, ref: str) -> dict:
@@ -243,15 +269,45 @@ def test_one_that_fails_in_a_build_is_asked_alone(ui, method):
         assert page(asked(ui, "/queue")[1]) == page(r)
 
 
-def test_a_home_that_restarts_in_another_identity_mode_has_the_new_banner(ui):
-    assert "is running inside the session" not in ui.get("/queue").text
-    ui.home.answers["whoami"] = {"channel": "session", "person": False, "session": "ao-x"}
-    ui.client.portal.call(ui.keeper.lost)  # the restart drops the subscription
+def test_a_home_that_restarts_in_another_identity_mode_has_the_new_banner(ui, monkeypatch):
+    monkeypatch.setattr(rows, "RETRY", 0.05)
+    assert SESSIONS not in ui.get("/queue").text
+    ui.home.answers["whoami"] = A_SESSION
+    drop(ui)
     calls, r = asked(ui, "/queue")
-    assert "whoami" in calls and "is running inside the session" in r.text
-    ui.build()
+    assert "whoami" in calls and SESSIONS in r.text
+    ui.build()  # a build with no subscription: nothing pushed would be heard, so it does not make the pair stand
     calls, r = asked(ui, "/queue")
-    assert calls == set() and "is running inside the session" in r.text
+    assert "whoami" in calls and SESSIONS in r.text
+    back(ui)
+    calls, r = asked(ui, "/queue")
+    assert calls == set() and SESSIONS in r.text
+
+
+def test_a_build_under_way_when_the_home_goes_does_not_make_the_pair_stand(ui, monkeypatch):
+    """The old home had answered the build's reads: what it keeps is the old home's `whoami`."""
+    monkeypatch.setattr(rows, "RETRY", 60.0)  # no subscription again while the test looks
+    deriving, go_on = threading.Event(), threading.Event()
+    real = ui.ui.lists_reading
+
+    def held(*a, **k):
+        deriving.set()
+        assert go_on.wait(10)
+        return real(*a, **k)
+
+    monkeypatch.setattr(ui.ui, "lists_reading", held)
+    ends = ui.keeper._ends
+    ui.client.portal.call(ui.keeper.stir)
+    assert deriving.wait(10)
+    ui.home.answers["whoami"] = A_SESSION
+    drop(ui)
+    monkeypatch.setattr(ui.ui, "lists_reading", real)
+    ui.gate.clear()  # no build after this one
+    go_on.set()
+    ui.until(lambda: ui.keeper._ends > ends)
+    assert ui.keeper.answers()["whoami"]["person"], "the build kept the old home's answer"
+    calls, r = asked(ui, "/queue")
+    assert "whoami" in calls and SESSIONS in r.text
 
 
 def test_the_promote_reading_moves_the_parts_etag_and_no_revision(ui):

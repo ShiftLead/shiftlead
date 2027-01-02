@@ -278,7 +278,7 @@ def test_read_ms_is_the_wait_for_the_reads_made_together_and_each_later_calls_ow
 
     line = asyncio.run(run())
     assert "identity" in line["reads"]
-    assert 800 <= line["read_ms"] < 1600, line  # not the seven's sum (2,300), nor the deriving (1,000)
+    assert 800 <= line["read_ms"] < 1600, line  # not the eleven's sum (3,500), nor the deriving (1,000)
     assert line["reads"]["list"] >= 490 and line["reads"]["host"] >= 290
     assert sum(line["reads"].values()) > 2500
     assert line["work_ms"] == pytest.approx(line["build_ms"] - line["read_ms"]) and line["work_ms"] >= 1000

@@ -561,6 +561,9 @@ class RowsKeeper:
         self._pushed: dict[str, tuple[int, dict[str, Any] | None]] = {}  # by id: when heard, the record or None, gone
         self._intake_at = 0  # when the last `intake` event was heard, on `_seq`'s count
         self._began = 0  # `_seq` as the kept reading's build began
+        # `_seq` as the subscription now held was answered, None from its loss to the next: the pair stands on a build
+        # begun since (0 before any loss or answer, so a keeper's first build stands)
+        self._heard_from: int | None = 0
         # the build's records as a mail read draws with them (TD-3962): outside the reading, so none moves `rev`
         self._records: list[dict[str, Any]] | None = None
         self._kept: dict[str, Any] | None = None  # …and as built, compared with the next build's
@@ -651,7 +654,8 @@ class RowsKeeper:
         """The kept pair, not copied; None where no rows are kept. A read that names counts (`at`) or a press serial
         waits for them first, as `get` does; any other waits for nothing. The pair **stands** while the last build to
         end kept a reading, the keeper is not down, the pair's build began after the last press serial given, sent by
-        this read or not, its counts are at or past `at`, and it was put in place within `PAIR_STANDS`."""
+        this read or not, its counts are at or past `at`, it was put in place within `PAIR_STANDS`, and its build began
+        after the subscription now held was answered: none stands between a loss and the next."""
         if not KEEP:
             return None
         self.start()
@@ -662,6 +666,8 @@ class RowsKeeper:
         stands = (
             not self._failed
             and self.down is None
+            and self._heard_from is not None
+            and self._began >= self._heard_from
             and self._kept_press >= self.presses
             and readcount.at_or_past(self.counts, at)
             and time.monotonic() - self._put_at <= PAIR_STANDS
@@ -872,9 +878,18 @@ class RowsKeeper:
 
     def lost(self) -> None:
         """The subscription to the host agent's events was lost: the kept reading is marked down at once, and the
-        events kept are dropped (a subscription made again builds at once)."""
+        events kept are dropped (a subscription made again builds at once), and no reading stands as a pair until a
+        build begun after that one is answered, whatever a build under way keeps meanwhile."""
         self._events, self._event_due = [], None
+        self._heard_from = None
         self._mark_down()
+
+    def _answered(self) -> None:
+        """The home has answered the subscribe: what it pushes from now on is missed by no build begun after, so the
+        pair stands on such a build alone, asked at once."""
+        self._seq += 1
+        self._heard_from = self._seq
+        self._ask(urgent=True)
 
     def _mark_down(self) -> None:
         was, self.down = self.down, _now()
@@ -1175,7 +1190,7 @@ class RowsKeeper:
                 known = {str(s["id"]): _shape(s) for s in fleet}
                 urgent = {str(s["id"]): _urgent(s) for s in fleet}
             self._ask(urgent=True)  # a (re)subscribed keeper builds at once: what moved meanwhile is unheard
-            async for ev in c.subscribe(list(self._omit) or None):
+            async for ev in c.subscribe(list(self._omit) or None, answered=self._answered):
                 kind = ev.get("event")
                 if kind == "session":
                     s = ev.get("session") or {}
