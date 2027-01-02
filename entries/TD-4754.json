@@ -2,17 +2,17 @@
  "id": "TD-4754",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4754",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4754",
  "pr": 7665,
- "entered_at": "2027-01-02T03:31:00Z",
+ "entered_at": "2027-01-02T03:34:20Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "d4467ba165c856da94e103dbea89c05efa6508ab",
+   "head": "5ba22c136d5bf63bbf327f71711908425f0283df",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T03:31:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5ba22c136d. The five findings of the last round are fixed, ruff passes, and the code removal holds: I found no reader of the removed functions, mark_taken recounts by_kind, and a decided line nobody holds is read through its job. I ran no tests; the precheck is green. Two design statements still describe what this removes. 1. build-changing: docs/design/4.5a-controls.md:345 (team card: Repo facet) says entries that wait \"are counted after the kinds as *\u00b7 4 waiting*, its hover the ids and what each waits on\", and :371 (waits mark) says such an entry \"is counted after the kinds\". Only the lanes line drew that count (ui/org.py lanes_line, lanes_line.html), and this PR removes it. At this head neither repo_facet.html nor repo_part.html draws it: a waiting entry is in *blocked*, and that segment's hover says \"n on a date or an event\" (org.py kind titles). \u00a74.4 *Counted apart*, rewritten here, says so too, so the two contradict. This PR rewrote both rows. Drop the count from both and point to the *blocked* hover. 2. build-changing: docs/design/4.4-host-agent.md:2747-2750 (a filing PR's order) still says its lane is \"every `free-pick` lane of the teams servicing the repo\" and that \"`teamrun.lane_entries` lists it where it lists the red orders\". This PR deletes lane_entries, and \u00a74.4 now says no code reads a lane word. Minor: 3. cli.py:7315, `ao new --lane`'s help, still says a list of references \"is kept as written but matched by no lane\". \u00a74.7 as rewritten here gives the references as what --lane is for, and the words as what fills a brief. 4. Edits left broken text: 6-policies.md:1301 \"and a a line's job's reasons\"; 4.5-ui.md:5067-5068 \"a / and a / loose card's head\"; 4.5-ui.md:2507 \"whatever its owner) ;\" and :2511 \"*no design stage*)\u2014 is\"; 4.4a-home-and-nodes.md:165 a double space. 5. agent_tick.py:1194 `_stuck_order` no longer uses its `teams` and `root` parameters, and :1163 reads `teams` only to pass it. 6. The PR body names test_ui_fold_waits as the test that failed on the deque error; TD-4966 names tests/test_ui_repo_completed.py::test_recently_completed_folds_past_eight_rows. Say in TD-4966 if both were seen: it says \"Seen once\".",
+   "by": "ao-shiftlead-review-td-4754",
+   "to": "build",
+   "head": "5ba22c136d5bf63bbf327f71711908425f0283df",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4754",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T03:31:30Z",
+    "ended": "2027-01-02T03:34:20Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1182905,
+      "cache_write": 567830,
+      "input": 18,
+      "output": 11538,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0101
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 10363,
+      "cache_read": 1550533,
+      "cache_write": 232760,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3795
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T03:34:20Z"
   }
  ],
  "intent": null,
