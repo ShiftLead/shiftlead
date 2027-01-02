@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4970",
+ "holder": null,
  "branch": "build-td-4970",
  "pr": 7692,
  "entered_at": "2027-01-02T08:33:21Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,12 @@
   "review": {
    "head": "a9915ccc1daca75e38bb1809e118683eb71bd177",
    "stage": "review",
+   "outcome": "ship",
+   "pr": 7692
+  },
+  "protected-read": {
+   "head": "a9915ccc1daca75e38bb1809e118683eb71bd177",
+   "stage": "protected-read",
    "outcome": "ship",
    "pr": 7692
   }
@@ -104,6 +110,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T08:33:21Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at a9915ccc1d. The change does what TD-4970's four Done-when lines and design \u00a74.4 say: the 115 tests of the touched areas pass, and four changes undone one at a time (the wait-counted limit, the longest pass's own figures, the 1.0 s journal line, collections on any thread) each fail a test that covers them. A probe of my own also held: a silent reader ends at its limit, a cancel passes through, and answers of 50 and 500 parts that came during a stall longer than the limit are taken in. Two minor findings, both already raised at Review and still there. (1) minor: no docs/history/TD-4970.md, where AGENTS.md sends a behaviour change's dated fact; the history's last word is still TD-4968's 'designed, TD-4970'. (2) minor: src/sessionorc/queuereader.py answer_limit(0) raises UnboundLocalError in its finally, since wait(0) sets no timer, where asyncio.timeout(0) gives TimeoutError; no caller passes 0.",
+   "by": "ao-shiftlead-protected-read-td-4970",
+   "to": "merge",
+   "head": "a9915ccc1daca75e38bb1809e118683eb71bd177",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4970",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T08:33:35Z",
+    "ended": "2027-01-02T08:37:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 215514,
+      "cache_write": 75143,
+      "input": 8,
+      "output": 4152,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7273
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T08:37:41Z"
   }
  ],
  "intent": null,
@@ -119,5 +166,10 @@
  "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7",
  "last_step": null,
  "check_waits": null,
- "build_waits": null
+ "build_waits": null,
+ "merging": {
+  "head": "a9915ccc1daca75e38bb1809e118683eb71bd177",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
