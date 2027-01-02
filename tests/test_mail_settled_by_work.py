@@ -299,7 +299,6 @@ async def test_a_question_passed_up_on_a_thread_carries_the_asks_pr_and_repo(age
             agent._mark(q["id"], pr=164)
             agent._mark(q2["id"], pr=170, repo="alpha")
             agent.sessions[w].review = {"reader": "techlead", "held": ["src/**"]}
-            assert held.read_by(agent.sessions[w], 164) is None
             up = await wc.call("msg", to="person", text="read #164? tl did not answer", kind="ask", thread=q["id"])
             up = up["entry"]
             up2 = (await lc.call("msg", to="person", text="read #170?", kind="ask", thread=q2["id"]))["entry"]
@@ -307,9 +306,8 @@ async def test_a_question_passed_up_on_a_thread_carries_the_asks_pr_and_repo(age
         assert mine.pr == 164 and mine.repo == "alpha", "a stamped one keeps its own repo"
         theirs = next(e for e in agent.person_inbox if e.id == up2["id"])
         assert theirs.pr == 170 and theirs.repo == "alpha", "an empty stamp takes the closed ask's repo"
-        # the copy makes the person's reply the PR's read, and `held.asks` keeps the author's earlier ask
+        # `held.asks` keeps the author's earlier ask
         await person.call("msg", to=w, kind="reply", reply_to=up["id"], text="merge it")
-        assert held.read_by(agent.sessions[w], 164) == PERSON
         asks = held.asks(agent._graph(), agent.person_inbox, {str(alpha): {}})
         assert asks[str(alpha)]["164"]["to"] != PERSON, "the author's earlier ask to the seat is the one kept"
         agent._repos = {str(alpha): _reading(merged=[170])}

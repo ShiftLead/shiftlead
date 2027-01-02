@@ -126,7 +126,6 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     MODE_KEYS,  # noqa: F401
     MODE_VIA_WORDS,  # noqa: F401
     NO_TEAM,  # noqa: F401
-    NODE_RESTART,  # noqa: F401
     SHELL_CMD_CUT,  # noqa: F401
     STARTING_FOR,  # noqa: F401
     STATE_CLASS,  # noqa: F401
@@ -166,7 +165,6 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     alarm_to_view,  # noqa: F401
     alarm_view,  # noqa: F401
     answerable,  # noqa: F401
-    brief_changed_view,  # noqa: F401
     brief_unsent,  # noqa: F401
     card_order,  # noqa: F401
     card_slot,  # noqa: F401
@@ -491,7 +489,6 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     board_waiting_on,  # noqa: F401
     board_waits,  # noqa: F401
     board_work_words,  # noqa: F401
-    cadence_marks,  # noqa: F401
     ci_not_run_kinds,
     ci_not_run_rows,
     delegated_for,  # noqa: F401
@@ -503,7 +500,6 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     fork_pr_rows,
     handed_rows,  # noqa: F401
     held_mail_mark,  # noqa: F401
-    held_mark,  # noqa: F401
     held_row,
     horizon_left,
     horizon_of,  # noqa: F401
@@ -2193,7 +2189,6 @@ PERSON_ACTIONS = (
     "attention_snooze",
     "promote",
     "ci_rerun",
-    "clear_mark",
     "suspend",
     "identity_log",
     "identity_ack",
@@ -2258,13 +2253,6 @@ def _until(get: Callable[..., list[tuple[str, ...]]]) -> Callable[..., list[tupl
     return lambda p, b, k: get(p, b, k) if str(b.get("until") or "").strip() else []
 
 
-def _clear_mark(_p: Mapping[str, Any], b: Mapping[str, Any], _k: Any) -> list[tuple[str, ...]]:
-    sid, kind = str(b.get("sid") or "").strip(), str(b.get("kind") or "").strip()
-    if kind == "cadence":
-        return [("id", f"{sid}:cadence:{b.get('pr')}")]
-    return [("id", f"{sid}:held")] if kind == "held" else []
-
-
 def _alarm(_p: Mapping[str, Any], b: Mapping[str, Any], _k: Any) -> list[tuple[str, ...]]:
     sid = str(b.get("id") or "").strip()  # a record's list, or with none the host's own
     return [("row", sid, "alarm")] if sid else [("id", "host:alarm")]
@@ -2310,7 +2298,6 @@ HOLDS: dict[str, Callable[[Mapping[str, Any], Mapping[str, Any], Any], list[tupl
     "person/attention_snooze": _until(lambda _p, b, _k: [("row", str(b.get("id") or ""), str(b.get("kind") or ""))]),
     "person/identity_ack": _alarm,
     "person/identity_log": _alarm,
-    "person/clear_mark": _clear_mark,
     "person/killed_dismiss": lambda _p, b, _k: [("id", str(b.get("key") or "").strip())] if b.get("key") else [],
     "person/notice_offer": _notice,
     "person/notice_dismiss": _notice,
@@ -8015,23 +8002,34 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 �
 
     def review_draw(request: Request, got: Any, why: str, queue: Any) -> tuple[Any, str]:
         """*Entries to review* drawn from the home's `intake` reading (§4.9f, TD-3639), and its digest; `why` is why
-        it could not be read, said in the section's place."""
-        ctx = {
-            "r": entries_review.view(got, datetime.now(UTC), entries_review.titles(queue)) if got else None,
-            "why": why,
-            "earlier": bool(request.query_params.get("earlier")),
-        }
-        return part_draw(request, "queue_review.html", ctx)
+        it could not be read, said in the section's place. `queue` is the reading the titles its parts ask about are
+        looked for in. The making, the template and the digest are the step `review` (TD-4892)."""
+        with timing.step("review"):
+            view = None
+            if got:
+                titles = entries_review.titles(queue, entries_review.asked(got))
+                view = entries_review.view(got, datetime.now(UTC), titles)
+            ctx = {"r": view, "why": why, "earlier": bool(request.query_params.get("earlier"))}
+            answer = templates.TemplateResponse(request, "queue_review.html", ctx)
+            return answer, part_etag(answer.body)
 
     @app.get("/queue/review")  # a part of the Queue and no page: its refusal is JSON
     async def queue_review(request: Request):
         """*Entries to review* alone (§4.9f, TD-3639), which the Queue re-reads on the `intake` event and its poll,
         its digest as `ETag`; `304` where the request's `If-None-Match` is that digest. A home that cannot be read is
-        the home's status, so the page changes nothing it has drawn."""
+        the home's status, so the page changes nothing it has drawn. The titles come from the kept pair's `queue`
+        reading where the pair stands; the home is asked for `queue` only where it does not and a part asks
+        (§4.5 *The Queue's own time* item 6, TD-4892)."""
+        got = await call("intake")
         queue = None
-        with contextlib.suppress(HTTPException):  # its titles alone, for *Is this TD-214?*: the section draws without
-            queue = await call("queue", omit=["completed.entries"])
-        answer, tag = review_draw(request, await call("intake"), "", queue)
+        if got and entries_review.asked(got):
+            pair = await h.pair()
+            if pair is not None and pair.stands and pair.queue is not None:
+                queue = pair.queue
+            else:
+                with contextlib.suppress(HTTPException):  # its titles alone: the section draws without
+                    queue = await call("queue", omit=["completed.entries"])
+        answer, tag = review_draw(request, got, "", queue)
         if request.headers.get("if-none-match") == tag:
             return Response(status_code=304, headers={"ETag": tag})
         answer.headers["ETag"] = tag
@@ -10371,18 +10369,6 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                 more.update(await asyncio.to_thread(prefs_mod.home_target))
                 more.update(_press_args(body))  # a fetch and a commit: an operation (§4.4)
             got = await call(action, **more)
-            return JSONResponse({"ok": True, **got})
-        if action == "clear_mark":
-            # design §4.5a **Inbox row: cadence check failed** and **merged without its read** (§6
-            # rules 10 and 11, TD-258): **Dismiss** — `clear_mark`, the person's own, on the
-            # member's record: `cadence` with the PR whose row it is, `held` for its crossings
-            sid, kind = str(body.get("sid") or "").strip(), str(body.get("kind") or "").strip()
-            pr = body.get("pr")
-            if not sid or kind not in ("cadence", "held"):
-                raise HTTPException(400, "clear_mark names the session and the mark: cadence or held")
-            if kind == "cadence" and (isinstance(pr, bool) or not isinstance(pr, int)):
-                raise HTTPException(400, "clear_mark cadence names the PR")
-            got = await call("clear_mark", id=sid, kind=kind, pr=pr if kind == "cadence" else None)
             return JSONResponse({"ok": True, **got})
         if action == "suspend":
             # design §4.8a *An alarm's answers* (TD-077 a2): **Suspend** — a person's own act, and

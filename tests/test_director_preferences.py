@@ -66,7 +66,7 @@ def test_the_fill_carries_the_package_s_then_the_person_s_preferences(tmp_path):
     assert "{preferences}" not in text and "{my_preferences}" not in text
     paths = [s["path"] for s in sources]
     assert paths == [str(PACKAGE_DIRECTOR), str(prefs.PACKAGE), str(mine)]
-    assert sources[-1]["layer"] == "own", "read from the clone's working tree, as rule 7 reads it again"
+    assert sources[-1]["layer"] == "own", "read from the clone's working tree, as a replay reads it again"
 
 
 @pytest.mark.unit
@@ -79,14 +79,13 @@ def test_the_person_s_file_absent_fills_none_written(tmp_path, how):
 
 
 @pytest.mark.unit
-def test_a_change_to_the_person_s_file_is_a_source_change(tmp_path):
+def test_a_change_to_the_person_s_file_is_read_by_the_next_fill(tmp_path):
     mine = _layer(tmp_path, "## Risk\n\n- Prefer a revert.\n")
-    base = tmp_path / "director.md"  # outside any checkout: read as it is, as rule 7 reads it
+    base = tmp_path / "director.md"  # outside any checkout: read as it is
     base.write_text(PACKAGE_DIRECTOR.read_text())
-    rec = brief.record(_made(mine, base), merged=False)
-    assert rec is not None and brief.changed(rec)[0] == []
+    assert "Prefer a revert." in brief.fill(_made(mine, base), merged=False)[0]
     mine.write_text("## Risk\n\n- Prefer a revert, and say so.\n")  # an edit not yet committed is read too
-    assert brief.changed(rec)[0] == [str(mine)]
+    assert "and say so." in brief.fill(_made(mine, base), merged=False)[0]
 
 
 @pytest.mark.unit

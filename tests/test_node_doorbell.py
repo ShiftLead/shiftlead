@@ -257,19 +257,6 @@ async def test_a_record_blocked_in_a_forwarded_wait_is_not_rung(agent):
             agent._waits.discard(forwarded)
 
 
-async def test_a_lapsed_cache_on_a_node_is_rung_never_restarted(agent, monkeypatch):
-    monkeypatch.setattr(agent_common, "cache_restarts", lambda s, now: True)
-
-    async def never(*a, **kw):
-        raise AssertionError("a node's record is never cache-restarted")
-
-    monkeypatch.setattr(agent, "_cache_restart", never)
-    async with _linked(agent) as node:
-        _mail(agent)
-        await _ring(agent)
-        assert len(node.rings) == 1
-
-
 @pytest.mark.parametrize("move", ["replaced", "forgotten"])
 async def test_a_typed_ring_whose_record_moved_while_it_was_out_commits_nothing(agent, move):
     """A ring's `typed` is the record's it was weighed for (§4.10 *A ring counts once it is typed*, TD-2592, TD-2942):

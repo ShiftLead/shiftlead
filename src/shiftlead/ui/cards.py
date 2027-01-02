@@ -17,10 +17,8 @@ from sessionorc.adapters import short_model
 from sessionorc.agent_common import (
     CLOSED_KEEP,
     RESTART_CEILING,
-    RESTART_PUSHED_CEILING,
     RESTART_WINDOW,
     _counted,
-    pushed_ceiling_words,
 )
 from sessionorc.gitinfo import known_count
 from sessionorc.instants import instant
@@ -330,7 +328,7 @@ def _presence_fields(
     # design §4.5a **Restart** (§6 rule 2 *A person's restart*, TD-250): where the control is drawn — a
     # supervised record that is idle, exited or closed and is not a seat (rule 3 fills one); the
     # host agent makes every other refusal, in its own words. A press with no restart mark confirms.
-    marks = ("restart_wanted", "restart_ceiling", "restart_blocked")
+    marks = ("restart_wanted", "restart_ceiling")
     d["restartable"] = bool(s.get("supervised")) and state in ("idle", "exited", "closed")
     d["restartable"] = d["restartable"] and not s.get("seat") and not s.get("superseded_by")
     d["restart_marked"] = any(isinstance(s.get(k), dict) for k in marks)
@@ -574,7 +572,6 @@ def _waiting_fields(
 ) -> str | None:
     """The marks of where it stands and what it waits on; returns an idle record's pill, else None."""
     state = s["state"]
-    d["brief_changed"] = brief_changed_view(s.get("brief_changed"))
     d["flow_mark"] = flow_mark(s, hosts.local_host().name) if s.get("team") else None
     d["waiting"] = waiting_view((waits or {}).get(s.get("id")))
     # the references its open asks and steers to the person name: a chip's *you* (§4.9c *A claim's chip is its stage*)
@@ -633,11 +630,7 @@ def _restart_fields(d: dict[str, Any], s: Mapping[str, Any], seats: Mapping[str,
     # again or left a third time, and `decided`, the words — nothing here reads a clock.
     # design §4.5a **restarted** chip (§6 *Keeping a team running*, TD-485, built by TD-487): where this
     # run came from — never on a seat, which ends and is filled by design
-    d["restarted"] = (
-        None
-        if s.get("seat") or s.get("id") in seats
-        else restarted_view(s.get("restarts"), now, ceiling=s.get("restart_ceiling"))
-    )
+    d["restarted"] = None if s.get("seat") or s.get("id") in seats else restarted_view(s.get("restarts"), now)
     rw = s.get("restart_wanted")
     rw = rw if isinstance(rw, dict) else {}
     d["restart_wanted"] = (
@@ -1177,7 +1170,6 @@ FLOW_RENAMES: dict[str, str] = {}  # a `rename`'s newcomer, by the old record's 
 # `flow_views` once per page load, off the loop, so a delta redraws the chips without a file read
 FLOW_STAGES: dict[str, Any] = {}
 FLOW_WHATS: dict[str, list[str]] = {}
-NODE_RESTART = "flow changed — restarts when it next works or at the team's next Start"
 
 
 def flow_mark(s: Mapping[str, Any], here: str = "") -> dict[str, str] | None:
@@ -1185,9 +1177,7 @@ def flow_mark(s: Mapping[str, Any], here: str = "") -> dict[str, str] | None:
     <flow>* on a member the flow sits out — winding down (`sit_out`) or closed for it (`closed_for:
     {why: sit_out}`), its card kept until Forget, unless the flow now starts it again — and *— close it
     yourself* on a person's session it would sit out, which nothing winds down; *flow changed* on a
-    node member whose host is not answering, which Apply skips; and on an
-    idle node member relaunched, which the tick does not restart, *flow changed — restarts when it
-    next works or at the team's next Start*. A record the definition renamed reads *<old> → <new>:
+    node member whose host is not answering, which Apply skips. A record the definition renamed reads *<old> → <new>:
     renamed*, one it dropped *removed from the definition* (§4.9 *A member renamed or removed*, TD-703).
     A run-only member whose run ended reads *run ended* (§4.9, TD-1166).
     None otherwise; a mark, never pressable."""
@@ -1218,8 +1208,6 @@ def flow_mark(s: Mapping[str, Any], here: str = "") -> dict[str, str] | None:
     if node and act and s.get("state") == "unreachable":  # Apply skipped it: its host was not answering
         why = f"its record differs from {flow} — Apply on the team card"
         return {"text": "flow changed", "full": f"flow changed: {why}"}
-    if node and s.get("relaunch") and s.get("state") == "idle":
-        return {"text": NODE_RESTART, "full": f"{NODE_RESTART}: the tick does not restart a member on a node"}
     return None
 
 
@@ -1238,7 +1226,7 @@ def starting(s: Mapping[str, Any], now: datetime) -> bool:
     return at is not None and at <= now <= at + STARTING_FOR
 
 
-def restarted_view(restarts: Any, now: datetime, ceiling: Any = None) -> dict[str, str] | None:
+def restarted_view(restarts: Any, now: datetime) -> dict[str, str] | None:
     """The **restarted** chip (design §4.5a, TD-485, TD-487): the `restarts` entries younger than
     `RESTART_WINDOW` whose `why` is a restart — every one but `start`, a scheduled start's own create,
     and `fill`, a seat's. `text` is the Focus header's, *restarted ·* and the newest entry in
@@ -1246,9 +1234,7 @@ def restarted_view(restarts: Any, now: datetime, ceiling: Any = None) -> dict[st
     (*restarted · cache lapsed*); `hover` every entry in the window, newest first, in the full words
     with its age, and the count toward the ceiling by the ceiling's own rule (*2 of 3 in 2 h*); `until`
     when the window passes the newest entry, so the chip and the ceiling keep one clock. None when no
-    entry is one; a malformed entry is passed over. Where an entry in the window carries `pushed`, or the
-    record's `ceiling` is a `why: pushed` mark, the count toward `RESTART_PUSHED_CEILING` stands beside it
-    (*0 of 3 · 6 of 6 pushed in 2 h*, design §4.9a *A pushed commit is new work*, TD-1900)."""
+    entry is one; a malformed entry is passed over."""
     entries = [r for r in restarts if isinstance(r, dict)] if isinstance(restarts, list) else []
     window = []
     for r in entries:
@@ -1262,41 +1248,16 @@ def restarted_view(restarts: Any, now: datetime, ceiling: Any = None) -> dict[st
     short = "cache lapsed" if newest.get("why") == "cache" else str(newest.get("why") or "") or "restarted"
     hours = round(RESTART_WINDOW.total_seconds() / 3600)
     lines = [f"{restart_words(r)}, {_age(r.get('at'), now)} ago" for _, r in window]
-    pushes: int | None = None
     try:
         counted = len(_counted(entries, now))
-        if any(r.get("pushed") for _, r in window) or (isinstance(ceiling, dict) and ceiling.get("why") == "pushed"):
-            pushes = len(_counted(entries, now, pushed=True))
-    except (TypeError, ValueError, AttributeError):  # a malformed `done`: this card's count, not the grid
+    except (TypeError, ValueError, AttributeError):  # a malformed entry: this card's count, not the grid
         counted = len(window)
-    if pushes is None:
-        lines.append(f"{counted} of {RESTART_CEILING} in {hours} h")
-    else:
-        lines.append(f"{counted} of {RESTART_CEILING} · {pushes} of {RESTART_PUSHED_CEILING} pushed in {hours} h")
+    lines.append(f"{counted} of {RESTART_CEILING} in {hours} h")
     return {
         "short": f"restarted · {short}",
         "text": f"restarted · {restart_words(newest)}",
         "hover": "\n".join(lines),
         "until": (window[0][0] + RESTART_WINDOW).isoformat(),  # the page hides it then, delta or not
-    }
-
-
-def brief_changed_view(bc: Any) -> dict[str, str] | None:
-    """Design §4.5a **brief changed** chip (§6 rule 7, TD-217): the fixed words, and on hover the
-    files that changed by name and when — paths the home read, nothing a session wrote. A mark,
-    never pressable, and not a state; a malformed field costs the chip and not the grid."""
-    if not isinstance(bc, dict) or not bc.get("at"):
-        return None
-    at = instant(bc["at"])
-    when = at.astimezone().strftime("%Y-%m-%d %H:%M") if at else "?"
-    paths = bc.get("paths") if isinstance(bc.get("paths"), list) else []
-    names = ", ".join(Path(str(p)).name for p in paths) or "its files"
-    return {
-        "text": "brief changed",
-        "full": (
-            f"brief changed — {names} · changed {when}: a file its brief was made from reads otherwise as "
-            "merged; it takes the new brief when it is next started (design §6 rule 7)"
-        ),
     }
 
 
@@ -1543,9 +1504,6 @@ def _slot_ended(d: dict[str, Any]) -> tuple[str, str, str] | None:
             f"{text}: it exited on its own each time and the host agent restarted it, up to its ceiling "
             "(design §6) — it is yours now: Resume it, or Forget it"
         )
-        if d["restart_ceiling"].get("why") == "pushed":  # the pushed restarts' own ceiling (§4.9a, TD-1900)
-            text = pushed_ceiling_words(n)
-            full = f"{text} (design §4.9a) — it is yours now: Resume it, or Forget it"
     elif state in DEAD:
         if state == "exited":
             # an exit, and how (TD-490): `ending.exit_words`, and the time on hover as the pill says it
@@ -1618,10 +1576,6 @@ def _slot_busy(d: dict[str, Any]) -> tuple[str, str, str] | None:
     elif d.get("flow_mark"):
         # the flow's other marks (TD-309): a mark, not a state, so only where no `doing` line stands
         text, full = d["flow_mark"]["text"], d["flow_mark"]["full"]
-    elif d.get("brief_changed"):
-        # rule 7's mark (§4.5a **brief changed**, TD-217): not an ending — it stands on a working member
-        # — so it takes the slot only where no `doing` line does, in place of the tail
-        text, full = d["brief_changed"]["text"], d["brief_changed"]["full"]
     else:
         return None
     return kind, text, full
@@ -1663,8 +1617,8 @@ def _slot_caption(d: dict[str, Any], kind: str) -> tuple[str, str]:
 def card_slot(d: dict[str, Any]) -> dict[str, Any]:
     """The card's slot (design §4.5 *The card's anatomy*, row 5; §4.5a **doing**, TD-095): **one
     text, the first that applies**, and a caption. (a) what needs a person or explains a stop, (b)
-    an ending — exited, closed, or a declaration — (c) what the session says it is doing, then the
-    *brief changed* mark where it says nothing, (d) its last output. The caption: the time a pending
+    an ending — exited, closed, or a declaration — (c) what the session says it is doing, (d) its
+    last output. The caption: the time a pending
     answer has left, else *ready to close ✓* whenever the checklist passes, else *says · age* under a
     `doing` line. `text` is a session's or a tool's
     words: escaped by the template, shown, never a control.

@@ -252,13 +252,6 @@ class WakeMixin:
         if weighed is None:
             return  # nothing new and no ring again, the budget spent, or held: the mail waits, no bell kept
         bell = self._bell_for(sid, rev)
-        # a lapsed cache (§4.10, TD-467): the restart is the ring — its wake committed at the restart, before the
-        # replay, counted in the run like any ring, and nothing typed. The replay's create scrubs this bell and the
-        # new record is a new stretch, its wakes and watermark carried; the mark holds only if the replay failed
-        if await self._cache_restart(s, datetime.now(UTC), before_replay=lambda: self._commit_ring(s, weighed)):
-            bell["rung"] = True
-            await self._push_changes()
-            return
         try:
             await self._type(sid, adapter, mail.unread_line(s.unread()))  # the lock is held already
         except Exception as e:  # noqa: BLE001 — `prompt-stuck`, or tmux refusing the paste: both a failed ring
@@ -601,7 +594,7 @@ class WakeMixin:
         return {"at": now, "fresh": fresh, "free": free}
 
     def _commit_ring(self, s: Session, weighed: dict[str, Any]) -> bool:
-        """The doorbell's commit, once the line is typed (or a lapsed cache's restart taken): the wake stamped
+        """The doorbell's commit, once the line is typed: the wake stamped
         with the weigh's time, its charge, and the watermark moved to the weigh's last covered entry, never
         past it, so mail that landed while the line typed is left for the next ring (§4.10 *The commit's two
         cases*, TD-2592). A weigh covering new mail records nothing where a `wait` has since moved the

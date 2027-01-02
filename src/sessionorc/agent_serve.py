@@ -30,12 +30,8 @@ from sessionorc import (
     stall,
     termhome,
 )
-from sessionorc import cadence as cadence_mod
-from sessionorc import held as held_mod
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import (
-    BRIEF_CLAUSE,
-    FLOW_CLAUSE,
     LOGIN_ACTS,
     NODE_READS,
     PUSH_OPEN,
@@ -49,7 +45,6 @@ from sessionorc.instants import instant
 from sessionorc.models import (
     Session,
     context_over_text,
-    now_iso,
 )
 
 
@@ -166,12 +161,10 @@ class ServeMixin:
         v["shells_live"] = agent_common.shells_live(s, now)
         down = s.host != self.host and not (self.links.get(s.host) or {}).get("up")
         rings = self._takes_a_ring(s)
-        # a lapsed cache (TD-467); none after the cut-over, when the doorbell rings every session (§4.9e, TD-2580)
-        cache = not self._first_shape_off and s.host == self.host and agent_common.cache_restarts(s, now)
         modal = s.host == self.host and agent_common.limit_is_modal(s, adapters.find(s.adapter))  # §4.3, TD-944
         held = self._held_words(s, graph)  # §6 rule 3 *A stopped team's seats are held* (TD-1564)
         v["read_when"] = {
-            k: mail.read_when(s, k, now, unreachable=down, rings=rings, cache=cache, modal_limit=modal, held=held)
+            k: mail.read_when(s, k, now, unreachable=down, rings=rings, modal_limit=modal, held=held)
             for k in ("ask", "note")
         }
         # the Reply composer's line for a person's answer on a handed entry's thread (TD-218)
@@ -795,22 +788,7 @@ class ServeMixin:
             # and the context bound's clause (§6 rule 5, TD-190): a member working past its bound is
             # not interrupted, so every reply it reads says so
             over = context_over_text({"context": s.context, "context_bound": s.context_bound}) if s else ""
-            # and rule 7's clause (TD-217 slice 4): a member whose brief changed is not interrupted either
-            declared = s is not None and (s.restart_wanted or s.out_of_work or s.seat is not None)
-            changed = ""
-            if s is not None and not declared:
-                changed = BRIEF_CLAUSE if s.brief_changed else FLOW_CLAUSE if s.relaunch else ""
-            # and rule 10's clause (TD-258): an open PR of its own fails the cadence check
-            failing = cadence_mod.clause(s.checks) if s is not None and s.supervised and s.seat is None else ""
-            # and rule 11's (TD-258): a held PR of its own merged without its read — said once, on
-            # this reply, to a member the tick has not typed it to; it rides the same field
-            if s is not None and s.supervised and (crossed := held_mod.untold(s.held_missed)):
-                reader = str((s.review or {}).get("reader") or "")
-                failing = "; ".join(x for x in (failing, held_mod.clause(crossed, reader)) if x)
-                for c in crossed:
-                    c["told"] = now_iso()
-                self._save(s)
-            if s is not None and ((n := s.unread()) or owed or over or changed or failing):
+            if s is not None and ((n := s.unread()) or owed or over):
                 # The same line carries the debt (design §4.10 *Outcomes*): *briefs are skimmed, a
                 # refusal is not*, and this is the cheapest thing that is neither.
                 resp["mail"] = {"unread": n, "wake_budget_spent": s.wake_budget_spent()}
@@ -818,10 +796,6 @@ class ServeMixin:
                     resp["mail"]["owed"] = owed
                 if over:
                     resp["mail"]["context"] = over
-                if changed:
-                    resp["mail"]["brief"] = changed
-                if failing:
-                    resp["mail"]["cadence"] = failing
         return resp
 
     async def _create_on_node_for_part(self, params: dict[str, Any], caller: Any, target: str) -> Any:

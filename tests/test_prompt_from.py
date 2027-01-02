@@ -1,4 +1,4 @@
-"""TD-217 slice 1, design §6 *Keeping a team running* rule 7: the client that composes a brief hands
+"""TD-217 slice 1, design §6 *A replay fills the brief again*: the client that composes a brief hands
 `create`, beside the prompt, what it was made from — `prompt_from: {base, slots}`, and `prefix` for
 the Project block — and the launch record keeps it. Filling `base` from those files and texts, the
 way a replay will (slice 2), gives back the very prompt; nothing changes behaviour yet."""

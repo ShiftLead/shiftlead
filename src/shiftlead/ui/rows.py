@@ -47,10 +47,10 @@ whole keeps its rows but leaves the move to the next whole one, so a page that r
 readings past the cards under them. Every page's stream is sent `{event: "rows", rev}` when it moves, as `counts` is,
 and a page re-reads on it.
 
-**The Queue's view of the reading** (§4.5 *The Queue's own time* item 4; TD-4824): `of_reading(queue)` is made of the
-build's `queue` reading in its end, on the end's thread, and kept in the pair (`Pair.step`), so a load of the kept
-pair does not make it, nor does the find's index, which is handed it. It is shared and never written. One that raises is
-logged and the pair has none.
+**The Queue's view of the reading** (§4.5 *The Queue's own time* item 4; TD-4824): `of_reading(queue, last=step)` is
+made of the build's `queue` reading and the last build's half (`last`, whose unchanged lines it keeps) in its end, on
+the end's thread, and kept in the pair (`Pair.step`), so a load of the kept pair does not make it, nor does the find's
+index, which is handed it. It is shared and never written. One that raises is logged and the pair has none.
 
 **The find's index** (§4.4 *The find's index is made after the rows are kept*; TD-4157) is no part of a build. The
 keeper keeps the build's `queue` reading beside the kept one, and `index(queue, got, step)` makes from them and that
@@ -133,8 +133,8 @@ COOKIE = "rows_at"  # the counts a press was answered with, handed to the page f
 COOKIE_AGE = 10  # seconds the page sends them: past the wait's bound, short of a later press's
 # the record's own fields `view()` and `state_rows` read beyond `SHAPE_KEYS` and `LIGHT_KEYS` (§4.5 *The Inbox's own
 # time*, *How fresh*; TD-3262): a delta that moves one asks a build. Never a name `view()` gives what it derives
-# (`alarms`, `flag`, `where`, `ready`, the cadence and held marks): the keeper reads the host agent's records, where
-# those are `identity_alarms`, `git`, `checks` and `held_missed`. A test reads which fields the two read, changes each
+# (`alarms`, `flag`, `where`, `ready`): the keeper reads the host agent's records, where
+# those are `identity_alarms` and `git`. A test reads which fields the two read, changes each
 # over records in each state and finds every change that moves a state row moving `_shape`
 ROW_KEYS = (
     "pending",
@@ -143,12 +143,9 @@ ROW_KEYS = (
     "git",  # the unpushed row's flag and where, and Ready to close
     "dir",
     "repo",
-    "checks",  # the cadence-check-failed rows
-    "held_missed",  # the merged-without-its-read row
     "review",
     "restart_wanted",
     "restart_ceiling",
-    "restart_blocked",
     "doing",
     "title",
     "suspended",
@@ -493,7 +490,7 @@ class RowsKeeper:
         parts: Callable[[dict[str, Any]], tuple[Any, Any]] | None = None,
         present: Callable[[dict[str, Any], Hold], tuple[bool, bool]] | None = None,
         index: Callable[[Any, dict[str, Any], Any], Any] | None = None,
-        of_reading: Callable[[Any], Any] | None = None,
+        of_reading: Callable[..., Any] | None = None,
         boxes_of: Callable[[dict[str, Any], str], Any] | None = None,
         repo_parts: Callable[[dict[str, Any], Any], dict[str, Any]] | None = None,
     ) -> None:
@@ -964,7 +961,7 @@ class RowsKeeper:
         step = None
         if queue is not None and self._of_reading is not None:
             try:
-                step = self._of_reading(queue)
+                step = self._of_reading(queue, last=self._step)
             except Exception:  # a load then makes it itself, and says what it meets
                 log.warning("rows: the Queue's view of the reading could not be made", exc_info=True)
         ms = (time.perf_counter() - t0) * 1000

@@ -142,8 +142,4 @@ async def test_the_declaration_writes_the_reading_and_the_reply_names_it(agent, 
             got = await w.call("progress", id=sid, status="restart", why="context bound")
             assert got["restart_wanted"]["early"] is True and got["restart_wanted"]["repeat"] == {"ref": "TD-001"}
             assert got["decided"].startswith("repeats TD-001") and got["restart_wanted"]["decided"] == got["decided"]
-            # a restart its changed brief asked for is neither (§6 rule 7)
-            rec.brief_changed = {"at": "2026-09-30T00:00:00Z"}
-            got = await w.call("progress", id=sid, status="restart", why="the brief changed")
-            assert set(got["restart_wanted"]) == {"at", "why"} and "decided" not in got
         await person.call("kill", id=sid)

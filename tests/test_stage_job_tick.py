@@ -668,3 +668,13 @@ def test_a_record_with_no_holder_whose_entry_waits_reads_gate(row, on, words, te
     held_one = pr_waits([staged(holder="ao-x@h")], entries=entries, person="paul")["5"]
     assert held_one["why"] == "held", "a session at work on it is read as today"
     assert why(pr_waits([staged(waits="merging")], entries=entries, person="paul")) == "merging"
+
+
+def test_a_record_behind_an_entry_reads_gate_on_entry_until_its_answer_went_past_it():
+    """§4.4 and §6 rule 13 (TD-3768): so rule 13 draws no stuck row and no order is made."""
+    entries = [{"id": "TD-7", "kind": "build", "blocked_by": ["TD-3507"]}]
+    got = pr_waits([staged()], entries=entries, person="paul")["5"]
+    assert (got["why"], got["on"], got["words"]) == ("gate", "entry", "TD-7 waits for TD-3507")
+    assert why(pr_waits([staged(answer_over=["TD-3507"])], entries=entries, person="paul")) != "gate"
+    assert why(pr_waits([staged(holder="ao-x@h")], entries=entries, person="paul")) == "held"
+    assert why(pr_waits([staged(waits="merging")], entries=entries, person="paul")) == "merging"

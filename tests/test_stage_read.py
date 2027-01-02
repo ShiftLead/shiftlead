@@ -33,6 +33,7 @@ from shiftlead.stage_read import (
     rows_for,
     team_moved_on,
 )
+from shiftlead.stagerecord import new_record
 
 HEAD = "## TD-7: An entry\n\n**Priority:** Low\n**Status:** Open\n"
 ASKED = "- 2026-11-20: asked by the stage record: n1\n"
@@ -883,11 +884,45 @@ def test_a_gone_record_and_a_live_holder_are_not_killed():
         ({"blocked_by": ["decision (techlead)"]}, True),
         ({"blocked_by": ["decision (paul)"]}, True),
         ({"gates": {"until": [READ_AT.date().isoformat()], "events": []}, "blocked_by": []}, False),
-        ({"blocked_by": ["TD-2"]}, False),
+        ({"blocked_by": ["TD-2"]}, True),
         ({"blocked_by": [], "parts_open": ["TD-2"]}, False),
     ],
     ids=["until", "until beside an id", "event", "another's decision", "the person's", "the day come", "id", "part"],
 )
-def test_the_reading_says_whether_the_entrys_gates_keep_it_waiting(row, waits):
+def test_the_reading_says_whether_the_entrys_blocked_by_keeps_it_waiting(row, waits):
     got = reading_on(None, facts(entry={"id": "TD-9", **row}))
     assert got is not None and got.entry_waits is waits
+
+
+# -- an entry that still blocks it holds the offer too (§4.9c, TD-3768) --------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("blocked", "over", "waits"),
+    [
+        (["TD-2"], [], True),
+        (["TD-2"], ["TD-2"], False),
+        (["TD-2", "TD-3"], ["TD-2"], True),  # one added after the answer
+        (["step (paul)"], [], True),
+        ([], ["TD-2"], False),
+    ],
+    ids=["blocked", "answered over", "added later", "a step", "nothing left"],
+)
+def test_the_reading_holds_a_record_behind_what_its_answer_did_not_go_past(blocked, over, waits):
+    record = {**new_record("TD-9", "build-review", "build"), "answer_over": over}
+    got = reading_on(record, facts(entry={"id": "TD-9", "blocked_by": blocked}))
+    assert got is not None and (got.entry_waits, got.behind) == (waits, tuple(blocked))
+
+
+def test_an_answer_gone_past_a_blocker_does_not_go_past_a_date():
+    record = {**new_record("TD-9", "build-review", "build"), "answer_over": ["TD-2"]}
+    row = {"id": "TD-9", "blocked_by": ["TD-2", "until 2999-01-01"], "gates": {"until": ["2999-01-01"], "events": []}}
+    got = reading_on(record, facts(entry=row))
+    assert got is not None and got.entry_waits and got.behind == ("TD-2",)
+
+
+@pytest.mark.parametrize(("stage", "review"), [("second-read", True), ("build", False)])
+def test_a_record_says_whether_its_stage_is_a_review(stage, review):
+    # what reconcile needs to move a review with nothing to read (design §4.9c *An end that hands nothing over …*)
+    got = reading_on({**LIVE, "stage": stage, "pr": None}, facts(doc=FLOW, rows=()))
+    assert got.at_review is review

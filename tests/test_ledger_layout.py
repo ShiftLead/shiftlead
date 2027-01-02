@@ -61,25 +61,6 @@ def test_a_v2_twin_reads_as_its_v1_ledger(tmp_path):
     assert a["declared_teams"] == b["declared_teams"] and a["by_kind"] == b["by_kind"]
 
 
-def test_a_ledger_read_at_a_commit_takes_either_layout_and_a_carried_path_from_before_a_split(tmp_path):
-    one, two = _v1(tmp_path / "one"), _v2(tmp_path / "two")
-    for root in (one, two):
-        _commit(root)
-        _git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
-    a, at_a = ledger.entries_before(one, "docs/technical_debt.md", None)
-    b, at_b = ledger.entries_before(two, "docs/ledger", None)
-    assert at_a.startswith("origin/main at ") and at_b.startswith("origin/main at ")
-    assert a and _by_id(a) == _by_id(b)
-    # a record's `ledger` written before the split is never trusted as is: it reads the directory beside it
-    carried, _ = ledger.entries_before(two, "docs/technical_debt.md", None)
-    assert carried is not None and _by_id(carried) == _by_id(a)
-    # and one written after a split read at a commit from before it reads the file
-    back, _ = ledger.entries_before(one, "docs/ledger", None)
-    assert back is not None and _by_id(back) == _by_id(a)
-    none, why = ledger.entries_before(one, "notes/todo.md", None)
-    assert none is None and why.startswith("no notes/todo.md at origin/main ")
-
-
 def test_another_repos_item_resolves_through_its_v2_ledger(tmp_path):
     two = _v2(tmp_path / "two")
     reg = ledger.Registry([str(two)])  # no origin/<default> there: its working tree, by the default rule
@@ -189,7 +170,7 @@ def _fault(root: Path) -> str:
 
 def test_a_faulted_v2_ledger_is_reported_not_read(tmp_path):
     """§4.4 *A faulted v2 ledger is reported, not read*: the reading's ledger is an error with
-    `v2_problems()`'s words, an id of it keeps its block, and at a past revision it reads as none."""
+    `v2_problems()`'s words and an id of it keeps its block."""
     two = _v2(tmp_path / "two")
     words = _fault(two)
     got = ledger.reading(two, NOW, with_history=False)
@@ -199,11 +180,6 @@ def test_a_faulted_v2_ledger_is_reported_not_read(tmp_path):
     assert state == "unresolved" and why.endswith(f"docs/ledger is faulted: {words}")
     (two / ".shiftlead.yml").write_text("ledger: docs/technical_debt.md\n", encoding="utf-8")  # set, and gone
     assert ledger.Registry([str(two)])(f"two#{open_id}")[1].endswith(f"docs/ledger is faulted: {words}")
-    (two / ".shiftlead.yml").unlink()
-    _commit(two)
-    _git(two, "update-ref", "refs/remotes/origin/main", "HEAD")
-    none, why = ledger.entries_before(two, "docs/ledger", None)
-    assert none is None and why.startswith(f"docs/ledger is faulted: {words} at origin/main ")
 
 
 def test_a_directory_whose_readme_declares_no_v2_is_faulted(tmp_path):

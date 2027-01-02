@@ -142,7 +142,7 @@ scale: {live: {kmaster: 30}}                 # TD-1529, §4.9 *The bounds*: per 
 sweep: {on: false, every: 7d, profile: grind}   # TD-1061, §4.9b *The sweep*: on, ao team start gives every team it starts a sweeper seat, one filled per repo, due once its board's Swept: stamp is `every` old (read each tick); profile from the next start, absent the role's precedence; a team's own sweeper seat wins
 director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (how long after the director's last concluded groom pass the next is due, §6 rule 3 `groom`; printed by `ao prefs` and drawn by the Director card). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `direct` by TD-1938, `decide` by TD-3131, the rest by TD-1936): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct | decide (`decide` answers only what a board's own `Delegates:` line grants the director seat); merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**`, `**/AGENTS.md`, `**/CLAUDE.md`, `**/GEMINI.md`, `docs/claude-memory/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest; `answers: [scope, style]` (§4.9j; *designed, not built*, TD-4179) the kinds of question the director answers by itself, of scope | risk | spending | style | permissions, none by default
 repos:                                        # per registered checkout, by its directory name; `about: <line>` (TD-3634) is the person's description of a repo, over `about:` in its .shiftlead.yml, §4.9f *The accounts*
-  shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on, explain: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent; `explain` (designed, not built, TD-4467), §4.9i *Turning it off*: off starts no explainer for the repo's questions, on when absent; `promote_at: 10` (designed, not built, TD-4814), §6 *A number of entries sets off a promote*: with `auto` on, how many completed entries ready to go live start a promote of the newest commit that passed, a whole number from 1 to 999, none when absent
+  shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on, explain: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent; `prompts: answers | recommends | off` (designed, not built, TD-4875), §4.9k *The seat's word, and the repo's setting*: `answers` when absent; `explain` (designed, not built, TD-4467), §4.9i *Turning it off*: off starts no explainer for the repo's questions, on when absent; `promote_at: 10` (designed, not built, TD-4814), §6 *A number of entries sets off a promote*: with `auto` on, how many completed entries ready to go live start a promote of the newest commit that passed, a whole number from 1 to 999, none when absent
 personal: {repo: ~/personal}                  # TD-3500 (built by TD-3640): the private repo that keeps what is no project's, §4.9f *The Personal repo*; absent, there is none
 setup: {on: true, apart: [permissions/builder]}   # §4.9g (TD-3503, designed, not built, TD-3999): whether this home shares the person's setup through their layer, and the items kept different here; absent, off
 person:                                       # the person's own — nothing here reaches a policy, but `name`
@@ -475,7 +475,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     `files_commit` is at or after the oldest agent-cadence commit this build reads (*Which agent-cadence*,
     below); under dev-cadence TD-129, the pin in `docs/cadence.toml`, resolved (*How the readers find
     agent-cadence*, below);
-  - **the gate**, agent-cadence's `check_cadence.py` (§6 rule 10);
+  - **the gate**, agent-cadence's `check_cadence.py` (*The gate is no key*, below);
   - **the ledger**, in ledgerboard format at `ledger:` — a file, or a v2 directory of one file per entry
     (§4.4 *Either layout*; default `docs/ledger` where that is a directory, else `docs/technical_debt.md`) — the format
     `ShiftLead/ledgerboard`'s `SPEC.md` defines and its package reads — the one parser,
@@ -488,7 +488,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   counts registered repos' locks (*Which agent-cadence*'s raise, TD-1016's) passes over it. **In the
   source every agent-cadence path a reader names is under `files/`** — `files/docs/cadence.md`,
   `files/scripts/check_cadence.py`, `ledger.py`, `cadence_changes.py`, `ledgerboard.py`,
-  `cadence_layer.py` — and every copy-era reader (the slots, rule 12's relay, the ledgerboard header,
+  `cadence_layer.py` — and every copy-era reader (the slots, the ledgerboard header,
   the layer listing) and the resolver prefix it there, as §4.4's id counter reads
   `files/scripts/ledger_next_id.py`.
 
@@ -547,7 +547,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     the checkout and judged by its exit code — in a repo that pins agent-cadence the pinned tree's, through the
     resolver (said *agent-cadence run check_cadence.py*, *How the readers find agent-cadence*), in agent-cadence's
     own source its `files/` copy, and only in a repo that keeps synced copies `python3 scripts/check_cadence.py`
-    (`cadence.check`) — its rows kept on the record's checks entry (§6 rule 10).
+    (`cadence.check`).
     A repo's own extra check is agent-cadence's precheck (cadence §4.12), which the gate reads. A `gate:`
     left in a `.shiftlead.yml` is read by nothing, and `ao org check` names it (*gate: is gone — a
     repo's extra check is agent-cadence's precheck*).
@@ -701,8 +701,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   - **The guide's text** is the file without its opening comment, its headings moved two levels down (`#` to `###`),
     so that no heading of the guide's stands level with a section of the brief. Nothing else of it is changed.
   - **It never fails a start.** A guide that cannot be read falls to the *not read here* row.
-  - **A replay** (§6 rule 7) gives a session the block its launch recorded, as for any layout slot, so a pin that
-    moves marks no brief changed and reaches the next session started. A record launched before the slot existed does not
+  - **A replay** (§6 rule 7) gives a session the block its launch recorded, as for any layout slot, so a pin that moves changes no running session and reaches the next session started. A record launched before the slot existed does not
     name it, so its replay is the prompt it was started with, as for any layout slot a brief gained since.
   - **How long the older words stay**: until `OLDEST` (*Which agent-cadence*, below) is raised to a commit that holds
     all five guides. The pull request that raises it takes out the *no guide* row and the *not read here* row's last
@@ -714,7 +713,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     auditor's, hunter's, manager's and sweeper's templates, the stage and audit templates and the standard `design`,
     `docs`, `code` and `tests` briefs were read against their guides, and what they share with one is a step in the
     brief's own order, or reaches further than the guide's line.
-  Convention notices (§6 rule 12) run in every served repo. The SessionStart line (§4.3) is carried by
+  The SessionStart line (§4.3) is carried by
   ShiftLead's launch for every session it starts (`CADENCE_HOOK_LINE`), so a repo whose own
   `.claude/settings.json` lacks it gets a warning on the Repo page, *no SessionStart line: a session
   started outside ShiftLead misses the cadence's nudge*, and nothing more. The line has **vintages**, each
@@ -758,7 +757,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   agent, at the home, reads `ledger:`, `board:`, `worktree_setup:`, `settle:` and `held:` (and `worktree_disposable:`,
   *designed, not built*, TD-3783, which a node's host agent reads too, for the closes it runs) and the three
   requirements as it reads `promote:` (`sessionorc`'s own readers, each its key alone) — for the repo facts (§4.4: the
-  seam state and the lacks the Repo page and `ao doctor` draw), the gate run (§6 rule 10 runs at the home), the
+  seam state and the lacks the Repo page and `ao doctor` draw), the gate run (the home's), the
   write-back (§4.4: the board's path), a worktree's creation, the repo's held key (`sessionorc.held.repo_key`, §4.4
   *A held PR nobody asked is marked, never ordered*) and the Sync policy's held paths (`sessionorc.sync.held_globs`,
   §4.9c *What is the repo's*). The `shiftlead` code the host agent runs in its own process

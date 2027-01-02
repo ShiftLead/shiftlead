@@ -5,10 +5,9 @@ write. The record is read again under that lock and the choice made again, so an
 home's reading is never overwritten: the act is simply not made, and the next pass reads afresh.
 
 It makes reconcile's cases that start no session (`close`, `renumbered`, `land-intent`, `adopt-gate`, `wait-for-parts`,
-`mark-waiting`, `rewrite-flow`, `found-pr`, `re-enter`, `archive-design`, `team-moved`) and those that put a question
-to the person
-(`merged-entry-open`, `pr-closed`, `stage-gone`, `gate-again`), a live check's merge closing its record with the
-entry open (`check-merged`, TD-2120), the person's answer (an archive answer landing its own
+`mark-waiting`, `rewrite-flow`, `found-pr`, `re-enter`, `nothing-to-review`, `archive-design`, `team-moved`) and those
+that put a question to the person (`merged-entry-open`, `pr-closed`, `stage-gone`, `gate-again`), a live check's merge
+closing its record with the entry open (`check-merged`, TD-2120), the person's answer (an archive answer landing its own
 pull request, a lift on a record whose pull request has since merged applied to nothing and said on the Log), the
 pass, and the record's half of offering again (the
 holder cleared, the offer counted, or a second loss sent to the person). `offer` makes act 5: it starts the session,
@@ -22,7 +21,7 @@ in `Made.end`, for the caller to end outside the lock. Nothing calls this yet.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -36,13 +35,14 @@ from shiftlead.stage_end import (
     ForgeFacts,
     Refused,
     _apply,
+    _read_verdict,
     _stage_or_none,
     aside_stages,
     destination,
     set_aside_mark,
     sets_aside,
 )
-from shiftlead.stage_start import NoRoom, NotStarted, Work
+from shiftlead.stage_start import CHECK_WAITS, NoRoom, NotStarted, Work
 from shiftlead.stage_waits import BUILD_WAITS
 from shiftlead.stage_work import Aside, aside_work
 from shiftlead.stagerecord import (
@@ -247,6 +247,26 @@ def _re_enter(store: StageStore, record: dict[str, Any], s: Reading, doc: dict[s
     record.setdefault("history", []).append({**row, "run": run} if run is not None else row)
     record.update(flow=name, stage=to, holder=None, offers=0, entered_at=_now(), answer=None)
     store.put_entry(record, f"re-entered at {to}", again=True)
+    return Made(True)
+
+
+NOTHING_TO_REVIEW = "its review stage has no pull request to read"
+
+
+def _nothing_to_review(
+    store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str, Any], *, run: Run = None
+) -> Made:
+    """A record at a review stage that names no branch and no pull request goes to the way in for its entry's `Kind:`,
+    the person's words kept; the row counts toward no limit (§4.9c *An end that hands nothing over …*)."""
+    to = flow3.way_in(doc, s.design)
+    if to is None or to == record["stage"]:
+        return Made(False, "the flow has no other stage that takes this entry")
+    if sets_aside(record, doc, to, design=s.design, live_check=s.live_check):
+        record["set_aside_from"] = set_aside_mark(str(record["stage"]), NOTHING_TO_REVIEW)
+    row = {"from": record["stage"], "outcome": "no-pull-request", "reason": NOTHING_TO_REVIEW, "by": HOME, "to": to}
+    record.setdefault("history", []).append({**row, "head": None, "at": _now()})
+    record.update(stage=to, offers=0, entered_at=_now())
+    store.put_entry(record, f"nothing to review: to {to}", again=True)
     return Made(True)
 
 
@@ -469,18 +489,26 @@ _RECONCILE: dict[str, Callable[..., Made]] = {
     "rewrite-flow": _rewrite_flow,
     "found-pr": _found_pr,
     "re-enter": _re_enter,
+    "nothing-to-review": _nothing_to_review,
     "archive-design": _archive_design,
 }
 
 
-def _merge_again(store: StageStore, record: dict[str, Any], words: str) -> Made:
+def _merge_again(store: StageStore, record: dict[str, Any], words: str, over: Sequence[str]) -> Made:
     """*Try the merge again*: the record is `merging` at the head its verdict read, and the gate runs afresh."""
     merging = record.get("merging") or {}
     if not merging.get("head"):
         return Made(False, "the record holds no merge to try again")
     fresh = {k: v for k, v in merging.items() if k != "unread_since"}
     record.update(
-        waits="merging", merging=fresh, answers=None, asked=None, blocked=None, answer=words, gate_after_merge=False
+        waits="merging",
+        merging=fresh,
+        answers=None,
+        asked=None,
+        blocked=None,
+        answer=words,
+        answer_over=list(over),
+        gate_after_merge=False,
     )
     store.put_entry(record, "the person's answer: try the merge again", again=True)
     return Made(True)
@@ -529,7 +557,14 @@ def _adopted_answer(
         row = {"from": key, "outcome": "answer", "reason": label, "by": person, "to": key, "head": None}
         record.setdefault("history", []).append({**row, "at": _now(), **({"run": run} if run is not None else {})})
         record.update(
-            answers=None, asked=None, blocked=None, answer=label, waits="parts", holder=None, gate_after_merge=False
+            answers=None,
+            asked=None,
+            blocked=None,
+            answer=label,
+            answer_over=[],
+            waits="parts",
+            holder=None,
+            gate_after_merge=False,
         )
         store.put_entry(record, "the person's answer: Go, waits for its parts", again=True)
         return Made(True)
@@ -644,12 +679,15 @@ def _move(
     words: str,
 ) -> Made:
     """The move an answer makes: `move` from the answer map (None: *Something else*, back to the stage that asked, or
-    the blocked move where `blocked` is set), with the person's `words` kept for the next session."""
+    the blocked move where `blocked` is set), with the person's `words` kept for the next session. An offered answer
+    writes on the record `answer_over`, the entries that block it now, which hold no later offer; any other writes it
+    empty (§4.9c *An answer the question offered goes past the entries that blocked it then*)."""
+    over = list(s.behind) if move is not None else []
     if isinstance(move, dict) and move.get("merge"):
-        return _merge_again(store, record, words)
+        return _merge_again(store, record, words, over)
     blocked = record.get("blocked") or {}
     stopped = blocked.get("to")
-    waited = str(blocked.get("count") or "").endswith(f":{BUILD_WAITS}")
+    waited = str(blocked.get("count") or "").rpartition(":")[2] in (BUILD_WAITS, CHECK_WAITS)
     move = _own_words_move(record, move, stopped, waited)
     if isinstance(move, dict):
         if not move.get("blocked") or not stopped:
@@ -658,7 +696,7 @@ def _move(
     else:
         to = str(record["stage"]) if move is None else str(move)
     if to == "merge" and waited and isinstance(move, dict):
-        return _merge_wait(store, record, s, person, run, words, blocked)
+        return _merge_wait(store, record, s, person, run, words, over, blocked)
     if to in flow3.FIXED:
         return Made(False, f"the answer {label!r} goes to {to}, which is a later slice's move")
     if _stage_or_none(doc, to) is None:
@@ -681,6 +719,7 @@ def _move(
         asked=None,
         blocked=None,
         answer=words,
+        answer_over=over,
         merging=None,
         offers=0,
         entered_at=_now(),
@@ -701,6 +740,7 @@ def _merge_wait(
     person: str,
     run: Run,
     words: str,
+    over: Sequence[str],
     blocked: Mapping[str, Any],
 ) -> Made:
     """*Carry on* at a wait the count stopped on its way to a merge: the record is `merging` at the head the session
@@ -714,7 +754,8 @@ def _merge_wait(
     row = {"from": key, "outcome": "answer", "reason": words, "by": person, "to": "merge", "head": head}
     record.setdefault("history", []).append({**row, "at": _now(), **({"run": run} if run is not None else {})})
     record.update(holder=None, answers=None, asked=None, blocked=None, answer=words, gate_after_merge=False)
-    record.update(waits="merging", merging={"head": head, "stage": key, "outcome": BUILD_WAITS})
+    outcome = str(blocked.get("count") or "").rpartition(":")[2]
+    record.update(waits="merging", merging={"head": head, "stage": key, "outcome": outcome}, answer_over=list(over))
     store.put_entry(record, "the person's answer: the wait is merged", again=True)
     return Made(True)
 
@@ -1137,6 +1178,8 @@ def offer(  # noqa: C901 — TD-3724
         design_read = not first and _design_read(record or {}, doc)
         mark, promised = _wait_mark(record or {}, doc, s) if not first else ("", False)
 
+        judged = not first and isinstance(pr, int) and _read_verdict(record or {}, pr)
+
         def entering(holder: str | None) -> dict[str, Any]:
             new = {**new_record(tid, str(name), key, team=team, holder=holder), "branch": branch, "pr": pr}
             new["sent_back"] = s.sent_backs
@@ -1165,7 +1208,7 @@ def offer(  # noqa: C901 — TD-3724
     try:
         work = Work(tid, branch, pr, came, answer, live_check=s.live_check, set_aside=listed, rebuilt=rebuilt,
                     design_read=design_read, group=s.group, wait_mark=mark, wait_lines=s.wait_lines,
-                    wait_promised=promised)  # fmt: skip
+                    wait_promised=promised, verdict_given=judged)  # fmt: skip
         holder = start(key, work)
     except NoRoom as e:  # held for room: nothing more written, no refusal counted (§4.9 *Room on a host*, TD-2512)
         return Made(False, "held for room on its host", room=e.room)

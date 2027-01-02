@@ -123,8 +123,7 @@
     channel, and is never derived — alone among what the channels carry, it has no derived form,
     because every clause of the test is a judgement over prose the core cannot read. A worker
     that exits without declaring it is a crash and is restarted. `restart_wanted`
-    (§4.9a) is the same kind of word under the same rule: the session's own, never derived, and acted on by its controller or, for a supervised member,
-    by the host agent's tick under §6 *Keeping a team running* rule 2, never inferred by the core.
+    (§4.9a) is the same kind of word under the same rule: the session's own, never derived, and acted on by the person's **Restart** alone (§6 rule 2), never inferred by the core.
 15. The org's **graph, intent and mail have one writer, the home host agent**; a session's
     **observed state has one writer, its node** (§4.4a). Where several homes work one repo, each is this for its own
     org, and a stage record on the repo's branch has one writer too, its team's home (but for the tidy

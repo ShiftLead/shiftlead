@@ -217,12 +217,9 @@ HOME_OWNED = frozenset(
         "fill_lapsed",
         "stop_held",
         "closed_for",
-        "restart_blocked",
-        "restart_blocked_sent_at",
         "nudged_at",
         "context_sent_at",
         "brief",
-        "brief_changed",
         "relaunch",
         "sit_out",
         "seat",
@@ -237,9 +234,6 @@ HOME_OWNED = frozenset(
         "seat_model",
         "login_list",
         "permission_prompts",
-        "checks",
-        "conventions_seen",
-        "held_missed",
         "review",
         "context_bound",
         "person_asks",
@@ -249,7 +243,6 @@ HOME_OWNED = frozenset(
         "progress",
         "findings",
         "out_of_work",
-        "lane_seen",
         "released",
         "balance_refused",
         "restart_wanted",
@@ -380,9 +373,9 @@ class ProgressEntry:
     # did not declare. Neither touches the claim's status, `pr` or `why` (§9 invariant 10).
     slices: list[dict[str, Any]] = field(default_factory=list)
     # On a declared `done` naming a PR (§4.8 *A `done` with a PR is told what its checks read*,
-    # TD-637): `pending` while a required check of the PR's head still ran at the declaration, until
-    # rule 10's read at a head clears it; `unknown` when the home could not read them. Not `checks`,
-    # which rule 10's record field and the PR reading already use.
+    # TD-637): `unknown` when the home could not read them. A stored `pending`, from before TD-658
+    # refused it at the declaration, is read and drawn as nothing. Not `checks`, which the PR reading
+    # already uses.
     ci: str | None = None
     # claimed with `--force`: the homes' step ends no such claim for what another home holds (§4.4c)
     forced: bool = False
@@ -1180,16 +1173,13 @@ def report_ref(session: dict[str, Any], prs: Mapping[int, str] | None = None) ->
     mark** (design §4.5a card **report line**, TD-182, built by TD-193): one word after the PR's
     number, *merged* or *closed*, when `prs` (the readings' PRs of the record's repo, by number, as
     their state) holds it so. An open PR, one the readings do not hold, and `prs` None leave it
-    unmarked — never guessed. A `done` the declaration found with checks still running reads
-    *· checks pending* until rule 10 reads its head (§4.8, TD-637), unless the PR is marked already.
+    unmarked — never guessed.
     Display only: the record is not touched. Empty with no entry."""
     head = report_head(session)
     if not head:
         return ""
     pr = head.get("pr")
     mark = f" {prs[pr]}" if pr and prs and prs.get(pr) in PR_MARKS else ""
-    if not mark and pr and head.get("status") == "done" and head.get("ci") == "pending":
-        mark = " · checks pending"
     ref = head["ref"] + ("~" if head.get("source", "declared") != "declared" else "")
     if pr and head["ref"] == f"#{pr}":
         return ref + mark
@@ -1506,23 +1496,15 @@ class Session:
     # session itself writes it and nothing derives it (§9 invariant 14); a later declared claim
     # clears it, since the session has work again.
     out_of_work: dict[str, str] | None = None
-    # `{at, ids}` while `out_of_work` stands: the ledger entries matching the session's lane that it
-    # has been told of — at first the ones its repo's reading held when the tick first saw the
-    # declaration, then each new one as a `system` note names it (design §6 rule 6, TD-195), so an
-    # entry is told once — and `dropped: {id: at}`, the instant of the last drop of a seen id by
-    # another record of the repo that was told (TD-258), so a released lease is told once too. The
-    # home's; cleared wherever `out_of_work` is set or cleared.
-    lane_seen: dict[str, Any] | None = None
     # `{ref: {at_drop, told}}`: the work orders (`board:<key>`, `pr:<n>`) this record dropped itself (design §6
-    # rule 6 *save one the member itself released*, TD-1706), so rule 6 does not tell them back to it after each
-    # `none` — `at_drop` the line's `Decided:` `{text, date}` as the home's reading held it at the drop (None for
-    # a `pr:<n>`), never changed after; `told` the last answer told to it. Not in `lane_seen`, which a claim and
-    # a `none` clear: the record's next claim of the ref clears its mark, and the tick removes one whose order
-    # the reading no longer holds. The home's; carried with `lane_seen` across a rename (`_carry`).
+    # rule 6 *save one the member itself released*, TD-1706), which the design-answer join reads. `at_drop` is the
+    # line's `Decided:` `{text, date}` as the home's reading held it at the drop (None for a `pr:<n>`), never
+    # changed after; `told` the last answer told to it. The record's next claim of the ref clears its mark, and the
+    # tick removes one whose order the reading no longer holds. The home's; carried across a rename (`_carry`).
     released: dict[str, Any] | None = None
     # `{at, ref}` once a claim of this record's was refused because its team is over its line
     # (design §6 *Balance*, TD-239) — `ref` None for a refused `ao progress none` — so the mark's
-    # clearing can ring it; while the mark stands, the idle nudge and rule 6's telling pass it by.
+    # clearing can ring it; while the mark stands, the idle nudge passes it by.
     # The home's; a later claim that is taken removes it.
     balance_refused: dict[str, Any] | None = None
     # `{at, why, early?, repeat?}` once the session has declared that **its run is over and its lane is
@@ -1533,7 +1515,7 @@ class Session:
     # all. `early` marks one declared inside `RESTART_EARLY` of the record's own start by a run that
     # reported nothing new, pushed nothing of its own and read under its context bound — a run that is
     # over before it began did not run out of context, unless the home read it over its bound or it
-    # pushed (TD-1900, `pushed: <sha>` then kept here for the replay's `restarts` entry) — and
+    # pushed (TD-1900, `pushed: <sha>` then kept here, why it is not early) — and
     # `repeat: {ref}` beside it one whose `done` an earlier run reported
     # or that leaves a claim a third time (`agent_common._restart_reading`, TD-249): the word
     # stands, and a controller does not act on it. It and `out_of_work` clear each other, the later
@@ -1602,11 +1584,11 @@ class Session:
     by_person: bool | None = None
     # What the tick's restarts made of it (design §6 *Keeping a team running* rule 1, TD-103 slice 2):
     # `restarts` is every restart of this session, `[{at, why, done, left, error?}]` — `why` is `crash`,
-    # `wanted` (rule 2) or `fill` (rule 3), `done: [{ref, pr}]` and `left: [ref]` what the run it
+    # `fill` (rule 3), `done: [{ref, pr}]` and `left: [ref]` what the run it
     # replaced reported `done` since its `created` and what it claimed and did not close (§4.9a,
     # TD-249: the new record keeps none of the old one's `progress`), and `error` the text of a
     # replay that failed, which counts all the same (save a node's refusal of a built-in seat's or the director's
-    # list, which writes no entry, §4.9d *How each one runs*), and `said` a `wanted` one's own why (TD-468) —
+    # list, which writes no entry, §4.9d *How each one runs*), —
     # carried across the tick's own supersede so the count survives the restart it counts, and empty on any other
     # create (a
     # person's Resume starts it again; a person's Restart leaves the one entry `{at, why: person}`,
@@ -1625,35 +1607,22 @@ class Session:
     # `create` at a Start writes a fresh record without it. Display and the lapse stamp read it; the fill, the
     # send and the reply line read `work.held_for` itself. The home's (§4.4a).
     stop_held: dict[str, Any] | None = None
-    # The tick's mark after its own close for a restart, `{why, closed_at}`: the rule (`wanted`, rule 2's,
-    # or `brief`, rule 7's) and the `closed_at` that close wrote. Any close the home runs clears it, and
-    # a close it never hears of as an act (a person's at the node) writes a new `closed_at` that no
-    # longer matches: what tells the tick's failed restart from a person's Close (§6 rule 2, TD-237,
-    # TD-238). The home's, so an older node is sent nothing new.
+    # The tick's mark after its own close for a restart, `{why, closed_at}`: the rule and the `closed_at` that close
+    # wrote. Any close the home runs clears it, and a close it never hears of as an act (a person's at the node)
+    # writes a new `closed_at` that no longer matches: what tells the tick's failed restart from a person's Close
+    # (TD-237, TD-238). The home's, so an older node is sent nothing new.
     closed_for: dict[str, Any] | None = None
-    # Rule 2, the wanted restart (§6, TD-103 slice 4): a `restart_wanted` with work left is not
-    # restarted. `restart_blocked_sent_at` is when the one fixed send naming what is left was typed,
-    # and `restart_blocked` is `{at, dirty, unpushed}` once the git fields still show work
-    # `IDLE_NUDGE` later — transient: the restart that runs once the work is pushed clears it.
-    # `nudged_at` is rule 4's: when the idle nudge was typed, once per idle stretch. All the home's.
-    restart_blocked: dict[str, Any] | None = None
-    restart_blocked_sent_at: str | None = None
     nudged_at: str | None = None
     # Rule 5's (§6, TD-190): when the context-bound line was last typed; again after `CONTEXT_AGAIN`
     # while the member is still idle and over. The home's, as `nudged_at` is.
     context_sent_at: str | None = None
-    # Rule 7's (§6, TD-217): `{at, sources: [{path, sha}]}`, the files the prompt was made from as
-    # they were read at this create — the working tree's at a client's start, as merged at a replay —
+    # (§6 *A replay fills the brief again*, TD-217): `{at, sources: [{path, sha}]}`, the files the prompt was
+    # made from as they were read at this create — the working tree's at a client's start, as merged at a replay —
     # each with its git blob id. None for a prompt typed whole. The home's.
     brief: dict[str, Any] | None = None
-    # Rule 7's mark (§6, TD-217 slice 3): `{at, paths}` once a source of `brief` has read otherwise,
-    # as merged, for `BRIEF_SETTLE`; gone at the next create, or when the files read as recorded
-    # again. The home's.
-    brief_changed: dict[str, Any] | None = None
-    # Rule 7's second trigger (§4.9c *Switching*, TD-309 slice 5): `{at, lane, review}` once a person's
-    # Apply replaced this record's launch record (`relaunch`), the two as handed (TD-355: what the member
-    # runs next, which the record's own fields are not until then); gone at the next create, which
-    # writes a launch record of its own. The home's.
+    # `{at, lane, review}` once a person's Apply replaced this record's launch record (`relaunch`, §4.9c
+    # *Switching*), the two as handed (TD-355: what the member runs next, which the record's own fields are not
+    # until then); gone at the next create, which writes a launch record of its own. The home's.
     relaunch: dict[str, Any] | None = None
     # A sit-out under way (§4.9c *Switching*, TD-309 slice 5b): `{at}` once a person's Apply sent the
     # wrap-up to a member the team's flow no longer uses; the tick closes it once settled and writes
@@ -1722,23 +1691,6 @@ class Session:
     # acts on, and `login_moves`, one `{at, from, to}` per move made. Both the node's, written by the host it runs on.
     moving: dict[str, Any] | None = None
     login_moves: list[dict[str, Any]] = field(default_factory=list)
-    # What the home read of this member's PRs with `scripts/check_cadence.py` (design §6 rule 10,
-    # TD-258): one entry per PR, `{pr, at, sha, verdict, failed}` — the head it was read at, the
-    # script's verdict and the `rule` of each failed row — with `merged` once the PR is, `told`
-    # when the member was told of a fail, `row` while the Inbox row stands, and `read_by` once a
-    # reader's reply on the PR's `ask` was seen. The home's: the tick writes it, and Dismiss
-    # (`clear_mark`) takes `row` off.
-    checks: list[dict[str, Any]] = field(default_factory=list)
-    # The entries of `docs/cadence-changes.md` this member has been told of or started with (design
-    # §6 rule 12, TD-258): `{at, headings}` — written at the first reading after the create as the
-    # headings landed at or before `created`, a later one landed after it joining as its `system`
-    # note is sent. A restart's record starts without it. The home's, written by the tick alone.
-    conventions_seen: dict[str, Any] | None = None
-    # The held PRs of this member that merged without their reader's reply (design §6 rule 11,
-    # TD-258): one entry per crossing, `{pr, at, paths}` — the held paths it touched — with `told`
-    # once the member was and `dismissed` once the person dismissed its row. Two entries not dismissed
-    # are the Inbox row. The home's: the tick writes it, and Dismiss (`clear_mark`) marks it.
-    held_missed: list[dict[str, Any]] = field(default_factory=list)
     # Who reads this session's PRs before they merge (design §4.9b *The reader*, TD-093):
     # `{reader, held, bound}` from its role preset's `review:`, written at start. The home stores
     # it and times nothing; the author's own `ao` reads it to decide whether a PR is held.

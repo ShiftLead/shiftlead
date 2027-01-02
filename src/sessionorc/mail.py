@@ -289,7 +289,6 @@ PERSON_ONLY = frozenset(
         "set_reach",
         "commit_defs",
         "promote",
-        "clear_mark",
         "restart",
         "relaunch",
         "notify_test",
@@ -1624,7 +1623,6 @@ def read_when(
     rings: bool = True,
     refills: bool = False,
     lapses: bool = True,
-    cache: bool = False,
     modal_limit: bool = False,
     held: dict[str, Any] | None = None,
     extras: dict[str, Any] | None = None,
@@ -1642,9 +1640,7 @@ def read_when(
     sent (§4.9b *An answer waiting counts too*, TD-1051; TD-218 on a handed entry's thread): to a seat
     on call it counts toward the seat until a fill reads it, so it fills it as an `ask` does. `lapses`
     False is an `ask` that carries no bound — a handed entry, which never lapses (§4.10 *An entry
-    handed to a seat*) — so the sentence names none. `cache` is the home's word that a ring would be
-    a restart instead (§4.10 *A lapsed cache is started again, not rung*, TD-467:
-    `agent_common.cache_restarts` on a record of its own host). `modal_limit` is the home's word that a
+    handed to a seat*) — so the sentence names none. `modal_limit` is the home's word that a
     `limited` record's cap is a modal rule's, a dialog with no reset (§4.3 *The limit dialog is read off
     the screen*: `agent_common.limit_is_modal` on a record of its own host). `held` is the home's word that the
     record is a seat held by its team's stop (§6 rule 3 *A stopped team's seats are held*, TD-1564): `{by,
@@ -1681,7 +1677,6 @@ def read_when(
                 rings=rings,
                 refills=refills,
                 lapses=lapses,
-                cache=cache,
                 modal_limit=modal_limit,
                 held=held,
             )
@@ -1698,7 +1693,7 @@ def read_when(
     assert s is not None  # an absent record is answered above
     if (waits := _read_when_waiting(s, now, modal_limit)) is not None:
         return waits + tail
-    return _read_when_running(s, now, person=person, rings=rings, cache=cache) + tail
+    return _read_when_running(s, now, person=person, rings=rings) + tail
 
 
 def _read_when_filling(s: Session | None, extras: Mapping[str, Any]) -> str | None:
@@ -1777,7 +1772,7 @@ def _read_when_waiting(s: Session, now: datetime, modal_limit: bool) -> str | No
     return None
 
 
-def _read_when_running(s: Session, now: datetime, *, person: bool, rings: bool, cache: bool) -> str:
+def _read_when_running(s: Session, now: datetime, *, person: bool, rings: bool) -> str:
     """A session sitting idle: what the doorbell does about it."""
     if not s.told:
         return (
@@ -1790,8 +1785,6 @@ def _read_when_running(s: Session, now: datetime, *, person: bool, rings: bool, 
     # (review of PR #583)
     if not person and wake_budget_spent(s, now):
         return "lands without waking it: its wake budget is spent, read on its next look"
-    if cache:
-        return "started again on its brief within a tick, and reads it first"
     failed = s.doorbell_failed or {}
     if failed.get("at") and _at_or_after(failed["at"], s.since):
         # this idle stretch's ring did not land (§4.10 *The doorbell*, TD-1079): never *rung*

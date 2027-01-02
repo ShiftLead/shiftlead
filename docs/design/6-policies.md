@@ -273,7 +273,7 @@ is agent code and needs no grant; a session doing the same work does.
     at once on the login they name, whatever its usage. Whoever starts one chose the login, and may want the session open
     for when the account has room; at the tool's limit its state reads `limited`, and the gate pauses it as it does any.
     With a start time it waits, as *A start waits for its account* says.
-  - **The first shape's starts read the person's line alone**: rules 1, 2 and 7's restarts of a member and the
+  - **The first shape's starts read the person's line alone**: rule 1's restarts of a member and the
     fills of a team's own seats. None of them runs after the cut-over (§4.9e *What decides which shape runs*), and they
     go with the first shape (TD-2056), so they are left as they are.
 
@@ -294,21 +294,16 @@ is agent code and needs no grant; a session doing the same work does.
      than the record's is the end of the run a restart replaced, ignored whole. A kill (`pane`
      false) is a person's or a controller's act and is never undone; an exit after a wrap-up is an
      ending. **The ceiling**: `RESTART_CEILING` — three counted restarts of one session in two
-     hours (a wanted restart with new work is not counted: §4.9a *Inside the ceiling*;
-     `agent_common._counted`; one left out only for a push counts toward `RESTART_PUSHED_CEILING`, six
-     in the window, tested by rule 2 after this one, §4.9a *A pushed commit is new work*, TD-1900),
+     hours (what counts: §4.9a *What counts toward the ceiling*; `agent_common._counted`),
      `one_for_one` (only the session that exited, never its siblings).
      Each restart is appended to the record's `restarts: [{at, why}]` (home-owned, carried across
      the supersede so the count survives the restart it counts, and drawn for `RESTART_WINDOW` as
      the card's **restarted** chip, §4.5a; each replay's entry also carries
      `done: [{ref, pr}]` and `left: [ref]`, what the run it replaced reported and what it claimed
-     and did not close, from the old record's `progress`, and a wanted restart's `pushed: <sha>` where its
-     mark carried one (§4.9a *A pushed commit is new work*, TD-1900), which the new record does not keep but for
+     and did not close, from the old record's `progress`, which the new record does not keep but for
      its waiting claims, rule 5);
-     **the mail is kept**: every replay of the tick's — this rule's, rule 2's, rule 7's — is a `create` with `keep_mail` (§4.9b), so the closed run's inbox and outbox move
-     to the new record and a reply to an `ask` the run before sent — a reader's to a held PR's,
-     rule 11 — lands on a thread the new record holds; `why` is `crash`, `wanted` or `fill` (and
-     `start`, `schedule`, rule 7's `brief`, each named where it is written),
+     **the mail is kept**: every replay of the tick's is a `create` with `keep_mail` (§4.9b), so the closed run's inbox and outbox move
+     to the new record and a reply to an `ask` the run before sent — a reader's to a held PR's — lands on a thread the new record holds; `why` is `crash` or `fill` (and `start`, `schedule` and others, each named where it is written),
      and a replay that failed keeps its `why` and adds `error` (the text), so a failed entry still
      says what it was trying. **A lost brief** (§4.1 *A launch whose hook never comes is recovered*, TD-717): a supervised record marked *no hook since launch*, a seat included, is closed by the tick and replayed once on the next tick with `why: lost-brief`, counted in `RESTART_CEILING` and not in the fill ceiling, a seat's replay repeating its fill's context (the sorter's is never replayed, but filled afresh: §4.9f *A fill that ends with no answer*, *Built by TD-3636*); a record that came from such a replay and loses its brief again is not replayed and is the person's (*Inbox row: restart*, *brief lost twice*). At the ceiling the policy stops, writes `restart_ceiling: {at, count}`
      on the record, and the session is a person's: the card's slot says *restarts exhausted · 3 in
@@ -317,50 +312,17 @@ is agent code and needs no grant; a session doing the same work does.
      press and never on a session's behalf); an audit's run that ends as `other` and a job that comes to the person
      are each a notice read from its record (§4.4b, TD-3599). The Inbox row is the person's channel, and a manager
      reads the field.
-  2. **Wanted restart.** A supervised member carrying `restart_wanted` (§4.9a) that is `idle`, or
-     `exited` by a natural exit (`pane` true) — a kill or a Close, a person's or the stop time's,
-     is never undone, as in rule 1 — with **no stop time passed**, **not `early`**, not suspended,
-     **not gated**, with **nothing uncommitted and nothing unpushed** on its git fields (known, not
-     merely absent: an unknown git state is left alone) is closed if it is still there — the one
-     close a policy makes outside a wrap-up — and restarted as rule 1 does, under the same ceiling
-     (`why: wanted`); a close or replay that failed keeps its `wanted` entry with `error` and is
-     tried again by the tick. The tick writes `closed_for: {why: wanted, closed_at}` (rule 7's
-     `brief`) on the record after its own close, naming the `closed_at` that close wrote — a node's
-     own stamp for a node's member, taken from the close's reply. Any close the home runs clears
-     it, the local one and one routed to a node; a person's Close made at the node, which never
-     crosses as an act, writes a new `closed_at` that no longer matches. So a `closed` record is
-     the tick's to retry only when it carries the mark, the mark names its `closed_at`, and its
-     last entry carries the `error`; any other is a Close by someone else. One failed close is not
-     retried: a close routed to a node whose verdict never came back (the link dropped, or no
-     answer in time) leaves no mark, so if the node did close it the record reads as someone
-     else's Close and waits for a person — a stranded restart, never an undone Close.
-     With work left it is **not** restarted: one send of fixed text naming what is left (the dirty
-     files' count and the unpushed count, from the record, never a session's words), once
-     (`restart_blocked_sent_at`) — typed only into an idle member's empty composer on the home's
-     own host, as rule 4's line is; an exited one, or a node's, gets no line and its clock runs from
-     the declaration — and if the git fields still show work after `IDLE_NUDGE` the record carries
-     `restart_blocked: {at, dirty, unpushed}` and the same Inbox row lists it. The tick keeps
-     looking: the moment the git fields read clean and pushed — a person or a sibling pushed — the
-     restart runs and clears the mark itself, so `restart_blocked` is transient where
-     `restart_ceiling` is not: the ceiling stands until a person's Resume or Forget (save a seat's
-     plain fill mark, which lapses after the hour, rule 3), or until the
-     window holds fewer than `RESTART_CEILING` counted restarts (a `why: pushed` mark: fewer than
-     `RESTART_PUSHED_CEILING` by its own count, §4.9a, TD-1900) and the member declares a clean
-     `restart_wanted`, which rule 2 then acts on — the ceiling guards against a crash loop, not a
-     member that has worked for hours since — and rule 1 never restarts past it; a person's Resume
-     clears `restarts` with the mark, so a resumed session gets three fresh restarts, where the
-     tick's own supersede carries the list. An `early` one is the Inbox row at once, as §4.9a says:
-     a controller does not act on it, and neither does the tick.
-     **A person's restart.** What the tick would not do, a person can say in one press, and the
-     home then does it the tick's way: the **`restart`** RPC — a person's alone, as `set_settings`
+  2. **No rule.** A `restart_wanted` declaration (§4.9a) restarts nobody: it stands on the record for the person,
+     who restarts the member by the press below. A stage's session ends its stage instead (§4.9c). The number stays,
+     since the rules below are cited by theirs.
+     **A person's restart.** A person can restart a member in one press, and the home then does it the way rule 1 does: the **`restart`** RPC — a person's alone, as `set_settings`
      is (§5; no controller gains it: an `early` or a `repeat` one is the person's by §4.9a, and a
      manager that could restart its members past the marks would be the loop the marks catch) —
      on a supervised record that has a launch record and is `idle`, `exited` or `closed` — never one
      already marked `closed_for: {why: run_ended}`, refused *its run ended: start the team, or add one
-     from the form* (§4.9 *A member started from the form*, TD-1149) — **closes
-     it if it is still there under the same test the tick's own close makes** — the git fields
+     from the form* (§4.9 *A member started from the form*, TD-1149) — **closes it if it is still there only when** — the git fields
      known, nothing uncommitted and nothing unpushed; else refused by name with what is left (*git
-     state unknown*, *2 uncommitted*, *1 unpushed*), as a wanted restart is held — and **replays it
+     state unknown*, *2 uncommitted*, *1 unpushed*) — and **replays it
      from its launch record** as this rule replays one: the same name, directory, worktree,
      profile, role, team, lane, brief and start context (§4.3), `unattended` and `supervised` as the
      launch record says whatever the old record had become (a member a person took over with `ao
@@ -374,9 +336,8 @@ is agent code and needs no grant; a session doing the same work does.
      close ends the open `ask`s and `steer`s it put to the person (`asker_gone`, §4.10; one about a
      ledger id or a PR is orphaned instead, and the new record, holding the name, adopts it), while
      an `exited` or `closed` one is not closed again, so an exited member's open questions stand
-     and their answers reach the new record. **The new record starts fresh** otherwise: no
-     `out_of_work`, `progress`, `doing` or `lane_seen` of the old run. It **clears the marks the
-     person is answering** — `restart_wanted`, `restart_ceiling`, `restart_blocked` — and, as a
+     and their answers reach the new record. **The new record starts fresh** otherwise: no `out_of_work`, `progress` or `doing` of the old run. It **clears the marks the
+     person is answering** — `restart_wanted`, `restart_ceiling` — and, as a
      person's Resume does, **clears `restarts`**: the new list holds one entry, `{at, why:
      person}`, so a restarted member has three fresh restarts and the press never counts toward
      the ceiling it lifts (not `_replay`'s append: the same create, a list of one). Refused, each
@@ -396,7 +357,7 @@ is agent code and needs no grant; a session doing the same work does.
      (§4.5a, with the help saying which is which: *Restart puts it back in its team's run as its
      launch record started it, on a fresh prompt; Resume brings it back attended, under you*) —
      drawn for a record that is not a seat, and for a seat at the fill ceiling (the *fills
-     exhausted* row: Restart there clears the mark and rule 3 fills it, TD-1422), and on a `restart_blocked` row it answers with what is left — on the
+     exhausted* row: Restart there clears the mark and rule 3 fills it, TD-1422) — on the
      card's **more ▾** for a supervised `idle`, `exited` or `closed` record that is not a seat, and
      `ao restart <session>` (§4.7). **A manager's board line names the control and never asks for
      words**: *its restart row's Restart, or `ao restart <id>`* is what it writes beside a member it
@@ -725,8 +686,7 @@ is agent code and needs no grant; a session doing the same work does.
      sender, the person's included, less one it passed up — an answer to its own question is a seat's
      count alone, since a member reads its own on the doorbell; TD-1435: a read question is never rung again, since the doorbell rings only undecided mail) — and no
      declaration (a member that declared `none` is not nudged for its questions either: its brief reads its
-     inbox before declaring), no `restart_wanted` mark (its next move is the restart's: rule 2's, or the
-     person's for an early one, whose Inbox row and Queue card name it, TD-1863; so such a member writes no
+     inbox before declaring), no `restart_wanted` mark (its next move is the person's Restart; an early one's Inbox row and Queue card name it, TD-1863; so such a member writes no
      `idle_open` either, and rule 3's *open* cause never reads it, TD-1900), no pending, not
      gated, **no live subagent and no live background shell** (§4.2 *Working on its own*, the card's reading: its own work is
      running, and its card says *working*; TD-734, TD-761; the twenty minutes count from the later of
@@ -765,13 +725,8 @@ is agent code and needs no grant; a session doing the same work does.
      work* in the slot for a person or its manager to judge. **A stage's, a job's or an audit's session is never this
      rule's** (§4.9e): the stage pass nudges it, by a line of its own, before it may read it silent (§4.9c act 4
      *Nudged before it is replaced*, TD-3383), so one rule owns each session's nudge.
-  **What is left is judgement, and a seat holds it.** Four jobs a standing manager's round once held read
-  fields and scripts and no screen — the cadence check (agent-cadence's gate, §5 *The seams*;
-  `agent-cadence run check_cadence.py --json` gives a verdict per row), the held-path check (a merged PR's files against `held:`, the reader's reply in a
-  mailbox the home holds), the relay of `docs/cadence-changes.md` (a file as merged, a list of
-  headings) and the chase of an owed outcome (the record's `owed()`) — and they are rules 10, 11
-  and 12 below and rule 4's owed clause: each fixed text and a mark, an Inbox row where a second
-  failure earns one, none typed by a session. What is left reads a screen or weighs words: an
+  **What is left is judgement, and a seat holds it.** The chase of an owed outcome (the record's `owed()`) is rule 4's
+  owed clause: fixed text and a mark, typed by no session. What is left reads a screen or weighs words: an
   `ask` addressed to the manager, a permission on an unattended member (rare, since an unattended
   launch skips them — the Claude Code adapter's `--dangerously-skip-permissions`, §4.8; a profile's
   `permission_prompts: ask` or `all` does not, on a switched home a flow stage's or audit's `prompts`, §4.2a *On a
@@ -787,9 +742,7 @@ is agent code and needs no grant; a session doing the same work does.
   launch passes them all, and what still prompts is by construction what nobody pre-allowed — the
   judgement the seat is for; a second list in `org.yml` would be the same rule in two places, and
   the host agent matching a prompt's text is a policy acting on text (this section's first rule).
-  The second reading of the ledger goes with the round: rule 6 tells a dropped lease and an entry
-  that became pickable, and the member's own `none --why` names
-  what it saw and left. **On call is the default**: a definition with no `on_call` means the seat
+  The second reading of the ledger goes with the round: the member's own `none --why` names what it saw and left. **On call is the default**: a definition with no `on_call` means the seat
   for a manager of the `manager` role (§4.9: the template with a seat's shape is that role's, so
   another role's manager stands unless its definition says `on_call: true`), and every team takes
   the shape at its next Start, since the seat field is written at the create.
@@ -822,7 +775,7 @@ is agent code and needs no grant; a session doing the same work does.
      member is still idle and over. **A seat is never sent the line**: an `auditor`, `sweeper` or `fact-checker` seat keeps
      the bound its preset writes, and it shows on its card and on its `ao` replies, but a seat is not a member and ends by
      its own outcome. **A waiting claim is not in progress, for this rule and rule 4**
-     (TD-820; and for rule 7's boundary, TD-1485; rule 3, the flow's restart (§4.9c) and §4.10 still count it as in progress):
+     (TD-820; rule 3 and the flow's restart (§4.9c) still count it as in progress):
      a claim whose PR is open (the claim's `pr` or `review_pr`, TD-814) **and**
      whose next move is someone else's — the *waiting* reading of §4.2: an open `ask` or `steer` of
      the member's about that reference, or its ask held in a seat's `prs_waiting.asks`. A designer's
@@ -831,11 +784,11 @@ is agent code and needs no grant; a session doing the same work does.
      holding only waiting claims is between entries, and a designer — which holds designs open while
      their steers run, and so was never told — is told as a grinder is (TD-820: 955 of the
      designer's 4,105 requests in a week were over 300k). **A replay carries the waiting claims**:
-     every replay of the tick's that keeps mail (rules 1, 2 and 7, `_replay`) copies the old run's
+     every replay of the tick's that keeps mail (`_replay`) copies the old run's
      waiting claims onto the new record, as a succession carries its claims (§4.9, TD-706), each
      stamped with the replay's `at` — a renewal of the lease, which §4.8 *A claim is a lease* reads as
      claiming again — so no other member takes a design whose steer is still running; `left` names
-     the claims that were not waiting, and a person's **Restart** still starts fresh (rule 2). A
+     the claims that were not waiting, and a person's **Restart** still starts fresh (rule 2 *A person's restart*). A
      steer that lapses or is answered meanwhile reaches the new run by the kept mail (§4.10 *A
      question about a reference outlives its asker*). The new run reads its carried claims first
      (`ao status --json`, its own `progress`) and its own PRs — its carried claims' `pr` and `review_pr`, and
@@ -848,8 +801,7 @@ is agent code and needs no grant; a session doing the same work does.
      the 200k bound)* beside the unread line (§4.10 *Busy for hours*), and its brief says what that
      means — finish the entry in hand, then declare; for a manager, end the round with the
      declaration in place of `ao wait` (§4.8 *The manager's restart at the bound*). The
-     declaration is the member's (§4.9a *A run that ends with work left*, §9 invariant 14) and
-     rule 2 restarts it. Ordered as the doorbell is: a wrap-up under way or a gate pause beats
+     declaration is the member's (§4.9a *A run that ends with work left*, §9 invariant 14), and the restart is the person's press (rule 2). Ordered as the doorbell is: a wrap-up under way or a gate pause beats
      it, and a member that has declared already (out of work, a restart wanted) or is a seat is
      not sent it; a member on a node is not told yet, as rule 4's is not. The reply clause is read
      at the home: a read a node serves alone carries none. **Not compaction**: Claude Code
@@ -858,56 +810,13 @@ is agent code and needs no grant; a session doing the same work does.
      the bound restarts, which every adapter can do, and compaction stays what a person types into
      their own session. The reading is drawn whether or not a bound is set (§4.5 *The card's
      anatomy* row 4, `ao status -v`).
-  6. **New work in a lane.** A member that declared `out_of_work` is never sent to (§4.9a), and
-     filing a ledger entry sends no mail, so the tick tells a finished member that its lane gained
-     work. For a supervised member, not a seat, carrying `out_of_work`, the tick keeps
-     **`lane_seen: {at, ids}`** (home-owned) — written on the first tick after the declaration as
-     the ids of the entries in its repo's ledger reading (§4.4 *Repo facts*) that **match its
-     lane**, and cleared with `out_of_work`. An entry that settles (§4.4 *A new entry settles
-     before it is pickable*, TD-707) matches no lane until it has settled, so it is
-     told when a member may take it. An entry marked `waiting` (§4.4 *An entry says what it waits for*, TD-715) is withheld the same way, and told when its `until` day comes or its gate is lifted. **The first write is the ledger as it stood at the
-     declaration**: the ledger (a file or a directory, §4.4 *Either layout*) as the last commit of `origin/<default>` before
-     `out_of_work.at` held it, read from the checkout's history, so an entry merged between the
-     declaration and the first tick that looks is new and is told; an entry the checkout's reading
-     holds and that ref's tip does not (a branch checked out at the home) is written into it
-     untold, so neither that tick nor a later one tells as new an entry the checkout held at the
-     first write and `origin/<default>` does not. That is the first write's alone: an entry that
-     appears in the checkout's reading only after it (a person's session checking out a ledger branch) is
-     told once, as any new id is, though its note's *read the ledger on `origin/main`* will not
-     find it there — the ledger read is the checkout's for an entry only the checkout holds (§4.4 *The
-     ledger is read against origin, as the board is*); where the history cannot be read, the
-     reading at that tick. **A work order is never in the first write**: a decided line or a red PR's
-     order that sat unclaimed while its member declared is told on the next tick — save one the member
-     itself reported `done` (a `pr:<n>` by its ref or a `done`'s `pr`) while the reading that holds it,
-     the board reading's `at` for a line and the PR reading's for a PR, was taken no later than that
-     `done`: it is kept out of `lane_seen`, untold, so the line or PR the member just closed, still in a
-     reading up to `REPOS_EVERY` old, is not told back to it after each `none`, and a reading taken
-     after the `done` that still holds it (the close did not land) tells it once (TD-1389); **and save one the member
-     itself released** — one its record carries a **`released`** mark for, `released: {ref: {at_drop, told}}` on the
-     **record** (home-owned, not in `lane_seen`, which a claim and a `none` clear): the `ao progress drop` handler
-     writes it only where the caller is the member itself (the caller as the home receives it, a node's forwarded
-     one included, compared with the record's address) (a person's drop of its claim writes none: both read
-     `source: declared` on the entry, so the entry cannot tell them apart and the mark does; the tick's closure of an
-     extra never passes the handler, so it writes none either), both values the order's `Decided:` text and date as the repo reading holds them
-     at the drop (`null` for a `pr:<n>`, which keeps none) — `at_drop` never changes after, and `told` is the last
-     answer told to the member. It is written only where the drop applied (not a repeat), on a `board:` or `pr:`
-     ref, and where the home's reading holds the order (a node's member's `progress` is forwarded to the home, §4.4a
-     *A node forwards; the home answers*, so the home's handler writes every mark); the mark is home-owned (`HOME_OWNED`); the member's next claim of that ref clears it, and so does a
-     reading that no longer holds the ref (the line closed), removed by the tick's pass over every record of the repo, at work or not (the
-     join's, below) — a reading that carries `error`, or none, removes no mark; it ends with the record, is carried with `lane_seen` when a record is
-     renamed — `_carry` copies it beside `lane_seen`, a restart that renames among them — and a restart that keeps
-     its name carries none. Such an order is written into
-     `lane_seen` untold, with no reading's bound — in `lane_seen`, not out as a `done` one is, so a sibling's
-     release of it can be told (below, which reads only ids `lane_seen` holds) — and a re-answer between two
-     declarations is not taken as the baseline. A drop leaves the line or the PR open on purpose and its `--why`
-     already says why the member left it, so it is not told back to the member after each `none` (TD-1590,
-     ledgerboard's grinder rung four times in ten minutes for a line it had dropped). It is told to that member
-     again once, as news, when the line's `Decided:` text or date differs from the mark's `told` (the person
-     answered again: a work order's key survives a re-decide, §4.4 *Board write-back*) — `told` then takes the new
-     answer, advanced only in the step that sends the note, after the gates and the lease test, so a gated member
-     is told once its gate clears, and a third answer is told once again — or as another's release is (below), a sibling that claims and
-     drops it; a `pr:<n>` is told again only by the latter. A restarted
-     member that keeps its name is a new record with no such mark, so the order is its news once again. **A lane word matches by the entry's header, never its prose**: with
+  6. **No rule.** No member is told that its lane gained work: a member that declared `out_of_work` is sent
+     nothing (§4.9a), and the home offers an entry to a fresh session of its stage (§4.9c *The home acts only where no
+     session will*). The number stays, since the rules below are cited by theirs, and **the reading of which entry is
+     pickable**, cited as rule 6's, is kept here (§4.9c *Ways in*). An entry that settles (§4.4 *A new entry settles
+     before it is pickable*, TD-707) matches no lane until it has settled, and one marked `waiting` (§4.4 *An entry
+     says what it waits for*, TD-715) matches none until its `until` day comes or its gate is lifted.
+     **A lane word matches by the entry's header, never its prose**: with
      pickable derived (§4.4 *Repo facts*), `design-first` is a pickable entry with `Kind:
      design-first` — a decision owed to the designer is that `Kind:`, never a `decision (designer)`
      item (TD-1296), and a decision on an entry's `Blocked by:` matches no lane: the person's,
@@ -932,22 +841,18 @@ is agent code and needs no grant; a session doing the same work does.
      narrowed by a lane's `owner:<word>` as an entry is. **The design's own designer first**: of the designers to
      reach, the one whose own `progress` names TD-n in its latest word (`claimed` or `done`, the design PR's merge
      being a `done`; never `dropped`), the newest such word winning, is the order's `for` — and the line matches that
-     record's lane alone — rule 6 tells it and no other designer; with no such record it
-     matches every designer's lane. A designer whose record carries a `released` mark for the line (its own drop,
-     above) is not *to reach* for that line while the line's `Decided:` equals the mark's `at_drop`, so a repo whose
+     record's lane alone; with no such record it
+     matches every designer's lane. A designer whose record carries a `released` mark for the line (its own drop, below) is not *to reach* for that line while the line's `Decided:` equals the mark's `at_drop`, so a repo whose
      only designer dropped it sends it to `free-pick`; once the person answers again it differs, the designer is *to
-     reach* once more and stays so (`at_drop` does not move) until it drops the line again, and the line is told to
-     it once, as above, if it is then the line's `for` or the line has none. A designer that carries a mark for a line
-     that has no `for` still has a lane that takes the line, so the team card and rule 13 count it, while
-     rule 6 tells it nothing, accepted; a restart that keeps its name carries no mark, so the started designer is
-     *to reach* and told, with no loop. The mark is read on the current record alone: a restart that keeps
+     reach* once more and stays so (`at_drop` does not move) until it drops the line again. A designer that carries a mark for a line
+     that has no `for` still has a lane that takes the line, so the team card and rule 13 count it; a restart that keeps its name carries no mark, so the started designer is
+     *to reach*. The mark is read on the current record alone: a restart that keeps
      its name carries none. **Across a restart** a superseded
-     record (one carrying `superseded_by`: rule 2's start, a resume) never counts: its words **on TD-n**
+     record (one carrying `superseded_by`: a restart's, a resume) never counts: its words **on TD-n**
      that decide `for` are read along the record's line of successors (`superseded_by`), the newest record of that
      line standing for it, since a restart carries only `claimed` words and the `done` on TD-n stays on the ended
      record. Once an ended record is removed (at its keep, §4.4 *An ended unattended record goes by how it ended*, TD-3025; §4.10) its words go with it and
-     `for` falls back to every designer, accepted: the line is then news to each. A designer at work on another entry is not told (rule 6 tells only a member
-     out of work) and takes the line at its next pick, work orders first (§4.8); a busy or stuck `for` holds the
+     `for` falls back to every designer, accepted. A designer at work on another entry takes the line at its next pick, work orders first (§4.8); a busy or stuck `for` holds the
      line as long as its own entries wait, accepted, since rule 13's *stuck work* reads the line's age as any
      work's. The join is run **every tick**, on the event loop, over the stored board orders, the ledger reading
      and the repo's records (a node's included, as the lanes' peers are read), and writes the stored orders only
@@ -957,8 +862,7 @@ is agent code and needs no grant; a session doing the same work does.
      them — the tick's refresh and a press's re-read of the board — joins them first, before it stores them and before
      the refresh's comparison of old and new). When
      `for` changes (that record gone past every start's reach, its word on TD-n a `drop`, its `released` mark for the line
-     written) the line matches the lanes it now matches and is news to each, as an entry that enters a lane is
-     (`lane_seen` is the lane's memory, below). The line's lane is the repo reading's, written on its work order
+     written) the line matches the lanes it now matches. The line's lane is the repo reading's, written on its work order
      (`lane: design-first`, `design: TD-n`, `owner` from TD-n, and `for: <record address>` where one is — `id@host`
      for a node's record, as `_successor` addresses one — beside `refs`),
      computed where the tick joins the board's orders to the ledger reading and the repo's records, stored on the
@@ -982,53 +886,20 @@ is agent code and needs no grant; a session doing the same work does.
      (so `[free-pick, owner:grinder]` is accepted where `free-pick` beside a reference is refused),
      and it is never counted, nudged about or offered to `ao progress` as something held; the
      brief's `{lane}` slot leaves it out (and the count and the nudge leave `design-first` out as
-     they leave `free-pick`), and the lane as written (the card, `ao team list`) shows it. When a
-     later reading holds a matching id that `lane_seen` does not — an entry filed since, or one
-     that has become pickable, its blocker archived or its decision made — and the member is
-     **live** (not `exited`, not `closed`), with no wrap-up asked, no stop time passed, not gated
-     and not suspended, the home delivers **one `note` from `system`** into its inbox: *your lane
-     gained n entries since you declared out of work: TD-180, TD-181, TD-183 — read the ledger on
-     `origin/main`, then claim one or declare again* — the ids from the reading, five at most and
-     *and n more*, nothing a session wrote — and adds them to `lane_seen`, so an entry is told
-     once. **`lane_seen` is the lane's memory, never the ledger's**: on every reading, an id in it
-     that the reading holds and the lane no longer matches is removed, its drop mark under
-     `dropped` removed with it, for a live member and a gone one alike, so an entry that leaves
-     the lane and comes back is news once more — a live check whose `event (live…)` gates were
-     lifted, a `Blocked by` that reopened and cleared, an `Owner:` that moved away and back; an id
-     the reading does not hold is kept, since an entry absent from the ledger reading is archived
-     or origin's moment, not the lane's. The reading is one function (`sessionorc.work`),
-     the memory pruned and the news read in one pass, so its readers never disagree on what is new; it keys on the id alone, since
-     *matches the lane now and did not when last seen* is what being news means, and no kind or
-     workability is written beside the id. The promote tells nobody itself: it is one of the ways
-     an entry comes back, and the reading sees them all. **Unknown is not *not live***: until the
-     promote's first reading since the host agent started, no live commit is known, and a reading
-     taken then gives each live check the `live` its checkout's last reading gave it (`no` for one
-     that reading did not hold), so a restart never changes a live check's *not live #n* words
-     (TD-516); since TD-1437 the reading holds nothing, and a live check's lane is its gate's. It is mail, so the doorbell is what
-     wakes the member, under every rule the doorbell has (§4.10: hook-confirmed idle, an empty
-     composer, a pending stop beats it, **one unit of the wake budget**), and a node's member is
-     reached as any mail reaches it. What the member does is its own: a claim clears
-     `out_of_work` as it always has (§4.9a), and a second `none` is a declaration like the first.
-     **Not covered, on purpose**: an entry that was in the ledger when the member declared — one a
-     sibling held and dropped, one that came off the board — is not new by this rule; the one
-     case that is a fact on the records is this rule's: an id in `lane_seen` that still matches
-     the lane and whose lease a sibling released — a `dropped` entry in the `progress` of any
-     other record of the same repo, its `at` later than the member's `out_of_work.at` — is told
-     once, in the note a new id is told in and counted with them (*TD-108 (dropped by
-     grinder-ao-2)*), the release's instant kept beside the id in `lane_seen` (`dropped: {id:
-     at}`) so a second look at the same drop tells nothing and a later drop of the same id is told
-     again; an id a live record has claimed since, its lease unexpired, is not told while that
-     lease holds — the entry is its holder's, and a new id a live record of the repo holds such a lease on when
-     the reading first finds it (a decided line its sibling claimed before the declaration, which the first
-     write leaves out) is written into `lane_seen` untold, so only its release is told, as a dropped lease, and a
-     lease that lapses unreleased is not (TD-899; under a format-3 flow the lane is told nothing either: the home
-     itself offers the entry again to a fresh session of its stage, §4.9c *The home acts only where no session will*); an entry that came off the board is *has become
-     pickable*, above, already. **An exited or closed member is not written to**, and its
-     `lane_seen` is kept all the same: nothing is started for what its lane gained. The ledger read is
-     against origin (§4.4 *The ledger is read against origin, as the board is*), the checkout's only for an
-     entry only the checkout holds, so an entry counts from the moment either holds it.
-  7. **Brief changed.** A member reads its brief once, at its start; a restart replays the brief's
-     files, not the prompt its first start was handed. Two halves. **A replay reads the brief's
+     they leave `free-pick`), and the lane as written (the card, `ao team list`) shows it.
+     A **`released`** mark, `released: {ref: {at_drop, told}}` on the **record** (home-owned, `HOME_OWNED`), is what
+     says a member itself let a work order go: the `ao progress drop` handler writes it only where the caller is the
+     member itself (the caller as the home receives it, a node's forwarded one included, compared with the record's
+     address; a person's drop of its claim writes none), both values the order's `Decided:` text and date as the repo
+     reading holds them at the drop (`null` for a `pr:<n>`, which keeps none). It is written only where the drop applied
+     (not a repeat), on a `board:` or `pr:` ref, and where the home's reading holds the order; the member's next claim
+     of that ref clears it, and so does a reading that no longer holds the ref, removed by the tick's pass over every
+     record of the repo, at work or not — a reading that carries `error`, or none, removes no mark. It ends with the
+     record, and is carried when a record is renamed (`_carry`).
+
+  7. **No rule.** A change to a brief's files restarts nobody and is said nowhere: a session reads its brief once,
+     at its start, and the next session started on it reads it as it then stands. The number stays, since the rules
+     below are cited by theirs, and what is cited as rule 7's replay is kept here. **A replay reads the brief's
      files again.** The client that composes a brief (§4.8) hands the create, beside the filled
      `prompt`, what it was made from — **`prompt_from: {base, slots}`**: `base` the template's path
      as installed (a role with no template: the repo's brief), and each slot, in the order it is
@@ -1036,7 +907,7 @@ is agent code and needs no grant; a session doing the same work does.
      empty) or `{text: …}` (the lane, the techlead's and the manager's ids, the seat's primer's
      path, `none`), with **`prefix`** the §4.9 Project block put in front as it stands — and the
      launch record keeps it; a prompt a person typed whole (`ao new --prompt`, the form's Opening
-     prompt) sends none. A replay — rules 1, 2 and 3, and this one — fills `base`'s slots from those
+     prompt) sends none. A replay — rules 1 and 3, and *A person's restart* — fills `base`'s slots from those
      files and texts, plain replacement of the slot's name and nothing else, and hands that to
      `create`; where `base` is the package's template (its `slots` name `{repo}`), any placeholder
      of `base` (lower-case letters alone between `{` and `}`) the record's `slots` do not name is
@@ -1045,11 +916,8 @@ is agent code and needs no grant; a session doing the same work does.
      a **layout slot** (§5 *The seams*: `{gate}`, `{test}` …) left in the filled text that `slots` does not name
      makes the record's replay take the stored prompt instead, since one repo's layout is no file
      beside the package's template (TD-588); such a member keeps its old brief, stage-brief edits
-     included, until the team's next start or Apply. A record
-     carrying **`relaunch: {at, lane, review, profile}`** (§4.9c *What this replaces*) is restarted under this rule's
-     conditions as one carrying `brief_changed` is, save that a declaration of `out_of_work` does
-     not hold it back and a waiting claim still counts as in progress (§4.9c; the entry boundary
-     below is the `brief` trigger's alone). The host agent's own code (`sessionorc`) knows a file and a slot and no role, template or team, and
+     included, until the team's next start or Apply.
+     The host agent's own code (`sessionorc`) knows a file and a slot and no role, template or team, and
      never reads a definition. A file inside a checkout is read **as merged** —
      `origin/<default>:<path>` as last fetched — so a branch checked out there is never a running
      team's brief; the template is the installed package's, so it is what was promoted. *Origin's
@@ -1057,283 +925,27 @@ is agent code and needs no grant; a session doing the same work does.
      no origin is read from disk. A file that cannot be read, a launch record with no `prompt_from`
      (`ao new --prompt`, a record written before this), or a member on a node (its files are that
      host's, and the home reads its own disk) replays the stored prompt — the one the last create
-     was handed, a refill included — and the `restarts` entry says so (`prompt: stored`). **The tick
-     sees the change.** The record carries **`brief: {at, sources: [{path, sha}]}`** (home-owned),
-     written at each create from the files as they were read; on the reports' cadence the home reads
-     each source the same way and, when one differs for **ten minutes** (`BRIEF_SETTLE`: a run of
-     merges is one change), writes **`brief_changed: {at, paths}`** (`at` when that difference was
-     first read), cleared by the next create under the name or when the files read as recorded
-     again; a source that cannot be read now is no change. A replay of the stored prompt writes no
-     `brief`. The card and `ao status -v` say it (§4.5a **brief changed** chip). Then, as rule 5
-     does and in the same two ways. **A changed brief applies at the next entry boundary, never
-     mid-entry** (TD-1485): the boundary is rule 5's — the member holds no claim in progress, a
-     waiting claim not counting (rule 5) — so a designer whose design waits on its steer or its
-     reader is between entries, and one whose rounds are still running is not. A member that is
-     **`working`** is not interrupted — every `ao` reply it makes ends with *(your brief changed —
-     it applies from your next entry: finish the one you hold, merged, dropped or waiting, then
-     `ao progress restart --why "brief changed"`)*, and rule 2 restarts it on its word — a word said
-     while the record carries the mark is never *early*, and a member that has declared, or a seat,
-     is not given the clause; a member that is **hook-confirmed `idle`, holds no claim in progress
-     (a waiting claim not counting, as for rule 5; the replay carries it), has declared nothing,
-     and has nothing uncommitted or unpushed** (known, as in rule 2) **is restarted by the tick
-     itself**, closed first and replayed, `restarts: [{why: brief}]`, under the ceiling as
-     every replay is; a close or replay that failed keeps its `brief` entry with `error`, counts
-     toward the ceiling, and is tried again by the tick, while a Close by anyone else is never
-     undone. The same tick restart, under its precondition as it stood before TD-1485 (every claim in
-     progress: the shared test `tick_ready`, unchanged), serves §4.10 *A lapsed cache is
-     started again, not rung*: the doorbell hands it a member idle past the cache lifetime with a
-     long context, and the entry reads `why: cache`. Never a seat, never — for `brief_changed` — a
-     member that declared `out_of_work`, never an interactive session, never past a stop time, into
-     a wrap-up, a gate pause or a suspension, and not on a node yet, as rule 4's nudge is not. **A standing manager
-     (`on_call: false`) is under rule 5's context bound too** (§4.8 *The manager's restart at the bound*): a crash, this
-     rule and its own restart at that bound are what restart it. **Not covered, on purpose**: a team's first
-     start still reads a `brief:` from the checkout's working tree (§4.9); when that differs from
-     what is merged, the record says *brief changed* ten minutes later and the rule above brings the
-     merged text. `org.yml` is not a brief's file: a changed lane, profile or member is a person's
-     Start or **Members…**.
+     was handed, a refill included — and the `restarts` entry says so (`prompt: stored`).
+     Where the replay read its files, the record carries **`brief: {at, sources: [{path, sha}]}`** (home-owned),
+     written at each create from the files as they were read; a replay of the stored prompt writes none. Apply's
+     differences are read against it (§4.9c *Switching*). The record's **`relaunch`** mark (§4.9c *What this
+     replaces*) starts nothing by itself: the next replay under the name takes the newcomer's name from it.
+     `org.yml` is not a brief's file: a changed lane, profile or member is a person's Start or **Members…**.
 
   8. **No rule.** No team is started, and no row drawn, for work that reaches a team with nobody live: a team
      is started by the person or by its schedule (§4.9d). The number stays, since the rules below are cited by theirs.
   9. **No rule.** The home reads no team as finished, and closes none: a member's close is its lead's, the person's,
      or the stage's it held (§4.9c). A record under a wrap-up — `winding` (`wrapup_at`, `wrapup_sent_at` or a
-     `wind_down`) — is restarted by no rule: rule 7's changed-brief restart (`_brief_restart`), rule 1's lost-brief
-     replay (`_lost_brief`) and its restart (`_crashed`), and rule 2's wanted restart (`_wanted_restart`) all pass
-     over it. The number stays, as rule 8's does.
+     `wind_down`) — is restarted by no rule: rule 1's lost-brief
+     replay (`_lost_brief`) and its restart (`_crashed`) pass over it. The number stays, as rule 8's does.
 
-  10. **The cadence check** (`sessionorc.cadence`; the Inbox row from `ui/inbox.py`
-     `cadence_marks`). The script's verdict needs no reader, so the home runs it, not the
-     manager. A `done` whose PR's required checks had failed or were still running was refused at the
-     declaration (§4.8 *A `done` with a PR is told what its checks read*, TD-637, TD-658), so what
-     reaches this rule is a PR green or merged when declared — a later push that turns it red is this
-     rule's *fail* — and a derived `done`; an entry still carrying `ci: pending` from before TD-658 is
-     cleared by this rule's read at that head, as it was. The script's `ci` row reads an open PR as
-     the declaration does: where its base branch requires checks, it judges those and `cadence/precheck`
-     alone, and a run nothing requires that failed is a note, not a *fail*. A base that requires
-     `cadence/precheck` and nothing else counts here as one that requires no check (§4.9c *What the forge
-     itself refuses on main*), but a head with no such status is *unknown* there, `precheck` set or not. A
-     merged PR, and an open one whose base requires no check, is judged on every run on its head. With nothing required the
-     declaration takes every run too and names no failure as not required, so only a merged PR can
-     *fail* here on a failure its declaration named as not required: one declared while open against
-     a required set and read by this rule after the merge. For a supervised member, not a seat, each `progress` entry `done` carrying `pr` —
-     declared or derived, so a PR merged from the member's branch is one too (§4.4 *Repo facts*,
-     `reports.derive`) — that the record's **`checks: [{pr, at, sha, verdict, failed, told, row,
-     merged, read_by}]`** (home-owned) does not hold at that head is checked **at the home** on
-     the reports' five-minute cadence, detached as `seat_count`'s read is: the script run `--json`
-     in the registry root the record's `repo` names, at the home (a node's member's checkout is at
-     the same absolute path, §4.4a; a path the home cannot see, or a root without the script — a
-     repo not on agent-cadence — gives no reading), one PR per run; its exit of 2 (no such PR) ends
-     the reading, and an `unknown` verdict is kept and read again on the next cadence, nothing
-     told. The entry keeps the head it was read at, so a PR whose head moved is read again: the
-     head and the PR's state are read from the repo's PR reading (§4.4 *Repo facts*: its open PRs
-     and those it saw close, each with its head), so a PR is asked no more often than that reading
-     reads it, and only a PR the reading lacks is one `gh pr view` before the script; a head
-     neither can give is no reading. A merged PR's head no longer moves, and nor does one closed
-     unmerged, so its entry carries `merged` or `closed` (a PR found closed at the head it was
-     read at is marked so with no second run) and a settled read of it stands with nothing asked,
-     until the member's own new `done` names the PR — so a PR reopened after it was marked is read
-     again only at that `done` (a derived entry is written anew at every derivation, so its date
-     is no report). Of the PRs waiting, the one longest unread is looked at first. A pass takes
-     `told` away with `row`, so a fail after it is a first fail again. **`pass`** writes the entry
-     and nothing else. **`fail`** the first time for that PR — `told` empty — is one fixed line to
-     the member, rule 5's two ways: typed into the idle composer of an unattended member on the
-     home's own host (never into an attended session, invariant 5: it is told by the clause),
-     *[shiftlead] PR #842 failed the cadence check: review, ledger — fix it, then report `ao
-     progress done TD-257 --pr 842` again*, the row names from the script's `rule` field and never
-     its `detail`, and on a working member the clause at the end of every `ao` reply, *(PR #842
-     fails the cadence check: review, ledger)*, read at the home as rule 5's is; `told` marks it.
-     **The second** fail of the same PR — read again at a new head, or after a new `done` names
-     it, and still failing — or **a fail read on a PR already merged**, which no re-report cures,
-     is the **Inbox row: cadence check failed** (§4.5a), under *Needs you*, counted, `#842` a
-     link, the failed rows named, and `row` on the entry; a later pass removes the row and leaves
-     the entry as the record of what was read. **A PR closed unmerged** asks nobody: its fail is no
-     line, no clause and no row, and a row an earlier read set goes once the entry is `closed`.
-     Nothing can cure it, since a PR closed on purpose (a moot lift, a filing PR found moot) gets no
-     review a reader would pass, and its member's `done` or `drop` already said it is over. **The `review` row is still self-attested**: the
-     script proves the comment was posted before the merge, not that it was honest, and the home
-     adds beside the verdict what it alone knows — *read by techlead-ao-1* when a mailbox it holds
-     has an `ask` carrying `pr: 842` with a reply from the seat on its thread (§4.9b *The
-     reader*), *recorded* otherwise — and never says *verified*; the reader is kept on the entry
-     as `read_by` the first time the reply is seen, since mail is pruned and the read is not. `ao
-     status -v` prints the record's last check per PR; a member on a node is checked as any (the
-     script runs at the home) and told by the clause alone, as rule 5 tells it. **Not this
-     rule's**: a PR from a session with no `progress` entry naming it (a person's anchor — the
-     cadence is theirs to run). **The gate is agent-cadence's `check_cadence.py`** (§5 *The seams*; [ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), *Decision* 2; TD-1011): `check_cadence.py --pr <n> --json`, run in
-     the checkout (`cadence.check`) — in a repo that pins agent-cadence (dev-cadence TD-129) the pinned tree's,
-     through the resolver (`agent-cadence run check_cadence.py`, §5 *How the readers find agent-cadence*), and
-     only in a repo that keeps synced copies its own `scripts/check_cadence.py` — its rows kept as above, and a run that does not end in the script's time is no
-     reading. There is no `gate:` key and no repo without a gate: a repo that lacks the script is
-     unserved (§5), so the home runs no gate there and its review stage never merges; the Repo page
-     and `ao doctor` say *unserved: no gate*, and nothing is written on the record.
-  11. **Merged without its read** (`sessionorc.held`, the tick's `_held_pass` and `_held_line`;
-     the Inbox row from `ui/inbox.py` `held_mark`). `ao pr held <n>` is the author's own read of
-     its record's `review` against the PR's files (§4.9b *The reader*); whether a held PR merged
-     without the reader's reply, the home checks. For a supervised member whose record carries
-     `review`, each `done` with a PR — the member's own word or a derived one, since a declared
-     `done` stands in a derived one's place (§9 invariant 10) — is read at the home once the PR
-     has **merged**: the PR's changed files and its merge time (the paginated file list `ao pr held` reads,
-     renamed files' old names matched too, TD-1804, and `mergedAt` by its own call, five PRs a pass on the reports' cadence, the longest unread
-     first; a PR not merged yet is read again, a settled one no more — kept in memory, so a
-     restarted home reads each once more, and a PR merged longer ago than half the mail's
-     retention is settled unjudged, since the reply that would clear it may be pruned — in the
-     record's registry root at the home; the matching lives in `sessionorc.held`, where `ao pr
-     held` reads it, since the package rule runs one way) against the record's `held:` globs; a
-     PR touching none is not held, and the reading ends. A held one looks for its read **in the
-     mail the home holds**, link by link (`review_links`; the one-reader form is a chain of one,
-     §4.9c *What this replaces*): the PR is **read** when **every link whose paths it
-     touches** has, on the thread of an `ask` of the record's carrying `pr: <n>` addressed to that
-     link's reader — the seat, by its name, the match `ao pr held` makes (`addressed`) — a reply
-     from that reader, whatever it says, since a reader answers `pass`, `merged` or `findings` and
-     never stays silent (§4.9b); **or** one such thread holds a reply with the verdict `merged`,
-     since only the last reader holding the PR merges it (§4.9c); **or** one holds the person's
-     reply, where an ask went up past its bound and the PR became the person's, the rest of its
-     chain with it (§4.9c *What this replaces*); for `reader: person`, the same `ask` to the
-     person, replied by the person alone. So a chain's PR merged after its first reader's `pass`
-     and before its last reader's reply is a crossing, as a one-reader PR merged before its reply
-     is. `held.read_by(s, pr, files)` walks `review_links` against the PR's files, `addressed` (in
-     `sessionorc.held`, re-exported by `shiftlead.review`) matching each reply's sender and each
-     ask's addressee to a link's reader; the older `{reader, held}` reads as before. The mail read
-     is the record's own — its `ask` in its outbox, the reply in its inbox — and, since mail is
-     pruned, the `read_by` rule 10 kept on the PR's `checks` entry — one sender, so for a chain
-     the read of the one link it matches, and once mail is pruned a chain keeps that link's read
-     and no more. Neither found, **fifteen minutes after the merge** (`held.GRACE`: the reader
-     merges first and replies after, and the home may read in between), is a crossing, written to
-     the record as **`held_missed: [{pr, at, paths, told, dismissed}]`** (home-owned): the member
-     gets one fixed line, rule 5's two ways — typed into the idle composer of an unattended member
-     on the home's host, else the clause on its next `ao` reply, said once, `told` marking either
-     — *[shiftlead] PR #845 touched held paths (`src/sessionorc/agent_tick.py`) and merged without
-     the techlead's read — a held PR waits for `ao msg --kind ask --pr <n> <seat> "…"` and the
-     reply before the merge* — and the person gets one `system` note, FYI and uncounted, naming
-     the PR, the paths and the member, since a gate was passed and the person should know each
-     time; the **second** crossing by the same member — two entries on `held_missed` not
-     `dismissed` — is the **Inbox row: merged without its read** (§4.5a), under *Needs you*,
-     counted, each `#<n>` a link, Open the member, Dismiss marking the entries `dismissed`
-     (`clear_mark`; they stay, so no PR is a crossing twice). The home undoes nothing: a revert is
-     a person's word, or the reader's finding on a later thread. **Not a crossing**: a PR the
-     reader merged itself, which replied; a PR whose record carries no `review` (a person's own session's); a
-     PR merged before the record carried `review`; a files read that failed — no reading, read
-     again next cadence, never a crossing by default. A node's member is read as rule 10 reads
-     one.
-  12. **Conventions relayed** (`sessionorc.conventions`, the tick's `_conventions_pass`).
-     agent-cadence's SessionStart hook prints the new entries of `docs/cadence-changes.md` to a
-     session that starts, so only a session that outlives a change needs telling, and the tick
-     tells it as rule 6 tells lane news. For each registry root at the home whose checkout holds
-     `scripts/cadence_changes.py` (in agent-cadence's source `files/scripts/cadence_changes.py`, §5 *The seams*; in a pinned repo the pinned tree's, run through the resolver, §5 *How the readers find agent-cadence*, which reads agent-cadence's own changes, *In a pinned repo* below) — every served repo's — the home runs it `--json` on the reports' cadence — it reads
-     the file as merged, `origin/<default>`, as rule 7 reads a brief's file — taking each entry's
-     `heading` and `landed`; a root without the script, or whose origin has no default branch
-     (exit 2), gives no reading. On each supervised member record of that root, not a seat (every
-     fill starts cold, and the hook tells it) and not finished (`out_of_work`: never sent to, and
-     its next start is told at its start) and not `scheduled`, `exited` or `closed` (it runs again
-     as a new record, which the hook tells), the home keeps **`conventions_seen: {at, headings}`**
-     (home-owned), written at the first reading after the create as the headings whose `landed`
-     is at or before the record's `created` — an entry whose `landed` the script could not read
-     (`None`: the `git log` call failed or timed out) is left for the next reading — and when
-     that reading or a later one holds a heading `conventions_seen` does not, landed after
-     `created`, the member gets **one `note` from `system`**: *docs/cadence-changes.md gained 1
-     entry since you started: "2026-09-29 — a review comment's first line carries the verdict" —
-     read it on `origin/main`, then go on* — each as the script's `date` and `title` fields give
-     it, three at most and *and n more*, nothing a session wrote — and the headings join
-     `conventions_seen`, so each is told once. It is mail: the doorbell wakes the member under
-     every rule the doorbell has, one unit of the wake budget, and a node's member is reached as
-     any mail reaches it. A member restarted by any rule starts with no `conventions_seen`, is
-     written afresh at its create, and the hook has told it. **The manager's `relayed.json` is
-     gone**: nothing reads it, and neither the preset nor this repo's supplement names the step.
-     **In a pinned repo** (TD-1025) the changes are agent-cadence's own and arrive by a bump: the
-     repo carries no `docs/cadence-changes.md` once migrated, and the bump PR's body lists the entries
-     between the two pins for its reviewer alone (dev-cadence's private plan *2026-10-25-pinned-not-synced*, *Decision* 7). **The script reads
-     them, not the home**, and the home's call is the same: the resolver runs the script from the tree
-     of the *checkout's* pin (§5), and the script reads the pin on **`origin/<default>`**
-     (`docs/cadence.toml` there, as rule 7 reads a brief's file) and the `cadence-changes.md` of the
-     agent-cadence commit it names, from the launcher's cache, never the repo: the commit's tree on disk
-     first, `trees/<commit>/`, else the launcher's bare clone of the source, `sources/<the first 16 hex
-     digits of the source's sha256>.git`. It imports none of the launcher's code: it finds both by the
-     cache's layout, which is the launcher's frozen interface, and makes its own clone or fetch under the
-     cache's one lock, `lock`, so a change to that layout or to the launcher's patterns is made in the script too
-     (in a tree with no pin on origin it reads as today, the repo's own file; run from inside the checkout it reads, as that checkout's synced copy is, the pin on origin is
-     not read: origin's file is the repo's own path as today, so once migrated it gives none, never exit
-     2, in `--json` and `--hook` alike, with no *behind* line; that copy runs only while the main
-     checkout is unpinned, since the hooks run the main checkout's pin, so a worktree branched before the migration runs the pinned tree's script once the main
-     checkout pins — in a session ShiftLead starts, or on the seed's current SessionStart line; under an
-     older line nothing runs, or the worktree's own copy, which says nothing (dev-cadence TD-149) — and
-     the wordings below for it stand), the lock taken only to clone or fetch (origin's pin commit in neither the trees nor the clone),
-     non-blocking with a 20-second deadline, a miss exit 2 — the walk's reads take none, as
-     `--hook`'s do; `source` and `ref` both come from origin's `[agent-cadence]` table, parsed with `tomllib` and
-     checked by the script's copies of the launcher's patterns, a table that fails either read as no pin; the clone is origin's source's,
-     and a walk commit naming another source is skipped as one the cache lacks.
-     In `--json`, when origin's pin commit has no tree on disk and is not in the clone, it is one fetch of the source bounded at 60 seconds (the cache's lock is held for it,
-     so this bound, not the launcher's 300, is what other launchers on the machine may wait), or with no clone one clone at the launcher's bound, once a run; one that
-     fails, or after which that commit is still absent, is exit 2, no reading this pass (an earlier
-     commit of the walk the cache lacks is skipped, never fetched for); its `ref` stays the repo's
-     `origin/<default>`; and a pinned root's run is bounded at the resolver's tree bound
-     (`cadence.TREE_TIMEOUT`, 330, which covers the lock's 20-second wait and a first clone's 300 seconds together, a fetch being 60; a first clone that
-     overruns the bound with the walk is retried on the next pass, which finds the clone made, accepted) rather than the 180 seconds an unpinned one keeps, a run past it no reading — per call: the
-     resolve that finds the tree is bounded on its own, so the first pass after a bump may spend both. A source that cannot be reached is tried again on each pass, each costing that root, and any launcher
-     waiting on the lock, up to the fetch's 60 seconds, or a
-     clone's 300 while there is none; passes never overlap (the tick starts one
-     only once the last is done), so it delays only this rule, which is accepted.
-     Its `--json` keeps today's shape, each `landed` being when the entry reached the repo — the commit
-     time, on `origin/<default>`, of the commit whose pin last brought it in (the migration's merge, a bump's, or the adopt
-     commit of a repo adopted pinned, which plays the migration's part throughout). It is read in one walk: the first-parent commits that change `docs/cadence.toml` on
-     `origin/<default>`, oldest first (so a bump merged with a merge commit lands at the merge), each pinned commit's file read once — the walk assigns `landed` only; the
-     entries listed are the headings of the file at origin's current pin — each heading given the commit where it last
-     came in — the first of its latest run of presence in the walk — so an entry withdrawn by a
-     rollback and brought back lands again at the rebump, and a member created inside the rollback is
-     told it, while one that already holds it in `conventions_seen` is not told twice. A commit in the walk that has no `[agent-cadence]` table, a ref that does
-     not parse, a pinned commit the cache cannot give (a force-pushed source), or one lacking
-     `files/docs/cadence-changes.md` is skipped, and a skipped commit neither starts nor ends a run: runs are over the readable commits, so a
-     heading first present at a skipped commit lands at the next readable one — later than it came, a
-     member created between the two told what its SessionStart hook may have printed, accepted. So `conventions_seen`, `created` and `sort` are read
-     exactly as above, and a member that outlives a bump is told what the bump brought. Every entry the
-     retired copy carried lands at the migration's merge: a member whose `conventions_seen` was written
-     from the copy holds those headings already, and one created before the migration whose first
-     reading falls after it — a window of one reading — is told them in one note, three named and *and n more*. The window is that one reading — or a first reading taken from a lagging, unpinned checkout, which
-     gives none — however long
-     the checkout lags: `sort` only adds to `conventions_seen`, so an empty reading from a lagging
-     checkout clears nothing, and a member created after the migration holds those headings untold as
-     landed before its `created`. One script serves both ends. Its `--hook` keeps today's
-     rule, a heading of origin's file not in the worktree's own, or dated within its 14 days — or absent from the file of the pin before the oldest bump commit within them
-     (a first-parent commit on `origin/<default>` whose `docs/cadence.toml` names another `ref` than its
-     parent's readable pin — so the migration and an adopt, whose parent has none, are never bump commits — by committer date — a settings edit to the same file is passed over), so the entries of
-     every bump in the window, written long before it, reach a session started after it (one `git log
-     --first-parent --since` of the file, each commit's `ref` against its parent's, one `git show` of the
-     oldest's parent's file, one read of the cache); where the cache lacks that parent's pinned commit the clause adds
-     nothing —
-     less its per-worktree marker: origin's file is that of origin's pin, and the worktree's own is its pin's (the
-     tree on disk, else the clone's object), or, in a worktree branched before the migration, its retired copy
-     (while origin holds no pin, a worktree's pin is not read and the unpinned rule stands: the migration
-     PR's own worktree, which has lost its copy, is printed every entry once, with that rule's line that its
-     `docs/` are behind), so once merged a migration tells only what it brought and a bump what it brought, with no walk of
-     every pin commit, only the bump lookup above; a
-     worktree whose own file cannot be read is told only what is dated within the 14 days.
-     Its *behind* line is the worktree's pin against origin's (*this worktree pins `<old7>`, `origin/main` pins `<new7>` — rebase; `agent-cadence path cadence.md` prints the path of the rules it runs now*, before the migration *this worktree carries its own copy; `origin/main` pins `<new7>` — rebase*, and
-     before an adopt *this worktree runs no agent-cadence; `origin/main` pins `<new7>` — rebase*),
-     printed when the two pins differ unless the clone proves origin's pin an ancestor of the worktree's
-     (a clone lacking either commit proves nothing, so the line prints), entries or none, once per worktree per origin pin
-     (the pin joins the marker, printed or not). It fetches no source (the repo's own fetch,
-     TD-044, as today) and takes no lock (its child is stopped at 25 seconds; reading the clone's
-     objects needs none), so a commit the cache lacks says nothing there: a session starting while the
-     cache lacks origin's pin is told nothing but its *behind* line, and the home's
-     first reading, after its `created`, records those headings untold — accepted, as the checkout's lag is — while a member that predates
-     the bump is told by the home; the heading's format stays agent-cadence's (its parity row), never parsed a
-     second time here. That reading is agent-cadence's change, filed in its ledger; ShiftLead's half is
-     the note (TD-1046). Since the repo holds no file, and a member's worktree branched before the bump
-     resolves the old pin, **a pinned repo's note carries each told entry's `body`** (agent-cadence holds
-     an entry to three lines; the note names three at most, each body's lines joined by a space, a body over 300 characters cut to its first 300 and *…*), and names the file by the resolver's typed command (§5 *The seams*,
-     as the brief slots name the gate): *agent-cadence's cadence-changes.md gained 1 entry since you
-     started: "2026-10-27 — …": <its body> — after rebasing onto `origin/main`, `<python> <launcher>
-     path cadence-changes.md` prints its path; go on* — for a member on a node (`host` not the
-     home's), whose container has neither path, the command is `agent-cadence path cadence-changes.md`,
-     the link `ao host up` puts on its `PATH`. **The checkout's pin selects the script**, and
-     the home never moves the checkout: while it is pinned before agent-cadence's change, or has not yet pulled the migration (unpinned, its copy reads a file origin no longer has),
-     or holds a pin beside a `docs/cadence-sync.lock` (`cadence.pinned` false while the lock stands, so
-     its copy is read, though the hooks, by `cadence.hook_pinned`, run the tree), the old script
-     runs, gives no entries, and nobody is told — nor is a member created in that window told later of
-     what landed before its `created`. Once the checkout's pin carries the change, every later bump is
-     read from origin however far the checkout lags, so the lag matters once. Nothing warns of it, since
-     the same pin's SessionStart hook tells a starting session nothing either; the home logs a root's empty reading (entries, none) at info, pinned or
-     not, once per root while it lasts; no reading at all keeps today's line, now
-     carrying its reason (every exit 2 prints one as its last stderr line), and a pinned root whose tree cannot
-     be made, which today passes silently, logs *pinned, no tree: <why>* (the why from `cadence.tree`)
-     once per root and line.
+  10. **No rule.** The home runs no cadence check on a member's `done` and keeps none on a record. The stage merge,
+     the sync merge and the home's own merges run agent-cadence's gate before they merge (§5 *The seams*, §4.9c
+     *The merge gate under a flow*). The number stays, as rule 8's does.
+  11. **No rule.** The home reads no merged pull request for a missed read. A protected change is read by a review
+     stage of its flow or by the person before it merges (§4.9c). The number stays.
+  12. **No rule.** The home relays no convention change: a session reads the repo's conventions at its start
+     (agent-cadence's SessionStart hook, §4.3), and a stage's session is fresh. The number stays.
   13. **Stuck work** (`sessionorc.stuck`, the tick's `_stuck_pass`; TD-1470; Paul, 2026-11-06: *nothing asks
      whether open work has a live session able to act on it*). Every other rule acts on a session; this one
      asks of the **work**, each tick at the home, whether any live session is able to act on it, and where
@@ -1430,7 +1042,7 @@ is agent code and needs no grant; a session doing the same work does.
              (`parts`);
            - **its entry waits** for a date, an event or a decision, on a stage record with no holder (`gate`, with the
              wait's words; §4.9c *An entry that waits is offered no session*), or
-             behind an entry that still blocks it (*designed, not built*, TD-3768): not
+             behind an entry that still blocks it (`gate` with `on: entry`, *TD-3343 waits for TD-3507*): not
              read, whether its team is started or not, since nothing is to act until the wait ends. The same holds while
              its record waits for another pull request (`gate` with `on: pr`, *TD-465 waits for #437*; §4.9c *A finished
              pull request that waits for another*; *designed, not built*, TD-4432): the one waited for is read by itself;
@@ -1573,9 +1185,7 @@ is agent code and needs no grant; a session doing the same work does.
 
            **A snoozed row counts as a row.** The person set that pull request aside by their own press, and the snooze
            ends by its time, so no second row takes its place meanwhile; a snoozed question (*Never stuck*, below)
-           is another matter, since it was asked by a session that waits. The two rows a member's pull request could
-           have, *cadence check failed* and *merged without its read*, come from rules 10 and 11, which act on no
-           member after the cut-over (§4.9e).
+           is another matter, since it was asked by a session that waits.
 
          **While the home's login is unread** (§4.4 of that name) the row of a pull request not handed over, a fork's
          aside, does not say whose it is: it is treated as one of a repo not read, so nothing of it opens and its
@@ -1642,8 +1252,7 @@ is agent code and needs no grant; a session doing the same work does.
        with `stalled_ticks` at least 2 reads **`stalled`**, *`<name>` is `stalled?` — a request held past
        `STALL_AFTER` with nothing new on its screen*; a record whose restart waits on the person — one for
        which `agent_common.restart_waits_of` gives a mark that does not lapse (`lapses` false), the Inbox
-       restart row's own reading (an early or a repeated `restart_wanted`, a restart ceiling, a lost brief,
-       a held restart; a fill mark that lapses cures itself and is not this) — reads **`restart`**,
+       restart row's own reading (an early or a repeated `restart_wanted`, a restart ceiling, a lost brief; a fill mark that lapses cures itself and is not this) — reads **`restart`**,
        *`<name>` waits on your Restart: <word>*, `<word>` that function's short word, its `until` none
        (it never comes back on its own), in place
        of `idle` and of whatever reason `read` gives that record (`restart_ceiling` and `fills_exhausted`
@@ -1658,7 +1267,7 @@ is agent code and needs no grant; a session doing the same work does.
        since `<time>` with it open*, `<time>` the record's own idle start (`agent_common.idle_from`), the
        stamp's `since` keeping the clock's instant (*The clock*, below) (TD-1435's cause: a seat that read its asks
        and ends every turn on
-       them; making it act stays rule 4's and rule 6's, and this rule only says so once the wait is
+       them; making it act stays rule 4's, and this rule only says so once the wait is
        past). A **`needs_you`** actor is waiting on the person's own pending row (a permission, a
        question on its pane): the work is read as stuck as any, but its words are a line under that row
        wherever it is drawn, never a row of their own. Its members are the team's records that no newer record
@@ -1918,8 +1527,7 @@ is agent code and needs no grant; a session doing the same work does.
      line (a record with `scale`, its `line` naming a member line), the home asks whether the line is
      **short** at the events that change the answer, never on a timer: **an entry becoming pickable** in the
      line's lane (filed, or its block dropped — the team's lane reading — `ledger.in_lanes` (§4.4 *In a
-     team's lanes*), read home-side as the shape reads it — gaining an id it did not hold, a reading of its
-     own beside rule 6's `lane_seen`), and **a member of the line claiming** (`ao progress claim`, §4.8) while that lane
+     team's lanes*), read home-side as the shape reads it — gaining an id it did not hold, a reading of its own), and **a member of the line claiming** (`ao progress claim`, §4.8) while that lane
      still holds a pickable entry nobody holds; and the events that clear what held a fill back — a start of the
      team or a raised `max`, an extra closing, a session closing on the host, the balance mark or the usage gate
      lifting, the guard's ten minutes passing — which the tick reads as it passes: while a line is short with
@@ -1964,10 +1572,9 @@ is agent code and needs no grant; a session doing the same work does.
      its branch and the entry its PR, which the lane's next member finds as it finds any dropped claim's. At the close a claim of its not `done` is
      dropped (*extra closed*), as a succession drops one, so the lane reads its entry as nobody's; mail that
      comes to the held extra after waits in its mailbox for its next fill. Its record stays with its mailbox and its `scale`, never marked sat
-     out, so the line's next short event fills it again. An extra is never sent rule 6's *new work* note: out
-     of work, it closes, and new work fills whichever extra is held. Its out-of-work declaration ends only its
+     out, so the line's next short event fills it again. Out of work, it closes, and new work fills whichever extra is held. Its out-of-work declaration ends only its
      own run. A filled extra is otherwise a member:
-     rules 1, 2, 4, 5 and 7 apply to it (rule 1's restart replays the record and is no start of the crew; an
+     rules 1, 4 and 5 apply to it (rule 1's restart replays the record and is no start of the crew; an
      extra `exited` after declaring out of work is closed held, never restarted — one exited with work left kept as it stands, its claims with it, for a person to read), no start replays it — a person's start of the team (`ao team start`, Apply's *starts*) first reconciles its held extras to the merged `max`, writing the missing and removing the surplus (one with unread mail kept); a
      missing extra waits for that press, since its launch record is the one the line's next
      kept member would get (§4.9 *An extra*) — so a `max` changed while the team was down is read at its next such start — and a team that stops closes it with the rest, held for the next
@@ -3768,8 +3375,8 @@ is agent code and needs no grant; a session doing the same work does.
      step 4's are. Once reviewed, the bump goes on to step 4. A bump is the only mechanical PR since the
      lock's road left, so the home posts no SHIP comment of its own on any PR: `sync-check` signs only the
      gate's BLOCK (step 4).
-  4. **The gate** is rule 10's: agent-cadence's `check_cadence.py --pr <n>`. It is run in the
-     registry checkout, as rule 10 runs it: in a pinned repo the tree the registry checkout's pin names, through
+  4. **The gate** is agent-cadence's `check_cadence.py --pr <n>` (§5 *The seams*). It is run in the
+     registry checkout: in a pinned repo the tree the registry checkout's pin names, through
      the resolver (`agent-cadence run check_cadence.py`), and in a repo that keeps synced copies the default
      branch's copy of the script, `scripts/check_cadence.py`. In a repo whose tree is older than
      `OLDEST` the script is older than the shapes this build reads, so its exit code alone judges and
@@ -4275,8 +3882,7 @@ teams:
   refusal, of a claim or of `none`, is kept on the record as **`balance_refused: {at, ref}`**
   (`ref` null for `none`) — only when the member itself asked; a person's `--id` claim on its
   record is refused alike and leaves nothing to ring — so the clearing can ring it; a claim or a
-  `none` taken once the mark has gone removes it. While the mark stands the idle nudge and rule 6's
-  lane news pass a record carrying it by — an entry left untold is told once the line clears —. Never a pause, never a wrap-up, never a kill: work in hand goes on, which is what clears
+  `none` taken once the mark has gone removes it. While the mark stands the idle nudge passes a record carrying it by. Never a pause, never a wrap-up, never a kill: work in hand goes on, which is what clears
   the line.
 
   **Who is told**, once per crossing and once when it clears — a mark that comes and goes

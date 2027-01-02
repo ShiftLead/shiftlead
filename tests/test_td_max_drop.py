@@ -107,8 +107,8 @@ async def test_drop_extra_is_refused_touching_nothing(agent, tmp_path):
 
 @pytest.mark.first_shape
 @pytest.mark.integration
-async def test_a_dropped_extra_is_never_restarted_by_rule_1_or_2(agent, tmp_path):
-    """Review of slice 13: rule 2's `restart_wanted`, and an exit the wrap-up never reached, restart nothing."""
+async def test_a_dropped_extra_is_never_restarted_by_rule_1(agent, tmp_path):
+    """Review of slice 13: a `restart_wanted`, and an exit the wrap-up never reached, restart nothing."""
     await park_ticks(agent)
     async with LocalClient() as person:
         sid, rec = await _extra(person, agent, tmp_path)

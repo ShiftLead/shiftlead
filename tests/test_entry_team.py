@@ -9,12 +9,11 @@ from __future__ import annotations
 import json
 import subprocess
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 
 import pytest
 from conftest import park_ticks
 
-from sessionorc import ledger, mail, settle, work
+from sessionorc import ledger, mail, settle
 from sessionorc.client import AgentError, LocalClient
 
 NOW = datetime.now(UTC)
@@ -116,12 +115,6 @@ def test_a_settling_or_waiting_entry_that_needs_a_team_reads_as_that_first():
     assert all(e.get("needs_team") for e in got.values())
     assert settle.wait_refusal(got["TD-001"]).startswith(f"TD-001 waits until {TOMORROW}")
     assert settle.words(got["TD-002"], NOW).startswith("settles")
-
-
-def test_rule_six_reads_the_members_team():
-    got = _read(_entry(1, "db"), _entry(2, "ops"))
-    member = SimpleNamespace(lane=GRINDER, team="db", lane_seen={"ids": []})
-    assert work.reread(member, list(got.values()))[1] == ["TD-001"]
 
 
 def test_the_claim_refusals_in_their_words():

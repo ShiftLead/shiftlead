@@ -973,7 +973,7 @@ def test_each_state_row_kind_carries_its_own_controls_and_no_others(tmp_path, mo
 @pytest.mark.unit
 def test_the_restart_row_names_what_the_tick_could_not_restart(tmp_path, monkeypatch):
     """§4.5a **Inbox row: restart** (§6 *Keeping a team running*, TD-103 slice 5): a record at the
-    crash or the fill ceiling, one whose wanted restart is held by work left, and an `early`
+    crash or the fill ceiling and an `early`
     `restart_wanted` each raise one row — as old as the mark, beside any state row the record also
     has — with **Resume**, **Open** and **Snooze**. A superseded record raises none."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
@@ -985,26 +985,19 @@ def test_the_restart_row_names_what_the_tick_could_not_restart(tmp_path, monkeyp
         rec("ao-f", "exited", restart_ceiling={"at": at, "count": 6, "why": "fill"}),
         # the same seat once its plain mark lapsed (§6 rule 3, TD-1422): the mark is gone, and so is the row
         rec("ao-l", "exited", fill_lapsed={"at": at}),
-        rec(
-            "ao-h",
-            "idle",
-            restart_wanted={"at": at, "why": "long"},
-            restart_blocked={"at": at, "dirty": 2, "unpushed": 1},
-        ),
         rec("ao-e", "idle", restart_wanted=early),  # a mark older than `decided`
         rec("ao-x", "exited", restart_ceiling={"at": at, "count": 3}, superseded_by="ao-y"),
-        rec("ao-n", "idle", restart_wanted={"at": at, "why": "long"}),  # not early: the tick's to act on
+        rec("ao-n", "idle", restart_wanted={"at": at, "why": "long"}),  # not early: no row
         rec("ao-d", "idle", restart_wanted={**early, "decided": "early: nothing reported done this run"}),
         rec("ao-r", "exited", restart_wanted={**early, "repeat": {"ref": "TD-229"}, "decided": again}),
     ]
     got = state_rows_of(records)
     restart = {r["sid"]: r for r in got if r["row"] == "restart"}
-    assert sorted(restart) == ["ao-c", "ao-d", "ao-e", "ao-f", "ao-h", "ao-r"]
+    assert sorted(restart) == ["ao-c", "ao-d", "ao-e", "ao-f", "ao-r"]
     assert {r["row"] for r in got if r["sid"] == "ao-c"} == {"restart", "unpushed"}, "beside its state row"
     assert restart["ao-c"]["text"].startswith("restarts exhausted · 3 in 2 h") and restart["ao-c"]["at"] == at
     # the row reads exactly the card's line (§6 rule 3, TD-1422)
     assert restart["ao-f"]["text"] == "fills exhausted · 6 in 1 h · fills again after the hour"
-    assert "2 uncommitted and 1 unpushed" in restart["ao-h"]["text"]
     # an early one says what decided it, the home's words on the mark (§4.9a, TD-249 slice 6)
     assert restart["ao-e"]["text"] == "restart wanted · early — context full"
     assert restart["ao-d"]["text"] == "restart wanted · early: nothing reported done this run — context full"
@@ -3997,7 +3990,7 @@ def test_an_entry_closed_while_snoozed_is_listed_by_its_close_not_in_the_fold():
 @pytest.mark.unit
 def test_every_row_the_home_builds_carries_its_kinds_subject(tmp_path, monkeypatch):
     """TD-566 item 3: a state row is *<kind> · <what>* — the tool for a permission, the session's
-    name otherwise —, a restart row by the mark that raised it, a cadence row by its PR, the promote
+    name otherwise —, a restart row by the mark that raised it, the promote
     row by repo, a board row its head line before `Context:`, a trail row
     its *how*; and the find matches each."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))

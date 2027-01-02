@@ -1312,14 +1312,14 @@ def test_a_pass_up_that_reaches_the_person_warns_on_a_message_id(capsys, monkeyp
     assert "cannot open" not in capsys.readouterr().err
 
 
-def test_the_manager_brief_leaves_the_seat_the_wanted_restart_and_the_nudge_to_the_tick():
-    """TD-103 slice (5), design §6 *Keeping a team running* rules 2–4: the tick fills and closes
-    the techlead seat, carries out a wanted restart and sends the idle nudge, so the preset does
-    none of them by hand (each would race the tick); it reads the marks the tick leaves."""
+def test_the_manager_brief_leaves_the_seat_and_the_nudge_to_the_tick_and_restarts_nothing():
+    """TD-103 slice (5), design §6 *Keeping a team running* rules 3–4: the tick fills and closes
+    the techlead seat and sends the idle nudge, so the preset does neither by hand (each would race
+    the tick); a wanted restart no rule acts on, and it is never the manager's `ao new` (TD-4750)."""
     text = old_brief(pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/manager.md")
     assert "ao new --keep-mail" not in text and "ao new --supervised" not in text
     assert "**The host agent keeps the seat**" in text and "`seat_due`" in text and "why: fill" in text
-    assert "restart_blocked" in text and "**the host agent sends it one fixed line**" in text
+    assert "no rule restarts it" in text and "**the host agent sends it one fixed line**" in text
     assert "ao wait --timeout 3540" in text and "run_in_background: true" in text
     assert "**The exception is a member on another host**" in text  # the tick nudges no node's pane yet
 
@@ -1354,10 +1354,10 @@ def test_the_manager_brief_reads_the_records_each_round_and_ends_the_team_itself
 
 
 def test_the_manager_brief_names_none_of_the_four_jobs_the_tick_took():
-    """TD-258 slice 6, design §6 *What is left is judgement* and rules 10–12: the cadence check, the
-    merged-held-PR check, the relay of a convention change and the chase of an owed outcome are the
-    tick's, so the preset tells a manager to do none of them and to read the marks the policies leave instead. This
-    repo's own manager supplement is archived since the switch-over (TD-2531)."""
+    """TD-258 slice 6, design §6 *What is left is judgement* and rules 10–12: the chase of an owed outcome is the
+    tick's, and no cadence check, merged-held-PR check or convention relay runs (rules 10–12 have no rule), so the
+    preset tells a manager to do none of the four. This repo's own manager supplement is archived since the
+    switch-over (TD-2531)."""
     root = pathlib.Path(__file__).parents[1]
     text = (root / "src/shiftlead/briefs/manager.md").read_text()
     for gone in (
@@ -1370,12 +1370,11 @@ def test_the_manager_brief_names_none_of_the_four_jobs_the_tick_took():
     ):
         assert gone not in text, gone
     assert "one `ao send --wait` naming the PR" not in text
-    assert "`held_missed`" in text  # the template says it (TD-114)
     # rule 4 types into no node's pane, so the one line a manager still sends is to a member on another host
     assert "except to a member on another host" in text and "for the debt alone" in text
-    assert "`checks` in `--json`" in text and "`held_missed` on the member's record" in text
-    assert "**The reminder is the host agent's**" in text and "as a `system` note" in text
-    assert "say *recorded*, never *verified*" in text  # rule 10: the review row is self-attested
+    assert "**The reminder is the host agent's**" in text
+    assert "design §6 rules 10–12 have no rule" in text and "`held_missed`" not in text
+    assert "say *recorded*, never *verified*" in text  # the review row is self-attested
     steps = [ln[:2] for ln in text.splitlines() if ln[:1].isdigit() and ln[1:3] == ". "]
     assert steps == ["1.", "2.", "3.", "4.", "5."]  # the relay step went, the round's end is step 5
 
@@ -3016,33 +3015,6 @@ def test_status_v_marks_a_pr_that_is_no_longer_open_and_never_guesses(tmp_path, 
     assert "report: TD-066 → #158 · 1/1 done" in capsys.readouterr().out  # unmarked, never guessed
     assert cli.main(["--json", "status"]) == 0
     assert json.loads(capsys.readouterr().out) == [rec]
-
-
-def test_status_v_says_a_brief_changed_with_its_files(tmp_path, monkeypatch, capsys):
-    """Design §4.5a **brief changed**, §6 rule 7 (TD-217 slice 3): `ao status -v` prints
-    `brief: changed <when> (<files>)`, and `--json` carries the field as it is."""
-    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
-    monkeypatch.setattr(cli.hosts, "is_node", lambda: False)
-    rec = {
-        "id": "ao-x-m",
-        "name": "m",
-        "state": "idle",
-        "confidence": "hook",
-        "since": "2026-09-27T10:00:00Z",
-        "adapter": "shell",
-        "brief_changed": {"at": "2026-09-27T10:00:00Z", "paths": ["/r/docs/briefs/m.md", "/v/briefs/manager.md"]},
-    }
-
-    def fake(method, **params):
-        if method == "list":
-            return [rec]
-        raise AgentError(f"unknown method {method}")
-
-    monkeypatch.setattr(cli, "call_sync", fake)
-    assert cli.main(["status", "-v"]) == 0
-    assert re.search(r"brief:  changed \S+ ago \(m\.md, manager\.md\)", capsys.readouterr().out)
-    assert cli.main(["--json", "status"]) == 0
-    assert json.loads(capsys.readouterr().out)[0]["brief_changed"] == rec["brief_changed"]
 
 
 def test_ao_restart_prints_the_new_records_line_and_a_refusal_in_the_agents_words(monkeypatch, capsys):

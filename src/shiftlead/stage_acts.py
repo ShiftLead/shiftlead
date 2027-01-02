@@ -172,12 +172,16 @@ class Reading:
     holder: Holder | None = None
     may_start: bool = False  # the team is started, inside its schedule and not held by the usage gate
     within_size: bool = False
-    # its gates keep it waiting, so a record with no holder takes no *Pass* and no *Offer* (§4.9c *An entry that waits
-    # is offered no session*)
+    # its gates, or an entry that still blocks it and the record's `answer_over` does not hold, keep it waiting, so a
+    # record with no holder takes no *Pass* and no *Offer* (§4.9c *An entry that waits is offered no session*)
     entry_waits: bool = False
+    # what of its `Blocked by:` still blocks it besides gates and decisions (`workorders.blocked_behind`), which an
+    # offered answer writes on the record as `answer_over`
+    behind: tuple[str, ...] = ()
     holds_new: bool = False  # the team is over a Balance line, so no entry without a stage record is offered (§4.9d)
     pickable: bool = False
     work: EntryWork = EntryWork("none")
+    at_review: bool = False  # the record's stage is a review stage of its flow
     # the record's pull request is another login's the person has not handed over (§4.4c *One account on the code host*)
     pr_theirs: bool = False
     carried_open: bool = False  # a moved entry's carried work is still live, and it was not archived since the move
@@ -312,6 +316,11 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:  # noqa: C9
     # its holder opened one: never another login's, nor a job's, which wait for their own end (§4.9e, TD-3150)
     if may_carry(record, s.work):
         return "found-pr"
+    # a review with neither a branch nor a pull request would be offered nothing to read (§4.9c); one whose entry has
+    # an open pull request not yet read waits, and one that holds `merged` is left
+    bare = not (record.get("branch") or record.get("pr") or record.get("merged") or record.get("holder"))
+    if s.at_review and bare and waits is None:
+        return _SETTLED if s.work.state == "unread" else "nothing-to-review"
     return _SETTLED if settled else None
 
 

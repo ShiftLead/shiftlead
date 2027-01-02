@@ -201,13 +201,10 @@ async def test_no_restart_is_made_until_the_ok(agent, tmp_path, monkeypatch: pyt
     s = await _idle_member(agent, tmp_path, "t")
     s.unattended = True
     _stub(monkeypatch, gaps=LACKS_BOTH)
-    now = datetime.now(UTC)
-    s.restart_wanted = {"at": now.isoformat().replace("+00:00", "Z"), "why": "context bound"}
     before = list(s.restarts)
     with pytest.raises(AgentError, match="cannot run unattended here"):
         async with LocalClient() as c:
             await c.call("restart", id=s.id)  # the person's Restart
-    await agent._wanted_restart(s, now)
     await agent._replay(s, "crash", keep_mail=True)
     assert await agent._start_refused(s) and await agent._start_refused(s, "agentshell")
     assert not await agent._start_refused(s, "")  # a list: the pick tests it
@@ -222,9 +219,11 @@ async def test_no_restart_is_made_until_the_ok(agent, tmp_path, monkeypatch: pyt
     s.host, s.tool_lacks = agent.host, []
     _ok()
     _stub(monkeypatch, gaps=LACKS_BOTH)
-    _ok("usage", "limited")  # the tick after the OK makes the one still due
-    await agent._wanted_restart(s, now)
-    assert agent.sessions[s.id] is not s and [r["why"] for r in agent.sessions[s.id].restarts] == ["wanted"]
+    _ok("usage", "limited")  # the same press after the OK is taken
+    s.git = {"branch": "t", "dirty": 0, "unpushed": 0, "upstream": "origin/t"}
+    async with LocalClient() as c:
+        await c.call("restart", id=s.id)
+    assert agent.sessions[s.id] is not s and [r["why"] for r in agent.sessions[s.id].restarts] == ["person"]
     await asyncio.to_thread(agent.tmux.kill_session, s.id)
 
 
@@ -290,37 +289,22 @@ def test_a_persons_start_of_a_concluded_team_is_refused_before_it_closes_anythin
     assert any(p.get("unattended") and p.get("adapter") for p in asked)  # a seat written held is not asked
 
 
-@pytest.mark.parametrize(
-    "rule",
-    [  # rule 7 and the cache restart run on no record after the cut-over (§4.9e); a lost brief is still replayed
-        pytest.param("changed-brief", marks=pytest.mark.first_shape),
-        "lost-brief",
-        pytest.param("lapsed-cache", marks=pytest.mark.first_shape),
-    ],
-)
-async def test_each_of_the_ticks_brief_and_cache_restarts_asks_before_it_closes(
-    agent, tmp_path, monkeypatch: pytest.MonkeyPatch, rule: str
-) -> None:
+async def test_a_lost_briefs_replay_asks_before_it_closes(agent, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     from sessionorc import agent_common
 
     s = await _idle_member(agent, tmp_path, "c")
     now = datetime.now(UTC)
     s.confidence, s.since = "hook", (now - timedelta(hours=9)).isoformat()
-    s.context = {"tokens": agent_common.CACHE_FLOOR + 1}
-    if rule == "changed-brief":
-        s.brief_changed = True
-    elif rule == "lost-brief":
-        s.first_prompt_error = agent_common.FIRST_PROMPT_NO_HOOK
-    run = {"changed-brief": agent._brief_restart, "lost-brief": agent._lost_brief}.get(rule, agent._cache_restart)
+    s.first_prompt_error = agent_common.FIRST_PROMPT_NO_HOOK
     closed, replayed = AsyncMock(), AsyncMock()
     monkeypatch.setattr(agent, "_close", closed)
     monkeypatch.setattr(agent, "_replay", replayed)
     _stub(monkeypatch, gaps=LACKS_BOTH)
-    await run(s, now)
+    await agent._lost_brief(s, now)
     assert not closed.called and not replayed.called and not s.restarts and not s.restart_ceiling
     assert s.state == "idle" and await _pane(agent, s.id)
     _ok("usage", "limited")  # the same record, the OK given: the restart is the one that was due
-    await run(s, now)
+    await agent._lost_brief(s, now)
     assert closed.called and replayed.called
     await asyncio.to_thread(agent.tmux.kill_session, s.id)
 

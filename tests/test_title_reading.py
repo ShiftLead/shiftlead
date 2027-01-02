@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import park_ticks
 
-from sessionorc import agent_common, held, mail
+from sessionorc import mail
 from sessionorc.agent import IDLE_NUDGE, SEAT_IDLE_GRACE, HostAgent
 from sessionorc.client import LocalClient
 from sessionorc.models import Pending, Session
@@ -44,18 +44,6 @@ def test_the_read_when_sentence_rings_a_title_idle(confidence, told):
     assert untyped.startswith("lands; nothing is typed into this tool's pane") is told
     if not told:
         assert rung.startswith("lands; its idle is a guess from the screen") and untyped == rung
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(("confidence", "told"), TOLD)
-def test_a_lapsed_cache_and_rule_7s_precondition_read_a_title_idle(confidence, told):
-    """`agent_common.cache_lapsed` and `tick_ready` (§4.10 *A lapsed cache is started again*, §6 rule 7)."""
-    s = _rec(confidence, unattended=True, supervised=True)
-    s.since = _iso(NOW - agent_common.CACHE_LIFETIME - timedelta(minutes=5))
-    s.context = {"tokens": agent_common.CACHE_FLOOR + 1, "at": _iso(NOW)}
-    s.git = {"dirty": 0, "unpushed": 0}
-    assert (agent_common.cache_lapsed(s, NOW) is not None) is told
-    assert agent_common.tick_ready(s, NOW) is told
 
 
 async def _member(agent, person, tmp_path, name: str, confidence: str, **kw) -> Session:
@@ -109,8 +97,8 @@ async def test_an_agent_started_now_seeds_a_title_record_as_fed(agent, tmp_path,
 @pytest.mark.integration
 @pytest.mark.parametrize(("confidence", "told"), TOLD)
 async def test_the_tick_nudges_marks_and_tells_a_title_idle_member(agent, tmp_path, sent, confidence, told):
-    """Rule 4's nudge and rule 3's *idle · open work*, rule 5's context line, rule 10's cadence line
-    and rule 11's held line, each typed into a member idle by a title as by a hook."""
+    """Rule 4's nudge, rule 3's *idle · open work* and rule 5's context line, each typed into a member idle by a
+    title as by a hook."""
     await park_ticks(agent)
     now = datetime.now(UTC)
     async with LocalClient() as person:
@@ -127,32 +115,16 @@ async def test_the_tick_nudges_marks_and_tells_a_title_idle_member(agent, tmp_pa
         await agent._context_line(c, now)
         assert bool(c.context_sent_at) is told
 
-        k = await _member(agent, person, tmp_path, "k", confidence)
-        k.checks = [{"pr": 842, "at": "t", "sha": "aaa", "verdict": "fail", "failed": ["review"]}]
-        await agent._cadence_line(k, now)
-        assert bool(k.checks[0].get("told")) is told
-
-        h = await _member(agent, person, tmp_path, "h", confidence, review={"reader": "techlead"})
-        h.held_missed = [held.crossing(845, ["src/sessionorc/agent_tick.py"], "t")]
-        await agent._held_line(h, now)
-        assert bool(h.held_missed[0].get("told")) is told
-        assert {sid for sid, _ in sent} == ({w.id, c.id, k.id, h.id} if told else set())
+        assert {sid for sid, _ in sent} == ({w.id, c.id} if told else set())
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize(("confidence", "told"), TOLD)
-async def test_a_brief_restart_and_a_seats_close_read_a_title_idle(agent, tmp_path, monkeypatch, confidence, told):
-    """Rule 7's brief restart reaches its ceiling check (`_brief_restart`) and rule 3 closes a seat
-    that has run (`_seat_has_run`) on a title idle as on a hook idle."""
+async def test_a_seats_close_reads_a_title_idle(agent, tmp_path, confidence, told):
+    """Rule 3 closes a seat that has run (`_seat_has_run`) on a title idle as on a hook idle."""
     await park_ticks(agent)
     now = datetime.now(UTC)
-    monkeypatch.setattr(agent, "_window_full", lambda s, now: True)  # stop at the ceiling: no replay here
     async with LocalClient() as person:
-        b = await _member(agent, person, tmp_path, "b", confidence)
-        b.brief_changed = True
-        await agent._brief_restart(b, now)
-        assert bool(b.restart_ceiling) is told
-
         seat = await _member(agent, person, tmp_path, "audit", confidence, seat={"trigger": "every", "after": "6h"})
         seat.since = _iso(now - SEAT_IDLE_GRACE - timedelta(minutes=10))
         assert agent._seat_has_run(seat, now) is told

@@ -65,7 +65,6 @@ from sessionorc import balance as balance_mod
 from sessionorc import brief as brief_mod
 from sessionorc import build as build_mod
 from sessionorc import cadence as cadence_mod
-from sessionorc import conventions as conventions_mod
 from sessionorc import gatesweep as gatesweep_mod
 from sessionorc import held as held_mod
 from sessionorc import killed as killed_mod
@@ -85,7 +84,6 @@ from sessionorc import usage as usage_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import (
     BOARD_EVERY,
-    BRIEF_SETTLE,
     COMPOSER_LINES,
     CONTEXT_AGAIN,
     DERIVE_EVERY,
@@ -94,9 +92,7 @@ from sessionorc.agent_common import (
     FILL_WINDOW,
     GIT_EVERY,
     IDLE_NUDGE,
-    LANE_NEWS_NAMED,
     LAUNCH_KEYS,
-    LEASE_TTL,
     LIMIT_DIALOG_LINES,
     LIMIT_DIALOG_TRIES,
     MODEL_EVERY,
@@ -107,7 +103,6 @@ from sessionorc.agent_common import (
     REMOVED_GUARD_SECONDS,
     REPOS_EVERY,
     RESTART_CEILING,
-    RESTART_PUSHED_CEILING,
     RESTART_WINDOW,
     RESUME_MIN,
     SCHEDULE_ASK_PAUSE,
@@ -139,8 +134,7 @@ from sessionorc.agent_ids import given_of, settle_key
 from sessionorc.agent_mail import handed_list
 from sessionorc.agent_spend import SEAT_EVERY, _metered_of
 from sessionorc.agent_stage import switched_teams
-from sessionorc.gitinfo import UNKNOWN as GIT_UNKNOWN
-from sessionorc.gitinfo import changed_files, clean_and_pushed, git_info, work_left
+from sessionorc.gitinfo import changed_files, clean_and_pushed, git_info
 from sessionorc.instants import instant
 from sessionorc.models import (
     ALL_GRANTS,
@@ -302,7 +296,6 @@ class _NoJoin(Exception):
     """No ledger reading to join a design's answer against (`_joined`, TD-1705): the stored fields are carried."""
 
 
-NODE_CHANGES = "agent-cadence path cadence-changes.md"  # rule 12's command on a node: `ao host up`'s link (TD-1046)
 SETUP_EVERY = 3600.0  # seconds between the setup notes' reads with `profiles.yml` unchanged (TD-875)
 VERSION_EVERY = 3600.0  # seconds between the home's seat tool-version compares (§4.3 *An upgraded seat tool*, TD-1727)
 VERSION_NOTE_EVERY = 86400.0  # seconds, wall clock: at most one tool-version note to the person a day (TD-1727)
@@ -1857,9 +1850,8 @@ class TickMixin:
         return not self._first_shape_off or bool(s.builtin) or (s.seat or {}).get("trigger") == "prompt"
 
     async def _keep_running(self, now: datetime) -> None:  # noqa: C901 — TD-3733
-        """Design §6 *Keeping a team running* (TD-103): rule 1, the crash restart; rule 2, the wanted
-        restart; rule 3, the seats; rule 4, the idle nudge; rule 5, the context bound (TD-190);
-        rule 6, new work in a lane (TD-195).
+        """Design §6 *Keeping a team running* (TD-103): rule 1, the crash restart; rule 3, the seats;
+        rule 4, the idle nudge; rule 5, the context bound (TD-190). Rules 2, 6 and 7 are gone (TD-4750).
         **The restarts run at the home** (§4.4a: policies that start run at the home), over this
         host's records and every node's — a member on a host whose link is down is left as it is and
         looked at again on the next tick, refused rather than queued. **Each record's pass is
@@ -1903,15 +1895,11 @@ class TickMixin:
                     await self._extra_hold(s, now)  # an extra's exit no rule restarts: held (TD-1547)
                 if ruled and await self._lost_brief(s, now):
                     continue  # replayed: the record is the closed run's, and no other rule acts on it now
-                if not self._first_shape_off:
-                    await self._wanted_restart(s, now)
                 if ruled:
                     await self._seat_pass(s, now, records)
                     await self._sit_out_close(s)
                 else:
                     self.unfillable.pop(s.id, None)  # rule 3 does not read it, so no word of why it would not fill
-                if not self._first_shape_off:
-                    await self._brief_restart(s, now)  # first: a member it restarts is typed nothing else
                 if ruled:
                     await self._idle_nudge(s, now)
                     await self._idle_open(s, now)
@@ -1920,10 +1908,6 @@ class TickMixin:
                     s.idle_open = None  # rule 4 no longer reads this member, so its *idle · open work* goes
                     self._save(s)
                     await self._push_changes()
-                if not self._first_shape_off:  # rules 10, 11 and 6 act on no member after the cut-over (§4.9e)
-                    await self._cadence_line(s, now)
-                    await self._held_line(s, now)
-                    await self._lane_news(s, now)
             except Exception:  # noqa: BLE001 — one record's failure is never the tick's (§6)
                 log.exception("%s: the keep-running pass failed", self._address(s))
         if (
@@ -1932,82 +1916,17 @@ class TickMixin:
             # detached, as the reports are: `gh` talks to the network, and the tick must not wait on it
             self._seat_counted_at = now
             self._seat_count_task = asyncio.create_task(self._count_seats(records))
-        first_shape = not self._first_shape_off  # rules 7, 10, 11 and 12's readings run on no team after it (§4.9e)
-        if (
-            first_shape
-            and (self._cadence_task is None or self._cadence_task.done())
-            and now - self._cadence_read_at > DERIVE_EVERY
-        ):
-            self._cadence_read_at = now  # rule 10: the script talks to GitHub, so detached as well
-            self._cadence_task = asyncio.create_task(self._cadence_pass(records))
-        if (
-            first_shape
-            and (self._conventions_task is None or self._conventions_task.done())
-            and now - self._conventions_read_at > DERIVE_EVERY
-        ):
-            self._conventions_read_at = now  # rule 12: the script runs git, so detached as well
-            self._conventions_task = asyncio.create_task(self._conventions_pass(records))
         if (self._sweep_task is None or self._sweep_task.done()) and time.monotonic() >= self._quiet_until:
             today = now.astimezone(UTC).date()
             if any(gatesweep_mod.due(self._swept_on.get(r), today) for r in self._repos):
                 # the event runner (TD-1376): the sweep asks the forge and opens PRs, so detached as well
                 self._sweep_task = asyncio.create_task(self._sweep_pass(today))
         if (
-            first_shape
-            and (self._held_task is None or self._held_task.done())
-            and now - self._held_read_at > DERIVE_EVERY
-        ):
-            self._held_read_at = now  # rule 11: one `gh pr view` a merged PR, so detached as well
-            self._held_task = asyncio.create_task(self._held_pass(records, now))
-        if (
-            first_shape
-            and (self._brief_task is None or self._brief_task.done())
-            and now - self._brief_read_at > DERIVE_EVERY
-        ):
-            self._brief_read_at = now
-            self._brief_task = asyncio.create_task(self._brief_pass(now))
-        if (
             self.mode == "home" and (self._defs_task is None or self._defs_task.done())
         ) and now - self._defs_read_at > DERIVE_EVERY:
             # a hand edit of the definition files is committed on the reports' cadence (§4.9), detached
             self._defs_read_at = now
             self._defs_task = asyncio.create_task(self._commit_defs("edited by hand"))
-
-    async def _brief_pass(self, now: datetime) -> None:  # noqa: C901 — TD-3734
-        """Rule 7's mark (design §6 *Keeping a team running*, TD-217 slice 3): each live record of
-        this host with a `brief` has its sources read again as merged, in a thread; a difference
-        that has stood `BRIEF_SETTLE` with the same blob ids writes `brief_changed: {at, paths}`,
-        and files that read as recorded again take it away. A node's member is not read: its files
-        are that host's (as the replay, slice 2)."""
-        live = [s for s in self.sessions.values() if s.brief and is_live(s)]
-        try:
-            read = await asyncio.to_thread(lambda: {s.id: brief_mod.changed(s.brief) for s in live})
-        except Exception:  # noqa: BLE001 — a failed read is no mark, never the tick's
-            log.exception("the brief pass failed")
-            return
-        for sid in [k for k in self._brief_differs if k not in read]:
-            del self._brief_differs[sid]
-        dirty = False
-        for s in live:
-            if self.sessions.get(s.id) is not s or not is_live(s):
-                continue  # forgotten, replaced or ended while the files were read: never saved back
-            paths, shas, whole = read[s.id]
-            if not whole:
-                continue  # a source not read this time says nothing: the mark and the settle stand
-            if not paths:
-                self._brief_differs.pop(s.id, None)
-                if s.brief_changed is not None:
-                    s.brief_changed, dirty = None, True
-                    self._save(s)
-                continue
-            was = self._brief_differs.get(s.id)
-            if was is None or was[0] != shas:  # a new difference, or another merge: the settle restarts
-                self._brief_differs[s.id] = was = (shas, now)
-            if now - was[1] >= BRIEF_SETTLE and (s.brief_changed or {}).get("paths") != paths:
-                s.brief_changed, dirty = {"at": was[1].isoformat().replace("+00:00", "Z"), "paths": paths}, True
-                self._save(s)
-        if dirty:
-            await self._push_changes()
 
     @staticmethod
     def _extra_seat(s: Session) -> bool:
@@ -2105,9 +2024,9 @@ class TickMixin:
         reading, `_owes_reading`). Mail left on it is the mover's (`_seat_move`). Left as it stands: one rule 1
         restarts (`_crashed`), one whose git is not known clean (for a person to read, as `_extra_drop` and
         `_scale_down` leave one), and one held by another road — gated, suspended, being dropped, superseded, just
-        restarted, and a natural exit (pane kept) with a restart wanted (rule 2's) or its profile paused (rule 1's
+        restarted, and a natural exit (pane kept) with its profile paused (rule 1's
         once the pause ends); a kill waits on neither, since no rule replays it, and nor does a `winding` record,
-        since rules 1 and 2 pass over one (§4.9a, TD-2713): it is held *exited after a wrap-up*. A worker
+        since rule 1 passes over one (§4.9a, TD-2713): it is held *exited after a wrap-up*. A worker
         extra that declared out of work is rule 14's (`_scale_down`, before this). This home's records alone."""
         if not isinstance(s.scale, dict) or s.state != "exited" or s.host != self.host:
             return
@@ -2115,8 +2034,8 @@ class TickMixin:
             return
         if s.gated or s.suspended:
             return
-        if s.pane and not winding(s) and (s.restart_wanted or self._profile_gated(s.profile, now, s.team)):
-            return  # a natural exit rule 2, or rule 1 after the pause, may replay; a kill or a winding one, neither
+        if s.pane and not winding(s) and self._profile_gated(s.profile, now, s.team):
+            return  # a natural exit rule 1 may replay after the pause; a kill or a winding one it never does
         if not clean_and_pushed(s.git):
             return
         if not s.pane:
@@ -2145,7 +2064,7 @@ class TickMixin:
         built by TD-720 slice 2): a supervised, unattended record — a member or a seat — marked *no hook
         since launch* never started its run, so the tick closes it (closer `{by: tick, why: lost-brief}`)
         and replays it once as rule 1 does, `create` with `keep_mail`, `why: lost-brief`, counted in
-        `RESTART_CEILING` and never in the fill ceiling; nothing is dirty, so no `restart_blocked` is read.
+        `RESTART_CEILING` and never in the fill ceiling; nothing is dirty.
         A seat's replay repeats its fill's context: the fill's *why it came* line and `seat_filled`. Each
         sender of an `ask` or `steer` still open in the moved inbox is told by a system note. A record
         that came from a `lost-brief` replay and is marked again is not replayed: it is written
@@ -2267,83 +2186,6 @@ class TickMixin:
         log.info("%s: its start time %s has come — starting it", s.id, s.start_at)
         await self._replay(s, "start", start_of=s.id)
 
-    async def _wanted_restart(self, s: Session, now: datetime) -> None:  # noqa: C901 — TD-3733
-        """Rule 2 (design §6, §4.9a): a supervised member that declared `restart_wanted` and is `idle`,
-        or `exited` on its own — a kill or a Close is never undone — is closed if it is still there and
-        restarted as rule 1 does, under the same ceiling, **only when its git fields are known and show
-        nothing uncommitted and nothing unpushed**. With work left it is sent one fixed line naming the
-        counts, and `IDLE_NUDGE` later carries `restart_blocked`; the moment the work reads pushed the
-        restart runs. An `early` one is left to the person (§4.9a), and so is an unknown git state."""
-        rw = s.restart_wanted
-        if not (rw and s.supervised and s.unattended) or s.seat is not None or rw.get("early"):
-            return
-        if s.superseded_by or s.suspended or s.gated or s.sit_out or work_mod.sat_out(s):
-            return  # a member its flow sits out is never started again by the tick (§4.9c)
-        if winding(s):
-            return  # a member being wound down is never restarted: its ending is under way (§4.9a, TD-1898)
-        # A ceiling guards against a crash loop, not a member that has worked since (TD-186): a clean
-        # declaration is acted on once the window holds fewer than the ceiling's restarts; the new
-        # record carries no mark. Inside the window the mark stands, as it does for rule 1.
-        if s.restart_ceiling and self._window_full(s, now):
-            return
-        closed_by_tick = self._closed_by_tick(s, "wanted")
-        if not (s.state == "idle" or (s.state == "exited" and s.pane) or closed_by_tick):
-            return
-        if (s.run_until and now >= _parse(s.run_until)) or self._profile_gated(s.profile, now, s.team):
-            return
-        if s.host != self.host and s.host not in self._link_muxes:
-            return  # its link is down: left as it is, looked at again next tick (§4.4a)
-        left = work_left(s.git)  # the one test a person's Restart and a team's stop make too (TD-250)
-        if left == GIT_UNKNOWN:
-            return  # an unknown git state is left alone (§6 rule 2)
-        if left:
-            await self._restart_held(s, now, s.git["dirty"], s.git["unpushed"])
-            return
-        recent = agent_common._counted(s.restarts, now)
-        if len(recent) >= RESTART_CEILING:
-            s.restart_ceiling = {"at": now_iso(), "count": len(recent)}
-            log.warning("%s: %d restarts in %s — the ceiling; it is a person's now", s.id, len(recent), RESTART_WINDOW)
-            self._save(s)
-            await self._push_changes()
-            return
-        # under `RESTART_CEILING`, the pushed restarts' own ceiling (§4.9a *A pushed commit is new work*,
-        # TD-1900): six already in the pushed count, and this, the seventh, is the person's
-        pushes = agent_common._counted(s.restarts, now, pushed=True)
-        if len(pushes) >= RESTART_PUSHED_CEILING:
-            s.restart_ceiling = {"at": now_iso(), "count": len(pushes), "why": "pushed"}
-            log.warning("%s: %d restarts in %s, pushed ones counted — the ceiling", s.id, len(pushes), RESTART_WINDOW)
-            self._save(s)
-            await self._push_changes()
-            return
-        if await self._start_refused(s):
-            return  # before the close: the member runs on, nothing counted (§4.1, TD-2514)
-        log.info("%s wants another run and its work is pushed: restarting it", s.id)
-        # the member's own why (*context bound*) kept on the entry (§4.9a, TD-468), and
-        # the mark's `pushed` sha, which leaves the entry out of `RESTART_CEILING`'s count (TD-1900)
-        said = {"said": str(rw["why"])} if rw.get("why") else {}
-        if rw.get("pushed"):
-            said["pushed"] = str(rw["pushed"])
-        if s.state == "idle":
-            try:
-                closer = {"by": "tick", "why": "wanted"}
-                if s.host == self.host:  # a restart keeps the worktree (§4.1, TD-979)
-                    await self._close(s.id, closer=closer, reap=False, keep_debt=True)
-                else:
-                    await self._route_act("close", {"id": s.id, "closer": closer, "reap": False}, None, s.host)
-                self._mark_closed(s, "wanted")
-            except Exception as e:  # noqa: BLE001 — a close that failed is a restart that failed, and counts
-                # `rpc_close` marks the record closed before its own tail runs, so a failure there
-                # leaves it `closed` with nothing replayed: the entry and `closed_for` are what let the
-                # next tick retry it (`closed_by_tick`) rather than strand it (review of PR #461)
-                if s.state == "closed":  # a close that failed before it marked the record leaves no mark
-                    self._mark_closed(s, "wanted")
-                s.restarts = [*s.restarts, {"at": now_iso(), "why": "wanted", **said, "error": f"close: {e}"}]
-                log.warning("%s: the close before a wanted restart failed: %s", s.id, e)
-                self._save(s)
-                await self._push_changes()
-                return
-        await self._replay(s, "wanted", mark=said, keep_mail=True, scratch=s.scratch)  # keeps it (§4.6)
-
     async def _retire_anchors(self) -> None:  # noqa: C901 — TD-3734
         """The retired seats' records (design §4.9 *A definition written before TD-722*, §4.9b *No anchor
         seat*, TD-757): each record whose role is `anchor`, this host's and every node's, is retired at the
@@ -2412,7 +2254,7 @@ class TickMixin:
         dropped *extra closed*, as rule 14's close drops them, and the record forgotten. One with unread mail is
         closed and kept, the mark standing, until the mail is read or a Start's reconcile says it; one that exited
         with work left (git not known clean) is kept as it stands, for a person to read. True for every record
-        carrying the mark: run before rules 1 and 2, so no rule restarts, replays or fills it. This home's records
+        carrying the mark: run before rule 1, so no rule restarts, replays or fills it. This home's records
         alone (`_drop_extra` refuses a node's)."""
         if not isinstance(s.scale, dict) or not s.scale.get("drop") or s.host != self.host or s.superseded_by:
             return False
@@ -2442,123 +2284,6 @@ class TickMixin:
         log.info("%s: an extra past its line's max, closed and forgotten", self._address(s))
         return True
 
-    async def _brief_restart(self, s: Session, now: datetime) -> None:  # noqa: C901 — TD-3733
-        """Rule 7's second telling (design §6, TD-217 slice 4): a member whose record carries
-        `brief_changed` and that is hook-confirmed `idle`, holds no claim in progress — a waiting claim, rule
-        5's, is not one, so the brief applies at the next entry boundary (TD-1485) — has declared
-        nothing, and has its git fields known and showing nothing uncommitted or unpushed is closed
-        and replayed by the tick itself, `why: brief`, under the ceiling as every replay is. Never a
-        seat, an interactive session, one past its stop time, into a wrap-up, a gate pause or a
-        suspension, and not on a node yet. A working member is told on its `ao` replies instead.
-
-        Its second trigger (§4.9c *Switching*, TD-309 slice 5): a record a person's Apply relaunched
-        carries `relaunch`, and is restarted the same way under `why: flow` — the replay reads the
-        launch record the relaunch wrote — whether or not the member declared out of work, since the run
-        that declared is the one the Apply replaces (TD-358).
-
-        Its third (§4.10 *A lapsed cache is started again, not rung*, TD-467) is the doorbell's, which
-        closes and replays the member itself (`_cache_restart`); what reaches here is a `cache` restart
-        whose replay failed, retried as the other two are, with the hours and tokens its first try read."""
-        cache = self._closed_by_tick(s, "cache")
-        why = "brief" if s.brief_changed else "flow" if s.relaunch else "cache" if cache else ""
-        if not (why and s.supervised and s.unattended) or s.seat is not None or s.sit_out or work_mod.sat_out(s):
-            return
-        if s.superseded_by or s.suspended or s.gated or s.host != self.host:
-            return
-        if s.restart_wanted or (s.out_of_work and not s.relaunch):
-            # it declared: rule 2 or the team's next start is what starts it — except that a person's
-            # Apply is the person's word, and the old run's `none` does not stand against it (TD-358)
-            return
-        # either trigger's failed restart is retried under the one that stands now: a person's Apply on a
-        # record a `brief` restart left closed clears `brief_changed`, and the mark it left is `brief` (TD-334)
-        closed_by_tick = self._closed_by_tick(s, "brief") or self._closed_by_tick(s, "flow") or cache
-        if not closed_by_tick:
-            if s.state != "idle" or not s.told or s.pending:
-                return
-            # a claim in progress: the clause on its `ao` replies says it. For the `brief` trigger alone a
-            # waiting claim (rule 5's, `_waiting_claims`) is not in progress — a changed brief applies at the
-            # next entry boundary (§6 rule 7, TD-1485) — and the replay carries it; a record a person's Apply
-            # relaunched too keeps the relaunch's stricter boundary, as `flow` and `cache` keep every claim.
-            # The replay reads the waiting claims again: one whose wait was answered between a failed replay
-            # and its retry is no longer waiting, and is not carried (the retry skips this test)
-            waiting = {id(e) for e in self._waiting_claims(s)} if why == "brief" and not s.relaunch else set()
-            if any(e.status == "claimed" and e.source == "declared" and id(e) not in waiting for e in s.progress):
-                return
-        if winding(s) or (s.run_until and now >= _parse(s.run_until)):
-            return
-        if self._profile_gated(s.profile, now, s.team) or self._just_restarted(s, now):
-            return
-        clean = clean_and_pushed(s.git)
-        if not (closed_by_tick or clean):
-            return  # work left, or not known: its replies keep saying it, and it declares when it can
-        if self._window_full(s, now):
-            if not s.restart_ceiling:
-                recent = agent_common._counted(s.restarts, now)
-                s.restart_ceiling = {"at": now_iso(), "count": len(recent)}
-                log.warning("%s: the %s changed at its restart ceiling — it is a person's now", s.id, why)
-                self._save(s)
-                await self._push_changes()
-            return
-        if await self._start_refused(s):
-            return  # before the close: the member runs on, nothing counted (§4.1, TD-2514)
-        log.info("%s: its %s changed and it is idle with its work pushed: restarting it", s.id, why)
-        if s.state == "idle":
-            try:
-                await self._close(
-                    s.id, closer={"by": "tick", "why": why}, reap=False, keep_debt=True
-                )  # a restart keeps it
-                self._mark_closed(s, why)
-            except Exception as e:  # noqa: BLE001 — a close that failed is a restart that failed, and counts
-                if s.state == "closed":  # a close that failed before it marked the record leaves no mark
-                    self._mark_closed(s, why)
-                s.restarts = [*s.restarts, {"at": now_iso(), "why": why, "error": f"close: {e}"}]
-                log.warning("%s: the close before a %s restart failed: %s", s.id, why, e)
-                self._save(s)
-                await self._push_changes()
-                return
-        elif not self._closed_by_tick(s, why):
-            # a retry taken from the other trigger's mark: the mark follows the trigger it is replayed under,
-            # just before the replay, so a replay that fails again is taken again next tick (TD-334)
-            self._mark_closed(s, why)
-        last = s.restarts[-1] if why == "cache" else {}
-        mark = {k: last[k] for k in ("idle", "context") if k in last}
-        await self._replay(s, why, mark=mark, keep_mail=True, scratch=s.scratch)  # a restart keeps it (§4.6)
-
-    async def _cache_restart(self, s: Session, now: datetime, before_replay: Callable[[], Any] | None = None) -> bool:
-        """§4.10 *A lapsed cache is started again, not rung* (TD-459, built by TD-467): the doorbell has
-        weighed a ring for `s`; a member idle past `CACHE_LIFETIME` with a context over
-        `CACHE_FLOOR` that meets rule 7's precondition is closed and replayed on its brief instead, `why:
-        cache` with its `idle` hours and `context` tokens, under the ceiling as every replay is, its mail
-        kept. True when the restart took the ring — the close was made, so a replay that fails is the
-        tick's to retry (`_brief_restart`); False rings as today: the precondition fails, the window is
-        full, a node's member (rule 7 reaches no node yet), the cut-over is made (rule 7 acts on no session after
-        it, §4.9e, TD-2580), or the close failed (its entry counts).
-        `before_replay` is the ring's commit, run once the close is made and before the replay, so the
-        restart's wake is on the record the replay carries and counts in the run (§4.10, TD-2592)."""
-        if self._first_shape_off:
-            return False  # rule 7 acts on no session after the cut-over: a stage's, job's or audit's is rung (§4.9e)
-        lapsed = agent_common.cache_lapsed(s, now)
-        if lapsed is None or s.host != self.host or not agent_common.tick_ready(s, now):
-            return False
-        if self._profile_gated(s.profile, now, s.team) or self._just_restarted(s, now) or self._window_full(s, now):
-            return False
-        if await self._start_refused(s):
-            return False  # rung as today: a close now would lose it (§4.1, TD-2514)
-        log.info("%s: idle %sh with %d tokens: restarting it on its brief rather than ringing", s.id, *lapsed.values())
-        try:
-            await self._close(s.id, closer={"by": "tick", "why": "cache"}, reap=False, keep_debt=True)  # keeps it
-        except Exception as e:  # noqa: BLE001 — a close that failed is a restart that failed, and counts
-            if s.state != "closed":
-                s.restarts = [*s.restarts, {"at": now_iso(), "why": "cache", **lapsed, "error": f"close: {e}"}]
-                log.warning("%s: the close before a cache restart failed, ringing instead: %s", s.id, e)
-                self._save(s)
-                return False
-        self._mark_closed(s, "cache")
-        if before_replay is not None:
-            before_replay()  # the ring's wake, committed at the restart (§4.10, TD-2592)
-        await self._replay(s, "cache", mark=lapsed, keep_mail=True, scratch=s.scratch)  # keeps it (§4.6)
-        return True
-
     @staticmethod
     def _mark_closed(s: Session, why: str) -> None:
         """The tick's mark after its own close for a restart: the rule and the `closed_at` that close
@@ -2569,13 +2294,12 @@ class TickMixin:
 
     @staticmethod
     def _closed_by_tick(s: Session, why: str) -> bool:
-        """A `closed` record the tick itself closed and failed to replay (`why` rule 2's `wanted` or rule
-        7's `brief` or `flow`): it carries the tick's mark for that rule and the close the mark names is still the
-        record's (`closed_at` unchanged), and the last `restarts` entry is that rule's and carries
-        `error` — both failure paths, the close's and the replay's, write one — or the mark says `pending`, a
-        lost-brief replay a node refused for its list or the set's mark held, which writes no entry (TD-2283). Any
-        other close clears the mark or writes a new `closed_at`, so a person's Close is never undone (design §6
-        rule 2; TD-235 to TD-238)."""
+        """A `closed` record the tick itself closed and failed to replay (`why` the rule's, a lost brief or a login
+        move): it carries the tick's mark for that rule and the close the mark names is still the record's
+        (`closed_at` unchanged), and the last `restarts` entry is that rule's and carries `error` — both failure
+        paths, the close's and the replay's, write one — or the mark says `pending`, a lost-brief replay a node
+        refused for its list or the set's mark held, which writes no entry (TD-2283). Any other close clears the mark
+        or writes a new `closed_at`, so a person's Close is never undone (TD-235 to TD-238)."""
         last = s.restarts[-1] if s.restarts and isinstance(s.restarts[-1], dict) else {}
         mark = s.closed_for if isinstance(s.closed_for, dict) else {}
         return (
@@ -2586,35 +2310,6 @@ class TickMixin:
             and ((last.get("why") == why and bool(last.get("error"))) or bool(mark.get("pending")))
         )
 
-    @staticmethod
-    def _window_full(s: Session, now: datetime) -> bool:
-        """Whether the window still holds a ceiling's worth: a `why: pushed` mark read against the pushed count
-        and `RESTART_PUSHED_CEILING`, since `RESTART_CEILING`'s count leaves pushed restarts out (TD-1900)."""
-        mark = s.restart_ceiling
-        if isinstance(mark, dict) and mark.get("why") == "pushed":
-            return len(agent_common._counted(s.restarts, now, pushed=True)) >= RESTART_PUSHED_CEILING
-        recent = agent_common._counted(s.restarts, now)
-        return len(recent) >= RESTART_CEILING
-
-    async def _restart_held(self, s: Session, now: datetime, dirty: int, unpushed: int) -> None:
-        """Rule 2 with work left: one fixed send, once, naming the counts from the record and never a
-        session's words; `IDLE_NUDGE` after it (after the declaration, where nothing could be typed)
-        the record carries `restart_blocked` and the Inbox lists it."""
-        if not s.restart_blocked_sent_at and s.state == "idle" and s.host == self.host:
-            line = (
-                f"[shiftlead] your restart is held: {dirty} uncommitted and {unpushed} unpushed in your checkout "
-                "— commit and push them, and the host agent restarts you"
-            )
-            if await self._policy_send(s, line):
-                s.restart_blocked_sent_at = now_iso()
-                self._save(s)
-        start = s.restart_blocked_sent_at or (s.restart_wanted or {}).get("at")
-        if not s.restart_blocked and start and now - _parse(str(start)) >= IDLE_NUDGE:
-            s.restart_blocked = {"at": now_iso(), "dirty": dirty, "unpushed": unpushed}
-            log.info("%s: its restart is held by work left — the person's now", s.id)
-            self._save(s)
-            await self._push_changes()
-
     async def _idle_nudge(self, s: Session, now: datetime) -> None:
         """Rule 4 (design §6): a supervised member hook-confirmed `idle` for `IDLE_NUDGE` with open work
         — a lane reference not done or dropped, a declared claim not done or dropped, a question
@@ -2623,9 +2318,7 @@ class TickMixin:
         one fixed line naming it, once per idle
         stretch (`nudged_at`; a stretch ends when the state changes). It spends no wake budget. The
         send needs the pane here: a node's member is not nudged yet (TD-103). A record carrying
-        `restart_wanted` is never nudged: it has declared — rule 2 restarts it, and an `early` mark is the
-        person's Inbox row — and since TD-1900 a run sent away at its context bound, or one that pushed, reads
-        not early and is rule 2's, so no line names its open work."""
+        `restart_wanted` is never nudged: it has declared."""
         if not (s.supervised and s.unattended) or s.superseded_by or s.suspended or s.host != self.host:
             return
         if s.state != "idle" or not s.told or s.pending or s.out_of_work or s.restart_wanted:
@@ -2818,203 +2511,6 @@ class TickMixin:
             self._save(s)
             await self._push_changes()
 
-    @staticmethod
-    def _cadence_member(s: Session) -> bool:
-        """Rule 10's subject: a supervised member, not a seat, on the record that is its run now."""
-        return bool(s.supervised and s.seat is None and not s.superseded_by)
-
-    def _is_record(self, s: Session) -> bool:
-        """Whether `s` is still the record under its address — not forgotten, replaced by a
-        restart, or a node's replica read anew — so a read made off the loop is saved to it."""
-        held = self.sessions if s.host == self.host else self.remote.get(s.host, {})
-        return held.get(s.id) is s
-
-    async def _cadence_pass(self, records: list[Session]) -> None:  # noqa: C901 — TD-3733
-        """Rule 10's read (design §6, TD-258), detached on the reports' cadence: for each supervised
-        member, not a seat, each `progress` entry `done` with a `pr` — declared or derived — whose
-        `checks` entry is missing, `unknown`, older than the `done`, or read at another head, the
-        repo's gate (§5 *The seams*, TD-1011: agent-cadence's script) is run in the registry root the
-        record's `repo` names, **one PR per run**, the one longest unread first. A root with no gate is
-        unserved: nothing is run there and nothing written. A root the home holds no reading of, a head
-        `gh` cannot give and a run with no reading write nothing."""
-        try:
-            due: list[tuple[str, Session, int, str]] = []
-            for s in records:
-                if not self._cadence_member(s) or s.repo not in self._repos:
-                    continue
-                dones: dict[int, str] = {}
-                for e in s.progress:
-                    if e.status == "done" and isinstance(e.pr, int):
-                        # a derived entry is written anew at every derivation, so only the
-                        # member's own word dates a new report
-                        dones[e.pr] = max(dones.get(e.pr, ""), e.at if e.source == "declared" else "")
-                for pr, done_at in dones.items():
-                    old = cadence_mod.entry_of(s.checks, pr)
-                    if cadence_mod.settled(old) and not cadence_mod.stale(old, done_at):
-                        continue  # a merged or closed PR's head no longer moves: the read stands
-                    due.append((str((old or {}).get("at") or ""), s, pr, done_at))
-            due.sort(key=lambda d: (d[0], d[2]))
-            gates: dict[str, str | None] = {}
-            for _, s, pr, done_at in due:
-                root = str(s.repo)
-                if root not in gates:
-                    gates[root] = await asyncio.to_thread(cadence_mod.gate, root)
-                if gates[root] is None:
-                    continue  # unserved (§5): no gate run, nothing written
-                # the repo reading's head first (TD-332): `gh` is asked only for a PR that reading lacks
-                head = cadence_mod.head_from((self._repos.get(root) or {}).get("prs"), pr)
-                if head is None:
-                    head = await asyncio.to_thread(cadence_mod.head, root, pr)
-                if head is None:
-                    continue
-                sha, state = head
-                merged, closed = state == "merged", state == "closed"
-                old = cadence_mod.entry_of(s.checks, pr)
-                if old and not cadence_mod.stale(old, done_at) and old.get("sha") == sha:
-                    if bool(old.get("merged")) == merged and bool(old.get("closed")) == closed:
-                        continue
-                    if closed and not old.get("merged"):
-                        # closed unmerged at the head it was read at: the read stands, settled — written
-                        # only to the record still under its address, as a read is
-                        if self._is_record(s) and self._cadence_member(s):
-                            old["closed"] = True
-                            old.pop("row", None)  # a fail nothing can cure asks nobody (TD-1908)
-                            self._save(s)
-                        continue
-                got = await asyncio.to_thread(cadence_mod.check, root, pr)
-                if got is None or not self._is_record(s) or not self._cadence_member(s):
-                    continue
-                old = cadence_mod.entry_of(s.checks, pr)
-                new = cadence_mod.record(old, pr, sha, merged, got, now_iso(), closed=closed)
-                s.checks = [*(c for c in s.checks if c.get("pr") != pr), new]
-                for e in s.progress:  # its read at the head clears a `done`'s `ci: pending` (TD-637)
-                    if e.status == "done" and e.pr == pr and e.ci == "pending":
-                        e.ci = None
-                log.info("%s: PR #%s read by the cadence check: %s", self._address(s), pr, cadence_mod.said(new))
-                self._save(s)
-                break  # one PR per run
-        except Exception:  # noqa: BLE001 — a detached task: log it, and the next pass tries again
-            log.exception("the cadence check's pass failed")
-        finally:
-            await self._push_changes()
-
-    async def _cadence_line(self, s: Session, now: datetime) -> None:  # noqa: C901 — TD-3734
-        """Rule 10's telling (design §6, TD-258), rule 5's two ways. A first fail of an open PR is
-        one fixed line typed into the composer of an unattended member of this host that is
-        hook-confirmed `idle` — never at a dialog, a wrap-up or a gate pause — and for a member
-        that is working, on a node or attended it is the clause every `ao` reply carries
-        (`cadence.clause`, read at the home); either way `told` marks it. `read_by` is written the
-        first time a reader's reply on the PR's `ask` is seen in the record's mail, and kept."""
-        if not self._cadence_member(s) or not s.checks:
-            return
-        dirty = False
-        extras: dict[str, str] | None = None  # an extra seat answers for its seat (§4.9, TD-1547): built once, if read
-        for pr in [int(c["pr"]) for c in s.checks]:
-            c = cadence_mod.entry_of(s.checks, pr)
-            if c is None:
-                continue
-            if not c.get("read_by"):
-                extras = held_mod.extras_of(self._graph().values()) if extras is None else extras
-            if not c.get("read_by") and (who := cadence_mod.read_by(s, pr, extras)):
-                c["read_by"], dirty = who, True
-            if not cadence_mod.untold(c):
-                continue
-            typed = s.host == self.host and s.unattended and not s.suspended
-            if typed and s.state == "idle":
-                if not s.told or s.pending or winding(s):
-                    continue
-                if s.gated or self._profile_gated(s.profile, now, s.team):
-                    continue
-                ref = next((e.ref for e in reversed(s.progress) if e.status == "done" and e.pr == pr), "")
-                if not await self._policy_send(s, cadence_mod.line(c, ref)):
-                    continue  # not typed: the next tick looks again
-                # the detached read may have replaced the list while the line was typed
-                c = cadence_mod.entry_of(s.checks, pr)
-                if c is None:
-                    continue
-            elif typed and s.state != "working":
-                continue  # exited, closed or at a dialog: nobody reads a reply now
-            c["told"], dirty = now_iso(), True
-        if dirty:
-            self._save(s)
-            await self._push_changes()
-
-    @staticmethod
-    def _conventions_member(s: Session) -> bool:
-        """Rule 12's subject: a supervised member, not a seat (every fill starts cold, and the hook
-        tells it), not finished (never sent to; its next start is told at its start), on the record
-        that is its run now — one not running (`scheduled`, `exited`, `closed`) starts again as a
-        new record, which the hook tells."""
-        if s.state in ("scheduled", "exited", "closed"):
-            return False
-        return bool(s.supervised and s.seat is None and not s.out_of_work and not s.superseded_by)
-
-    async def _conventions_pass(self, records: list[Session]) -> None:  # noqa: C901 — TD-3733
-        """Rule 12 (design §6, TD-258), detached on the reports' cadence: `scripts/cadence_changes.py
-        --json` is run once in each registry root that carries it and holds a member to tell, and
-        each such member's `conventions_seen` is written from the reading — at the first one after
-        its create, the headings landed at or before `created`; later, a heading it does not hold
-        that landed after `created` is one `note` from `system` and joins it. The doorbell does
-        the waking; nothing is typed here. A root with no script, or a run with no reading,
-        writes nothing. In a pinned repo the note carries each entry's body and names the file by the
-        resolver's command (TD-1046); a root's empty reading, and a pinned root whose tree cannot be
-        made, are logged at info once while they last (`_conventions_quiet`)."""
-        try:
-            by_root: dict[str, list[Session]] = {}
-            for s in records:
-                if self._conventions_member(s) and s.repo and s.repo in self._repos:
-                    by_root.setdefault(str(s.repo), []).append(s)
-            for root, members in by_root.items():
-                pinned = await asyncio.to_thread(cadence_mod.pinned, root)
-                if not await asyncio.to_thread(conventions_mod.has_script, root):  # a pinned tree may fetch
-                    if pinned:
-                        payload, why = await asyncio.to_thread(cadence_mod.tree, root)  # cached
-                        if payload is not None:
-                            why = f"no scripts/{conventions_mod.PINNED_SCRIPT} in the tree"
-                        self._conventions_once(root, f"pinned, no tree: {why}")
-                    continue
-                self._conventions_ended(root, "pinned, no tree: ")
-                got, why = await asyncio.to_thread(conventions_mod.read, root)
-                if got is None:
-                    log.info("%s: %s gave no reading — %s", root, conventions_mod.PINNED_SCRIPT, why)
-                    continue
-                if not got["entries"]:
-                    self._conventions_once(
-                        root,
-                        "no entries — the checkout's pin may predate agent-cadence's change"
-                        if pinned
-                        else "no entries — the checkout may predate the migration, "
-                        "or still hold docs/cadence-sync.lock beside its pin",
-                    )
-                else:
-                    self._conventions_ended(root, "no entries — ")
-                for s in members:
-                    if not self._is_record(s) or not self._conventions_member(s):
-                        continue  # replaced, or declared out of work, while the script ran
-                    first = s.conventions_seen is None
-                    sorted_ = conventions_mod.sort(
-                        got["entries"], (s.conventions_seen or {}).get("headings"), s.created
-                    )
-                    if sorted_ is None:
-                        continue
-                    seen, told = sorted_
-                    if not first and seen == (s.conventions_seen or {}).get("headings"):
-                        continue
-                    s.conventions_seen = {"at": now_iso(), "headings": seen}
-                    if told:
-                        path = None
-                        if pinned:  # a node's container has neither the home's Python nor its launcher
-                            on_home = s.host == self.host
-                            path = cadence_mod.typed("path", "cadence-changes.md") if on_home else NODE_CHANGES
-                        self._system_note(self._address(s), conventions_mod.note(told, got["ref"], path))
-                        where = "agent-cadence's changes" if pinned else "docs/cadence-changes.md"
-                        log.info("%s: told of %d new in %s", self._address(s), len(told), where)
-                    self._save(s)
-        except Exception:  # noqa: BLE001 — a detached task: log it, and the next pass tries again
-            log.exception("the conventions pass failed")
-        finally:
-            await self._push_changes()
-
     async def _sweep_pass(self, today: date) -> None:
         """The event runner (design §4.4 *An entry says what it waits for*, TD-1376), detached: once a UTC day,
         each registered root the home can sweep (`gatesweep.eligible`: pinned, a split ledger, a tree that
@@ -3134,245 +2630,6 @@ class TickMixin:
             "host_file": witness.host_file(),
         }
 
-    def _conventions_once(self, root: str, line: str) -> None:
-        """Rule 12's info line for `root`, logged once while it lasts (TD-1046)."""
-        if (root, line) not in self._conventions_quiet:
-            self._conventions_quiet.add((root, line))
-            log.info("%s: %s", root, line)
-
-    def _conventions_ended(self, root: str, prefix: str) -> None:
-        """The condition of `root`'s lines starting `prefix` has ended: the next time it holds, it is logged."""
-        self._conventions_quiet -= {
-            (r, line) for r, line in self._conventions_quiet if r == root and line.startswith(prefix)
-        }
-
-    @staticmethod
-    def _held_member(s: Session) -> bool:
-        """Rule 11's subject: a supervised member whose record carries `review`, on the record that
-        is its run now."""
-        return bool(s.supervised and s.review and not s.superseded_by)
-
-    async def _held_pass(self, records: list[Session], now: datetime) -> None:  # noqa: C901 — TD-3734
-        """Rule 11's read (design §6, TD-258), detached on the reports' cadence: for each supervised
-        member whose record carries `review`, each `progress` entry `done` with a `pr` is read once
-        it has merged — its files against the record's `held:` globs, in the registry root the
-        record's `repo` names, `held.READS` PRs a run, the longest unread first. A PR touching no
-        held path, one merged before the record was created, and one its reader replied on (`held.
-        read_by`) are settled, in memory: a restarted home reads each once more, and since mail
-        is pruned, a PR merged longer ago than half `mail.MAIL_RETENTION` is settled unjudged. A
-        held PR with no reply `held.GRACE` after its merge is a **crossing**: an entry on `held_missed` and one
-        `system` note to the person. A PR not merged yet, a failed read and a root the home holds
-        no reading of write nothing and are read again."""
-        try:
-            due: list[tuple[float, Session, int]] = []
-            for s in records:
-                if not self._held_member(s) or s.repo not in self._repos:
-                    continue
-                addr = self._address(s)
-                crossed = {c.get("pr") for c in s.held_missed}
-                for pr in {e.pr for e in s.progress if e.status == "done" and isinstance(e.pr, int)}:
-                    if pr not in crossed and (addr, s.created, pr) not in self._held_settled:
-                        due.append((self._held_tried.get((addr, pr), 0.0), s, pr))
-            due.sort(key=lambda d: (d[0], d[2]))
-            extras = held_mod.extras_of(self._graph().values())  # an extra seat answers for its seat (§4.9, TD-1547)
-            for _, s, pr in due[: held_mod.READS]:
-                addr = self._address(s)
-                self._held_tried[(addr, pr)] = time.monotonic()
-                try:
-                    files, merged = await asyncio.to_thread(held_mod.pr_read, pr, str(s.repo))
-                except RuntimeError:
-                    continue  # no reading: never a crossing by default
-                if merged is None or not self._is_record(s) or not self._held_member(s):
-                    continue
-                paths = held_mod.held_paths(files, s.review)
-                # mail is pruned: past half its retention the reply that would clear a PR may be
-                # gone (a restarted home, a first promote), and that is no reading, never a crossing
-                old = mail.MAIL_RETENTION is not None and now - merged > mail.MAIL_RETENTION / 2
-                read = held_mod.read_by(s, pr, files, extras)
-                if not paths or merged <= _parse(s.created) or read or old:
-                    self._held_settled.add((addr, s.created, pr))
-                    self._held_tried.pop((addr, pr), None)
-                    continue
-                if now - merged < held_mod.GRACE or any(c.get("pr") == pr for c in s.held_missed):
-                    continue  # the reader merges, then replies: looked at again
-                self._held_settled.add((addr, s.created, pr))  # told once, whatever clears the entry
-                self._held_tried.pop((addr, pr), None)
-                entry = held_mod.crossing(pr, paths, now_iso())
-                s.held_missed = [*s.held_missed, entry]
-                reader = str((s.review or {}).get("reader") or "")
-                self._system_note(PERSON, held_mod.note(entry, reader, addr), fold=f"held-missed:{addr}:{pr}")
-                log.info("%s: %s", addr, held_mod.said(entry, reader))
-                self._save(s)
-        except Exception:  # noqa: BLE001 — a detached task: log it, and the next pass tries again
-            log.exception("the held-path pass failed")
-        finally:
-            await self._push_changes()
-
-    async def _held_line(self, s: Session, now: datetime) -> None:
-        """Rule 11's telling (design §6, TD-258), rule 5's two ways. A crossing the member has not
-        been told of is one fixed line typed into the composer of an unattended member of this host
-        that is hook-confirmed `idle` — never at a dialog, a wrap-up or a gate pause; a member that
-        is working, on a node or attended reads it as the clause on its next `ao` reply
-        (`held.clause`, which the reply marks told). `told` marks it either way."""
-        if not self._held_member(s) or not held_mod.untold(s.held_missed):
-            return
-        if not (s.host == self.host and s.unattended and not s.suspended and s.state == "idle"):
-            return
-        if not s.told or s.pending or winding(s):
-            return
-        if s.gated or self._profile_gated(s.profile, now, s.team):
-            return
-        reader = str((s.review or {}).get("reader") or "")
-        for pr in [c.get("pr") for c in held_mod.untold(s.held_missed)]:
-            c = next((c for c in held_mod.untold(s.held_missed) if c.get("pr") == pr), None)
-            if c is None or not await self._policy_send(s, held_mod.line(c, reader)):
-                return  # not typed: the next tick looks again
-            # the detached read may have replaced the list while the line was typed
-            for c in s.held_missed:
-                if c.get("pr") == pr:
-                    c["told"] = now_iso()
-            self._save(s)
-            await self._push_changes()
-            return  # one line a tick: the composer holds the one just typed
-
-    async def _lane_news(self, s: Session, now: datetime) -> None:  # noqa: C901 — TD-3733
-        """Rule 6 (design §6, TD-195): a supervised member, not a seat, that declared out of work is
-        told when its lane gains entries. The first tick that sees the declaration writes
-        `lane_seen` — the ids in its repo's ledger reading that match its lane; a later reading
-        holding a matching id not in it, while the member is live, not winding down, not gated and
-        not suspended, becomes one `note` from `system` naming the new ids, which are then added,
-        so each is told once. The doorbell does the waking; nothing is typed here. No reading —
-        the repo not in this home's registry, or its file unreadable — writes nothing.
-
-        **The first write is the ledger at the declaration** (TD-227): the file as the last commit of
-        `origin/<default>` before `out_of_work.at` held it, so an entry merged between the
-        declaration and a first tick that comes late (a promote, a home down) is new and is told;
-        where the history cannot be read, the reading at this tick, the log saying which."""
-        if not (s.supervised and s.out_of_work) or s.seat is not None or s.superseded_by:
-            return
-        if s.scale is not None:
-            return  # an extra is never told: out of work, it closes, and new work fills a held one (rule 14)
-        facts = self._repos.get(s.repo or "") or {}
-        led = facts.get("ledger") or {}
-        if "error" in led or not isinstance(led.get("entries"), list) or seams_mod.unserved(facts):
-            return  # an unserved repo's lane reads empty (§5 *The seams*, TD-1011)
-
-        who = self._address(s)
-
-        def matching(got: list[Any]) -> list[str]:
-            return [
-                str(e["id"])
-                for e in got
-                if isinstance(e, dict) and e.get("id") and ledger_mod.lane_matches(s.lane, e, s.team, who)
-            ]
-
-        ledger_ids = matching(led["entries"])
-        # the board's decided lines are work in the lane too (§6 rule 6, TD-384): never in the first
-        # `lane_seen`, so one that sat unclaimed while its member declared is told on the next tick
-        order_ids = [i for i in matching(_orders(self._repos.get(s.repo or ""))) if i not in ledger_ids]
-        ids = ledger_ids + order_ids
-        if s.lane_seen is None:
-            seen, read = list(ledger_ids), "the reading at this tick"
-            root, rel = (self._repos.get(s.repo or "") or {}).get("root") or s.repo, s.ledger or led.get("path")
-            try:
-                at = _parse(str((s.out_of_work or {}).get("at")))
-            except (ValueError, TypeError):
-                at = None
-            if root and rel and at is not None:
-                decl = dict(s.out_of_work or {})
-                then, why, tip = await asyncio.to_thread(self._ledger_then, s, str(root), str(rel), at)
-                if s.out_of_work != decl or s.lane_seen is not None:
-                    return  # the declaration moved while git was read: the next tick looks afresh
-                if then is not None and tip is not None:
-                    # an entry the checkout holds and origin's tip does not (a branch checked out here)
-                    # is seen, untold, or every tick after this one, which reads the checkout, would
-                    # tell it as new — and again after each `none`
-                    seen = matching(then)
-                    on_tip = set(matching(tip))
-                    seen += [i for i in ledger_ids if i not in on_tip and i not in seen]
-                    read = f"the ledger at the declaration ({why}), the checkout's own entries seen"
-                else:
-                    read = f"the reading at this tick ({why})"
-            s.lane_seen = {"at": now_iso(), "ids": seen}
-            self._save(s)
-            log.info("%s: lane_seen from %s", self._address(s), read)
-            # and on: an entry merged since the declaration is told on this tick
-        # the lane's memory, never the ledger's (§6 rule 6, TD-407): an id the lane no longer takes
-        # leaves it, written for a gone member as for a live one, so an entry that comes back is news
-        pruned, new = work_mod.reread(s, [*led["entries"], *_orders(self._repos.get(s.repo or ""))], who=who)
-        if pruned is not s.lane_seen:
-            s.lane_seen = pruned
-            self._save(s)
-        # a work order the member itself closed is no news while the reading that holds it predates the
-        # close (TD-1389): untold and unseen, so a reading after the `done` that still holds it is told
-        closed = self._closed_untold(s, new, facts)
-        new = [i for i in new if i not in closed]
-        # a work order the member dropped itself is no news to it while its answer is the one it was last
-        # told (TD-1706): seen untold, before any return, so a sibling's release of it is still told below;
-        # a line answered again stays new, and its mark's `told` moves only where the note is sent
-        quiet, answered = self._released_untold(s, new, facts)
-        if quiet:
-            new = [i for i in new if i not in quiet]
-            s.lane_seen = {**s.lane_seen, "ids": [*s.lane_seen.get("ids", []), *quiet]}
-            self._save(s)
-        seen = set(s.lane_seen.get("ids") or [])
-        drops = self._lane_drops(s, [i for i in ids if i in seen])
-        if not (new or drops) or is_ended(s) or s.suspended:
-            return
-        if winding(s) or (s.run_until and now >= _parse(s.run_until)):
-            return
-        if s.gated or self._profile_gated(s.profile, now, s.team):
-            return
-        if s.balance_refused and self._balance_of(s):
-            return  # its claims are refused while its team is over its line (§6 *Balance*): told once it clears
-        # a new id a live sibling already holds is its holder's (TD-899): seen untold, so only its
-        # release is news, as a dropped lease — else every `none` beside a held decided line is told it
-        leased = self._leased(s, new)
-        s.lane_seen = {**s.lane_seen, "at": now_iso(), "ids": [*s.lane_seen.get("ids", []), *new]}
-        new = [i for i in new if i not in leased]
-        if not (new or drops):
-            self._save(s)
-            return
-        if drops:
-            s.lane_seen["dropped"] = {**(s.lane_seen.get("dropped") or {}), **{i: at for i, _, at in drops}}
-        if s.released and (moved := {i: a for i, a in answered.items() if i in new}):
-            s.released = {**s.released, **{i: {**s.released[i], "told": a} for i, a in moved.items()}}
-        told = [*new, *(f"{i} (dropped by {who})" for i, who, _ in drops)]
-        named = ", ".join(told[:LANE_NEWS_NAMED]) + (
-            f" and {len(told) - LANE_NEWS_NAMED} more" if len(told) > LANE_NEWS_NAMED else ""
-        )
-        count = f"{len(told)} entr{'y' if len(told) == 1 else 'ies'}"
-        self._system_note(
-            self._address(s),
-            f"your lane gained {count} since you declared out of work: {named} — read the "
-            f"{'ledger and the board' if any(i in order_ids for i in new) else 'ledger'} on "
-            "`origin/main`, then claim one or declare again",
-        )
-        self._save(s)
-        log.info("%s: told of %s new in its lane", self._address(s), count)
-
-    @staticmethod
-    def _released_untold(
-        s: Session, ids: list[str], facts: Mapping[str, Any]
-    ) -> tuple[list[str], dict[str, dict[str, Any] | None]]:
-        """Of `ids`, the work orders `s` carries a `released` mark for (design §6 rule 6 *save one the member
-        itself released*, TD-1706): those whose answer in the reading is still the mark's `told`, which are no
-        news to it, and those answered since, each with its new answer — told once, as news. A reading that
-        does not hold the order, or carries `error`, leaves it as news as before."""
-        quiet: list[str] = []
-        answered: dict[str, dict[str, Any] | None] = {}
-        for i in ids:
-            mark = (s.released or {}).get(i)
-            held = _order_reading(facts, i) if isinstance(mark, dict) else None
-            if held is None or i not in held:
-                continue
-            now = _answer(held[i], i)
-            if now == mark.get("told"):
-                quiet.append(i)
-            else:
-                answered[i] = now
-        return quiet, answered
-
     def _release(self, s: Session, ref: str) -> None:
         """The `released` mark of a work order `s` itself dropped (design §6 rule 6, TD-1706): written only where
         the home's reading holds the order, both values its answer there. The caller saves."""
@@ -3471,104 +2728,6 @@ class TickMixin:
         if gone:
             s.released = {i: m for i, m in s.released.items() if i not in gone} or None
             self._save(s)
-
-    @staticmethod
-    def _closed_untold(s: Session, ids: list[str], facts: Mapping[str, Any]) -> set[str]:
-        """Of `ids`, the work orders `s` itself reported `done` (design §6 rule 6, TD-1389) whose reading was
-        taken no later than that `done` — a `board:<key>` the board reading's `work_orders.at`, a `pr:<n>`
-        the PR reading's `prs.at` (a `done` naming the PR in its `pr` counts too) — so the line or PR the
-        member just closed, still in a reading up to `REPOS_EVERY` old, is not told back to it as news. A
-        reading with no instant predates every `done`; a `done` whose instant cannot be read is none."""
-
-        board_at = instant((facts.get("work_orders") or {}).get("at"))
-        prs_at = instant((facts.get("prs") or {}).get("at"))
-        out: set[str] = set()
-        for i in ids:
-            if i.startswith(workorders.PREFIX):
-                read, n = board_at, None
-            elif i.startswith(workorders.PR_PREFIX):
-                read, n = prs_at, i[len(workorders.PR_PREFIX) :]
-            else:
-                continue
-            done = [
-                at
-                for e in s.progress
-                if e.status == "done" and (e.ref == i or (n is not None and str(e.pr) == n))
-                if (at := instant(e.at)) is not None
-            ]
-            if done and (read is None or read <= max(done)):
-                out.add(i)
-        return out
-
-    def _ledger_then(self, s: Session, root: str, rel: str, at: datetime) -> tuple[Any, str, Any]:
-        """The ledger's entries as `origin/<default>` held them before `at`, what was read, and its tip read as
-        the checkout's reading is (`(None, why, None)` where the history cannot be read) — rule 6's first write
-        at a declaration (TD-227). Blocking: git is read."""
-        resolve = ledger_mod.Registry(hosts.local_host().repos())
-        # a live check stood in the lane at `at` when its `event (live…)` gates were lifted then: the gate
-        # alone holds, its `live` reading never (§4.9b *The `Kind:` line names the build; it holds nothing*,
-        # TD-1452), so neither read needs the live commit
-        then, why = ledger_mod.entries_before(root, rel, at, resolve=resolve)
-        if then is None:
-            return then, why, None
-        tip = ledger_mod.entries_before(root, rel, None, resolve=resolve)[0]
-        # both marked by the settle clock as it stands, so an entry still settling is not seen now and is told
-        # once it settles (§4.4, TD-710); `then` as the clock stood at `at`, so one settling then is told when
-        # it settles
-        facts = self._repos.get(s.repo or "") or {}
-        remote = str(facts.get("remote") or "")
-        for got, when in ((then, at), (tip, datetime.now(UTC))):
-            if got is not None and not seams_mod.unserved(facts):  # no settle in an unserved repo (TD-1011)
-                TickMixin._settle(root, remote, got, when, fresh=False)
-        return then, why, tip
-
-    def _lane_drops(self, s: Session, held: list[str]) -> list[tuple[str, str, str]]:
-        """Rule 6's dropped lease (design §6, TD-258): of the ids `s` has seen and its lane still
-        matches, each one a record of the same repo let go — a `dropped` entry in its `progress`
-        later than `s`'s declaration and than the drop `lane_seen` holds for the id — and that no
-        live record holds a lease on now, as `(id, the dropper's name, the drop's instant)`, the
-        latest drop of each. An instant that cannot be read is no drop."""
-        if not held:
-            return []
-        told = s.lane_seen.get("dropped") if isinstance((s.lane_seen or {}).get("dropped"), dict) else {}
-
-        declared = instant((s.out_of_work or {}).get("at"))
-        if declared is None:
-            return []
-        # a kept instant that cannot be read is no memory of that id's drop, and the others stand
-        since = {i: max(declared, instant(told.get(i)) or declared) for i in held}
-        last: dict[str, tuple[datetime, str, str]] = {}
-        leased = self._leased(s, held)  # taken again since: the lease's holder is who it is news to
-        for r in self._repo_peers(s):
-            for e in r.progress:
-                if e.ref not in since or e.status != "dropped":
-                    continue
-                at = instant(e.at)
-                if at is not None and at > since[e.ref] and (e.ref not in last or at > last[e.ref][0]):
-                    last[e.ref] = (at, r.name, e.at)
-        return [(i, last[i][1], last[i][2]) for i in held if i in last and i not in leased]
-
-    def _repo_peers(self, s: Session) -> list[Session]:
-        """Every other record of `s`'s repo, here and on the nodes."""
-        every = (*self.sessions.values(), *(r for recs in self.remote.values() for r in recs.values()))
-        return [r for r in every if r is not s and r.repo and r.repo == s.repo]
-
-    def _leased(self, s: Session, ids: Collection[str]) -> set[str]:
-        """The `ids` another live record of `s`'s repo holds an unexpired declared lease on (design §4.8
-        *A claim is a lease*, `LEASE_TTL`). An instant that cannot be read holds nothing."""
-        if not ids:
-            return set()
-        now = datetime.now(UTC)
-        out: set[str] = set()
-        for r in self._repo_peers(s):
-            if r.state in ("exited", "closed", "scheduled"):
-                continue
-            for e in r.progress:
-                if e.ref not in ids or e.status != "claimed" or e.source != "declared":
-                    continue
-                if (at := instant(e.at)) is not None and now - at < LEASE_TTL:
-                    out.add(e.ref)
-        return out
 
     async def _schedules(self, now: datetime) -> None:
         """§6 *Schedule* (TD-133, TD-2065): a team start at a window's reset, the person's standing press kept as
@@ -4158,7 +3317,7 @@ class TickMixin:
             await self._push_changes()
 
     async def _refill_prompt(self, s: Session, params: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any] | None:
-        """Rule 7's first half (design §6, TD-217 slice 2): a replay fills the brief again from what
+        """A replay fills the brief again (design §6 *A replay fills the brief again*, TD-217 slice 2) from what
         it was made from (`prompt_from`), with its files as merged, and hands `create` that prompt
         in place of the stored one; returns the record's `brief` as read. A launch record with no
         `prompt_from` (a prompt typed whole, a record written before it), a file that cannot be read,
@@ -4213,10 +3372,10 @@ class TickMixin:
             return  # a seat the definition dropped (TD-706): `_sit_out_close` ends it, and nothing fills it
         if _director(s) and await self._director_work_pass(s):
             return  # its watch fill closed at director.work's turn-off (§4.9b, TD-1934)
-        filled, seen, count = s.seat_filled, s.lane_seen, s.seat_count
+        filled, count = s.seat_filled, s.seat_count
         # an extra seat has no cause of its own (§6 rule 3 *An extra seat*, TD-1547): the send and the mover fill it
         due = None if s.scale else self._seat_due(s, now, records)
-        if due != s.seat_due or s.seat_filled != filled or s.lane_seen != seen or s.seat_count != count:
+        if due != s.seat_due or s.seat_filled != filled or s.seat_count != count:
             s.seat_due = due
             self._save(s)
             await self._push_changes()
@@ -6094,7 +5253,7 @@ class TickMixin:
 
     def _balance_ring(self, team: str) -> None:
         """The mark went: each live member refused while it stood is rung, once, within its wake budget
-        (§6 *Balance*), and the field that held it back from the nudge and the lane news goes. A node's
+        (§6 *Balance*), and the field that held it back from the nudge goes. A node's
         member is refused at the home, so its record here carries the field and the note lands in the
         home's copy of it, which the doorbell rings through its node (§4.4a, TD-1079)."""
         for s in self._graph().values():

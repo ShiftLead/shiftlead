@@ -16,7 +16,7 @@ def _rec(name: str, **kw) -> Session:
     base = dict(
         id=f"ao-t-{name}", name=name, kind="interactive", adapter="agentshell", dir="/tmp/x", state="closed",
         team="g", unattended=True, supervised=True, out_of_work=DECLARED, lane=["free-pick"],
-        lane_seen={"at": "x", "ids": ["TD-001"]}, profile="grind",
+        profile="grind",
     )  # fmt: skip
     return Session(**{**base, **kw})
 
