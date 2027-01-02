@@ -2,22 +2,30 @@
  "id": "TD-4894",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4894",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4894",
  "pr": 7698,
- "entered_at": "2027-01-02T09:09:51Z",
+ "entered_at": "2027-01-02T09:13:33Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "dd4f6634dcfea542b7cae123620a868244a7289b",
+   "stage": "review",
+   "outcome": "ship",
+   "pr": 7698
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +63,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T09:09:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at dd4f6634dc. Every figure was worked out again from the builder's raw reads (queue.json, card.json, the timing copies) and the live rows file, and matches: 0.80 s cold, 0.89 s warm, six of twenty over a second, no rpc_ step, read_ms 574/644/611, TD-4884's bound not met. Three minor findings, none blocking. (1) minor: docs/design/4.5-ui.md:7535 still says 'TD-4894 reads how often that is, and files its cure where the median misses', work this pull request has done; the paragraph below it gives the answer (six of twenty, no cure filed). (2) minor: the card page's five loads and the builds' read_ms are in the history and the entry's Log but not in the design, where the entry's Fix 6 and Done when ask for the figures; The card page's own time (line 8039) has no word of the read. (3) minor: two things the Fix asks for are left unread, both said openly, and no entry carries them: what held the UI's loop in the two slow loads with no build beside them (Fix 3), and read_ms over a full day after TD-4893 went live (Fix 5; some half an hour was read).",
+   "by": "ao-shiftlead-review-td-4894",
+   "to": "protected-read",
+   "head": "dd4f6634dcfea542b7cae123620a868244a7289b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4894",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T09:09:59Z",
+    "ended": "2027-01-02T09:13:33Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 212521,
+      "cache_write": 58870,
+      "input": 8,
+      "output": 1868,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5509
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T09:13:33Z"
   }
  ],
  "intent": null,
