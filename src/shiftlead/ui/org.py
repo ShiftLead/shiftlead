@@ -33,6 +33,7 @@ from .cards import (
 )
 from .common import _age, _short_age, templates
 from .inbox import NEEDS_YOU_ROWS, PERSON_ASK_KINDS, state_kind
+from .readingkeep import made_of
 
 # -- the team-first Org (design §4.5 screen 1 *The Sessions page, team-first*, TD-176 slice 3) ---------------
 
@@ -127,11 +128,30 @@ def completed_in(r: Mapping[str, Any], window: str, now: datetime) -> list[dict[
     `window` of `now` — *day*, *week* or *month*, the windows the ledger's counts use — newest first,
     as the reading keeps them: the Repo page's **Recently completed** and the facet's *closed* block."""
     since = now - ledger.WINDOWS[window]
-    return [
-        c
-        for c in r.get("completed") or ()
-        if isinstance(c, dict) and (at := instant(c.get("closed"))) is not None and at > since
-    ]
+    completed = r.get("completed") or ()
+    stamped = made_of("completed", str(r.get("name") or ""), completed, lambda: _stamped(completed))
+    return [c for at, c in stamped if at > since]
+
+
+def _stamped(completed: Collection[Any]) -> list[tuple[datetime, dict[str, Any]]]:
+    """Each `completed` row that names when it closed, with that instant read once (TD-4959)."""
+    return [(at, c) for c in completed if isinstance(c, dict) and (at := instant(c.get("closed"))) is not None]
+
+
+def _ledger_parts(led: Mapping[str, Any]) -> dict[str, Any]:
+    """The Repo facet's parts made from the reading's `ledger` alone, whatever the clock or the team: the two bars,
+    each kind segment's hover and the windows' blocks (§4.5a *team card: Repo facet*)."""
+    return {
+        "priority": _bars(led.get("by_priority") or {}, PRIORITY_BARS),
+        # a work order, a decided board line among them, is in no kind's count (§4.4, TD-3487)
+        "kind": _bars(led.get("by_kind") or {}, ledger.KIND_LABELS),
+        # each segment's own hover
+        "kind_titles": {
+            **held_titles(led),
+            ledger.UNDER_WAY_KIND: under_way_title(led),
+        },
+        "windows": {w: _blocks((led.get("windows") or {}).get(w)) for w in WINDOWS} if led.get("windows") else None,
+    }
 
 
 def completed_title(rows: list[dict[str, Any]]) -> str:
@@ -243,15 +263,7 @@ def repo_facet(
             "n": len(entries) if isinstance(entries, list) else None,
             "error": led.get("error") or "",
             "history_error": led.get("history_error") or "",
-            "priority": _bars(led.get("by_priority") or {}, PRIORITY_BARS),
-            # a work order, a decided board line among them, is in no kind's count (§4.4, TD-3487)
-            "kind": _bars(led.get("by_kind") or {}, ledger.KIND_LABELS),
-            # each segment's own hover
-            "kind_titles": {
-                **held_titles(led),
-                ledger.UNDER_WAY_KIND: under_way_title(led),
-            },
-            "windows": {w: _blocks((led.get("windows") or {}).get(w)) for w in WINDOWS} if led.get("windows") else None,
+            **made_of("ledger", str(r.get("name") or ""), led, lambda: _ledger_parts(led)),
             # the *closed* block's hover, per window: what Recently completed lists (§4.5a, TD-604)
             "closed_titles": {w: completed_title(completed_in(r, w, now)) for w in WINDOWS},
         },
