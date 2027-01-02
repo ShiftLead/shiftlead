@@ -1,4 +1,4 @@
-"""A build's seven reads are made together (design §4.4 *What a build costs*, *A build's reads are made together*;
+"""A build's eleven reads are made together (design §4.4 *What a build costs*, *A build's reads are made together*;
 TD-4156): each asked once a build, all before any derivation, none written into; a failed one means what it did."""
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from shiftlead.ui import rows, timing, uiconf
 
 pytestmark = [pytest.mark.unit, pytest.mark.keeps_rows]
 
-SEVEN = ("settings", "list", "queue", "inbox", "repos", "ops", "host")
+TOGETHER = ("settings", "list", "queue", "inbox", "repos", "ops", "host", "usage", "gate", "whoami", "intake")
 
 
 def _calls(ui, watching: bool = False):
@@ -34,7 +34,7 @@ def _calls(ui, watching: bool = False):
     return rd, calls
 
 
-def test_the_seven_are_asked_before_any_answers_and_nothing_derives_until_the_last_has(tmp_path, monkeypatch):
+def test_the_reads_are_all_asked_before_any_answers_and_nothing_derives_until_the_last_has(tmp_path, monkeypatch):
     home = _Home(tmp_path)
     ui = _home_app(monkeypatch, tmp_path, home)
     derived: list[str] = []
@@ -47,7 +47,7 @@ def test_the_seven_are_asked_before_any_answers_and_nothing_derives_until_the_la
     monkeypatch.setattr(ui.uiconf, "set_read", set_read)
 
     async def run():
-        gates = {m: asyncio.Event() for m in SEVEN}
+        gates = {m: asyncio.Event() for m in TOGETHER}
         asked: list[str] = []
 
         async def call(method, **kw):
@@ -60,12 +60,12 @@ def test_the_seven_are_asked_before_any_answers_and_nothing_derives_until_the_la
         rd = ui.Readings(call=call)
         build = asyncio.create_task(rd.rows_build())
         for _ in range(200):
-            if len(asked) == len(SEVEN):
+            if len(asked) == len(TOGETHER):
                 break
             await asyncio.sleep(0.01)
-        assert sorted(asked) == sorted(SEVEN) and not derived
-        for i, method in enumerate(SEVEN):
-            assert not derived, f"derivation began with {SEVEN[i:]} unanswered"
+        assert sorted(asked) == sorted(TOGETHER) and not derived
+        for i, method in enumerate(TOGETHER):
+            assert not derived, f"derivation began with {TOGETHER[i:]} unanswered"
             gates[method].set()
             await asyncio.sleep(0.02)
         await build
@@ -80,13 +80,17 @@ PARAMS = {
     "queue": [{}],
     "ops": [{"failed": True}],
     "host": [{}],
+    "usage": [{}],
+    "gate": [{}],
+    "whoami": [{}],
+    "intake": [{}],
 }
 
 
 @pytest.mark.parametrize("off", [True, False])
 @pytest.mark.parametrize("watching", [True, False])
 @pytest.mark.parametrize("long", [True, False])
-def test_a_build_asks_each_of_the_seven_once_and_still_makes_a_call_not_among_them(
+def test_a_build_asks_each_of_the_reads_made_together_once_and_still_makes_a_call_not_among_them(
     tmp_path, monkeypatch, off, watching, long
 ):
     """With the first shape off or not, what each session waits on and the pull marks due (a fresh reader), a page
@@ -98,13 +102,13 @@ def test_a_build_asks_each_of_the_seven_once_and_still_makes_a_call_not_among_th
     rd, calls = _calls(ui, watching)
     asyncio.run(rd.rows_build())
     seen = Counter(m for m, _ in calls)
-    assert {m: seen[m] for m in SEVEN} == dict.fromkeys(SEVEN, 1), seen
+    assert {m: seen[m] for m in TOGETHER} == dict.fromkeys(TOGETHER, 1), seen
     got = {m: kw for m, kw in calls}
     for method, want in PARAMS.items():
         assert got[method] == want[0]
     assert got["inbox"] == ({"id": "person", "watching": True} if watching else {"id": "person"})
     assert got["repos"] == {"omit": list(ui.REPOS_OMIT_INBOX)}
-    assert seen["identity"] == 1, "a call that is not among the seven is still made"
+    assert seen["identity"] == 1, "a call that is not among them is still made"
 
 
 def test_a_build_writes_into_none_of_the_answers_and_what_each_session_waits_on_is_as_before(tmp_path, monkeypatch):
@@ -130,7 +134,7 @@ def test_a_build_writes_into_none_of_the_answers_and_what_each_session_waits_on_
     assert rd.waits_cache["waits"] == ui.waits_of(raw["entries"]) and rd.waits_cache["waits"]
 
 
-@pytest.mark.parametrize("failed", SEVEN)
+@pytest.mark.parametrize("failed", TOGETHER)
 def test_a_failed_read_means_what_it_did_and_none_is_left_running(tmp_path, monkeypatch, failed):
     home = _Home(tmp_path)
     ui = _home_app(monkeypatch, tmp_path, home)
@@ -179,14 +183,14 @@ def test_a_cancelled_build_leaves_no_read_running(tmp_path, monkeypatch):
         try:
             await asyncio.sleep(30)
         finally:
-            if method != SEVEN[0]:  # one read ends at once, the rest take a while to close
+            if method != TOGETHER[0]:  # one read ends at once, the rest take a while to close
                 await asyncio.sleep(0.2)
             running.discard(method)
 
     async def run():
         build = asyncio.create_task(ui.Readings(call=call).rows_build())
         await asyncio.sleep(0.05)
-        assert len(running) == len(SEVEN)
+        assert len(running) == len(TOGETHER)
         build.cancel()
         with pytest.raises(asyncio.CancelledError):
             await build
@@ -242,14 +246,15 @@ def test_the_rows_are_those_of_a_build_that_reads_in_turn(tmp_path, monkeypatch,
     in_turn = asyncio.run(ui.Readings().rows_build())
     for got in (together, in_turn):
         got.pop("read_ms"), got.pop("work")
+        got.pop("answers")  # what a build only hands on, none of it asked where nothing is asked together
     assert together["counts"] == in_turn["counts"] and together["whole"] == in_turn["whole"] == (not behind)
     assert rows.unclocked(together) == rows.unclocked(in_turn)
 
 
-def test_read_ms_is_the_wait_for_the_seven_and_each_later_calls_own(tmp_path, monkeypatch):
-    """The seven overlap (one 500 ms, six 300 ms), then `identity` (300 ms) is asked in the middle of the deriving,
-    around which a second is spent: `read_ms` holds the 800 and none of the second, `reads` each call's own, and
-    `work_ms` is the build less `read_ms`."""
+def test_read_ms_is_the_wait_for_the_reads_made_together_and_each_later_calls_own(tmp_path, monkeypatch):
+    """The reads made together overlap (one 500 ms, the rest 300 ms), then `identity` (300 ms) is asked in the middle of
+    the deriving, around which a second is spent: `read_ms` holds the 800 and none of the second, `reads` each call's
+    own, and `work_ms` is the build less `read_ms`."""
     home = _Home(tmp_path)
     ui = _home_app(monkeypatch, tmp_path, home)
     real = ui.lists_reading

@@ -88,6 +88,13 @@ thread makes it: `same` walks in Python `LEVELS` down, and `pickled` gives the i
 reading is then put in place in one step on the loop (`_put`), with no await in it, and the one it replaces is freed
 on a thread after it, in pieces too (`let_go`).
 
+**The answers kept beside it** (§4.5 *The Queue's own time* item 6; TD-4893). So that a load of the Queue or a card's
+page asks the home nothing while the pair stands, a build also hands over its `list` and its `host`, `usage`, `gate`,
+`whoami` and `intake` answers (`answers`), outside the reading, its revisions and every comparison, shared and never
+written. The records are live: each one pushed since the build began is laid over its `list`, and each gone since is
+taken out. `intake` is left out while an `intake` event heard is newer than the kept answer's build; that event asks no
+build. A reading put in place over `PAIR_STANDS` ago does not stand.
+
 **Its time** is kept as a page's steps are (`timing.RECENT["rows"]`, the last `timing.KEPT` builds), answered by each
 page as `X-Rows-Build` and, less its wait for the host agent's answers, `X-Rows-Work`, and appended to the home's rows
 file (`keep`, `timing.keep_build`) as a `rows` line: `build_ms`, `read_ms`, `reads` (each host agent call's
@@ -123,6 +130,7 @@ TICK = 60.0  # the minute's build, for what falls due
 RETRY = 5.0  # a failed build, or a lost subscription, is tried again after this
 IN_USE = 120.0  # seconds after the last ask in which each reading kept has its find index made (§4.4, TD-4157)
 STANDS = 60.0  # the Inbox's kept boxes stand for a reading put in place less than this after theirs (TD-4820)
+PAIR_STANDS = 120.0  # a reading put in place longer ago than this does not stand: a home that hangs ends no build
 EVENT_KEEP = 60.0  # an event still unmet this long after it was heard is dropped, untimed (TD-3581)
 CLEAR_AFTER = 0.1  # seconds `clear` gives a push that moved two readers of it to ask this one's build
 WAIT = 2.0  # the most a request waits for a first build, or for rows at or past the counts it names
@@ -405,6 +413,14 @@ class Pair(NamedTuple):
     step: Any = None  # what `of_reading` made of `queue` at its build, None where there is none
 
 
+def laid(fleet: list[dict[str, Any]], pushed: Mapping[str, tuple[int, dict[str, Any] | None]]) -> list[dict[str, Any]]:
+    """A build's `list` with each record `pushed` since laid over it, a new one last, and each one gone taken out: a new
+    list of records shared with their holders."""
+    rest = {sid: record for sid, (_seq, record) in pushed.items()}
+    over = [rest.pop(str(s.get("id")), s) for s in fleet]
+    return [s for s in [*over, *rest.values()] if s is not None]
+
+
 class Stamp(NamedTuple):
     """A reading as the Inbox's boxes know it: its `inbox_rev` and when it was put in place (monotonic)."""
 
@@ -539,6 +555,12 @@ class RowsKeeper:
         self._origin: str | None = None
         self.settings = 0
         self._put_at = 0.0  # when the kept reading was put in place (monotonic)
+        # the kept build's `list` and its answers beside it (`answers`), with what has moved since (module docstring)
+        self._fleet: list[dict[str, Any]] | None = None
+        self._answers: dict[str, Any] = {}
+        self._pushed: dict[str, tuple[int, dict[str, Any] | None]] = {}  # by id: when heard, the record or None, gone
+        self._intake_at = 0  # when the last `intake` event was heard, on `_seq`'s count
+        self._began = 0  # `_seq` as the kept reading's build began
         # the build's records as a mail read draws with them (TD-3962): outside the reading, so none moves `rev`
         self._records: list[dict[str, Any]] | None = None
         self._kept: dict[str, Any] | None = None  # …and as built, compared with the next build's
@@ -559,7 +581,7 @@ class RowsKeeper:
         self._due: float | None = None  # when the next build is due (monotonic), None for none asked
         self._event_due: float | None = None  # …and the one the events ask for, kept apart (TD-3581)
         self._events: list[Heard] = []  # those no build put in place has met yet
-        self._seq = 0  # the events kept so far
+        self._seq = 0  # orders what is heard against a build's start
         self._failed = False  # whether the last build to end failed
         self.error: str | None = None  # why the last build to end failed, None once one has kept a reading
         self._ends = 0  # builds ended, kept or failed
@@ -629,7 +651,7 @@ class RowsKeeper:
         """The kept pair, not copied; None where no rows are kept. A read that names counts (`at`) or a press serial
         waits for them first, as `get` does; any other waits for nothing. The pair **stands** while the last build to
         end kept a reading, the keeper is not down, the pair's build began after the last press serial given, sent by
-        this read or not, and its counts are at or past `at`."""
+        this read or not, its counts are at or past `at`, and it was put in place within `PAIR_STANDS`."""
         if not KEEP:
             return None
         self.start()
@@ -642,8 +664,18 @@ class RowsKeeper:
             and self.down is None
             and self._kept_press >= self.presses
             and readcount.at_or_past(self.counts, at)
+            and time.monotonic() - self._put_at <= PAIR_STANDS
         )
         return Pair(self._queue, self._kept, self.held(), self.rev, stands, self.inbox_rev, self._put_at, self._step)
+
+    def answers(self) -> dict[str, Any]:
+        """The home's answers a page of a standing pair takes from here, by method (§4.5 *The Queue's own time* item 6,
+        TD-4893): each one the kept build got, and `list`, live. **Shared and never to be written.** One that is not
+        here is the page's to ask. Read with `pair`, with no await between."""
+        got = {k: v for k, v in self._answers.items() if k != "intake" or self._intake_at <= self._began}
+        if self._fleet is not None:
+            got["list"] = laid(self._fleet, self._pushed)
+        return got
 
     def kept_now(self) -> tuple[dict[str, Any], Hold] | None:
         """The kept reading and the rows presses hold out of it, read in one step with no await: shared with every
@@ -909,11 +941,13 @@ class RowsKeeper:
         try:
             got = await asyncio.shield(task)
             took = (time.perf_counter() - t0) * 1000
-            facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n", "work", "queue", "records")}
+            said_beside = ("counts", "read_ms", "repos_n", "work", "queue", "records", "fleet", "answers")
+            facts = {k: got.pop(k, None) for k in said_beside}
             whole = bool(got.pop("whole", True))
             # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
             end = await asyncio.to_thread(self._end, got, self._kept_parts, facts["queue"])
             old = [self._kept, self._kept_parts, self._kept_by_repo, self._queue, self._step, self._index]  # freed
+            old += [self._fleet, self._answers]
             numbers = dict(self.repo_revs)
             line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved, began)
         except asyncio.CancelledError:
@@ -1029,6 +1063,9 @@ class RowsKeeper:
         self._kept, self._blob, self.counts = got, end.blob, facts["counts"]
         self._queue, self._step, self._index = facts.get("queue"), end.step, None
         self._records = facts.get("records")
+        self._fleet, self._answers = facts.get("fleet"), facts.get("answers") or {}
+        self._pushed = {sid: heard for sid, heard in self._pushed.items() if heard[0] > began}
+        self._began = began
         self._put_at = time.monotonic()
         self._kept_parts, self._kept_press = end.parts, press
         self._kept_by_repo = end.by_repo
@@ -1143,6 +1180,8 @@ class RowsKeeper:
                 if kind == "session":
                     s = ev.get("session") or {}
                     sid, shape, now_urgent = str(s.get("id")), _shape(s), _urgent(s)
+                    self._seq += 1
+                    self._pushed[sid] = (self._seq, s)
                     if known.get(sid) != shape:
                         known[sid] = shape
                         # a prompt pushed or answered, an alarm raised: a build at once, with no gather (TD-3262) — on a
@@ -1158,8 +1197,13 @@ class RowsKeeper:
                         self._ask(urgent=True)
                 elif kind in ("repos", "queue"):
                     self._heard(ev)
+                elif kind == "intake":  # asks no build: a load asks `intake` until one begun after this is kept
+                    self._seq += 1
+                    self._intake_at = self._seq
                 elif kind in ("inbox", "gone"):
                     if kind == "gone":
+                        self._seq += 1
+                        self._pushed[str(ev.get("id"))] = (self._seq, None)
                         known.pop(str(ev.get("id")), None)
                         urgent.pop(str(ev.get("id")), None)
                     self._ask(urgent=True)
