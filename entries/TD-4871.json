@@ -2,19 +2,19 @@
  "id": "TD-4871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4871",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4871",
  "pr": 7632,
- "entered_at": "2027-01-02T06:00:17Z",
+ "entered_at": "2027-01-02T06:04:22Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "pr": 7632
   },
   "second-read": {
-   "head": "81eb77bd407b25f52a5a13373796c1a284d5f100",
+   "head": "6e97af6d10b97d1f6032dfe9370d5e916e03b098",
    "stage": "second-read",
    "outcome": "ship",
    "pr": 7632
@@ -732,6 +732,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T06:00:17Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #7632 at 6e97af6d against the code at that head: ready, three minor findings, none blocking. Checked and found true: the rows _notify_rows makes against the table of ways (team stopped by a fault and node out of disk are designed, not built, as \u00a74.10 What is told says); the close words of an ask (mail.py, agent_inbox.py, agent_mail.py) against the how table; closer_of, _not_clear_undo and the five rpc calls TD-4878 names; mail_early and mail_then_yours in ui/queue.py, which read sessionorc alone and can move; ao inbox --counts asking the UI first and counting by itself outside a pane (cli.py _counts); the watch's push and watch.json; the ledger's until gate (cadence \u00a72.4); TD-4947 and TD-4877 open. Worth keeping names each store (told and daily in attention.json, sent in watch.json) and a test one can count with ao told. No work is given to a model. The synopsis holds its shape, 38 lines. (1) minor, the first read's, confirmed: the synopsis says anything of the first list that still stands is counted every morning, and that list has ShiftLead being down, whose lines \u00a74.10 says are in no summary. (2) minor, the first read's, confirmed: \u00a74.5a's Telegram row gives the new what-is-told words under TD-4880 and TD-4881 together and neither entry's Fix names them; the card's when line (settings_page.py TELEGRAM_WHEN, after a minute, once) stops being true with the daily reminder and no new words are given. (3) minor, new: \u00a74.10 What is written when says a first run names nothing new, and The home asks for the counts says others not read one day are new the next; a first run whose count gives nothing is covered by neither, so the second morning may name every standing other as new. TD-4881 should say the first run that has an answer is the one that names none. Carry all three into the builds.",
+   "by": "ao-shiftlead-second-read-td-4871",
+   "to": "fact-check",
+   "head": "6e97af6d10b97d1f6032dfe9370d5e916e03b098",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T06:00:45Z",
+    "ended": "2027-01-02T06:04:22Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1025347,
+      "cache_write": 116813,
+      "input": 22,
+      "output": 8548,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4161
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 48,
+      "output": 15111,
+      "cache_read": 2608150,
+      "cache_write": 128201,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1777
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T06:04:22Z"
   }
  ],
  "intent": null,
