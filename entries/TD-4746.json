@@ -2,22 +2,29 @@
  "id": "TD-4746",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4746",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4746",
  "pr": 7666,
- "entered_at": "2027-01-02T01:05:36Z",
+ "entered_at": "2027-01-02T01:07:57Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "fedbff73a8a728e435b5298534b976ff4c765350",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -113,6 +120,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T01:05:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at fedbff73a8. The five loads match the live copy's own timing record (/api/timing, by GET): totals 997.8, 775.6, 576.1, 793.2 and 419.2 ms with their groups, lag, render, flows and slowest RPC. Every median recomputes, promote/live (976099abbc) holds all four builds archived, and neither Not worth keeping clause is met. First paint, DOM ready and long tasks are the builder's own browser readings, which I could not check again. Two findings, both minor. 1. minor: design 4.5 (Read after it), the history and TD-4959 say groups holds the first byte most. That rests on medians 4 ms apart (216 against 212 for the slowest RPC). Load by load the slowest RPC is the longer in three of the five (326 against 316, 418 against 216, 150 against 130), and taking it out would leave a median first byte near 456 ms, as against 466 for groups. TD-4959 does not name the RPC: it was `list` in four of the five loads and `inbox` in the other. Its builder should treat the RPC as an equal holder; its Done when already provides for filing that cure. 2. minor: the paragraph just above the new one in design 4.5 still says \"so the read decides\" and that the long tasks \"are not expected within their 300 ms while sessions work\", which the 61 ms read below it overtakes; and the section's opening status line does not list TD-4959 as not built.",
+   "by": "ao-shiftlead-review-td-4746",
+   "to": "protected-read",
+   "head": "fedbff73a8a728e435b5298534b976ff4c765350",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4746",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T01:06:22Z",
+    "ended": "2027-01-02T01:07:57Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 134398,
+      "cache_write": 56468,
+      "input": 6,
+      "output": 1496,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5086
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T01:07:57Z"
   }
  ],
  "intent": null,
