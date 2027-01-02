@@ -6149,7 +6149,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — who
         return {"ok": True, **(got if isinstance(got, dict) else {})}
 
     @app.post("/api/entry/session")
-    async def api_entry_session(request: Request):  # noqa: C901 — TD-3732
+    async def api_entry_session(request: Request):
         """§4.5a Add entry form → **Open a session** (TD-219 slice 3): `{repo, type, priority, words, name}` starts
         an **interactive** session in a new worktree of the repo, named what the **Name** box holds
         (`name`, else the plan's `entry-<n>`; a name not free is refused 409 in the box's words, TD-677),
