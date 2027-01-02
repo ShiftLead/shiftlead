@@ -140,7 +140,7 @@ def _world(tmp_path, inbox, asks=(), fleet=FLEET):
     card = {"id": q, "group": "up_next", "status": "" if answered else "needs you", "top": top, "rows": [],
             "order": [q], "start": q}  # fmt: skip
     reading = {"at": NOW.isoformat(), "cards": [card]}
-    item = {**row, "home": "queue", "on_card": q, "on_row": q}
+    item = {**row, "home": "card", "on_card": q, "on_row": q}
     drawn: list[dict] = []
     got = drawn_attach(
         {"needs": [item, *asks]},
@@ -188,7 +188,7 @@ def test_the_card_draws_the_item_grey_and_counts_it_only_where_it_draws_start_se
 
 def test_the_card_item_draws_no_answers_and_lift_the_hold_in_slot_one(tmp_path):
     (row,) = _rows(_repos(tmp_path, "r"), [_ask()])
-    html = _render(row, mode="card", home="queue")
+    html = _render(row, mode="card", home="card")
     assert "You answered in designer's ask, 30m ago" in plain_ages(html) and 'class="qpress qp-idle"' in html
     assert 'data-index="0"' not in html and 'class="st qneed"' not in html, "none of the question's answers"
     right = html.split('class="row gap qabarright"')[1]
@@ -200,7 +200,7 @@ def test_the_card_item_draws_no_answers_and_lift_the_hold_in_slot_one(tmp_path):
 def test_a_second_open_question_is_its_own_decide_beside_the_word(tmp_path):
     from test_ui_inbox import entry
 
-    ask = {**entry("m-2", "ask", text="and the other?"), "home": "queue", "on_card": "r#TD-060", "on_row": "r#TD-060"}
+    ask = {**entry("m-2", "ask", text="and the other?"), "home": "card", "on_card": "r#TD-060", "on_row": "r#TD-060"}
     v, _ = _world(tmp_path, [_ask()], asks=[ask])
     (c,) = v["up_next"]
     assert c["wants"]["n"]["decide"] == 1 and len(c["wants"]["answered"]) == 1
@@ -215,14 +215,14 @@ def test_the_queue_reading_feeds_the_row_and_the_ui_reads_it_aware(tmp_path):
 
 def test_on_a_card_it_is_drawn_whole_its_details_folded_and_with_you_wins(tmp_path):
     (row,) = _rows(_repos(tmp_path, "r"), [_ask()])
-    html = _render({**row, "ask": "Lift the hold on TD-60?", "detail": "why"}, mode="card", home="queue")
+    html = _render({**row, "ask": "Lift the hold on TD-60?", "detail": "why"}, mode="card", home="card")
     words = re.sub(r'<a class="reflink"[^>]*>(.*?)</a>', r"\1", html)  # its references are links (TD-2428)
     assert '<div class="body sentence">Lift the hold on TD-60?</div>' in words, "its Ask: sentence, as a whole item"
     assert '" open>' not in html.split("data-fold=")[1][:80], "its details folded though it has answers"
     # the person's own session holding it: *with you* wins over the answered word, in `put` and in the row
     from shiftlead.ui.app import templates
 
-    item = {**row, "home": "queue", "on_card": "r#TD-060", "on_row": "r#TD-060"}
+    item = {**row, "home": "card", "on_card": "r#TD-060", "on_row": "r#TD-060"}
     drawn: list[dict] = []
     drawn_attach({"needs": [item]}, lambda e, sec: drawn.append(e) or Markup(""), (), None, lambda c, i: "p")
     assert drawn[0]["want"] == "with_you"
@@ -375,7 +375,7 @@ def test_a_closed_carried_line_draws_the_row_answered_with_its_foot(tmp_path):
     assert "its answers" not in html and ">Start session<" not in html
     assert ">Lift the hold</button>" in html.split('class="more qdots"')[1]
     # on the card, the same item
-    card = _render(row, mode="card", home="queue")
+    card = _render(row, mode="card", home="card")
     assert "carried to TD-61" in card and "Answer…" not in card
     # TD-61 archived: no hold, the need again
     (row,) = _rows(_board_repos(tmp_path, carried=[_carried("TD-60")]), [])
@@ -419,8 +419,8 @@ def test_an_undecided_covering_line_stands_in_the_rows_place_on_later_and_the_ca
     kept, *_ = split_later(lf, [line], {})
     assert kept["n"] == 1, "a line naming neither leaves the row"
     # on a card: the line drawn on the card takes the block of the build it covers
-    item = {**row, "home": "queue", "on_card": "r#TD-60", "on_row": "r#TD-62", "later_section": "later"}
-    board = {**line, "text": "Lift it? Context: TD-60.", "id": "b1", "home": "queue", "on_card": "r#TD-60",
+    item = {**row, "home": "card", "on_card": "r#TD-60", "on_row": "r#TD-62", "later_section": "later"}
+    board = {**line, "text": "Lift it? Context: TD-60.", "id": "b1", "home": "card", "on_card": "r#TD-60",
              "on_row": "r#TD-60", "kind": "decide"}  # fmt: skip
     got = drawn_attach({"needs": [board]}, lambda e, sec: Markup(""), [item])
     assert [m["id"] for m in got["cards"]["r#TD-60"]["needs"]] == ["b1"], "the build's block gives way"
@@ -500,7 +500,7 @@ def test_a_ledger_row_under_a_press_reads_its_mark_and_draws_only_open(tmp_path)
     session or Lift the hold — Open alone, in its ⋯; a road reads *applying <act>*."""
     row = _pressed(tmp_path)
     assert row["applying"]["act"] == "decide" and row["applying_words"] == "answered — applying"
-    for html in (_render(row), _render(row, mode="card", home="queue")):
+    for html in (_render(row), _render(row, mode="card", home="card")):
         assert "waiting on designer" not in html
         # the card's line is what the send drew (TD-3496); the Inbox row keeps the mark's words
         said = "You answered: <strong>Yes</strong>. Being written."
@@ -511,7 +511,7 @@ def test_a_ledger_row_under_a_press_reads_its_mark_and_draws_only_open(tmp_path)
     assert '<span class="st qans">answered — applying</span>' in _render(row), "the Inbox's word in its heading"
     assert ">Open</a>" in _render(row).split('class="more qdots"')[1]  # the Inbox keeps it in its ⋯
     # on its card Open alone, its answer bar's, and no ⋯ (TD-1842 step 4)
-    on_card = _render(row, mode="card", home="queue")
+    on_card = _render(row, mode="card", home="card")
     assert "qdots" not in on_card and ">Open</a></span></div>" in on_card.split('class="row gap qabarright"')[1]
     road = _pressed(tmp_path, act="back to design", answer="")
     assert road["applying_words"] == "applying back to design"
@@ -525,7 +525,7 @@ def test_on_its_card_a_ledger_row_under_a_press_is_no_want(tmp_path):
     """TD-1508 slice 3: on the Queue card the pressed row leaves the Decide count, as an answered one does."""
     row = _pressed(tmp_path)
     q = qid("r", "TD-60")
-    item = {**row, "home": "queue", "on_card": q, "on_row": q}
+    item = {**row, "home": "card", "on_card": q, "on_row": q}
     drawn: list[dict] = []
     drawn_attach({"needs": [item]}, lambda e, sec: drawn.append(e) or Markup("<div></div>"), ())
     (e,) = drawn

@@ -516,7 +516,7 @@ def _row_html(e, sec) -> Markup:
 
 
 def _on_card(row, card: str = "s#TD-20") -> dict:
-    return {**row, "home": "queue", "on_card": card, "on_row": card}
+    return {**row, "home": "card", "on_card": card, "on_row": card}
 
 
 def _attached(store: cardkeep.Store, row) -> str:

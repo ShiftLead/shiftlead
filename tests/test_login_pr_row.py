@@ -10,7 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from conftest import park_ticks, plain_ages, unaged
+from conftest import park_ticks, plain_ages, queue_needs, unaged
 from test_fork_pr_line import client, fake, fork_row, now, pinned_root, reading, rec
 
 from sessionorc import modes, reports, seams, workorders
@@ -127,7 +127,7 @@ def test_the_inbox_draws_and_counts_the_row_and_the_press_reaches_the_home(tmp_p
 
     Fake.call = call
     c = client(monkeypatch, tmp_path, Fake)
-    html = c.get("/inbox").text
+    html = queue_needs(c)
     drawn = html.split('data-msg="login_pr:samscrape:901"')[1].split('role="alert"')[0]
     assert 'data-act="pr_hand" data-id="person" data-repo="samscrape" data-n="901" data-head="h1"' in drawn
     assert f'data-copy="{LINE.replace("&", "&amp;")}"' in drawn and "/pull/901/files" in drawn
@@ -175,10 +175,10 @@ def test_the_card_is_its_branchs_entrys_else_its_titles():
     idx = {"s#TD-010": ("s#TD-10", "s#TD-10"), "s#TD-030": ("s#TD-30", "s#TD-30")}
     e = {"row": "login_pr", "id": "login_pr:s:9", "repo": "s", "pr": 9, "title": "TD-10: a fix", "branch": "TD-030/fix"}
     got = item_home(e, idx)
-    assert (got["home"], got["on_row"], got["tied"]) == ("queue", "s#TD-30", {"by": "pr", "ref": "s#TD-030"})
+    assert (got["home"], got["on_row"], got["tied"]) == ("card", "s#TD-30", {"by": "pr", "ref": "s#TD-030"})
     assert item_home({**e, "branch": "patch-1"}, idx)["on_row"] == "s#TD-10"
-    assert item_home({**e, "branch": "td-30-td-31"}, idx)["home"] == "inbox", "two ids: no one entry waits on it"
-    assert item_home({**e, "branch": "td-99"}, idx)["home"] == "inbox", "its branch's entry alone, never its title's"
+    assert item_home({**e, "branch": "td-30-td-31"}, idx)["home"] == "notes", "two ids: no one entry waits on it"
+    assert item_home({**e, "branch": "td-99"}, idx)["home"] == "notes", "its branch's entry alone, never its title's"
     assert want_of(e, "needs") == "do" and item_ref(e) == "" and item_id(e) == "login PR s#9"
     called: list = []
     out = attach({"needs": [{**e, **got}]}, lambda x, sec: "", start=lambda *a: called.append(a) or {"x": 1}, raw=True)

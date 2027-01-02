@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import queue_needs
 from fastapi.testclient import TestClient
 
 pytestmark = pytest.mark.unit
@@ -177,7 +178,7 @@ def client(monkeypatch, tmp_path, Fake):
 def test_the_inbox_draws_the_row_with_open_rerun_and_snooze(tmp_path, monkeypatch, types):
     calls: list = []
     c = client(monkeypatch, tmp_path, fake({"ci_spells": spells()}, calls))
-    html = c.get("/inbox").text
+    html = queue_needs(c)
     assert "GitHub Actions does not start in ShiftLead: billing or spending limit · " in html
     assert (
         '<a href="https://github.com/ShiftLead/samscrape/pull/1097" target="_blank" rel="noopener">samscrape #1097</a>, '

@@ -172,7 +172,7 @@ def _ledger(tmp_path, monkeypatch, **kw):
     led = rs[next(iter(rs))]["ledger"]["entries"][0]
     led.update(answers=["now", "later"], default=1, **kw)
     row = next(r for g in ledger_for_you(rs, [], {})["groups"] for r in g["rows"])
-    return {**row, "home": "queue", "start": START}
+    return {**row, "home": "card", "start": START}
 
 
 def test_a_ledger_decision_draws_its_answers_lift_answer_start_then_open_and_no_dots(tmp_path, monkeypatch):
@@ -219,9 +219,9 @@ def press(html: str) -> str:
 def test_an_answered_item_draws_lift_answer_and_start_session_then_open(tmp_path):
     (row,) = _rows(_repos(tmp_path, "r"), [_ask(answer_given="Yes")])
     assert row["lift_item"], "a held entry's stamp is set (TD-1879)"
-    html = _render(row, mode="card", home="queue")
+    html = _render(row, mode="card", home="card")
     assert slots(html) == ["Lift the hold", "Answer…", RIGHT, "Open"] and "qdots" not in html
-    started = _render({**row, "start": {**START, "item": "r#TD-60"}}, mode="card", home="queue")
+    started = _render({**row, "start": {**START, "item": "r#TD-60"}}, mode="card", home="card")
     assert slots(started) == ["Lift the hold", "Answer…", RULE, "Start session", RIGHT, "Open"]
     # Answer… goes to the asker on the question's thread, its refusal kept by the item row's own data-msg
     ans = re.search(r"<button[^>]*>Answer…</button>", bar(html)).group(0)
@@ -233,7 +233,7 @@ def test_an_answered_item_draws_lift_answer_and_start_session_then_open(tmp_path
     assert "answered — waiting on" not in html and 'class="row gap wrap mfoot"' not in html
     bare_heading(html)
     # an `Owner: paul` entry: its Done answers it, so no Lift the hold (TD-1829)
-    owned = _render({**row, "why": "yours", "lift_item": False}, mode="card", home="queue")
+    owned = _render({**row, "why": "yours", "lift_item": False}, mode="card", home="card")
     assert slots(owned) == ["Answer…", RIGHT, "Open"] and "Lift the hold" not in owned
 
 
@@ -241,11 +241,11 @@ def test_a_board_answer_draws_no_answer_and_a_done_outcome_its_line(tmp_path):
     (row,) = _rows(_repos(tmp_path, "r"), [_ask()])
     board = {**row, "lift_item": False, "answered": {**row["answered"], "kind": "board", "days": "30m", "mid": "",
              "words": "you answered “Go” on the board", "board": {"key": "k1", "open": False, "to": []}}}  # fmt: skip
-    html = _render(board, mode="card", home="queue")
+    html = _render(board, mode="card", home="card")
     assert slots(html) == [RIGHT, "Open"], "a board answer has no thread to reply on"
     assert press(html) == "qp-idle: You answered “Go” on the board, 30m ago — designer acts on it."
     done = {**row, "answered": {**row["answered"], "outcome": {"text": "#2900 drops the hold"}}}
-    assert press(_render(done, mode="card", home="queue")) == (
+    assert press(_render(done, mode="card", home="card")) == (
         "qp-idle: You answered in designer's ask, 30m ago — designer: #2900 drops the hold."
     )
 
@@ -255,12 +255,12 @@ def test_a_waits_until_item_draws_lift_where_stamped_and_open(tmp_path):
     words = "you answered “Not yet” on the board"
     until = {**row, "answered": {**row["answered"], "kind": "board", "days": "30m", "mid": "", "until": "2026-11-20",
              "words": words, "board": {"key": "k", "open": False, "to": []}}}  # fmt: skip
-    html = _render(until, mode="card", home="queue")
+    html = _render(until, mode="card", home="card")
     assert slots(html) == ["Lift the hold", RIGHT, "Open"] and "Answer…" not in html
     assert press(html).startswith("qp-idle: You answered “Not yet” on the board, 30m ago — it waits until ")
     assert press(html).endswith(", then you are asked again.")
     bare_heading(html)
-    assert slots(_render({**until, "why": "yours", "lift_item": False}, mode="card", home="queue")) == [RIGHT, "Open"]
+    assert slots(_render({**until, "why": "yours", "lift_item": False}, mode="card", home="card")) == [RIGHT, "Open"]
 
 
 def test_a_handed_item_and_an_applying_item(tmp_path):
@@ -269,16 +269,16 @@ def test_a_handed_item_and_an_applying_item(tmp_path):
         **row,
         "answered": {**row["answered"], "kind": "handed", "name": "tl", "words": "you handed this step on"},
     }
-    html = _render(handed, mode="card", home="queue")
+    html = _render(handed, mode="card", home="card")
     assert slots(html) == ["Lift the hold", RIGHT, "Open"], "its entry's own answer in slot 1"
     assert press(html) == "qp-idle: Handed to tl, 30m ago — its outcome ends this hold."
-    assert slots(_render({**handed, "why": "yours", "lift_item": False}, mode="card", home="queue")) == [
+    assert slots(_render({**handed, "why": "yours", "lift_item": False}, mode="card", home="card")) == [
         "Done",
         RIGHT,
         "Open",
     ]
     bare_heading(html)
-    applying = _render(_pressed(tmp_path), mode="card", home="queue")
+    applying = _render(_pressed(tmp_path), mode="card", home="card")
     assert slots(applying) == [RIGHT, "Open"], "Open alone"
     assert press(applying) == "qp-idle: You answered: <strong>Yes</strong>. Being written."
     bare_heading(applying)
@@ -325,7 +325,7 @@ def test_the_inboxs_own_mail_rows_keep_their_heading_open_and_whole_entry(kind):
 
 def test_the_inboxs_own_ledger_row_keeps_its_open_and_answered_dots(tmp_path, monkeypatch):
     row = _ledger(tmp_path, monkeypatch)
-    page = inbox({**row, "home": "inbox"})
+    page = inbox({**row, "home": "notes"})
     assert "qabar" not in page and '<a class="btn sm ghost" href="' in page and ">Reply</button>" in page
     (ans,) = _rows(_repos(tmp_path, "r"), [_ask()])
     plain = _render(ans)
@@ -339,7 +339,7 @@ def test_a_ledger_row_names_its_operations_target(tmp_path):
     from shiftlead.ui import ops
 
     (row,) = _rows(_repos(tmp_path, "r"), [_ask(answer_given="Yes")])
-    html = _render(row, mode="card", home="queue")
+    html = _render(row, mode="card", home="card")
     target = ops.ledger_target(row)[1]
     assert target.startswith("ledger:r#TD-")
     head = re.search(r'<div class="mailrow ledgerrow"[^>]*>', html).group(0)
@@ -379,7 +379,7 @@ def test_the_press_line_reads_as_the_send_did_by_the_road_the_answer_took(tmp_pa
         answered = {**held["answered"], "kind": "board", "days": "30m", "mid": "", "given": given, "road": road,
                     "board": {"key": "k", "open": True, "to": []}}  # fmt: skip
         shown = {**held, "answers": row["answers"], "why": row.get("why", "decision"), "answered": answered}
-        return press(_render(shown, mode="card", home="queue"))
+        return press(_render(shown, mode="card", home="card"))
 
     board = _said(card(line, "decide"))
     for given, label in (("alpha", "Alpha"), ("beta", "Beta")):
@@ -430,6 +430,6 @@ def test_typed_words_and_go_with_it_read_at_the_reading_as_at_the_send(tmp_path,
     question.pop("answer_given"), question.pop("answer_how")
     _owing(question, None, NOW)  # as the page's read stamps it
     (held,) = _rows(_repos(tmp_path, "r"), [question])
-    assert press(_render(held, mode="card", home="queue")) == (
+    assert press(_render(held, mode="card", home="card")) == (
         f"qp-idle: You answered: <strong>{words}</strong>. A session picks this up next."
     )

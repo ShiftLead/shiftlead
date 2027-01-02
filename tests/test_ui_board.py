@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 from html.parser import HTMLParser
 
 import pytest
-from conftest import copy_pinned_ledgerboard, fake_gh_bin, pinned_script, with_origin
+from conftest import copy_pinned_ledgerboard, fake_gh_bin, pinned_script, queue_needs, tab_numbers, with_origin
 from fastapi.testclient import TestClient
 from test_ui_inbox import PERMISSION, entry, needs_line, rec, state_rows_of
 
@@ -526,18 +526,19 @@ def test_the_page_the_top_bar_and_the_poll_carry_the_board_rows_and_the_note(tmp
 
     monkeypatch.setattr(uiapp, "LocalClient", Fake)
     with TestClient(uiapp.create_app()) as c:
-        page = c.get("/inbox").text
-        assert "decide the thing" in page and needs_line(page) == "1"
-        # not yet due: drawn under *Not due yet*, counted nowhere (TD-220 slice 3)
-        assert "look next week" in page and "Not due yet" in page and needs_line(page) == "1"
-        assert "a note from the reader" in page and 'id="boardnote"' in page
+        page, inbox = queue_needs(c), c.get("/inbox").text
+        assert "decide the thing" in page and page.count(" data-counted") == 1  # due: under *Also for you* (§4.5d)
+        # not yet due: drawn under the Inbox's *Not due yet*, counted nowhere (TD-220 slice 3)
+        assert "look next week" not in page and "look next week" in inbox and "Not due yet" in inbox
+        assert "decide the thing" not in inbox and needs_line(inbox) == "0"
+        assert "a note from the reader" in inbox and 'id="boardnote"' in inbox
         got = c.get("/api/person/inbox").json()
         assert got["needs"] == 1 and got["sections"]["needs"] == [rows[0]["id"]]
         assert (
             "(a note from the reader): its rows are the last reading" in got["board_note"]
-            and "decide the thing" in got["html"]["needs"]
+            and "decide the thing" not in got["html"]["needs"]
         )
-        assert 'id="personneeds">1</span>' in c.get("/").text
+        assert tab_numbers(c.get("/").text) == (0, 1)
     assert calls == []
 
 
@@ -766,7 +767,7 @@ def test_coming_up_the_fold_and_the_line_are_drawn_and_counted_nowhere(tmp_path,
     try:
         with TestClient(uiapp.create_app()) as c:
             page = c.get("/inbox").text
-            assert needs_line(page) == "1"
+            assert queue_needs(c).count(" data-counted") == 1 and needs_line(page) == "0"  # the due one: the Queue's
             assert 'Not due yet</span><span class="meta">(9)</span>' in page  # ten places, one due
             # the heading says why these are here: a setting, named and linked (TD-281)
             assert 'shown by your <a href="/settings#sec-you"' in page and ">board items shown</a> setting" in page
@@ -781,12 +782,12 @@ def test_coming_up_the_fold_and_the_line_are_drawn_and_counted_nowhere(tmp_path,
             assert "Not due yet" in got["html"]["horizon"] and "later item 0" not in got["html"]["needs"]
             uiconf.set_read({"person": {"inbox": {"board_show": "due"}}})
             page = c.get("/inbox").text
-            assert "Not due yet" not in page and needs_line(page) == "1"
+            assert "Not due yet" not in page and queue_needs(c).count(" data-counted") == 1
             assert "showing board items that are due · 12 not shown, the next due Oct 1" in page
             uiconf.set_read({"person": {"inbox": {"board_show": "all"}}})
             page = c.get("/inbox").text
             assert "showing every board item · nothing hidden" in page and "not shown (" not in page
-            assert "boardshow" not in page and needs_line(page) == "1"
+            assert "boardshow" not in page and queue_needs(c).count(" data-counted") == 1
     finally:
         uiconf.set_read({"person": {}, "migrate": []})
 
@@ -2029,9 +2030,10 @@ def test_a_line_hidden_past_its_due_waits_in_the_snoozed_fold_counted_by_no_numb
     assert [e["id"] for e in secs["snoozed"]] == ["m-soon", hz["snoozed"][0]["id"], "m-late"]
     fold = secs["snoozed"][1]
     assert fold["snoozed_until"] == instant.strftime("%Y-%m-%dT%H:%M:%SZ") and fold["until_words"]
-    assert fold["ahead"] == "3d overdue" and fold["home"] == "inbox"
+    assert fold["ahead"] == "3d overdue" and fold["home"] == "also"
     assert secs["count"] == 1 and secs["overdue_n"] == 1  # the due line alone
-    assert uiapp.counts_of(secs, None)["snoozed_n"] == 3
+    # all three are the Queue's, under *Also for you*: the Inbox's *Snoozed (n)* counts none (§4.5d)
+    assert len(secs["snoozed"]) == 3 and uiapp.counts_of(secs, None)["snoozed_n"] == 0
     html = uiapp.templates.get_template("inbox_rows.html").render(rows=[fold], section="snoozed", origin="")
     assert "3d overdue" in html and "snoozed until" in html
     assert html.index('data-when="now"') < html.index('data-when="1d"') < html.index('data-when="1w"')

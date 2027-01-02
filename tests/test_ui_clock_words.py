@@ -19,10 +19,9 @@ from test_help_tip_browser import _serve
 from test_ui_page_bytes import WAITING, _app
 
 import shiftlead.ui as pkg
-from shiftlead.ui import common
+from shiftlead.ui import common, needs
 from shiftlead.ui import inbox as ib
 from shiftlead.ui.app import templates
-from shiftlead.ui.queue import promote_lines
 
 T0 = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
 AHEAD = (timedelta(minutes=1), timedelta(hours=1))  # on one day
@@ -117,13 +116,15 @@ def drawn(now: datetime) -> list[str]:
     for e in [*said_rows(now), *mail_rows(now)]:
         got += [str(card.render(e={**e, "want": w}, section="needs", own="s")) for w in (None, "do")]
     said = templates.get_template("clock_words.html").module.said
-    return got + [f"<div>{said(p['parts'])}</div>" for p in promote_lines(PROMOTES, now)]
+    return got + [
+        f"<div>{said(p['parts'])}</div>" for p in needs.promote_lines({"fyi": ib.promote_rows(PROMOTES, now)})
+    ]
 
 
 @pytest.mark.unit
 def test_a_sentences_parts_worded_from_one_now_are_its_text():
     for now in (T0, *(T0 + a for a in AHEAD)):
-        rows = [*said_rows(now), *promote_lines(PROMOTES, now)]
+        rows = [*said_rows(now), *needs.promote_lines({"fyi": ib.promote_rows(PROMOTES, now)})]
         assert {r["row"] for r in rows if "row" in r} == {"stuck", "red_pr", "login_pr", "promote", "idle_open"}
         for r in rows:
             again = [

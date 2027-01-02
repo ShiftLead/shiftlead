@@ -4,7 +4,7 @@
    first cell is its link (`#team=…`, `#repo=…`, `#strip=…`, `#norepo`), its target grown to the row by the
    client; the needs-you number and the ⋯ are disclosure buttons in cells of their own. A cell with nothing to
    say is blank. Sent on the events stream only where it differs from what the page was last sent (§4.5 *What an
-   open page is sent*); the client holds the swap while a menu is open. *q on the Queue* and *i in the Inbox* are the top bar's numbers, copied in by
+   open page is sent*); the client holds the swap while a menu is open. *n on the Queue* is the top bar's number, copied in by
    the client, and *m overdue* the Inbox poll's `overdue_n` (TD-178). #}
 {% if ro %}
 <div class="rollup">
@@ -53,9 +53,9 @@
           <a role="menuitem" href="{% if r.answer_card %}#card-{{ r.answer_card }}{% else %}#tsum-{{ r.team }}{% endif %}"{% if r.answer_card %} data-open-card="{{ r.answer_card }}"{% else %} data-open-team="{{ r.team }}"{% endif %}><span class="ru-cnt">{{ r.answer }}</span> answer needed</a>
           {%- endif %}
           {%- if r.asked %}
-          <a role="menuitem" href="/inbox?team={{ r.team | urlencode }}&amp;sec=needs&amp;kind=questions"><span class="ru-cnt">{{ r.asked.n }}</span> asked you <span class="ru-k">oldest {{ r.asked.age }} · Inbox →</span></a>
+          <a role="menuitem" href="/queue?team={{ r.team | urlencode }}&amp;filter=needs-you"><span class="ru-cnt">{{ r.asked.n }}</span> asked you <span class="ru-k">oldest {{ r.asked.age }} · Queue →</span></a>
           {%- for m in r.asked.by %}
-          <a role="menuitem" href="/inbox?row={{ m.id | urlencode }}"><span class="ru-cnt">{{ m.n }}</span> {{ m.name }} <span class="ru-k">→</span></a>
+          <a role="menuitem" href="/inbox/{{ m.id | urlencode }}"><span class="ru-cnt">{{ m.n }}</span> {{ m.name }} <span class="ru-k">→</span></a>
           {%- endfor %}
           {%- endif %}
         </div>
@@ -96,8 +96,7 @@
       {%- elif ro.answer_card %}<a href="#card-{{ ro.answer_card }}" data-open-card="{{ ro.answer_card }}">
       {%- elif ro.asked_team %}<a href="#tsum-{{ ro.asked_team }}" data-open-team="{{ ro.asked_team }}">
       {%- else %}<a href="#rollup">{% endif %}{{ ro.n_from_teams }} from teams</a> ·
-      <a href="/queue"><span data-queue-needs>{{ person_queue_n or 0 }}</span> on the Queue</a> ·
-      <a href="/inbox"><span data-inbox-needs>{{ person_needs or 0 }}</span> in the Inbox</a><span class="overdue{% if not person_overdue %} hidden{% endif %}" title="board items in Needs you whose Due: date has passed">· <span data-inbox-overdue>{{ person_overdue or 0 }}</span> overdue</span></span>
+      <a href="/queue"><span data-queue-needs>{{ person_needs or 0 }}</span> on the Queue</a><span class="overdue{% if not person_overdue %} hidden{% endif %}" title="board items in Needs you whose Due: date has passed">· <span data-inbox-overdue>{{ person_overdue or 0 }}</span> overdue</span></span>
   </div>
 </div>
 {% endif %}

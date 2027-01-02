@@ -92,9 +92,9 @@ with sync_playwright() as p:
         out["fyi"] = [pg.locator("#sec-fyi").get_attribute("open") is not None, pg.locator("#rows-fyi .mailrow.isnew").count() > 0]
         out["cut"] = [n("answered"), n("fyi"), pg.locator("#more-answered").inner_text(), pg.locator("#n-answered").inner_text()]
         pg.click("#dismissall"); out["ask"] = asks[-1].split("?")[0]
-        pg.evaluate("() => { window.kept = document.querySelector('#rows-needs .mailrow'); }")
+        pg.evaluate("() => { window.kept = document.querySelector('#rows-answered .mailrow'); }")
         read()
-        out["kept_node"] = pg.evaluate("() => window.kept === document.querySelector('#rows-needs .mailrow')")
+        out["kept_node"] = pg.evaluate("() => window.kept === document.querySelector('#rows-answered .mailrow')")
         out["still_cut"] = [n("answered"), n("fyi")]
         pg.click("#more-answered"); pg.wait_for_function("() => document.querySelector('#more-answered').hidden")
         out["whole"] = [n("answered"), n("fyi"), pg.evaluate("() => document.activeElement.dataset.msg")]
@@ -127,22 +127,27 @@ with sync_playwright() as p:
         out["dismissed"] = [len(sent), [b["msg"] for b in posts] == [sent]]
     elif name == "menu":
         go()
-        gone = pg.locator('.mailrow[data-msg="m-ask"]')
-        menu = pg.locator("#rows-needs .mailrow details:not(.fold)").first
+        # no row of this page's mail has a menu since what needs the person moved to the Queue (§4.5d): the box's hold
+        # is on any open `details` that is no fold, so one is put on the newest FYI row
+        pg.evaluate("() => { document.querySelector('#sec-fyi').open = true;"
+            " document.querySelector('#rows-fyi .mailrow[data-msg=m-note-00]')"
+            ".insertAdjacentHTML('beforeend', '<details class=more><summary>menu</summary></details>'); }")
+        gone = pg.locator('.mailrow[data-msg="m-note-00"]')
+        menu = gone.locator("details.more").last
         menu.locator("summary").click()
         out["opened"] = menu.get_attribute("open") is not None
-        pg.request.get(base + "/_test/drop/m-ask")
+        pg.request.get(base + "/_test/drop/m-note-00")
         read()
         out["held"] = [gone.count(), menu.get_attribute("open") is not None]
-        pg.evaluate("() => { document.querySelectorAll('#rows-needs details:not(.fold)').forEach(d => d.open = false); document.activeElement.blur(); }")
+        pg.evaluate("() => { document.querySelectorAll('#rows-fyi details:not(.fold)').forEach(d => d.open = false); document.activeElement.blur(); }")
         read()
         out["brought"] = gone.count()
-    elif name in ("row", "hash", "stored"):
+    elif name in ("hash", "stored"):
         if name == "stored":
             pg.goto(base + "/settings"); pg.evaluate("() => localStorage.setItem('ao.inboxpicks', '\"?find=note+25\"')")
-        go({"row": "/inbox?row=m-note-25", "hash": "/inbox#m-note-25", "stored": "/inbox"}[name])
-        row = pg.locator('.mailrow[data-msg="m-note-25"]')  # `#<id>` rings it where FYI stands open; `?row=` opens it
-        out["found"] = [row.count() == 1 and not row.evaluate("r => r.hidden"), pg.locator("#landgone").is_visible(), len(reads)]
+        go({"hash": "/inbox#m-note-25", "stored": "/inbox"}[name])
+        row = pg.locator('.mailrow[data-msg="m-note-25"]')  # `#<id>` rings it where FYI stands open
+        out["found"] = [row.count() == 1 and not row.evaluate("r => r.hidden"), len(reads)]
     elif name == "fails":
         go()
         pg.click("#sec-fyi > summary .h2")
@@ -153,10 +158,12 @@ with sync_playwright() as p:
         out["unmade"] = [pg.locator("#sec-needs").is_visible(), pg.locator('.rail .railline[data-value="fyi"]').get_attribute("aria-pressed")]
         pg.fill("#ifilter", "note 25"); pg.wait_for_timeout(800)
         out["find"] = [pg.input_value("#ifilter"), pg.url.split("/inbox")[1], pg.locator("#railclear").is_disabled(), n("fyi"), shown("m-note-00")]
-    elif name == "promote":
-        go("/inbox#promote-samscrape")
-        pg.evaluate("() => { location.hash = ''; location.hash = 'promote-samscrape'; }"); pg.wait_for_timeout(500)
-        out["promote"] = [pg.locator("#promote-samscrape").is_visible(), len(reads), n("fyi")]
+    elif name == "promote":  # the promote is the Queue's line (§4.5d *The promote line*), and no row of this page
+        go()
+        out["here"] = pg.locator("#promote-samscrape").count()
+        pg.goto(base + "/queue#promote-samscrape")
+        pg.wait_for_selector("#promote-samscrape")
+        out["promote"] = [pg.locator("#promote-samscrape").is_visible(), len(reads)]
     elif name == "fold":
         num = lambda: [pg.locator('.rail .railline[data-group="sec"][data-value="later"] .railn').inner_text(), pg.locator('.rail .railline[data-group="kind"][data-value="board"] .railn').inner_text(), pg.locator("#n-later").inner_text()]
         fold = lambda: (pg.click("#boardhorizon details.boardfold > summary"), pg.wait_for_timeout(200))
@@ -186,24 +193,23 @@ EXPECTED = {
     "load": {
         "reads": 0,
         "fyi": [True, True],
-        "cut": [10, 11, "+20 more", "30"],
-        "ask": "Dismiss 11 FYI entries",
+        "cut": [10, 10, "+20 more", "30"],
+        "ask": "Dismiss 10 FYI entries",
         "kept_node": True,
-        "still_cut": [10, 11],
-        "whole": [30, 11, "m-ans-10"],
-        "stays": [30, 11],
-        "back": 11,
+        "still_cut": [10, 10],
+        "whole": [30, 10, "m-ans-10"],
+        "stays": [30, 10],
+        "back": 10,
     },
-    "find": {"found": [True, 31, 30]},
-    "row": {"found": [True, False, 1]},
-    "hash": {"found": [True, False, 1]},
-    "stored": {"found": [True, False, 1]},
-    "fails": {"left": [11, True, True], "unmade": [True, "false"], "find": ["", "", True, 11, True]},
-    "team": {"cut": 0, "found": [["m-note-25"], 31]},
+    "find": {"found": [True, 30, 30]},
+    "hash": {"found": [True, 1]},
+    "stored": {"found": [True, 1]},
+    "fails": {"left": [10, True, True], "unmade": [True, "false"], "find": ["", "", True, 10, True]},
+    "team": {"cut": 0, "found": [["m-note-25"], 30]},
     "dismiss": {"ask": "Dismiss the 10 answers on screen", "dismissed": [10, True]},
     "menu": {"opened": True, "held": [1, True], "brought": 0},
     "fold": {"cut": [True, 2]},  # its numbers are held to one another below
-    "promote": {"promote": [True, 0, 11]},
+    "promote": {"here": 0, "promote": [True, 0]},
     "moved": {"read": True},
     "loading": {"read": True},
     "down": {"read": True},
