@@ -136,7 +136,7 @@ def test_a_collection_in_a_pass_is_its_figure_and_every_full_one_is_the_hours(sp
     queue = view["sections"]["queue"]
     assert 0.1 <= queue["collecting"] <= queue["computing"] + 0.01
     assert view["collections"]["n"] == 2 and view["collections"]["longest"] >= 0.1
-    assert "collections ×2, longest 0.1" in stall.words(view)
+    assert f"collections ×2, longest {view['collections']['longest']:.2f} s" in stall.words(view)
     assert stall._collection not in gc.callbacks
 
 
