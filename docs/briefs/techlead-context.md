@@ -139,8 +139,8 @@ person is on the ledger entry it is about, as a `decision` or `step` gate (this 
   *Create adds the creator*, and a child's grants are a subset of its creator's.
 - **Permission prompts** (§4.9k; *designed, not built*, TD-4870): the seat is to read the whole command (`ao prompt`), to
   leave one to the person with its reason on the prompt (`ao leave`), and to be able to allow work in the session's own
-  scratch folder, so less is always the person's; an unattended session's prompt nobody answers is to be refused after
-  30 minutes, not left to a dialog.
+  scratch folder, its path written out in full, so less is always the person's; an unattended session's prompt nobody
+  answers is to be refused after 30 minutes, not left to a dialog.
 - **Nothing keys on a role, a team or a project but what §9 invariant 9 names.** They are badges, and a
   badge grants nothing. A badge may select which of the person's own settings applies: the `team` badge a
   team's own settings (§5 `teams.<team>`, the stop time among them), and the `role` badge which of
