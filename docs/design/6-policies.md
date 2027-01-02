@@ -3309,8 +3309,16 @@ is agent code and needs no grant; a session doing the same work does.
   - **Each time is recorded**, once when the checkout becomes left behind and once when it no longer is, a **pull** turned
     off among the ends, in the home's log of what it witnesses, kind `checkout` (§4.4 *The kinds*). The row and the
     readings keep no past, and whether the row does any good is asked months later.
-  - **One wait for every reason.** Most clear within a day by themselves: a session rests, a person goes back to
-    `main`. A session that never rests and a file nobody removes do not, and both are told after the same day.
+  - **One test for every reason, and it is the age of what is lacking, not how long pulls have failed.** In a checkout
+    that was up to date the two are nearly one: what it lacks landed after its last pull, so the row comes a day after
+    the first of it, or later. Most reasons clear sooner by themselves: a session rests, an operation is finished. A
+    session that never rests and a file nobody removes do not.
+  - **Old work is told at once.** A checkout put on a branch that lacks a commit more than a day old, on a detached
+    `HEAD` as old, or into a bisect that lands on one, is left behind at the next pass, within minutes, however short
+    the stay is meant to be. The row is true then: what the home and its sessions read there is that old. It goes at the
+    first pass after the checkout is back on its default branch and pulled, and can be snoozed till then. A branch that
+    lacks only newer commits has no row until one of them is a day old. To tell such a stay from a pull held up would
+    take a stored clock, and it is rare, since sessions work in worktrees of their own.
   - **Not told.** A repo whose **pull** is off: the person took the checkout. A fetch that fails while the checkout holds
     all that was last fetched: nothing is known to be lacking, and that origin cannot be reached is said where a read
     against origin is drawn (§4.5 screen 6 *Boards are read against origin*). No phone is told, since nothing has
@@ -3318,7 +3326,9 @@ is agent code and needs no grant; a session doing the same work does.
   - **A home that was off for days**, or a **pull** just turned back on, finds the checkout a day behind at its first
     pass. Where that pass pulls there is no row; where it waits on a session the row comes at once, is true, and goes with
     the pull.
-  - **The row reads fields, never the words of `why`.** Such a reading also carries **`cause`**: *lock* (with `lock`, the
+  - **The row reads fields, never the words of `why`.** Such a reading carries **`root`**, the checkout's full path, and
+    **`default`**, the default branch's name as the pass read it (`origin/HEAD`'s), which the row's commands are written
+    with, whatever the cause. It also carries **`cause`**: *lock* (with `lock`, the
     file's full path, and `lock_at`), *busy* (with `markers`), *branch* (with `branch`, null for a detached `HEAD`), *own*
     (with `own`, the count of its commits), *session*, or *git* for anything else git refused, a fetch among them. It is
     the cause of the first thing that stopped the pass, as `why` is.
