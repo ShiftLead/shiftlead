@@ -2,16 +2,17 @@
  "id": "TD-4898",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4898",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4898",
  "pr": 7659,
- "entered_at": "2027-01-02T03:18:36Z",
+ "entered_at": "2027-01-02T03:22:06Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c21ee905d19451809d2dc50457fa8a1fc78882cc",
+   "head": "7cbb5e18adaf80251d3c129539027cf6945d2422",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T03:18:36Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4898, first read of #7659 at 7cbb5e18: one thing to fix, two minor. The four points answered since c21ee905 are in the text. The code the design rests on (the pull's order, the busy markers, the rest states, the launcher's two tests and tree, the id call) reads as the design says. 1. build-changing (a false statement). docs/synopses/TD-4898.md, \"You remove a leftover lock file\": \"After an hour ShiftLead says it looks left behind and gives you the command.\" After an hour only the reading's words change (Repos card, the board's note), and they carry no command. The command is in the Inbox row alone, which waits its day: \u00a76 \"A lock file left behind\": \"The words change at an hour; the row still waits for its day.\" Paul would expect to be told within the hour. Fix: say that the words change at an hour and that the row, with the command, comes on the day test. The synopsis is at 40 of 40 lines, so rewrite in place. 2. minor. A detached HEAD that holds commits of its own is read as \"branch\", which is asked before \"own\", so the row (\u00a74.5a) says \"It is on no branch. Put it back: git switch <default>\" and nothing about the commits. Tried in a scratch repo: the switch goes through, warns \"you are leaving 1 commit behind\", and no branch holds it. Have the row name them and give the branch command first, or say in \u00a76 that git's own warning covers it; TD-4928 tests the case. 3. minor. Cause \"git\" shows \"git's own words\", which the design has from the reading's why. For a fast-forward refused over a changed file, promote._git_why keeps git's first line only (\"Your local changes to the following files would be overwritten by merge:\"), so the row names no file and gives nothing to do. This is the likely case of a dirty memory note. Have TD-4928 keep the file names in the reading and name them in the row.",
+   "by": "ao-shiftlead-first-read-td-4898",
+   "to": "design",
+   "head": "7cbb5e18adaf80251d3c129539027cf6945d2422",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4898",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T03:19:19Z",
+    "ended": "2027-01-02T03:22:06Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1080404,
+      "cache_write": 117530,
+      "input": 26,
+      "output": 11794,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6962
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 126,
+      "output": 73086,
+      "cache_read": 7839040,
+      "cache_write": 632555,
+      "turns": 63,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0452
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T03:22:06Z"
   }
  ],
  "intent": null,
