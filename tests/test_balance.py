@@ -429,7 +429,7 @@ async def test_none_is_refused_while_the_mark_stands_and_taken_once_it_goes(agen
     """A refused member is not out of work: its team idles over its line and never winds down on it."""
     await park_ticks(agent)
     async with LocalClient() as person:
-        g = await _member(person, tmp_path, "g1", unattended=True)
+        g = await _member(person, tmp_path, "g1", unattended=True, supervised=True)
         _mark(agent, crossed=[{"line": "oldest", "value": 3 * 86400, "limit": 2 * 86400}])
         async with LocalClient(caller=g) as me:
             with pytest.raises(AgentError, match="the oldest PR open 3d, the line is 2d") as no:

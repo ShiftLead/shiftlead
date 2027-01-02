@@ -221,7 +221,7 @@ async def test_every_reply_to_a_member_over_its_bound_carries_the_clause(agent, 
 
     async with LocalClient() as person:
         params = {"dir": str(tmp_path), "adapter": "shell", "argv": ["bash", "--norc"], "unattended": True}
-        w = (await person.call("create", name="w", context_bound=200_000, **params))["id"]
+        w = (await person.call("create", name="w", context_bound=200_000, supervised=True, **params))["id"]
     async with LocalClient(caller=w) as wc:
         await wc.call("get", id=w)
         assert not (clientmod.last_mail or {}).get("context"), "no reading yet"

@@ -1518,8 +1518,9 @@ class Session:
     # pushed (TD-1900, `pushed: <sha>` then kept here, why it is not early) — and
     # `repeat: {ref}` beside it one whose `done` an earlier run reported
     # or that leaves a claim a third time (`agent_common._restart_reading`, TD-249): the word
-    # stands, and a controller does not act on it. It and `out_of_work` clear each other, the later
-    # declaration standing (TD-1485): a session is out of work or it wants another run at it, never both.
+    # stands, and the person reads it before pressing Restart (§4.9a *Who may declare*). It
+    # and `out_of_work` clear each other, the later declaration standing (TD-1485):
+    # a session is out of work or it wants another run at it, never both.
     restart_wanted: dict[str, Any] | None = None
     # `{at, by, why}` once a **person** has suspended this session over an identity alarm
     # (design §4.8a *An alarm's answers*, TD-077 a2), `None` otherwise. **The home's field**

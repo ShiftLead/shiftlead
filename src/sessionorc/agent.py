@@ -6434,6 +6434,11 @@ class HostAgent(
                 "a seat asks for no restart: end your turn, and the next fill is a fresh run (design §4.9a *Who may "
                 "declare*)"
             )
+        if not s.supervised:
+            return (
+                "nothing restarts an unsupervised session: push and ledger what is left, then end your turn (design "
+                "§4.9a *Who may declare*)"
+            )
         return ""
 
     async def _ending(self, s: Session, status: str, why: str | None, source: str, caller: Any) -> dict[str, Any]:  # noqa: C901 — TD-3715
@@ -6506,8 +6511,8 @@ class HostAgent(
             s.balance_refused = None  # taken, so the mark has gone: nothing left to ring
         else:
             # The word stands whenever it is said — it is the session's — but one said inside
-            # `RESTART_EARLY` of this record's own start is marked, and a controller does not act
-            # on it: a run that is over before it began did not run out of context — unless the home
+            # `RESTART_EARLY` of this record's own start is marked, so the person reads that before
+            # pressing Restart: a run that is over before it began did not run out of context — unless the home
             # read it over its bound, or it pushed work of its own (§4.9a, TD-1900). The bound is
             # applied here because the home holds the start time; the controller reads a field.
             mark: dict[str, Any] = {"at": now_iso(), "why": why.strip()}

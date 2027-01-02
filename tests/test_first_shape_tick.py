@@ -108,7 +108,8 @@ async def test_a_restart_from_a_stage_s_session_is_refused_after_the_marker(agen
         _mark()
     agent._read_cut_over()
     s = Session(
-        id="ao-t-s", name="s", kind="interactive", adapter="shell", dir="/tmp/x", state="idle", team="g", lane=[lane]
+        id="ao-t-s", name="s", kind="interactive", adapter="shell", dir="/tmp/x", state="idle", team="g", lane=[lane],
+        supervised=True,
     )  # fmt: skip
     agent.sessions[s.id] = s
     monkeypatch.setattr(agent, "_is_self", lambda *_: True)
@@ -140,6 +141,27 @@ async def test_a_restart_from_a_seat_is_refused(agent, monkeypatch, marked, mark
     agent.sessions[s.id] = s
     monkeypatch.setattr(agent, "_is_self", lambda *_: True)
     with pytest.raises(RpcError, match="a seat asks for no restart"):  # TD-4866: nothing would act on it
+        await agent.rpc_progress(s.id, status="restart", why="context bound", caller="x")
+    assert s.restart_wanted is None
+
+
+async def test_a_restart_from_an_unsupervised_session_is_refused(agent, monkeypatch):
+    """TD-4866: `restart` refuses a record nobody supervises, so its word would be acted on by nothing."""
+    await park_ticks(agent)
+    s = Session(
+        id="ao-t-u",
+        name="u",
+        kind="interactive",
+        adapter="shell",
+        dir="/tmp/x",
+        state="idle",
+        unattended=True,
+        context_bound=200_000,
+        lane=["TD-7"],
+    )
+    agent.sessions[s.id] = s
+    monkeypatch.setattr(agent, "_is_self", lambda *_: True)
+    with pytest.raises(RpcError, match="nothing restarts an unsupervised session"):
         await agent.rpc_progress(s.id, status="restart", why="context bound", caller="x")
     assert s.restart_wanted is None
 

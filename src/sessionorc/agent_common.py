@@ -64,11 +64,11 @@ NOTICE_LAG = 10.0
 # `sessionorc.mail` since TD-216, where the Inbox's standing of an orphaned question reads it too.
 LEASE_TTL = mail.LEASE_TTL
 # A `restart` declared inside this of the record's own start is marked `early` (design §4.9a
-# *A run that ends with work left*, TD-083). The word still stands — it is the session's — but a
-# controller does not act on an early one and puts it on the board instead: a run that is over
-# before it began did not run out of context — unless the home read it over its context bound, or it
-# pushed a commit of its own this run (§4.9a, TD-1900). The home applies the bound because it holds the
-# start time, so a controller reads a field and never a clock.
+# *A run that ends with work left*, TD-083). The word still stands — it is the session's — but the
+# restart row and the chip say it is early, for the person to read before pressing Restart: a run that
+# is over before it began did not run out of context — unless the home read it over its context bound,
+# or it pushed a commit of its own this run (§4.9a, TD-1900). The home applies the bound because it
+# holds the start time, so a reader has a field and never a clock.
 RESTART_EARLY = timedelta(minutes=30)
 GIT_EVERY = timedelta(seconds=10)  # git status per live session, cheap and cached
 # Derived report entries per session (design §4.8, TD-028 step 3): a `gh` call and a little git, so

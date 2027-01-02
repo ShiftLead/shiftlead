@@ -531,7 +531,7 @@ async def test_a_session_cannot_wind_down_or_restart_with_unread_mail(agent, tmp
     outcome is said first, so a session with both is told the one it clears first."""
     async with LocalClient() as person:
         mk = _mk(person, tmp_path)
-        lead, worker = await mk("lead", unattended=True), await mk("w", unattended=True)
+        lead, worker = await mk("lead", unattended=True), await mk("w", unattended=True, supervised=True)
         await person.call("set_controllers", id=worker, add=[lead])
         async with LocalClient(caller=lead) as ld, LocalClient(caller=worker) as w:
             await ld.call("msg", to=worker, text="claimed: TD-900")

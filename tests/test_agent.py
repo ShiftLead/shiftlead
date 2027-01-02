@@ -2358,7 +2358,8 @@ async def test_a_restart_is_refused_while_an_outcome_is_owed_and_wakes_the_lead(
     (tmp_path / "w").mkdir()
     async with LocalClient() as person:
         lead = (await person.call("create", name="l", dir=str(tmp_path), adapter="shell", argv=["bash"]))["id"]
-        w = (await person.call("create", name="w", dir=str(tmp_path / "w"), adapter=hookstub.name))["id"]
+        made = {"dir": str(tmp_path / "w"), "adapter": hookstub.name, "supervised": True}
+        w = (await person.call("create", name="w", **made))["id"]
         await person.call("set_controllers", id=w, add=[lead])
         async with LocalClient(caller=w) as worker:
             ask = (await worker.call("msg", to="person", text="which one?", kind="ask"))["entry"]

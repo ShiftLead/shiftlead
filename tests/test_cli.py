@@ -2399,8 +2399,8 @@ def test_progress_restart_is_the_third_ending(subprocess_agent, tmp_path, capsys
 
     It is the session's own word (§9 invariant 14), refused without a reason, and the later of it
     and `none` stands, clearing the other (TD-1485). A later declared claim takes it back."""
-    assert cli.main(["--json", "shell", "again", "-d", str(tmp_path)]) == 0
-    sid = json.loads(capsys.readouterr().out)["id"]
+    made = {"adapter": "shell", "dir": str(tmp_path), "unattended": True, "supervised": True}
+    sid = call_sync("create", name="again", argv=["bash", "--norc", "--noprofile"], **made)["id"]
     monkeypatch.setenv("SHIFTLEAD_SESSION", sid)
 
     assert cli.main(["progress", "restart"]) == 1
@@ -2411,7 +2411,7 @@ def test_progress_restart_is_the_third_ending(subprocess_agent, tmp_path, capsys
     assert cli.main(["progress", "restart", "--why", "context is long; the ledger still has work"]) == 0
     out = capsys.readouterr().out.strip()
     assert out == (
-        f"{sid}: restart wanted (early — your controller will take it to the person, not act on it) "
+        f"{sid}: restart wanted (early) "
         "— context is long; the ledger still has work\n  early: nothing reported done this run"
     )
     rec = call_sync("get", id=sid)
