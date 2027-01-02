@@ -37,6 +37,12 @@ def page(b, path="/queue"):
                        "window.hide = (v) => { hidden = v; document.dispatchEvent(new Event('visibilitychange')); };")
     pg.goto(url + path, wait_until="load")
     return pg, asks, errors
+def until(pg, met):  # what the page sends, waited for as it is sent: never a time the machine must meet
+    for _ in range(600):
+        if met():
+            return
+        pg.wait_for_timeout(50)
+    raise AssertionError("not met")
 """
 
 FOCUS = (
@@ -48,11 +54,15 @@ with sync_playwright() as p:
     held = []
     pg.route("**/api/queue/find*", lambda r: held.append(r) if words(r.request.url) == "" else r.continue_())
     pg.focus("#qfindbox")
-    pg.wait_for_timeout(300)
+    until(pg, lambda: held)
     out["on_focus"] = list(asks)
     # words asked while the empty ask is out: neither drops the other
-    pg.type("#qfindbox", "long way round", delay=10)
+    # filled at once: typed key by key, a slow machine asks for part of the words, and that answer marks first
+    with pg.expect_response(lambda r: "/api/queue/find" in r.url and words(r.url) == "long way round"):
+        pg.fill("#qfindbox", "long way round")
     pg.wait_for_selector(".qgroup .qcard:not(.qoff) .qmatch:not([hidden]) mark.findmark")
+    # Up next's and Waiting's rest, read at a find's first key: until it is in, the shown cards are not all drawn
+    pg.wait_for_function("!AO.qStubbed(document.querySelector('#queuelists'))")
     shown = lambda: pg.locator(".qgroup .qcard:not(.qoff)").count()
     was = shown()
     held.pop().fulfill(status=200, content_type="application/json", body='{"q": "", "cards": {}, "lines": {}}')
@@ -61,7 +71,7 @@ with sync_playwright() as p:
     # an empty ask that fails draws nothing
     pg.evaluate("document.querySelector('#qfindbox').blur()")
     pg.focus("#qfindbox")
-    pg.wait_for_timeout(300)
+    until(pg, lambda: held)
     held.pop().fulfill(status=502, body="no")
     pg.wait_for_timeout(500)
     out["failed"] = [pg.locator("#qfindfail:not([hidden])").count(), shown() == was]
@@ -69,10 +79,10 @@ with sync_playwright() as p:
     pg.unroute("**/api/queue/find*")
     pg.route("**/api/queue/find*", lambda r: held.append(r) if words(r.request.url) != "" else r.continue_())
     pg.fill("#qfindbox", "long way")
-    pg.wait_for_timeout(600)
+    until(pg, lambda: held)
     pg.evaluate("document.querySelector('#qfindbox').blur()")
     pg.focus("#qfindbox")
-    pg.wait_for_timeout(500)
+    until(pg, lambda: asks[-2:] == ["long way", ""])
     held.pop().continue_()
     pg.wait_for_selector(".qgroup .qcard:not(.qoff) .qmatch:not([hidden]) mark.findmark")
     out["words_stood"] = [asks[-2:], pg.locator("#qfindfail:not([hidden])").count()]
@@ -115,6 +125,9 @@ with sync_playwright() as p:
             h = dict(route.request.headers)
             if state["body"]:
                 h.pop("if-none-match", None)
+            elif "if-none-match" in h:
+                route.fulfill(status=304, headers={"ETag": h["if-none-match"]})
+                return
             route.continue_(headers=h)
         pg.route("**/queue?*part=1*", part)
         pg.on("response", lambda r: parts.append(r.status) if "part=1" in r.url else None)
@@ -129,6 +142,7 @@ with sync_playwright() as p:
         state["body"] = True
         state["hold"] = True
         pg.evaluate("hide(false)")
+        until(pg, lambda: state["held"])  # the return's read is out, and held
         pg.wait_for_timeout(500)
         before_end = sent(asks, n)
         state["hold"] = False
@@ -136,7 +150,9 @@ with sync_playwright() as p:
         with pg.expect_response("**/queue?*part=1*"):
             for route in state["held"]:
                 part(route)
-        pg.wait_for_timeout(2000)
+        if way != "empty":
+            until(pg, lambda: sent(asks, n))  # the ask owed, sent once the return's read is drawn
+        pg.wait_for_timeout(2000)  # …and no second one after it
         out[way] = {"hidden": hidden, "before_end": before_end, "returned": sent(asks, n), "statuses": parts,
                     "errors": errors}
         pg.context.close()
