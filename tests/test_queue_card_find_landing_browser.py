@@ -48,15 +48,62 @@ def fresh(b, hold=None, fail=False):
     pg.asks, pg.held, pg.errors = [], [], []
     pg.on("request", lambda r: pg.asks.append(r.url) if "/api/queue/find" in r.url and not empty(r.url) else None)
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    # the page's finds and re-reads that are still out, and how many it has sent: what `settled` waits on
+    pg.out, pg.sent = set(), 0
+
+    def began(r):
+        if r.is_navigation_request():
+            pg.out.clear()  # a read a navigation cut off may never be said to have ended
+        if "/api/queue/find" in r.url or "part=1" in r.url:
+            pg.out.add(r)
+            pg.sent += 1
+
+    pg.on("request", began)
+    pg.on("requestfinished", lambda r: pg.out.discard(r))
+    pg.on("requestfailed", lambda r: pg.out.discard(r))
+    # that an input reached the page, and that a load was shown, said by the page itself
+    pg.add_init_script("addEventListener('wheel', () => { window.wheeled = true; }, {passive: true, capture: true});"
+                       "addEventListener('pageshow', () => { window.shown = true; });")
     if hold:
-        pg.route(FIND, lambda r: r.continue_() if empty(r.request.url) else pg.held.append(r))
+        hold_finds(pg)
     if fail:
         pg.route(FIND, lambda r: r.fulfill(status=502, body="no"))
     return pg
 
 
+# every find with words is kept from here, until `open_finds` lets them all through, those sent later too
+def hold_finds(pg):
+    pg.open = False
+    pg.route(FIND, lambda r: r.continue_() if pg.open or empty(r.request.url) else pg.held.append(r))
+
+
 def release(pg, i=0):
-    pg.held.pop(i).continue_()
+    try:
+        pg.held.pop(i).continue_()
+    except Exception:
+        pass  # the page dropped it
+
+
+def open_finds(pg):
+    pg.open = True
+    while pg.held:
+        release(pg)
+
+
+def settled(pg):
+    # nothing out but what is held, and nothing sent for a second: what the page does with an answer it does as the
+    # answer comes, so it is done. It never ends early on a slow machine, which keeps its request out
+    for _ in range(90):
+        n = pg.sent
+        pg.wait_for_timeout(1000)
+        if n == pg.sent and not pg.out - {r.request for r in pg.held}:
+            return
+    raise AssertionError(f"not settled: out {[r.url for r in pg.out]}")
+
+
+# Up next's and Waiting's rest, read at a find's first key: until it is in, a group counts cards it has not drawn
+def rest_in(pg):
+    pg.wait_for_function("!AO.qStubbed(document.querySelector('#queuelists'))")
 
 
 def waited(pg, n=1):
@@ -93,8 +140,9 @@ with sync_playwright() as p:
         out["folded_before"] = pg.evaluate(folded)
         pg.fill("#qfindbox", Q)
         waited(pg)
+        rest_in(pg)
         before = set(pg.evaluate(ids))
-        release(pg)
+        open_finds(pg)
         pg.wait_for_selector(LINE, state="attached")
         after = set(pg.evaluate(ids))
         share = pg.evaluate(group + ".querySelector('.qshare').textContent")
@@ -110,15 +158,17 @@ with sync_playwright() as p:
         pg.goto(url + "/queue", wait_until="load")
         pg.fill("#qfindbox", Q)
         waited(pg)
+        rest_in(pg)
         pg.fill("#qfindbox", "zzzznothing")
-        waited(pg, 2)
-        release(pg, 1)
-        pg.wait_for_timeout(500)
+        for _ in range(600):
+            newer = [i for i, r in enumerate(pg.held) if "zzzznothing" in r.request.url]
+            if newer:
+                break
+            pg.wait_for_timeout(50)
+        release(pg, newer[-1])
+        pg.wait_for_function(f"{ids}.length === 0")
         second = pg.evaluate(ids)
-        try:
-            release(pg, 0)
-        except Exception:
-            pass  # the page dropped it
+        open_finds(pg)
         pg.wait_for_timeout(500)
         out["late"] = [second == pg.evaluate(ids), pg.locator(LINE).count()]
         done(pg)
@@ -127,7 +177,7 @@ with sync_playwright() as p:
         pg = fresh(b)
         pg.goto(url + "/queue?find=" + quote(Q), wait_until="load")
         pg.wait_for_selector(LINE, state="attached")
-        pg.wait_for_timeout(500)
+        settled(pg)
         changed = []
 
         def change(r):
@@ -156,40 +206,39 @@ with sync_playwright() as p:
         # a grouped step says why it matched
         pg = fresh(b)
         pg.goto(url + "/queue?find=after+the+promote", wait_until="load")
-        pg.wait_for_selector(".qgroup .qcard.qstep:not(.qoff) .qmatch", state="attached", timeout=10000)
+        pg.wait_for_selector(".qgroup .qcard.qstep:not(.qoff) .qmatch", state="attached")
         out["step"] = pg.locator(".qcard.qstep:not(.qoff) .qmatch").first.text_content()
         done(pg)
 
     elif part == "landing":
-        def landing(name, query, then=None, ring=True, **kw):
-            pg = fresh(b, **kw)
+        def landing(name, query, then=None, ring=True, fail=False, **kw):
+            pg = fresh(b, fail=fail, **kw)
             pg.goto(url + query + frag, wait_until="load")
             if then:
                 then(pg)
             # the landing where one is wanted, else the answer drawn, which lands in the same turn: never a time
             pg.wait_for_selector(".qring" if ring else LINE, state="attached")
-            pg.wait_for_timeout(800)
+            settled(pg)
             out[name] = [pg.locator(".qring").count(), pg.input_value("#qfindbox"), len(pg.asks)]
+            if fail:
+                out["failed_said"] = pg.locator("#qfindfail:not([hidden])").count()
             done(pg)
 
         def wheel(pg):
             waited(pg)
             pg.mouse.move(600, 400)
             pg.mouse.wheel(0, 100)
-            release(pg)
+            pg.wait_for_function("window.wheeled")  # sent to the browser, it is not yet the page's
+            open_finds(pg)
 
         def key(pg):
             waited(pg)
             pg.keyboard.press("PageDown")
-            release(pg)
+            open_finds(pg)
 
         landing("wheel", "/queue?find=" + quote(Q), wheel, ring=False, hold=True)
         landing("key", "/queue?find=" + quote(Q), key, ring=False, hold=True)
-        def said(pg):
-            pg.wait_for_timeout(1500)
-            out["failed_said"] = pg.locator("#qfindfail:not([hidden])").count()
-
-        landing("failed", "/queue?find=" + quote(Q), said, fail=True)
+        landing("failed", "/queue?find=" + quote(Q), fail=True)
         landing("unnamed", "/queue?find=zzzz")
         landing("chip", "/queue?team=nobody&find=" + quote(Q), hold=True)
         landing("short", "/queue?find=ab")
@@ -205,12 +254,17 @@ with sync_playwright() as p:
         top = card.bounding_box()["y"]
         card.locator("a[data-cardhref]").first.click()
         pg.wait_for_url("**/card/**")
-        pg.route(FIND, lambda r: r.continue_() if empty(r.request.url) else pg.held.append(r))
+        hold_finds(pg)
         pg.go_back(wait_until="load")
         waited(pg)
-        pg.wait_for_timeout(3000)
-        release(pg, len(pg.held) - 1)
-        waited(pg)  # the whole draw on the place asks again, after it has set the scroll
+        pg.wait_for_function("window.shown")  # the return has read the place, and waits for the answer
+        n = len(pg.asks)
+        open_finds(pg)
+        for _ in range(600):  # the whole draw on the place asks again, after it has set the scroll
+            if len(pg.asks) > n:
+                break
+            pg.wait_for_timeout(50)
+        settled(pg)
         now = pg.locator(f".qgroup .qcard[data-card='{target}']").first.bounding_box()["y"]
         out["place"] = [round(top), round(now), pg.input_value("#qfindbox")]
         done(pg)
@@ -221,7 +275,7 @@ with sync_playwright() as p:
             pg = fresh(b)
             pg.goto(url + "/queue?find=" + quote(Q), wait_until="load")
             pg.wait_for_selector(LINE, state="attached")
-            pg.wait_for_timeout(800)
+            settled(pg)
             # the place is read once the page is laid out whole (§4.5 *Responsiveness* rule 4, TD-4495)
             pg.wait_for_function("document.documentElement.dataset.soon === undefined")
             pg.locator(f".qgroup .qcard[data-card='{target}']").first.scroll_into_view_if_needed()
@@ -232,7 +286,7 @@ with sync_playwright() as p:
             if mode == "failed":
                 pg.route(FIND, lambda r: r.fulfill(status=502, body="no"))
             else:
-                pg.route(FIND, lambda r: r.continue_() if empty(r.request.url) else pg.held.append(r))
+                hold_finds(pg)
             pg.go_back(wait_until="load")
             # the boot's ask, then the return's whole draw's, which drops it: the answer is the second one's to give
             if mode != "failed":
@@ -240,7 +294,7 @@ with sync_playwright() as p:
             if mode == "wheel":
                 pg.mouse.move(600, 400)
                 pg.mouse.wheel(0, 100)
-                pg.wait_for_timeout(300)
+                pg.wait_for_function("window.wheeled")
             if mode == "again":
                 pg.held.clear()
                 pg.goto(url + "/settings", wait_until="load")
@@ -252,9 +306,9 @@ with sync_playwright() as p:
             pg.wait_for_timeout(1500)
             stood = pg.evaluate("window.scrollY")
             if mode != "failed":
-                release(pg, len(pg.held) - 1)
+                open_finds(pg)
                 pg.wait_for_selector(LINE, state="attached")  # drawn and the offset set in one turn
-            pg.wait_for_timeout(1500)
+            settled(pg)
             out[name] = [was, stood, pg.evaluate("window.scrollY")]
             done(pg)
 

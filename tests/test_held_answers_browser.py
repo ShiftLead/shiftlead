@@ -505,14 +505,17 @@ with sync_playwright() as p:
         title = pg.locator(card(mid) + " .qhead .qtitle").first
         was = title.inner_text()
         how["edit"] = lambda t: t.replace('<span class="qtitle">', '<span class="qtitle">Renamed ')
-        pg.evaluate("AO.refreshInboxPage()")
+        with pg.expect_response("**/*part=1*"):
+            pg.evaluate("AO.refreshInboxPage()")
         pg.clock.run_for(1500)
         pg.wait_for_timeout(500)
         during = [title.inner_text() == was, row.locator(".qhold").count()]
         pg.evaluate("document.querySelector('[data-answer-undo]').click()")
         pg.evaluate("document.activeElement.blur()")  # **Undo** left the focus on the card, which holds it too
         pg.clock.run_for(100)
-        pg.wait_for_timeout(500)
+        # the words that waited are drawn: waited for, however long the machine takes to draw them
+        pg.wait_for_function("(s) => document.querySelector(s).innerText.startsWith('Renamed ')",
+                             arg=card(mid) + " .qhead .qtitle")
         out[name] = during + [title.inner_text().startswith("Renamed ")]
 
         # one the reading holds as answered is dropped and said, under the hold
