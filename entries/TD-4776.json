@@ -3,18 +3,18 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-4776",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-4776-read",
+ "pr": 7668,
  "entered_at": "2027-01-01T03:47:24Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Read it later \u2014 A session takes this up again; it measures the page only if the running copy has the change, and otherwise records another wait.",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -62,6 +62,55 @@
    "to": "build",
    "head": null,
    "at": "2027-01-01T03:47:24Z"
+  },
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "TD-4776: the live Repo page was read (976099abbc): first byte 943 ms and DOM ready 1.69 s are over budget, long tasks 157 ms hold, 8 re-reads in 60 s. TD-4729 is open, so by Fix step 4 it is read once more when that closes. #7668 changes the ledger only.",
+   "by": "ao-shiftlead-build-td-4776",
+   "to": "merge",
+   "head": "93b4cf89e827a68dbf5fcfb133c4210cbe99bbbd",
+   "run": {
+    "session": "ao-shiftlead-build-td-4776",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T01:06:32Z",
+    "ended": "2027-01-02T01:26:30Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3955570,
+      "cache_write": 256226,
+      "input": 72,
+      "output": 27375,
+      "turns": 34,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6944
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 6969,
+      "cache_read": 1041992,
+      "cache_write": 81221,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4988
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T01:26:30Z"
   }
  ],
  "intent": null,
@@ -85,7 +134,12 @@
   }
  },
  "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7",
- "check_waits": null,
- "merging": null,
- "gate_after_merge": false
+ "check_waits": 7668,
+ "merging": {
+  "head": "93b4cf89e827a68dbf5fcfb133c4210cbe99bbbd",
+  "stage": "build",
+  "outcome": "check-waits"
+ },
+ "gate_after_merge": false,
+ "last_step": null
 }
