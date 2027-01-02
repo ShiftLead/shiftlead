@@ -724,7 +724,6 @@ def _launch_defaults(args: argparse.Namespace) -> dict[str, Any]:  # noqa: C901 
         "lane": lane,
         "role": role.name,
         "ledger": cfg.ledger if cfg.root else None,  # None for a shell: there is no repo file behind it
-        "review": role.review,  # who reads its PRs (design §4.9b *The reader*); None is none
         # §4.8 *A role has a context bound* (TD-190); None is none. The default of a role that sets none
         # (*The bound has two layers*, TD-249) is an unattended session's: a person's own is never told
         # `--supervised` is a member in the making (§6): it takes the default as a team start's does
@@ -791,29 +790,26 @@ def _stop(args: argparse.Namespace) -> dict[str, str]:
     return {**out, "run_until": stop_time(until), "wrapup_prompt": teams.WRAPUP_PROMPT}
 
 
-def _team_defaults(args: argparse.Namespace, defaults: dict[str, Any]) -> str:  # noqa: C901 — TD-3718
+def _team_defaults(args: argparse.Namespace, defaults: dict[str, Any]) -> None:
     """`ao new --team` (design §4.9 *A person in the team*, TD-160): beyond the badge, the team's
-    live manager as a controller when the record is given none, and the record's `review` from the
-    role's or else the team's (`teams.team_review`). Fills `defaults` in place and returns the
-    line saying which reader the session got, "" when none. A team the org does not define stays
-    a badge, said once on stderr; a shell asks for nothing, as `_launch_defaults` says. After the cut-over no
-    team definition or reader chain is read: the session gets no reader and no manager (§4.9e)."""
+    live manager as a controller when the record is given none. Fills `defaults` in place. A team the org
+    does not define stays a badge, said once on stderr; a shell asks for nothing, as `_launch_defaults` says.
+    After the cut-over no team definition is read: the session gets no manager (§4.9e)."""
     if teamstore.first_shape_off():
-        defaults["review"] = None
-        return ""
+        return
     name = getattr(args, "team", None) or ""
     if not name or args.adapter == "shell":
-        return ""
+        return
     directory = pathlib.Path(args.dir or os.getcwd())
     try:
         org = _org_here()
     except ValueError as e:
         print(f"--team {name}: {e} — the badge alone", file=sys.stderr)
-        return ""
+        return
     team = org.teams.get(name)
     if team is None:
         print(f"--team {name}: no such team in the org (ao team list) — the badge alone", file=sys.stderr)
-        return ""
+        return
     cfg = repoconfig.discover(pathlib.Path(args.repo) if args.repo else directory)
     role = getattr(args, "role", None)
     # a role that says `controllers: []` means nobody may act on it, deliberately (`_launch_defaults`)
@@ -827,23 +823,6 @@ def _team_defaults(args: argparse.Namespace, defaults: dict[str, Any]) -> str:  
             defaults["controllers"] = [mid]
             if teamrun.on_call(held) and not getattr(args, "json", False):
                 print(f"under {held.get('name') or mid} · on call: whoever fills the seat may act on it")
-    flowed, reader = teams.flow_review(org, team, cfg, role)
-    if flowed:
-        # the first shape's items 2 and 3 (§4.9c *What this replaces*): under the team's flow its reader, whatever the
-        # role's own `review:`
-        defaults["review"] = reader
-        if reader is None:
-            return f"no reader: team {name}'s flow {teams.current_flow(team)} holds nothing for this role"
-        if "chain" in reader:  # more than the techlead on every held path (§4.9c, TD-315)
-            return f"held PRs read by {teams.chain_line(reader)} (ao pr held <n>)"
-        return f"held PRs read by team {name}'s techlead on {', '.join(reader['held'])} (ao pr held <n>)"
-    if defaults.get("review") is None:
-        defaults["review"] = teams.team_review(team, teams.team_roles(team, cfg, org.roles))
-        if defaults["review"] is None:
-            return f"no reader: team {name} has no techlead seat, or its members hold no path"
-        held = ", ".join(defaults["review"]["held"])
-        return f"held PRs read by team {name}'s techlead on {held} (ao pr held <n>)"
-    return ""
 
 
 NO_PROFILE = "profiles went at the switch-over: name a login"
@@ -914,7 +893,7 @@ def cmd_new(args: argparse.Namespace) -> int:
     args.adapter_named = args.adapter is not None  # a tool typed narrows the team's login list to its own (§4.9e)
     args.adapter = args.adapter or teams.profiles.DEFAULT_ADAPTER
     defaults = _launch_defaults(args)
-    reader = _team_defaults(args, defaults)
+    _team_defaults(args, defaults)
     on_login = _new_login(args, defaults)
     s = call_sync(
         "create",
@@ -939,8 +918,6 @@ def cmd_new(args: argparse.Namespace) -> int:
         # worker nobody may act on is rarely what was meant, so `ao new` says so once, here,
         # rather than leaving it to be discovered when a send is refused.
         print(f"{s['id']} starts with no controller: nobody may act on it (ao control <controller> add {s['name']})")
-    if reader and not args.json:
-        print(reader)
     if (over := roomwait.room_words(s.get("room"))) and not args.json:
         # §4.7, §4.9 *Every other start is never held* (TD-2887): the person's own start goes on, and is told
         print(f"warning: {over}", file=sys.stderr)
@@ -1223,8 +1200,6 @@ def cmd_roles(args: argparse.Namespace) -> int:
                 *([f"primer: {r.primer}"] if r.primer else []),  # the tech lead's (design §4.9d, TD-2530)
                 f"label: {r.display}",  # what the page shows for it (design §4.8 *The names*)
             ]
-            if r.review:  # who reads its PRs (design §4.9b *The reader*)
-                bits.append(f"review: {r.review['reader']} on {', '.join(r.review['held'])}, {r.review['bound']}")
             if r.context_bound:  # the reading past which §6 rule 5 tells it to end its run (§4.8)
                 default = " (default)" if r.context_default else ""  # no layer set it (§4.8, TD-249)
                 bits.append(f"context bound: {tokens_short(r.context_bound)}{default}")
@@ -3105,8 +3080,6 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
     registered repo — the current one without a name — as text or `--json`: its open PRs with their
     ages and the reader's standing, the window counts, the pickable and design entries, what
     the servicing team's members hold and say, and the board items due. A read, never a write."""
-    from shiftlead import review as reviewmod
-
     if args.name == "homes":
         return cmd_repo_homes(args)
     if args.take_over or args.new_id or args.yes or args.team or args.shared_work_here:
@@ -3164,8 +3137,6 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
                 if isinstance(p, dict) and p.get("status") == "claimed"
             ]
             r["standing"] = _pr_standing(r, fleet)
-            # a held PR nobody asked, the reading's tag (§4.4 *A held PR nobody asked is marked, never ordered*, TD-790)
-            by_team = [[s for s in members if s["team"] == t] for t in teams]
             asked = (r.get("pr_orders") or {}).get("asked") or {}
             for p in (r.get("prs") or {}).get("open") or []:
                 if not isinstance(p, dict) or not isinstance(p.get("number"), int):
@@ -3173,10 +3144,7 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
                 p["asked"] = asked.get(str(p["number"]))
                 # true while any addressee's read of it is open (§4.7, §4.4 *The PR's reads*, TD-1854)
                 p["read_open"] = workorders.read_open(p, (r.get("pr_orders") or {}).get("reads"))
-                p["unasked"] = p["number"] in ((r.get("pr_orders") or {}).get("unasked") or [])
                 p.setdefault("held", None)
-                if str(p["number"]) not in r["standing"] and (tag := reviewmod.unasked(r, p["number"], by_team)):
-                    p["unasked_line"] = f"unasked {_age(tag['created'])} — {reviewmod.unasked_hint(p['number'], tag)}"
             r["board"] = _board_due(r)
             name = str(r.get("name") or root.name)
             for e in (r.get("ledger") or {}).get("entries") or []:
@@ -3242,7 +3210,7 @@ def cmd_repo(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
                     draft = f" ({mark}red since {w['red_since']}: {w['whose']})"
                 age = _age(p.get("created") or "")
                 print(f"  #{p['number']:<5} {age:>4}  {p.get('author') or '?'}  {p['title']}{draft}")
-                if st := (r.get("standing") or {}).get(str(p["number"])) or p.get("unasked_line"):
+                if st := (r.get("standing") or {}).get(str(p["number"])):
                     print(f"         {st}")
             # a sync PR's order before everything (§4.4 *A sync PR is the team's at once*, TD-684): the
             # cadence's own files wait behind it
@@ -4213,53 +4181,8 @@ def _own_session(args: argparse.Namespace) -> str | None:
     return sid
 
 
-def _repo_hold(rec: dict[str, Any], n: int) -> str:
-    """What the home's reading of the record's repo says of PR `n` beside a *not held* answer (design
-    §4.7 `ao pr held`, §4.4 *A held PR nobody asked is marked, never ordered*, TD-790): the repo-level
-    mark, read from the `repos` RPC — never a key derived or a file read here. "" for nothing to say:
-    no reading of the repo (a node's checkout), a PR the reading does not list, or one it holds nothing of."""
-    if not rec.get("repo"):
-        return ""
-    try:
-        got = call_sync("repos") or {}
-    except AgentError:
-        return ""
-    if not isinstance(got, dict):
-        return ""
-    root = str(pathlib.Path(str(rec["repo"])).resolve())
-    r = next(
-        (
-            x
-            for k, x in got.items()
-            if isinstance(x, dict) and str(pathlib.Path(str(x.get("root") or k)).resolve()) == root
-        ),
-        None,
-    )
-    if r is None:
-        return ""
-    p = next((x for x in (r.get("prs") or {}).get("open") or [] if isinstance(x, dict) and x.get("number") == n), None)
-    if p is None:
-        return ""
-    if not isinstance(p.get("held"), list):
-        return "the repo's hold is not yet read"
-    orders = r.get("pr_orders") or {}
-    path = ", ".join(f"`{x}`" for x in p["held"][:3]) + (
-        f" and {len(p['held']) - 3} more" if len(p["held"]) > 3 else ""
-    )
-    if n in (orders.get("unasked") or []):
-        return f"the repo holds {path}: the Repo page tags it unasked until a reader is asked"
-    if isinstance(a := (orders.get("asked") or {}).get(str(n)), dict) and p["held"]:
-        return f"the repo holds {path}: asked of {a.get('to')} {_age(str(a.get('at') or ''))} ago"
-    return ""
-
-
-def cmd_pr(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
-    """`ao pr held <n>` (design §4.9b *The reader*, TD-093): whether PR `n` waits for this
-    session's reader — its record's `review`, checked against the PR's changed files. Read by the
-    author's own `ao`, never by the host agent, which only stores the setting. `held` is the answer;
-    a PR is held when the record has a `review` and one of its files is under `held:`."""
-    from shiftlead import review as reviewmod
-
+def cmd_pr(args: argparse.Namespace) -> int:
+    """`ao pr wait|show|merge` (design §4.7)."""
     if args.action == "show":
         return _pr_show(args)
     if args.action == "merge":
@@ -4268,71 +4191,7 @@ def cmd_pr(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
         args.n = int(str(args.n).lstrip("#"))
     except ValueError:
         return fail(args, f"ao pr {args.action} takes the pull request's number, not {args.n!r}", 2)
-    if args.action == "wait":
-        return _pr_wait(args)
-    if teamstore.first_shape_off():  # §4.9e: no reader chain runs after the marker
-        got = {"pr": args.n, "held": False, "paths": [], "text": teamstore.NO_PR_HELD}
-        return emit(args, got, lambda: print(f"PR #{args.n}: {teamstore.NO_PR_HELD}"))
-    sid = _own_session(args)
-    if sid is None:
-        return 2
-    rec = call_sync("get", id=sid)
-    try:
-        setting = reviewmod.setting(rec.get("review"))
-    except ValueError as e:
-        return fail(args, f"{sid}'s {e}", 1)
-    try:
-        files = reviewmod.pr_files(args.n, cwd=rec.get("dir") or None) if setting else []
-    except RuntimeError as e:
-        return fail(args, str(e), 1)
-    paths = reviewmod.held_paths(files, setting)
-    out = {"pr": args.n, "id": sid, "held": bool(paths), "review": setting, "paths": paths, "files": len(files)}
-    walked: dict[str, Any] | None = None
-    if paths and "chain" in setting:
-        # whose turn it is (§4.9c, TD-315 slice 4): the links that hold the PR, each where it stands
-        # from the home's `pr_reads`; a home that predates it, or will not say, leaves them unknown
-        links = []
-        for x in setting["chain"]:
-            if mine := reviewmod.held_paths(files, {"chain": [x]}):
-                links.append({**x, "paths": mine})
-        unread = ""
-        try:
-            asks = call_sync("pr_reads", id=sid, pr=args.n).get("asks") or []
-        except AgentUnavailable:
-            raise
-        except AgentError as e:  # an older home, or a reader not yet asked: its refusal is said
-            asks, unread = None, str(e)
-        walked = reviewmod.walk(links, asks)
-        out.update(walked, unread=unread)
-    if not paths:
-        out["repo_hold"] = _repo_hold(rec, args.n)
-
-    def prose() -> None:
-        if not setting:
-            print(f"PR #{args.n} is not held: {sid} has no review on its record, so it merges as the cadence says")
-        elif not paths:
-            print(f"PR #{args.n} is not held: none of its {len(files)} files is under {', '.join(setting['held'])}")
-        elif walked is not None:  # each link that holds the PR, in the flow's order (§4.9c, TD-315)
-            n = len(walked["chain"])
-            print(f"PR #{args.n} is held by {n} reader{'' if n == 1 else 's'}, in order (bound {setting['bound']}):")
-            for row in walked["chain"]:
-                print(f"  {row['stage']} · {row['reader']} · {', '.join(row['held'])} · {_link_state(row, walked)}")
-            if out.get("unread"):
-                print(f"where each stands is not read: {out['unread']}")
-            elif walked["turn"] is None:
-                print(f"every reader has passed it — {walked['merges']} merges it")
-            elif not getattr(args, "id", None):
-                print(f'ask the first not passed: ao msg --kind ask --pr {args.n} <reader> "<your summary>"')
-        else:
-            shown = ", ".join(paths[:5]) + (f" and {len(paths) - 5} more" if len(paths) > 5 else "")
-            print(
-                f"PR #{args.n} is held for the {setting['reader']} (bound {setting['bound']}): {shown}\n"
-                f'ask it: ao msg --kind ask --pr {args.n} <reader> "<your summary>"'
-            )
-        if out.get("repo_hold"):  # the repo-level mark beside a *not held* answer (TD-790)
-            print(out["repo_hold"])
-
-    return emit(args, out, prose)
+    return _pr_wait(args)
 
 
 def _pr_show(args: argparse.Namespace) -> int:
@@ -4475,22 +4334,6 @@ def _pr_wait(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3717
 
     emit(args, got, prose)
     return reports.PR_WAIT_EXIT.get(word, gone)
-
-
-def _link_state(row: dict[str, Any], walked: dict[str, Any]) -> str:
-    """One link's standing in `ao pr held`'s words (§4.9c *What this replaces*, the first shape's "Whose turn it is"):
-    *passed 14:02*,
-    *asked 13:40*, *findings 13:55*, *your turn to ask*, *later*; the last link's *— it merges*."""
-    at = str(row.get("at") or "")
-    when = f" {at[11:16]} UTC" if len(at) >= 16 else ""
-    word = {
-        "passed": f"passed{when}",
-        "asked": f"asked{when}",
-        "findings": f"findings{when} — fix, and ask again on its thread",
-        "next": "your turn to ask",
-        "later": "later",
-    }.get(row["state"], "not read: the home did not say")
-    return word + (" — it merges" if row["reader"] == walked["merges"] and row is walked["chain"][-1] else "")
 
 
 def cmd_progress(args: argparse.Namespace) -> int:
@@ -7387,10 +7230,7 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: C901 — TD-3718
     )
     p.add_argument(
         "--team",
-        help=(
-            "the team this session joins (design §4.9): its badge and group, its manager as a controller, "
-            "the team's reader for its held PRs"
-        ),
+        help=("the team this session joins (design §4.9): its badge and group, and its manager as a controller"),
     )
     p.add_argument(
         "--until",
@@ -8367,11 +8207,10 @@ def build_parser() -> argparse.ArgumentParser:  # noqa: C901 — TD-3718
 
     p = add(
         "pr",
-        help="held: whether a PR waits for this session's reader (design §4.9b *The reader*); "
-        "wait: block until its checks leave pending (§4.7); show: one PR from the forge with its ready fields; "
+        help="wait: block until its checks leave pending (§4.7); show: one PR from the forge with its ready fields; "
         "merge: the director's merge in your merge line (§4.9b *Acting by delegation*)",
     )
-    p.add_argument("action", choices=["held", "wait", "show", "merge"])
+    p.add_argument("action", choices=["wait", "show", "merge"])
     p.add_argument("n", metavar="N", help="the pull request's number; show and merge: <repo>#<n>")
     p.add_argument("--id", help="another session's record (default: this session's own)")
     p.add_argument("--timeout", type=float, default=1800.0, help="wait: seconds before it gives up, exit 4 (1800)")

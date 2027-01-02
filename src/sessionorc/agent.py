@@ -245,7 +245,6 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     _reply_line,  # noqa: F401
     _reported,  # noqa: F401
     _restart_reading,  # noqa: F401
-    _review,  # noqa: F401
     _same_ref,  # noqa: F401
     _slices,  # noqa: F401
     _source,  # noqa: F401
@@ -2129,7 +2128,6 @@ class HostAgent(
         run_only: bool | None = None,  # None, not False: a launch record keeps it only where it was set
         seat: dict[str, Any] | None = None,
         builtin: str | None = None,
-        review: dict[str, Any] | None = None,
         context_bound: int | None = None,
         start_at: str | None = None,
         start_of: str | None = None,
@@ -2217,10 +2215,8 @@ class HostAgent(
         never folded into the prompt — and kept on the record and the launch record. A resume that
         gives none carries the conversation's own, so every launch of it holds the same text.
 
-        `review` (design §4.9b *The reader*, TD-093): the role preset's `{reader, held, bound}`,
-        checked and kept on the record, read afterwards by the author's own `ao`. `context_bound`
-        (design §4.8 *A role has a context bound*, TD-190): the preset's `context: {bound}` in tokens,
-        kept on the record the same way.
+        `context_bound` (design §4.8 *A role has a context bound*, TD-190): the preset's
+        `context: {bound}` in tokens, checked and kept on the record.
 
         `supervised` (design §6 *Keeping a team running*, TD-103 slice 1): kept on the record,
         and a resume of a supervised record stays supervised whether or not it says so — the field
@@ -2272,7 +2268,7 @@ class HostAgent(
         references = _lane(lane or [])
         here = mail.claim_repo({"repo": repo, "dir": dir}, queue_mod.repo_roots(self._repos))
         references = list(dict.fromkeys(self._typed_ref(w, here) for w in references))
-        reading, bound = _review(review), _context_bound(context_bound)
+        bound = _context_bound(context_bound)
         starts = _start_time(start_at, unattended, run_until)
         if held and (not (seat and unattended) or starts or resume):
             raise RpcError(
@@ -2658,7 +2654,6 @@ class HostAgent(
                     seat_model=str(seat_model) if on_login is not None and seat_model else None,
                     login_list=login_list if on_login is not None else None,
                     permission_prompts=permission_prompts,
-                    review=reading,
                     context_bound=bound,
                     start_context=start_context,
                     start_parts=start_parts,
@@ -2813,7 +2808,6 @@ class HostAgent(
             seat_model=str(given["seat_model"]) if given.get("on_login") and given.get("seat_model") else None,
             login_list=(given.get("on_login") or {}).get("login_list"),
             permission_prompts=given.get("permission_prompts"),
-            review=given["reading"],
             context_bound=given["bound"],
             start_context=given.get("start_context"),
             start_parts=given.get("start_parts"),
@@ -4201,13 +4195,13 @@ class HostAgent(
     ) -> dict[str, Any]:
         """A person's Apply, one member (design §4.9c *Switching*, TD-309 slice 5): the client composed
         the member under the team's current flow and hands its launch here — `prompt`, `prompt_from`,
-        `lane`, `review` and `profile` (`RELAUNCH_KEYS`), each replaced as handed and an absent one
+        `lane` and `profile` (`RELAUNCH_KEYS`), each replaced as handed and an absent one
         removed — `profile` kept instead (`RELAUNCH_KEPT`, TD-619) — the rest of the launch record
         standing. A `profile` handed is refused unless the member's adapter runs a profile of that name
         (`doctor_profiles`: the core cannot read `profiles.yml`), checked for a member of this host; a
         node's profiles are its own. The home writes it as the record's launch record, re-records
         `brief` from the new `prompt_from` as a create does, and marks the record
-        `relaunch: {at, lane, review, profile}` (the lane and review as handed, the profile the record now
+        `relaunch: {at, lane, profile}` (the lane as handed, the profile the record now
         names, so a client reads what the member runs next),
         which every replay reads: the launch record is the new one, and a
         create under the name clears the mark. **A person's own**, refused to a session as
@@ -4249,7 +4243,7 @@ class HostAgent(
         if stray:
             raise RpcError(f"a relaunch replaces {', '.join(RELAUNCH_KEYS)} alone, not {', '.join(stray)} {rule}")
         kinds = {
-            "prompt": str, "prompt_from": dict, "lane": list, "review": dict, "profile": str, "name": str, "seat": dict
+            "prompt": str, "prompt_from": dict, "lane": list, "profile": str, "name": str, "seat": dict
         }  # fmt: skip
         for k, v in launch.items():
             if v is not None and not isinstance(v, kinds[k]):
@@ -4314,7 +4308,6 @@ class HostAgent(
         s.relaunch = {
             "at": now_iso(),
             "lane": launch.get("lane"),
-            "review": launch.get("review"),
             "profile": str(params.get("profile") or ""),
             **({"name": str(renamed)} if renamed else {}),
         }

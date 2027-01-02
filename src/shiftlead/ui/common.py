@@ -1560,51 +1560,6 @@ def team_brief_ids(
     return teams.brief_ids(org, team, host_name(), role, cfg, read=read)
 
 
-def role_review(preset: Any) -> dict[str, Any] | None:
-    """A launch's reader from its role's own `review:`, none without a role; after the cut-over no reader chain is
-    read, so none whatever the role says (§4.9e)."""
-    return None if preset is None or teamstore.first_shape_off() else preset.review
-
-
-def team_reader(
-    team: str, directory: str, cfg: repoconfig.RepoConfig | None = None, role: str | None = None
-) -> dict[str, Any]:
-    """The reader a person's session in `team` gets when its role has none (design §4.9 *A person in
-    the team*): `{review, line}` — `teams.team_review` over the member roles resolved in
-    `directory`'s repo (`cfg`, when it was read on another host: §4.4a *The New session form on
-    another host*), and the one line under the picker saying what that is. After the cut-over no team
-    definition or reader chain is read, so the session gets no reader (§4.9e)."""
-    if teamstore.first_shape_off():
-        return {"review": None, "line": teamstore.NO_PR_HELD}
-    org, _notes = org_here()
-    t = org.teams.get(team)
-    if t is None:
-        return {"review": None, "line": f"no team {team} is defined"}
-    try:
-        cfg = cfg or repoconfig.discover(directory or os.getcwd())
-    except ValueError as e:
-        return {"review": None, "line": f"⚠ {e}"}
-    # the first shape's items 2 and 3 (§4.9c *What this replaces*; TD-309): under the team's current flow the flow says
-    # who reads, and `flow` tells the caller a role's own `review:` is set aside
-    flowed, review = teams.flow_review(org, t, cfg, role)
-    if flowed:
-        if review is None:
-            return {"review": None, "line": f"no reader: the flow {teams.current_flow(t)} holds nothing", "flow": True}
-        if "chain" in review:  # more than the techlead on every held path (§4.9c, TD-315)
-            return {"review": review, "line": f"held PRs read by {teams.chain_line(review)}", "flow": True}
-        here = host_name()
-        seat = teams.seat_id(org, t, t.host or here, here) or t.techlead.name
-        return {"review": review, "line": f"held PRs read by {seat} on {', '.join(review['held'])}", "flow": True}
-    review = teams.team_review(t, teams.team_roles(t, cfg, org.roles))
-    if review is None:
-        seatless = t.techlead is None
-        why = "this team has no techlead seat" if seatless else "its members' roles hold no path"
-        return {"review": None, "line": f"no reader: {why}"}
-    here = host_name()
-    seat = teams.seat_id(org, t, t.host or here, here) or t.techlead.name
-    return {"review": review, "line": f"held PRs read by {seat} on {', '.join(review['held'])}"}
-
-
 def teams_view(sessions: list[dict[str, Any]]) -> dict[str, Any]:
     """The **Teams** strip's contents (design §4.5a): every definition with its source, repo, project,
     member count and live count — `teamrun.rows`, the very rows `ao team list` prints.

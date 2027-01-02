@@ -17,7 +17,7 @@ from typing import Any
 
 from sessionorc.instants import instant
 
-REVIEW_BOUND = timedelta(hours=2)  # §6 *Balance*: the queue's bound where no live member carries one
+REVIEW_BOUND = timedelta(hours=2)  # §6 *Balance*: the review queue's bound
 FLAP = timedelta(minutes=10)  # §6 *Balance*: a mark that comes and goes inside this tells once
 CLEAR = "the line is clear again: pick as your lane says (design §6 *Balance*)"  # the ring of a refused member
 
@@ -46,7 +46,7 @@ def crossed(
     A team over two repos is read against each and either crossing counts; the first root in
     `roots` that crosses is the mark's `repo`, and a `review` crossing alone names the first root.
     `oldest_waiting` is the oldest `ask` carrying a `pr` at the team's seats (`prs_waiting.oldest`),
-    `bound` the shortest `review.bound` of the team's live members."""
+    `bound` how long an ask may wait (`REVIEW_BOUND`)."""
     oldest_limit = span(balance.get("oldest"))
     out: list[dict[str, Any]] = []
     where = roots[0] if roots else ""

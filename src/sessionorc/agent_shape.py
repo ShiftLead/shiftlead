@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from sessionorc import balance as balance_mod
@@ -153,9 +153,7 @@ class ShapeMixin:
                 ws = [w for r in held_by[-1:] if (w := r.prs_waiting(home=self.host))]
                 q.update({"n": sum(w["n"] for w in ws), "oldest": min((w["oldest"] for w in ws), default=None)})
             queues.append(q)
-        bounds = [d for r in live if (d := balance_mod.span((r.review or {}).get("bound")))]
-        bound: timedelta = min(bounds) if bounds else balance_mod.REVIEW_BOUND
-        shape_mod.take(self._shape, team, now, members, queues, bound)
+        shape_mod.take(self._shape, team, now, members, queues, balance_mod.REVIEW_BOUND)
         return True
 
     async def rpc_shape(self, team: str, window: str = "day") -> dict[str, Any]:

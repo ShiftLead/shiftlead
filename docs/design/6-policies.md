@@ -444,7 +444,7 @@ is agent code and needs no grant; a session doing the same work does.
      `review_pr`); or a claim derived from that branch whose PR no reading has yet — a close would
      kill a fact-check or CI it left running and leave the PR with nobody. A PR it handed to a
      reader — an `ask` carrying it, open in any record's inbox — is the reader's, and no longer
-     holds it; and the wait is bounded: idle `SEAT_PR_WAIT` (two hours, `review.bound`'s default),
+     holds it; and the wait is bounded: idle `SEAT_PR_WAIT` (two hours),
      it is closed as before, and the PR stands among the repo's open ones — a filing PR among them an order a
      day after it opened (§4.4 *A filing PR nobody holds is a work order*, TD-1804). **The fill ceiling**:
      `FILL_CEILING` — 25 fills an hour (Paul, 2026-11-25: six stopped the tech lead on ordinary work and no runaway was ever seen) over all seats sharing a controller (the graph, not the
@@ -3808,8 +3808,8 @@ teams:
   - **`oldest: d`** (`12h`, `2d`) — the oldest of those has been open longer than `d`;
   - **`review: true`** — the reader's queue is past its bound: the oldest pull request waiting
     at the team's techlead seat (`prs_waiting.oldest` on the seat's record, §4.9b *The reader*)
-    has waited longer than the shortest `review.bound` a live member of the team carries, two
-    hours where none carries one.
+    has waited longer than two
+    hours.
 
   **After the cut-over** (§4.9d *When it runs*, TD-1153) the rule is drawn as *Holds new work* and means
   one thing: while the mark stands the home **offers no entry that has no stage record yet** (§4.9c

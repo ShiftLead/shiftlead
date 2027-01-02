@@ -233,7 +233,6 @@ HOME_OWNED = frozenset(
         "seat_model",
         "login_list",
         "permission_prompts",
-        "review",
         "context_bound",
         "person_asks",
         "wrapup_prompt",
@@ -842,11 +841,9 @@ class SendEntry:
         return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
 
 
-REVIEW_READERS = ("techlead", "person")
 # What a reader's reply to a PR's `ask` came to (design §4.9c, TD-315): nothing against it on my paths
 # and not merged; I am the last reader and merged it; the text says what, and the author asks again.
 VERDICTS = ("pass", "merged", "findings")
-REVIEW_BOUND = "2h"  # §4.9b *The reader*: a read of a diff, unless the preset says otherwise
 # The one wrap-up text (design §4.5a **Wrap up**, §4.9 `ao team stop`, §4.9c a sit-out): the card, the CLI
 # (`shiftlead.teams` re-exports it) and the home's sit-out send the same words.
 WRAPUP_PROMPT = (
@@ -854,92 +851,6 @@ WRAPUP_PROMPT = (
     "is in flight, make sure the ledger and user_attention.md reflect any undone steps (ledger before "
     "idle), then stop."
 )
-_REVIEW_DURATION = re.compile(r"[1-9]\d*[mhd]")
-
-
-def normalize_review(review: Any, *, chain: bool = True) -> dict[str, Any] | None:
-    """A role preset's `review:` (design §4.9b *The reader*, TD-093) as the record keeps it:
-    `{reader, held, bound}` — `reader` is `techlead` or `person`, `held` a list of path globs
-    defaulting to every PR (`**`), `bound` a duration written as a seat's `every:` is (`90m`,
-    `2h`), default two hours. A `ValueError` rather than a guess: a malformed setting would hold
-    nothing and say nothing. The one check, read by the config loader and the host agent alike.
-
-    Or a flow's chain (§4.9c *A review stage any seat may hold*, TD-315 slice 1): `{chain: [{stage,
-    reader, held}, …], bound}`, one link per review stage in the flow's order, `reader` the seat's name
-    as the definition gives it (that it names a seat of the team is the client's check, at the
-    compile), `held` that stage's globs. The older shape means a chain of one (`review_links`). A chain
-    is the compile's to write, never a role's `review:` in a file: `chain=False` is the config loader's."""
-    if review is None:
-        return None
-    if not isinstance(review, dict):
-        raise ValueError(f"review: a mapping of reader, held and bound, not {review!r}")
-    if "chain" in review:
-        if not chain:
-            raise ValueError(
-                "review: a role's review takes reader, held and bound; a chain is written by a flow's compile"
-            )
-        return _normalize_chain(review)
-    unknown = sorted(str(k) for k in set(review) - {"reader", "held", "bound"})
-    if unknown:
-        raise ValueError(f"review: unknown key(s) {', '.join(unknown)}; it takes reader, held and bound")
-    reader = str(review.get("reader") or "")
-    if reader not in REVIEW_READERS:
-        raise ValueError(f"review: reader is one of {', '.join(REVIEW_READERS)}, not {reader or 'nothing'!r}")
-    return {
-        "reader": reader,
-        "held": _review_globs(review.get("held", ["**"]), "review"),
-        "bound": _review_bound(review),
-    }
-
-
-def _review_globs(held: Any, where: str) -> list[str]:
-    if isinstance(held, str):
-        held = [held]
-    if not isinstance(held, list) or not held or not all(isinstance(g, str) and g.strip() for g in held):
-        raise ValueError(f"{where}: held is a list of path globs, not {held!r}")
-    return [g.strip() for g in held]
-
-
-def _review_bound(review: dict[str, Any]) -> str:
-    bound = str(review.get("bound") or REVIEW_BOUND).strip()
-    if not _REVIEW_DURATION.fullmatch(bound):
-        raise ValueError(f"review: bound is a duration such as 90m or 2h, not {bound!r}")
-    return bound
-
-
-def _normalize_chain(review: dict[str, Any]) -> dict[str, Any]:
-    unknown = sorted(str(k) for k in set(review) - {"chain", "bound"})
-    if unknown:
-        raise ValueError(f"review: unknown key(s) {', '.join(unknown)}; a chain takes chain and bound")
-    chain = review.get("chain")
-    if not isinstance(chain, list) or not chain:
-        raise ValueError(f"review: chain is a list of links {{stage, reader, held}}, not {chain!r}")
-    links: list[dict[str, Any]] = []
-    for link in chain:
-        if not isinstance(link, dict):
-            raise ValueError(f"review: a chain's link is a mapping of stage, reader and held, not {link!r}")
-        stray = sorted(str(k) for k in set(link) - {"stage", "reader", "held"})
-        if stray:
-            raise ValueError(f"review: unknown key(s) {', '.join(stray)} on a link; it takes stage, reader and held")
-        stage, reader = str(link.get("stage") or "").strip(), str(link.get("reader") or "").strip()
-        if not stage or not reader:
-            raise ValueError(f"review: a chain's link names its stage and its reader, not {link!r}")
-        if any(x["stage"] == stage for x in links):
-            raise ValueError(f"review: the chain names stage {stage!r} twice")
-        links.append({"stage": stage, "reader": reader, "held": _review_globs(link.get("held", ["**"]), "review")})
-    return {"chain": links, "bound": _review_bound(review)}
-
-
-def review_links(review: Any) -> list[dict[str, Any]]:
-    """A record's `review` as its links, `[{stage, reader, held}]` in the order they read (§4.9c): a
-    chain as it stands, the older `{reader, held}` as a chain of one (its stage `review`), none for none."""
-    if not isinstance(review, dict):
-        return []
-    if isinstance(review.get("chain"), list):
-        return [x for x in review["chain"] if isinstance(x, dict)]
-    if not review.get("reader"):
-        return []
-    return [{"stage": "review", "reader": str(review["reader"]), "held": list(review.get("held") or ["**"])}]
 
 
 _TOKENS = re.compile(r"(\d+(?:\.\d+)?)\s*([kKmM]?)")
@@ -949,7 +860,7 @@ def normalize_context(context: Any) -> int | None:
     """A role preset's `context:` (design §4.8 *A role has a context bound*, TD-190) as the record
     keeps it: the bound in tokens, `context_bound`. `{bound: 200k}` — a count written as the reading
     is (`200k`, `1M`, `1.5M`) or a plain integer; `none` (or null) is no bound, which is how a layer
-    takes a built-in's away. A `ValueError` rather than a guess, as `normalize_review`'s is."""
+    takes a built-in's away. A `ValueError` rather than a guess."""
     if context is None or context == "none":
         return None
     if not isinstance(context, dict):
@@ -1685,10 +1596,6 @@ class Session:
     # acts on, and `login_moves`, one `{at, from, to}` per move made. Both the node's, written by the host it runs on.
     moving: dict[str, Any] | None = None
     login_moves: list[dict[str, Any]] = field(default_factory=list)
-    # Who reads this session's PRs before they merge (design §4.9b *The reader*, TD-093):
-    # `{reader, held, bound}` from its role preset's `review:`, written at start. The home stores
-    # it and times nothing; the author's own `ao` reads it to decide whether a PR is held.
-    review: dict[str, Any] | None = None
     # The other wrap-up (design §4.10 "A pending stop beats mail", TD-052 step 7): when a `send`
     # marked `wrapup` typed the wrap-up prompt — the card's Wrap up, `ao team stop` and a
     # manager's wind-down (§4.9a) — which this package cannot tell from any other send by its

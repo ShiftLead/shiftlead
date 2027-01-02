@@ -421,7 +421,7 @@ def test_the_org_roles_overlay_is_checked_key_by_key_as_a_repos_is(tmp_path):
     """TD-149 (4): an org `roles:` preset used to be taken as it stood — a typo was a key nothing
     reads. It is checked by `repoconfig._role_block` now, so it fails when read, naming the key."""
     good = org.load(write(tmp_path, {"roles": {"grinder": {"profile": "grind", "review": {"reader": "techlead"}}}}))
-    assert good.roles["grinder"]["profile"] == "grind" and good.roles["grinder"]["review"]["reader"] == "techlead"
+    assert good.roles["grinder"]["profile"] == "grind" and "review" in good.roles["grinder"]  # read by nothing
     for bad, names in (
         ({"grinder": {"profil": "grind"}}, "roles.grinder.profil is not a role key"),
         ({"grinder": {"icon": "rocket"}}, "unknown icon 'rocket'"),
@@ -655,7 +655,7 @@ def test_this_repos_own_file_defines_no_team_after_the_cut_over(tmp_path, monkey
     assert cfg.held == ["src/sessionorc/**", "docs/briefs/**", "docs/ledger/log-sources.toml"]
     for name, profile in (("grinder", "grind"), ("designer", "grind-fable")):
         role = repoconfig.resolve_role(cfg, name, aggregate.roles)
-        assert (role.review, role.profile) == (None, profile)
+        assert role.profile == profile
     assert (here / repoconfig.resolve_role(cfg, "designer", aggregate.roles).brief).is_file()
 
 

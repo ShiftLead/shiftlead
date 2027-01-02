@@ -231,7 +231,6 @@ def pr_rows(
     standing: Mapping[int, dict[str, Any]],
     now: datetime,
     fleet: Collection[dict[str, Any]] = (),
-    teams: list[list[dict[str, Any]]] | None = None,
     home: str = "",
 ) -> list[dict[str, Any]]:
     """**Open PRs** (§4.5 screen 11): every open PR, newest last, with its author — the member whose
@@ -245,8 +244,7 @@ def pr_rows(
     since the press and its order's reason in the title (§4.4 *What a hand-over gives*, TD-3162);
     `not_run` for one whose CI never started
     (TD-686), drawn *CI never ran*;
-    `unasked` for a held PR nobody asked, in the standing's place (§4.4, TD-790): `teams` the servicing
-    teams' members in the Org's order, whose reader the tag names (`review.unasked`); `fork` for a fork's PR,
+    `fork` for a fork's PR,
     its tag's title (TD-1285), and `fork_line` while it is ready to precheck (`teamrun.ready_to_precheck`):
     `{line, diff, title}`, the person's `--fork-ok` line, the PR's diff and *type it in a terminal on
     <home>, where <root> is* (`home` the home's host name, TD-1292); `theirs` for another login's PR not handed
@@ -260,7 +258,6 @@ def pr_rows(
             continue
         who = by_branch.get(str(p.get("branch") or ""))
         st = standing.get(p["number"])
-        tag = None if st else review.unasked(dict(r), p["number"], teams or [])
         line = str(p["precheck_line"]) if teamrun.ready_to_precheck(p) else teamrun.precheck_by_hand(p)
         rows.append(
             {
@@ -273,15 +270,6 @@ def pr_rows(
                 "age": _age(p.get("created"), now),
                 "draft": bool(p.get("draft")),
                 "standing": st,
-                "unasked": {
-                    "word": f"unasked · {_age(tag['created'], now)}",
-                    "at": str(tag["created"] or ""),
-                    "age": _age(tag["created"], now),
-                    "title": f"touches held paths ({', '.join(tag['paths'])}): {review.unasked_hint(p['number'], tag)}"
-                    " — where your own ao pr held says held",
-                }
-                if tag
-                else None,
                 "red": reds.get(p["number"]),
                 # CI that never started is the person's, drawn apart from red (§4.4, TD-686)
                 "not_run": p.get("not_run") if p.get("checks") == "not_run" else None,

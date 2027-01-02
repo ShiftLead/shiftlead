@@ -1,5 +1,5 @@
-"""Held paths and the read a held PR waits for (design §4.9b *The reader*, TD-093). A record's `review` names a reader
-and the path globs it holds; `ao pr held <n>` is the author's own read of a PR's files against them.
+"""Held (protected) paths (design §4.9c *What is the repo's: `held:`*) and the read of a PR's changed files, which the
+home's repo reading and the merge gate use.
 
 `held:` is a list of path globs: a pattern names paths from the repo root, `**` spans any number
 of directories, `*` and `?` stay inside one, and a pattern ending in `/` names everything under
@@ -19,7 +19,7 @@ from typing import Any
 import yaml
 
 from sessionorc import naming, paths, yamltext
-from sessionorc.models import PERSON, Session, is_live, review_links
+from sessionorc.models import PERSON, Session, is_live
 
 GH_TIMEOUT = 30.0
 REST_FILES_CAP = 3000  # where the forge's REST list of a pull request's files stops, saying nothing
@@ -65,19 +65,10 @@ def match(files: Iterable[str], globs: Iterable[str]) -> list[str]:
     return [f for f in files if any(matches(f, g) for g in globs)]
 
 
-def held_paths(files: Iterable[str], review: dict[str, Any] | None) -> list[str]:
-    """The PR's changed files that its record's `review` holds — empty when there is no `review`,
-    which is the case §4.9b says merges as the cadence does."""
-    if not review:
-        return []
-    return match(files, (g for link in review_links(review) for g in link["held"]))  # a chain holds their union
-
-
-def repo_key(root: Path | str, records: Iterable[Session]) -> list[str]:
-    """The repo's held key (design §4.4 *A held PR nobody asked is marked, never ordered*, TD-789): its
-    `held:` from `.shiftlead.yml` — a list, or the union of its named sets — read directly, as
-    `ledger.ledger_path` reads `ledger:`; else the union of the `review` globs on the live records
-    whose `repo` is the root. Sorted; empty for neither, and then nothing is held."""
+def repo_key(root: Path | str) -> list[str]:
+    """The repo's held key (design §4.9c *What is the repo's: `held:`*): its `held:` from `.shiftlead.yml` — a list,
+    or the union of its named sets — read directly, as `ledger.ledger_path` reads `ledger:`. Sorted;
+    empty for none, and then nothing is held."""
     try:
         doc = yamltext.load(paths.repo_file(root).read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
@@ -88,9 +79,6 @@ def repo_key(root: Path | str, records: Iterable[Session]) -> list[str]:
         globs = {str(g) for v in got.values() if isinstance(v, list) for g in v if str(g).strip()}
     elif isinstance(got, list):
         globs = {str(g) for g in got if str(g).strip()}
-    if not globs:
-        root = str(root)
-        globs = {g for s in records if s.repo == root and is_live(s) for x in review_links(s.review) for g in x["held"]}
     return sorted(globs)
 
 
@@ -98,7 +86,7 @@ def paged_files(directory: Path | str | None, pr: int, timeout: float = GH_TIMEO
     """Every file a PR changes, read whole — the forge's paginated list, never `gh pr view --json files`,
     which stops at 100 (TD-684) — with a renamed file's old name (`previous_filename`) beside its new one, or
     why it could not be read, a list the forge cut short (`FILES_CUT`) among them. The one reader of a PR's
-    files: the repo reading's (`reports.pr_files`) and `ao pr held`'s (`pr_files`), so the two never disagree
+    files: the repo reading's (`reports.pr_files`)
     (§4.4 *A filing PR nobody holds is a work order*, TD-1810)."""
     try:
         cp = subprocess.run(
@@ -122,17 +110,7 @@ def listed(out: str) -> list[str] | str:
     return FILES_CUT if lines.count("") >= REST_FILES_CAP else [line for line in lines if line]
 
 
-def pr_files(pr: int, cwd: str | None = None) -> list[str]:
-    """The PR's changed files alone, as `ao pr held` reads them (`paged_files`: every page, renamed files'
-    old names too). A `RuntimeError` saying why when `gh` cannot say: *not held* is never guessed from a
-    failed read."""
-    files = paged_files(cwd, pr)
-    if isinstance(files, str):
-        raise RuntimeError(f"gh could not read PR #{pr}'s files: {files}")
-    return files
-
-
-# ── a held PR nobody asked (§4.4 *A held PR nobody asked is marked, never ordered*, TD-789) ─────────
+# ── the asks about a PR (§4.4 *The PR's reads*) ──────────────────────────────────────────────────
 
 
 def _remote(root: str, repos: dict[str, dict[str, Any]]) -> str:
@@ -188,28 +166,6 @@ def _sender_roots(
     if sender is not None and sender.repo in repos:
         return _of_remote([sender.repo], repos)
     return _team_roots(e.team if to == PERSON else team, graph, repos) or set(repos)
-
-
-def has_reader(root: str, graph: dict[str, Session], repos: dict[str, dict[str, Any]]) -> bool:
-    """Whether one of the root's remote's live records carries a `review`: a held PR in a repo with
-    none has nobody to ask, and is never *unasked*."""
-    mine = _of_remote([root], repos) | {root}
-    return any(s.repo in mine and is_live(s) and review_links(s.review) for s in graph.values())
-
-
-def unasked(prs: Iterable[dict[str, Any]], asked: dict[str, Any], reader: bool) -> list[int]:
-    """The held PRs nobody asked: `held` non-empty, no `asked`, not a draft, a sync PR or conflicting,
-    `checks` *green* or *none* — and none at all where the repo has no reader."""
-    if not reader:
-        return []
-    return sorted(
-        int(p["number"])
-        for p in prs
-        if isinstance(p, dict) and isinstance(p.get("number"), int)
-        if p.get("held") and str(p["number"]) not in asked
-        if not (p.get("draft") or p.get("sync") or p.get("conflicting"))
-        if p.get("checks") in ("green", "none")
-    )
 
 
 # ── the PR's reads (§4.4 *The PR's reads*, TD-704) ────────────────────────────────────────────────
@@ -329,8 +285,7 @@ def _bare(address: str) -> str:
 def addressed(addr: str, readers: list[str]) -> str | None:
     """Which of a chain's `readers` — each the seat's name as the definition gives it (§4.9c) — a
     mail address names: the session id `ao-<scope>-<name>`, on this host or `@<host>`, or the name
-    itself. The longest name that fits wins, so `ui-reader` is never taken for `reader`. None: none.
-    `shiftlead.review` re-exports it."""
+    itself. The longest name that fits wins, so `ui-reader` is never taken for `reader`. None: none."""
     base = str(addr).split("@", 1)[0]
     fits = [r for r in readers if base == r or base.endswith(f"-{r}")]
     return max(fits, key=len) if fits else None

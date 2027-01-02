@@ -297,8 +297,8 @@ def balance_now(
     balance`, §6 *Balance*), gathered as the home's tick gathers them: the registered repos the
     team's live sessions name, the most open pull requests any of them has (`prs`) and the age of
     the oldest in seconds (`oldest`), how long the oldest pull request has waited at the team's
-    seats (`review`) and the bound it is read against (`bound`, the shortest `review.bound` a live
-    member carries, two hours where none). A number that cannot be told is None: no live member,
+    seats (`review`) and the bound it is read against (`bound`, two hours for every team:
+    `balance.REVIEW_BOUND`). A number that cannot be told is None: no live member,
     no reading, nothing waiting; `oldest` is 0 where the reading holds no open pull request. `root` is a
     switched team's repo (§6 *Balance*, after the cut-over: the team's repo is its `repo` key), read with or
     without a live session; `""` is a switched team whose repo has no reading."""
@@ -328,14 +328,13 @@ def balance_now(
         if s.get("seat") and isinstance(s.get("prs_waiting"), dict)
         if (a := age(s["prs_waiting"].get("oldest"))) is not None
     ]
-    bounds = [d for s in members if (d := balance_mod.span((s.get("review") or {}).get("bound")))]
     return {
         "members": len(members),
         "repos": roots,
         "prs": max(counts) if counts else None,
         "oldest": max(ages) if ages else (0 if counts else None),
         "review": max(waits) if waits else None,
-        "bound": int((min(bounds) if bounds else balance_mod.REVIEW_BOUND).total_seconds()),
+        "bound": int(balance_mod.REVIEW_BOUND.total_seconds()),
     }
 
 
@@ -1165,12 +1164,6 @@ def _short(path: str | None) -> str:
     return "/".join(Path(path).parts[-2:]) if path else "none"
 
 
-def _reader(review: Any) -> str:
-    if isinstance(review, dict) and isinstance(review.get("chain"), list):  # a flow's chain (§4.9c, TD-315)
-        return " then ".join(str(x.get("reader") or "?") for x in review["chain"] if isinstance(x, dict)) or "none"
-    return str(review.get("reader") or "none") if isinstance(review, dict) else "none"
-
-
 def _current(name: str, records: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The record a member's name stands for: the live one, else the newest not resumed as another."""
     mine = [r for r in records if r.get("name") == name and not r.get("superseded_by")]
@@ -1179,11 +1172,11 @@ def _current(name: str, records: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def _next_run(record: dict[str, Any]) -> dict[str, Any]:
-    """The lane and `review` a member runs next: what a person's Apply handed the home, carried on the
-    record's `relaunch` mark until the create that runs it (§4.9c *Switching*, TD-355), else the
-    record's own. A mark written before it carried them (`{at}` alone) says nothing of them."""
+    """The lane a member runs next: what a person's Apply handed the home, carried on the record's
+    `relaunch` mark until the create that runs it (§4.9c *Switching*, TD-355), else the record's own.
+    A mark written before it carried one (`{at}` alone) says nothing of it."""
     mark = record.get("relaunch")
-    return mark if isinstance(mark, dict) and "lane" in mark and "review" in mark else record
+    return mark if isinstance(mark, dict) and "lane" in mark else record
 
 
 def _next_profile(record: dict[str, Any]) -> str:
@@ -1219,19 +1212,6 @@ def _seat_moved(record: dict[str, Any], x: teams.Launch) -> list[str]:
         return str(seat.get("trigger") or "?") + rank
 
     return [f"seat {trigger(was)} → {trigger(now)}"]
-
-
-def _review_key(review: Any) -> Any:
-    """A `review` as the flow means it (§4.9c): its reader, or each chain link's reader in order, each
-    with its `held` as a set, and its bound — so a record whose `held` is the compiled set in another
-    order is no difference (`teams.flow_redundant` compares so)."""
-    if not isinstance(review, dict) or not review:
-        return None
-    bound = review.get("bound", teams.REVIEW_BOUND)
-    if isinstance(review.get("chain"), list):
-        links = tuple((x.get("reader"), frozenset(x.get("held") or ())) for x in review["chain"] if isinstance(x, dict))
-        return ("chain", links, bound)
-    return ("reader", review.get("reader"), frozenset(review.get("held") or ()), bound)
 
 
 def _pairing(
@@ -1367,8 +1347,6 @@ def differences(plan: teams.Plan, sessions: list[dict[str, Any]]) -> list[Differ
         runs = _next_run(rec)
         if list(runs.get("lane") or []) != list(x.lane):
             what.append(f"lane {', '.join(runs.get('lane') or []) or 'none'} → {', '.join(x.lane) or 'none'}")
-        if _review_key(runs.get("review")) != _review_key(x.review):
-            what.append(f"reader {_reader(runs.get('review'))} → {_reader(x.review)}")
         known, was = _record_stage(rec)
         now = stage_of(x.prompt_from)
         if known and was != now:
@@ -1811,7 +1789,6 @@ def relaunch_params(x: teams.Launch) -> dict[str, Any]:
         "prompt": x.prompt,
         "prompt_from": x.prompt_from,
         "lane": list(x.lane),
-        "review": x.review,
         "profile": x.profile or "",
         # always handed: the definition's whole seat, or None so the home removes a stray one (TD-1435)
         "seat": x.seat_params(),

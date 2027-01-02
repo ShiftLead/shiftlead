@@ -309,8 +309,7 @@ unattended:                           # read by nothing yet (below)
   wrapup_minutes: 15
   creds_min_hours: 0.25
 roles:                                # §4.8 presets; every key optional, built-ins apply otherwise; `guide:` (§4.8 *A brief carries its role's guide*, TD-3588) is builder, reviewer, designer, auditor or session
-  grinder: {brief: docs/briefs/grinder.md, lane: free-pick, profile: grind,   # profile: §4.9
-            review: {reader: techlead}}   # §4.9b *The reader*: its PRs wait for the techlead; `held:` defaults to every PR
+  grinder: {brief: docs/briefs/grinder.md, lane: free-pick, profile: grind}   # profile: §4.9
   hunter: {brief: docs/briefs/hunter.md, icon: search}   # icon: §4.8, one name from the fixed set
   manager: {brief: docs/briefs/manager.md, grants: [control]}
   techlead: {primer: docs/briefs/techlead-context.md}   # §4.9d: the built-in tech lead's first read (TD-2522's build)
@@ -849,7 +848,7 @@ team's stop time is `settings.yml`'s `teams.<team>.until` (or `ao team until`), 
 its own record outside both files (§6 *Team stop time*), and the schedule and the usage gate's reserves are the
 person's, in `settings.yml`. The run window is not built (§6, §7), and the `unattended:` block, time keys and all, is
 accepted and read by nothing (*Read by nothing yet*, above). The repo file's durations are its own: a
-team seat's `trigger: {every: 6h}` (§4.9b) and a role's `review:` bound (§4.9b *The reader*, default 2h); the one
+team seat's `trigger: {every: 6h}` (§4.9b); the one
 that overrides a `settings.yml` key is `settle:`, which wins over `settings.yml`'s key by key (above). A `roles:` preset never carries a schedule, and a
 grant never carries one either. A directory session (no repo) is to reduce to `ready_when:
 [no_subagents]` — *designed, not built* (TD-2740): today it reads §4.2's fixed rows, the git rows left out

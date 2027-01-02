@@ -1679,3 +1679,27 @@ def test_a_record_behind_an_entry_takes_no_act_until_the_entry_is_done(store, mo
     entry = row("TD-7")
     got = step(store, store.entry(TID), facts_of(None, TID, None), world.reach)
     assert got.act.name == act
+
+
+@pytest.mark.parametrize(
+    ("changed", "act"), [(("src/x.py",), "offer"), (("docs/x.md", "src/x.py"), "offer"), (("docs/x.md",), "pass")]
+)
+def test_a_change_to_a_protected_file_is_never_passed_to_the_merge_unread(store, monkeypatch, changed, act):
+    """TD-4753: no record holds a reader, so the flow's `only-when: protected-files` review is what reads a protected
+    change. A pull request touching one is offered to the review stage and never passed over it."""
+    doc = {**FLOW, "stages": [FLOW["stages"][0], {**FLOW["stages"][1], "only-when": "protected-files"}]}
+
+    def facts_of(_repo: Any, tid: str, _record: Any) -> EntryFacts:
+        return replace(
+            offerable(tid),
+            doc=doc,
+            rows=[{"number": 4, "state": "open", "head": "abc", "branch": "fix"}],
+            read_at="abc",
+            files=changed,
+            protected=("src/**",),
+        )
+
+    monkeypatch.setattr(stage_pass, "facts_on", facts_of)
+    record = put(store, stage="review", pr=4, branch="fix")
+    got = step(store, record, facts_of(None, TID, None), World().reach)
+    assert got.act.name == act

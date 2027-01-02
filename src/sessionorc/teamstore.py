@@ -31,7 +31,6 @@ GONE = "this went at the switch-over: use the team page"  # a first-shape verb o
 GONE_SET = (  # `ao team size` after the cut-over (§4.7 *`ao team set`*, TD-3001)
     "this went at the switch-over: use the team page, or `ao team set <team> --at-once <stage>=<n>` or `--most <n>`"
 )
-NO_PR_HELD = "no pull request is held after the switch-over"  # `ao pr held`'s answer, §4.9e
 FIRST_SHAPE_KEYS = ("on_work", "flow", "size", "max")  # `settings.yml` team keys only the first shape's verbs write
 
 

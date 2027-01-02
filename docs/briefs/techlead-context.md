@@ -238,8 +238,7 @@ whoever opened it (design §4.4b *Giving the number*, TD-3829); the home merges 
 has just written with no precheck, as it does a press, and, in a repo that sets `precheck`, prechecks one it finds open where its head has no status (TD-3912). The protected files are listed in `.shiftlead.yml`'s top-level `held:`
 (*What is the repo's: `held:`*; a few tests are to be among them, *Protected tests*, designed, not built, TD-4139), which by itself makes no PR of a flow wait; a session that holds no stage (one the
 person started) merges a change to one only once the person has read it or said Go (§4.9c *The merge gate under a
-flow*). None of this reading is your seat's;
-your brief's *A held PR* is the first shape's, and goes with it (TD-2056). One PR may also be merged by the
+flow*). None of this reading is your seat's. One PR may also be merged by the
 director seat for the person: with `merge` in `director.delegate`, a ready PR waiting on the person's own merge, every
 file in `director.merge_paths`, merged through `ao pr merge` and the same gate (design §4.9b *Acting by delegation*,
 TD-1936). **A change to a page is verified by its builder** on a scratch home (`scripts/look_home.py`, design §4.9b): what a browser cannot settle reaches you as an `ask` naming screenshots and a design section, and your brief's *A screenshot ask* says how it is answered — never passed up. `org.yml` is not in

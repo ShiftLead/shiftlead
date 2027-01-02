@@ -874,7 +874,7 @@ def _gh_prs(
 
 def pr_files(directory: Path | str, pr: int, timeout: float) -> list[str] | str:
     """Every file an open PR changes, read whole, a renamed file's old name beside its new one, or why it
-    could not be read — `held.paged_files`, the one reader `ao pr held` shares (TD-684, TD-1810)."""
+    could not be read — `held.paged_files`, the one reader of a PR's files (TD-684, TD-1810)."""
     return held.paged_files(directory, pr, timeout)
 
 

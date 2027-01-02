@@ -26,8 +26,8 @@ promote:
 
 # The paths a PR must have read before it merges (design §4.9c *What is the repo's: `held:`*; TD-310):
 # the host agent's package, the briefs, and the ledger's host-log sources (§4.4 *The source*, TD-1388).
-# Under a flow every review stage holds them, whoever wrote the PR; a team with no flow reads a role's own
-# `review:`, and this file writes none.
+# A flow's review stage with `only-when: protected-files` reads such a PR, whoever wrote it; a session with no
+# stage merges one only once the person has read it or said Go (§4.9c *The merge gate under a flow*).
 held: ["src/sessionorc/**", "docs/briefs/**", "docs/ledger/log-sources.toml"]
 
 # The commands the built-in briefs' {test} and {lint} fill with (design §5 *The seams* `commands:`; TD-588):

@@ -13359,25 +13359,14 @@
 
     // The Team picker (design §4.5a New session **Team**, §4.9 *A person in the team*, TD-173):
     // the team's checkouts in the Directory list, Role narrowed to its roles plus `plain`, its live
-    // manager ticked under Controllers, a role started under you, and the reader its held PRs get — the
-    // one line /api/team_review answers for the team and the directory. "none" undoes all but the
+    // manager ticked under Controllers and a role started under you. "none" undoes all but the
     // ticks, which are the person's by then.
-    const teamSel = $("#team"), tnote = $("#teamnote");
-    const TNOTE = tnote ? tnote.textContent : "";
-    let tseq = 0;
+    const teamSel = $("#team");
     function teamRoles() {
       const o = teamSel && teamSel.selectedOptions[0];
       const offered = o && o.value ? ["", "plain", ...(o.dataset.roles || "").split(",").filter(Boolean)] : null;
       for (const r of role.options) r.hidden = !!offered && !offered.includes(r.value);
       if (offered && !offered.includes(role.value)) { role.value = ""; applyRole(); applyMode(); }
-    }
-    async function teamLine() {
-      const o = teamSel.selectedOptions[0]; const my = ++tseq;
-      if (!o || !o.value) { tnote.textContent = TNOTE; return; }
-      try {
-        const got = await (await fetch(`/api/team_review?team=${encodeURIComponent(o.value)}&dir=${encodeURIComponent(dir.value.trim())}${hq()}`)).json();
-        if (my === tseq) tnote.textContent = got.line || TNOTE;
-      } catch (e) { /* the default note stands */ }
     }
     // the picked team's manager ticked under Controllers (§4.5a New session **Team**). `applyRole` calls
     // it too, since the roles a Team pick reloads re-tick the role's controllers after the pick
@@ -13406,9 +13395,8 @@
       } else { underMe = false; options(allDirs); narrowRepos(); applyMode(); }  // *none*: a role is presumed unattended again
       applyLogin();  // the team's login, on the host the pick set
       teamRoles();
-      teamLine();
     }
-    if (teamSel) { teamSel.addEventListener("change", applyTeam); dir.addEventListener("change", teamLine); }
+    if (teamSel) teamSel.addEventListener("change", applyTeam);
 
     applyShell();  // a Resume with changes… of a shell lands with the shell picked
     applyRepo(false);  // the page drew the pick; the typed path is checked once if it is the one

@@ -187,7 +187,7 @@ async def test_a_team_with_no_key_or_no_live_member_has_no_mark(agent, tmp_path)
         assert agent._host_rec["teams"] == {}  # nobody to refuse: the mark goes
 
 
-async def test_the_review_line_reads_the_seats_queue_against_the_shortest_bound(agent, tmp_path, monkeypatch):
+async def test_the_review_line_reads_the_seats_queue_against_two_hours(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     root = str(tmp_path / "repo")
     async with LocalClient() as person:
@@ -195,18 +195,17 @@ async def test_the_review_line_reads_the_seats_queue_against_the_shortest_bound(
         g = await _member(person, tmp_path, "g1")
         seat = await _member(person, tmp_path, "tl")
         agent.sessions[g].repo = agent.sessions[seat].repo = root
-        agent.sessions[g].review = {"reader": "techlead", "held": ["**"], "bound": "90m"}
         agent.sessions[seat].seat = {"trigger": "asks"}
         waited = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
         monkeypatch.setattr(agent.sessions[seat], "prs_waiting", lambda home=None: {"n": 1, "oldest": waited})
 
         await agent._balance_marks(datetime.now(UTC))
-        assert "grind" not in agent._host_rec["teams"]  # an hour, under the 90 minutes
+        assert "grind" not in agent._host_rec["teams"]  # an hour, under the two hours
 
         waited = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
         await agent._balance_marks(datetime.now(UTC))
         (line,) = agent._host_rec["teams"]["grind"]["balance"]["crossed"]
-        assert line["line"] == "review" and line["limit"] == 90 * 60 and line["value"] >= 3 * 3600 - 5
+        assert line["line"] == "review" and line["limit"] == 2 * 3600 and line["value"] >= 3 * 3600 - 5
 
 
 async def test_set_settings_refuses_a_balance_that_draws_no_line(agent):
@@ -565,7 +564,6 @@ async def test_before_the_cut_over_a_team_reads_its_records_repo_and_its_seats_q
         g = await _member(person, tmp_path, "g1", team="db")
         seat = await _member(person, tmp_path, "tl", team="db")
         agent.sessions[g].repo = agent.sessions[seat].repo = other
-        agent.sessions[g].review = {"reader": "techlead", "held": ["**"], "bound": "90m"}
         agent.sessions[seat].seat = {"trigger": "asks"}
         waited = (datetime.now(UTC) - timedelta(hours=5)).isoformat()
         monkeypatch.setattr(agent.sessions[seat], "prs_waiting", lambda home=None: {"n": 1, "oldest": waited})
@@ -590,7 +588,6 @@ async def test_a_switched_team_reads_its_repo_key_and_never_its_seats_queue(agen
         g = await _member(person, tmp_path, "g1", team="db")
         seat = await _member(person, tmp_path, "tl", team="db")
         agent.sessions[g].repo = agent.sessions[seat].repo = other
-        agent.sessions[g].review = {"reader": "techlead", "held": ["**"], "bound": "90m"}
         agent.sessions[seat].seat = {"trigger": "asks"}
         waited = (datetime.now(UTC) - timedelta(hours=5)).isoformat()
         monkeypatch.setattr(agent.sessions[seat], "prs_waiting", lambda home=None: {"n": 1, "oldest": waited})

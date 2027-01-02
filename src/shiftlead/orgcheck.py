@@ -178,27 +178,25 @@ def gone_keys(root: Path, first_shape_off: bool = False) -> list[str]:
 
 
 PROMPTS_GONE = "`prompts:` is read by nothing: saved prompts are files in ~/.shiftlead/prompts/"
+REVIEW_GONE = "`review:` is read by nothing: a review stage of a flow reads a pull request"
 
 
 def role_prompts(org: orgmod.Org, roots: Collection[Path], dirs: Collection[Mapping[str, Any]]) -> list[str]:
-    """A warning per role block that still sets `prompts:` (design §4.8 *A role carries no prompts*, TD-3248): the
-    org's `roles:`, each checkout's `.shiftlead.yml` roles in `roots` (a file that does not load is its own readers'),
-    and each role directory in `dirs` (`repoconfig.visible`'s rows) — never an error."""
+    """A warning per role block that still sets a key read by nothing, `prompts:` (design §4.8 *A role carries no
+    prompts*, TD-3248) or `review:` (TD-4753): the org's `roles:`, each checkout's `.shiftlead.yml` roles in `roots` (a
+    file that does not load is its own readers'), and each role directory in `dirs` (`repoconfig.visible`'s rows) —
+    never an error."""
+    gone = (("prompts", PROMPTS_GONE), ("review", REVIEW_GONE))
     org_file = str(org.path) if org.path else "org.yml"
-    out = [f"{org_file}: role {name}: {PROMPTS_GONE}" for name, b in org.roles.items() if b.get("prompts")]
+    blocks = [(org_file, name, b) for name, b in org.roles.items()]
     for root in roots:
         try:
             cfg = repoconfig.load(root)
         except (ValueError, OSError):
             continue
-        where = cfg.path or paths.repo_file(root)
-        out.extend(f"{where}: role {name}: {PROMPTS_GONE}" for name, b in cfg.roles.items() if b.get("prompts"))
-    out.extend(
-        f"{Path(str(r['source'])) / repoconfig.ROLE_FILE}: role {r['name']}: {PROMPTS_GONE}"
-        for r in dirs
-        if r.get("prompts")
-    )
-    return out
+        blocks.extend((cfg.path or paths.repo_file(root), name, b) for name, b in cfg.roles.items())
+    blocks.extend((Path(str(r["source"])) / repoconfig.ROLE_FILE, r["name"], r) for r in dirs)
+    return [f"{where}: role {name}: {said}" for where, name, b in blocks for key, said in gone if b.get(key)]
 
 
 def flow_settings(path: Path, named: str, notes: Collection[str]) -> list[str]:

@@ -1,5 +1,5 @@
-"""Who reads a PR before it merges (design §4.9b *The reader*, TD-093), slice 1: `review` on a role
-preset, carried onto the record at create; `pr` on an `ask`; and `prs_waiting` on the view."""
+"""The mail's part of a PR's read (design §4.9b *The reader*, TD-093): `pr` on an `ask`, the reply's verdict and
+`prs_waiting` on the view. No record holds a reader (TD-4753, `test_no_reader.py`)."""
 
 from __future__ import annotations
 
@@ -7,8 +7,6 @@ import pytest
 
 from sessionorc import reports
 from sessionorc.client import AgentError, LocalClient
-from sessionorc.models import normalize_review, review_links
-from shiftlead import repoconfig, teams
 
 
 def _own(tmp_path, name: str) -> str:
@@ -18,110 +16,15 @@ def _own(tmp_path, name: str) -> str:
     return str(d)
 
 
-def test_a_review_setting_is_checked_and_filled_in():
-    assert normalize_review(None) is None
-    assert normalize_review({"reader": "techlead"}) == {"reader": "techlead", "held": ["**"], "bound": "2h"}
-    got = normalize_review({"reader": "person", "held": "src/**", "bound": "90m"})
-    assert got == {"reader": "person", "held": ["src/**"], "bound": "90m"}
-    for bad in (
-        "techlead",  # not a mapping
-        {"reader": "fable"},  # an unknown reader
-        {},  # no reader at all
-        {"reader": "techlead", "held": []},  # holds nothing, says nothing
-        {"reader": "techlead", "bound": "two hours"},
-        {"reader": "techlead", "merges": True},  # an unknown key
-    ):
-        with pytest.raises(ValueError, match="review"):
-            normalize_review(bad)
-
-
-def test_a_chain_of_review_stages_is_checked_and_reads_as_links():
-    """§4.9c *A review stage any seat may hold* (TD-315 slice 1): the record carries `{chain: [{stage,
-    reader, held}], bound}`; the older shape is a chain of one."""
-    chain = {"chain": [{"stage": "ui-review", "reader": "ui-reader", "held": "src/shiftlead/ui/**"},
-                       {"stage": "review", "reader": "techlead", "held": ["src/sessionorc/**"]}]}  # fmt: skip
-    got = normalize_review(chain)
-    assert got == {
-        "chain": [
-            {"stage": "ui-review", "reader": "ui-reader", "held": ["src/shiftlead/ui/**"]},
-            {"stage": "review", "reader": "techlead", "held": ["src/sessionorc/**"]},
-        ],
-        "bound": "2h",
-    }
-    assert normalize_review(got) == got, "idempotent, as the loader and the host agent each pass it"
-    assert review_links(got) == got["chain"]
-    assert review_links({"reader": "techlead", "held": ["**"], "bound": "2h"}) == [
-        {"stage": "review", "reader": "techlead", "held": ["**"]}
-    ]
-    assert review_links(None) == [] and review_links({}) == []
-    # a role's `review:` in a file never writes one: the chain is the compile's (review of #1120)
-    with pytest.raises(ValueError, match="written by a flow's compile"):
-        normalize_review(chain, chain=False)
-    for bad in (
-        {"chain": []},  # no link
-        {"chain": "techlead"},
-        {"chain": [{"stage": "review"}]},  # no reader
-        {"chain": [{"reader": "techlead"}]},  # no stage
-        {"chain": [{"stage": "a", "reader": "x"}, {"stage": "a", "reader": "y"}]},  # one stage twice
-        {"chain": [{"stage": "a", "reader": "x", "held": []}]},
-        {"chain": [{"stage": "a", "reader": "x", "merges": True}]},
-        {"chain": [{"stage": "a", "reader": "x"}], "reader": "techlead"},  # the two shapes mixed
-        {"chain": [{"stage": "a", "reader": "x"}], "bound": "soon"},
-    ):
-        with pytest.raises(ValueError, match="review"):
-            normalize_review(bad)
-
-
-def test_a_role_preset_carries_review_to_the_create(tmp_path):
-    (tmp_path / ".shiftlead.yml").write_text(
-        "roles:\n  grinder:\n    review: {reader: techlead, held: [src/sessionorc/**]}\n"
-    )
-    cfg = repoconfig.load(tmp_path)
-    role = repoconfig.resolve_role(cfg, "grinder")
-    assert role.review == {"reader": "techlead", "held": ["src/sessionorc/**"], "bound": "2h"}
-    assert repoconfig.resolve_role(cfg, "hunter").review is None  # a role that says nothing holds nothing
-    (tmp_path / ".shiftlead.yml").write_text("roles:\n  grinder:\n    review: {reader: nobody}\n")
-    with pytest.raises(ValueError, match=r"grinder\.review: reader is one of"):
-        repoconfig.load(tmp_path)
-    # a chain is a flow's compile's, never a file's (TD-315, review of #1120)
-    (tmp_path / ".shiftlead.yml").write_text("roles:\n  grinder:\n    review: {chain: [{stage: r, reader: x}]}\n")
-    with pytest.raises(ValueError, match=r"grinder\.review: a role's review takes reader"):
-        repoconfig.load(tmp_path)
-    # `org.yml`'s layer reaches `resolve_role` unchecked by the loader: the same check applies there
-    (tmp_path / ".shiftlead.yml").write_text("")
-    org_chain = {"grinder": {"review": {"chain": [{"stage": "r", "reader": "x"}]}}}
-    with pytest.raises(ValueError, match=r"org roles\.grinder\.review: a role's review takes reader"):
-        repoconfig.resolve_role(repoconfig.load(tmp_path), "grinder", org_chain)
-    with pytest.raises(ValueError, match=r"org roles\.grinder\.review: reader is one of"):
-        repoconfig.resolve_role(repoconfig.load(tmp_path), "grinder", {"grinder": {"review": {"reader": "x"}}})
-    assert repoconfig.resolve_role(
-        repoconfig.load(tmp_path), "grinder", {"grinder": {"review": {"reader": "person"}}}
-    ).review == {
-        "reader": "person",
-        "held": ["**"],
-        "bound": "2h",
-    }
-    launch = teams.Launch(
-        name="g", role="grinder", home="r", dir=tmp_path, team="t", project="p", review=dict(role.review or {})
-    )
-    assert launch.create_params([])["review"]["reader"] == "techlead"
-    bare = teams.Launch(name="g", role="grinder", home="r", dir=tmp_path, team="t", project="p")
-    assert "review" not in bare.create_params([])  # a client never sends what it has not set
-
-
-async def test_review_rides_the_record_and_pr_rides_an_ask(agent, tmp_path):
+async def test_pr_rides_an_ask(agent, tmp_path):
     async with LocalClient() as person:
 
         async def mk(n: str, **kw):
             params = {"name": n, "dir": _own(tmp_path, n), "adapter": "agentshell", "argv": ["bash", "--norc"], **kw}
             return (await person.call("create", **params))["id"]
 
-        w = await mk("w", team="t", unattended=True, review={"reader": "techlead"})
+        w = await mk("w", team="t", unattended=True)
         tl = await mk("tl", team="t", unattended=True)
-        assert (await person.call("get", id=w))["review"] == {"reader": "techlead", "held": ["**"], "bound": "2h"}
-        assert (await person.call("get", id=tl))["review"] is None
-        with pytest.raises(AgentError, match="review: reader"):
-            await mk("bad", review={"reader": "anyone"})
         assert (await person.call("get", id=tl))["prs_waiting"] is None
         async with LocalClient(caller=w) as wc:
             with pytest.raises(AgentError, match="only on an `ask`"):
@@ -139,7 +42,7 @@ async def test_review_rides_the_record_and_pr_rides_an_ask(agent, tmp_path):
         }
         # each ask's sender and PR, in the order they came, and never the text (TD-333): what a switch
         # of flow leaves with this reader (§4.9c)
-        w2 = await mk("w2", team="t", unattended=True, review={"reader": "techlead"})
+        w2 = await mk("w2", team="t", unattended=True)
         async with LocalClient(caller=w2) as w2c:
             q2 = (await w2c.call("msg", to=tl, text="#13: green", kind="ask", pr=13))["entry"]
         seen = await person.call("get", id=tl)
@@ -171,7 +74,7 @@ async def test_a_second_ask_is_a_reply_to_the_readers_findings_and_the_queue_hol
             params = {"name": n, "dir": _own(tmp_path, n), "adapter": "agentshell", "argv": ["bash", "--norc"], **kw}
             return (await person.call("create", **params))["id"]
 
-        w = await mk("w", team="t", unattended=True, review={"reader": "techlead"})
+        w = await mk("w", team="t", unattended=True)
         tl = await mk("tl", team="t", unattended=True)
         async with LocalClient(caller=w) as wc, LocalClient(caller=tl) as tc:
             first = (await wc.call("msg", to=tl, text="#12: green, reviewed", kind="ask", pr=12))["entry"]
@@ -207,7 +110,7 @@ async def test_a_verdict_rides_only_on_a_reply_to_a_prs_ask_and_the_person_needs
             params = {"name": n, "dir": _own(tmp_path, n), "adapter": "agentshell", "argv": ["bash", "--norc"], **kw}
             return (await person.call("create", **params))["id"]
 
-        w = await mk("w", team="t", unattended=True, review={"reader": "techlead"})
+        w = await mk("w", team="t", unattended=True)
         tl = await mk("tl", team="t", unattended=True)
         async with LocalClient(caller=w) as wc, LocalClient(caller=tl) as tc:
             with pytest.raises(AgentError, match="a verdict rides only on a reply"):
@@ -221,55 +124,6 @@ async def test_a_verdict_rides_only_on_a_reply_to_a_prs_ask_and_the_person_needs
         said = (await person.call("msg", reply_to=asked["entry"]["id"], kind="reply", text="merge it"))["entry"]
         assert said["verdict"] is None, "the person's word ends it: a word, not a verdict"
         for sid in (w, tl):
-            await person.call("kill", id=sid)
-
-
-@pytest.mark.integration
-async def test_pr_reads_says_where_each_ask_stands_to_its_author_its_readers_and_a_person(agent, tmp_path):
-    """§4.9c *What this replaces*, the first shape's "Whose turn it is" (TD-315 slice 2): `pr_reads {id, pr}` — each
-    `ask` the session sent
-    carrying that PR, its addressees, time, whether it is open and its last reply's verdict, never
-    text; refused to a session that is neither the author nor one of the readers it asked."""
-    async with LocalClient() as person:
-
-        async def mk(n: str, **kw):
-            params = {"name": n, "dir": _own(tmp_path, n), "adapter": "agentshell", "argv": ["bash", "--norc"], **kw}
-            return (await person.call("create", **params))["id"]
-
-        w = await mk("w", team="t", unattended=True, review={"reader": "techlead"})
-        ui = await mk("ui", team="t", unattended=True)
-        tl = await mk("tl", team="t", unattended=True)
-        other = await mk("o", team="t", unattended=True)
-        async with (
-            LocalClient(caller=w) as wc,
-            LocalClient(caller=ui) as uc,
-            LocalClient(caller=tl) as tc,
-            LocalClient(caller=other) as oc,
-        ):
-            assert (await wc.call("pr_reads", id=w, pr=12))["asks"] == [], "nothing asked yet"
-            first = (await wc.call("msg", to=ui, text="#12: the page", kind="ask", pr=12))["entry"]
-            await wc.call("msg", to=tl, text="#13: another PR", kind="ask", pr=13)
-            await uc.call("msg", reply_to=first["id"], kind="reply", text="the page reads right", verdict="pass")
-            second = (await wc.call("msg", to=tl, text="#12: the core", kind="ask", pr=12))["entry"]
-            got = await wc.call("pr_reads", id=w, pr=12)
-            assert got["id"] == w and got["pr"] == 12
-            assert [(a["id"], a["to"], a["open"], a["verdict"]) for a in got["asks"]] == [
-                (first["id"], [ui], False, "pass"),
-                (second["id"], [tl], True, None),
-            ]
-            assert got["asks"][0]["replied_at"] and got["asks"][1]["replied_at"] is None
-            assert all("text" not in a for a in got["asks"]), "fields, never text"
-            assert (await uc.call("pr_reads", id=w, pr=12)) == got, "a reader asked learns where the chain stands"
-            assert (await tc.call("pr_reads", id=w, pr=12)) == got
-            assert (await person.call("pr_reads", id=w, pr=12)) == got
-            with pytest.raises(AgentError, match="cannot read .* reads of PR #12"):
-                await oc.call("pr_reads", id=w, pr=12)
-            with pytest.raises(AgentError, match="cannot read"):  # asked about #12 only
-                await uc.call("pr_reads", id=w, pr=13)
-            await tc.call("msg", reply_to=second["id"], kind="reply", text="merged #12", verdict="merged")
-            got = await wc.call("pr_reads", id=w, pr=12)
-            assert [a["verdict"] for a in got["asks"]] == ["pass", "merged"]
-        for sid in (w, ui, tl, other):
             await person.call("kill", id=sid)
 
 

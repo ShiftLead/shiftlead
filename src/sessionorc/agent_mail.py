@@ -3921,53 +3921,6 @@ class MailMixin:
             "unread": s.unread(),
         }
 
-    async def rpc_pr_reads(self, id: str, pr: int, caller: Any = None) -> dict[str, Any]:
-        """`pr_reads {id, pr}` (design §4.9c *What this replaces*, the first shape's "Whose turn it is", TD-315 slice
-        2): the `ask`s session
-        `id` sent carrying `pr`, oldest first, each one's addressees, time, whether it is open, and
-        the `verdict` of its last reply with that reply's time — structured fields and never text, as
-        `prs_waiting` is. Answered to the author itself, to a session one of those asks is addressed
-        to, and to a person; the home answers it and times nothing. A read, marking nothing."""
-        try:
-            pr = int(pr)
-        except (TypeError, ValueError):
-            raise RpcError(f"pr is a PR's number, not {pr!r}") from None
-        s = self._find(self._addr(id))
-        asks = [e for e in s.outbox if e.kind == "ask" and e.pr == pr]
-        if not mail.is_person(caller) and not self._is_self(s, caller):
-            me = self._addr(caller)
-            if not any(self._addr(x) == me for e in asks for x in e.to):
-                raise RpcError(
-                    f"{me} cannot read {id}'s reads of PR #{pr}: its author, a reader it asked, or a person "
-                    f"reads them (design §4.9c)"
-                )
-        replies: dict[str, MailEntry] = {}
-        for e in s.inbox:  # the replies landed in the asker's inbox, oldest first
-            if e.kind == "reply" and e.reply_to:
-                replies[e.reply_to] = e
-        reads = []
-        for e in sorted(asks, key=lambda e: e.at):
-            if e.routed and any(x.closed_reason == "rerouted" and x.root == e.root for x in asks):
-                continue  # a moved copy is read through the reader's ask it was moved from, below
-            # a reader's ask moved from a reader that could not answer (§4.9b, TD-1480) reads as its moved copy
-            # does: the PR stays asked while the copy is out, and the person's reply to it is the PR's read
-            now_at = e
-            if e.closed_reason == "rerouted":
-                moved = [x for x in s.outbox if x.root == e.root and x.routed and x.id != e.id and x.at >= e.at]
-                now_at = moved[-1] if moved else e
-            last = replies.get(now_at.id)
-            reads.append(
-                {
-                    "id": e.id,
-                    "to": list(e.to),
-                    "at": e.at,
-                    "open": now_at.open,
-                    "verdict": last.verdict if last else None,
-                    "replied_at": last.at if last else None,
-                }
-            )
-        return {"id": self._address(s), "pr": pr, "asks": reads}
-
     async def rpc_thread(self, msg: str, caller: Any = None) -> dict[str, Any]:
         """`ao inbox --thread <id>` and the Inbox's message page (design §4.7, §4.5 screen 6,
         TD-136, TD-2430): one entry and its whole thread — every entry sharing its `root`, gathered

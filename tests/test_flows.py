@@ -335,12 +335,11 @@ def test_every_template_carries_the_path_slots_and_the_path_words_moved_beside_i
     cfg = repoconfig.RepoConfig()
     text, made = repoconfig.resolve_role(cfg, "grinder").compose(techlead="ao-r-techlead-1")
     assert "**This team's flow:** none" in text
-    assert "Never merge a held PR yourself" in text and "ask --pr <n> ao-r-techlead-1" in text
-    assert "a PR you have asked a reader about is the reader's to merge" in text  # stays in the template
+    assert "A protected change waits for the person" in text and "ask --pr <n> ao-r-techlead-1" not in text
     assert made["slots"]["{stage}"] == {"file": str(Path(repoconfig.__file__).parent / "briefs" / "grinder.stage.md")}
     assert list(made["slots"])[:4] == ["{repo}", "{person}", "{flow}", "{stage}"]  # before a stage brief's slots
-    text, _ = repoconfig.resolve_role(cfg, "techlead").compose()
-    assert "### A held PR" in text
+    text, made = repoconfig.resolve_role(cfg, "techlead").compose()
+    assert "### A held PR" not in text and made["slots"]["{stage}"] == {"text": "none"}
     text, made = repoconfig.resolve_role(cfg, "hunter").compose()  # the package ships no hunter.stage.md
     assert made["slots"]["{stage}"] == {"text": "none"} and "{stage}" not in text
 
@@ -363,9 +362,7 @@ def test_under_a_flow_a_member_reads_its_path_line_and_its_stage_brief():
     )
     assert f"**This team's flow:** {line}" in text
     assert "A `design-first` entry is the design stage's" in text
-    # §4.9c *What this replaces*, the first shape's "The words" (TD-315): the build brief asks the reader `ao pr held`
-    # names, not the techlead by id
-    assert "ask the reader it names" in text and "A PR with a reader still to read is never yours to merge" in text
+    assert "ask the reader it names" not in text and "merge it only once the person has read it or said Go" in text
     assert made["slots"]["{stage}"] == {"file": str(flowdefs.PACKAGE_DIR / "td" / "build.md")}
     assert made["slots"]["{flow}"] == {"text": line}
     # the techlead reads the review stage's brief; under `build` it reads none
@@ -412,8 +409,7 @@ def test_a_session_started_into_a_team_reads_its_current_flow(world, tmp_path): 
     )
     text, made = repoconfig.resolve_role(cfg, "grinder").compose(**ids)
     assert made["slots"]["{stage}"] == {"file": str(flowdefs.PACKAGE_DIR / "build-review" / "build.md")}
-    # `ao pr held` names the reader (§4.9c *What this replaces*, the first shape's "The words", TD-315)
-    assert "ask the reader it names" in text
+    assert "ask the reader it names" not in text
     # without the role and repo, or for a team with no flows, nothing of a flow: `{flow}` reads none
     assert "flow" not in teams.brief_ids(org, "ao-grind", HOST)
     assert "flow" not in teams.brief_ids(_with(tmp_path, flows=[]), "ao-grind", HOST, "grinder", cfg)
@@ -511,7 +507,7 @@ def _write(tmp_path: Path, doc: dict) -> orgmod.Org:
     return orgmod.load()
 
 
-def test_a_start_under_a_flow_compiles_lanes_the_reader_and_the_path(world, tmp_path):  # noqa: F811
+def test_a_start_under_a_flow_compiles_lanes_and_the_path(world, tmp_path):  # noqa: F811
     """§4.9c *What a flow compiles to*: a member's lane is its own, else its stage's; a member stage's
     role takes the techlead on the repos' `held:`, its own `review:` set aside and said once; a
     seat, the manager and a member outside the flows take none; each brief carries the path."""
@@ -525,28 +521,20 @@ def test_a_start_under_a_flow_compiles_lanes_the_reader_and_the_path(world, tmp_
     assert p.flow == "build-review" and not p.sit_out
     grinders = [x for x in p.members if x.role == "grinder"]
     assert [x.lane for x in grinders] == [["free-pick", "owner:grinder"]] * 2
-    reader = {"reader": "techlead", "held": ["docs/briefs/**", "src/sessionorc/**"], "bound": teams.REVIEW_BOUND}
-    assert all(x.review == reader for x in grinders)
     hunter = next(x for x in p.members if x.role == "hunter")
-    assert hunter.lane == ["ui"] and hunter.review is None  # outside the flows: its own lane, no reader
-    assert p.techlead.review is None and p.lead.review is None
-    assert "grinder's review: set aside — the flow says what waits" in p.notes
+    assert hunter.lane == ["ui"]  # outside the flows: its own lane
+    assert all("review" not in x.create_params([]) for x in p.launches)  # no record holds a reader (TD-4753)
     seat = p.techlead_id
     assert f"build-review: **build** (grinder) → review ({seat}, on src/sessionorc/**, docs/briefs/**)" in (
         grinders[0].prompt
     )
     assert p.techlead.prompt_from["slots"]["{stage}"] == {"file": str(flowdefs.PACKAGE_DIR / "td" / "review.md")}
     assert "You stand outside it." in hunter.prompt and "You stand outside it." in p.lead.prompt
-    # `build` has no review stage: nobody gets a reader
-    t["flows"] = ["build"]
-    p = teams.plan(_write(tmp_path, doc), "ao-grind", HOST)
-    assert p.flow == "build" and all(x.review is None for x in p.launches)
-    # no flows: today's start, the role's own `review:` kept and the written lane
+    # no flows: today's start and the written lane
     t["flows"] = []
     t["members"][0]["lane"] = "free-pick"
     p = teams.plan(_write(tmp_path, doc), "ao-grind", HOST)
-    assert p.flow is None and not any("set aside" in n for n in p.notes)
-    assert next(x for x in p.members if x.role == "grinder").review["held"] == ["src/shiftlead/**"]
+    assert p.flow is None and all("review" not in x.create_params([]) for x in p.launches)
 
 
 def test_a_member_the_current_flow_does_not_use_sits_out(world, tmp_path):  # noqa: F811
@@ -564,29 +552,7 @@ def test_a_member_the_current_flow_does_not_use_sits_out(world, tmp_path):  # no
     assert "hunt" in [x.name for x in p.members]  # outside every flow: runs
     t["flows"] = ["td", "build-review"]
     p = teams.plan(_write(tmp_path, doc), "ao-grind", HOST)
-    designer = next(x for x in p.members if x.name == "designer-ao")
-    assert not p.sit_out and designer.review == {
-        "reader": "techlead",
-        "held": ["src/sessionorc/**"],
-        "bound": teams.REVIEW_BOUND,
-    }
-
-
-def test_a_session_started_into_a_team_takes_the_flows_reader(world, tmp_path):  # noqa: F811
-    """The first shape's items 2 and 3 (§4.9c *What this replaces*) outside a start: a person's session and a member
-    stage's role take the flow's reader; a role with no member stage takes none; a team with no flow keeps today's
-    rule."""
-    root = tmp_path / "shiftlead"
-    (root / ".shiftlead.yml").write_text("held: [src/sessionorc/**]\n")
-    cfg = repoconfig.load(root)
-    org = _with(tmp_path, flows=["build-review"], techlead={"name": "techlead-ao"})
-    team = org.teams["ao-grind"]
-    reader = {"reader": "techlead", "held": ["src/sessionorc/**"], "bound": teams.REVIEW_BOUND}
-    assert teams.flow_review(org, team, cfg) == (True, reader)
-    assert teams.flow_review(org, team, cfg, "grinder") == (True, reader)
-    assert teams.flow_review(org, team, cfg, "hunter") == (True, None)
-    bare = _with(tmp_path, flows=[])
-    assert teams.flow_review(bare, bare.teams["ao-grind"], cfg) == (False, None)
+    assert not p.sit_out and "designer-ao" in [x.name for x in p.members]
 
 
 # ── Members… and Add entry under flows (TD-309 slice 3b) ─────────────────────────────────────────
@@ -804,8 +770,6 @@ def test_ao_org_check_warns_of_each_key_the_flow_fills_the_same(world, tmp_path,
     assert got == [
         "team ao-grind: grind's lane: free-pick, owner:grinder is what flow td fills — org.yml may drop it",
         "team ao-grind: entries.feature: designer is what flow td fills — org.yml may drop it",
-        "team ao-grind: grinder's review: in .shiftlead.yml is the reader flow td gives — the repo may drop it "
-        "(a session outside a flow still reads it)",
     ]  # the designer's lane is in another order, its pick order: not the same; the hunter is outside the flow
     assert cli.main(["org", "check"]) == 0
     out = capsys.readouterr().out
@@ -893,7 +857,7 @@ def test_a_switch_sits_the_designer_out_and_relaunches_whose_stage_or_reader_mov
     """§4.9c *Switching*: `ao team flow <team> <flow>` writes the pick and applies it — the designer
     `build-review` gives no stage sits out by the home's `relaunch {sit_out}`, a grinder whose stage
     brief moved is handed its new launch, and the seat whose review brief is the same is untouched;
-    then `build` takes the grinders' reader off and the seat's stage brief away."""
+    then `build` takes the seat's stage brief away."""
     from shiftlead import cli
 
     state, _ = _switching(world, tmp_path, monkeypatch, ["td", "build-review", "build"])
@@ -911,7 +875,6 @@ def test_a_switch_sits_the_designer_out_and_relaunches_whose_stage_or_reader_mov
         "profile",
         "prompt",
         "prompt_from",
-        "review",
         "seat",
     ]  # profile and seat always (TD-620, TD-1455)
     assert launch["prompt_from"]["slots"]["{stage}"]["file"].endswith("build-review/build.md")
@@ -926,52 +889,37 @@ def test_a_switch_sits_the_designer_out_and_relaunches_whose_stage_or_reader_mov
     state["calls"].clear()
     assert cli.main(["--json", "team", "flow", "ao-grind"]) == 0
     assert json.loads(capsys.readouterr().out)["differences"] == []
-    # `build`: no review stage — the reader comes off (sent as None, so the home removes it)
+    # `build`: no review stage — the seat's stage brief comes off
     assert cli.main(["--json", "team", "flow", "ao-grind", "build", "--apply"]) == 0
     got = json.loads(capsys.readouterr().out)["apply"]
     handed = {p["id"]: p["launch"] for m, p in state["calls"] if m == "relaunch"}
-    assert handed["ao-shiftlead-grind-1"]["review"] is None
     assert handed["ao-shiftlead-techlead-ao"]["prompt_from"]["slots"]["{stage}"].get("file") is None
     lines = [d["line"] for d in got["applied"]]
-    assert any(x.startswith("grind-1: relaunched — reader techlead → none") for x in lines)
+    assert any(x.startswith("grind-1: relaunched — stage build-review/build.md → ") for x in lines)
 
 
 @pytest.mark.first_shape
 def test_an_apply_clears_flow_changed_before_the_member_restarts(world, tmp_path, capsys, monkeypatch):  # noqa: F811
     """TD-355: the home's `relaunch` replaces the launch record and marks the record `relaunch: {at,
-    lane, review}`; the record's own lane and `review` stay the old run's until the member restarts,
-    so the mark — what it runs next — is what the flow is read against, and Apply is not offered
-    again. A record's `held` in another order is no difference; another set is."""
+    lane}`; the record's own lane stays the old run's until the member restarts, so the mark — what it
+    runs next — is what the flow is read against, and Apply is not offered again."""
     from shiftlead import cli
 
     state, _ = _switching(world, tmp_path, monkeypatch, ["td", "build"])
-    (tmp_path / "shiftlead" / ".shiftlead.yml").write_text("held: [src/sessionorc/**, docs/briefs/**]\n")
-    read = [s for s in state["sessions"] if s.get("review")]
-    assert {s["name"] for s in read} >= {"grind-1", "grind-2"}
-    assert all(s["review"]["held"] == ["src/sessionorc/**"] for s in read)
-    for s in read:  # started before the repo held docs/briefs/** too: in the repo's order, not sorted
-        s["review"] = {**s["review"], "held": ["src/sessionorc/**", "docs/briefs/**"]}
-    grind = next(s for s in read if s["name"] == "grind-1")
-    assert cli.main(["--json", "team", "flow", "ao-grind"]) == 0
-    assert json.loads(capsys.readouterr().out)["differences"] == []  # the compiled set, sorted: the same
-    grind["review"] = {**grind["review"], "held": ["src/sessionorc/**"]}
-    assert cli.main(["--json", "team", "flow", "ao-grind"]) == 0
-    (d,) = json.loads(capsys.readouterr().out)["differences"]
-    assert d["name"] == "grind-1" and d["what"] == ["reader techlead → techlead"]  # another set still differs
-    grind["review"] = {**grind["review"], "held": ["docs/briefs/**", "src/sessionorc/**"]}
+    grind = next(s for s in state["sessions"] if s["name"] == "grind-1")
     assert cli.main(["--json", "team", "flow", "ao-grind", "build", "--apply"]) == 0
     assert "grind-1" in [d["name"] for d in json.loads(capsys.readouterr().out)["apply"]["applied"]]
     handed = {p["id"]: p["launch"] for m, p in state["calls"] if m == "relaunch" and "launch" in p}
-    assert handed["ao-shiftlead-grind-1"]["review"] is None
-    old = dict(grind["review"])
-    for s in state["sessions"]:  # the home took them: brief re-recorded, the mark set, lane and review the old run's
+    grind["lane"] = ["design-first"]  # the old run's lane, which the flow would move
+    old = list(grind["lane"])
+    for s in state["sessions"]:  # the home took them: brief re-recorded, the mark set, the lane the old run's
         if s["id"] in handed:
             launch = handed[s["id"]]
             s["brief"] = {"sources": [{"path": stage}] if (stage := teamrun_stage(launch)) else []}
-            s["relaunch"] = {"at": "2026-10-06T20:58:00Z", "lane": launch["lane"], "review": launch["review"]}
+            s["relaunch"] = {"at": "2026-10-06T20:58:00Z", "lane": launch["lane"]}
         if s["name"] == "designer-ao":
             s.update(state="closed", closed_for={"why": "sit_out"})
-    assert grind["review"] == old
+    assert list(grind.get("lane") or []) == old
     assert cli.main(["--json", "team", "flow", "ao-grind"]) == 0
     assert json.loads(capsys.readouterr().out)["differences"] == []
     grind["relaunch"] = {"at": "2026-10-06T20:58:00Z"}  # a mark from before it carried them says nothing
@@ -983,31 +931,6 @@ def teamrun_stage(launch: dict) -> str | None:
     from shiftlead import teamrun
 
     return teamrun.stage_of(launch["prompt_from"])
-
-
-def test_a_chain_is_compared_link_by_link_each_held_as_a_set():
-    from shiftlead import teamrun
-
-    chain = {
-        "chain": [
-            {"stage": "ui", "reader": "ui-reader", "held": ["src/shiftlead/ui/**", "docs/mockups/**"]},
-            {"stage": "review", "reader": "techlead", "held": ["src/sessionorc/**"]},
-        ],
-        "bound": teams.REVIEW_BOUND,
-    }
-    key = teamrun._review_key
-    reordered = {
-        **chain,
-        "chain": [{**chain["chain"][0], "held": ["docs/mockups/**", "src/shiftlead/ui/**"]}, chain["chain"][1]],
-    }
-    assert key(reordered) == key(chain)
-    assert key({**chain, "chain": chain["chain"][::-1]}) != key(chain)  # the links' order is the flow's
-    assert key({**chain, "chain": [chain["chain"][0], {**chain["chain"][1], "reader": "other"}]}) != key(chain)
-    assert key({**chain, "bound": "4h"}) != key(chain)
-    assert key({"reader": "techlead", "held": ["b", "a"]}) == key(
-        {"reader": "techlead", "held": ["a", "b"], "bound": teams.REVIEW_BOUND}
-    )
-    assert key(None) is None and key({}) is None
 
 
 @pytest.mark.first_shape
@@ -1430,19 +1353,7 @@ def test_the_compile_writes_the_chain_in_the_flows_order(world, tmp_path):  # no
     for m in t["members"]:
         m.pop("lane", None)
     p = teams.plan(_write(tmp_path, doc), "ao-grind", HOST)
-    chain = {
-        "chain": [
-            {"stage": "ui-review", "reader": "ui-reader-ao", "held": ["src/shiftlead/ui/**"]},
-            {"stage": "review", "reader": "techlead-ao", "held": ["src/sessionorc/**"]},
-        ],
-        "bound": teams.REVIEW_BOUND,
-    }
     grinder = next(x for x in p.members if x.role == "grinder")
-    assert grinder.review == chain
-    from sessionorc.models import normalize_review
-
-    assert normalize_review(chain) == chain  # the host agent takes it as the compile writes it
-    assert teams.chain_line(chain) == "ui-reader-ao on src/shiftlead/ui/**, then techlead-ao on src/sessionorc/**"
     # §4.9c *What this replaces*, the first shape's "The words" (TD-315 slice 5): `{flow}` draws every review stage with
     # its seat and its paths
     assert grinder.prompt_from["slots"]["{flow}"]["text"] == (
