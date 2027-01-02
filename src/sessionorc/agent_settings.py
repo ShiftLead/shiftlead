@@ -2013,7 +2013,7 @@ class SettingsMixin:
             raise RpcError("set_settings: scale is {suites: {<host>: n | null}} (design §5 settings.yml)")
         if unknown := sorted(set(map(str, change)) - {"suites"}):
             raise RpcError(
-                f"scale: {', '.join(unknown)} is not written here (scale.live is by hand; nothing takes scale.migrated); "
+                f"scale: {', '.join(unknown)} is not written here (scale.live by hand; nothing takes scale.migrated); "
                 "set_settings writes scale.suites (design §5)"
             )
         raw = change["suites"]
