@@ -2,19 +2,19 @@
  "id": "TD-4871",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4871",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4871",
  "pr": 7632,
- "entered_at": "2027-01-02T05:57:23Z",
+ "entered_at": "2027-01-02T06:00:17Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "81eb77bd407b25f52a5a13373796c1a284d5f100",
+   "head": "6e97af6d10b97d1f6032dfe9370d5e916e03b098",
    "stage": "first-read",
    "outcome": "ship",
    "pr": 7632
@@ -679,6 +679,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T05:57:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #7632 at 6e97af6d: ready, two minor findings. (1) minor, synopsis docs/synopses/TD-4871.md: 'Anything of the first list that still stands is counted every morning', but that list includes 'ShiftLead being down', and \u00a74.10 says the watch's lines are in no summary. (2) minor, Settings card lines: \u00a74.5a's Telegram row gives the new 'what is told' words under TD-4880 and TD-4881 together, and neither TD-4881's Fix nor its Done-when names them, so TD-4880 ('both cards say the design's line') may say 'one summary a day' before there is one; the card's 'after a minute, once' line (settings_page.py TELEGRAM_WHEN) also stops being true with the daily summary and no new words are given. Carry both into the builds.",
+   "by": "ao-shiftlead-first-read-td-4871",
+   "to": "second-read",
+   "head": "6e97af6d10b97d1f6032dfe9370d5e916e03b098",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4871",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T05:57:39Z",
+    "ended": "2027-01-02T06:00:17Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1997486,
+      "cache_write": 151209,
+      "input": 38,
+      "output": 9574,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9004
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 178,
+      "output": 93215,
+      "cache_read": 12319702,
+      "cache_write": 863218,
+      "turns": 89,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.6173
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T06:00:17Z"
   }
  ],
  "intent": null,
