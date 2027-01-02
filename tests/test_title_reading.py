@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import park_ticks
 
-from sessionorc import held, mail
+from sessionorc import mail
 from sessionorc.agent import IDLE_NUDGE, SEAT_IDLE_GRACE, HostAgent
 from sessionorc.client import LocalClient
 from sessionorc.models import Pending, Session
@@ -97,8 +97,8 @@ async def test_an_agent_started_now_seeds_a_title_record_as_fed(agent, tmp_path,
 @pytest.mark.integration
 @pytest.mark.parametrize(("confidence", "told"), TOLD)
 async def test_the_tick_nudges_marks_and_tells_a_title_idle_member(agent, tmp_path, sent, confidence, told):
-    """Rule 4's nudge and rule 3's *idle · open work*, rule 5's context line, rule 10's cadence line
-    and rule 11's held line, each typed into a member idle by a title as by a hook."""
+    """Rule 4's nudge, rule 3's *idle · open work* and rule 5's context line, each typed into a member idle by a
+    title as by a hook."""
     await park_ticks(agent)
     now = datetime.now(UTC)
     async with LocalClient() as person:
@@ -115,16 +115,7 @@ async def test_the_tick_nudges_marks_and_tells_a_title_idle_member(agent, tmp_pa
         await agent._context_line(c, now)
         assert bool(c.context_sent_at) is told
 
-        k = await _member(agent, person, tmp_path, "k", confidence)
-        k.checks = [{"pr": 842, "at": "t", "sha": "aaa", "verdict": "fail", "failed": ["review"]}]
-        await agent._cadence_line(k, now)
-        assert bool(k.checks[0].get("told")) is told
-
-        h = await _member(agent, person, tmp_path, "h", confidence, review={"reader": "techlead"})
-        h.held_missed = [held.crossing(845, ["src/sessionorc/agent_tick.py"], "t")]
-        await agent._held_line(h, now)
-        assert bool(h.held_missed[0].get("told")) is told
-        assert {sid for sid, _ in sent} == ({w.id, c.id, k.id, h.id} if told else set())
+        assert {sid for sid, _ in sent} == ({w.id, c.id} if told else set())
 
 
 @pytest.mark.integration

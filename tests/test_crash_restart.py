@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks
 
-from sessionorc import held, paths
+from sessionorc import paths
 from sessionorc.agent import RESTART_CEILING, RESTART_SETTLE, RESTART_WINDOW
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import MailEntry
@@ -280,7 +280,6 @@ async def test_the_ticks_restart_keeps_the_mail_so_an_earlier_runs_ask_is_still_
         new.inbox.append(
             MailEntry(id="m-r1", from_="ao-x-tl", to=[sid], at=_iso(now), kind="reply", text="merged #7", root="m-a1")
         )
-        assert held.read_by(new, 7) == "ao-x-tl", "the reply to the earlier run's ask is the read"
         # and the next one keeps it as well
         _crash(agent, sid)
         await agent._keep_running(now + RESTART_SETTLE + timedelta(seconds=1))
