@@ -1230,7 +1230,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .repopage .bname { font-weight: 600; color: var(--strong); }
 .repopage .bhead .bwin { margin-left: auto; }
 .repopage .bpeople { padding: 0 10px 6px; font-size: var(--t-small); overflow-wrap: anywhere; }
-.repopage .bpeople .unstaffed { color: var(--needs-word); }  /* an unstaffed lane's amber (§4.4 *In a team's lanes*) */
+.repopage .bpeople .unstaffed { color: var(--needs-word); }  /* an unstaffed stage's amber */
 .repopage .bpeople .bteam { color: var(--muted); }
 .repopage .bcol > .qcards { border: 0; border-top: 1px solid var(--line2); border-radius: 0; }
 .repopage .bcard { display: flex; gap: 2px; }

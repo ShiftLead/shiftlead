@@ -56,9 +56,8 @@ KINDS = ("for-you", "blocked", "design", "live-check", "pickable", "evaluation",
 TEAM_KINDS = ("pickable", "design", "live-check")  # the kinds that must name a team (§4.4 *An entry names its team*)
 # the kinds and their words in the kind bar's order (§4.4 *Whether a session can take an entry is one answer*, *One
 # table of the kinds*): the bar and its legend, the Repo page's lists, and `ao repo` read it.
-# `no-lane` is no kind of an entry: the home's mark moves a marked one there (*An entry no lane takes is marked*);
-# `under-way` is none either: `classify` counts there what the home marked `taken` (*Work already begun is counted
-# apart*)
+# `under-way` is no kind of an entry: `classify` counts there what the home marked `taken` (*Work already begun is
+# counted apart*)
 KIND_LABELS = (
     ("pickable", "pickable"),
     ("design", "design"),

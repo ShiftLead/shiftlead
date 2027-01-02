@@ -5,8 +5,8 @@ effort. This module is the one owner of its reading (§4.4 *Each reading has one
 home's repo readings (each ledger's entries with their rank keys, settle marks and PRs), each repo's
 archive, the live records' claims and the person inbox's waits, it derives the **cards** — one
 connected component of the open ledgers' `Blocked by:` ids across repos, with no exception — their top
-entry, rows, row states, the ledger's part of each card's status, keys and order, the **completed
-cards** of the archive, and the **passed-over** flags. A pure reading: nothing here writes, and what
+entry, rows, row states, the ledger's part of each card's status, keys and order, and the **completed
+cards** of the archive. A pure reading: nothing here writes, and what
 it reads of a file is the archive, cached by the file's blob sha. The mail a card carries and the
 *needs you* it adds are `shiftlead.ui.queue`'s (screen 12), since `sessionorc` never reads the
 person inbox's classification.

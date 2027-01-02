@@ -782,8 +782,8 @@ HELP: tuple[Help, ...] = (
             "Is the card's place among the Up next cards with an entry in its repo, from 1, so two repos' first "
             "cards both read 1; where the home reads more than one repo each number carries its repo's name, and "
             "a card whose entries span repos carries one per repo. Up next is drawn by it, every repo's 1, then "
-            "every repo's 2, a card spanning repos at its smallest. Read it as the order that repo's lanes pick in, "
-            "the lowest number first — on a card spanning repos you never moved, a lane's own order can differ. "
+            "every repo's 2, a card spanning repos at its smallest. Read it as the order that repo's work is picked "
+            "in, the lowest number first — on a card spanning repos you never moved, a lane's own order can differ. "
             "It is not a control: a card moves by its grip or ⤒ ↑ ↓, and a Waiting or In progress card has no "
             "number."
         ),
@@ -976,8 +976,7 @@ HELP: tuple[Help, ...] = (
             "The sessions holding it and its PR's reader are told to stop first. Press it when a build, a live "
             "check or an entry waiting on a sibling turns out to need its design settled again. Where the home "
             "writes the entry itself, it closes a PR that a build stage wrote, its code kept there to read, and "
-            "leaves any other open; elsewhere it closes no PR. It is refused where no team's lane takes "
-            "design-first."
+            "leaves any other open; elsewhere it closes no PR."
         ),
     ),
     # TD-1761: §4.5 screen 12 *The page holds still*

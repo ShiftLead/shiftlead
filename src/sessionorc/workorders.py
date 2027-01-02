@@ -928,7 +928,7 @@ def holds_pr(record: Any, pr: dict[str, Any]) -> bool:
 
 
 def serviced(root: str | Path, records: Iterable[Any], homes: Mapping[str, Any] | None = None) -> bool:
-    """Whether a team services the repo at `root` (design §4.4 *In a team's lanes*): one of its records, live or
+    """Whether a team services the repo at `root` (design §4.4 *Repo facts*): one of its records, live or
     ended and never one resumed as another, carries a team. `records` are the home's `Session`s or a page's mappings.
     Where another home is listed (`homes`, the repo reading's `homes`, `{services: bool}`), a started team of any
     listed home not on another account services it instead (§4.4c *Work that belongs to no team*)."""

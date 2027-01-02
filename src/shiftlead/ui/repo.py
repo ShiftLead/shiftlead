@@ -617,7 +617,7 @@ def with_listed(defs: Iterable[str], listed: Iterable[str]) -> list[str]:
 
 
 def team_notes(r: Mapping[str, Any], defs: Collection[str], fleet: list[dict[str, Any]]) -> dict[str, Any]:
-    """The lines under the Technical debt heading's lanes lines (§4.5 screen 11, §4.4 *An entry names its
+    """The lines under the Technical debt heading's count line (§4.5 screen 11, §4.4 *An entry names its
     team*, TD-764): `needs`, the repo's *needs a team* line as `ao repo` prints it — `{ids, to}`, `to`
     *handed to <seat>* or why nobody is (`teamrun.tagging_seat`) — or None where no entry needs one; and
     `stale`, each `{text, ids}`, *the ledger declares db, which no definition holds* with the entries that
@@ -1080,8 +1080,8 @@ def repo_line(
     now: datetime,
 ) -> dict[str, Any] | None:
     """The **Repo facet** a repo's line draws (§4.5a *team card: Repo facet*, §4.9 *The Sessions page*,
-    TD-725) while no card of the repo shows one (TD-1189), and always on the Repo page. Its lanes *i*
-    carries one line per team on the repo; its bars' hovers are the first such team's. None where this host
+    TD-725) while no card of the repo shows one (TD-1189), and always on the Repo page. Its bars'
+    hovers are the first such team's. None where this host
     reads no repo of that name: the line is then its name alone."""
     if r is None:
         return None

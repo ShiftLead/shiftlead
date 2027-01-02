@@ -1,8 +1,8 @@
 """What each full events stream was last put (design §4.5 *Responsiveness*, *What an open page is sent*, item 2;
 TD-4811): the digest and time of each part, so what is the same is left out.
 
-The parts are each card, each item's `html`, `summary`, `facet`, `plus` and `lanes`, and the rollup. An item is its key
-and repo. A `lanes` part is remembered as each member's count, since a card put draws the same count by another road."""
+The parts are each card, each item's `html`, `summary`, `facet` and `plus`, and the rollup. An item is its key
+and repo."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ from typing import Any
 
 from .common import part_etag
 
-PARTS = ("html", "summary", "facet", "plus")  # an item's marked-up parts; its `lanes` is remembered member by member
+PARTS = ("html", "summary", "facet", "plus")  # an item's marked-up parts
 # the parts a loaded page holds a digest of (§4.5 *What a page that has just loaded does with its stream's first
-# message*, TD-4830): an item's `plus` and `lanes` are taken as they come
+# message*, TD-4830): an item's `plus` is taken as it comes
 SUMMED = ("html", "summary", "facet")
 RESEND = 60.0  # a part last put this long ago is put again, the same or not: what bounds what the memory cannot see
 _NEVER = object()  # no list has been put

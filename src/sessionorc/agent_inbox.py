@@ -2185,9 +2185,7 @@ class InboxMixin(OpsMixin):
         unattended holders and its PR's reader are told (`_tell_holders`), and the whole press is refused
         where one could not be; then the line is written.
         Done is refused on *yours to do* (that row's own **Done** sends *done*), Back to design on a row that
-        is not *pickable*, *live check* or blocked by an open id. Where the repo has no servicing team, or no
-        stage's lane takes `design-first`, the page refuses before it calls (this code, `sessionorc`, reads no
-        `org.yml`)."""
+        is not *pickable*, *live check* or blocked by an open id."""
         if road not in LEDGER_ROADS:
             raise RpcError(f"a ledger row's road is {' or '.join(LEDGER_ROADS)}, not {road!r}")
         if (view.get("ledger") or {}).get("moved"):

@@ -1162,7 +1162,7 @@ def test_a_stopped_teams_rename_reads_definition_changed_beside_start_and_on_the
     assert cards.flow_mark(hunt)["text"] == "removed from the definition"
     # Start reads the same pairing, and its confirm says so first (TD-706 slice 3)
     moved = "It first applies the definition: grind-1 → mill: renamed; hunt: removed from the definition."
-    assert f'data-confirm="Start ao-grind? {moved}" data-moved="{moved}">Start</button>' in head
+    assert f'data-confirm="Start ao-grind? {moved}">Start</button>' in head
 
 
 def test_start_with_a_role_carries_the_persons_layer_additions_and_a_failed_listing_refuses(world, client, monkeypatch):
