@@ -13,13 +13,52 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "build",
   "count": "review:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Fix them first": {
+   "blocked": true
+  },
+  "Go on without the fix": "protected-read",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "ac197b6b2689-873a1a13b5aaf329",
+  "ask": "Should a session correct the last few outdated design passages before this clean-up of the old team setup merges?",
+  "context": "Read at 2036500d3a. The four findings of the last round are fixed and the code removal holds: no reader of the removed functions is left in src, mark_taken recounts by_kind, and _picks takes what rule 14 took. The changed test files pass here (2036 tests), ruff check and format pass, the screenshot matches its line, and the precheck is green. Three places in the design still state as true what this removes; none is in the pull request's list of hits left. 1. build-changing: docs/design/4.5-ui.md:409-410 (A member's compact card) says the state pill is \"holding the lane's count after the word (*working 14*, *14/2* where two share the lane)\". This PR deletes org.lane_count and lanecount.html and card.html's pill now draws the state word alone; docs/history/TD-4754.md says the count is gone. Drop the clause. 2. build-changing: two passages name code this PR deletes as live. docs/design/4.4-host-agent.md:2691-2692 says the home's readers of the orders are `_orders` and \"`_order_reading`, which judges claims\": `_order_reading` is gone from agent_tick.py. docs/design/4.10-messages.md:3520 says a rename's `_carry` carries \"claims, `released`, and the controllers\": the record has no `released` field now and `_carry` copies no such marks. Searching the design for each name the diff deletes (functions, fields, files), not only for the lane words, finds these. Minor: 3. Lanes still said to take work or to be read: 4.5a-controls.md:313 (a serviced repo's red PR \"goes to a lane, not here\"), 4.4-host-agent.md:2835 (\"a chore on the person that a lane can do\"), 4.5-ui.md:7650 (the `flows` step, \"the lanes' read in it\").",
+  "answers": {
+   "Fix them first \u2014 a session corrects the passages named in the review, and another session reads the work again before it merges": {
+    "blocked": true
+   },
+   "Go on without the fix \u2014 a session gives the work its last read as it stands, and a later clean-up session has to find and correct the passages": "protected-read",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "The old way of running teams gave each session a lane, a rule for which work it could pick. Teams no longer work that way, so this change removes the code, page parts and records that went with lanes. The design has to stop describing them in the same change.",
+   "rounds": [
+    "Review, 2 January: The design and glossary still described lanes as in use, and the page width check had covered only two of the changed pages.",
+    "Review, 2 January: Two design passages still described a count of waiting work and a rule for picking up pull requests, both of which were removed.",
+    "Review, 2 January: The design still said some buttons are refused when no lane fits, and wrongly said that nothing reads lane words any more.",
+    "Review, 2 January: The design still gives each small session card a count of its lane's work, and names two removed pieces of code as in use."
+   ],
+   "open": "The code is sound in all four reviews, and its tests pass. Only text is left: two passages that must change and three smaller wordings. Each review found leftovers in new places, so another read could find more.",
+   "links": [
+    "[Pull request #7665](https://github.com/ShiftLead/shiftlead/pull/7665)"
+   ],
+   "full": "Read at 2036500d3a. The four findings of the last round are fixed and the code removal holds: no reader of the removed functions is left in src, mark_taken recounts by_kind, and _picks takes what rule 14 took. The changed test files pass here (2036 tests), ruff check and format pass, the screenshot matches its line, and the precheck is green. Three places in the design still state as true what this removes; none is in the pull request's list of hits left. 1. build-changing: docs/design/4.5-ui.md:409-410 (A member's compact card) says the state pill is \"holding the lane's count after the word (*working 14*, *14/2* where two share the lane)\". This PR deletes org.lane_count and lanecount.html and card.html's pill now draws the state word alone; docs/history/TD-4754.md says the count is gone. Drop the clause. 2. build-changing: two passages name code this PR deletes as live. docs/design/4.4-host-agent.md:2691-2692 says the home's readers of the orders are `_orders` and \"`_order_reading`, which judges claims\": `_order_reading` is gone from agent_tick.py. docs/design/4.10-messages.md:3520 says a rename's `_carry` carries \"claims, `released`, and the controllers\": the record has no `released` field now and `_carry` copies no such marks. Searching the design for each name the diff deletes (functions, fields, files), not only for the lane words, finds these. Minor: 3. Lanes still said to take work or to be read: 4.5a-controls.md:313 (a serviced repo's red PR \"goes to a lane, not here\"), 4.4-host-agent.md:2835 (\"a chore on the person that a lane can do\"), 4.5-ui.md:7650 (the `flows` step, \"the lanes' read in it\").",
+   "recommend": "Fix them first",
+   "because": "The corrections are a few lines of text, and until they are made the design describes things that no longer exist.",
+   "by": "ao-shiftlead-review-td-4754"
+  },
+  "at": "2027-01-02T07:32:53Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "review": {
@@ -419,41 +458,7 @@
    "at": "2027-01-02T07:32:53Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should a session correct the last few outdated design passages before this clean-up of the old team setup merges?",
-  "context": "Read at 2036500d3a. The four findings of the last round are fixed and the code removal holds: no reader of the removed functions is left in src, mark_taken recounts by_kind, and _picks takes what rule 14 took. The changed test files pass here (2036 tests), ruff check and format pass, the screenshot matches its line, and the precheck is green. Three places in the design still state as true what this removes; none is in the pull request's list of hits left. 1. build-changing: docs/design/4.5-ui.md:409-410 (A member's compact card) says the state pill is \"holding the lane's count after the word (*working 14*, *14/2* where two share the lane)\". This PR deletes org.lane_count and lanecount.html and card.html's pill now draws the state word alone; docs/history/TD-4754.md says the count is gone. Drop the clause. 2. build-changing: two passages name code this PR deletes as live. docs/design/4.4-host-agent.md:2691-2692 says the home's readers of the orders are `_orders` and \"`_order_reading`, which judges claims\": `_order_reading` is gone from agent_tick.py. docs/design/4.10-messages.md:3520 says a rename's `_carry` carries \"claims, `released`, and the controllers\": the record has no `released` field now and `_carry` copies no such marks. Searching the design for each name the diff deletes (functions, fields, files), not only for the lane words, finds these. Minor: 3. Lanes still said to take work or to be read: 4.5a-controls.md:313 (a serviced repo's red PR \"goes to a lane, not here\"), 4.4-host-agent.md:2835 (\"a chore on the person that a lane can do\"), 4.5-ui.md:7650 (the `flows` step, \"the lanes' read in it\").",
-  "answers": {
-   "Fix them first \u2014 a session corrects the passages named in the review, and another session reads the work again before it merges": {
-    "blocked": true
-   },
-   "Go on without the fix \u2014 a session gives the work its last read as it stands, and a later clean-up session has to find and correct the passages": "protected-read",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "The old way of running teams gave each session a lane, a rule for which work it could pick. Teams no longer work that way, so this change removes the code, page parts and records that went with lanes. The design has to stop describing them in the same change.",
-   "rounds": [
-    "Review, 2 January: The design and glossary still described lanes as in use, and the page width check had covered only two of the changed pages.",
-    "Review, 2 January: Two design passages still described a count of waiting work and a rule for picking up pull requests, both of which were removed.",
-    "Review, 2 January: The design still said some buttons are refused when no lane fits, and wrongly said that nothing reads lane words any more.",
-    "Review, 2 January: The design still gives each small session card a count of its lane's work, and names two removed pieces of code as in use."
-   ],
-   "open": "The code is sound in all four reviews, and its tests pass. Only text is left: two passages that must change and three smaller wordings. Each review found leftovers in new places, so another read could find more.",
-   "links": [
-    "[Pull request #7665](https://github.com/ShiftLead/shiftlead/pull/7665)"
-   ],
-   "full": "Read at 2036500d3a. The four findings of the last round are fixed and the code removal holds: no reader of the removed functions is left in src, mark_taken recounts by_kind, and _picks takes what rule 14 took. The changed test files pass here (2036 tests), ruff check and format pass, the screenshot matches its line, and the precheck is green. Three places in the design still state as true what this removes; none is in the pull request's list of hits left. 1. build-changing: docs/design/4.5-ui.md:409-410 (A member's compact card) says the state pill is \"holding the lane's count after the word (*working 14*, *14/2* where two share the lane)\". This PR deletes org.lane_count and lanecount.html and card.html's pill now draws the state word alone; docs/history/TD-4754.md says the count is gone. Drop the clause. 2. build-changing: two passages name code this PR deletes as live. docs/design/4.4-host-agent.md:2691-2692 says the home's readers of the orders are `_orders` and \"`_order_reading`, which judges claims\": `_order_reading` is gone from agent_tick.py. docs/design/4.10-messages.md:3520 says a rename's `_carry` carries \"claims, `released`, and the controllers\": the record has no `released` field now and `_carry` copies no such marks. Searching the design for each name the diff deletes (functions, fields, files), not only for the lane words, finds these. Minor: 3. Lanes still said to take work or to be read: 4.5a-controls.md:313 (a serviced repo's red PR \"goes to a lane, not here\"), 4.4-host-agent.md:2835 (\"a chore on the person that a lane can do\"), 4.5-ui.md:7650 (the `flows` step, \"the lanes' read in it\").",
-   "recommend": "Fix them first",
-   "because": "The corrections are a few lines of text, and until they are made the design describes things that no longer exist.",
-   "by": "ao-shiftlead-review-td-4754"
-  },
-  "at": "2027-01-02T07:32:53Z",
-  "nonce": "ac197b6b2689-873a1a13b5aaf329",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
