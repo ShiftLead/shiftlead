@@ -2,18 +2,19 @@
  "id": "TD-4898",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4898",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4898",
  "pr": 7659,
- "entered_at": "2027-01-02T04:09:14Z",
+ "entered_at": "2027-01-02T04:14:24Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "821e139a6d5ba2d775edf72cc736a76267929164",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "821e139a6d5ba2d775edf72cc736a76267929164",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -627,6 +633,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T04:09:14Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "TD-4898, second read of #7659 at 821e139a: ready, three minor findings, none blocking. The code the design rests on reads as it says (promote.pull's order and occupant, board.BUSY and worktreesweep.OPERATIONS, pull_occupant's states of rest, agent_ids' run and exit 2, the launcher's read_pin tests and trees/<ref>, sync.pin_at, witness.KINDS and its thirteen months, gatesweep.Tree and eligible); Worth keeping has its three answers and each can be counted; no work is given to a model; the synopsis has the shape, 40 lines. 1. minor. \u00a76 'A checkout left behind is told' and \u00a74.5a say the oldest commit the checkout lacks 'landed' more than a day ago, but behind.since is its committer time on origin's first-parent line. The two are one only where the host stamps the commit at the merge (a squash, a merge commit). After a fast-forward merge or a plain push of commits made days before, a checkout waiting on a session gets the row at the next pass for commits that reached origin minutes ago. Say 'committer time' where the text says 'landed', and put the assumption in the synopsis's What it assumes. 2. minor. \u00a74.4 'What follows the pin that ran' names the Fields: line as what stays the checkout's, and leaves out two more: the ledger's path and layout that the home passes as --ledger and --archive (agent_ids.layout and ledger.ledger_path read the working tree), and the repo's docs/cadence.toml settings, which the script reads from the directory it runs in. A checkout behind an origin that moved its ledger's place is still refused, which the synopsis's 'only where the newer cadence tools cannot be fetched or used' does not cover. Name them as left. 3. minor. docs/history/TD-4898.md has lines under \u00a74.4 and \u00a76 alone; the new control row of \u00a74.5a, \u00a74.5d's two table lines and \u00a74.4a's sentence have none under their own sections, so scripts/history.py 4.5a does not show where the row came from.",
+   "by": "ao-shiftlead-second-read-td-4898",
+   "to": "fact-check",
+   "head": "821e139a6d5ba2d775edf72cc736a76267929164",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4898",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T04:09:56Z",
+    "ended": "2027-01-02T04:14:24Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2559715,
+      "cache_write": 125927,
+      "input": 50,
+      "output": 17887,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2427
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T04:14:24Z"
   }
  ],
  "intent": null,
