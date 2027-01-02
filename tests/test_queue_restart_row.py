@@ -40,7 +40,10 @@ def test_the_reader_words_each_mark_and_reads_an_early_one_only_idle_or_exited()
     assert w(EARLY, None, None, "exited")["word"] == "restart wanted · early"
     assert w(EARLY, None, None, "working") is None, "an early mark on a working record is no row"
     assert w({**EARLY, "repeat": {"ref": "TD-9"}}, None, None, "idle")["word"] == "restart wanted · repeats TD-9"
-    assert w({**EARLY, "early": False}, None, None, "idle") is None
+    plain = {**EARLY, "early": False}  # TD-4866: nothing restarts on the word, so every one reaches the person
+    assert w(plain, None, None, "idle") == {"at": EARLY["at"], "word": "restart wanted", "lapses": False}
+    assert w(plain, None, None, "exited")["word"] == "restart wanted"
+    assert w(plain, None, None, "working") is None
     assert w(None, {"at": "a", "count": 3}, None, "working")["word"] == "restarts exhausted"
     assert w(None, {"at": "a", "why": "lost-brief"}, None, "idle")["word"] == "brief lost twice"
     fill = w(None, {"at": "a", "why": "fill", "count": 4}, None, "exited")
@@ -54,6 +57,8 @@ def test_the_inbox_row_and_the_told_row_read_the_one_reader():
     v = {"id": "s", "state": "idle", "restart_wanted": {**EARLY, "repeat": {"ref": "TD-9"}, "decided": "repeats TD-9"}}
     assert restart_mark(v)[1].startswith("restart wanted · repeats TD-9")
     assert restart_mark({**v, "state": "working"}) is None
+    plain = {**v, "restart_wanted": {"at": EARLY["at"], "why": "context full"}}
+    assert restart_mark(plain) == (EARLY["at"], "restart wanted — context full")
     # the told row: a plain fill mark is never told, whatever the record is
     s = _rec("s", "/r", state="exited")
     s.restart_ceiling = {"at": "a", "why": "fill", "count": 4}

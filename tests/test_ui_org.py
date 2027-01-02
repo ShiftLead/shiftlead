@@ -814,17 +814,15 @@ console.log(JSON.stringify(out));
 """
 
 
-def test_the_restart_wanted_chip_says_early_because_a_controller_does_not_act_on_those(tmp_path, monkeypatch):
+def test_the_restart_wanted_chip_says_when_it_was_early(tmp_path, monkeypatch):
     """design §4.5a **restart wanted** (§4.9a *A run that ends with work left*, TD-083): the third
     ending — *my run is over and my lane is not*. A **mark**, never pressable, and not a state: the
     session still reads `idle` or `exited`. Shaped like *out of work*, which is the chip it stands
     beside and the rule it follows.
 
-    **The one thing the design did not have to say, and the field now does:** `early`. The home
-    marks a restart asked for inside the record's own first half hour, and a **controller does not
-    act on it** — a run that was over before it began did not run out of context. So an early one
-    must not look like an ordinary one: a person reading the same chip would expect the same thing
-    to happen next, and nothing will."""
+    Every one waits on the person's Restart (§4.9a *Who may declare*, TD-4866); the home marks one
+    asked for inside the record's own first half hour `early`, and the chip says that too, with what
+    decided it."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
     (tmp_path / "hosts.yml").write_text("local:\n  name: kmaster\n  local: true\n")
     from shiftlead.ui.app import templates, view
@@ -854,7 +852,7 @@ def test_the_restart_wanted_chip_says_early_because_a_controller_does_not_act_on
     pages.append(("focus", focus.render(s={**early, "grants_all": [], "ready": []}, host="h", active="Sessions")))
     for where, html in pages:
         assert "restart wanted · early" in html, where
-        assert "a controller does not act on it" in html, where  # the hover says why it is different
+        assert "— early (design §4.9a)" in html, where  # the hover says why it is different
         if where == "focus":
             assert 'class="badge rw early"' in html, where
         else:  # the slot says it wants a person, in words (design §4.5 *The card's anatomy*, TD-095)
@@ -871,9 +869,10 @@ def test_the_restart_wanted_chip_says_early_because_a_controller_does_not_act_on
     pages.append(("focus", focus.render(s={**again, "grants_all": [], "ready": []}, host="h", active="Sessions")))
     for where, html in pages:
         assert "restart wanted · repeats TD-229" in html and "· early" not in html, where
-        assert f"{words}, so a controller does not act on it" in html, where
+        assert f"{words} (design §4.9a)" in html, where
     assert "restart wanted · repeats TD-229 — for a person" in pages[0][1]
     js = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
+    assert "a controller does not act" not in js
     assert "repeats ${r.repeat}" in js and "r.decided" in js  # the delta draws the same words
 
     # on Focus both report-line marks are **always in the page, hidden until true**, and the header's

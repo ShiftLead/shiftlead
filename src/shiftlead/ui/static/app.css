@@ -466,8 +466,8 @@ details.fold[open] > summary { margin-bottom: 3px; }
    no trail), so it is quiet but not faint: a person must be able to see that it is there. */
 /* design §4.5a **restart wanted** (§4.9a, TD-083): a mark like *out of work*, which carries no
    style of its own — so neither does this, except for the one thing that must not look the same.
-   An **early** one is the one a controller does not act on, so it is marked as needing a person
-   rather than a restart; still flat, still nothing to press. */
+   Every one waits on the person's Restart; an **early** one is marked so they read why before
+   pressing; still flat, still nothing to press. */
 .badge.rw.early { color: var(--needs-fg); background: var(--needs-bg); border-color: var(--needs); }
 .badge.gated { color: var(--limited-fg); background: var(--limited-bg); border-color: var(--limited); } /* paused · usage (TD-100): the limit family, a mark */
 .badge.brief { color: var(--needs-fg); background: var(--needs-bg); border-color: var(--needs); } /* brief not sent (TD-339): amber, a mark */

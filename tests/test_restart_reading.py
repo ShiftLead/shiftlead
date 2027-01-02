@@ -122,7 +122,8 @@ def test_a_derived_done_the_last_run_reported_is_not_this_runs_repeat():
 @pytest.mark.integration
 async def test_the_declaration_writes_the_reading_and_the_reply_names_it(agent, tmp_path):
     await park_ticks(agent)
-    made = {"dir": str(tmp_path), "adapter": "shell", "argv": ["bash", "--norc", "--noprofile"], "unattended": True}
+    made = {"dir": str(tmp_path), "adapter": "shell", "argv": ["bash", "--norc", "--noprofile"]}
+    made.update(unattended=True, supervised=True)
     async with LocalClient() as person:
         sid = (await person.call("create", name="w", **made))["id"]
         rec = agent.sessions[sid]

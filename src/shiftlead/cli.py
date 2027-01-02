@@ -457,8 +457,8 @@ def cmd_status(args: argparse.Namespace) -> int:  # noqa: C901 — TD-3716
             if ow := s.get("out_of_work"):
                 print(f"{'':<{w}}      out of work {_age(ow['at'])}{f' · {wait}' if wait else ''}: {ow['why']}")
                 wait = ""
-            # the third ending (§4.9a, TD-083): what a controller reads to decide a restart, and
-            # `early` is why it would not — the field, never a clock of the controller's own
+            # the third ending (§4.9a, TD-083): it waits on the person's Restart, and `early` is
+            # the home's field for them to read first, never a clock of the reader's own
             if rw := s.get("restart_wanted"):
                 early = f" ({rw.get('decided') or 'early'})" if rw.get("early") else ""  # the row's words
                 print(
@@ -4512,7 +4512,7 @@ def cmd_progress(args: argparse.Namespace) -> int:
         if args.action == "none":
             return emit(args, s, lambda: print(f"{s['id']}: out of work — {s['out_of_work']['why']}"))
         want = s["restart_wanted"]
-        early = " (early — your controller will take it to the person, not act on it)" if want.get("early") else ""
+        early = " (early)" if want.get("early") else ""
         decided = f"\n  {s['decided']}" if s.get("decided") else ""  # what the record made of it (§4.9a)
         return emit(args, s, lambda: print(f"{s['id']}: restart wanted{early} — {want['why']}{decided}"))
     if not args.ref:
@@ -8645,7 +8645,7 @@ def unread_line(args: argparse.Namespace) -> None:
     if not m or not (m.get("unread") or m.get("owed") or m.get("context")):
         return
     lines = []
-    declare = over = str(m.get("context") or "")  # §6 rule 5 (TD-190): past the role's context bound
+    over = str(m.get("context") or "")  # §6 rule 5 (TD-190): past the role's context bound
     if n := int(m.get("unread") or 0):
         lines.append(mailmod.unread_line(n))
         if m.get("wake_budget_spent"):
@@ -8653,7 +8653,9 @@ def unread_line(args: argparse.Namespace) -> None:
         if over:
             lines[-1] += f" ({over})"
     elif over:
-        lines.append(f"[shiftlead] ({over})" + (" — finish the entry in hand, then declare" if declare else ""))
+        # a stage's session and a seat declare nothing (§4.9a *Who may declare*): the home says which
+        then = "then declare" if m.get("declare") else "and end your run"
+        lines.append(f"[shiftlead] ({over}) — finish the entry in hand, {then}")
     # Design §4.10 *Outcomes*: the person answered and is waiting to hear what came of it. One line
     # each settles them — `ao msg person --outcome done|blocked|dropped "<line>" --for <id>`.
     if owed := [str(x) for x in (m.get("owed") or [])]:

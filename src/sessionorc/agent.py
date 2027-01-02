@@ -6219,6 +6219,23 @@ class HostAgent(
                     if now - _parse(e.at) < LEASE_TTL:
                         yield o, key[1], e.at
 
+    def _restart_refusal(self, s: Session) -> str:
+        """Why a restart declared by `s` is refused, "" where it is taken (§4.9a *Who may declare*): the one test the
+        declaration and the context clause on its `ao` replies both read, so none is told to declare what is refused."""
+        if self._first_shape_off and self._holds_stage(s):
+            return "a stage's session ends its stage: `ao stage end <outcome>` (design §4.9e)"
+        if s.seat is not None:
+            return (
+                "a seat asks for no restart: end your turn, and the next fill is a fresh run (design §4.9a *Who may "
+                "declare*)"
+            )
+        if not s.supervised:
+            return (
+                "nothing restarts an unsupervised session: push and ledger what is left, then end your turn (design "
+                "§4.9a *Who may declare*)"
+            )
+        return ""
+
     async def _ending(self, s: Session, status: str, why: str | None, source: str, caller: Any) -> dict[str, Any]:  # noqa: C901 — TD-3715
         """The two ways a run ends by the session's own word (design §4.9a): **`none`** — I
         searched and there is nothing I may pick — and **`restart`** — my run is over and my lane
@@ -6241,8 +6258,8 @@ class HostAgent(
             raise RpcError(
                 f"only {s.id} may {said}: it is the session's own word about its own run (design §9 invariant 14)"
             )
-        if status == "restart" and self._first_shape_off and self._holds_stage(s):
-            raise RpcError("a stage's session ends its stage: `ao stage end <outcome>` (design §4.9e)")
+        if status == "restart" and (refused := self._restart_refusal(s)):
+            raise RpcError(refused)
         if not (why or "").strip():
             reason = "the search that came up empty" if status == "none" else "why this run is over"
             raise RpcError(
@@ -6289,8 +6306,8 @@ class HostAgent(
             s.balance_refused = None  # taken, so the mark has gone: nothing left to ring
         else:
             # The word stands whenever it is said — it is the session's — but one said inside
-            # `RESTART_EARLY` of this record's own start is marked, and a controller does not act
-            # on it: a run that is over before it began did not run out of context — unless the home
+            # `RESTART_EARLY` of this record's own start is marked, so the person reads that before
+            # pressing Restart: a run that is over before it began did not run out of context — unless the home
             # read it over its bound, or it pushed work of its own (§4.9a, TD-1900). The bound is
             # applied here because the home holds the start time; the controller reads a field.
             mark: dict[str, Any] = {"at": now_iso(), "why": why.strip()}

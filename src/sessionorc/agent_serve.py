@@ -803,6 +803,7 @@ class ServeMixin:
                     resp["mail"]["owed"] = owed
                 if over:
                     resp["mail"]["context"] = over
+                    resp["mail"]["declare"] = not self._restart_refusal(s)
         return resp
 
     async def _create_on_node_for_part(self, params: dict[str, Any], caller: Any, target: str) -> Any:

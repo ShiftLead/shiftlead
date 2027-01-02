@@ -620,12 +620,11 @@ def _restart_fields(d: dict[str, Any], s: Mapping[str, Any], seats: Mapping[str,
     # and for the same reasons: fixed words, the `why` on hover because it is a sentence a card
     # cannot hold, and one malformed record costs that card its chip and not the grid.
     #
-    # **`early` is carried, and it is the one thing the design did not have to say.** The home
-    # marks a restart asked for inside `RESTART_EARLY` of the record's own start, and a controller
-    # **does not act on it** — a run that was over before it began did not run out of context, unless
-    # the home read it over its bound or it pushed work of its own (§4.9a, TD-1900). So
-    # an early one must not read as an ordinary one: a person seeing the same chip would expect the
-    # same thing to happen next, and nothing will. What made it early is the home's reading too
+    # **`early` is carried.** Every one waits on the person's Restart (§4.9a *Who may declare*), and the
+    # home marks one asked for inside `RESTART_EARLY` of the record's own start — a run that was over
+    # before it began did not run out of context, unless the home read it over its bound or it pushed
+    # work of its own (§4.9a, TD-1900) — so the person reads that before pressing. What made it early is
+    # the home's reading too
     # (§4.9a *Early is decided from the record*, TD-249 slice 6): `repeat`, the entry a run reported
     # again or left a third time, and `decided`, the words — nothing here reads a clock.
     # design §4.5a **restarted** chip (§6 *Keeping a team running*, TD-485, built by TD-487): where this
@@ -1341,7 +1340,7 @@ def _declared(d: dict[str, Any]) -> tuple[str, str] | None:
     when = f" {said['age']} ago" if said["age"] else ""
     full = f"{words}{when} — {why or 'no reason recorded'}"
     if not d["out_of_work"] and said["early"]:
-        full += f" — {said['decided'] or 'early'}, so a controller does not act on it (design §4.9a)"
+        full += f" — {said['decided'] or 'early'} (design §4.9a)"
     if w:
         full += f" · {w['full']}"
     return text, full

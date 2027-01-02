@@ -997,13 +997,14 @@ def test_the_restart_row_names_what_the_tick_could_not_restart(tmp_path, monkeyp
         rec("ao-l", "exited", fill_lapsed={"at": at}),
         rec("ao-e", "idle", restart_wanted=early),  # a mark older than `decided`
         rec("ao-x", "exited", restart_ceiling={"at": at, "count": 3}, superseded_by="ao-y"),
-        rec("ao-n", "idle", restart_wanted={"at": at, "why": "long"}),  # not early: no row
+        rec("ao-n", "idle", restart_wanted={"at": at, "why": "long"}),  # not early: a row all the same (TD-4866)
         rec("ao-d", "idle", restart_wanted={**early, "decided": "early: nothing reported done this run"}),
         rec("ao-r", "exited", restart_wanted={**early, "repeat": {"ref": "TD-229"}, "decided": again}),
     ]
     got = state_rows_of(records)
     restart = {r["sid"]: r for r in got if r["row"] == "restart"}
-    assert sorted(restart) == ["ao-c", "ao-d", "ao-e", "ao-f", "ao-r"]
+    assert sorted(restart) == ["ao-c", "ao-d", "ao-e", "ao-f", "ao-n", "ao-r"]
+    assert restart["ao-n"]["text"] == "restart wanted — long"
     assert {r["row"] for r in got if r["sid"] == "ao-c"} == {"restart", "unpushed"}, "beside its state row"
     assert restart["ao-c"]["text"].startswith("restarts exhausted · 3 in 2 h") and restart["ao-c"]["at"] == at
     # the row reads exactly the card's line (§6 rule 3, TD-1422)

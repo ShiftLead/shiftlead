@@ -86,15 +86,15 @@
       <span class="badge wait{% if not s.waiting %} hidden{% endif %}" id="fwait"
             title="{{ (s.waiting or {}).full }}">{{ (s.waiting or {}).text }}</span>
       {# design §4.5a **restart wanted** (§4.9a, TD-083): the third ending, wherever the record is
-         drawn. A mark, never pressable, and an **early** one says so — a controller does not act
-         on those, so a chip that read the same would promise a restart that is not coming.
+         drawn. A mark, never pressable; every one waits on the person's Restart, and an **early**
+         one says what made it so.
          Both this and *out of work* are **always in the page and hidden until true**, and the
          header's render keeps them current from the pushed delta — the shape `#fsuspended` has,
          for the reason it has it: Focus re-renders its header in place rather than being replaced
          whole like a card, so a server-rendered chip would go stale the moment a watched session
          declared or cleared one (review of PR #323). #}
       <span class="badge rw{% if s.restart_wanted and s.restart_wanted.early %} early{% endif %}{% if not s.restart_wanted %} hidden{% endif %}" id="frw"
-            title="{{ (s.restart_wanted or {}).why or 'no reason recorded' }}{% if s.restart_wanted and s.restart_wanted.early %} — {{ s.restart_wanted.decided or 'early' }}, so a controller does not act on it: this one is for a person (design §4.9a){% endif %}">restart wanted{% if s.restart_wanted and s.restart_wanted.early %} · {% if s.restart_wanted.repeat %}repeats {{ s.restart_wanted.repeat }}{% else %}early{% endif %}{% endif %}{% if s.restart_wanted and s.restart_wanted.age %} {{ s.restart_wanted.age }}{% endif %}</span>
+            title="{{ (s.restart_wanted or {}).why or 'no reason recorded' }}{% if s.restart_wanted and s.restart_wanted.early %} — {{ s.restart_wanted.decided or 'early' }} (design §4.9a){% endif %}">restart wanted{% if s.restart_wanted and s.restart_wanted.early %} · {% if s.restart_wanted.repeat %}repeats {{ s.restart_wanted.repeat }}{% else %}early{% endif %}{% endif %}{% if s.restart_wanted and s.restart_wanted.age %} {{ s.restart_wanted.age }}{% endif %}</span>
       {# design §4.5a **restarted** chip (TD-485, TD-487): `ao status -v`'s
          words; hidden until the record holds a restart inside the window, kept current from the delta #}
       <span class="badge restarted{% if not s.restarted %} hidden{% endif %}" id="frestarted" data-until="{{ (s.restarted or {}).until }}"

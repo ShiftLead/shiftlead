@@ -208,8 +208,8 @@ def state_kind(v: dict[str, Any]) -> str:
 
 def restart_mark(v: dict[str, Any]) -> tuple[str, str] | None:
     """Design §4.5a **Inbox row: restart** (§6 *Keeping a team running*, TD-103 slice 5): `(the
-    mark's own time, the row's words)` for a record the tick could not restart — at a ceiling,
-    or an `early` `restart_wanted` that no controller acts on (§4.9a) — else None. The words are fixed, from the
+    mark's own time, the row's words)` for a record that waits on the person's restart — at a ceiling,
+    or with a `restart_wanted` declared (§4.9a *Who may declare*) — else None. The words are fixed, from the
     record's fields: an early one says what
     decided it (`restart_wanted.decided`, the host agent's reading — *early: nothing reported done
     this run*, *repeats TD-229: reported done by an earlier run too*; TD-249 slice 6), and its `why`
@@ -235,8 +235,10 @@ def restart_mark(v: dict[str, Any]) -> tuple[str, str] | None:
         )
     if isinstance(wanted, dict):
         why = _first_line(wanted.get("why") or "") or "no reason given"
-        decided = _first_line(wanted.get("decided") or "") or "early"  # a mark older than the field
-        return str(wanted.get("at") or ""), f"restart wanted · {decided} — {why}"
+        head = "restart wanted"
+        if wanted.get("early"):
+            head += f" · {_first_line(wanted.get('decided') or '') or 'early'}"  # a mark older than the field
+        return str(wanted.get("at") or ""), f"{head} — {why}"
     return None
 
 
@@ -3881,9 +3883,9 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
             add(QUESTION, text, "" if text in (_NO_STALLED, _NO_LIMITED) else text)
         elif kind == "question":
             add(QUESTION, text, re.sub(r"^[a-z_]+: ", "", text))
-        elif kind == "restart" and (m := re.match(r"restart wanted · (.*?) — (.*)$", text)):
+        elif kind == "restart" and (m := re.match(r"restart wanted(?: · (.*?))? — (.*)$", text)):
             why = "" if m.group(2) == "no reason given" else m.group(2)
-            add(QUESTION, text, " ".join([why, *sorted(queue_mod.refs(m.group(1), _s(e.get("repo"))))]))
+            add(QUESTION, text, " ".join([why, *sorted(queue_mod.refs(m.group(1) or "", _s(e.get("repo"))))]))
         if isinstance(held := e.get("held"), Mapping):
             add(QUESTION, held.get("name"))
         doing(e.get("doing"))

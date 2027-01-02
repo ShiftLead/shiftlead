@@ -64,11 +64,11 @@ NOTICE_LAG = 10.0
 # `sessionorc.mail` since TD-216, where the Inbox's standing of an orphaned question reads it too.
 LEASE_TTL = mail.LEASE_TTL
 # A `restart` declared inside this of the record's own start is marked `early` (design §4.9a
-# *A run that ends with work left*, TD-083). The word still stands — it is the session's — but a
-# controller does not act on an early one and puts it on the board instead: a run that is over
-# before it began did not run out of context — unless the home read it over its context bound, or it
-# pushed a commit of its own this run (§4.9a, TD-1900). The home applies the bound because it holds the
-# start time, so a controller reads a field and never a clock.
+# *A run that ends with work left*, TD-083). The word still stands — it is the session's — but the
+# restart row and the chip say it is early, for the person to read before pressing Restart: a run that
+# is over before it began did not run out of context — unless the home read it over its context bound,
+# or it pushed a commit of its own this run (§4.9a, TD-1900). The home applies the bound because it
+# holds the start time, so a reader has a field and never a clock.
 RESTART_EARLY = timedelta(minutes=30)
 GIT_EVERY = timedelta(seconds=10)  # git status per live session, cheap and cached
 # Derived report entries per session (design §4.8, TD-028 step 3): a `gh` call and a little git, so
@@ -399,8 +399,9 @@ def restart_waits(restart_wanted: Any, restart_ceiling: Any, superseded_by: Any,
     """The one test of *this record's mark draws a restart row* (§4.5a **Inbox row: restart**, §4.4 *A holder
     waiting on a restart is not stalled*, TD-1856): `{at, word, lapses}` — the mark's own time, its short word and
     whether it is a plain fill mark that lapses (`fill_lapses`) — else None. Not superseded; a `restart_ceiling`
-    dict whatever the record reads; an `early` `restart_wanted` only while it reads idle or
-    exited. The short word: *restart wanted · repeats <ref>* or *restart wanted · early*; *brief lost twice*,
+    dict whatever the record reads; a `restart_wanted`, early or not, only while it reads idle or
+    exited: nothing restarts on the word, so the person is told (§4.9a *Who may declare*). The short word: *restart
+    wanted*, *restart wanted · repeats <ref>* or *restart wanted · early*; *brief lost twice*,
     *fills exhausted* or *restarts exhausted* for a ceiling, by its `why`. The Inbox row's full
     words stay the UI's; the Inbox's `restart_mark`, the told row and the Queue's row word all read this."""
     if superseded_by:
@@ -409,10 +410,11 @@ def restart_waits(restart_wanted: Any, restart_ceiling: Any, superseded_by: Any,
         why = restart_ceiling.get("why")
         word = {"lost-brief": "brief lost twice", "fill": "fills exhausted"}.get(str(why), "restarts exhausted")
         return {"at": str(restart_ceiling.get("at") or ""), "word": word, "lapses": fill_lapses(restart_ceiling)}
-    if isinstance(restart_wanted, dict) and restart_wanted.get("early") and state in ("idle", "exited"):
+    if isinstance(restart_wanted, dict) and state in ("idle", "exited"):
         repeat = restart_wanted.get("repeat")
         ref = repeat.get("ref") if isinstance(repeat, dict) else None
-        word = f"restart wanted · repeats {ref}" if ref else "restart wanted · early"
+        early = " · early" if restart_wanted.get("early") else ""
+        word = f"restart wanted · repeats {ref}" if ref else f"restart wanted{early}"
         return {"at": str(restart_wanted.get("at") or ""), "word": word, "lapses": False}
     return None
 
