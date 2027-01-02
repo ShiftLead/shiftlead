@@ -6448,6 +6448,11 @@ class HostAgent(
             )
         if status == "restart" and self._first_shape_off and self._holds_stage(s):
             raise RpcError("a stage's session ends its stage: `ao stage end <outcome>` (design §4.9e)")
+        if status == "restart" and s.seat is not None:
+            raise RpcError(
+                "a seat asks for no restart: end your turn, and the next fill is a fresh run (design §4.9a *Who may "
+                "declare*)"
+            )
         if not (why or "").strip():
             reason = "the search that came up empty" if status == "none" else "why this run is over"
             raise RpcError(

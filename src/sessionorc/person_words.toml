@@ -129,12 +129,6 @@ or say why you cannot, to the person, as under *Escalate* below'''
 old = '''
 or say on the board why you cannot (a line by `board_edit.py add`, as under *Escalate* below)'''
 
-[onceboard]
-moved = '''
-to the person once, as under *Escalate* below'''
-old = '''
-on the board once'''
-
 [elseboard]
 moved = '''
 else *Escalate*.'''

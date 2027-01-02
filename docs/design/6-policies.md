@@ -313,7 +313,7 @@ is agent code and needs no grant; a session doing the same work does.
      are each a notice read from its record (§4.4b, TD-3599). The Inbox row is the person's channel, and a manager
      reads the field.
   2. **No rule.** A `restart_wanted` declaration (§4.9a) restarts nobody: it stands on the record for the person,
-     who restarts the member by the press below. A stage's session ends its stage instead (§4.9c). The number stays,
+     who is shown its restart row (§4.9a *Who may declare*) and restarts the member by the press below. A stage's session ends its stage instead (§4.9c). The number stays,
      since the rules below are cited by theirs.
      **A person's restart.** A person can restart a member in one press, and the home then does it the way rule 1 does: the **`restart`** RPC — a person's alone, as `set_settings`
      is (§5; no controller gains it: an `early` or a `repeat` one is the person's by §4.9a, and a
@@ -686,7 +686,7 @@ is agent code and needs no grant; a session doing the same work does.
      sender, the person's included, less one it passed up — an answer to its own question is a seat's
      count alone, since a member reads its own on the doorbell; TD-1435: a read question is never rung again, since the doorbell rings only undecided mail) — and no
      declaration (a member that declared `none` is not nudged for its questions either: its brief reads its
-     inbox before declaring), no `restart_wanted` mark (its next move is the person's Restart; an early one's Inbox row and Queue card name it, TD-1863; so such a member writes no
+     inbox before declaring), no `restart_wanted` mark (its next move is the person's Restart, which its Inbox row and Queue card name, TD-1863, TD-4866; so such a member writes no
      `idle_open` either, and rule 3's *open* cause never reads it, TD-1900), no pending, not
      gated, **no live subagent and no live background shell** (§4.2 *Working on its own*, the card's reading: its own work is
      running, and its card says *working*; TD-734, TD-761; the twenty minutes count from the later of
@@ -1252,7 +1252,7 @@ is agent code and needs no grant; a session doing the same work does.
        with `stalled_ticks` at least 2 reads **`stalled`**, *`<name>` is `stalled?` — a request held past
        `STALL_AFTER` with nothing new on its screen*; a record whose restart waits on the person — one for
        which `agent_common.restart_waits_of` gives a mark that does not lapse (`lapses` false), the Inbox
-       restart row's own reading (an early or a repeated `restart_wanted`, a restart ceiling, a lost brief; a fill mark that lapses cures itself and is not this) — reads **`restart`**,
+       restart row's own reading (a `restart_wanted` on an idle or exited record, a restart ceiling, a lost brief; a fill mark that lapses cures itself and is not this) — reads **`restart`**,
        *`<name>` waits on your Restart: <word>*, `<word>` that function's short word, its `until` none
        (it never comes back on its own), in place
        of `idle` and of whatever reason `read` gives that record (`restart_ceiling` and `fills_exhausted`
