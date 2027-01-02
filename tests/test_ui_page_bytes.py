@@ -204,7 +204,7 @@ def _group_card(base: int, n: int, group: str, root: str) -> dict:
     members = [head["qid"], *(r["qid"] for r in parts if not r["archived"])]
     card = {"id": q, "key": f"1{n:04d}", "lined": True, "top": head, "rows": parts, "done": finished,
             "of": len(parts) + 1, "status": "ready", "group": group, "place": None, "places": [], "order": members,
-            "repos": ["samscrape"], "passed_over": [], "start": q, "wait": None, "would_be": []}  # fmt: skip
+            "repos": ["samscrape"], "start": q, "wait": None, "would_be": []}  # fmt: skip
     if group == "in_progress":
         head.update(state=f"held by grind-{n}", holder={"id": f"grind-{n}", "name": f"grind-{n}", "state": "working"})
         head["pr"] = 6000 + n

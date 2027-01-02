@@ -148,7 +148,7 @@ def _card(n: int, root: str, **top) -> dict:
     q = f"{PLACE}#{tid}"
     return {"id": q, "key": f"1{n:04d}", "lined": True, "top": _row(tid, n, **{"state": "waiting", **top}),
             "rows": [], "done": 0, "of": 1, "status": "ready", "group": "waiting", "place": None, "places": [],
-            "order": [q], "repos": [PLACE], "passed_over": [], "start": q, "wait": None, "would_be": []}  # fmt: skip
+            "order": [q], "repos": [PLACE], "start": q, "wait": None, "would_be": []}  # fmt: skip
 
 
 # the fields a session, the ledger, a board or the forge writes whole, where a number can be put after each word
