@@ -184,7 +184,7 @@ def test_a_box_open_on_one_card_holds_that_card_while_another_card_patches():
     # a box's hold follows its card through a re-top, and a hidden page's draw keeps the boxed card's node
     assert "if (boxOn === from) boxOn = to;" in p
     w = Q[Q.index("function drawWhole(opts)") : Q.index("function slide(was)")]
-    assert '(c.dataset.card === boxOn && !!document.querySelector("dialog[open]"))' in w
+    assert '((c.dataset.card || c.dataset.need) === boxOn && !!document.querySelector("dialog[open]"))' in w
 
 
 def test_a_refused_send_under_a_box_ends_its_cards_hold():

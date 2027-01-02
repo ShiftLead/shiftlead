@@ -237,8 +237,8 @@ def test_the_org_chip_reads_the_homes_promote_reading_so_it_agrees_with_the_row(
 
 
 def test_main_ahead_on_the_chip_links_to_the_inbox_row_and_the_hover_says_when_auto_acts(repo, monkeypatch):
-    """§4.5a top bar **build** chip (TD-581): *main +n* is a link to the Inbox's promote row
-    (`/inbox#promote-<repo>`), the chip's one pressable part, when the home's reading holds the build;
+    """§4.5a top bar **build** chip (TD-581): *main +n* is a link to the Queue's promote row or line
+    (`/queue#promote-<repo>`), the chip's one pressable part, when the home's reading holds the build;
     under `auto` the hover gains *auto on · settles in m min* after the pending commits."""
     from shiftlead.ui.app import templates
     from shiftlead.ui.common import build_chip
@@ -250,11 +250,11 @@ def test_main_ahead_on_the_chip_links_to_the_inbox_row_and_the_hover_says_when_a
     reading |= {"pending": [{"sha": "9" * 40, "subject": "the fix"}], "pending_more": 0, "acts": {"settles_in": 360}}
     info = {"built_from": b, "started_at": "s", "promotes": {"shiftlead": reading}}
     got = build_chip(info)
-    assert (got["link"], got["href"]) == ("main +3", "/inbox#promote-shiftlead")
+    assert (got["link"], got["href"]) == ("main +3", "/queue#promote-shiftlead")
     assert "\nnot live yet:\n9999999 the fix\n\nauto on · settles in 6 min" in got["title"]
     html = templates.get_template("base.html").render(build_chip=got, request=None)
-    assert 'data-href="/inbox#promote-shiftlead" data-link="main +3"' in html
-    assert '<a href="/inbox#promote-shiftlead" title="the Inbox\'s promote row">main +3</a></span>' in html
+    assert 'data-href="/queue#promote-shiftlead" data-link="main +3"' in html
+    assert '<a href="/queue#promote-shiftlead" title="the Queue\'s promote row or line">main +3</a></span>' in html
     assert "· main +3<" not in html  # the count is drawn once, as the link
     got = build_chip({**info, "promotes": {"shiftlead": {**reading, "acts": {"at": "next tick"}}}})
     assert got["title"].endswith("auto on · promotes at the next tick")

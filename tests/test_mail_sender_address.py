@@ -149,7 +149,7 @@ def test_an_item_with_no_repo_draws_in_the_inbox_whatever_a_bare_key_holds():
         "cm#TD-070": ("cm#TD-70", "cm#TD-70"),
     }
     ask = {"id": "m-1", "from": "x@node", "kind": "ask", "about": "TD-064", "text": "?"}
-    assert item_home(ask, index, {}, True)["home"] == "inbox", "no open, kept or loose card from a bare ref"
+    assert item_home(ask, index, {}, True)["home"] == "notes", "no open, kept or loose card from a bare ref"
     assert design_link(ask, index, {}) == {}, "and no design link"
     got = item_home({**ask, "text": "or cm#TD-70?"}, index, {}, True)
     assert got["on_card"] == "cm#TD-70", "a qualified ref still draws"

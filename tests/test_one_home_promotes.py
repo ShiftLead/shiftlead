@@ -29,9 +29,9 @@ from sessionorc.store import HostStore
 from shiftlead import homes
 from shiftlead.cli import _promote_line
 from shiftlead.stagerecord import StageStore
+from shiftlead.ui import needs
 from shiftlead.ui.common import live_divider
 from shiftlead.ui.inbox import promote_rows
-from shiftlead.ui.queue import promote_lines
 
 pytestmark = pytest.mark.unit
 
@@ -249,7 +249,10 @@ def test_one_run_for_one_head_and_the_other_home_is_refused_in_every_form(world)
         w.merge("again")
         r = await w.b.passed()
         assert not r["inflight"] and r["acts"] is None and r["stale"] is None
-        assert promote_rows(w.b.prev) == [] and promote_lines({"repo": {**r, "green": {"sha": head}}}, _now()) == []
+        assert (
+            promote_rows(w.b.prev) == []
+            and needs.promote_lines({"fyi": promote_rows({"repo": {**r, "green": {"sha": head}}}, _now())}) == []
+        )
         assert live_divider(r, [], "repo", _now())["press"] is False
         assert r["live"] == head, "the live reading goes on"
         assert [x["name"] for x in promote_rows((await w.a.passed(later=timedelta())) and w.a.prev)] == ["repo"]

@@ -493,7 +493,7 @@ async def test_an_incident_is_told_once_and_its_host_read_carries_it(agent, sent
         (
             "samscrape/prd",
             "shiftlead · kmaster: 2 sessions killed · out of memory — 1 of yours\n"
-            "http://kmaster:8765/inbox?row=killed%3Akmaster%3Ak",
+            "http://kmaster:8765/queue?row=killed%3Akmaster%3Ak",
         )
     ]
     got = await agent.rpc_host()

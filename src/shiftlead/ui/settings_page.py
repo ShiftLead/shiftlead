@@ -1092,7 +1092,7 @@ def sweep_card(
 # the Director card's **review** picks, each with what the person sees (§4.9b *How the person sees the acts*, TD-1936)
 REVIEW_MEANS = {
     "none": "each act under Read on its card",
-    "digest": "also once a day, a digest in your Inbox",
+    "digest": "also once a day, a digest on your Queue",
     "each": "every act needs your Seen",
 }
 

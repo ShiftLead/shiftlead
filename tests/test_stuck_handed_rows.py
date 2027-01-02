@@ -116,7 +116,7 @@ def test_a_stopped_holder_on_the_same_surface_takes_the_line_and_the_handed_row_
 def test_on_two_surfaces_the_handed_rows_words_say_where_the_holder_row_is():
     _, secs = sections(reading(about="TD-21"), states=[state()])
     r = next(x for x in secs["needs"] if x.get("handed_row"))
-    assert r["home"] == "queue" and r["stuck"]["text"].endswith("— its holder row is in the Inbox")
+    assert r["home"] == "card" and r["stuck"]["text"].endswith("— its holder row is on the Queue")
     assert secs["count"] == 2
 
 
@@ -182,11 +182,14 @@ def test_a_stuck_row_counts_under_session_states_on_the_rail_server_and_script_a
 
     from shiftlead.ui.inbox import rail_counts, rail_picks, rail_rows
 
-    # both drawn in the Inbox (a row on a Queue card is on no rail line): the handed entry names no entry
+    # neither on a card (a row on a card is on no rail line): the handed entry names no entry
     two = {**reading(about="", repo="db"), **reading(mid="m-1", about="", repo="db")}
     _, secs = sections(two, entries=[handed(subject="draft it", text="draft it")])
     moved = next(r for r in secs["needs"] if r.get("handed_row"))
-    assert moved["home"] == "inbox" and moved.get("stuck")
+    assert moved["home"] == "also" and moved.get("stuck")
+    # both are the Queue's now (§4.5d); the rail's counting is read over them as rows the Inbox draws
+    for e in secs["needs"]:
+        e["home"] = "notes"
     rows = rail_rows(secs, [])
     assert sorted(r["kind"] for r in rows) == ["questions", "states"]
     counts = rail_counts(rows, rail_picks({"kind": "states"}))

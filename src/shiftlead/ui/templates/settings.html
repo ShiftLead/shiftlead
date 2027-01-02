@@ -207,7 +207,7 @@
     {% if repos %}
     <div class="card setrepos{% if sweep.read %} swept{% endif %}" role="table" aria-label="Repos">
       <div class="setrepohead" role="row"><span role="columnheader">Checkout</span>
-        <span role="columnheader">Promote auto<span class="note">the home promotes 10 min after main moves; off, the Inbox offers the press</span></span>
+        <span role="columnheader">Promote auto<span class="note">the home promotes 10 min after main moves; off, the Queue offers the press</span></span>
         <span role="columnheader">Pull<span class="note">fast-forwards the checkout when git allows and no session in it is mid-turn</span></span>
         <span role="columnheader">Sync<span class="note">merges a mechanical agent-cadence sync PR</span></span>
         {%- if sweep.read %}<span role="columnheader">Swept<span class="note">a sweeper seat reads its board when the stamp is old</span></span>{% endif %}</div>
@@ -342,9 +342,9 @@
       {% endfor %}
       {#- §4.9b *Grown and groomed*, *Remember this*, *The interview* (TD-663): the groom pass's state, Groom now, Interview -#}
       <div class="setrow setdirgroom"><span class="setlabel">groom</span>
-        <span class="note">last pass {{ director.groomed[:16] | replace("T", " ") if director.groomed else "none yet" }}{% if director.proposed %} · a proposal waits on your Inbox{% elif director.unproposed %} · filled {{ director.unproposed[:16] | replace("T", " ") }}, nothing proposed yet{% endif %}{% if director.remembered %} · {{ director.remembered }} remembered{% endif %}</span>
+        <span class="note">last pass {{ director.groomed[:16] | replace("T", " ") if director.groomed else "none yet" }}{% if director.proposed %} · a proposal waits on your Queue{% elif director.unproposed %} · filled {{ director.unproposed[:16] | replace("T", " ") }}, nothing proposed yet{% endif %}{% if director.remembered %} · {{ director.remembered }} remembered{% endif %}</span>
         <span class="row gap wrap">
-          <button type="button" class="btn sm ghost" data-act="prefs_groom" data-id="person" title="the director grooms your preferences at its next tick and proposes them on your Inbox; nothing changes until you accept">Groom now</button>
+          <button type="button" class="btn sm ghost" data-act="prefs_groom" data-id="person" title="the director grooms your preferences at its next tick and proposes them on your Queue; nothing changes until you accept">Groom now</button>
         <button type="button" class="btn sm ghost" data-act="prefs_interview" data-id="person" title="your own session that asks you a few questions about what your preferences do not say yet, and proposes them">Interview</button></span></div>
       {{ saverow("level, groom every, work, watch every, delegate, merge paths, review and digest at write settings.yml's director: · a repo's pick its repos.<repo>.director") }}
     </form>

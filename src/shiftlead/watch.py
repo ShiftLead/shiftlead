@@ -16,7 +16,7 @@ user manager: `shiftlead-watch.timer`, a system timer, runs this every `WATCH_EV
   directly, since no home answers): once when it started the manager, once when the home has been
   silent `WATCH_SILENCE` with the manager running, and once when it answers again after either.
   Push (§4.10 *Told on the home-screen app too*, TD-1304) goes to every device `push.json` lists, the
-  path `/inbox` and the `tag` `watch`, while `notify.push.on` is not false and the key reads *key*;
+  path `/queue` and the `tag` `watch`, while `notify.push.on` is not false and the key reads *key*;
   Telegram goes beside it under *both*, or under *fallback* only when no push service took the line
   (a paused key took nothing). A failed send is a line in `~/.shiftlead/watch.log` and is not
   retried; with every channel off nothing is sent. The watch never writes `push.json`: a 404 or 410
@@ -201,7 +201,7 @@ def push_tell(line: str, push: dict[str, Any], log: Callable[[str], None], child
     devices = push["devices"]
     job = {
         "sub": push["sub"],
-        "payloads": [{"body": notify.body(line), "path": "/inbox", "tag": "watch"}],
+        "payloads": [{"body": notify.body(line), "path": "/queue", "tag": "watch"}],
         "devices": [{k: d.get(k) for k in ("id", "endpoint", "keys")} for d in devices],
     }
     try:
@@ -272,7 +272,7 @@ def run_once(
     push_send: Callable[[str, dict[str, Any], Callable[[str], None]], bool] | None = None,
 ) -> list[str]:
     """One run against the files under `home`: the state read and written back, the lines sent on the
-    channels that are on — Telegram with `secrets` set (its message linking `<link>/inbox`), push with
+    channels that are on — Telegram with `secrets` set (its message linking `<link>/queue`), push with
     `push` given (`{secrets, telegram, devices, key, sub}`: on, with devices listed) — each a line in the
     log; returns the lines judged due. Push sends only while its key reads *key*; under *fallback*
     Telegram carries a line no push service took."""
@@ -299,7 +299,7 @@ def run_once(
             else:  # paused, or no reading yet: no child runs, and the line is one no device took
                 log(f"push not sent: {push_mod.PAUSED.format(push.get('key') or 'reading the key')}")
         if secrets and not (taken and push is not None and push.get("telegram") == "fallback"):
-            send(notify.message(line, f"{link}/inbox" if link else ""), secrets, log)
+            send(notify.message(line, f"{link}/queue" if link else ""), secrets, log)
     return lines
 
 

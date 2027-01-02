@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 import pytest
 from attached import drawn as drawn_attach
+from conftest import queue_needs, tab_numbers
 from fastapi.testclient import TestClient
 
 from sessionorc.client import AgentError
@@ -352,7 +353,7 @@ def test_an_item_is_drawn_where_its_entry_is():
     assert item_home(mail("m1", "x", about="TD-21"), idx)["on_row"] == "s#TD-21"  # `about` first
     got = item_home(mail("m2", "TD-20: shall I split it? TD-30 waits on it"), idx)
     assert got == {
-        "home": "queue",
+        "home": "card",
         "on_card": "s#TD-20",
         "on_row": "s#TD-20",
         "mentions": ["s#TD-30"],
@@ -360,7 +361,7 @@ def test_an_item_is_drawn_where_its_entry_is():
     }
     # an entry on a completed card, or on none, a state row and mail about nothing: the Inbox's
     for e in (mail("m3", "TD-1 is done"), mail("m4", "TD-99?"), mail("m5", "no id"), {"row": "state", "id": "x"}):
-        assert item_home(e, idx)["home"] == "inbox"
+        assert item_home(e, idx)["home"] == "notes"
     board = {"row": "board", "id": "b", "text": "**Pick** one. Context: TD-30 · the design. Due: 2026-10-17"}
     assert item_home(board, idx)["on_row"] == "s#TD-30"
     secs = inbox_sections([], now=NOW, boards=[{**board, "due": "2026-10-16"}], cards=idx)
@@ -386,11 +387,11 @@ def test_a_mail_items_bare_ref_is_its_senders_repos_and_its_home_the_first_held_
     assert askers == {"m1": "agent-cadence"}, "the send's stamp is the item's repo"
     assert item_home(ask, both, askers)["on_card"] == "agent-cadence#TD-221"
     assert item_home(ask, both, askers)["tied"] == {"by": "about", "ref": "agent-cadence#TD-221"}
-    assert item_home({**ask, "repo": None}, both)["home"] == "inbox", "no repo's: its bare id matches no key"
+    assert item_home({**ask, "repo": None}, both)["home"] == "notes", "no repo's: its bare id matches no key"
     only = card_index({"cards": [card(ac)]})  # shiftlead's TD-221 archived: on no open card
     assert item_home(ask, only, askers)["on_card"] == "agent-cadence#TD-221"
     shift = {"m1": "shiftlead"}  # the same words from shiftlead's sender never draw on agent-cadence's card
-    assert item_home({**ask, "repo": None}, only, shift)["home"] == "inbox"
+    assert item_home({**ask, "repo": None}, only, shift)["home"] == "notes"
     # its home is the first of its refs a card holds: `about` names one no card holds, its words a held one
     idx = card_index(queue())
     got = item_home(mail("m2", "TD-20 waits on this", about="TD-99"), idx)
@@ -399,7 +400,7 @@ def test_a_mail_items_bare_ref_is_its_senders_repos_and_its_home_the_first_held_
     assert got["on_row"] == "s#TD-21" and got["tied"]["by"] == "about" and got["mentions"] == ["s#TD-30"]
     # no repo found for it: read as no repo's, its bare ref matching no key (TD-1541)
     m4 = mail("m4", "x", about="TD-21", repo=None)
-    assert item_home(m4, idx, asker_repos([m4], []))["home"] == "inbox"
+    assert item_home(m4, idx, asker_repos([m4], []))["home"] == "notes"
 
 
 def test_a_board_line_naming_a_held_entry_is_on_its_own_repos_card_in_the_entrys_place():
@@ -412,12 +413,12 @@ def test_a_board_line_naming_a_held_entry_is_on_its_own_repos_card_in_the_entrys
             "text": "**Go or hold?** Context: TD-20 / PR #74. Answers: Go | Hold"}  # fmt: skip
     assert item_home(line, two)["on_row"] == "db#TD-20"
     assert item_home({**line, "repo_name": "s"}, two)["on_row"] == "s#TD-20"
-    assert item_home({**line, "repo_name": "elsewhere"}, two)["home"] == "inbox"  # never another repo's card
+    assert item_home({**line, "repo_name": "elsewhere"}, two)["home"] == "notes"  # never another repo's card
     held = {"row": "ledger", "id": "TD-20", "row_id": "ledger:db:TD-20", "name": "db", "why": "decision",
-            "later_section": "later", "home": "queue", "on_card": "db#TD-20", "on_row": "db#TD-20"}  # fmt: skip
+            "later_section": "later", "home": "card", "on_card": "db#TD-20", "on_row": "db#TD-20"}  # fmt: skip
     other = {**held, "id": "TD-21", "row_id": "ledger:db:TD-21", "on_row": "db#TD-21"}
     drawn = lambda e, sec: e.get("key") or e.get("row_id")  # noqa: E731
-    on = {"home": "queue", "on_card": "db#TD-20", "on_row": "db#TD-20"}
+    on = {"home": "card", "on_card": "db#TD-20", "on_row": "db#TD-20"}
     got = drawn_attach({"needs": [{**line, **on}]}, drawn, [held, other])["cards"]["db#TD-20"]["needs"]
     assert [m["html"] for m in got] == ["ledger:db:TD-21", "k1"]  # the line in TD-20's place, TD-21's own kept
     # an entry with the person in their own session, or one whose question they answered, is no question to draw over
@@ -427,7 +428,7 @@ def test_a_board_line_naming_a_held_entry_is_on_its_own_repos_card_in_the_entrys
     assert [m["html"] for m in told["needs"]] == ["ledger:db:TD-20", "k1"]
     # a bare id is the line's own repo's alone (TD-1400): one only another repo holds on a card leaves it off
     assert item_home({**line, "repo_name": "s", "text": "Context: TD-9."}, two)["on_row"] == "s#TD-9"
-    assert item_home({**line, "repo_name": "db", "text": "Context: TD-9."}, two)["home"] == "inbox"
+    assert item_home({**line, "repo_name": "db", "text": "Context: TD-9."}, two)["home"] == "notes"
     assert item_home({**line, "repo_name": None, "text": "Context: TD-9."}, two)["on_row"] == "s#TD-9"
     fyi = drawn_attach({"fyi": [{**line, "kind": "fyi", **on}]}, drawn, [held])["cards"]["db#TD-20"]
     assert [m["html"] for m in fyi["needs"]] == ["ledger:db:TD-20"]  # a line for reading asks nothing in its place
@@ -444,7 +445,7 @@ def test_a_board_lines_bare_ref_its_repo_holds_only_archived_never_homes_on_anot
             "text": "**Works?** Context: TD-051 (archived), TD-017. Due: 2026-10-29."}  # fmt: skip
     got = item_home(line, index)
     assert {k: v for k, v in got.items() if k not in ("covers", "holds")} == {
-        "home": "queue",
+        "home": "card",
         "on_card": "contractmatch#TD-017",
         "on_row": "contractmatch#TD-017",
         "mentions": [],
@@ -456,7 +457,7 @@ def test_a_board_lines_bare_ref_its_repo_holds_only_archived_never_homes_on_anot
     assert [h["id"] for h in got["holds"]] == ["contractmatch#TD-051"]
     opened = {"contractmatch#TD-017": {"repo": "contractmatch"}}
     assert item_home(line, index, entries=opened)["holds"] == []
-    assert item_home({**line, "text": "Context: TD-051 (archived)."}, index)["home"] == "inbox"
+    assert item_home({**line, "text": "Context: TD-051 (archived)."}, index)["home"] == "notes"
     assert asked_entries([line]) == {"contractmatch#TD-051", "contractmatch#TD-017"}
     both = {**index, "contractmatch#TD-051": ("contractmatch#TD-051", "contractmatch#TD-051")}
     assert item_home(line, both)["on_row"] == "contractmatch#TD-051"
@@ -472,16 +473,16 @@ def test_a_bare_ref_on_a_red_pr_a_fork_pr_or_a_question_is_its_own_repos():
     fork = {"row": "fork_pr", "id": "fork_pr:a:6", "repo": "a", "title": "fix TD-51", "pr": 6}
     ask = mail("m-a", "is TD-051 done?", about="TD-051", repo=None)
     askers = {"m-a": "a"}
-    assert item_home(red, index)["home"] == "inbox"
-    assert item_home(fork, index)["home"] == "inbox"
-    assert item_home(ask, index, askers)["home"] == "inbox"
-    assert item_home({**ask, "about": None}, index, askers)["home"] == "inbox", "its words read alike"
+    assert item_home(red, index)["home"] == "notes"
+    assert item_home(fork, index)["home"] == "notes"
+    assert item_home(ask, index, askers)["home"] == "notes"
+    assert item_home({**ask, "about": None}, index, askers)["home"] == "notes", "its words read alike"
     # B's own rows are on B's card, and a row naming no repo is no repo's: its bare ref matches no key (TD-1541)
     assert item_home({**red, "repo": "b"}, index)["on_row"] == "b#TD-051"
     assert item_home({**fork, "repo": "b"}, index)["on_row"] == "b#TD-051"
     assert item_home(ask, index, {"m-a": "b"})["on_row"] == "b#TD-051"
-    assert item_home({**red, "repo": ""}, index)["home"] == "inbox"
-    assert item_home(ask, index)["home"] == "inbox"
+    assert item_home({**red, "repo": ""}, index)["home"] == "notes"
+    assert item_home(ask, index)["home"] == "notes"
     # the Inbox's rows read the asker's repo from its record, `from` → the record's `repo` root
     fleet = [{"id": "g1", "repo": "/home/k/a"}]
     secs = inbox_sections([ask], now=NOW, cards=index, fleet=fleet)
@@ -520,10 +521,10 @@ def test_a_question_about_a_td_is_on_its_card_and_still_counted():
     plain = inbox_sections(entries, now=NOW)
     secs = inbox_sections(entries, now=NOW, cards=card_index(queue()))
     assert secs["count"] == plain["count"] == 2 and secs["queue_n"] == 1 and plain["queue_n"] == 0
-    assert {e["id"]: e["home"] for e in secs["needs"]} == {"m1": "queue", "m2": "inbox"}
-    assert [e["home"] for e in plain["needs"]] == ["inbox", "inbox"]
-    # the rail counts what the Inbox draws
-    assert len([r for r in rail_rows(secs) if r["section"] == "needs"]) == 1
+    assert {e["id"]: e["home"] for e in secs["needs"]} == {"m1": "card", "m2": "alerts"}
+    assert [e["home"] for e in plain["needs"]] == ["alerts", "alerts"]
+    # the rail counts what the Inbox draws: none of what needs the person (§4.5d)
+    assert not [r for r in rail_rows(secs) if r["section"] == "needs"]
     got = drawn_attach(secs, lambda e, sec: f"<{e['id']}>")
     # TD-828: by card and section, not by row — TD-21 is a row of TD-20's card
     assert got["cards"]["s#TD-20"]["needs"] == [
@@ -560,7 +561,7 @@ def test_the_page_draws_the_question_on_its_card_and_the_inbox_does_not(tmp_path
     assert "which one?" not in rows and "TD-20 is the parent" not in rows
     # each tab its own number (§4.5a *the bar's three groups*, TD-932): the two on the cards are the Queue's, the
     # Inbox's is the rest (none here), and no number is a link of its own; no *+ n on the Queue* line in the rail
-    assert 'class="badge needs" id="queueneeds">2</span>' in inbox and 'hidden" id="personneeds"></span>' in inbox
+    assert tab_numbers(inbox) == (0, 2)
     assert "data-href" not in inbox[inbox.index('id="personinbox"') : inbox.index('id="settingstab"')]
     assert 'id="railqueue"' not in inbox
     got = c.get("/api/person/inbox?counts=1").json()
@@ -591,11 +592,11 @@ def test_each_request_reads_the_board_choices_once_however_many_rows(tmp_path, m
         assert len(calls) <= 1, url
 
 
-def test_with_nothing_on_the_queue_the_inbox_tab_holds_the_number(tmp_path, monkeypatch):
+def test_a_question_on_no_card_is_the_alerts_number_and_is_drawn_on_the_queue(tmp_path, monkeypatch):
     c = client(monkeypatch, tmp_path, fake(queue(), [mail("m2", "about nothing")]))
     inbox = c.get("/inbox").text
-    assert 'class="badge needs" id="personneeds">1</span>' in inbox and 'hidden" id="queueneeds"></span>' in inbox
-    assert "about nothing" in inbox
+    assert tab_numbers(inbox) == (1, 0) and "about nothing" not in inbox
+    assert "about nothing" in queue_needs(c)
 
 
 def ledger_repos() -> dict:
@@ -976,7 +977,8 @@ def test_the_message_page_returns_to_the_queue_for_an_item_drawn_there(tmp_path,
     c = client(monkeypatch, tmp_path, fake(queue(), [mail("m1", "TD-21: which one?")]))
     page = c.get("/inbox/m1?back=" + quote("/queue?filter=needs-you")).text
     assert 'id="msgback" href="/queue?filter=needs-you#m1"' in page
-    assert 'id="msgback" href="/inbox#m1"' in c.get("/inbox/m1?back=//evil.example").text  # nothing else is a list
+    # nothing else is a list, and a row on a card goes back by its address on the Queue (§4.5d)
+    assert 'id="msgback" href="/queue?row=m1"' in c.get("/inbox/m1?back=//evil.example").text
     assert 'id="msgback" href="/inbox?sec=needs#m1"' in c.get("/inbox/m1?back=" + quote("?sec=needs")).text
 
 
@@ -990,19 +992,17 @@ def test_an_id_in_find_matches_that_id_whole():
     assert shown(apply_picks(queue_view(q, NOW), queue_picks({"find": "later"}), {})) == ["s#TD-200", "s#TD-2000"]
 
 
-def test_the_rows_on_cards_and_in_the_inbox_add_up_to_the_top_bars_number(tmp_path, monkeypatch):
-    """The top bar counts both homes (§4.5 screen 6 *Where a row is drawn*, §4.5a *the bar's three groups*,
-    TD-932): the Queue tab's number is the counted rows drawn on cards, the Inbox tab's the rest, and the two make
-    `needs`. *Needs you (n)* counts cards whose status is *needs you* (the held TD-30 among them, which no number
+def test_the_rows_on_cards_and_in_the_two_sections_add_up_to_the_top_bars_number(tmp_path, monkeypatch):
+    """The Queue tab's two numbers (§4.5d *The tab's two numbers*): the alerts, then everything else that needs the
+    person, the cards' items among it, and the two make `needs`. *Needs you (n)* counts cards whose status is *needs you* (the held TD-30 among them, which no number
     counts), so it is the cards, not a part of this sum."""
     entries = [mail("m1", "TD-21: which one?"), mail("m2", "TD-20: and this?"), mail("m3", "about nothing"),
                mail("m4", "nor this")]  # fmt: skip
     c = client(monkeypatch, tmp_path, fake(queue(), entries))
     top = c.get("/api/person/inbox?counts=1").json()
     html = c.get("/queue").text
-    m = int(re.search(r'id="personneeds">(\d+)<', html)[1])
-    q = int(re.search(r'id="queueneeds">(\d+)<', html)[1])
-    assert top["needs"] == 4 and top["queue_n"] == q == 2 and m == 2 and q + m == top["needs"]
+    alerts, rest = tab_numbers(html)
+    assert top["needs"] == 4 and top["queue_n"] == rest == 2 and top["alerts_n"] == alerts == 2
     assert '<b id="qfneedsn">2</b>' in html  # TD-20's card and the held TD-30's
 
 
@@ -1084,25 +1084,24 @@ def test_two_repos_number_each_card_per_repo_with_its_chip(tmp_path, monkeypatch
     assert 'class="qcards" id="qcards"' in one
 
 
-def test_each_tab_has_its_number_and_the_rollup_reads_the_inboxs_beside_an_overdue_count_over_both():
-    """§4.5a *the bar's three groups* and §4.5 screen 1 (TD-931, built by TD-932): a question about an open card
-    and a board line past its date about another are the Queue tab's, a state row the Inbox tab's; the two make
-    `count`. The rollup's *in the Inbox* is the Inbox tab's number, while *m overdue* counts both homes, so it
-    can exceed it."""
+def test_the_tabs_two_numbers_and_the_rollups_total_beside_an_overdue_count():
+    """§4.5d *The tab's two numbers* and §4.5 screen 1: a question about an open card and a board line past its date
+    about another are on cards, a permission on no card is an alert; the two numbers make `count`, which is the
+    rollup's *n on the Queue*."""
     from shiftlead.ui import app as ui
 
     board = {"row": "board", "id": "b", "text": "**Pick** one. Context: TD-30. Due: 2026-10-10", "due": "2026-10-10"}
     secs = inbox_sections(
-        [mail("m1", "TD-21: which one?")], states=[{"row": "state", "id": "s1", "state": "needs-you"}],
+        [mail("m1", "TD-21: which one?")], states=[{"row": "permission", "id": "s1:permission", "sid": "s1"}],
         boards=[board], now=NOW, cards=card_index(queue()),
     )  # fmt: skip
     tabs = ui.tab_counts(secs)
-    assert tabs["person_queue_n"] == 2 and tabs["person_needs"] == 1 and secs["count"] == 3
+    assert (tabs["person_alerts_n"], tabs["person_queue_n"], tabs["person_needs"]) == (1, 2, 3) and secs["count"] == 3
     assert secs["overdue_n"] == 1
     ro = {"agents": [], "n_agents": 0, "phases": [], "motion": 0, "prs_open": 0, "has_repo": False,
           "answer_needed": 0, "answer_team": ""}  # fmt: skip
-    html = ui.templates.get_template("rollup.html").render(ro=ro, person_needs=0, person_overdue=1)
-    assert "data-inbox-needs>0<" in html and "data-inbox-overdue>1</span> overdue" in html  # 1 overdue over 0
+    html = ui.templates.get_template("rollup.html").render(ro=ro, person_needs=tabs["person_needs"], person_overdue=1)
+    assert "data-queue-needs>3<" in html and "data-inbox-overdue>1</span> overdue" in html
 
 
 def test_a_cards_items_fit_a_phone_width():

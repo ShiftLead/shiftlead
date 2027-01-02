@@ -35,7 +35,7 @@ BURST_WINDOW = timedelta(minutes=10)
 WATCHED = timedelta(minutes=2)  # a hold ending this soon after a visible page's read is not told
 CHILD_SECONDS = 30.0  # the child's whole life, doppler's start included
 PREFIX = "shiftlead"
-MORE = f"{PREFIX} · and more need you — open the Inbox"
+MORE = f"{PREFIX} · and more need you — open the Queue"
 STATE_KINDS = ("permission", "question", "needs")  # the state rows told (§4.10 *What is told*)
 API = "https://api.telegram.org/bot{token}/sendMessage"
 REQUEST_SECONDS = 20.0
@@ -189,7 +189,7 @@ def alarm_line(name: str, team: str) -> str:
 
 
 def row_link(link: str, key: str) -> str:
-    """The Inbox with that row scrolled to and marked: `<link>/inbox?row=<key>`."""
+    """The Queue with that row scrolled to and marked: `<link>/queue?row=<key>` (§4.5d)."""
     return f"{link}{row_path(key)}" if link else ""
 
 
@@ -209,8 +209,8 @@ def message(line: str, link: str) -> str:
 
 
 def row_path(key: str) -> str:
-    """A row's page path alone, as a push carries it (§4.10 *What a push carries*): `/inbox?row=<key>`."""
-    return f"/inbox?row={urllib.parse.quote(key, safe='')}"
+    """A row's page path alone, as a push carries it (§4.10 *What a push carries*): `/queue?row=<key>`."""
+    return f"/queue?row={urllib.parse.quote(key, safe='')}"
 
 
 def mail_path(mid: str) -> str:

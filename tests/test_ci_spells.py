@@ -228,7 +228,7 @@ async def test_a_spell_is_told_once_and_not_again_inside_it(agent, sent, statuse
         (
             "samscrape/prd",
             "shiftlead · GitHub Actions does not start in ContractMatch · 2 waiting\n"
-            "http://kmaster:8765/inbox?row=ci_not_run%3Acontractmatch",
+            "http://kmaster:8765/queue?row=ci_not_run%3Acontractmatch",
         )
     ]
     # a new push reads pending for one reading and then `not_run` again: the same spell, not told again

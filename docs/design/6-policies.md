@@ -1387,22 +1387,22 @@ is agent code and needs no grant; a session doing the same work does.
        a row — a decided line, drawn under *Waiting on them* while it waits on its session — that row
        **moves** while it is stuck and a need (at *waiting* it stays under *Waiting on them*, the stuck
        words its line, uncounted): to the card's Do group, or, its `Context:` homed on no card (`item_home`, TD-1538), under the
-       Inbox's *Needs you*, with the stuck words as a line under it, never a second row (`ao card` prints it as the stuck row, its id the `stuck` key and its kind *stuck*); it goes back
+       Queue's *Also for you*, with the stuck words as a line under it, never a second row (`ao card` prints it as the stuck row, its id the `stuck` key and its kind *stuck*); it goes back
        under *Waiting on them* the tick an actor acts; while the line's item carries `applying` (§4.4 *A
        press is drawn as it lands*) the row reads as the mark says and the stuck row makes no *needs you*,
        its `stuck_open` entry still moved by claims, releases and answers (*The clock*), only its draw held until the press's re-read; a handed entry's row under *Waiting on
        them* (screen 6) moves the same way, to *Needs you* or its named entry's Do group. Where a stopped
-       holder's state row (TD-1453; its restart row among them, TD-1856) draws the same actor **on the same surface** (one card, or both in the Inbox), the
+       holder's state row (TD-1453; its restart row among them, TD-1856) draws the same actor **on the same surface** (one card, or both in the Queue's two sections), the
        stuck words are a line under it alone, and the work's own row stays where it was, in no number: one
        counted item for one cause (§4.5 screen 6, TD-1500); a moved row is counted while it is stuck. On
        two surfaces — the holder's row on one card and the work on another, or one on a card and the other in
-       the Inbox (a stuck line with no `Context:`, or a holder that holds no card's entry), or a line whose `Context:` names a card
-       other than the holder's; both in the Inbox
+       those sections (a stuck line with no `Context:`, or a holder that holds no card's entry), or a line whose `Context:` names a card
+       other than the holder's; both in the sections
        is one surface, as above — each row is drawn on its own,
-       the stuck row's words ending *— its holder row is on <TD-n>* or *— its holder row is in the
-       Inbox*. Several stuck works with the same actor and reason draw each row, the first by its open
+       the stuck row's words ending *— its holder row is on <TD-n>* or *— its holder row is on the
+       Queue*. Several stuck works with the same actor and reason draw each row, the first by its open
        time in full and the rest with the reason cut to *— <actor>, as on <first work>*, so one parked
-       seat reads once — the first chosen per surface (one card, or the Inbox), at render, never stored; a row
+       seat reads once — the first chosen per surface (one card, or the two sections), at render, never stored; a row
        with no actor (a decided line's job that nobody holds, §4.9e *Rule 13*) is never cut, each drawn whole. Its one control is **Open**, the actor's Focus (none for a `gone` actor, a work order
        with no live actor) (§4.5a
        *Queue card / Inbox: stuck row*); the cure the reason's words name (Restart on its row, Hand

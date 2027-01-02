@@ -1393,7 +1393,7 @@ def test_the_inbox_panel_the_unread_chip_message_reply_and_delete(client, tmp_pa
 
 def test_the_top_bar_person_inbox_lists_replies_and_deletes(own_client, tmp_path):
     """TD-052 step 8, design §4.5a Sessions top bar **Inbox** (§4.10): the Sessions page renders the top
-    bar's number — the **Needs you** count since TD-069 step 1, so one open `ask` to the person
+    bar's number — the Queue tab's alerts since TD-3902, so one open `ask` to the person
     makes it 1; the feed lists an entry a session sent with `ao msg person`, with its sender's id
     and name, as a person's read (no `read_at`); **Reply** lands a `reply` from the person in the
     sender's inbox and closes its `ask`; delete removes the entry from the person inbox and leaves
@@ -1410,14 +1410,14 @@ def test_the_top_bar_person_inbox_lists_replies_and_deletes(own_client, tmp_path
         follow_redirects=False,
     )
     sender = r.headers["location"].rsplit("/", 1)[-1]
-    assert 'class="badge needs hidden" id="personneeds"></span>' in client.get("/").text  # hidden at zero
+    assert 'class="badge alerts hidden" id="queuealerts"></span>' in client.get("/").text  # hidden at zero
 
     async def as_sender(**kw):
         async with LocalClient(caller=sender) as c:
             return await c.call("msg", to="person", **kw)
 
     ask = asyncio.run(as_sender(text="merge PR 9?", kind="ask", about="TD-052"))["entry"]["id"]
-    assert 'class="badge needs" id="personneeds">1</span>' in client.get("/").text
+    assert 'class="badge alerts" id="queuealerts">1</span>' in client.get("/").text  # a question is an alert
 
     got = client.get("/api/person/inbox").json()
     [e] = got["entries"]

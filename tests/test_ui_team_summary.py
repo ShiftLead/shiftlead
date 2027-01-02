@@ -416,7 +416,7 @@ def test_the_rollup_sums_the_live_teams_and_counts_a_shared_repo_once():
     assert ro["prs_open"] == 1 and ro["answer_needed"] == 1 and ro["answer_team"] == "grind"
     html = ui.templates.get_template("rollup.html").render(ro=ro, person_needs=4)
     assert 'data-state-filter="needs-you"' in html and "needs you (1)" in html
-    assert '<a href="#tsum-grind" data-open-team="grind">1 from teams</a>' in html and "data-inbox-needs>4<" in html
+    assert '<a href="#tsum-grind" data-open-team="grind">1 from teams</a>' in html and "data-queue-needs>4<" in html
     # …and the fold's `aria-controls` never renames the summary the link lands on (TD-194)
     js = (ui.Path(ui.__file__).parent / "static" / "app.js").read_text()
     assert "if (!el.id) el.id = `tgrid-${team}`" in js
@@ -435,13 +435,11 @@ def test_the_rollup_sums_the_live_teams_and_counts_a_shared_repo_once():
 
 def test_a_page_with_no_row_to_draw_is_the_totals_line_alone():
     """§4.5a *Sessions: rollup* (TD-1203, built by TD-1204): a page with no row to draw is the totals line
-    alone — Agents, *n from teams*, *q on the Queue*, *i in the Inbox* and its overdue, no table."""
-    html = ui.templates.get_template("rollup.html").render(
-        ro=ui.rollup([]), person_needs=7, person_overdue=2, person_queue_n=3
-    )
+    alone — Agents, *n from teams*, *n on the Queue* (§4.5d) and its overdue, no table."""
+    html = ui.templates.get_template("rollup.html").render(ro=ui.rollup([]), person_needs=7, person_overdue=2)
     assert "rollup-list" not in html and 'class="ru-tot"' in html and "Agents (0)" in html
-    assert "data-inbox-needs>7<" in html and "data-inbox-overdue>2<" in html and 'href="/inbox"' in html
-    assert "data-queue-needs>3<" in html and 'href="/queue"' in html and "0 from teams</a>" in html
+    assert "data-queue-needs>7<" in html and "data-inbox-overdue>2<" in html and 'href="/queue"' in html
+    assert "data-inbox-needs" not in html and "in the Inbox" not in html and "0 from teams</a>" in html
     assert "TDs in motion" not in html and "PRs" not in html  # no live team's repo: no PRs group
 
 
@@ -569,7 +567,7 @@ def test_the_rollup_counts_the_board_items_past_their_date_beside_in_the_inbox()
     assert ui.inbox_sections([], boards=boards[1:], now=now)["overdue_n"] == 0
     ro = ui.rollup([])
     html = ui.templates.get_template("rollup.html").render(ro=ro, person_needs=2, person_overdue=1)
-    assert "data-inbox-needs>2<" in html and "data-inbox-overdue>1</span> overdue" in html
+    assert "data-queue-needs>2<" in html and "data-inbox-overdue>1</span> overdue" in html
     assert 'class="overdue hidden"' in ui.templates.get_template("rollup.html").render(ro=ro, person_needs=2)
 
 
@@ -720,9 +718,9 @@ def test_a_members_open_ask_to_the_person_is_the_teams_asked_you_line():
         ],
     }
     html = drawn({"team": "grind", "summary": s})
-    assert html.count('href="/inbox?row=m-0"') == 2, "one line under each face's head"
+    assert html.count('href="/inbox/m-0"') == 2, "one line under each face's head"
     assert "asked you · 2 · " in html and 'title="g2: Which branch for m-0?\ng1: Which branch for m-1?"' in html
-    assert "the reading" not in html and "Answer needed (0)" in html and 'href="/inbox/m-0"' not in html
+    assert "the reading" not in html and "Answer needed (0)" in html and 'href="/inbox?row=m-0"' not in html
     for m in ms:
         m.update(rank=1, slot={}, place="kmaster / samscrape", pill_word=m["state"])
     ro = ui.rollup(ui.team_groups(ms, (), {}, {}, needs=needs))

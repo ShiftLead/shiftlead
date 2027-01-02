@@ -118,9 +118,9 @@
 <div class="rpanels">
 {# (4) Waiting on you — the Inbox's own board rows, filtered to the repo: acting here is acting on the board #}
 {{ boxmark("waiting") }}<section class="rsec" id="waiting">
-  <div class="row gap rsh"><a class="h2" href="/inbox?repo={{ name }}&kind=board" title="the Inbox, filtered to this repo’s board items">Waiting on you</a> <span class="meta">{{ horizon.due_n if horizon.due_n is defined else boards | length }} due</span>
+  <div class="row gap rsh"><a class="h2" href="/queue?team={{ name | urlencode }}" title="the Queue, filtered to this repo">Waiting on you</a> <span class="meta">{{ horizon.due_n if horizon.due_n is defined else boards | length }} due</span>
     <button class="imark" type="button" aria-expanded="false" aria-controls="info-wait" title="About this list">i</button>
-    <span class="grow"></span><a class="meta" href="/inbox?repo={{ name }}&kind=board">open in the Inbox →</a></div>
+    <span class="grow"></span><a class="meta" href="/queue?team={{ name | urlencode }}">open on the Queue →</a></div>
   <div class="secinfo meta" id="info-wait" hidden>the repo's board items due today or overdue, as the Inbox shows them — Reply, Snooze and Done write the board; under them, what your board items shown setting draws before it is due, not counted</div>
   <div class="inboxpage"><div class="inboxrows">
   {% set firsts = origin_firsts(boards) %}{% for e in boards %}{{ ir.row(e, 'needs', e.id in firsts) }}{% else %}<div class="rrow meta">nothing on the board is due</div>{% endfor %}

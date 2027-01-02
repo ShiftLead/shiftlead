@@ -1,6 +1,6 @@
 """design §4.5a Sessions top bar *the bar's three groups* (TD-931, built by TD-932): the stream's `counts` draw
-two numbers, the Queue tab's (`queue_n`) and the Inbox tab's (the rest of `needs`), each shown only above zero
-and kept as last drawn while the count is unknown — `AO.drawCounts` run as itself under node."""
+the Queue tab's two numbers (§4.5d, TD-3902), the alerts (`alerts_n`) and the rest of `needs`, each shown only
+above zero and kept as last drawn while the count is unknown — `AO.drawCounts` run as itself under node."""
 
 import json
 import pathlib
@@ -18,7 +18,7 @@ const noop = () => {};
 const badge = () => { const cls = new Set(["hidden"]); return { textContent: "", dataset: {}, title: "",
   classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), add: (c) => cls.add(c),
     remove: (c) => cls.delete(c), contains: (c) => cls.has(c) }, addEventListener: noop }; };
-const bar = { "#personneeds": badge(), "#queueneeds": badge() };
+const bar = { "#queuealerts": badge(), "#queueneeds": badge() };
 const el = () => ({ dataset: {}, style: {}, addEventListener: noop, appendChild: noop,
   classList: { toggle: noop, add: noop, remove: noop, contains: () => false },
   querySelector: () => null, querySelectorAll: () => [] });
@@ -36,17 +36,17 @@ const read = () =>
   Object.fromEntries(Object.entries(bar).map(([k, b]) => [k, [b.textContent, b.classList.contains("hidden")]]));
 const seen = [];
 for (const got of [
-  { needs: 5, queue_n: 2, fyi_n: 0 },
-  { needs: null, queue_n: null, fyi_n: null, agent_down: true },
-  { needs: 2, queue_n: 2, fyi_n: 0 },
-  { needs: 0, queue_n: 0, fyi_n: 0 },
+  { needs: 5, alerts_n: 3, fyi_n: 0 },
+  { needs: null, alerts_n: null, fyi_n: null, agent_down: true },
+  { needs: 2, alerts_n: 0, fyi_n: 0 },
+  { needs: 0, alerts_n: 0, fyi_n: 0 },
 ]) { AO.drawCounts(got); seen.push(read()); }
 console.log(JSON.stringify(seen));
 """
 
 
 @pytest.mark.unit
-def test_the_stream_draws_a_number_on_each_tab_and_keeps_them_while_unknown():
+def test_the_stream_draws_the_queue_tabs_two_numbers_and_keeps_them_while_unknown():
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed: the drawing is JavaScript, and nothing else runs it")
@@ -54,8 +54,8 @@ def test_the_stream_draws_a_number_on_each_tab_and_keeps_them_while_unknown():
     probe.write_text(PROBE)
     out = subprocess.run([node, str(probe), str(UI / "static" / "app.js")], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
-    inbox, unknown, queue_only, none = json.loads(out.stdout)
-    assert inbox == {"#personneeds": ["3", False], "#queueneeds": ["2", False]}  # 5 needs: 3 + 2
-    assert unknown == inbox  # the host agent down: each keeps its last number
-    assert queue_only == {"#personneeds": ["", True], "#queueneeds": ["2", False]}  # only above zero
-    assert none == {"#personneeds": ["", True], "#queueneeds": ["", True]}
+    both, unknown, rest_only, none = json.loads(out.stdout)
+    assert both == {"#queuealerts": ["3", False], "#queueneeds": ["2", False]}  # 5 needs: 3 + 2
+    assert unknown == both  # the host agent down: each keeps its last number
+    assert rest_only == {"#queuealerts": ["", True], "#queueneeds": ["2", False]}  # only above zero
+    assert none == {"#queuealerts": ["", True], "#queueneeds": ["", True]}

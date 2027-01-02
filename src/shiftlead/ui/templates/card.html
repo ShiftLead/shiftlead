@@ -63,8 +63,8 @@
       {% if s.team %}<button class="badge team ingroup" data-team="{{ s.team }}" title="team {{ s.team }} — click: show only this team">{{ s.team }}</button>{% endif %}
       {# design §4.5a card **unread** chip (§4.10): the record's count, never a body; nothing at zero #}
       {% if s.unread %}<a class="badge unread" href="/focus/{{ s.id }}#inbox" title="{{ s.unread }} unread message{{ '' if s.unread == 1 else 's' }} in this session's inbox — open the Inbox panel">✉ {{ s.unread }}</a>{% endif %}
-      {# design §4.8a (TD-077 step 2): a **mark**, never pressable; the Inbox row is where it is answered #}
-      {% if s.alarm_note %}<span class="badge alarmmark" title="{{ s.alarm_note }} — it is either a bug of ours or a session misbehaving; the Inbox has the list and what can be done about it (design §4.8a)">⚠ identity</span>{% endif %}
+      {# design §4.8a (TD-077 step 2): a **mark**, never pressable; the Queue's row is where it is answered #}
+      {% if s.alarm_note %}<span class="badge alarmmark" title="{{ s.alarm_note }} — it is either a bug of ours or a session misbehaving; the Queue has the list and what can be done about it (design §4.8a)">⚠ identity</span>{% endif %}
       {# design §4.8a *An alarm's answers* (TD-077 a2): **suspended** — flat, never pressable #}
       {% if s.suspended_note %}<span class="badge suspendedmark" title="{{ s.suspended_note }}">suspended</span>{% endif %}
       {# design §6 / §4.5a **stops** note (TD-026): plain text after the mode, only when something will stop it #}

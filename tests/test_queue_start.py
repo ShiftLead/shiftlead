@@ -426,10 +426,10 @@ def test_an_item_on_a_free_entry_starts_though_a_worker_holds_start():
 def test_attach_hands_each_decide_and_do_item_its_start_but_a_red_pr():
     seen: list[dict] = []
     es = [
-        {"id": "m-1", "kind": "ask", "home": "queue", "on_card": "s#TD-020", "on_row": "s#TD-020"},
-        {"id": "red_pr:s:12", "row": "red_pr", "repo": "s", "pr": 12, "home": "queue", "on_card": "s#TD-020",
+        {"id": "m-1", "kind": "ask", "home": "card", "on_card": "s#TD-020", "on_row": "s#TD-020"},
+        {"id": "red_pr:s:12", "row": "red_pr", "repo": "s", "pr": 12, "home": "card", "on_card": "s#TD-020",
          "on_row": "s#TD-020"},
-        {"id": "m-2", "kind": "note", "home": "queue", "on_card": "s#TD-020", "on_row": "s#TD-020"},
+        {"id": "m-2", "kind": "note", "home": "card", "on_card": "s#TD-020", "on_row": "s#TD-020"},
     ]  # fmt: skip
     asked: list[tuple[str, str, str]] = []
 
