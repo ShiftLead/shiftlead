@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-4752",
  "branch": "build-td-4752",
  "pr": 7689,
  "entered_at": "2027-01-02T11:07:30Z",
@@ -14,7 +14,7 @@
   "protected-read:refused": 1
  },
  "moves": 6,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -336,14 +336,14 @@
   },
   "ao-shiftlead-review-td-4752": {
    "claude-opus-5-6": {
-    "input": 22,
-    "output": 12715,
-    "cache_read": 1830391,
-    "cache_write": 271233,
-    "turns": 11,
+    "input": 40,
+    "output": 20647,
+    "cache_read": 2891069,
+    "cache_write": 447797,
+    "turns": 20,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 2.7903
+     "\u2248$": 4.5737
     }
    }
   },
