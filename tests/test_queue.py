@@ -243,20 +243,6 @@ def test_a_lined_card_keeps_its_key_and_a_member_takes_it(tmp_path):
     assert q["cards"][0]["key"] == "0" and q["cards"][0]["lined"]
 
 
-def test_a_worker_holding_a_lower_card_flags_the_card_it_passed_over(tmp_path):
-    root, r = _repo(tmp_path, "r", [_entry(1, "high", Priority="High", Owner="grinder"),
-                                    _entry(2, "low", Priority="Low", Owner="grinder"),
-                                    _entry(3, "high, settling", Priority="High", Owner="grinder")])  # fmt: skip
-    {e["id"]: e for e in r["ledger"]["entries"]}["TD-003"]["settling"] = {"until": NOW.isoformat()}
-    w = _rec("w", root, "TD-002", lane=["free-pick"])
-    doing = {"t": [{"id": "w", "text": "TD-002 (Low; TD-001 is too big)", "at": NOW.isoformat()}]}
-    cards = _by_id(_cards({root: r}, [w], doing=doing))
-    assert cards["r#TD-001"]["passed_over"] == [
-        {"by": "w", "name": "w", "holding": "r#TD-002", "ids": ["r#TD-001"], "why": "TD-002 (Low; TD-001 is too big)"}
-    ]
-    assert cards["r#TD-003"]["passed_over"] == []  # a settling entry never triggers it
-
-
 def test_a_card_says_the_start_of_an_entry_refused_its_claim(tmp_path):
     root, r = _repo(tmp_path, "r", [_entry(1, "x", Priority="Low")])
     r["ledger"]["entries"][0]["start_refused"] = "TD-001 is claimed by ao-x since now (a lease, design §4.8): pick"
@@ -312,8 +298,8 @@ async def test_the_home_serves_the_reading_and_pushes_it_when_it_changes(agent, 
     assert "completed" not in await agent.rpc_queue(omit=["completed"])
 
 
-def test_review_findings_designer_item_archived_claim_no_hold_one_flag(tmp_path):
-    """#1933's review: a claim on an archived id is other work; one flag per worker. Since TD-1297 a
+def test_review_findings_designer_item_archived_claim_no_hold(tmp_path):
+    """#1933's review: a claim on an archived id is other work. Since TD-1297 a
     `decision (designer)` item beside an open id is past reach, so its card is blocked, and a row carries
     no `held`: the person's entry reads its need."""
     root, r = _repo(tmp_path, "r", [
@@ -332,7 +318,6 @@ def test_review_findings_designer_item_archived_claim_no_hold_one_flag(tmp_path)
     assert cards["r#TD-001"]["status"] == "blocked"
     assert (cards["r#TD-003"]["top"]["state"], cards["r#TD-003"]["top"]["needs"]) == ("", "owner")
     assert "held" not in cards["r#TD-003"]["top"] and "held" not in cards["r#TD-004"]["top"]
-    assert [f["by"] for f in cards["r#TD-004"]["passed_over"]] == ["w"]
     assert [o["ref"] for o in q["other_work"]] == ["TD-009"]
 
 

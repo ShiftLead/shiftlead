@@ -255,7 +255,7 @@ def test_the_persons_own_entry_is_offered_to_no_session(gate):
         + f"## TD-1: Ring the printer\n\n**Priority:** Low\n**Owner:** paul\n**Kind:** build\n**Blocked by:** {gate}\n"
     )
     (e,) = ledger.entries(text)
-    assert e["pickable"] == "no" and not ledger.lane_matches(["free-pick"], e)
+    assert e["pickable"] == "no" and ledger.classify(e)["held"]
 
 
 @pytest.mark.integration

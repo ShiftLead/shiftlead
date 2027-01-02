@@ -36,12 +36,12 @@ def _item(text: str = ACT, doer: str | None = "web", kind: str = "act", **kw) ->
             "kind": kind, "doer": got, **kw}  # fmt: skip
 
 
-def _rows(tmp_path, monkeypatch, *items, session_do: bool = False, target=None) -> list[dict]:
+def _rows(tmp_path, monkeypatch, *items, target=None) -> list[dict]:
     from test_ui_board import host, report
 
     host(tmp_path, monkeypatch)
     root = tmp_path / "samscrape"
-    of = {"name": "samscrape", "label": "samscrape", "teams": ["sam"], "session_do": session_do}
+    of = {"name": "samscrape", "label": "samscrape", "teams": ["sam"]}
     seen: list[tuple[str, str]] = []
 
     def hands(r: str, doer: str):
@@ -57,8 +57,8 @@ def _rows(tmp_path, monkeypatch, *items, session_do: bool = False, target=None) 
 RESOLVED = {"root": "/c/web", "repo": "web", "team": "", "teams": [{"team": "web-grind", "seat": "techlead"}]}
 
 
-def test_a_doer_that_resolves_draws_the_hand_off_where_no_lane_would_take_the_work(tmp_path, monkeypatch):
-    (b,) = _rows(tmp_path, monkeypatch, _item(), session_do=False, target=RESOLVED)
+def test_a_doer_that_resolves_draws_the_hand_off(tmp_path, monkeypatch):
+    (b,) = _rows(tmp_path, monkeypatch, _item(), target=RESOLVED)
     assert b["session_do"] is True and b["hand"] is True and b["hand_to"] == "web" and b["doer"] == "web"
     for html in (card(b, "do"), inbox(b)):
         assert html.count(HAND) == 1 and DECIDE not in html
@@ -66,27 +66,22 @@ def test_a_doer_that_resolves_draws_the_hand_off_where_no_lane_would_take_the_wo
         assert "The step goes to web's techlead seat" in html
 
 
-def test_a_doer_that_does_not_resolve_draws_by_the_lane_test_and_still_posts_the_hand_off(tmp_path, monkeypatch):
-    (b,) = _rows(tmp_path, monkeypatch, _item(doer="nowhere"), session_do=False, target=None)
-    assert b["session_do"] is False and b["hand"] is True and b["hand_to"] == ""
-    assert "Have a session do it" not in card(b, "do") and "Have a session do it" not in inbox(b)
-    (b,) = _rows(tmp_path, monkeypatch, _item(doer="nowhere"), session_do=True, target=None)
-    assert b["session_do"] is True and b["hand"] is True
+def test_a_doer_that_does_not_resolve_still_posts_the_hand_off(tmp_path, monkeypatch):
+    (b,) = _rows(tmp_path, monkeypatch, _item(doer="nowhere"), target=None)
+    assert b["session_do"] is True and b["hand"] is True and b["hand_to"] == ""
     html = inbox(b)
     assert html.count(HAND) == 1, "the route falls back on a doer that does not resolve"
     assert 'data-tip="board-have-a-session-do-it"' in html and ESC(TITLE) not in html
 
 
 def test_a_doer_naming_the_boards_own_repo_is_the_press_with_no_doer(tmp_path, monkeypatch):
-    for lane in (False, True):
-        (b,) = _rows(tmp_path, monkeypatch, _item(doer="samscrape"), session_do=lane, target={"own": True})
-        assert b["session_do"] is lane and b["hand"] is False and b["hand_to"] == ""
-        if lane:
-            assert inbox(b).count(DECIDE) == 1 and HAND not in inbox(b)
+    (b,) = _rows(tmp_path, monkeypatch, _item(doer="samscrape"), target={"own": True})
+    assert b["session_do"] is True and b["hand"] is False and b["hand_to"] == ""
+    assert inbox(b).count(DECIDE) == 1 and HAND not in inbox(b)
 
 
-def test_no_doer_is_tested_by_the_lane_alone_and_never_resolved(tmp_path, monkeypatch):
-    (b,) = _rows(tmp_path, monkeypatch, _item(doer=None), session_do=True, target=RESOLVED)
+def test_no_doer_is_never_resolved(tmp_path, monkeypatch):
+    (b,) = _rows(tmp_path, monkeypatch, _item(doer=None), target=RESOLVED)
     assert b["hand"] is False and b["doer"] == "" and b["_seen"] == []
     assert inbox(b).count(DECIDE) == 1 and HAND not in inbox(b)
 
@@ -114,13 +109,13 @@ def test_a_resolver_that_raises_resolves_nothing(tmp_path, monkeypatch):
 
     host(tmp_path, monkeypatch)
     root = tmp_path / "samscrape"
-    of = {"name": "samscrape", "label": "samscrape", "teams": [], "session_do": False}
+    of = {"name": "samscrape", "label": "samscrape", "teams": []}
 
     def boom(_r, _d):
         raise ValueError("org.yml unreadable")
 
     (b,) = ui.board_rows(report(root, _item()), {str(root.resolve()): of}, boom)
-    assert b["session_do"] is False and b["hand"] is True and b["hand_to"] == ""
+    assert b["session_do"] is True and b["hand"] is True and b["hand_to"] == ""
 
 
 @pytest.mark.unit

@@ -18,27 +18,9 @@ from sessionorc import models
 from sessionorc.client import AgentError, LocalClient
 
 
-def _order(n: int = 7) -> dict:
-    return {"id": f"pr:{n}", "pickable": "yes", "work_order": True, "pr_order": True, "kind": "", "blocked_by": []}
-
-
 @pytest.mark.unit
-def test_a_red_prs_order_is_every_free_pick_lanes_and_no_other_word_takes_it():
-    order = _order()
-    assert ledger_mod.lane_matches(["free-pick"], order)
-    assert ledger_mod.lane_matches(["free-pick", "owner:grinder"], order)  # no owner narrows an order out
-    assert not ledger_mod.lane_matches(["design-first"], order)
-    assert not ledger_mod.lane_matches(["anchor"], order), "anchor is no lane word"
-    assert not ledger_mod.lane_matches(["free-pick"], {**order, "pickable": "no"})
-
-
-@pytest.mark.unit
-def test_anchor_is_no_lane_word_and_takes_nothing():
+def test_anchor_is_no_lane_word():
     assert "anchor" not in models.LANE_WORDS
-    entry = {"id": "TD-1", "pickable": "yes", "owner": "anchor", "kind": "", "blocked_by": []}
-    assert not ledger_mod.lane_matches(["anchor"], entry)
-    assert not ledger_mod.lane_matches(["anchor"], {**entry, "kind": "evaluation"})
-    assert not ledger_mod.lane_matches(["anchor"], {**entry, "pickable": "no", "blocked_by": ["decision (anchor)"]})
 
 
 @pytest.mark.unit
@@ -47,7 +29,7 @@ def test_an_evaluation_is_its_page_kind_flagged_as_no_lanes_and_a_decision_not_t
     dec = {"id": "TD-3", "pickable": "yes", "owner": "anchor", "kind": "decision", "blocked_by": []}
     held = {"id": "TD-4", "pickable": "no", "owner": "grinder", "kind": "", "blocked_by": ["decision (anchor)"]}
     assert [ledger_mod.classify(e)["page"] for e in (ev, dec, held)] == ["evaluation", "other", "other"]
-    assert not any(ledger_mod.lane_matches(["free-pick"], e) for e in (ev, dec, held))
+    assert all(ledger_mod.classify(e)["held"] for e in (ev, dec, held))
     flagged = ledger_mod.flags([{**e, "owner": ""} for e in (ev, dec)])  # the owner's own row comes first
     why = "Kind: decision is no work a session takes — name whose decision it is in Blocked by"
     assert flagged == [f"TD-3: {why}", f"TD-2: {ledger_mod.NO_TAKER}"]

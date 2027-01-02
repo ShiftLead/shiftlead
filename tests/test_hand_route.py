@@ -166,7 +166,7 @@ def test_a_team_doer_passes_the_team_and_its_repo(roots, monkeypatch):
     assert send["team"] == "oth" and send["repo"] == str(roots["other"].resolve()) and send["doer"] == "team oth"
 
 
-def test_a_refusal_before_the_send_makes_the_decide_and_with_no_lane_a_409(roots, monkeypatch):
+def test_a_refusal_before_the_send_makes_the_decide(roots, monkeypatch):
     # an unresolved doer: TD-1624's press, the refusal in the toast
     s = Script(entry_add=[NONE], board_find=[({**FOUND, "doer": "loose"}, [])], board_edit=[({"line": 9}, [])])
     got = press(roots, monkeypatch, s)
@@ -183,13 +183,7 @@ def test_a_refusal_before_the_send_makes_the_decide_and_with_no_lane_a_409(roots
     assert got.json()["end"] == "fallback" and "too many asks" in got.json()["toast"]
     # the board's own repo: TD-1624's press, no words of its own
     s = Script(entry_add=[NONE], board_find=[({**FOUND, "doer": "samscrape"}, [])], board_edit=[({}, [])])
-    assert press(roots, monkeypatch, s).json()["toast"] == "sent to samscrape's lane"
-    # no lane either: a 409 that writes nothing
-    monkeypatch.setattr(ui, "road_refusal", lambda *a: "no lane of samscrape takes a work order")
-    s = Script(entry_add=[NONE], board_find=[({**FOUND, "doer": "loose"}, [])])
-    got = press(roots, monkeypatch, s)
-    assert got.status_code == 409 and "does not resolve" in got.json()["detail"] and "no lane" in got.json()["detail"]
-    assert s.of("board_edit") == []
+    assert press(roots, monkeypatch, s).json()["toast"] == "sent to samscrape's team"
 
 
 def test_a_found_ask_only_retries_the_done_and_a_closed_line_is_taken(roots, monkeypatch):

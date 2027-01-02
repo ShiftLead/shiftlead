@@ -25,6 +25,11 @@ GRINDER = ["free-pick", "owner:grinder"]
 EVENT = "**Event (flake-again):** the test fails again in a precheck\ncheck: pr-merged o/r#5\n"
 
 
+def _takes(entry) -> bool:
+    """Whether nothing keeps a session from the entry (`ledger.classify`)."""
+    return not ledger.classify(entry)["held"]
+
+
 @pytest.fixture(autouse=True)
 def _past_utc_midnight(monkeypatch):
     """Every test here runs with the ledger's clock a day past the module's `NOW`, as a suite collected before
@@ -66,23 +71,19 @@ def test_an_until_and_an_event_gate_are_marked_waiting_and_sorted_by_their_kind(
     assert got["TD-001"]["pickable"] == "no", "ledgerboard keeps it from pickable; the mark says why"
     assert [got[i]["for_page"] for i in ("TD-001", "TD-002", "TD-003")] == ["pickable", "pickable", "design"]
     entries = list(got.values())
-    assert not any(ledger.lane_matches(GRINDER, e) for e in entries)
-    records = [{"id": "w1", "name": "w1", "lane": GRINDER, "state": "idle", "out_of_work": {"at": "x"}}]
-    lanes = ledger.in_lanes(entries, records)
-    assert lanes["waiting"] == {"until": ["TD-001"], "event": ["TD-002"]}
-    assert lanes["out_of_work"] == [] and lanes["out_of_work_waiting"][0]["waiting"] == ["TD-001", "TD-002"]
+    assert not any(_takes(e) for e in entries)
 
 
 def test_an_until_of_todays_utc_day_is_not_waiting():
     got = _read(_entry(1, f"until {TODAY.isoformat()}"))["TD-001"]
-    assert "waiting" not in got and got["pickable"] == "yes" and ledger.lane_matches(GRINDER, got)
+    assert "waiting" not in got and got["pickable"] == "yes" and _takes(got)
 
 
 def test_a_carried_reading_stops_waiting_on_the_dates_utc_day():
     got = _read(_entry(1, f"until {TOMORROW}"))
     later = settle.mark_waits(list(got.values()), NOW + timedelta(days=1))[0]
     assert "waiting" not in later and later["pickable"] == "yes" and later["blocked_by"] == []
-    assert ledger.lane_matches(GRINDER, later), "it enters free-pick on its day"
+    assert _takes(later), "it is taken on its day"
 
 
 def test_an_until_still_standing_beside_an_event_is_on_until_then_on_the_event():
@@ -92,21 +93,19 @@ def test_an_until_still_standing_beside_an_event_is_on_until_then_on_the_event()
     assert later["waiting"]["on"] == "event" and later["waiting"]["name"] == "flake-again"
 
 
-def test_a_waiting_live_check_naming_a_live_build_is_counted_under_its_lanes_waiting():
+def test_a_waiting_live_check_naming_a_live_build_waits():
     got = _read(_entry(1, f"until {TOMORROW}", kind="live-check #5"), live=lambda n: True)
     e = got["TD-001"]
     assert e["for_page"] == "live-check" and e["live"] == "yes" and e["waiting"]["on"] == "until"
-    assert ledger.lane_matches(GRINDER, ledger._unwaited(e)) and not ledger.lane_matches(GRINDER, e)
-    lanes = ledger.in_lanes([e], [{"id": "w1", "name": "w1", "lane": GRINDER, "state": "idle"}])
-    assert lanes["waiting"]["until"] == ["TD-001"]
+    assert not _takes(e)
 
 
-def test_a_recheck_build_with_a_future_until_is_in_no_lane_and_enters_free_pick_on_its_day():
+def test_a_recheck_build_with_a_future_until_is_taken_only_from_its_day():
     then = datetime.combine(TODAY + timedelta(days=1), datetime.min.time(), UTC) + timedelta(hours=1)
-    assert not ledger.lane_matches(GRINDER, _read(_entry(1, f"until {TOMORROW}"))["TD-001"])
+    assert not _takes(_read(_entry(1, f"until {TOMORROW}"))["TD-001"])
     read = ledger.entries("# Ledger\n\n" + _entry(1, f"until {TOMORROW}"), today=then.date())
     on_the_day = settle.mark_waits(read, then)[0]
-    assert "waiting" not in on_the_day and ledger.lane_matches(GRINDER, on_the_day)
+    assert "waiting" not in on_the_day and _takes(on_the_day)
 
 
 def test_an_open_id_or_a_decision_beside_a_gate_is_not_waiting():
@@ -147,7 +146,7 @@ def test_the_repo_pages_row_hovers_the_gate_and_omits_it_from_blocked_by():
         _entry(1, f"until {TOMORROW}"),
         _entry(2, "event (flake-again)", event=True),
     )
-    rows = {e["id"]: e for lst in repo_ui.ledger_lists({"ledger": {"entries": list(got.values())}}, [], None, NOW)
+    rows = {e["id"]: e for lst in repo_ui.ledger_lists({"ledger": {"entries": list(got.values())}}, [], NOW)
             for e in lst["rows"]}  # fmt: skip
     assert (
         rows["TD-001"]["wait"] == f"waits until {TOMORROW[5:]}" and rows["TD-001"]["wait_line"] == f"until {TOMORROW}"
@@ -188,16 +187,16 @@ HOSTLOG = '**Event (push-on):** the person turns push on\ncheck: host-log witnes
         (f"until {TOMORROW}", "", "until"),  # an occurrence nothing witnesses: the day of the next look
     ],
 )
-def test_a_live_checks_gate_keeps_it_out_of_the_lanes_until_it_lifts(blocked, section, on):
+def test_a_live_checks_gate_keeps_sessions_off_it_until_it_lifts(blocked, section, on):
     """A live check whose build is live waits on its gate, not its `Kind:` line (§4.4 *An entry says what it
-    waits for*, §4.9b; TD-1385): its gate marks it waiting, it stays a *live check*, and no lane takes it; the
-    same entry with the gate lifted is the lane's."""
+    waits for*, §4.9b; TD-1385): its gate marks it waiting, it stays a *live check*, and no session takes it; the
+    same entry with the gate lifted is taken."""
     head = "## TD-007: a live check\n\n**Priority:** Medium\n**Owner:** grinder\n"
     head += "**Kind:** live-check #5\n**Status:** Open\n"
     gated = head + f"**Blocked by:** {blocked}\n\n**Why:** a reason.\n" + (f"\n{section}" if section else "")
     got = _read(gated, live=lambda n: True)["TD-007"]
     assert got["live"] == "yes" and got["for_page"] == "live-check"
-    assert got["waiting"]["on"] == on and not ledger.lane_matches(GRINDER, got), "its build is live, its gate holds"
+    assert got["waiting"]["on"] == on and not _takes(got), "its build is live, its gate holds"
     lifted = _read(head + "\n**Why:** a reason.\n" + (f"\n{section}" if section else ""), live=lambda n: True)
     lifted = lifted["TD-007"]
-    assert "waiting" not in lifted and ledger.lane_matches(GRINDER, lifted), "lifted, it is the lane's"
+    assert "waiting" not in lifted and _takes(lifted), "lifted, it is taken"

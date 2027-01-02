@@ -18,6 +18,7 @@ from shiftlead.ui import repo as repo_ui
 
 pytestmark = pytest.mark.unit
 
+
 @pytest.fixture(params=[True, False], ids=["cut-over", "before"])
 def off(request, monkeypatch) -> bool:
     monkeypatch.setattr(teamstore, "first_shape_off", lambda: request.param)

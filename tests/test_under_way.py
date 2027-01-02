@@ -118,6 +118,7 @@ def test_the_marks_are_replaced_and_the_reading_given_is_left_alone():
     got = ledger.mark_taken(led, {"TD-2": {"by": "pr", "why": "#2 is a draft"}})
     assert ["taken" in e for e in got["entries"]] == [False, True]
     assert ["taken" in e for e in led["entries"]] == [True, False]
+    assert got["by_kind"]["pickable"] == 1 and got["by_kind"]["under-way"] == 1  # rebuilt over the marks
 
 
 # ── what draws it ────────────────────────────────────────────────────────────────────────────────
@@ -129,7 +130,7 @@ def _repo(entries: list[dict[str, Any]]) -> dict[str, Any]:
         "root": "/r",
         "at": NOW.isoformat(),
         "prs": {"open": []},
-        "ledger": ledger.mark_no_lane({"entries": entries}, []),
+        "ledger": {"entries": entries, "by_kind": ledger.counts(entries)},
     }
 
 
@@ -192,7 +193,7 @@ async def test_the_home_marks_claims_and_keeps_the_passs_answer(agent, tmp_path,
         "ledger": {"entries": [entry("TD-5", taken={"by": "stage", "why": "at Build, merging"})]},
     }
     reading = {"ledger": led}
-    agent._mark_lanes(root, reading)
+    agent._mark_reading(root, reading)
     marks = {e["id"]: e.get("taken", {}).get("why") for e in reading["ledger"]["entries"]}
     # before the first pass since the start the stored stage and pr marks are carried
     assert marks == {"TD-1": "claimed by live", "TD-2": None, "TD-3": None, "TD-4": None,
@@ -247,7 +248,7 @@ async def test_what_a_pass_would_offer_afresh_is_exactly_what_counts_pickable(ag
     entries = [*ENTRIES, *(entry(f"TD-{n}") for n in range(14, 18))]
     agent._taken["r"] = taken(monkeypatch) or {}
     reading = {"ledger": {"entries": entries}}
-    agent._mark_lanes(str(tmp_path / "r"), reading)
+    agent._mark_reading(str(tmp_path / "r"), reading)
     marked = reading["ledger"]["entries"]
 
     asker = _claimer("asker", "TD-0")
@@ -278,5 +279,5 @@ async def test_before_the_cut_over_nothing_is_marked(agent, tmp_path, monkeypatc
     agent._stage_teams = {"grind": "r"}
     monkeypatch.setattr(agent, "_graph", lambda: {"ao-live": _claimer("live", "TD-1")})
     reading = {"ledger": {"entries": [entry("TD-1")]}}
-    agent._mark_lanes(str(tmp_path / "r"), reading)
+    agent._mark_reading(str(tmp_path / "r"), reading)
     assert "taken" not in reading["ledger"]["entries"][0]

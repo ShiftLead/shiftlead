@@ -57,7 +57,6 @@ EXCUSED = {
     "tests/test_ui_form_answers.py": _SCRATCH.format("src/shiftlead/ui/"),
     "tests/test_ui_orphaned.py": _SCRATCH.format("src/shiftlead/ui/static/"),
     "tests/test_ui_settings.py": _SCRATCH.format("src/shiftlead/ui/"),
-    "tests/test_ui_teams.py": _SCRATCH.format("src/shiftlead/ui/static/"),
 }
 
 # conftest helpers that read this checkout's docs/ with no docs literal in the test that calls them.

@@ -212,7 +212,6 @@ def _where(card, typed):
         (_card(rows=[_row(2, "done #9204", archived=True)]), "shiftlead#9204"),
         (_card(rows=[_row(2, "stalled", pr=9205)]), "#9205"),
         (_card(group="waiting", wait={"phrase": "waits on #9206 (not live #9207)"}), "#9207"),
-        (_card(passed_over=[{"name": "w", "why": "after #9208", "holding": "shiftlead#TD-005"}]), "#9208"),
         (_card(rows=[_row(2, title="as TD-9209 says")]), "shiftlead#TD-9209"),
     ],
 )

@@ -3,7 +3,7 @@ pickable*, TD-707, built by TD-710). The clock is the home's: `ledger_seen.json`
 `{<origin>: {<id>: {at, sig}}}`, written beside each ledger reading, so the reader stays a
 function of the checkout's text. `observe` records what a fresh reading holds and marks it; `mark`
 marks a reading the clock has already seen (a carried one, or rule 6's reading at a declaration) from
-the store as it stands. A marked entry — `settling: {until}` — matches no lane (`ledger.lane_matches`),
+the store as it stands. A marked entry — `settling: {until}` — is offered to no session (`ledger.classify`),
 and its page kind is unchanged. The clock records settling only: an entry held out of the lanes is a
 `decision (<person>)` row (§4.4 *Holding an entry is a decision on it*, TD-1297), and a record's `held`
 written before that is ignored on load."""

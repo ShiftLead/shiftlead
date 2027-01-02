@@ -539,8 +539,7 @@ def classify(entry: dict[str, Any], now: datetime | None = None) -> dict[str, st
     `settling`, `waiting`, `needs_team` and `taken` marks. `page` is the page's kind (`_page`, stamped `for_page`);
     `held` the first thing, in the design's table's order, that keeps every session from it, '' where none does; `why`
     that thing in words; `counts` the kind it is counted under, `page` where nothing holds it. The team is not asked
-    here (`team_allows`). The launcher (`stage_read.pickable_on`), the counts (`counts`) and the lanes' reading
-    (`in_lanes`)
+    here (`team_allows`). The launcher (`stage_read.pickable_on`) and the counts (`counts`)
     read this and list no owner or kind of their own. `now` is what a settling window's words count from."""
     page = _page(entry)
 
@@ -659,8 +658,6 @@ def flags(entries: list[dict[str, Any]]) -> list[str]:
     return [f"{i}: {c['why']}" for kind in ("other", "evaluation") for i, c in got if c["counts"] == kind]
 
 
-
-
 # `by_kind`'s key for the entries counted *under way* (§4.4 *Work already begun is counted apart*)
 UNDER_WAY_KIND = "under-way"
 
@@ -670,8 +667,8 @@ def mark_taken(
 ) -> dict[str, Any]:
     """A ledger reading marked for the work already begun (design §4.4 *Work already begun is counted apart*): a new
     reading whose entries are copies with any old `taken` dropped and `taken` set from `taken`, `{<id>: mark}`. The
-    reading given is never changed; one with `error`, or none, is returned as it is. `by_kind` is not rebuilt here:
-    `mark_no_lane`, which the home calls next, rebuilds it over the marks. `refused` sets `start_refused`, the words
+    reading given is never changed; one with `error`, or none, is returned as it is. `by_kind` is rebuilt by `counts`
+    over the marks now on the entries (`taken`'s and the home's before it). `refused` sets `start_refused`, the words
     of a claim refused a stage's start, the same way (§4.9c act 5)."""
     if not isinstance(led, dict) or led.get("error") or not isinstance(led.get("entries"), list):
         return led
@@ -684,7 +681,7 @@ def mark_taken(
             e["taken"] = dict(mark)
         if isinstance(e, dict) and (why := (refused or {}).get(str(e.get("id")))):
             e["start_refused"] = why
-    return {**led, "entries": ents}
+    return {**led, "entries": ents, "by_kind": counts(ents)}
 
 
 def declared_teams(text: str) -> tuple[str, ...]:

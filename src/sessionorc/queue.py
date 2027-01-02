@@ -2484,8 +2484,8 @@ def reading(
     §4.4 *Waiting*, TD-918), `place` (Up next numbered from 1) and `places` (one `{repo, n}` per repo of its
     open members, numbered among that repo's Up next cards, TD-901), `would_be` (a Waiting card's `{repo, n}`
     per repo: its place in Up next once the wait ends), `start` (the `<repo>#TD-n` a **Start session** on the
-    card starts on, `_start`, TD-912), `order` (the open members in pick order: dependency, then key), `repos`,
-    `passed_over`. Cards are in key order, In progress first.
+    card starts on, `_start`, TD-912), `order` (the open members in pick order: dependency, then key), `repos`.
+    Cards are in key order, In progress first.
     **Completed** cards (`ids`, `top`, `titles`, `closed`, `pr`) are the archive's components no open
     entry touches, closed within `COMPLETED_WINDOW`, newest first. `other_work` is each live claim that
     names no open entry (`board:<key>`, a PR naming none), with its holder. `origins` maps each repo's name to its

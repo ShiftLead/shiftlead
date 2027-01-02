@@ -20,18 +20,13 @@ from test_ui_org_plus import PROBE as ORG_PROBE
 from test_ui_waiting_wiring import member
 
 from shiftlead.ui import fanout as fan_mod
-from shiftlead.ui.common import part_etag, templates
+from shiftlead.ui.common import part_etag
 from shiftlead.ui.fanout import Stream
 from shiftlead.ui.partsput import RESEND, Card, Making, Sent
 
 pytestmark = pytest.mark.unit
 
 APP = pathlib.Path(__file__).resolve().parent.parent / "src" / "shiftlead" / "ui" / "static" / "app.js"
-
-
-def lane(n: int) -> str:
-    count = {"text": str(n), "kind": "n", "title": "t"} if n else None
-    return str(templates.get_template("lanecount.html").module.span(count))
 
 
 # -- a world the server draws: a repo's line, teams with their members, the rollup --------------------------------
@@ -63,14 +58,14 @@ class World:
 
     def __init__(self) -> None:
         self.teams: dict[str, dict[str, Any]] = {}
-        self.cards: dict[str, dict[str, Any]] = {}  # id -> {"text", "count"}
+        self.cards: dict[str, dict[str, Any]] = {}  # id -> {"text"}
         self.rollup = self.line = "1"
 
     def team(self, name: str, *ids: str, repo: str = "r", **kw: Any) -> None:
         parts = {"head": "0", "summary": "0", "facet": "0", "hasfacet": True, "plus": True}
         self.teams[name] = {"repo": repo, "ids": list(ids), **parts, **kw}
         for i in ids:
-            self.cards.setdefault(i, {"text": "0", "count": 0})
+            self.cards.setdefault(i, {"text": "0"})
 
     def making(self, flat: bool = False) -> Making:
         rollup = f'<div class="rollup" data-v="{self.rollup}">{self.rollup}</div>'
@@ -93,7 +88,6 @@ class World:
                     "summary": summary_of(name, t),
                     "facet": facet_of(t),
                     "plus": f'<div class="card sc plus" data-plus="{name}">+</div>' if t["plus"] else "",
-                    "lanes": {i: lane(self.cards[i]["count"]) for i in t["ids"]},
                 }
             )
         return Making({"groups": groups, "rollup": rollup})
@@ -102,10 +96,10 @@ class World:
         c = self.cards[sid]
         html = (
             f'<div id="card-{sid}" class="card sc" data-id="{sid}" data-name="{sid}" data-rank="1" data-state="idle">'
-            f'<div class="r1"><span class="pill">{lane(c["count"])}</span></div>'
+            f'<div class="r1"><span class="pill"></span></div>'
             f'<b class="t" data-v="{c["text"]}">{c["text"]}</b></div>'
         )
-        return Card({"event": "session", "id": sid, "state": "idle", "rank": 1}, html, lane(c["count"]))
+        return Card({"event": "session", "id": sid, "state": "idle", "rank": 1}, html)
 
 
 def making(s: Sent, w: World, now: float, **kw: Any) -> tuple[dict[str, Any] | None, set[str]]:
@@ -146,7 +140,7 @@ def test_each_part_that_goes_a_b_a_is_sent_each_time():
     w.teams["t"]["head"] = "B"
     msg, _ = making(s, w, 5.0)
     assert "rollup" not in msg
-    assert [k for k in msg["groups"][1] if k in ("html", "summary", "plus", "lanes")] == ["html"]
+    assert [k for k in msg["groups"][1] if k in ("html", "summary", "plus")] == ["html"]
 
 
 def test_a_part_last_put_a_minute_ago_is_put_again_and_a_card_by_its_next_delta():
@@ -155,29 +149,15 @@ def test_a_part_last_put_a_minute_ago_is_put_again_and_a_card_by_its_next_delta(
     assert "html" not in delta(s, w, "a", RESEND - 0.1)
     msg, _ = making(s, w, RESEND)
     assert set(msg) == {"event", "groups", "rollup"}
-    assert {"html", "summary", "facet", "plus", "lanes"} <= set(msg["groups"][1])
+    assert {"html", "summary", "facet", "plus"} <= set(msg["groups"][1])
     assert "html" in delta(s, w, "a", RESEND)
-
-
-def test_a_siblings_claim_that_comes_and_goes_is_put_right():
-    w, s = two()
-    w.cards["a"]["count"] = 2  # a sibling's claim: the making moves the pill with no delta of a's
-    msg, _ = making(s, w, 1.0)
-    assert msg["groups"][1]["lanes"]["a"] == lane(2)
-    w.cards["a"]["count"] = 0  # …and goes: a's own card is the one already put, and is not sent
-    assert "html" not in delta(s, w, "a", 2.0)
-    msg, _ = making(s, w, 3.0)
-    assert msg["groups"][1]["lanes"]["a"] == ""  # so the making says it
-    w.cards["a"]["count"] = 3
-    assert "html" in delta(s, w, "a", 4.0)  # a card put with the count its item's lanes now has…
-    assert making(s, w, 5.0) == (None, set())  # …so the next making is sent to nobody
 
 
 def test_a_card_whose_item_changed_is_redrawn_and_a_first_list_only_noted():
     w, s = two()
     w.teams["t"]["repo"] = "other"
     msg, again = making(s, w, 1.0)
-    assert again == {"a", "b"} and set(msg["groups"][1]) >= {"html", "summary", "plus", "lanes"}  # a new item: whole
+    assert again == {"a", "b"} and set(msg["groups"][1]) >= {"html", "summary", "plus"}  # a new item: whole
     assert "a" not in s.cards and "z" in s.cards
     w.teams["t"]["repo"] = "r"
     msg, again = making(s, w, 2.0)
@@ -262,8 +242,8 @@ async def test_one_teams_claim_sends_the_list_whole_and_that_teams_parts_alone(h
     (made,) = [e for e in sent(page) if "groups" in e]
     by_key = {g["key"]: g for g in made["groups"]}
     assert {"team:grind", "team:db"} <= set(by_key)
-    assert not {"html", "summary", "plus", "lanes"} & set(by_key["team:db"])
-    assert {"html", "summary", "lanes"} & set(by_key["team:grind"])
+    assert not {"html", "summary", "plus"} & set(by_key["team:db"])
+    assert {"html", "summary"} & set(by_key["team:grind"])
 
 
 # -- the page, fed by the server's own messages, under node ----------------------------------------------------
@@ -425,8 +405,6 @@ def change_a_part(rnd: random.Random, w: World, op: str, team: str, sid: str) ->
     """A move that changes what one part draws."""
     if op == "text":
         w.cards[sid]["text"] = rnd.choice("xy")
-    elif op == "count":
-        w.cards[sid]["count"] = rnd.randrange(3)
     elif op in ("head", "summary", "facet"):
         w.teams[team][op] = rnd.choice("xy")
     elif op == "hasfacet":
@@ -445,7 +423,7 @@ def move_at_random(rnd: random.Random, some: Page, every: Page, new_id: str) -> 
     """One random move of the world `some` and `every` draw, and the delta, if any, that says it."""
     w = some.w
     parts = ("head", "summary", "facet", "hasfacet", "plus", "line", "rollup")
-    ops = ("text", "count", *parts, "move", "repo", "gone", "new", "delta")
+    ops = ("text", *parts, "move", "repo", "gone", "new", "delta")
     op = rnd.choice(ops)
     team = rnd.choice(sorted(w.teams))
     sid = rnd.choice(sorted(w.cards))
@@ -462,10 +440,10 @@ def move_at_random(rnd: random.Random, some: Page, every: Page, new_id: str) -> 
             every.steps.append({"event": "gone", "id": sid})
     elif op == "new":
         sid = new_id
-        w.cards[sid] = {"text": "0", "count": 0}
+        w.cards[sid] = {"text": "0"}
         w.teams[team]["ids"].append(sid)
         some.card(sid, reshaped=True)
-    says = op == "delta" or (op in ("text", "count") and rnd.random() < 0.7)
+    says = op == "delta" or (op == "text" and rnd.random() < 0.7)
     if says and sid in w.cards:
         some.card(sid, reshaped=rnd.random() < 0.2)
 

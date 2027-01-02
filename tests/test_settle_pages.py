@@ -52,12 +52,12 @@ def test_the_marks_words_and_the_settle_field_parse():
 
 @pytest.mark.unit
 def test_a_marked_row_carries_its_words_and_no_press(tmp_path):
-    rows = {e["id"]: e for x in ledger_lists(_marked(str(tmp_path)), [], None, T0) for e in x["rows"]}
+    rows = {e["id"]: e for x in ledger_lists(_marked(str(tmp_path)), [], T0) for e in x["rows"]}
     assert (rows["TD-301"]["settle"], rows["TD-310"]["settle"], rows["TD-311"]["settle"]) == ("settles in 7m", "", "")
     assert all("settle_mark" not in e for e in rows.values()), "no Hold or Release to give (TD-1297)"
     # the claim's *held by* keeps its key
     assert rows["TD-310"]["held"] == ""
-    lists = ledger_lists(_marked(str(tmp_path)), [], None, T0 + timedelta(minutes=8))
+    lists = ledger_lists(_marked(str(tmp_path)), [], T0 + timedelta(minutes=8))
     late = {e["id"]: e for x in lists for e in x["rows"]}
     assert late["TD-301"]["settle"] == "", "a window that ran out says nothing"
 

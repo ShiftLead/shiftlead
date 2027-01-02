@@ -78,8 +78,6 @@ async def test_the_home_refuses_the_lift_and_offers_no_pair(agent, repo, monkeyp
 
 @pytest.mark.unit
 @pytest.mark.parametrize("word", [*WORDS, "anchor"])
-def test_no_lane_marks_it_and_no_stage_is_offered_it(word):
+def test_no_stage_is_offered_it(word):
     entry = {"id": "TD-1", "for_page": "design", "kind": "design-first", "owner": word, "pickable": "yes"}
     assert not stage_read.pickable_on(entry, "ao-grind")
-    if word != "anchor":
-        assert ledger.lane_gap(entry, [(["free-pick"], "ao-grind")]) is None

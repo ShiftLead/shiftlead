@@ -1,7 +1,6 @@
 """td-max's seat half, the readings (design §6 rule 3 *An extra seat*, §4.9 *A scaled seat holds its review stage*;
-TD-1547 slice 1): rule 3's cause pass never fills an extra seat and the `asks` linger never closes one; a seat's
-extras' fills are a `FILL_CEILING` group apart from the seats sharing their controller; and the shape samples a live
-extra seat in its seat's review stage, the stage's queue the union of the seat's records' waiting asks."""
+TD-1547 slice 1): rule 3's cause pass never fills an extra seat and the `asks` linger never closes one; and a seat's
+extras' fills are a `FILL_CEILING` group apart from the seats sharing their controller."""
 
 from __future__ import annotations
 
@@ -98,40 +97,6 @@ async def test_a_seats_extras_fills_never_count_toward_its_own_fill_ceiling(agen
     replays.clear()
     await agent._fill(own, NOW, list(agent.sessions.values()))
     assert replays == [] and own.restart_ceiling and own.restart_ceiling["why"] == "fill"
-
-
-async def test_the_shape_samples_a_live_extra_seat_in_its_seats_stage_and_adds_its_queue(agent, tmp_path):
-    await park_ticks(agent)
-    root = str(tmp_path / "repo")
-    agent._repos[root] = {"name": "repo", "ledger": {"entries": []}}
-
-    def rec(name, role, **kw):
-        s = Session(id=f"ao-x-{name}", name=name, kind="interactive", adapter="claude-code", dir=f"/w/{name}")
-        s.team, s.role, s.unattended, s.state, s.repo, s.host = "grind", role, True, "idle", root, agent.host
-        for k, v in kw.items():
-            setattr(s, k, v)
-        agent.sessions[s.id] = s
-        return s
-
-    mgr = rec("mgr", "manager", seat={}, capabilities=["control"])
-    rec("g1", "grinder", lane=["free-pick"], controllers=[mgr.id], review={"reader": "tl", "held": ["**"]})
-    tl = rec("tl", "techlead", seat={"trigger": "asks"}, controllers=[mgr.id], state="working")
-    extra = rec("tl-2", "techlead", seat={"trigger": "asks"}, controllers=[mgr.id], scale={"line": "tl"})
-    held = rec("tl-3", "techlead", seat={"trigger": "asks"}, controllers=[mgr.id], scale={"line": "tl"})
-    held.state = "closed"
-    _ask(tl, 1, pr=9, at=NOW - timedelta(hours=1))
-    _ask(extra, 1, pr=10, at=NOW - timedelta(hours=3))
-    _ask(held, 1, pr=11, at=NOW - timedelta(minutes=30))  # left on a held extra: still the seat's queue
-    gone = rec("tl-4", "techlead", seat={"trigger": "asks"}, controllers=[mgr.id], scale={"line": "tl"})
-    gone.state, gone.superseded_by = "closed", "ao-x-tl-9"
-    _ask(gone, 1, pr=12, at=NOW - timedelta(hours=9))  # a superseded record's mail is its successor's
-    assert agent._shape_pass(NOW) is True
-    day = agent._shape["days"][NOW.astimezone().date().isoformat()]["grind"]
-    assert day["records"][extra.id]["minutes"] == {"idle_with_work": 1}  # sampled in the review stage
-    assert held.id not in day["records"]  # a held extra, with no pane, is not sampled
-    review = day["queues"]["review"]
-    assert review["depth_sum"] == 3 and review["past_bound"] == 1  # three records' asks; the extra's 3h one past 2h
-    assert review["oldest_max"] == 3 * 3600  # the oldest of the union, the extra's
 
 
 async def test_an_idle_extra_seat_is_nudged_for_the_asks_waiting_on_it(agent):

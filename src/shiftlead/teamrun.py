@@ -636,8 +636,6 @@ def repos_via(call: Call) -> orgmod.ReposOf:
 NO_STOP_NOW = "after the switch-over Wind down ends no session: a stop time is the harder stop"
 
 
-
-
 def keep_mail_for(
     call: Call, verdicts: Mapping[str, Mapping[str, Any]], caller: str | None
 ) -> tuple[set[str], list[str]]:
@@ -1533,8 +1531,8 @@ def in_repo(sessions: Collection[Mapping[str, Any]], root: str | Path) -> list[M
 
 
 def serviced(root: str | Path, sessions: Collection[Mapping[str, Any]], homes: Mapping[str, Any] | None = None) -> bool:
-    """Whether a team services the repo: one of its records here carries a team (§4.4 *In a team's
-    lanes*, `repo_lanes`' teams). A repo none does has no lane for a red PR's order, which is then an
+    """Whether a team services the repo: one of its records here carries a team. A repo
+    none does has no team to take a red PR's order, which is then an
     Inbox row (§4.5a *Inbox row: red PR*, TD-613)."""
     return workorders_mod.serviced(root, sessions, homes)
 
@@ -2070,6 +2068,7 @@ def members_view(
     name: str,
     sessions: list[dict[str, Any]],
     roles: list[str] | None = None,
+    lane_why: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """The Members dialog's listing: the manager, the techlead seat, and each member entry as the
     definition writes it — role · name · lane · count — with the sessions holding it and their
@@ -2082,7 +2081,7 @@ def members_view(
     with nothing live whose size is above its count (*· from the next Start*, §4.9 *A team's size*,
     TD-1165): **− / +** are live on every team, a repo's included. Each member entry, the manager, the techlead
     seat and each of `seats` carries `up_to` (`_up_to`), the **up to** field's reading (§4.5a *Members dialog*
-    **up to**, td-max, TD-1545)."""
+    **up to**, td-max, TD-1545); `lane_why` is the member lines whose lane is in no stage (`lane_refusals`)."""
     team = teams.find(org, name)
     twice = team.twice_named()
     mine = crew(name, sessions)
@@ -2100,7 +2099,7 @@ def members_view(
     scaled = {x["name"]: x for x in scale_lines(team, sessions)}
 
     def up_to(n: str) -> dict[str, Any]:
-        got = _up_to(team, n, [held(x) for x in team.extra_names(n)])
+        got = _up_to(team, n, (lane_why or {}).get(n, ""), [held(x) for x in team.extra_names(n)])
         # the line read as its range and extras, its newest fill or stop beside it (§4.9 *What the person sees*)
         if n in scaled and not got["why"]:
             got.update(range=scaled[n]["range"], last=scaled[n]["last"])
@@ -2152,14 +2151,14 @@ def members_view(
     return out
 
 
-def _up_to(team: orgmod.TeamDef, name: str, extras: list[dict[str, Any]]) -> dict[str, Any]:
+def _up_to(team: orgmod.TeamDef, name: str, lane_why: str, extras: list[dict[str, Any]]) -> dict[str, Any]:
     """The Members dialog's **up to** field for the line or seat `name` (§4.5a *Members dialog* **up to**, §4.9
     *Scaling with the work*): `value` the written ceiling, `0` on one stored at `0`, the default ceiling (its size
     + 2, `default` true) where none is written and the team is on td-max, None — blank — on a team at `off`;
     `why`, in the dialog's short words, where it may not scale (the field drawn disabled, no value); `size` the
     sessions it runs at its size; `extras` its extras' names and states as `extra_names` gives them, the
     highest-placed last, so a lowered field's confirm can name the live ones it winds down."""
-    why = team.scale_refusal(name)
+    why = team.scale_refusal(name) or ("its lane has no queue to read" if lane_why else "")
     out: dict[str, Any] = {"why": why, "value": None, "default": False, "size": team._sized(name), "extras": []}
     if why:
         return out
@@ -2169,6 +2168,17 @@ def _up_to(team: orgmod.TeamDef, name: str, extras: list[dict[str, Any]]) -> dic
     elif team.max != "off":
         out.update(value=team._sized(name) + 2, default=True)
     return out
+
+
+def lane_refusals(call: Call, org: orgmod.Org, name: str, host: str) -> dict[str, str]:
+    """Each member line of `name` whose lane, with no flow, is in no stage (`_plan_lane_refusal`), read on one
+    plan: the dialog draws its **up to** disabled. {} where the plan cannot be read — the write says why."""
+    team = teams.find(org, name)
+    try:
+        plan = teams.plan(org, name, host or hosts.local_host().name, files=files_via(call))
+    except (teams.TeamError, ValueError, OSError):
+        return {}
+    return {m.name: why for m in team.members if (why := _plan_lane_refusal(team, plan, m.name))}
 
 
 def _names(org: orgmod.Org, name: str) -> list[str]:
@@ -2609,7 +2619,7 @@ def set_max(call: Call, org: orgmod.Org, name: str, line: str, n: int | str, hos
         return _reconcile_live(call, org, name, got, host, out)
     if isinstance(n, bool) or not isinstance(n, int) or n < 0:
         raise teams.TeamError(f"{line}: an up to is a whole number of sessions, 0 or more, not {n!r}")
-    if why := max_refusal(team, line):
+    if why := max_refusal(team, line) or _lane_refusal(call, org, name, line, host):
         raise teams.TeamError(why)
     size = len(team.line(line).names()) if any(m.name == line for m in team.members) else 1
     stored = n if n > size else 0  # at or below the size: no scaling at any size, and nothing clears the key
@@ -2624,16 +2634,41 @@ def set_max(call: Call, org: orgmod.Org, name: str, line: str, n: int | str, hos
     return _reconcile_live(call, org, name, got, host, out)
 
 
-def set_aside_max(team: orgmod.TeamDef) -> list[tuple[str, str]]:
+def _lane_refusal(call: Call, org: orgmod.Org, name: str, line: str, host: str) -> str:
+    """A worker line whose lane is in no stage takes no **up to** (§4.9 *Scaling with the work*): with no flow,
+    its compiled lane gives no stage (`teams.lane_has_stage`, a hunter's area lane) — *hunt's lane is in no stage:
+    its lane has no queue to read*. "" for a seat, under a flow (which sits out a line in no stage, so it
+    writes no extra), and where the plan cannot be read: the setting is written and the next Start says why."""
+    if not any(m.name == line for m in teams.find(org, name).members):
+        return ""
+    try:
+        plan = teams.plan(org, name, host or hosts.local_host().name, files=files_via(call))
+    except (teams.TeamError, ValueError, OSError):
+        return ""
+    return _plan_lane_refusal(teams.find(org, name), plan, line)
+
+
+def _plan_lane_refusal(team: orgmod.TeamDef, plan: teams.Plan, line: str) -> str:
+    """`_lane_refusal` on a plan already made: the member line `line`'s compiled lane, with no flow, in no stage."""
+    if not any(m.name == line for m in team.members):
+        return ""
+    lanes = [x.lane for x in plan.members if x.name in team.line(line).names()]
+    if plan.flow is None and lanes and not teams.lane_has_stage(lanes[-1]):
+        return f"{line}'s lane is in no stage: its lane has no queue to read"
+    return ""
+
+
+def set_aside_max(team: orgmod.TeamDef, plan: teams.Plan | None = None) -> list[tuple[str, str]]:
     """Each `teams.<team>.max` key already in `settings.yml` that names what may not scale, with its reason in
     `max_refusal`'s words (§4.9 *Scaling with the work*, *What does not*): set aside — `ceiling` reads it as no
-    scaling and no extra is written for it — and said by `ao org check` and the team's settings line. A team at
-    `off` or with no `max` key sets nothing aside."""
+    scaling and no extra is written for it — and said by `ao org check` and the team's settings line. `plan`
+    (the team's, when the caller made one) adds a worker line whose lane is in no stage; without it that case
+    is the next Start's to say. A team at `off` or with no `max` key sets nothing aside."""
     if not isinstance(team.max, dict):
         return []
     out: list[tuple[str, str]] = []
     for key in team.max:
-        why = max_refusal(team, key)
+        why = max_refusal(team, key) or (_plan_lane_refusal(team, plan, key) if plan is not None else "")
         if why:
             out.append((key, why))
     return out

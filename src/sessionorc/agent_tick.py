@@ -1136,9 +1136,8 @@ class TickMixin:
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Rule 13's decided board lines (design §6 *Stuck work*, TD-1496): the `board:` entries of `stuck` and
         `stuck_open` this tick. A repo read against origin is read whole: each open work order's `stuck_open`
-        moved (`stuck.opened`) and its actors read — its lease holders while one holds it, else its lanes'
-        records, *no lane takes it* where
-        none does; a line no longer among its orders drops. A repo whose board fell back to the checkout closes
+        moved (`stuck.opened`) and its actors read — its lease holders while one holds it, else its job
+        (`_job_order`); a line no longer among its orders drops. A repo whose board fell back to the checkout closes
         only the lines it carries closed; one unread (no reading yet, or an errored board) keeps its entries
         exactly as stored; a repo that left the roster drops its entries. A line whose `Context:` entry the person
         is asked about (`stuck.asked_refs`) is not read: its `stuck_open` is still moved, with `asked` set, and it
@@ -1207,8 +1206,7 @@ class TickMixin:
         repo: str = "",
     ) -> tuple[dict[str, Any], list[stuck_mod.Actor]] | None:
         """One work order's `stuck` reading (§6 rule 13), with the actors it was read from: its holders while one
-        holds it, else its lanes' records — or *no lane takes it* (no actors). After the cut-over a line nobody holds is
-        read against its job instead (`_job_order`). None while it is not stuck."""
+        holds it; a line nobody holds is read against its job (`_job_order`). None while it is not stuck."""
         key = order["id"]
 
         def one(sid: str) -> stuck_mod.Actor:

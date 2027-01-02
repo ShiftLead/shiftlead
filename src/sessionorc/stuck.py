@@ -2,7 +2,7 @@
 able to act on it, read at the home each tick.
 
 The work is of three kinds, each with its **actors**: an open `ask` to a session (its addressees, each walked to
-its newest record), a decided board line waiting on a session (its holders, else its lanes' records) and, after the
+its newest record), a decided board line waiting on a session (its holders, else its job) and, after the
 cut-over, an open pull request (TD-3152: the holder of the record that carries it, the sessions it waits behind for a
 place, or the live sessions that hold it). This module holds the parts that need no host agent: which asks are open
 (`open_asks`), whether one actor is acting and, where it is not, its reason and its clock (`judge`), and the work's
@@ -345,10 +345,9 @@ def orders(reading: Mapping[str, Any], repo: str = "") -> list[dict[str, Any]]:
 
 def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]]:
     """A repo reading's decided board lines as rule 13 reads them, each `{id, entry}`: its stored `work_orders`'
-    `board:<key>` orders, the joined list `ao repo` prints (§6 rule 6 *save a design's answer*, TD-1705), so
-    `lane_records` sees a design's answer's `lane` and `for` and never hands it to a free-pick lane (TD-1924). A
+    `board:<key>` orders, the list `ao repo` prints. A
     reading with no stored orders list falls back to its boards (`workorders.orders`, each through
-    `workorders.entry`), unjoined."""
+    `workorders.entry`)."""
     wos = reading.get("work_orders")
     stored = wos.get("orders") if isinstance(wos, Mapping) else None
     if isinstance(stored, list):

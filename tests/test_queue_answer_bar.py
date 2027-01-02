@@ -154,11 +154,18 @@ def test_a_board_decide_draws_its_answers_answer_then_open_and_its_dots(tmp_path
 def test_an_act_lines_answer_leaves_its_dots_for_slot_two(tmp_path, monkeypatch):
     a, _ = board_world(tmp_path, monkeypatch)
     html = card(a, "do")
-    assert slots(html) == ["Done", "Not clear", "Answer…", RIGHT, "Open", DOTS]
+    assert slots(html) == ["Done", "Have a session do it", "Not clear", "Answer…", RIGHT, "Open", DOTS]
     assert re.findall(r'role="menuitem"[^>]*>([^<]*)<', bar(html)) == ["Open board"], "Answer… left its ⋯"
     bare_heading(html)
     # with no editor link its ⋯ would hold nothing, so none is drawn
-    assert slots(card({**a, "editor": None}, "do")) == ["Done", "Not clear", "Answer…", RIGHT, "Open"]
+    assert slots(card({**a, "editor": None}, "do")) == [
+        "Done",
+        "Have a session do it",
+        "Not clear",
+        "Answer…",
+        RIGHT,
+        "Open",
+    ]
     # the Inbox's own row keeps its Reply and Done in its footer, no bar
     page = inbox(a)
     assert "qabar" not in page and ">Reply</button>" in page

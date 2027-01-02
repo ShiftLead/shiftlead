@@ -147,7 +147,7 @@ def test_the_check_passes_a_rule_that_names_its_sides(rule):
 
 
 def test_every_row_of_a_spend_table_carries_the_class_the_narrow_rule_names():
-    for name in ("spend_part.html", "shape_part.html"):
+    for name in ("spend_part.html",):
         bodies = re.findall(r"<tbody>.*?</tbody>", (TEMPLATES / name).read_text(), flags=re.S)
         rows = [r for body in bodies for r in re.findall(r"<tr[^\n]{0,60}", body)]
         assert rows and all(r.startswith('<tr class="sprow') for r in rows), (name, rows)

@@ -6,8 +6,6 @@ ended*, and rule 8 replays no run-only record at all."""
 
 from __future__ import annotations
 
-from datetime import datetime
-
 import pytest
 from conftest import park_ticks, wait_for
 from test_cli_teams import creates, started, world  # noqa: F401 — the fixture, by name
@@ -145,20 +143,6 @@ def _team(lead: str = "idle", **extra):
 def test_a_live_run_only_member_is_crew():
     g1, extra, manager = _team(out_of_work=None, state="working")
     assert extra in work.crew([g1, extra, manager])
-
-
-async def test_the_team_s_shape_samples_a_live_run_only_member(agent, tmp_path):
-    await park_ticks(agent)
-    root = str(tmp_path)
-    agent._repos[root] = {"name": "repo", "ledger": {"entries": []}}
-    g1, extra, manager = _team(lead="closed", role="grinder", lane=["free-pick"], repo=root)
-    g1.state = "closed"
-    for r in (g1, extra, manager):
-        r.host, r.adapter = agent.host, "composer0"
-        agent.sessions[r.id] = r
-    now = datetime.now().astimezone()
-    assert agent._shape_pass(now), "a team whose one live crew record is run-only is running"
-    assert extra.id in agent._shape["days"][now.date().isoformat()]["g"]["records"]
 
 
 @pytest.mark.unit

@@ -2688,7 +2688,7 @@ NO_AGENT_CADENCE = "no agent-cadence checkout in the roster: clone ShiftLead/age
 
 def _repo_line(r: dict[str, Any], off: bool = False) -> str:
     """One repo's numbers on a line (design §4.7 `ao repo`): its PRs and its ledger, each *could not
-    look* when its last read failed, with the reading's age. `off`, the cut-over's marker, leaves *no lane* out."""
+    look* when its last read failed, with the reading's age. `off`, the cut-over's marker, says *under way* too."""
     prs, led = r.get("prs") or {}, r.get("ledger") or {}
     if prs.get("open") is None:
         pr_part = f"PRs: could not look ({prs.get('error') or 'not read yet'})"
@@ -2729,9 +2729,7 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         # stands: an entry each, and no work order among them (§4.4 *Whether a session can take an entry is one answer*)
         # only after the cut-over is work *under way* (§4.4 *Work already begun is counted apart*)
         said = [
-            f"{k.get(key, 0)} {word}"
-            for key, word in ledger_mod.KIND_LABELS
-            if off or key != ledger_mod.UNDER_WAY_KIND
+            f"{k.get(key, 0)} {word}" for key, word in ledger_mod.KIND_LABELS if off or key != ledger_mod.UNDER_WAY_KIND
         ]
         led_part = f"{len(led['entries'])} open entries{decided}: {', '.join(said)}"
         if led.get("error"):
@@ -3406,18 +3404,25 @@ def _team_setting_line(
         parts.append(f"balance {_balance_words(t['balance'])}")
     if words := teamrun.size_words(t.get("size"), team):  # §4.9 *A team's size*: a line its size differs on
         parts.append("size " + ", ".join(words))
-    parts += [f"max.{key} set aside: {why}" for key, why in _max_set_aside(t, team)]
+    parts += [f"max.{key} set aside: {why}" for key, why in _max_set_aside(t, team, org)]
     return f"{_shown_as(name, t.get('label'))}: " + " · ".join(parts)
 
 
-def _max_set_aside(t: dict[str, Any], team: orgmod.TeamDef | None) -> list[tuple[str, str]]:
+def _max_set_aside(t: dict[str, Any], team: orgmod.TeamDef | None, org: orgmod.Org | None) -> list[tuple[str, str]]:
     """The settings line's half of `teamrun.set_aside_max` (§4.9 *Scaling with the work*, *What does not*): the
-    file's `max` keys, read against the definition — none without one, as `size_words` says the number alone."""
+    file's `max` keys, read against the definition — none without one, as `size_words` says the number alone.
+    With the org, a key on a member line the name allows is read against the team's plan too (a lane in no
+    stage), where the plan can be made here."""
     if team is None or not isinstance(t.get("max"), dict):
         return []
     # the file's keys as `with_settings` reads them (a whole number each), so `ao org check` says the same
     team = replace(team, max={str(k): v for k, v in t["max"].items() if isinstance(v, int) and not isinstance(v, bool)})
-    return teamrun.set_aside_max(team)
+    plan = None
+    if org is not None and any(m.name in team.max and not teamrun.max_refusal(team, m.name) for m in team.members):
+        with contextlib.suppress(teams.TeamError, ValueError, OSError, AgentError, AgentUnavailable):
+            org = replace(org, teams={**org.teams, team.name: team})
+            plan = teams.plan(org, team.name, hosts.local_host().name, files=teamrun.files_via(call_sync))
+    return teamrun.set_aside_max(team, plan)
 
 
 def _schedule_words(t: dict[str, Any]) -> str:

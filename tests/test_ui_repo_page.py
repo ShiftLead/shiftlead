@@ -223,54 +223,6 @@ def test_a_live_check_row_says_whether_its_build_is_live(tmp_path, monkeypatch):
     assert "live" not in row[: row.index("</div>")]
 
 
-@pytest.mark.first_shape
-def test_the_count_line_carries_the_lanes_line_of_each_team_servicing_the_repo(tmp_path, monkeypatch):
-    """§4.5 screen 11 (§4.4 *In a team's lanes*, TD-361): the Technical debt heading's count line has
-    its lanes line once per team servicing the repo, from the one reader; the lists are not split."""
-    root = str(tmp_path / "samscrape")
-    r = reading(root)
-    for x in r["ledger"]["entries"]:
-        x["pickable"] = "yes"
-    fleet = [rec("tdgrind-1", root, lane=["free-pick", "owner:grinder"])]
-    c = client(monkeypatch, tmp_path, fake({root: r}, fleet))
-    html = c.get("/repo/samscrape").text
-    debt = html[html.index('id="debt"') :]
-    line = debt[debt.index('class="meta laneline"') :].split("</div>")[0]
-    assert "in grind's lanes: " in line and 'href="#debt-pickable"' in line
-    assert debt.count('class="meta laneline"') == 1
-    fleet[0].pop("lane")
-    assert 'class="meta laneline"' not in c.get("/repo/samscrape").text  # no lane on any record: none drawn
-
-
-def _held_elsewhere(tmp_path):
-    """TD-364: a grind member out of work on `[free-pick, owner:grinder]`, and a live record of the
-    same repo in another team holding every grinder entry claimed."""
-    root = str(tmp_path / "samscrape")
-    r = reading(root)
-    for x in r["ledger"]["entries"]:
-        x.update(pickable="yes", kind="build")
-    ids = [x["id"] for x in r["ledger"]["entries"] if x["owner"] == "grinder"]
-    oow = {"at": _iso(NOW), "why": "nothing pickable"}
-    fleet = [
-        rec("g1", root, state="idle", lane=["free-pick", "owner:grinder"], out_of_work=oow),
-        rec("h1", root, team="other", progress=[{"ref": i, "status": "claimed"} for i in ids]),
-    ]
-    return root, r, fleet
-
-
-@pytest.mark.first_shape
-def test_the_team_card_reads_what_is_held_across_the_fleet_not_its_members_alone(tmp_path, monkeypatch):
-    """§4.4 *In a team's lanes* (TD-361, TD-364): what is held is read from every live record of the
-    repo, so a member out of work is not warned for entries a record outside its team holds — through
-    `team_groups`, the card's own caller; with nobody holding them it is."""
-    root, r, fleet = _held_elsewhere(tmp_path)
-    c = client(monkeypatch, tmp_path, fake({root: r}, fleet))
-    html = c.get("/repo/samscrape").text
-    assert "in grind's lanes: " in html and "lanewarn" not in html
-    fleet[1]["progress"] = []
-    assert "g1</a> out of work with 6 in its lane" in c.get("/repo/samscrape").text
-
-
 ORDER = {
     "id": "board:1a2b3c4d",
     "title": "Keep the nightly backup?",
@@ -283,68 +235,33 @@ ORDER = {
 }
 
 
-@pytest.mark.parametrize(
-    "before", [pytest.param(True, marks=pytest.mark.first_shape, id="first"), pytest.param(False, id="switched")]
-)
-def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds_it(tmp_path, monkeypatch, before):
+def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds_it(tmp_path, monkeypatch):
     """TD-384 slice 2 (§4.5a *Repo page: decided lines*): a work order heads the *pickable* list —
-    `board:<key>`, its head text, *decided <answer> · <date>*, *pickable by <team>* or *held by* —
-    is counted in the kind bar's *pickable* and the lanes line, and not in the priorities."""
+    `board:<key>`, its head text, *decided <answer> · <date>*, *held by* where a record holds it —
+    is counted in the kind bar's *pickable*, and not in the priorities."""
     from shiftlead.ui.app import ledger_lists, repo_facet
 
     root = str(tmp_path / "samscrape")
     r = {**reading(root), "work_orders": {"orders": [ORDER]}}
-    lists = {
-        x["key"]: x for x in ledger_lists(r, [], {"grind": {"orders": ["board:1a2b3c4d"], "pickable": ["TD-301"]}})
-    }
+    lists = {x["key"]: x for x in ledger_lists(r, [])}
     first = lists["pickable"]["rows"][0]
-    assert (first["id"], first["pickable_by"], first["held"]) == ("board:1a2b3c4d", ["grind"], "")
+    assert (first["id"], first["held"]) == ("board:1a2b3c4d", "")
     assert [e["id"] for e in lists["pickable"]["rows"][1:3]] == ["TD-301", "TD-310"]
     held = ledger_lists(r, [{"ref": "board:1a2b3c4d", "members": [{"name": "g1"}]}])
     assert held[0]["rows"][0]["held"] == "g1"
-    # the ledger unread: the order still draws, and says nothing of lanes nobody could read
+    # the ledger unread: the order still draws
     unread = {**r, "ledger": {**r["ledger"], "entries": None}}
-    (order,) = ledger_lists(unread, [], {})[0]["rows"]
-    assert order["id"] == "board:1a2b3c4d" and order["pickable_by"] is None
+    (order,) = ledger_lists(unread, [])[0]["rows"]
+    assert order["id"] == "board:1a2b3c4d"
     facet = repo_facet(r, NOW)["ledger"]
     assert {b["key"]: b["n"] for b in facet["kind"]}["pickable"] == 6  # a work order is in no kind (TD-3487)
     assert sum(b["n"] for b in facet["priority"]) == 7  # the ledger's own seven, the order not among them
 
-    fleet = [rec("g1", root, lane=["free-pick"])]
-    c = client(monkeypatch, tmp_path, fake({root: r}, fleet))
+    c = client(monkeypatch, tmp_path, fake({root: r}, [rec("g1", root)]))
     html = c.get("/repo/samscrape").text
     debt = html[html.index('id="debt"') :]
     assert debt.index("board:1a2b3c4d") < debt.index("TD-301")
     assert "decided keep · 2026-10-03" in debt
-    if not before:  # who takes it by lane, and the lanes line, are the first shape's
-        return
-    assert "pickable by grind" in debt
-    # the lanes line: six pickable and no work order among them (TD-3487): the ledger's six by owner
-    assert "6 pickable · 0 in grind&#39;s lanes · grinder 6" in re.findall(r"\d+ pickable · [^<\"]*", html)
-
-
-@pytest.mark.parametrize(
-    "before", [pytest.param(True, marks=pytest.mark.first_shape, id="first"), pytest.param(False, id="switched")]
-)
-def test_a_designs_answer_is_drawn_for_its_designer_from_the_stored_order(tmp_path, monkeypatch, before):
-    """TD-1705 step 4 (§4.5a *Repo page: decided lines*): a decided line whose stored order the join routed to the
-    `design-first` lanes reads its fields there — *pickable by <team>* from the lanes, which take it by its `for`,
-    and *for <designer>*, the record's name — never re-derived from the board."""
-    from shiftlead.ui.app import ledger_lists
-
-    root = str(tmp_path / "samscrape")
-    routed = {**ORDER, "lane": "design-first", "design": "TD-301", "owner": "designer", "for": "ao-d1"}
-    r = {**reading(root), "work_orders": {"orders": [routed]}}
-    first = ledger_lists(r, [], {"grind": {"orders": ["board:1a2b3c4d"]}}, NOW, {"ao-d1": "designer-1"})[0]["rows"][0]
-    assert (first["id"], first["pickable_by"], first["for_name"]) == ("board:1a2b3c4d", ["grind"], "designer-1")
-    assert ledger_lists(r, [], None, NOW)[0]["rows"][0]["for_name"] == "ao-d1"  # no name known: the address
-    assert "for_name" not in ledger_lists({**r, "work_orders": {"orders": [ORDER]}}, [], None, NOW)[0]["rows"][0]
-    fleet = [rec("g1", root, lane=["free-pick"]), {**rec("ao-d1", root, lane=["design-first"]), "name": "designer-1"}]
-    html = client(monkeypatch, tmp_path, fake({root: r}, fleet)).get("/repo/samscrape").text
-    debt = html[html.index('id="debt"') :]
-    assert "for designer-1" in debt
-    if before:  # *pickable by <team>* is read from the lanes
-        assert "pickable by grind" in debt
 
 
 def test_a_claimed_work_order_is_in_motion_with_the_lines_head_text():

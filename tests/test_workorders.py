@@ -89,16 +89,6 @@ def test_no_board_is_no_work_orders_and_a_board_that_will_not_read_says_so(tmp_p
 
 
 @pytest.mark.unit
-def test_a_work_order_is_in_every_free_pick_lane_whatever_its_owner_words_and_in_no_other():
-    e = workorders.entry({"id": "board:0123abcd", "title": "t", "decided": {"text": "keep", "date": "2026-10-03"}})
-    assert ledger_mod.lane_matches(["free-pick"], e)
-    assert ledger_mod.lane_matches(["free-pick", "owner:grinder"], e)
-    assert not ledger_mod.lane_matches(["design-first"], e)
-    assert not ledger_mod.lane_matches(["owner:grinder"], e)
-    assert not ledger_mod.lane_matches(["free-pick"], {**e, "pickable": "no"})
-
-
-@pytest.mark.unit
 def test_the_fetch_read_falls_back_to_a_plain_one(tmp_path, monkeypatch):
     """No origin to fetch (a scratch repo): the fetch fails, the checkout's board is read, and the
     line is listed either way."""
@@ -433,16 +423,6 @@ def test_an_idle_holder_is_told_once_then_after_a_second_bound_the_pr_is_an_orde
     assert again[0] == [] and len(again[2]) == 1
     # green: the memory goes with it
     assert workorders.red_prs([{"number": 1573, "checks": "green"}], [holder], T0 + 2 * HOUR, told, HOUR)[1] == {}
-
-
-@pytest.mark.unit
-def test_a_red_pr_order_is_every_free_pick_lanes():
-    """§4.9b *No anchor seat* (TD-757): the grinders' pick list, whatever owner words stand beside it."""
-    o = workorders.pr_order(_red())
-    assert not ledger_mod.lane_matches(["anchor"], o)
-    assert ledger_mod.lane_matches(["free-pick"], o)
-    assert ledger_mod.lane_matches(["free-pick", "owner:grinder"], o)
-    assert not ledger_mod.lane_matches(["design-first"], o)
 
 
 def _sync(n=1728, since=T0, checks="green", **kw):
@@ -908,157 +888,6 @@ async def test_the_tick_gives_a_lifts_order_its_entrys_priority_from_the_ledger(
     await agent._red_prs(T0 + HOUR)
     got = {o["id"]: o["priority"] for o in agent._repos[root]["pr_orders"]["orders"]}
     assert got == {"pr:1900": "Medium", "pr:1901": "High"}
-
-
-def test_a_routed_design_answer_is_the_design_first_lanes_and_its_designers_alone():
-    """TD-1705 (design §6 rule 6 *save a design's answer*): a work order the join routed (`lane:
-    "design-first"`) matches a lane holding `design-first`, never one by `free-pick`, narrowed by its design's
-    `owner` as an entry is; with `for`, only the lane of the record at that address, and none given no address."""
-    o = {"id": "board:1a2b3c4d", "work_order": True, "pickable": "yes"}
-    routed = {**o, "lane": "design-first", "design": "TD-9", "owner": "designer"}
-    assert ledger_mod.lane_matches(["design-first"], routed)
-    assert ledger_mod.lane_matches(["free-pick", "design-first"], routed)  # a lane holding both takes it
-    assert not ledger_mod.lane_matches(["free-pick"], routed)
-    assert not ledger_mod.lane_matches(["free-pick", "owner:grinder"], routed)
-    assert ledger_mod.lane_matches(["design-first", "owner:designer"], routed)
-    assert not ledger_mod.lane_matches(["design-first", "owner:designer"], {**routed, "owner": "techlead"})
-    assert not ledger_mod.lane_matches(["design-first"], {**routed, "pickable": "no"})
-    assert not ledger_mod.lane_matches(["design-first"], {**routed, "settling": True})
-    mine = {**routed, "for": "designer-ao-1@node"}
-    assert ledger_mod.lane_matches(["design-first"], mine, None, "designer-ao-1@node")
-    assert not ledger_mod.lane_matches(["design-first"], mine, None, "designer-ao-2")
-    assert not ledger_mod.lane_matches(["design-first"], mine)  # no address: no lane
-    # an unrouted order is free-pick's as before, whatever address is given
-    assert ledger_mod.lane_matches(["free-pick"], o, None, "grinder-ao-1")
-    assert not ledger_mod.lane_matches(["design-first"], o, None, "designer-ao-1")
-
-
-def test_in_lanes_gives_a_routed_order_to_its_for_record_alone_and_no_rest():
-    """TD-1705: `in_lanes` reads each record's `id` as its address, so a routed order with `for` is in that
-    member's `ids` alone, and an order with a `lane` is in no team's `rest`."""
-    order = {
-        "id": "board:1a2b3c4d",
-        "work_order": True,
-        "pickable": "yes",
-        "for_page": "pickable",
-        "lane": "design-first",
-        "design": "TD-9",
-        "owner": "designer",
-        "for": "designer-ao-1",
-    }
-    records = [
-        {"id": "designer-ao-1", "name": "designer-ao-1", "lane": ["design-first"], "team": "t", "state": "idle"},
-        {"id": "designer-ao-2", "name": "designer-ao-2", "lane": ["design-first"], "team": "t", "state": "idle"},
-        {"id": "grinder-ao-1", "name": "grinder-ao-1", "lane": ["free-pick"], "team": "t", "state": "idle"},
-    ]
-    got = ledger_mod.in_lanes([order], records)
-    assert {m["id"]: m["ids"] for m in got["members"]} == {
-        "designer-ao-1": ["board:1a2b3c4d"],
-        "designer-ao-2": [],
-        "grinder-ao-1": [],
-    }
-    assert got["rest"] == []
-    # with no record at its `for` it is nobody's, and still in no rest
-    assert ledger_mod.in_lanes([order], records[1:])["rest"] == []
-
-
-def _answer_line(key: str = "1a2b3c4d", ctx: str = "TD-9 decision (paul)", decided: str = "One more round") -> dict:
-    text = "End of rounds on TD-9: go, one more round, or hold?"  # the item's words; its Context a field (v3.0)
-    return workorders.entry(
-        {
-            "id": f"board:{key}",
-            "title": "End of rounds",
-            "text": text,
-            "context": ctx,
-            "decided": {"text": decided, "date": "2026-11-11"},
-        }
-    )
-
-
-def _designer(id: str, lane: list[str] | None = None, words: dict | None = None, released: dict | None = None) -> dict:
-    return {
-        "id": id,
-        "lane": lane or ["design-first", "owner:designer"],
-        "released": released or {},
-        "words": words or {},
-    }
-
-
-def test_the_join_routes_a_designs_answer_to_its_own_designer():
-    """TD-1705 (design §6 rule 6 *save a design's answer*, TD-1590's ledgerboard case): a decided line whose one
-    Context gate is an open design-first entry's `decision (paul)` goes to the design-first lanes, `for` the
-    designer whose newest word on the design is `claimed` or `done`; with no designer to reach it stays free-pick's."""
-    led = [{"id": "TD-9", "kind": "design-first", "owner": "designer"}, {"id": "TD-10", "kind": "build", "owner": ""}]
-    line = _answer_line()
-    designers = [
-        _designer("designer-ao-1", words={"TD-9": ("done", "2026-11-10T10:00:00Z")}),
-        _designer("designer-ao-2", words={"TD-9": ("claimed", "2026-11-09T10:00:00Z")}),
-        _designer(
-            "grinder-ao-1", lane=["free-pick", "owner:grinder"], words={"TD-9": ("claimed", "2026-11-11T09:00:00Z")}
-        ),
-    ]
-    [got] = workorders.join([line], led, designers)
-    assert {k: got.get(k) for k in workorders.ROUTED} == {
-        "lane": "design-first",
-        "design": "TD-9",
-        "owner": "designer",
-        "for": "designer-ao-1",
-    }, "the newest claimed-or-done designer; a grinder's word on the design is no designer's"
-    assert ledger_mod.lane_matches(["design-first"], got, None, "designer-ao-1")
-    assert not ledger_mod.lane_matches(["free-pick"], got, None, "grinder-ao-1")
-    # its newest word a drop: the other designer is its `for`; no word at all: every designer, no `for`
-    designers[0]["words"]["TD-9"] = ("dropped", "2026-11-11T10:00:00Z")
-    assert workorders.join([line], led, designers)[0]["for"] == "designer-ao-2"
-    assert "for" not in workorders.join([line], led, [_designer("designer-ao-1")])[0]
-    # no designer to reach (none, or only a grinder): free-pick's as before, `entry()`'s empty owner
-    for none in ([], designers[2:]):
-        [free] = workorders.join([line], led, none)
-        assert free is line and not any(k in free for k in ("lane", "design", "for")) and free["owner"] == ""
-    # routed then unrouted: the fields go and the owner is empty again
-    [back] = workorders.join([got], led, [])
-    assert {k: back[k] for k in workorders.ROUTED if k in back} == {"owner": ""}
-    # unchanged: the very same object, so a compare sees nothing moved
-    assert workorders.join([got], led, designers[:1])[0] is not got
-    again = workorders.join([got], led, [_designer("designer-ao-1", words={"TD-9": ("done", "2026-11-10")})])
-    assert again[0] is got
-
-
-def test_the_join_leaves_a_line_that_is_no_designs_answer_free_picks():
-    """TD-1705: a line whose Context names a build's gate, two gates, another repo's entry, an event gate or a
-    design the ledger does not hold open stays free-pick's; so does one whose design's owner no designer's lane
-    takes (`techlead`, with only `[design-first, owner:designer]` lanes)."""
-    led = [{"id": "TD-9", "kind": "design-first", "owner": "designer"}, {"id": "TD-10", "kind": "build", "owner": ""}]
-    designers = [_designer("designer-ao-1", words={"TD-9": ("done", "2026-11-10T10:00:00Z")})]
-    for ctx in (
-        "TD-10 decision (paul)",
-        "TD-9 decision (paul), TD-9 decision (bob)",
-        "other#TD-9 decision (paul)",
-        "TD-9 event (live)",
-        "TD-11 decision (paul)",
-    ):
-        [got] = workorders.join([_answer_line(ctx=ctx)], led, designers)
-        assert "lane" not in got, ctx
-    techs = [{**led[0], "owner": "techlead"}]
-    assert "lane" not in workorders.join([_answer_line()], techs, designers)[0]
-    # a lane holding both free-pick and design-first takes it
-    both = [_designer("d", lane=["free-pick", "design-first"])]
-    assert workorders.join([_answer_line()], led, both)[0]["lane"] == "design-first"
-
-
-def test_a_designer_that_released_the_line_at_its_answer_is_not_to_reach_until_it_is_answered_again():
-    """TD-1705 with TD-1706: a designer whose `released` mark for the line was written at its present answer is
-    not to reach — another designer takes it, else free-pick does — and a new answer reaches it again."""
-    led = [{"id": "TD-9", "kind": "design-first", "owner": "designer"}]
-    line = _answer_line()
-    at = {"text": "One more round", "date": "2026-11-11"}
-    mark = {line["id"]: {"at_drop": at, "told": at}}
-    one = _designer("designer-ao-1", words={"TD-9": ("done", "2026-11-10")}, released=mark)
-    two = _designer("designer-ao-2")
-    assert workorders.join([line], led, [one, two])[0].get("for") is None
-    assert workorders.join([line], led, [one, two])[0]["lane"] == "design-first", "the other designer's"
-    assert "lane" not in workorders.join([line], led, [one])[0], "the repo's only designer dropped it: free-pick's"
-    hold = {**line, "decided": {"text": "Hold", "date": "2026-11-12"}}
-    assert workorders.join([hold], led, [one])[0]["for"] == "designer-ao-1", "answered again: to reach once more"
 
 
 def _handed(n=77, since=T0, checks="green", **kw):

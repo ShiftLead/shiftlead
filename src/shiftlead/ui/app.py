@@ -4483,11 +4483,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
                     _owing(e, None, now)
             with timing.step("lists"):  # the kept lists' pass alone (TD-893, TD-3361)
                 # read and passed where kept (TD-3244): who holds a row, the settle clock
-                lists = (
-                    ledger_pass(lists_base, motion, now)
-                    if lists_base is not None
-                    else ledger_lists(r, motion, now)
-                )
+                lists = ledger_pass(lists_base, motion, now) if lists_base is not None else ledger_lists(r, motion, now)
             # only what is shown (§4.5 *Page loads*, TD-882): the lists unfolded, and an anchor's id not yet sent
             # an entry's id is opened as the ledger spells it, whatever prefix of the repo was typed
             opened = [entryid.as_held(k, name) if entryid.is_id(k) else k
@@ -7108,7 +7104,9 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:  # noqa: C901 — w
         org, _notes = org_here()
         roles = [r.name for r in repoconfig.roles(repoconfig.RepoConfig(), org.roles)]
         try:
-            v = teamrun.members_view(org, name, await call("list"), roles)
+            # a member line whose lane is in no stage draws its **up to** disabled (§4.5a *Members dialog*, TD-1545)
+            lanes = await asyncio.to_thread(teamrun.lane_refusals, rpc, org, name, host_name())
+            v = teamrun.members_view(org, name, await call("list"), roles, lanes)
         except (teams.TeamError, ValueError) as e:
             raise _team_http(e) from None
         v["roles"] = roles

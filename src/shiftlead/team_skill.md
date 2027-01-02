@@ -611,7 +611,7 @@ ao team status cm-grind      # each member with its state, lane and report line
 `ao team start` is **all or nothing**: every check runs before any session is created, so a bad
 definition costs you nothing. A name a **live** session already holds refuses the whole start; a
 name an exited or closed session holds is **superseded**, which is what makes `start` the restart
-too. `-p/--profile` overrides the profile for every session in the team. 
+too. `-p/--profile` overrides the profile for every session in the team.
 
 Then, per session:
 

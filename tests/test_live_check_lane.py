@@ -117,7 +117,7 @@ def test_the_repo_facts_carry_live_from_the_promote_reading(tmp_path, monkeypatc
         }
 
     assert Home()._live_commits() == {"r": sha}, "a reading that carries live_why names no live commit"
-    assert ledger.classify(got[str(root)]["ledger"]["entries"][0])["held"] is None
+    assert ledger.classify(got[str(root)]["ledger"]["entries"][0])["held"] == ""
 
 
 def test_an_unknown_live_commit_keeps_each_live_checks_last_reading(tmp_path):

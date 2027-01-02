@@ -163,7 +163,7 @@ def test_a_reference_two_chips_hold_joins_on_the_repo_pages_held_by():
     ms = [g("g1"), g("g2", pr=None)]
     motion = ui.motion_rows(ms, r, {"/r/s": r}, TD, (SEAT,), {})
     assert sorted(x["stage"] for x in motion) == ["build", "review"]
-    lists = ledger_lists(r, motion, {}, None, {})
+    lists = ledger_lists(r, motion)
     (row,) = [e for got in lists for e in got["rows"] if e.get("id") == "TD-1"]
     assert sorted(row["held"].split(", ")) == ["g1", "g2"]
 

@@ -174,98 +174,15 @@ def test_a_board_only_decide_ledgerboard_leaves_open_is_answered_with_what_it_le
 # -- the free-pick test: one function for the draw and the 409 ---------------------------------------------------------
 
 
-def _org(tmp_path, members: str):
-    from shiftlead import org as orgmod
-
-    f = tmp_path / "org.yml"
-    f.write_text(
-        f"projects:\n  p:\n    repos: {{r: {{h: {tmp_path}}}}}\n"
-        f"teams:\n  t:\n    repo: r\n    manager: {{role: person}}\n    members:\n{members}",
-        encoding="utf-8",
-    )
-    return orgmod.load(f)
-
-
-@pytest.mark.first_shape
-@pytest.mark.unit
-def test_a_lane_would_take_the_work_where_a_servicing_team_has_free_pick(tmp_path):
-    from shiftlead import org as orgmod
-
-    grind = _org(tmp_path, "      - {role: grinder, lane: free-pick}\n")
-    design = _org(tmp_path, "      - {role: designer, lane: design-first}\n")
-    assert ui.road_refusal(grind, str(tmp_path), "session", "h") == ""
-    assert ui.road_refusal(design, str(tmp_path), "session", "h") == (
-        "no lane of r takes a work order: nobody would take the work"
-    )
-    none = orgmod.Org(teams={}, roles={})
-    assert ui.road_refusal(none, str(tmp_path), "session", "h") == (
-        f"no team services {tmp_path.name}: nobody would read the line"
-    )
-    # the board rows' flag is the same function's
-    assert ui.repo_boards(grind, "h")[str(tmp_path.resolve())]["session_do"] is True
-    assert ui.repo_boards(design, "h")[str(tmp_path.resolve())]["session_do"] is False
-
-
-def _route(tmp_path, monkeypatch, refusal: str):
-    from fastapi.testclient import TestClient
-
-    from sessionorc import hosts
-    from shiftlead import org as orgmod
-
-    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
-    calls: list[tuple[str, dict]] = []
-    seen: list[str] = []
-
-    class Fake:
-        def __init__(self, *a, **k):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *a):
-            return False
-
-        async def call(self, method, **kw):
-            calls.append((method, kw))
-            return {"line": 3}
-
-    def refuse(_org, root, road, _host):
-        seen.append(f"{root} {road}")
-        return refusal
-
-    monkeypatch.setattr(ui, "LocalClient", Fake)
-    monkeypatch.setattr(ui, "org_here", lambda: (orgmod.Org(teams={}, roles={}), []))
-    monkeypatch.setattr(ui, "road_refusal", refuse)
-    monkeypatch.setattr(
-        hosts, "local_host", lambda: type("H", (), {"name": "h", "repos": lambda self: ["/c/samscrape"]})()
-    )
-    return TestClient(ui.create_app()), calls, seen
-
-
-def test_a_stale_press_where_no_lane_would_take_the_work_is_a_409(tmp_path, monkeypatch):
-    press = {"action": "board", "board": "/c/samscrape/docs/user_attention.md", "line": 3, "text": ACT,
-             "answer": FIXED, "answers": [], "key": "board:0123abcd"}  # fmt: skip
-    no_lane = "no lane of samscrape takes a work order: nobody would take the work"
-    c, calls, seen = _route(tmp_path, monkeypatch, no_lane)
-    got = c.post("/api/person/board", json={**press, "action": "decide"})
-    assert got.status_code == 409 and "nobody would take the work" in got.json()["detail"]
-    assert seen == ["/c/samscrape session"] and [m for m, _ in calls if m == "board_edit"] == []
-    c, calls, _ = _route(tmp_path, monkeypatch, "")
-    got = c.post("/api/person/board", json={**press, "action": "decide"})
-    assert got.status_code == 200
-    assert calls[-1][0] == "board_edit" and calls[-1][1]["answer"] == FIXED and calls[-1][1]["answers"] == []
-
-
 # -- the button --------------------------------------------------------------------------------------------------------
 
 
-def _rows(tmp_path, monkeypatch, *items, session_do: bool = True) -> list[dict]:
+def _rows(tmp_path, monkeypatch, *items) -> list[dict]:
     from test_ui_board import host, report
 
     host(tmp_path, monkeypatch)
     root = tmp_path / "samscrape"
-    of = {"name": "samscrape", "label": "samscrape", "teams": ["sam"], "session_do": session_do}
+    of = {"name": "samscrape", "label": "samscrape", "teams": ["sam"]}
     return ui.board_rows(report(root, *items), {str(root.resolve()): of})
 
 
@@ -294,7 +211,6 @@ def test_an_open_act_line_draws_have_a_session_do_it_after_done_on_a_card_and_in
 def test_no_button_where_it_is_not_offered(tmp_path, monkeypatch):
     decided = {"text": FIXED, "date": "2026-11-07"}
     cases = {
-        "no free-pick lane": _rows(tmp_path, monkeypatch, _item(ACT), session_do=False),
         "decided": _rows(tmp_path, monkeypatch, _item(ACT, decided=decided)),
         "answers": _rows(tmp_path, monkeypatch, _item(ACT, answers=["Yes", "No"])),
         "marked": _rows(tmp_path, monkeypatch, _item(MARKED)),

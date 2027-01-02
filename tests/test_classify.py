@@ -8,8 +8,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from sessionorc import ledger, settle, teamstore, workorders
-from shiftlead import cli, stage_read, teamrun
+from sessionorc import ledger, settle, teamstore
+from shiftlead import cli, stage_read
 from shiftlead.ui import org as org_mod
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
@@ -66,9 +66,9 @@ def _bar(r: dict) -> dict[str, int]:
 
 
 def _first_line_has(line: str, by_kind: dict[str, int]) -> None:
-    left_out = ledger.NO_LANE_KIND if teamstore.first_shape_off() else ledger.UNDER_WAY_KIND
+    off = teamstore.first_shape_off()
     for key, word in ledger.KIND_LABELS:
-        if key != left_out:
+        if off or key != ledger.UNDER_WAY_KIND:
             assert f" {by_kind.get(key, 0)} {word}" in line, (word, line)
 
 
@@ -100,7 +100,7 @@ def test_what_the_launcher_takes_is_what_counts_pickable_design_or_live_check(mo
         ({"Owner": "person", "Blocked by": "until 2027-01-15"}, "waiting", "blocked", "waits until 2027-01-15"),
         ({"Owner": "person", "Kind": "decision"}, "person", "for-you", "yours to start"),
         ({"Owner": "anchor"}, "anchor", "other", "Owner: anchor is retired"),
-        ({"Kind": "evaluation"}, "evaluation", "evaluation", "no lane takes an evaluation"),
+        ({"Kind": "evaluation"}, "evaluation", "evaluation", "no session takes an evaluation"),
         ({"Kind": "decision"}, "kind", "other", "Kind: decision is no work a session takes"),
         ({"Kind": "design"}, "kind", "other", "Kind: design is no kind"),
         ({}, "", "pickable", ""),
@@ -134,64 +134,6 @@ def test_the_bars_hovers_split_for_you_and_blocked():
     titles = org_mod.repo_facet(_reading(got), NOW)["ledger"]["kind_titles"]
     assert titles["for-you"] == "2 for you: 1 to answer, 1 yours to start"
     assert titles["blocked"] == "3 blocked: 1 on another entry, 1 on a date or an event, 1 settling"
-
-
-# ── each team's share and its rest ───────────────────────────────────────────────────────────────
-
-
-def _share_reading() -> dict:
-    rows = [
-        ("TD-001", {"Owner": "grinder", "Kind": "build"}),
-        ("TD-002", {"Kind": "build"}),
-        ("TD-003", {"Owner": "techlead", "Kind": "build"}),
-        ("TD-004", {"Owner": "person", "Kind": "build"}),
-        ("TD-005", {"Owner": "grinder", "Kind": "build", "Team": "b-team"}),
-        ("TD-006", {"Owner": "designer", "Kind": "design-first"}),
-        ("TD-007", {"Kind": "build", "Blocked by": "until 2027-01-15"}),
-    ]
-    got = settle.mark_waits(ledger.entries(_text(rows), today=NOW.date()), NOW)
-    decided = workorders.entry({"id": "board:k", "title": "a decided line", "decided": {"text": "Go"}})
-    red = workorders.entry({"id": "pr:9", "title": "a red PR"})
-    red["pr_order"] = True
-    return _reading(got, work_orders={"orders": [decided]}, pr_orders={"orders": [red]})
-
-
-def _fleet(root: str) -> list[dict]:
-    return [
-        {"id": "g", "name": "g", "team": "a-team", "repo": root, "lane": ["free-pick", "owner:grinder"]},
-        {"id": "d", "name": "d", "team": "a-team", "repo": root, "lane": ["design-first", "owner:designer"]},
-    ]
-
-
-def test_before_the_cut_over_each_share_and_rest_make_the_pickable_count(monkeypatch):
-    monkeypatch.setattr(teamstore, "first_shape_off", lambda: False)
-    r = _share_reading()
-    lanes = teamrun.repo_lanes(teamrun.lane_entries(r), r["root"], _fleet(r["root"]))
-    got = lanes["a-team"]
-    others = 1  # TD-005, b-team's
-    pickable = r["ledger"]["by_kind"]["pickable"]
-    assert pickable == 4  # TD-001, 002, 003, 005: not the person's, not the waiting one, no work order
-    assert got["pickable"] == ["TD-001", "TD-002"]
-    assert len(got["pickable"]) + sum(o["n"] for o in got["rest"]) == pickable - others
-    assert sorted(got["orders"]) == ["board:k", "pr:9"]
-    assert got["members"][0]["ids"] == ["TD-001", "TD-002", "board:k", "pr:9"]  # never the person's TD-004
-    assert got["waiting"] == {"until": ["TD-007"], "event": []}
-    hover = org_mod.lanes_line("a-team", got, r["ledger"]["by_kind"])["titles"]["pickable"]
-    assert hover == "4 pickable · 2 in a-team's lanes · techlead 1"
-    r["lanes"] = lanes
-    line = cli._repo_line(r)
-    assert " 4 pickable (a-team 2 · techlead 1)," in line and "1 decided board line, 1 red PR nobody holds" in line
-
-
-def test_after_the_cut_over_no_share_and_no_rest_is_said(monkeypatch):
-    monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)
-    r = _share_reading()
-    lanes = teamrun.repo_lanes(teamrun.lane_entries(r), r["root"], _fleet(r["root"]))
-    assert lanes == {}
-    assert org_mod.team_lanes("a-team", _fleet(r["root"]), r) is None
-    r["lanes"] = lanes
-    line = cli._repo_line(r, off=True)
-    assert " 4 pickable, 1 design, 1 for you," in line and "a-team" not in line and "no lane" not in line
 
 
 # ── an unserved repo ─────────────────────────────────────────────────────────────────────────────

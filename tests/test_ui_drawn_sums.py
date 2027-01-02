@@ -224,7 +224,7 @@ for (const step of input.steps) {
 console.log(JSON.stringify(out));
 """
 )
-# `outerHTML` as a browser's is: what an element is, so a lane count drawn as the message has it is known for it
+# `outerHTML` as a browser's is: what an element is
 LOAD_PROBE = LOAD_PROBE.replace('return this._html || "";', "return JSON.stringify(ser(this));")
 _CLOCK = "let clock = 1e12; Date.now = () => clock;\n"  # set before `app.js` runs: its load's instant
 LOAD_PROBE = LOAD_PROBE.replace("eval(fs.readFileSync", _CLOCK + "eval(fs.readFileSync")
@@ -262,7 +262,6 @@ def two() -> tuple[World, Page]:
     w = World()
     w.team("t", "a", "b")
     w.team("u", "z")
-    w.cards["a"]["count"] = 2
     return w, Page(w)
 
 
@@ -348,20 +347,6 @@ def test_an_item_gone_from_the_first_list_and_back_is_drawn(tmp_path):
     assert '"team:u"' not in json.dumps(away["page"])
     said = json.dumps(back["page"])
     assert "card-z" in said and said.count('"tsum"') == 2
-
-
-def test_a_card_whose_lane_count_moved_is_drawn_as_the_load_had_it(tmp_path):
-    """A `lanes` moves the pill with no card sent; the card then put, as the load had it, is drawn."""
-    w, p = two()
-    load = loaded(w)
-    w.cards["a"]["count"] = 5  # a sibling's claim: the making carries it
-    p.make()
-    moved = p.steps + ["look", "keep"]
-    w.cards["a"]["count"] = 2
-    p.steps = []
-    p.card("a")  # the stream's first card of `a`, its markup the load's
-    first, after = run(tmp_path, load, [*moved, *p.steps, "look"])
-    assert "card-a" in after["came"]
 
 
 def test_a_card_the_repo_page_dropped_and_puts_again_is_drawn(tmp_path):
