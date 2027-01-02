@@ -2,22 +2,30 @@
  "id": "TD-4959",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4959",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4959",
  "pr": 7686,
- "entered_at": "2027-01-02T05:35:53Z",
+ "entered_at": "2027-01-02T05:39:57Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9d7ae0aa36e5a22e109a0508d734e52dd62ac16e",
+   "stage": "review",
+   "outcome": "ship",
+   "pr": 7686
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +63,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T05:35:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 9d7ae0aa36. No blocking finding. Checked: repo_facet and completed_in give the same answers as main's over 200 draws of 20 made-up readings at moving clocks; the kept-once test fails on main's org.py and the other two pass there, as guards; 109 tests in seven related files pass; nothing found in the UI that writes to a held reading, and what the kept hovers show does not read the clock. 1. minor: no docs/history/TD-4959.md. This build drops half of item 3's cure (no card's view is kept) and adds timings, and AGENTS.md puts the dated fact in the history; the sibling builds (TD-4743, TD-4745, TD-4746, TD-4774) each have a file. The design text itself is in the pull request and says the departure. 2. minor: TD-4969's Fix does not ask whether each load took its repo readings from a live events run. Where no run is live, or its counts are behind, the load asks `repos` itself (app.py, from_run and asked_together), gets new objects and makes every facet again, so the saving is then only among teams on one repo. Five loads by GET with no page open would read `groups` high and point at the cards' views wrongly. Have the live check note it for each load. 3. minor: the screenshot is named repo-facet and shows only the rollup's rows, four bar segments, not a Repo facet nor the 19 segments its line counts. The line does say \"the rollup's bars\", so it is not untrue, but it is no picture of the facet this changes.",
+   "by": "ao-shiftlead-review-td-4959",
+   "to": "protected-read",
+   "head": "9d7ae0aa36e5a22e109a0508d734e52dd62ac16e",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4959",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T05:36:58Z",
+    "ended": "2027-01-02T05:39:57Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 315240,
+      "cache_write": 91564,
+      "input": 10,
+      "output": 6485,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9253
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T05:39:57Z"
   }
  ],
  "intent": null,
