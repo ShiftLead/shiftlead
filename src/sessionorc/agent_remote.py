@@ -830,8 +830,6 @@ class RemoteMixin:
                     made["seat"] = dict(held.seat)
                 if held.builtin and not params.get("builtin"):  # and its built-in mark (§4.9d)
                     made["builtin"] = held.builtin
-                if held.scale and not params.get("scale"):  # and its carried extra mark (§4.9 td-max)
-                    made["scale"] = {"line": held.scale.get("line")}  # its line alone, never a run's `drop`
                 if held.permission_prompts and not params.get("permission_prompts"):  # a resume's carried word (§4.9e)
                     made["permission_prompts"] = held.permission_prompts
                 self._write_launch(f"{held.id}@{host}", held, {k: v for k, v in made.items() if v is not None})

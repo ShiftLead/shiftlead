@@ -33,7 +33,7 @@ import os
 import re
 import threading
 import weakref
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -415,17 +415,18 @@ def weights(doc: dict[str, Any]) -> dict[str, Any]:
     return {**WEIGHTS, **mine}
 
 
-# -- scale (§5 `scale`, §4.9 *The bounds*, td-max TD-1545) -------------------------------------------
+# -- scale (§5 `scale`, §4.9 *The host cap*) ----------------------------------------------------------
 
 SCALE_KEYS = ("live", "suites", "migrated")
-SESSION_GB = 0.5  # §4.9 *The bounds*: what one live session is taken to need
+SESSION_GB = 0.5  # §4.9 *The host cap*: what one live session is taken to need
 
 
 def parse_scale(value: Any, drop: bool = False) -> dict[str, Any]:  # noqa: C901 — TD-3719
     """`scale: {live: {<host>: <n ≥ 1>}, suites: {<host>: <n ≥ 1>}, migrated: <date>}` (§5): `live`, a host's cap
     on every live session there; `suites`, the most full test suites at a time on it (§6 *Suites at once*, TD-2591);
-    `migrated`, the home's stamp of the one-time `max: off` write. Raises on anything else — or, with `drop` (the
-    reader's side), leaves the key out."""
+    `migrated`, a stamp a home wrote before TD-4752, accepted
+    and read by nothing until TD-4759 drops the key. Raises on anything else — or, with `drop` (the reader's side),
+    leaves the key out."""
     if drop and not isinstance(value, dict):
         return {}
     got = _fields(value, SCALE_KEYS, "scale", drop)
@@ -455,26 +456,6 @@ def parse_scale(value: Any, drop: bool = False) -> dict[str, Any]:  # noqa: C901
             if not drop:
                 raise ValueError(f"scale.migrated is a date, not {got['migrated']!r}") from None
     return out
-
-
-def migrate_scale(doc: dict[str, Any], known: Iterable[str], today: str) -> list[str] | None:
-    """td-max's one-time write (§4.9 *On by default, with default ceilings*, TD-1545): with no `scale.migrated`
-    stamp in `doc`, `max: off` for every team it knows — each key under `teams:` and each of `known`, the
-    teams a record carries — and the stamp `today`, in place, in the one document the caller saves; the teams
-    written, sorted. None where the stamp stands: a home that finds it writes nothing, so a team defined or
-    first started later is on td-max."""
-    raw = doc.get("scale")
-    if isinstance(raw, dict) and raw.get("migrated"):
-        return None
-    teams = doc.get("teams") if isinstance(doc.get("teams"), dict) else {}
-    names = sorted({str(n) for n in teams} | {str(n) for n in known if n})
-    for name in names:
-        t = teams.get(name)
-        teams[name] = {**(t if isinstance(t, dict) else {}), "max": "off"}
-    if teams:
-        doc["teams"] = teams
-    doc["scale"] = {**(raw if isinstance(raw, dict) else {}), "migrated": today}
-    return names
 
 
 def _who(prof: str) -> str:
@@ -648,7 +629,7 @@ def scale(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 def default_live_cap(memory_bytes: int | None, cores: int | None) -> int | None:
-    """A host's cap on its live sessions when `scale.live` names none (§4.9 *The bounds*): half its memory at
+    """A host's cap on its live sessions when `scale.live` names none (§4.9 *The host cap*): half its memory at
     `SESSION_GB` a session, capped at twice its cores — 30 for 30 GB and 16 cores. None where neither is read."""
     caps = []
     if memory_bytes:
@@ -811,8 +792,7 @@ def parse_team(value: Any, drop: bool = False, switched: bool | None = None) -> 
     `on_work` (`ask`, `start` or `off`, read by nothing) and `flow` (§4.9c: the name of the flow the team
     runs now — the client checks it against the team's `flows:`; this code, `sessionorc`, reads no definition) and
     `size` (§4.9 *A team's size*: `{<member line>: <n ≥ 0>}`, the whole map replaced; the client names the
-    lines), and `max` (§4.9 *Scaling with the work*, td-max: a map validated as `size`'s, keyed by a member line's
-    or a seat's name, or the string `off`, none for the team; `off` as one name's value is refused)."""
+    lines). `max` is read by nothing since TD-4752 and kept as written until TD-4759 drops the key."""
 
     by_login = bool(
         switched
@@ -876,21 +856,6 @@ def parse_team(value: Any, drop: bool = False, switched: bool | None = None) -> 
             out[str(line)] = n
         return out
 
-    def ceiling(v: Any) -> str | dict[str, int]:
-        # §4.9 *Scaling with the work* (TD-1545): `off` for the whole team, or `size`'s map; `off` per name refused
-        if v == "off" or (drop and v is False):  # a hand-written `max: off` as YAML reads it (`_off`)
-            return "off"
-        if isinstance(v, dict) and not drop and (off := [str(k) for k, n in v.items() if n == "off"]):
-            raise ValueError(
-                f"max.{off[0]}: off is the whole team's (ao team max <team> off), never one line's; "
-                "0 is no scaling for a line (§4.9 *Scaling with the work*)"
-            )
-        if not isinstance(v, dict):
-            raise ValueError(
-                f"max is off or a mapping of line and seat names to numbers (§4.9 *Scaling with the work*), not {v!r}"
-            )
-        return {k: n for k, n in size(v).items()}
-
     value = _fields(value, TEAM_KEYS, "a team's settings", drop)
     checks = {
         "schedule": schedule,
@@ -900,7 +865,7 @@ def parse_team(value: Any, drop: bool = False, switched: bool | None = None) -> 
         "on_work": on_work,
         "flow": flow,
         "size": size,
-        "max": ceiling,
+        "max": lambda v: v,  # read by nothing; TD-4759 drops the key
     }
     return _each(value, checks, drop)
 

@@ -24,7 +24,6 @@ from shiftlead.ui import common, uiconf
 VERBS = [
     ["team", "flow", "t"],
     ["team", "size", "t", "w", "2"],
-    ["team", "max", "t", "w", "2"],
     ["team", "add", "t", "w"],
 ]
 

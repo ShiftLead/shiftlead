@@ -1,7 +1,7 @@
 """Room on a host (design §4.9 *Room on a host*, TD-2512, built by TD-2886): a create asked to wait for room makes the
 room test first — the live count under `scale.live` and the `ram` half's room for one more session — and is refused
-with `no-room` and its `room` having made nothing; let through at the cap, it promises an evictable seat to its slot
-and closes it just before the launch. A create that does not wait goes on, its reply saying the host had no room."""
+with `no-room` and its `room` having made nothing. A create that does not wait goes
+on, its reply saying the host had no room."""
 
 from __future__ import annotations
 
@@ -28,15 +28,6 @@ async def _start(person, tmp_path, name, **kw):
     return (await person.call("create", name=name, dir=str(tmp_path / name), **SHELL, **kw))["id"]
 
 
-def _extra_seat(agent, sid, line, idle_for):
-    rec = agent.sessions[sid]
-    rec.seat, rec.scale = {"trigger": "asks"}, {"line": line}
-    rec.state, rec.confidence, rec.pending = "idle", "hook", None
-    rec.git = {"dirty": 0, "unpushed": 0}
-    rec.since = (datetime.now(UTC) - idle_for).isoformat()
-    return rec
-
-
 def _repo(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -57,93 +48,59 @@ def _live(agent):
 
 
 @pytest.mark.integration
-async def test_over_the_cap_a_waiting_create_is_refused_and_closes_nothing(agent, tmp_path, monkeypatch):
-    """At cap 2 with 3 live (the person went over) and two idle clean extras, closing one and starting one would leave
-    3: the waiting start is refused, nothing closed, no record, no name and no slot held; the person's start goes on."""
+async def test_at_the_cap_a_waiting_create_is_refused_and_a_persons_goes_on(agent, tmp_path, monkeypatch):
+    """A host at its limit holds back a start that waits for room: no record, no name and no slot held, and no session
+    closed to make the room. The person's own start goes on, told there was none."""
     await park_ticks(agent)
     _plenty(monkeypatch)
     async with LocalClient() as person:
-        seats = [
-            _extra_seat(agent, await _start(person, tmp_path, f"tl-{i}"), "tl", timedelta(minutes=9)) for i in (2, 3)
-        ]
-        await _start(person, tmp_path, "mine")
-        agent._machine_cap = 2
+        mine = await _start(person, tmp_path, "mine")
+        agent._machine_cap = 1
         before = set(agent.sessions)
         (tmp_path / "w").mkdir()
         with pytest.raises(AgentError) as e:
             await person.call("create", name="w", dir=str(tmp_path / "w"), wait_for_room=True, **SHELL)
         room = e.value.data["room"]
-        assert str(e.value).startswith("no-room") and room["why"] == "full" and (room["live"], room["cap"]) == (3, 2)
+        assert str(e.value).startswith("no-room") and room["why"] == "full" and (room["live"], room["cap"]) == (1, 1)
         assert room["host"] == agent.host and set(agent.sessions) == before
-        assert [s.state for s in seats] == ["idle", "idle"] and not any(agent._room_held)
+        assert agent.sessions[mine].state not in ("exited", "closed") and not any(agent._room_held)
         got = await person.call("create", name="w", dir=str(tmp_path / "w"), **SHELL)  # the person's: never held
         assert got["state"] not in ("exited", "closed") and got["room"]["why"] == "full"
 
 
 @pytest.mark.integration
-async def test_at_the_cap_a_waiting_create_goes_on_and_closes_the_evictable_seat(agent, tmp_path, monkeypatch):
-    await park_ticks(agent)
-    _plenty(monkeypatch)
-    async with LocalClient() as person:
-        seat = _extra_seat(agent, await _start(person, tmp_path, "tl-2"), "tl", timedelta(minutes=9))
-        await _start(person, tmp_path, "mine")
-        agent._machine_cap = 2
-        sid = await _start(person, tmp_path, "w", wait_for_room=True)
-        assert agent.sessions[sid].state not in ("exited", "closed")
-        assert seat.state == "closed" and seat.scale["last"]["why"] == "host full, room for w"
-        assert len(_live(agent)) == 2 and not agent._room_promised
-
-
-@pytest.mark.integration
 async def test_two_waiting_creates_at_one_place_left_start_one(agent, tmp_path, monkeypatch):
-    """At the cap with one evictable seat, and below it with one place, two waiting creates from two connections in
-    one moment: one starts, the other is refused for room."""
+    """Below the cap with one place, two waiting creates from two connections in one moment: one starts, the other is
+    refused for room."""
     await park_ticks(agent)
     _plenty(monkeypatch)
     async with LocalClient() as person, LocalClient() as other:
-        _extra_seat(agent, await _start(person, tmp_path, "tl-2"), "tl", timedelta(minutes=9))
         await _start(person, tmp_path, "mine")
-        for cap, names in ((2, ("x", "y")), (3, ("p", "q"))):
-            agent._machine_cap = cap
-            for n in names:
-                (tmp_path / n).mkdir()
-            got = await asyncio.gather(
-                *(
-                    c.call("create", name=n, dir=str(tmp_path / n), wait_for_room=True, **SHELL)
-                    for c, n in zip((person, other), names, strict=True)
-                ),
-                return_exceptions=True,
-            )
-            refused = [g for g in got if isinstance(g, AgentError)]
-            assert len(refused) == 1 and refused[0].data["room"]["why"] == "full", (cap, got)
-            assert len(_live(agent)) == cap and not any(agent._room_held)
+        agent._machine_cap = 2
+        for n in ("x", "y"):
+            (tmp_path / n).mkdir()
+        got = await asyncio.gather(
+            *(
+                c.call("create", name=n, dir=str(tmp_path / n), wait_for_room=True, **SHELL)
+                for c, n in zip((person, other), ("x", "y"), strict=True)
+            ),
+            return_exceptions=True,
+        )
+        refused = [g for g in got if isinstance(g, AgentError)]
+        assert len(refused) == 1 and refused[0].data["room"]["why"] == "full", got
+        assert len(_live(agent)) == 2 and not any(agent._room_held)
 
 
 @pytest.mark.integration
-async def test_a_promised_seat_is_one_starts_alone_and_a_busy_one_leaves_another_or_none(agent, tmp_path, monkeypatch):
+async def test_a_taken_slot_counts_until_it_is_cleared(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     _plenty(monkeypatch)
-    async with LocalClient() as person:
-        a = _extra_seat(agent, await _start(person, tmp_path, "tl-2"), "tl", timedelta(minutes=50))
-        b = _extra_seat(agent, await _start(person, tmp_path, "tl-3"), "tl", timedelta(minutes=5))
-        agent._machine_cap = 2
-        slot = await agent._take_room("w", None)
-        assert agent._room_promised == {a.id: slot}  # the longest idle, promised and not closed
-        with pytest.raises(Exception, match="no-room"):  # the count holds the slot: 3 over a cap of 2
-            await agent._take_room("v", None)
-        assert not agent._evictable(a, datetime.now(UTC), None)  # no other test or eviction reads it as evictable
-        a.state = "working"  # mail reached it before the close: the close takes another unpromised seat
-        await agent._close_promised(slot, "w", None, set())
-        assert a.state == "working" and b.state == "closed" and not agent._room_promised
-        slot.clear()
-        b.state = "idle"
-        agent.sessions.pop(b.id)
-        c = _extra_seat(agent, await _start(person, tmp_path, "tl-4"), "tl", timedelta(minutes=5))
-        slot = await agent._take_room("w", None)
-        c.state = "working"  # and with none left, the start goes on one over, closing nothing
-        await agent._close_promised(slot, "w", None, set())
-        assert a.state == c.state == "working"
-        slot.clear()
+    agent._machine_cap = 1
+    slot = await agent._take_room("w")
+    with pytest.raises(Exception, match="no-room"):  # the count holds the slot
+        await agent._take_room("v")
+    slot.clear()
+    (await agent._take_room("v")).clear()
 
 
 @pytest.mark.integration
@@ -166,21 +123,19 @@ async def test_a_refused_create_leaves_no_worktree_and_the_later_one_makes_its_o
 
 
 @pytest.mark.integration
-async def test_a_create_that_fails_after_the_take_frees_its_slot_and_closes_no_seat(agent, tmp_path, monkeypatch):
-    """A worktree that cannot be made (here: a directory that is no git repo) after a waiting create was let through at
-    the cap on an evictable seat: the seat is not closed, the slot and its promise go."""
+async def test_a_create_that_fails_after_the_take_frees_its_slot(agent, tmp_path, monkeypatch):
+    """A worktree that cannot be made (here: a directory that is no git repo) after a waiting create was let through:
+    the slot goes."""
     await park_ticks(agent)
     _plenty(monkeypatch)
     async with LocalClient() as person:
-        seat = _extra_seat(agent, await _start(person, tmp_path, "tl-2"), "tl", timedelta(minutes=9))
         agent._machine_cap = 1
         (tmp_path / "plain").mkdir()
         with pytest.raises(AgentError) as e:
             await person.call(
                 "create", name="w", dir=str(tmp_path / "plain"), worktree="w", wait_for_room=True, **SHELL
             )
-        assert "room" not in e.value.data
-        assert seat.state == "idle" and not any(agent._room_held) and not any(agent._room_promised.values())
+        assert "room" not in e.value.data and not any(agent._room_held)
 
 
 @pytest.mark.integration

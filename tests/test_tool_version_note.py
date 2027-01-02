@@ -248,11 +248,10 @@ def test_non_seat_records_and_a_dropped_seat_are_not_read(home, agents):
 
 @pytest.mark.unit
 def test_a_pool_member_and_a_resumed_seat_are_read(home, agents):
-    """A pool's member (a scaled seat's extra) and a resumed seat carry `seat` as any seat does (teams.py
+    """A pool's member and a resumed seat carry `seat` as any seat does (teams.py
     `seat_params`), so each is read."""
     a = agents()
     m = rec(a, "1.0.0", profile="poolp")
-    m.scale = {"line": "techlead"}  # a scaled seat's extra: its line, and its seat
     compare(a)
     assert stored(home)["versions"]["fake"]["poolp"][a.host]["version"] == "1.0.0"
     r = rec(a, "1.1.0", profile="poolp")

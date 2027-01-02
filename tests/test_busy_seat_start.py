@@ -95,18 +95,7 @@ def test_a_busy_on_call_manager_is_every_members_lead(world):  # noqa: F811
     assert result["left_running"] == [{"name": "orc-ao", "state": "working"}]
 
 
-def test_a_busy_filled_extra_is_only_skipped(world):  # noqa: F811
-    tmp_path, state = world
-    state["host"] = {"host": "local"}
-    _seated(tmp_path)
-    _team(state, seat={"state": "exited"})
-    state["sessions"].append(_rec("techlead-ao-2", "working", seat={"trigger": "asks"}, scale={"line": "techlead-ao"}))
-    _, result = teamrun.start(cli.call_sync, cli._org_here(), "ao-grind", "kmaster")
-    assert "techlead-ao" in [p["name"] for p in creates(state)]
-    assert result["left_running"] == [{"name": "techlead-ao-2", "state": "working"}]
-
-
-def test_a_suffixed_live_seat_without_scale_refuses(world):  # noqa: F811
+def test_a_suffixed_live_seat_refuses(world):  # noqa: F811
     tmp_path, state = world
     state["host"] = {"host": "local"}
     _seated(tmp_path)

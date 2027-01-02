@@ -128,18 +128,12 @@ async def test_a_seats_launch_writes_its_tools_version_read_once_in_the_launchs_
     assert len(seen) == 1 and seen[0].get("PATH") == os.environ.get("PATH"), "the host agent's env, read once"
 
 
-async def test_a_seats_extra_reads_and_a_worker_lines_extra_and_a_plain_launch_read_nothing(agent, tmp_path, versioned):
+async def test_a_plain_launch_reads_nothing(agent, tmp_path, versioned):
     seen, _ = versioned
     async with LocalClient() as person:
-        extra = await person.call(
-            "create", **_params(tmp_path, "audit-2", seat={"trigger": "every", "after": "6h"}, scale={"line": "audit"})
-        )
-        line = await person.call("create", **_params(tmp_path, "g-2", scale={"line": "g"}))
         plain = await person.call("create", **_params(tmp_path, "w", unattended=False, supervised=False))
-    assert agent.sessions[extra["id"]].tool_version == "3.4.5 (stub)"
-    assert agent.sessions[line["id"]].tool_version is None
     assert agent.sessions[plain["id"]].tool_version is None
-    assert len(seen) == 1, "the seat's extra alone read"
+    assert seen == []
 
 
 async def test_a_stages_session_reads_its_tools_version_and_draws_no_upgrade_check(agent, tmp_path, versioned):

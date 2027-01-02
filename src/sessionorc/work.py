@@ -23,13 +23,6 @@ def sat_out(record: Any) -> bool:
     return isinstance(mark, Mapping) and mark.get("why") in ("sit_out", "run_ended")
 
 
-def held_extra(record: Any) -> bool:
-    """Whether a record is an extra not live (design §4.9 *Scaling with the work*, td-max, TD-1545): it
-    carries `scale` and is closed or exited — held, an extra's one non-live state. A live extra of a
-    worker line counts as a member."""
-    return bool(_f(record, "scale")) and _f(record, "state") in DEAD
-
-
 def crew(records: Iterable[Session]) -> list[Session]:
     """A team's own records: its unattended ones (§4.9 *A person in the team*) — a person's session
     in the team keeps nothing live and never winds it down. Every record the home holds, as the card
@@ -49,9 +42,7 @@ def record_end(r: Session) -> str | None:
 # The tick's closes that say a record's part is over (§4.4 *An ended unattended record goes by how it ended*, TD-3025):
 # §4.9c act 5's finished close (`stage_start.FINISHED`, spelt here since `sessionorc` never imports `shiftlead`), §6
 # rule 3's close of a seat with nothing due, and the tick's `_finished_close` words
-CLEAN_CLOSE = frozenset(
-    {"its part is over", "seat", "finished", "out_of_work", "retired", "sit_out", "extra_dropped", "wind_down"}
-)
+CLEAN_CLOSE = frozenset({"its part is over", "seat", "finished", "out_of_work", "retired", "sit_out", "wind_down"})
 CLEAN_TOOL = ("prompt_input_exit", "logout")  # the tool's own quit, as `killed.machine_ended` reads it (§4.2)
 
 
