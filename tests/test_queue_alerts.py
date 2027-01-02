@@ -345,6 +345,13 @@ out.find = read({ find: "apple" }, true);
 out.needs = read({ filter: "needs-you" }, true);
 out.unserved = read({ team: ["ta"], find: "apple" }, false);
 out.diff = AO.qNeedsDiff(box([card("al")], [card("a1")]), box([card("al"), card("new")], [card("b1")]));
+// ended: one by the person's press, one snoozed, one the picks hide; arrived: two, one the picks hide
+const picked = card("h", {});
+picked.classList.toggle("qoff", true);
+const mine = card("mine", { "data-own": "1" }), snoozed = card("z", { "data-snoozed": "" });
+out.ended = AO.qNeedsDiff(box([card("al"), mine], [snoozed, picked]),
+  box([], [card("new", { "data-repos": "a" }), card("other", { "data-repos": "b" })]),
+  (el) => AO.qNeedOff(el, { team: ["ta"], find: "", filter: "" }, { ta: "a" }, true));
 console.log(JSON.stringify(out));
 """
 
@@ -379,7 +386,9 @@ def test_also_for_you_folds_past_three_and_no_pick_applies_while_the_queue_is_no
 
 
 def test_an_alert_that_arrives_is_told_apart_from_a_new_row_of_also(got):
-    assert got["diff"] == {"alerts": 1, "asks": 1, "gone": ["a1"]}
+    assert got["diff"] == {"alerts": 1, "asks": 1, "gone": ["a1"], "done": 1}
+    # a row ended by the person's own press is never *gone*; a snoozed or hidden one is done for nobody
+    assert got["ended"] == {"alerts": 0, "asks": 1, "gone": ["al", "z", "h"], "done": 1}
 
 
 def test_a_section_holding_only_snoozed_rows_is_that_line_alone(tmp_path, monkeypatch):

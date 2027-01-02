@@ -3324,6 +3324,7 @@
     if (el) {
       AO.clearPressErr(el); delete AO.pressErrs[rec.key];
       if (!rec.key.startsWith("q:")) {
+        AO.qNeedOwn((el.closest(".qneed") || { dataset: {} }).dataset.need);
         AO.inflight[rec.key] = { leaves: false, verb: "", kind: "said", until: Date.now() + 60000 };
         AO.qcardOff(el, rec.key);  // the counts and the block follow the press from the send
       }
@@ -3404,7 +3405,7 @@
   // page, and the page read again, which tells whether the question has changed
   const drawFailed = (rec) => {
     answerStore.put(rec);
-    if (!rec.key.startsWith("q:")) { delete AO.inflight[rec.key]; AO.qcardBack(rec.key); }
+    if (!rec.key.startsWith("q:")) { delete AO.inflight[rec.key]; AO.qcardBack(rec.key); AO.qNeedBack(rec.key); }
     AO.drawAnswer(rec);
     if (!itemOf(rec.key)) AO.toast(`Not sent: ${rec.words}. ${rec.why}`);
     if (rec.act === "intake" && AO.reviewFailed) AO.reviewFailed();
@@ -3604,6 +3605,8 @@
     const at = { ...b.dataset }, atLine = lineText(b), atItem = AO.answerItem(b);
     // the Queue card the press was on, read now: a refusal ends any hold on it (§4.5 screen 12, TD-1761)
     const atCard = (b.closest(".qcard[data-card]") || { dataset: {} }).dataset.card || "";
+    // …and the card of *Alerts* or *Also for you* (§4.5d), by its key
+    const atNeed = (b.closest(".qneed[data-need]") || { dataset: {} }).dataset.need || "";
     // the Queue's promote line the press was on (TD-2406), by its key: a re-read may have replaced the node
     const atPromote = (b.closest(".qpromote[data-qid]") || { dataset: {} }).dataset.qid || "";
     // the control's own label, read now: a refusal names it by it (TD-1997), never by its wire name
@@ -3657,6 +3660,8 @@
     // oxlint-disable-next-line complexity -- TD-3738
     const pressed = (text) => {
       AO.pressSent(clock, key);
+      // one that can end its row: not one that leaves it standing or only sets its time
+      if (atNeed && key !== "suspend" && key !== "pause" && b.dataset.when !== "now" && !(key === "resume" && msgOf)) AO.qNeedOwn(atNeed);
       // a press with no row (§4.5 screen 6 rule 2, TD-1997): the control itself, in the press's frame; a Queue card's
       // ⋯ press keeps `qpressed`'s drawing
       if (!row && !qt) {
@@ -3689,6 +3694,7 @@
       // the control goes with its row, and while it holds the focus the refresh would decline to redraw
       if (row.contains(document.activeElement)) document.activeElement.blur();
       AO.handRing(row); AO.qPressDrawn(row); row.remove(); left = true;
+      AO.qNeedOwn(atNeed, true);
       const what = verb.replace(/…$/, "");
       waiting = AO.toast(lifting ? "lifting the hold…" : r4 ? `${r4[0]} — writing on the board…` : action === "board" ? `${what} — landing on the board…` : `${what}…`, true, null, true);
     };
@@ -4334,6 +4340,7 @@
       if (markKey && !moving) AO.pressAnswered(markKey, refusedOn);
       else if (markKey) delete AO.inflight[markKey];
       // a refused press draws its refusal and ends its card's hold: the values that waited are drawn with it
+      if (refusedOn) AO.qNeedBack(atNeed);
       if (refusedOn && atCard) document.dispatchEvent(new CustomEvent("ao:refused", { detail: { card: atCard } }));
       clock.refused = refusedOn; clock.moving = moving;
       AO.pressTimed(clock);
@@ -10814,18 +10821,21 @@
   AO.qNeedCards = (root) => (root ? [...root.querySelectorAll(".qneed[data-need]")] : []);
   // what the chips and the find hide of Also for you (nothing hides an alert; **Needs you** keeps it), its *+n more*
   // and the line saying what the chips alone hide; `served` false draws with no pick (§4.5d *The filters*)
+  const needPicks = (picks, served) => (served ? { ...picks, filter: "" } : { team: [], find: "", filter: "" });
+  const needItem = (el) => ({ kind: "line", repos: (el.dataset.repos || "").split(" ").filter(Boolean),
+    find: el.dataset.find || "", director: el.dataset.director !== undefined });
+  // whether the chips or the find hide a row of Also for you
+  AO.qNeedOff = (el, picks, teams, served) => !AO.qPass(needItem(el), needPicks(picks, served), teams);
   AO.qNeedsPick = function (root, picks, teams, served) {
-    const p = served ? { ...picks, filter: "" } : { team: [], find: "", filter: "" };
+    const p = needPicks(picks, served);
     const chips = { ...p, find: "" };
-    const item = (el) => ({ kind: "line", repos: (el.dataset.repos || "").split(" ").filter(Boolean),
-      find: el.dataset.find || "", director: el.dataset.director !== undefined });
     const also = root && root.querySelector("#qalso");
     if (!also) return;
     let shown = 0, more = 0, hidden = 0;
     AO.qNeedCards(also).forEach((el) => {
-      const it = item(el), off = !AO.qPass(it, p, teams);
+      const it = needItem(el), off = !AO.qPass(it, p, teams);
       el.classList.toggle("qoff", off);
-      if (el.dataset.snoozed !== undefined) return;
+      if (el.dataset.snoozed !== undefined || el.dataset.left !== undefined) return;
       if (off) {
         el.classList.remove("qover");
         if (!AO.qPass(it, chips, teams) && el.dataset.counted !== undefined) hidden++;
@@ -10840,14 +10850,39 @@
     const line = also.querySelector(".qhiddenline");
     if (line) { line.hidden = !hidden; const n = line.querySelector(".qhiddenn"); if (n) n.textContent = String(hidden); }
   };
-  // what arrived and what ended since the drawn copy: `alerts` new alerts, `asks` new rows of Also for you, `gone`
-  // the drawn keys the reading no longer holds
-  AO.qNeedsDiff = function (drawn, reading) {
+  // what arrived and what ended since the drawn copy: `alerts` new alerts, `asks` new rows of Also for you that
+  // `off(el)`, what the picks hide, does not, `gone` the drawn keys the reading no longer holds other than by the
+  // person's own press (`data-own`), and `done` those of them in sight
+  AO.qNeedsDiff = function (drawn, reading, off) {
     const keys = (root) => new Set(AO.qNeedCards(root).map((el) => el.dataset.need));
     const had = keys(drawn), held = keys(reading);
     const part = (id) => reading && reading.querySelector(id);
-    const fresh = (root) => AO.qNeedCards(root).filter((el) => !had.has(el.dataset.need) && el.dataset.snoozed === undefined).length;
-    return { alerts: fresh(part("#qalerts")), asks: fresh(part("#qalso")), gone: [...had].filter((k) => !held.has(k)) };
+    const fresh = (root) => AO.qNeedCards(root).filter((el) => !had.has(el.dataset.need) && el.dataset.snoozed === undefined);
+    const ended = AO.qNeedCards(drawn).filter((el) => !held.has(el.dataset.need) && el.dataset.own === undefined);
+    return { alerts: fresh(part("#qalerts")).length, asks: fresh(part("#qalso")).filter((el) => !(off && off(el))).length,
+      gone: ended.map((el) => el.dataset.need),
+      done: ended.filter((el) => el.dataset.snoozed === undefined && !el.classList.contains("qoff")).length };
+  };
+  // the person's own press on a card of the two sections (§4.5d *The page holds still*): its leaving is never *gone*,
+  // and one that took the card's row off leaves the card out of sight (`data-left`); a refusal takes both back
+  const needCard = (k) => document.querySelector(`.qneed[data-need="${CSS.escape(k)}"]`);
+  AO.qNeedOwn = function (k, left) {
+    const el = k && needCard(k); if (!el) return;
+    el.dataset.own = "1";
+    if (left) { el.dataset.left = "1"; AO.qNeedsTally(el.closest(".qneeds")); }
+  };
+  AO.qNeedBack = function (k) {
+    const el = k && needCard(k); if (!el) return;
+    delete el.dataset.own; delete el.dataset.left;
+    AO.qNeedsTally(el.closest(".qneeds"));
+  };
+  // a section's heading counts the cards it still draws, and one left with none, nothing snoozed, is not drawn
+  AO.qNeedsTally = function (sec) {
+    if (!sec) return;
+    const here = AO.qNeedCards(sec).filter((el) => el.dataset.left === undefined);
+    const n = sec.querySelector(".qneedn");
+    if (n) n.textContent = `(${here.filter((el) => el.dataset.snoozed === undefined).length})`;
+    sec.hidden = !here.length;
   };
 
   // oxlint-disable-next-line complexity -- TD-3737
@@ -11631,6 +11666,7 @@
         ...$$(".qgroup .qcard[data-card]", from).filter((c) => !ids.includes(c.dataset.card)).map((c) => ["card:" + c.dataset.card, c]),
         ...$$(LINES, from).map((el) => [lineKey(el), el]),
         ...$$(".qpromote[data-qid]", from).map((el) => ["promote:" + el.dataset.qid, el]),
+        ...AO.qNeedCards(from).map((el) => ["need:" + el.dataset.need, el]),
       ];
     }
     const record = ([k, el]) => { if (!applied.has(k)) applied.set(k, AO.compared(el)); };  // the first of a key stands
@@ -11729,8 +11765,8 @@
       const diff = AO.qDiff(AO.qModel(lists, stubOff), rm, folded, AO.qOwn, AO.qOwnLive);
       const pd = AO.qPromoteDiff(lists, reading, folded.has("completed"), own);
       diff.new += pd.new; diff.done += pd.done;
-      const nd = AO.qNeedsDiff(needsBox, reading);
-      diff.alerts = nd.alerts; diff.asks += nd.asks;
+      const nd = AO.qNeedsDiff(needsBox, reading, (el) => AO.qNeedOff(el, picks, teams, servedQueue()));
+      diff.alerts = nd.alerts; diff.asks += nd.asks; diff.done += nd.done;
       return { folded, rm, diff, pd, nd };
     }
     const countKey = () => JSON.stringify([$$(".qgroup.qgfolded", lists).map((g) => g.dataset.group), picks]);
@@ -11876,24 +11912,43 @@
       });
       markLanded();
     }
-    // the two sections' cards: a value patched in place, a row the reading dropped *gone — refresh*, one arriving left
-    // for Refresh and counted in the bar (§4.5d *The page holds still*)
+    // the two sections' cards: a value patched in place, a row that ended elsewhere *gone — refresh*, one arriving
+    // left for Refresh and counted in the bar (§4.5d *The page holds still*). One the person's own press ended is never
+    // *gone*: a card whose row the press took off goes, and one drawing what the press did keeps it
     function patchNeeds(nd) {
       const reading = heldReading(), recs = records(), got = new Map(), errs = AO.rowErrs(needsBox);
       AO.qNeedCards(reading).forEach((r) => { if (!got.has(r.dataset.need)) got.set(r.dataset.need, r); });
+      // oxlint-disable-next-line complexity -- TD-3740
       AO.qNeedCards(needsBox).forEach((el) => {
-        const k = el.dataset.need, r = got.get(k);
-        AO.qPromoteGone(el, nd.gone.includes(k));
-        if (!r) return;
-        if (!quiet(el) || el.matches(":hover") || el.querySelector(AO.qBoxed)) {
+        const k = el.dataset.need, r = got.get(k), left = el.dataset.left !== undefined;
+        // drawn on the card's row as a card's item is, in the controls' own line
+        const was = el.querySelector(".mailrow"), gone = nd.gone.includes(k);
+        if (was) AO.qGone(was, gone);
+        if (!r) {
+          // its press's row stays where it draws the press (an answer, a decide), else the card goes
+          if (el.dataset.own !== undefined && !AO.answers[k] && !AO.inflight[k]) {
+            const sec = el.closest(".qneeds"); el.remove(); AO.qNeedsTally(sec);
+          }
+          return;
+        }
+        // a card with no row holds nothing: one whose press was refused is drawn again whatever was recorded, one
+        // whose press took the row only where the reading's row is another than that one
+        const empty = !el.querySelector(".mailrow");
+        if (empty && !left) recs.delete("need:" + k);
+        if (!empty && (!quiet(el) || el.matches(":hover") || el.querySelector(AO.qBoxed))) {
           if (recs.get("need:" + k) !== AO.compared(r)) passed = true;
           return;
         }
         const n = swapIn(el, r, "need:" + k);
         if (n === el) return;
-        n.hidden = el.hidden;
         ["qoff", "qover"].forEach((c) => n.classList.toggle(c, el.classList.contains(c)));
-        AO.restoreRowErrs(n, errs); AO.remarkPresses(n); AO.reopenFolds(n);
+        n.hidden = el.hidden;
+        if (!left && el.dataset.own !== undefined) n.dataset.own = "1";
+        const row = n.querySelector(".mailrow"), m = row && row.dataset.msg;
+        AO.restoreRowErrs(n, empty && !left && AO.pressErrs[m] ? { ...errs, [m]: AO.pressErrs[m] } : errs);
+        if (row && !row.isConnected) AO.qNeedOwn(k, true);  // a press still kept takes its row off this copy too
+        AO.remarkPresses(n); AO.reopenFolds(n);
+        AO.qNeedsTally(n.closest(".qneeds"));
       });
       AO.qNeedsPick(needsBox, picks, teams, servedQueue());
       markLanded();

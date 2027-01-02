@@ -2843,7 +2843,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 /* the Queue's *Alerts* and *Also for you* (design §4.5d, TD-3902): ticket cards from the Inbox's rows */
 .qneeds { margin: 0 0 12px; }
 .qneeds .qcards { display: flex; flex-direction: column; gap: 8px; }
-.qneed[hidden], .qneed.qoff, .qneeds:not(.qopen) .qneed.qover { display: none; }
+.qneeds[hidden], .qneed[hidden], .qneed[data-left], .qneed.qoff, .qneeds:not(.qopen) .qneed.qover { display: none; }
 .qneed.landed, .qpromote.landed { outline: 2px solid var(--needs); outline-offset: 2px; }
 .qbar .qalertbtn { color: var(--stalled-fg); background: var(--stalled-bg); border-color: var(--stalled); font-weight: 600; }
 .qpfail { display: block; color: var(--muted); }
