@@ -2,21 +2,21 @@
  "id": "TD-3902",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3902",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3902",
  "pr": 7634,
- "entered_at": "2027-01-02T01:46:39Z",
+ "entered_at": "2027-01-02T02:48:41Z",
  "counts": {
-  "build:work-pushed": 4
+  "build:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix them first \u2014 a session fixes both faults on the same pull request, and it is reviewed again before it can merge",
+ "answer": null,
  "verdicts": {
   "review": {
    "head": "ce66a16520223b381d7086e61df384b5c039ec85",
@@ -421,6 +421,55 @@
    "to": "build",
    "head": null,
    "at": "2027-01-02T01:46:39Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-3902",
+   "to": "review",
+   "head": "0b960194d80a17d412090fb264d87ac9e479f96f",
+   "run": {
+    "session": "ao-shiftlead-build-td-3902",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T01:55:03Z",
+    "ended": "2027-01-02T02:48:41Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 13576965,
+      "cache_write": 260650,
+      "input": 130,
+      "output": 51066,
+      "turns": 62,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9112
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 1034,
+      "output": 378829,
+      "cache_read": 95607712,
+      "cache_write": 2679347,
+      "turns": 503,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 24.0685
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T02:48:41Z"
   }
  ],
  "intent": null,
