@@ -14,7 +14,9 @@ seconds the loop thread spent running its own steps (`timed`: never the awaits i
 section timed inside it) and its longest, beside the late beats; work a timed section starts as tasks of its own is in
 no section, and there is no total. Beside them `beat` reads what the loop's thread and the process's other threads
 computed (TD-4436), and `threaded` says which of the host agent's jobs took the others' part (TD-4489). What is told
-of the account is `pick`'s: the busiest calls and tick steps, the others added together. `beat` writes the account to
+of the account is `pick`'s: the busiest calls and tick steps, the others added together. A section of `COMPUTING` tells
+what its longest count computed and collected, each count of it of `SLOW` or more is logged as it ends, and `watched`
+has `gc.callbacks` time the collections (TD-4970). `beat` writes the account to
 the log once an hour (the host agent's logging takes it) and the host agent serves it as its `host` reading's `loop`
 (design §4.4 *A loop that is late says what it spends*).
 Nothing else is changed."""
@@ -25,11 +27,13 @@ import asyncio
 import contextlib
 import contextvars
 import functools
+import gc
 import logging
 import sys
 import threading
 import time
 import traceback
+from collections import deque
 from collections.abc import Callable, Coroutine, Generator
 from statistics import median
 from typing import Any
@@ -48,8 +52,9 @@ KINDS = ("call", "tick")  # the sections told by the `PICKED` busiest, `<kind> �
 PICKED = 5
 JOBS = ("stage", "repos", "transcripts", "seat file", "sweep")  # the threads' jobs told by name (TD-4489)
 REST = "the rest"  # what the other threads computed beside `JOBS`
-# the sections that tell their longest processor seconds beside their longest (TD-4640): how much of a long count by
-# the clock was the thread's own work, the rest waiting (swap, load, the disk, the interpreter other threads hold);
+# the sections that tell, beside their longest count, that count's own processor seconds (TD-4640, TD-4970): how much of
+# a long count by the clock was the thread's own work, the rest waiting (swap, load, the disk, the interpreter other
+# threads hold), and how much of the work was garbage collection; and each of whose counts of `SLOW` or more is logged;
 # design §4.4 *The bound, and how it is read* says what is judged on it
 COMPUTING = ("queue",)
 
@@ -141,20 +146,24 @@ class Watch:
 
 class Spent:
     """The loop's account over the last `WINDOW` (TD-3102), in `BUCKET`-wide buckets: per section its count, the
-    seconds the loop thread ran its code and its longest, and the most processor seconds one of them took (told for
-    the sections of `COMPUTING`); and the late beats' count and latest. Written and read on
-    the loop's thread alone, but for `job`, which any thread calls."""
+    seconds the loop thread ran its code and its longest, and that longest count's processor seconds and the part of
+    them that was garbage collection (told for the sections of `COMPUTING`); the late beats' count and latest; and the
+    full collections. Written and read on the loop's thread alone, but for `job`, `ledger_read` and `full_collection`,
+    which any thread calls."""
 
     def __init__(self, clock: Any = time.monotonic) -> None:
         self._clock = clock
         self.since = clock()
-        # bucket -> section -> [count, busy, longest, longest computing]
+        # bucket -> section -> [count, busy, longest, the longest's computing, the longest's collecting]
         self._buckets: dict[int, dict[str, list[float]]] = {}
         self._passes: dict[int, list[float]] = {}  # bucket -> the Queue reader's passes, the seconds each took
         self._cpu: dict[int, list[float]] = {}  # bucket -> [the loop thread's processor seconds, the others']
         self._jobs: dict[int, dict[str, float]] = {}  # bucket -> a name of `JOBS` -> its threads' processor seconds
         self._jobs_lock = threading.Lock()
         self._ledgers: dict[int, list[float]] = {}  # bucket -> the ledgers' reader's readings; under `_jobs_lock`
+        # the full collections, (when each ended, its seconds by the clock): never under a lock, since a collection can
+        # begin in a thread that holds one
+        self._collections: deque[tuple[float, float]] = deque()
 
     def _bucket(self) -> dict[str, list[float]]:
         now = int(self._clock() // BUCKET)
@@ -164,16 +173,31 @@ class Spent:
             del self._passes[k]
         for k in [k for k in self._cpu if k <= now - WINDOW / BUCKET]:
             del self._cpu[k]
+        while self._collections and self._collections[0][0] <= self._clock() - WINDOW:
+            self._collections.popleft()
         return self._buckets.setdefault(now, {})
 
-    def add(self, section: str, busy: float, computing: float = 0.0) -> None:
+    def add(self, section: str, busy: float, computing: float = 0.0, collecting: float = 0.0) -> None:
         """One count of `section`: `busy` seconds of the clock in the loop's thread, `computing` of them the thread's
-        own processor time."""
-        row = self._bucket().setdefault(section, [0, 0.0, 0.0, 0.0])
+        own processor time, `collecting` of those its garbage collections'. One of a section of `COMPUTING` that took
+        `SLOW` or more is logged."""
+        row = self._bucket().setdefault(section, [0, 0.0, 0.0, 0.0, 0.0])
         row[0] += 1
         row[1] += busy
-        row[2] = max(row[2], busy)
-        row[3] = max(row[3], computing)
+        if busy >= row[2]:
+            row[2:] = busy, computing, collecting
+        if section in COMPUTING and busy >= SLOW:
+            log.warning(
+                "the %s's pass held the loop %.2f s, %.2f s of it computing, %.2f s of that collecting",
+                section,
+                busy,
+                computing,
+                collecting,
+            )
+
+    def full_collection(self, took: float) -> None:
+        """One full garbage collection (generation 2), `took` seconds by the clock; safe from any thread."""
+        self._collections.append((self._clock(), took))
 
     def passed(self, took: float) -> None:
         """One pass of the Queue's reader, `took` seconds of its own (§4.4 *The pass runs in a process of its own*,
@@ -222,7 +246,9 @@ class Spent:
     def view(self) -> dict[str, Any]:
         """`{window, late: {n, total, longest}, sections: {name: {n, busy, longest, share}}}`, the window in seconds
         (the uptime while it is under `WINDOW`), `share` the section's busy seconds over the window, and a section of
-        `COMPUTING` its `computing` too, the most processor seconds one count of it took; and, where the
+        `COMPUTING` its longest count's `computing` and `collecting` too, that count's processor seconds and those of
+        them its collections took; where a full collection ended in the window, `collections: {n, longest}`, by the
+        clock; and, where the
         Queue's reader made a pass in it, `reader: {n, median, longest}`, its own seconds, and where a ledger was read,
         `ledgers`, the same of its readings; and, once two beats have
         read the clocks, `computed: {loop: {busy, share}, others: {busy, share}}`, `share` over the window, so
@@ -232,24 +258,26 @@ class Spent:
         window = min(WINDOW, max(self._clock() - self.since, 1e-9))
         rows: dict[str, list[float]] = {}
         for b in self._buckets.values():
-            for name, (n, busy, longest, computing) in b.items():
-                r = rows.setdefault(name, [0, 0.0, 0.0, 0.0])
+            for name, (n, busy, longest, computing, collecting) in b.items():
+                r = rows.setdefault(name, [0, 0.0, 0.0, 0.0, 0.0])
                 r[0] += n
                 r[1] += busy
-                r[2] = max(r[2], longest)
-                r[3] = max(r[3], computing)
-        late = rows.pop("late", [0, 0.0, 0.0, 0.0])
+                if longest >= r[2]:
+                    r[2:] = longest, computing, collecting
+        late = rows.pop("late", [0, 0.0, 0.0, 0.0, 0.0])
         passes = [took for b in self._passes.values() for took in b]
         out = {
             name: {"n": int(n), "busy": round(busy, 4), "longest": round(longest, 4), "share": busy / window}
-            | ({"computing": round(computing, 4)} if name in COMPUTING else {})
-            for name, (n, busy, longest, computing) in sorted(rows.items())
+            | ({"computing": round(computing, 4), "collecting": round(collecting, 4)} if name in COMPUTING else {})
+            for name, (n, busy, longest, computing, collecting) in sorted(rows.items())
         }
         view = {
             "window": round(window, 1),
             "late": {"n": int(late[0]), "total": round(late[1], 2), "longest": round(late[2], 2)},
             "sections": out,
         }
+        if full := [took for _, took in self._collections.copy()]:  # a copy: another thread may append
+            view["collections"] = {"n": len(full), "longest": round(max(full), 4)}
         if passes:
             view["reader"] = {"n": len(passes), "median": round(median(passes), 4), "longest": round(max(passes), 4)}
         with self._jobs_lock:
@@ -330,11 +358,17 @@ def words(view: dict[str, Any]) -> str:
             told = (f"{name} {100 * float(r['share']):.1f}%" for name, r in threads.items())
             parts.append(f"threads: {', '.join(told)}")
         for name, r in pick(view)["sections"].items():
-            computing = f"computing at most {float(r['computing']):.2f} s, " if "computing" in r else ""
+            own = (
+                f"{float(r['computing']):.2f} s of it computing, {float(r['collecting']):.2f} s of that collecting, "
+                if "collecting" in r
+                else ""
+            )
             parts.append(
                 f"{name} {float(r['busy']):.1f} s ({100 * float(r['share']):.1f}%, "
-                f"longest {float(r['longest']):.2f} s, {computing}×{int(r['n'])})"
+                f"longest {float(r['longest']):.2f} s, {own}×{int(r['n'])})"
             )
+        if full := view.get("collections"):
+            parts.append(f"collections ×{int(full['n'])}, longest {float(full['longest']):.2f} s")
         if reader := view.get("reader"):
             parts.append(
                 f"queue reader ×{int(reader['n'])}, median {float(reader['median']):.2f} s, "
@@ -353,9 +387,22 @@ def words(view: dict[str, Any]) -> str:
 class _Running(threading.local):
     def __init__(self) -> None:
         self.stack: list[_Timed] = []
+        self.collected = 0.0  # the processor seconds this thread's garbage collections have taken
+        self.collecting_since: tuple[float, float] | None = None  # the one under way: the clock, the processor
 
 
 _running = _Running()
+
+
+def _collection(phase: str, info: dict[str, int]) -> None:
+    """`gc.callbacks`' call at a collection's start and end, on the thread that collects. It takes no lock."""
+    if phase == "start":
+        _running.collecting_since = time.perf_counter(), time.thread_time()
+    elif (since := _running.collecting_since) is not None:
+        _running.collecting_since = None
+        _running.collected += time.thread_time() - since[1]
+        if info["generation"] == 2:
+            spent.full_collection(time.perf_counter() - since[0])
 
 
 class _Timed:
@@ -363,25 +410,38 @@ class _Timed:
     coroutine is timed, by the clock and by the thread's own processor time, less any section timed inside it, which
     counts its own."""
 
-    __slots__ = ("_coro", "_section", "_busy", "_inner", "_computing", "_inner_computing")
+    __slots__ = (
+        "_coro",
+        "_section",
+        "_busy",
+        "_inner",
+        "_computing",
+        "_inner_computing",
+        "_collecting",
+        "_inner_collecting",
+    )
 
     def __init__(self, section: str, coro: Coroutine[Any, Any, Any]) -> None:
         self._coro, self._section, self._busy, self._inner = coro, section, 0.0, 0.0
         self._computing, self._inner_computing = 0.0, 0.0
+        self._collecting, self._inner_collecting = 0.0, 0.0
 
     def _step(self, send: Any, value: Any) -> Any:
         _running.stack.append(self)
-        start, cpu = time.perf_counter(), time.thread_time()
+        start, cpu, collected = time.perf_counter(), time.thread_time(), _running.collected
         try:
             return send(value)
         finally:
             computed, took = time.thread_time() - cpu, time.perf_counter() - start
+            collected = _running.collected - collected
             _running.stack.pop()
             self._busy += took
             self._computing += computed
+            self._collecting += collected
             if _running.stack:
                 _running.stack[-1]._inner += took
                 _running.stack[-1]._inner_computing += computed
+                _running.stack[-1]._inner_collecting += collected
 
     def __await__(self) -> Generator[Any, Any, Any]:
         coro = self._coro
@@ -402,7 +462,8 @@ class _Timed:
                     send, arg = coro.throw, e
         finally:
             busy = max(0.0, self._busy - self._inner)
-            spent.add(self._section, busy, max(0.0, self._computing - self._inner_computing))
+            computing = max(0.0, self._computing - self._inner_computing)
+            spent.add(self._section, busy, computing, max(0.0, self._collecting - self._inner_collecting))
 
 
 def unwrapped(obj: Any) -> Coroutine[Any, Any, Any] | None:
@@ -443,13 +504,16 @@ async def beat(watch: Watch) -> None:
 
 
 async def watched(serving: Coroutine[Any, Any, Any]) -> Any:
-    """`serving` run with its loop watched; the watch's thread ends once it ends, however it does. A thread that will
-    not start leaves the loop unwatched, logged, and never ends the service."""
+    """`serving` run with its loop watched and the collections timed; the watch's thread ends once it ends, however it
+    does. A thread that will not start leaves the loop unwatched, logged, and never ends the service."""
     watch = Watch()
     try:
         watch.start()
     except Exception:  # noqa: BLE001 — no thread: the service runs on unwatched
         log.exception("the stall watch could not be armed: it is off")
+    timing = _collection not in gc.callbacks  # once a process, however many loops are watched in it
+    if timing:
+        gc.callbacks.append(_collection)
     task = asyncio.create_task(beat(watch))
     try:
         return await serving
@@ -458,3 +522,5 @@ async def watched(serving: Coroutine[Any, Any, Any]) -> Any:
         with contextlib.suppress(asyncio.CancelledError, Exception):  # the watch never replaces the serving's own end
             await task
         watch.stop()
+        if timing:
+            gc.callbacks.remove(_collection)
