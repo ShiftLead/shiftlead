@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-explain-td-4898",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-02T02:15:19Z",
@@ -18,8 +18,18 @@
  "closed_at": null,
  "due": "2027-01-02T02:15:19Z",
  "question": "348e2777bdacfda3",
- "words": null,
- "explained": null,
+ "words": {
+  "about": "ShiftLead keeps each project's main folder up to date. One stopped for a week unnoticed, and then no ledger numbers could be given for that project. This design warns you when a folder falls behind, and mostly stops a stale folder blocking new numbers.",
+  "matters": "The wait of a day is counted from the oldest change the folder lacks. So if you switch the main folder to a week-old branch, a warning appears within minutes and counts as needing you. Counting from when updating stopped would give you a day's peace first.",
+  "weigh": [
+   "The warning says what is wrong, can be snoozed, never reaches your phone, and clears itself once the folder is up to date.",
+   "Short visits to old work are also logged as falling behind, so the later check may judge the warning more useful than it was."
+  ],
+  "recommend": "Yes, say so",
+  "because": "An early warning costs you a glance or a snooze, and only when old work is put in the main folder. Storing a second clock adds something that can go wrong, to avoid a small and rare annoyance.",
+  "wait": "Until you answer, a folder can still stop updating silently and block new numbers. Yes leads to small fixes and another read before anything is built."
+ },
+ "explained": "2027-01-02T02:16:57Z",
  "items": [],
  "given_up": null,
  "asked": {
