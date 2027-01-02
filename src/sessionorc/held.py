@@ -1,4 +1,4 @@
-"""Held (protected) paths (design §4.4 *Protected paths*) and the read of a PR's changed files, which the
+"""Held (protected) paths (design §4.9c *What is the repo's: `held:`*) and the read of a PR's changed files, which the
 home's repo reading and the merge gate use.
 
 `held:` is a list of path globs: a pattern names paths from the repo root, `**` spans any number
@@ -66,7 +66,7 @@ def match(files: Iterable[str], globs: Iterable[str]) -> list[str]:
 
 
 def repo_key(root: Path | str) -> list[str]:
-    """The repo's held key (design §4.4 *Protected paths*): its `held:` from `.shiftlead.yml` — a list,
+    """The repo's held key (design §4.9c *What is the repo's: `held:`*): its `held:` from `.shiftlead.yml` — a list,
     or the union of its named sets — read directly, as `ledger.ledger_path` reads `ledger:`. Sorted;
     empty for none, and then nothing is held."""
     try:

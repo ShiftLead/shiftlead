@@ -299,8 +299,8 @@ def balance_now(
     balance`, §6 *Balance*), gathered as the home's tick gathers them: the registered repos the
     team's live sessions name, the most open pull requests any of them has (`prs`) and the age of
     the oldest in seconds (`oldest`), how long the oldest pull request has waited at the team's
-    seats (`review`) and the bound it is read against (`bound`, the shortest `review.bound` a live
-    member carries, two hours where none). A number that cannot be told is None: no live member,
+    seats (`review`) and the bound it is read against (`bound`, two hours for every team:
+    `balance.REVIEW_BOUND`). A number that cannot be told is None: no live member,
     no reading, nothing waiting; `oldest` is 0 where the reading holds no open pull request. `root` is a
     switched team's repo (§6 *Balance*, after the cut-over: the team's repo is its `repo` key), read with or
     without a live session; `""` is a switched team whose repo has no reading."""

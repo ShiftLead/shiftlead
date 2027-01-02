@@ -46,3 +46,13 @@ def test_a_roles_review_still_loads_and_the_check_says_nothing_reads_it(tmp_path
     org = orgmod.Org(path=tmp_path / "org.yml")
     said = orgcheck.role_prompts(org, [tmp_path], [])
     assert said == [f"{tmp_path / '.shiftlead.yml'}: role grinder: {orgcheck.REVIEW_GONE}"]
+
+
+@pytest.mark.unit
+def test_no_shipped_brief_sends_an_ask_that_carries_a_pull_request():
+    # `ao msg --pr` puts a pull request in front of a reader, which no session is (TD-4974 removes the option)
+    briefs = list(SRC.rglob("*.md"))
+    assert len(briefs) > 10
+    sends = re.compile(r"ao msg\b[^`]*--pr\b")
+    named = [str(p.relative_to(SRC)) for p in briefs if sends.search(p.read_text(encoding="utf-8"))]
+    assert named == []

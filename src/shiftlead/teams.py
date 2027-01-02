@@ -130,8 +130,6 @@ class Launch:
     host: str = ""  # the host this session lands on; "" is the host the start runs on
     context_bound: int | None = None  # tokens past which rule 5 tells it to end its run (§4.8, TD-190)
     prompt_from: dict[str, Any] | None = None  # what `prompt` was made from (§6 rule 7, TD-217)
-    # its role's own `review:` was set aside under the team's flow (the first shape's item 2, §4.9c *What this
-    # replaces*)
     unlisted: bool = False  # no agent-cadence to list the person's layers (§4.8, TD-1016): said once at start
     pool_size: int = 0  # a pool member's definition's member count, for its held line (§4.9b, TD-1476)
     scale: str = ""  # an extra's line or seat (§4.9 *Scaling with the work*, TD-1545): written held, `scale: {line}`

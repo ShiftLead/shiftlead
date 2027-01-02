@@ -861,7 +861,7 @@ def normalize_context(context: Any) -> int | None:
     """A role preset's `context:` (design §4.8 *A role has a context bound*, TD-190) as the record
     keeps it: the bound in tokens, `context_bound`. `{bound: 200k}` — a count written as the reading
     is (`200k`, `1M`, `1.5M`) or a plain integer; `none` (or null) is no bound, which is how a layer
-    takes a built-in's away. A `ValueError` rather than a guess, as `normalize_review`'s is."""
+    takes a built-in's away. A `ValueError` rather than a guess."""
     if context is None or context == "none":
         return None
     if not isinstance(context, dict):

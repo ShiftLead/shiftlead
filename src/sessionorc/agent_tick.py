@@ -4763,8 +4763,8 @@ class TickMixin:
         opened, a lift at its entry's priority (§4.4 *A PR the gate sweep opens is the team's at once*, TD-1450,
         TD-1854); its numbers the test passes, holders aside, are `gate`, and in an unserved repo its orders alone
         are kept, under `person` and never `orders` (the person's, §5 *The seams*). It
-        keeps the first ask of each open PR the mail holds, `asked`, and lists the held PRs nobody
-        asked, `unasked` (§4.4 *A held PR nobody asked is marked, never ordered*, TD-789), and each open
+        keeps the first ask of each open PR the mail holds, `asked` (§4.4 *A held PR nobody asked is marked, never
+        ordered*, TD-789), and each open
         PR's reads, `reads`, recomputed from the mail every pass (§4.4 *The PR's reads*, TD-704). A filing PR
         open `FILING_AFTER` that `workorders.is_filing_order` passes is an order the same way, after the rest, and
         the numbers it passes, holders aside, are `filing`, which the pages list (§4.4 *A filing PR nobody holds is
@@ -5318,7 +5318,7 @@ class TickMixin:
         return {name: str(r["live"]) for name, r in self._promotes.items() if r.get("live") and not r.get("live_why")}
 
     def _held_keys(self, roots: list[str]) -> dict[str, list[str]]:
-        """Each root's held key for the PR read (§4.4 *Protected paths*, TD-789):
+        """Each root's held key for the PR read (§4.4 *A held PR nobody asked is marked, never ordered*, TD-789):
         `held.repo_key`, and the union over the roots of one remote (`by_remote` reads
         it once for them all, at the first root's key on a pass where no `remote` is read yet)."""
         own = {r: held_mod.repo_key(r) for r in roots}
