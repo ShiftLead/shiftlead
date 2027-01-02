@@ -1068,7 +1068,7 @@ def fork_pr_rows(
     under *Needs you*, counted: *`<repo>` #<n> · fork · CI green · <author>*, its age the PR's own, then the
     reading's `precheck_line`, titled *type it in a terminal on <home>, where <root> is* (`home` the home's host
     name). **Open** is the PR's diff, **Snooze ▾** by time alone, keyed `fork_pr:<repo>:<n>`. It leaves when the
-    PR is no longer ready. `records` is unread: a fork's PR is no lane's, so who services the repo does not
+    PR is no longer ready. `records` is unread: a fork's PR is no session's, so who services the repo does not
     matter; it is taken for the callers' symmetry with `red_pr_rows`."""
     del records
     at = now or datetime.now(UTC)
@@ -2626,7 +2626,7 @@ def board_hand_of(
         return {"doer": doer, "hand": False, "hand_to": ""}
     try:
         target = hands(root, doer) if hands is not None and root else None
-    except Exception:  # noqa: BLE001 — an org that cannot be read resolves nothing: the lane test draws the row
+    except Exception:  # noqa: BLE001 — an org that cannot be read resolves nothing: the row is drawn as one with no `Doer:`
         target = None
     if target is not None and target.get("own"):
         return {"doer": doer, "hand": False, "hand_to": ""}
@@ -2657,7 +2657,7 @@ def board_rows(
     puts the longest overdue first among the states and the mail. The text is the board's, shown as
     text: nothing here is a control built from it (TD-071 item 8). `hands(root, doer)` is `doer_target` bound to
     the org (TD-1660): where an `act` line's `Doer:` resolves to another repo's techlead seat, the row draws
-    **Have a session do it** whatever the lane test says, its press the hand-off."""
+    **Have a session do it** naming that repo, its press the hand-off."""
     rows: list[dict[str, Any]] = []
     today = str(report.get("today") or "") if isinstance(report, dict) else ""
     boards = report.get("boards") if isinstance(report, dict) else None

@@ -86,7 +86,7 @@ usage_gate:                                   # §6 *Usage gate* — per account
   "claude-code:grind-api": {day: "$5", week: "$20"}     # a metered account's reserve is an amount (§4.2a): the window's 100; or "2M tok"
 unattended_keep: 30                           # TD-3025 (the Settings page's field, TD-3026); §4.4 *An ended unattended record goes by how it ended* (TD-2868): minutes an unattended session that ended badly is kept, 5 to 1440, 30 when absent; a clean end is forgotten at once; set_settings and the Settings page's **keep ended sessions**
 unattended_ok: {grok: {usage: 2026-12-22, limited: 2026-12-22}}   # TD-3522; §4.3 *Unattended work needs a usage reading and a limit*: per tool, what it may run unattended without, each with the day the person allowed it; absent, nothing
-settle: {design-first: 5m}                    # §4.4 *A new entry settles before it is pickable* (TD-707): per Kind, how long a new ledger entry waits, holdable, before a lane may take it; a repo's .shiftlead.yml settle: wins key by key, and both lie over the built-in {design-first: 5m}, so a map that lists another Kind alone still settles design-first 5m; a Kind no layer lists settles 0; set_settings and the Settings page's field
+settle: {design-first: 5m}                    # §4.4 *A new entry settles before it is pickable* (TD-707): per Kind, how long a new ledger entry waits, holdable, before it is pickable; a repo's .shiftlead.yml settle: wins key by key, and both lie over the built-in {design-first: 5m}, so a map that lists another Kind alone still settles design-first 5m; a Kind no layer lists settles 0; set_settings and the Settings page's field
 spend:                                        # §4.4 *Spend per seat* (TD-818): what a turn with no cost of its own is weighed at; read by the seat pass, and by a metered account's (§4.2a, TD-4615), set by set_settings and the Settings page
   weights: {as_of: "2026-12-25",              # the date the defaults were taken from the API's list prices; shown beside them
             claude-fable: {input: 8, output: 40, cache_read: 0.2, cache_write: 16},
@@ -511,14 +511,14 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   the PRs that show an adoption PR) and **the two passes that make it served**:
   *Pull* (§6), which fast-forwards the checkout once an adoption or a sync has merged, and, for a repo
   whose one lack is an older tree, *Sync* (§6), whose gate is there. No gate run of any other PR, no
-  promote, no lane, no write-back, no settle — though its reading's waits are marked, since a wait needs no clock (§4.4
+  promote, no work offered, no write-back, no settle — though its reading's waits are marked, since a wait needs no clock (§4.4
   *What a wait does*), so a gated entry is counted waiting on every page. `ao team start` refuses a team of an unserved repo,
   naming the lack (§4.7 *Teams*); on a switched home so do **Start** and the schedule's start at a reset, though
   **+ New team** makes the team and says the lack (§4.9d *A team whose repo is unserved is not started*, TD-2671).
-  A team already running there is not stopped (a stop is the person's): its lanes read
-  empty, `ao repo`'s first line and each member's lane note say *unserved: <the lack>* (§4.7 `ao repo`,
+  A team already running there is not stopped (a stop is the person's): its entries read
+  *unserved*, none pickable, `ao repo`'s first line and each member's lane note say *unserved: <the lack>* (§4.7 `ao repo`,
   `--json` `serve` on the repo), so each declares out of
-  work as on any empty lane, and the person gets one `system` note when a served repo turns unserved,
+  work as where there is nothing to pick, and the person gets one `system` note when a served repo turns unserved,
   *<repo> is unserved: <the lack> — team <t> has no lane until it is cured* (a started switched team: its stage
   pass starts no session of it, audits included, and runs no gate of its records at merge; its built-in seats
   are filled only to answer a session of it that is finishing, never its sweeper and no tagging; and its note

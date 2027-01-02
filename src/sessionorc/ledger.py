@@ -505,7 +505,7 @@ def _page(entry: dict[str, Any]) -> str:
     or some open entry names it in `Part of:` (`parts_open`, TD-1130);
     *design* — `Kind: design-first` (a decision owed to the designer is that `Kind:`, TD-1296); *live check* —
     `Kind: live-check`, its build live or not; *pickable* — pickable, `Kind: build` or none;
-    *evaluation* — `Kind: evaluation`, which no lane takes since the anchor seat is retired (§4.9b
+    *evaluation* — `Kind: evaluation`, which no session takes since the anchor seat is retired (§4.9b
     *No anchor seat*); else *other*, an unblocked `Kind: decision` that is not the person's among it.
     A moved repo (§4.4b) reads the record in place of the gate: *for you* where the item is drawn, *blocked* where
     the person has answered or a question covers it."""
@@ -692,7 +692,7 @@ def declared_teams(text: str) -> tuple[str, ...]:
 def team_need(entry: dict[str, Any], teams: Collection[str]) -> str:
     """Why an entry needs a team (§4.4 *An entry names its team*, *What the reader marks*, TD-730): `unknown
     <name>` wherever a vocabulary is declared and its `team` is not in it; `untagged` where the vocabulary
-    names two or more and the entry, of a kind a lane takes, names none; else ''. Names compare case-folded."""
+    names two or more and the entry, of a kind a session takes, names none; else ''. Names compare case-folded."""
     names = {n.casefold() for n in teams}
     team = str(entry.get("team") or "").casefold()
     if names and team and team not in names:

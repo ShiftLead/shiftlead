@@ -155,10 +155,10 @@ def add_loose(col: dict[str, Any], rows: Collection[Mapping[str, Any]]) -> None:
 
 
 def _lands(cols: list[dict[str, Any]], fold: list[tuple[dict[str, Any], str]]) -> dict[str, dict[str, str]]:
-    """Where each `#debt-<kind>` link lands (§4.5 screen 11 *The facet's segments land here*): `{kind: {at,
+    """Where each `#debt-<kind>` link lands (§4.5 screen 11): `{kind: {at,
     row}}`, `at` the element's id and `row` the entry's, the first of that kind in the page's order — a column,
-    or the fold (*evaluation*, *other*, *no lane*). *Blocked* takes a row of the column's *blocked* fold before
-    a claimed or waiting one, so the fold is opened where the column has one. A kind with no row is not named."""
+    or the fold (*evaluation*, *other*, *no stage takes these*). *Blocked* takes a row of the column's *blocked* fold
+    before a claimed or waiting one, so the fold is opened where the column has one. A kind with no row is not named."""
     out: dict[str, dict[str, str]] = {}
     for c in cols:
         queued = [r for g in c["groups"].values() for r in g["rows"]]
@@ -231,7 +231,7 @@ def board(  # noqa: C901 — TD-3721
     wait ends, drawn in the gutter with no grip (TD-918). The work orders `orders` (open decided board lines)
     lead the pick's queued rows; a design's answer, its stored order carrying `lane: design-first` (TD-1705),
     leads the queued rows of the column taking `design-first`.
-    `fold` is *no lane takes these*: `(row, words)` pairs. `numbered` is whether the home served the cards."""
+    `fold` is *no stage takes these*: `(row, words)` pairs. `numbered` is whether the home served the cards."""
     opened = set(opened)
     doing = doing or {}
     cols, review = columns(flows)

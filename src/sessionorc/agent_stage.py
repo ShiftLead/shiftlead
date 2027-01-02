@@ -102,7 +102,7 @@ def job_readings(reading: Mapping[str, Any]) -> dict[str, Any]:
     """What the built-in seats' jobs read of a repo reading (§4.9c *Two of the five are not seats today*): its work
     orders (the board's open decided lines), its pull request orders and its boards, as copies for the pass's thread,
     the keys `shiftlead.stage_tick.run` takes. None of them where any cannot be judged by: an unserved repo (§5 *The
-    seams*), whose lanes read no order, or a reading of the orders, the boards or the pull requests that is missing
+    seams*), which is offered no order, or a reading of the orders, the boards or the pull requests that is missing
     or failed (a board read that failed keeps its last good copy beside its `error`, and is still refused), since a
     job whose object the pass cannot see would read as gone and be closed. A reading with no `pr_orders` at all has
     none: the tick writes that key only once its orders differ from none."""
@@ -129,7 +129,7 @@ def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]] | None:
     """The open decided lines' work orders of a repo reading, as copies, for rule 13's reading of a repo no team names
     (§4.9e *Rule 13*, TD-2539): from its work orders alone, since that reading closes nothing and needs neither its pull
     requests nor their orders (`job_readings` refuses a repo whose either fails). A moved repo's answered entries are
-    among them (`workorders.answer_orders`). None for an unserved repo (§5 *The seams*), whose lanes read no order,
+    among them (`workorders.answer_orders`). None for an unserved repo (§5 *The seams*), which is offered no order,
     and for work orders, boards or a ledger missing or failed: the last reading stands."""
     if seams.unserved(reading):
         return None

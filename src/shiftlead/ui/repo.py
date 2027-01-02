@@ -104,7 +104,7 @@ entry_teams = teams.entry_teams
 # the page's seven kinds, each a list with its `#debt-<key>` anchor (§4.5 screen 11, §4.4, TD-418)
 LEDGER_LISTS = ledger.KIND_LABELS
 # an *other* or *evaluation* row's flag is why nothing takes it (`ledger.classify`, §4.4 *Repo facts*): an entry
-# listed or counted so — an *evaluation* row is in no lane since the anchor seat retired (§4.9b *No anchor seat*,
+# listed or counted so — an *evaluation* row is taken by nobody since the anchor seat retired (§4.9b *No anchor seat*,
 # TD-757), and an `Owner: anchor` build is listed *pickable* and counted *other* (TD-3488)
 FLAGGED = ("other", "evaluation")
 LEDGER_FOLD = 4  # a list folds past this many rows, with *+n more*
@@ -281,7 +281,7 @@ def pr_rows(
                 "red": reds.get(p["number"]),
                 # CI that never started is the person's, drawn apart from red (§4.4, TD-686)
                 "not_run": p.get("not_run") if p.get("checks") == "not_run" else None,
-                # a fork's PR is in no lane; its precheck is the person's (§4.5 screen 11 *Review*, TD-1292)
+                # no session takes a fork's PR; its precheck is the person's (§4.5 screen 11 *Review*, TD-1292)
                 "fork": {"title": fork_title(p)} if p.get("fork") else None,
                 # another login's, no session's until handed over (§4.5 screen 11 *Review*, TD-3151)
                 "theirs": login_tag(p) if reports.another_login(p) else None,

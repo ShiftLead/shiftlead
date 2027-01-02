@@ -814,8 +814,8 @@ is agent code and needs no grant; a session doing the same work does.
      nothing (§4.9a), and the home offers an entry to a fresh session of its stage (§4.9c *The home acts only where no
      session will*). The number stays, since the rules below are cited by theirs, and **the reading of which entry is
      pickable**, cited as rule 6's, is kept here (§4.9c *Ways in*). An entry that settles (§4.4 *A new entry settles
-     before it is pickable*, TD-707) matches no lane until it has settled, and one marked `waiting` (§4.4 *An entry
-     says what it waits for*, TD-715) matches none until its `until` day comes or its gate is lifted.
+     before it is pickable*, TD-707) is not pickable until it has settled, and one marked `waiting` (§4.4 *An entry
+     says what it waits for*, TD-715) is not until its `until` day comes or its gate is lifted.
      **Which entry is pickable is read by the entry's header, never its prose** (§4.4 *Repo facts*): a `Kind:
      design-first` entry is a design's, one whose kind is `build` or unwritten a build's, a live check's once its
      `event (live…)` gates are lifted (§4.9b *A live check waits on a gate for its build to be live*, TD-1437); an
@@ -909,7 +909,7 @@ is agent code and needs no grant; a session doing the same work does.
          them — open while its line is open. A line nobody holds is read through its job (§4.9e *Rule 13*,
          TD-2539). While the line has a **holder**, its holders are its only
          actors: each record that `mail.lease_holders(f"board:{key}", records, now)` returns over the
-         records of the board reading's repo (as the lanes' peers are read) — a declared `claimed` entry on
+         records of the board reading's repo (as a claim's peers are read) — a declared `claimed` entry on
          that ref, the record not `exited`, `closed` or `scheduled` (`mail._NOT_LIVE`), its `at` inside
          `LEASE_TTL` (§4.8 *A claim is a lease*), whatever its kind, a seat among them; two (a `--force`
          over a lease) are both actors, and its claim `at` is that `claimed` entry's. A claim that is no lease (a drop, a `done`, the
@@ -1195,7 +1195,7 @@ is agent code and needs no grant; a session doing the same work does.
        past). A **`needs_you`** actor is waiting on the person's own pending row (a permission, a
        question on its pane): the work is read as stuck as any, but its words are a line under that row
        wherever it is drawn, never a row of their own. Its members are the team's records that no newer record
-       supersedes, as the lanes read them.
+       supersedes.
      - **Never stuck.** Work whose only actors are the person's own live sessions (`unattended: false`
        and no member — `by_person`, §4.4 *The card's status*, TD-1281): the person is already there; beside
        other actors, a person's own session is passed over: not in the acting test, nor `since`, nor the
@@ -1203,7 +1203,7 @@ is agent code and needs no grant; a session doing the same work does.
        member the person took over is not the person's own: it reads `taken_over`. And a **line the person
        is asked about** — one whose `Context:` is a bare `TD-n` (a PR, a repo-qualified ref or no entry has
        no such question) that an open `ask` or `steer` in the person inbox is about, from any sender in the
-       line's repo — is not read while one is open, whatever holds it or its lanes hold. The open questions
+       line's repo — is not read while one is open, whatever holds it. The open questions
        are `work.waiting_of` (open only, `about` by `reference_of`, an entry with no sender skipped) called
        on the person inbox's entries filtered first by repo, since its values carry none: an entry counts
        whose envelope `repo` (§4.10 *An envelope carries its sender's `repo`*, TD-1467), a registry name,

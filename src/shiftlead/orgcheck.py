@@ -297,7 +297,7 @@ def team_lacks(
             else:
                 out.append(
                     f"{name}: has {len(defs)} teams and its ledger's Fields: line does not declare {s['team']} — add "
-                    f"`Team = {' | '.join(names)}`, and a Team: line on each open entry a lane takes, by PR "
+                    f"`Team = {' | '.join(names)}`, and a Team: line on each open entry a session takes, by PR "
                     "(design §4.4 The move from one team to two)"
                 )
         need = [str(i) for i in led.get("needs_team") or []]

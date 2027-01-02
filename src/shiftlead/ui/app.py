@@ -2991,7 +2991,7 @@ class Readings:
         boards_of = await timing.off(repo_boards, org, host, uiconf.switched_teams())
         fleet: list[dict[str, Any]] = []
         if await timing.off(teamstore.first_shape_off):  # a Doer then resolves to a built-in tech lead (§4.9e)
-            with contextlib.suppress(Exception):  # no list: a doer reads as unresolved, drawn by the lane test
+            with contextlib.suppress(Exception):  # no list: a doer reads as unresolved, drawn as a line with no `Doer:`
                 fleet = await self.call("list")
         hands = doer_hands(org, host, declared_of(repos), fleet)
         # off the loop (TD-670): every repo's board rows and their standings run to ~40 ms on the live

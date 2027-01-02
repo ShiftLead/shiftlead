@@ -185,7 +185,7 @@ WORK_ALL = (
 # The holder sentence (design §4.5 screen 12 *Beside another holder*, TD-1984): another session holds the entry the
 # press starts on, so the person's session starts beside it; `{held}` ends `work.md`'s first line, empty with no
 # holder. `{name}` the holder, `{branch}` *on its branch <branch>* and `{review}` *, in review #m*, each "" with none;
-# on a kept card `WORK_HELD_TAKE`, the take-over clause, is left out (a claim on an archived entry is in no lane)
+# on a kept card `WORK_HELD_TAKE`, the take-over clause, is left out (a claim on an archived entry holds nothing)
 WORK_HELD = (
     "{id} is held by {name}{branch}{review}, so while it holds it, it is that session's work. Read its branch and its "
     "PR, but never push to them, and open no PR of your own on {id}. Where it should change course, tell me what you "

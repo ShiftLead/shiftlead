@@ -4134,7 +4134,7 @@
           refusedOn = true;
           const m = e.message || String(e);
           // the ask possibly sent or the Done refused: *hand-off not finished*; the keyless and failed-look words as
-          // the route gives them; a refusal before anything was sent (no lane to fall back to either) wrote nothing
+          // the route gives them; a refusal before anything was sent (nothing to fall back to either) wrote nothing
           const words = /^(sent without its key|could not check whether this was handed)/.test(m) ? m
             : /^(the hand-off may have been sent|handed to )/.test(m) ? `hand-off not finished: ${m}` : `not handed: ${m}`;
           say(words);
@@ -12460,7 +12460,7 @@
       if (card && card.classList.contains("folded")) toggleSec(card);
       else if (!card && !row.dataset.list && !row.closest("#board")) return;
       else if (!card && row.dataset.list && row.classList.contains("folded")) unfold(row.dataset.list);
-      const fold = row.closest("details.bfold"); if (fold && !fold.open) $("summary", fold).click();  // For you's *no lane takes these*
+      const fold = row.closest("details.bfold"); if (fold && !fold.open) $("summary", fold).click();  // For you's *no stage takes these*
       row.scrollIntoView({ block: "center" });
     }
     // `#debt-<kind>`: the board names the column or the fold that holds that kind, and its first row there

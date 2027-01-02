@@ -743,7 +743,7 @@ def undeclared(call: Call, org: orgmod.Org, plan: teams.Plan, host: str) -> str 
         return (
             f"{plan.team}: {r.get('name') or root} has {len(defined)} teams and its ledger's Fields: line does "
             f"not declare {plan.team} — add `Team = {' | '.join(names)}`, and a Team: line on each open entry "
-            "a lane takes, by PR (design §4.4 The move from one team to two)"
+            "a session takes, by PR (design §4.4 The move from one team to two)"
         )
     return None
 
@@ -1616,7 +1616,7 @@ def red_prs(  # noqa: C901 — TD-3726
             since = str(p.get(f"{word}_since") or "")
             held = [str(x) for x in holders.get(str(p["number"])) or []]
             if p["number"] in person:
-                whose = "the person's"  # an unserved repo's: no lane takes it (§5 *The seams*, TD-1854)
+                whose = "the person's"  # an unserved repo's: no session takes it (§5 *The seams*, TD-1854)
             else:
                 whose = nobody if p["number"] in orders else f"held by {', '.join(held)}" if held else ""
             out.append(
