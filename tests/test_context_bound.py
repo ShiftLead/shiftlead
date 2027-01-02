@@ -228,6 +228,11 @@ async def test_every_reply_to_a_member_over_its_bound_carries_the_clause(agent, 
         agent.sessions[w].context = dict(OVER)
         await wc.call("get", id=w)
         assert clientmod.last_mail["context"] == "context 231k over the 200k bound"
+        assert clientmod.last_mail["declare"] is True
+        agent.sessions[w].seat = {"trigger": "prompt"}  # a seat's restart is refused (TD-4866)
+        await wc.call("get", id=w)
+        assert clientmod.last_mail["declare"] is False
+        agent.sessions[w].seat = None
         agent.sessions[w].context_bound = 300_000
         await wc.call("get", id=w)
         assert not (clientmod.last_mail or {}).get("context")
@@ -242,9 +247,12 @@ def test_the_clause_rides_the_unread_line_or_stands_alone(capsys):
 
     args = argparse.Namespace(json=False)
     over = "context 231k over the 200k bound"
-    clientmod.last_mail = {"unread": 0, "wake_budget_spent": False, "context": over}
+    clientmod.last_mail = {"unread": 0, "wake_budget_spent": False, "context": over, "declare": True}
     cli.unread_line(args)
     assert capsys.readouterr().out == f"[shiftlead] ({over}) — finish the entry in hand, then declare\n"
+    clientmod.last_mail = {"unread": 0, "wake_budget_spent": False, "context": over, "declare": False}
+    cli.unread_line(args)
+    assert capsys.readouterr().out == f"[shiftlead] ({over}) — finish the entry in hand, and end your run\n"
     clientmod.last_mail = {"unread": 2, "wake_budget_spent": False, "context": over}
     cli.unread_line(args)
     assert capsys.readouterr().out == f"[shiftlead] you have 2 unread messages — run ao inbox ({over})\n"

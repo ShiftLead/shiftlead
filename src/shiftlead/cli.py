@@ -8701,7 +8701,7 @@ def unread_line(args: argparse.Namespace) -> None:
     if not m or not (m.get("unread") or m.get("owed") or m.get("context")):
         return
     lines = []
-    declare = over = str(m.get("context") or "")  # §6 rule 5 (TD-190): past the role's context bound
+    over = str(m.get("context") or "")  # §6 rule 5 (TD-190): past the role's context bound
     if n := int(m.get("unread") or 0):
         lines.append(mailmod.unread_line(n))
         if m.get("wake_budget_spent"):
@@ -8709,7 +8709,9 @@ def unread_line(args: argparse.Namespace) -> None:
         if over:
             lines[-1] += f" ({over})"
     elif over:
-        lines.append(f"[shiftlead] ({over})" + (" — finish the entry in hand, then declare" if declare else ""))
+        # a stage's session and a seat declare nothing (§4.9a *Who may declare*): the home says which
+        then = "then declare" if m.get("declare") else "and end your run"
+        lines.append(f"[shiftlead] ({over}) — finish the entry in hand, {then}")
     # Design §4.10 *Outcomes*: the person answered and is waiting to hear what came of it. One line
     # each settles them — `ao msg person --outcome done|blocked|dropped "<line>" --for <id>`.
     if owed := [str(x) for x in (m.get("owed") or [])]:

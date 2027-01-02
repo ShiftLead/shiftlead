@@ -799,7 +799,8 @@ is agent code and needs no grant; a session doing the same work does.
      the lapse. A member that is `working`
      past the bound is not interrupted: every `ao` reply it makes ends with *(context 231k over
      the 200k bound)* beside the unread line (§4.10 *Busy for hours*), and its brief says what that
-     means — finish the entry in hand, then declare; for a manager, end the round with the
+     means — finish the entry in hand, then declare (a stage's session and a seat declare nothing and end their run,
+     §4.9a *Who may declare*); for a manager, end the round with the
      declaration in place of `ao wait` (§4.8 *The manager's restart at the bound*). The
      declaration is the member's (§4.9a *A run that ends with work left*, §9 invariant 14), and the restart is the person's press (rule 2). Ordered as the doorbell is: a wrap-up under way or a gate pause beats
      it, and a member that has declared already (out of work, a restart wanted) or is a seat is
