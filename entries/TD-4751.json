@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4751",
+ "holder": null,
  "branch": "build-td-4751",
  "pr": 7655,
  "entered_at": "2027-01-02T00:49:42Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "c3062965fce9fffd084159de8872b820c736d5f3",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c3062965fce9fffd084159de8872b820c736d5f3",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T00:49:42Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c3062965fc. Rules 10 to 12 have no tick step, stored field, reply clause or Inbox row left, and no caller of a removed function remains. The stage merge, the sync merge and the director's merges still call cadence.check. 600 tests of the touched and gate files pass; the new test file fails on main's source in the cases that should fail. Two minor findings, neither blocking: 1. docs/design/4.10-messages.md:2012 still gives cadence:<n> as its example of a snooze key, a kind attention_snooze now refuses; name one that exists, such as held_mail. 2. tests/test_crash_restart.py:264-265, the docstring still says the reply is the read by \u00a76 rule 11, 'not a crossing'; rule 11 is now No rule, so say only that the mail is kept.",
+   "by": "ao-shiftlead-protected-read-td-4751",
+   "to": "merge",
+   "head": "c3062965fce9fffd084159de8872b820c736d5f3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4751",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T00:49:53Z",
+    "ended": "2027-01-02T00:57:14Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 555987,
+      "cache_write": 126722,
+      "input": 14,
+      "output": 6518,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2554
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T00:57:14Z"
   }
  ],
  "intent": null,
@@ -244,5 +290,10 @@
  },
  "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c3062965fce9fffd084159de8872b820c736d5f3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
