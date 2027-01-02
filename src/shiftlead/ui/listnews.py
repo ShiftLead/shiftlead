@@ -26,7 +26,6 @@ LIST_KEYS = (
     "state",
     "unattended",
     "seat",
-    "scale",
     "superseded_by",
     "suspended",
     "git",

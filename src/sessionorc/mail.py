@@ -1191,7 +1191,7 @@ def message_gate(
         )
     if edge == "question seat" and kind == "ask":
         mine = {k for k in records if sender in chain(records, k, successor)}
-        first = open_question(records, mine, target)  # over the seat's records, its extras' too (§4.9, TD-1547)
+        first = open_question(records, mine, target)  # over the seat's records
         if first is not None:
             return (
                 f"{sender} cannot ask {target} again: its question {first.id} is still open — a reply, "
@@ -1200,27 +1200,15 @@ def message_gate(
     return None
 
 
-def seat_name(r: Session) -> str:
-    """The seat a seat record is one of (§4.9 *Mail to a scaled seat*, *A scaled seat's bounds*, TD-1728): an
-    extra's `scale.line`, else the record's own `name` — what `seat_records` matches on and a refusal names."""
-    line = r.scale.get("line") if isinstance(r.scale, dict) else None
-    return str(line or r.name)
-
-
 def seat_records(records: Mapping[str, Session], target: str) -> list[str]:
-    """The records that are one seat with `target` (§4.9 *Mail to a scaled seat*, TD-1547): a seat's own record
-    and its extras — each carrying `seat`, the extras' `scale.line` naming the seat — of its team and repo, so
+    """The records that are one seat with `target`: each carrying `seat` under its name, of its team and repo, so
     *one open question per sender per seat* is counted over them; `target` alone for a record that is no seat."""
     r = records.get(target)
     if r is None or r.seat is None:
         return [target]
-    name = seat_name(r)
 
     def of(x: Session) -> bool:
-        if x.seat is None or x.team != r.team or x.repo != r.repo:
-            return False
-        own = x.scale.get("line") if isinstance(x.scale, dict) else None
-        return own == name if own else x.name == name
+        return x.seat is not None and x.team == r.team and x.repo == r.repo and x.name == r.name
 
     return [target, *(k for k, x in records.items() if k != target and of(x))]
 
@@ -1625,7 +1613,6 @@ def read_when(
     lapses: bool = True,
     modal_limit: bool = False,
     held: dict[str, Any] | None = None,
-    extras: dict[str, Any] | None = None,
 ) -> str:
     """**When it is read** (design §4.10 *When it is read: the sentence the sender sees*, TD-158,
     built by TD-168): one sentence saying when a message of `kind` to `s` will be read — the first
@@ -1648,13 +1635,7 @@ def read_when(
     prompts seat a director stands in for, TD-2065; `unserved: {repo, lack}` for a seat held while its repo reads
     unserved, TD-2936), computed by the caller from `work.held_for` over the team's
     records, never from the stored mark — first
-    among the seat-on-call rows, below `unreachable`. `extras` is the send's choice for a scaled seat (§4.9 *Mail to
-    a scaled seat*, TD-1547), made by the host agent over the seat's extras' records and whether one can be filled
-    (`seat_send.choose`, which reads what this module cannot: a live subagent or shell): `{fill: <extra>}` with `s`
-    the seat's own record, the lowest-placed held extra the send fills; `{waits: <why>}` with `s` the own record, no
-    extra can be filled (*every extra busy*, *host full, <n> live*, *its profile is paused*); `{lands: True}` with
-    `s` the extra that took it, whose own sentence follows. They apply to an `ask` (an `entry` envelope is one)
-    alone. Advice, never a refusal."""
+    among the seat-on-call rows, below `unreachable`. Advice, never a refusal."""
     ask = kind == "ask"
     tail = f" — an ask takes the default bound of {_hours(bound or ASK_BOUND)}" if ask and lapses else ""
     if s is not None and not mail_wakes(s):
@@ -1662,25 +1643,6 @@ def read_when(
             "lands in its inbox and wakes nothing: a person's session is never rung (invariant 5)"
             " — the card's unread chip shows it" + tail
         )
-    if ask and extras:
-        if (words := _read_when_filling(s, extras)) is not None:
-            return words + tail
-        if extras.get("lands") and s is not None:
-            rest = read_when(
-                s,
-                kind,
-                now,
-                person=person,
-                seat=seat,
-                bound=bound,
-                unreachable=unreachable,
-                rings=rings,
-                refills=refills,
-                lapses=lapses,
-                modal_limit=modal_limit,
-                held=held,
-            )
-            return f"lands on {s.name}, an extra of this seat, then {rest}"
     state = s.state if s is not None else "exited"
     if state == "unreachable" or unreachable:
         # before the seat and exited rows: a down host's record reads *unreachable* on its card
@@ -1694,15 +1656,6 @@ def read_when(
     if (waits := _read_when_waiting(s, now, modal_limit)) is not None:
         return waits + tail
     return _read_when_running(s, now, person=person, rings=rings) + tail
-
-
-def _read_when_filling(s: Session | None, extras: Mapping[str, Any]) -> str | None:
-    """An `ask` to a scaled seat that fills an extra, or waits on its own record; None for any other choice."""
-    if extras.get("fill"):
-        return f"fills {extras['fill']}, an extra of this seat, and lands there: it reads it first"
-    if extras.get("waits") and s is not None:
-        return f"waits on {s.name}: {extras['waits']} — it moves to an extra once one fills"
-    return None
 
 
 def _read_when_held(held: Mapping[str, Any], person: bool) -> str:

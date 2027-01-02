@@ -1940,8 +1940,7 @@ def test_members_default_to_a_free_name_and_remove_of_a_duplicate_keeps_the_live
     tmp_path, state = world
     path = _flow_org(tmp_path)
     v = teamrun.members_view(orgmod.load(path), "ao-grind", [], ["grinder", "auditor"])
-    # past each line's extras on its default ceiling (§4.9 *Names, the size and the ceiling*): grind-3, -4; hunt-2, -3
-    assert v["next"] == {"grinder": "grind-5", "auditor": "auditor", "hunter": "hunt-4"} and v["twice"] == []
+    assert v["next"] == {"grinder": "grind-3", "auditor": "auditor", "hunter": "hunt-2"} and v["twice"] == []
     started(state)
     with pytest.raises(ValueError, match="ao-grind already has hunt$"):
         teamrun.add_member(cli.call_sync, path, "ao-grind", HOST, role="hunter", member="hunt")

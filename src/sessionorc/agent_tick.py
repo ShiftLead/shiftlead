@@ -633,12 +633,8 @@ class TickMixin:
         await self._step("reading which sessions work on their own", self._subagent_flips, now)
         await self._step("retiring the anchor seats", self._retire_anchors)
         await self._step(steps.KEEP, self._keep_running, now)
-        # rule 14 up (TD-1546)
-        await self._step("filling a short line", self._scale_pass, now)
         await self._step("starting the scheduled teams", self._schedules, now)
         await self._step(steps.MAIL, self._sweep_mail, now)
-        # before routing around: a scaled seat's records first (§4.9, TD-1547)
-        await self._step(steps.SEAT_MOVE, self._seat_move, now)
         # after the sweep: an expired ask is not moved (§4.9b, TD-1480)
         await self._step("moving a question its seat cannot answer", self._reroute_waiting, now)
         # after rule 3's pass, whose `unfillable` it reads (§6 rule 13)
@@ -1884,15 +1880,9 @@ class TickMixin:
                     continue
                 self._released_prune(s)  # every record of the repo, at work or not (TD-1706)
                 await self._scheduled_start(s, now)
-                if not self._first_shape_off and await self._extra_drop(s):
-                    continue  # an extra a lowered max dropped: no rule restarts or fills it (§4.9, TD-1545)
-                if not self._first_shape_off and await self._scale_down(s, now):
-                    continue  # an extra out of work, back to held: never restarted (§6 rule 14, TD-1546)
                 ruled = self._rules_reach(s)  # after the cut-over, a built-in seat's record or the director's (§4.9e)
                 if ruled:
                     await self._crash_restart(s, now)
-                if not self._first_shape_off:
-                    await self._extra_hold(s, now)  # an extra's exit no rule restarts: held (TD-1547)
                 if ruled and await self._lost_brief(s, now):
                     continue  # replayed: the record is the closed run's, and no other rule acts on it now
                 if ruled:
@@ -1928,26 +1918,15 @@ class TickMixin:
             self._defs_read_at = now
             self._defs_task = asyncio.create_task(self._commit_defs("edited by hand"))
 
-    @staticmethod
-    def _extra_seat(s: Session) -> bool:
-        """An extra of a seat (§4.9 *Scaling with the work*): a record carrying both `seat` and `scale`."""
-        return s.seat is not None and isinstance(s.scale, dict)
-
-    def _owes_reading(self, s: Session) -> bool:
-        """Whether an extra seat holds what it was filled for (§6 rule 1, TD-1547): unread mail, or an open
-        question addressed to it (`asks_waiting`: a copy or one it passed up is not; a reader's `pr` ask is)."""
-        return bool(s.unread() or s.asks_waiting(home=self.host))
-
     def _crashed(self, s: Session, now: datetime) -> bool:
-        """Rule 1's test: a supervised, unattended member that is not a seat — an extra seat excepted while it
-        holds unread mail or an unanswered ask (`_owes_reading`, §4.9, TD-1547) — `exited` by a
+        """Rule 1's test: a supervised, unattended member that is not a seat, `exited` by a
         **natural exit** — `pane` true, the tool left on its own; a kill takes the pane and is a
         person's or a controller's act, never undone — with no declaration, no wrap-up asked, no
         stop time passed, not gated, not suspended, and not already at its ceiling or superseded."""
         return bool(
             s.supervised
             and s.unattended
-            and (s.seat is None or (self._extra_seat(s) and self._owes_reading(s)))
+            and s.seat is None
             and s.state == "exited"
             and s.pane
             and not s.out_of_work
@@ -2015,49 +1994,6 @@ class TickMixin:
             return  # nothing replayed, nothing counted: taken again once the server is the unit's (§4.1, TD-2514)
         log.info("%s exited on its own with nothing declared: restarting it (%d in the window)", s.id, len(recent) + 1)
         await self._replay(s, "crash", keep_mail=True)
-
-    async def _extra_hold(self, s: Session, now: datetime) -> None:  # noqa: C901 — TD-3734
-        """Held is an extra's one non-live state (§4.9 *Scaling with the work*, §6 rule 1, TD-1547): an extra — a
-        seat's or a line's — whose run ended by a road no rule restarts is closed back to held by the next tick, its
-        `scale.last` saying which: a kill (no pane), a natural exit past `RESTART_CEILING`, a wrap-up's exit or a
-        stop, and an extra seat's natural exit with nothing waiting on it (rule 1 restarts it only while it owes a
-        reading, `_owes_reading`). Mail left on it is the mover's (`_seat_move`). Left as it stands: one rule 1
-        restarts (`_crashed`), one whose git is not known clean (for a person to read, as `_extra_drop` and
-        `_scale_down` leave one), and one held by another road — gated, suspended, being dropped, superseded, just
-        restarted, and a natural exit (pane kept) with its profile paused (rule 1's
-        once the pause ends); a kill waits on neither, since no rule replays it, and nor does a `winding` record,
-        since rule 1 passes over one (§4.9a, TD-2713): it is held *exited after a wrap-up*. A worker
-        extra that declared out of work is rule 14's (`_scale_down`, before this). This home's records alone."""
-        if not isinstance(s.scale, dict) or s.state != "exited" or s.host != self.host:
-            return
-        if s.superseded_by or s.scale.get("drop") or self._just_restarted(s, now) or self._crashed(s, now):
-            return
-        if s.gated or s.suspended:
-            return
-        if s.pane and not winding(s) and self._profile_gated(s.profile, now, s.team):
-            return  # a natural exit rule 1 may replay after the pause; a kill or a winding one it never does
-        if not clean_and_pushed(s.git):
-            return
-        if not s.pane:
-            why = "killed"
-        elif s.restart_ceiling:
-            why = "exited past its restart ceiling"
-        elif winding(s):
-            why = "exited after a wrap-up"
-        elif s.out_of_work:
-            why = "exited after declaring out of work"
-        elif s.run_until and now >= _parse(s.run_until):
-            why = "stopped"
-        else:
-            why = "exited, nothing waiting on it"
-        try:
-            await self.rpc_close(s.id, closer={"by": "tick", "why": "extra_held"})
-        except Exception as e:  # noqa: BLE001 — tried again next tick
-            log.warning("%s: the exited extra was not closed held: %s", self._address(s), e)
-            return
-        s.scale = {**s.scale, "last": {"at": now_iso(), "did": "hold", "why": why}}
-        self._save(s)
-        log.info("%s: an extra %s, closed back to held", self._address(s), why)
 
     async def _lost_brief(self, s: Session, now: datetime) -> bool:  # noqa: C901 — TD-3733
         """A lost brief (design §4.1 *A launch whose hook never comes is recovered*, §6 rule 1, TD-717,
@@ -2245,44 +2181,6 @@ class TickMixin:
         log.info("%s: sat out by its team's flow — %s", self._address(s), s.state)
         self._save(s)
         await self._push_changes()
-
-    async def _extra_drop(self, s: Session) -> bool:
-        """An extra a lowered `max` dropped (§4.9 *Scaling with the work*, TD-1545; `relaunch`'s `drop_extra`):
-        a record carrying `scale.drop` is closed by the tick (`_finished_close`) once it is settled — a working one
-        finishes what it holds first, and one left with work stays open until it reads pushed — its claims in
-        progress
-        dropped *extra closed*, as rule 14's close drops them, and the record forgotten. One with unread mail is
-        closed and kept, the mark standing, until the mail is read or a Start's reconcile says it; one that exited
-        with work left (git not known clean) is kept as it stands, for a person to read. True for every record
-        carrying the mark: run before rule 1, so no rule restarts, replays or fills it. This home's records
-        alone (`_drop_extra` refuses a node's)."""
-        if not isinstance(s.scale, dict) or not s.scale.get("drop") or s.host != self.host or s.superseded_by:
-            return False
-        clean = clean_and_pushed(s.git)
-        # one stopped before its brief went in never worked, and may carry no git reading yet (§4.3 *No send
-        # until it is in*, TD-1637): not `_first_prompt_due`, whose given-up leg may be set on the exited record
-        unbriefed = bool(s.first_prompt) and not s.first_prompt_sent_at and adapters.core_runs_start_hooks(s.adapter)
-        if s.state == "exited" and not clean and not unbriefed:
-            return True
-        if not is_ended(s) and not await self._finished_close(s, "extra_dropped"):
-            return True
-        at = now_iso()
-        dropped = [e for e in s.progress if e.status == "claimed"]
-        for e in dropped:
-            e.status, e.why, e.at = "dropped", "extra closed", at
-        if s.unread():
-            if dropped:
-                self._save(s)
-                await self._push_changes()
-            return True
-        try:  # Forget's own road: the dead pane kept from re-adoption as a person's Forget keeps it
-            await self.rpc_remove(s.id)
-        except Exception as e:  # noqa: BLE001 — tried again next tick; a suspended record is a person's
-            log.warning("%s: the dropped extra was not forgotten: %s", self._address(s), e)
-            self._save(s)
-            return True
-        log.info("%s: an extra past its line's max, closed and forgotten", self._address(s))
-        return True
 
     @staticmethod
     def _mark_closed(s: Session, why: str) -> None:
@@ -2657,7 +2555,7 @@ class TickMixin:
             line.setdefault(self._address(cur), []).append(r)
         out = []
         for r in graph.values():
-            if r.repo != root or not r.team or not r.supervised or r.seat is not None or r.scale or r.superseded_by:
+            if r.repo != root or not r.team or not r.supervised or r.seat is not None or r.superseded_by:
                 continue
             if work_mod.sat_out(r) or r.run_only or "design-first" not in (r.lane or []):
                 continue
@@ -2929,8 +2827,7 @@ class TickMixin:
 
     def _nudge_line(self, s: Session) -> str | None:
         if s.seat is not None:
-            # an extra seat has no `seat_due` (rule 3's cause passes it over, TD-1547): its waiting asks are named
-            n = s.asks_waiting(home=self.host) if s.seat_due or s.scale else 0
+            n = s.asks_waiting(home=self.host) if s.seat_due else 0
             # an entry the person handed the seat owes its outcome, read or not: named apart from the questions (TD-218)
             h = s.asks_waiting(home=self.host, handed_only=True) if n else 0
             parts = [f"you have {n - h} questions waiting — run `ao inbox`"] if n > h else []
@@ -3373,8 +3270,7 @@ class TickMixin:
         if _director(s) and await self._director_work_pass(s):
             return  # its watch fill closed at director.work's turn-off (§4.9b, TD-1934)
         filled, count = s.seat_filled, s.seat_count
-        # an extra seat has no cause of its own (§6 rule 3 *An extra seat*, TD-1547): the send and the mover fill it
-        due = None if s.scale else self._seat_due(s, now, records)
+        due = self._seat_due(s, now, records)
         if due != s.seat_due or s.seat_filled != filled or s.seat_count != count:
             s.seat_due = due
             self._save(s)
@@ -3403,10 +3299,6 @@ class TickMixin:
             await self._push_changes()
         if held:
             return  # filled for no cause until its team's Start: no `unfillable` word, never routed around
-        if s.scale:
-            # the cause pass never fills an extra seat and the `asks` linger never closes one: the send and the
-            # mover fill it, and only the eviction closes it, when a start needs its slot (§6 rule 3, TD-1547)
-            return
         if self._closed_by_tick(s, "lost-brief"):
             return  # its lost-brief replay is rule 1's, sent again each tick: not filled here (§6 rule 3, TD-2283)
         ended = is_ended(s)
@@ -3414,8 +3306,8 @@ class TickMixin:
         # one the fill below reads is read there
         if ended and not self._unfillable_word(s, now) and self._on_set_login(s) and not s.seat_due:
             await self._builtin_login(s, shared=True)
-        if is_ended(s) and s.seat_due and s.id not in self._send_filling:
-            await self._fill(s, now, records)  # a held extra a send is filling is the send's (TD-1547)
+        if is_ended(s) and s.seat_due:
+            await self._fill(s, now, records)
         elif s.state == "idle" and self._seat_done(s) and self._seat_has_run(s, now):
             waits = self._seat_prs(s, records)
             if waits and now - _parse(s.since) < SEAT_PR_WAIT:
@@ -3564,14 +3456,13 @@ class TickMixin:
 
     def _fills_in_window(self, s: Session, records: list[Session], now: datetime) -> list[dict[str, Any]]:
         """The fills `_fill` counts against `s`'s ceiling: its own and its fellows' (every seat sharing a controller
-        with it, a built-in seat's record alone, an extra seat in no group) inside `FILL_WINDOW` (§6 rule 3)."""
+        with it, a built-in seat's record alone) inside `FILL_WINDOW` (§6 rule 3)."""
         mine = set(self._ctl(s))
         fellows = [
             r
             for r in records
             if r.seat
             and not r.superseded_by
-            and not r.scale  # a seat's extras are a group of their own (§6 rule 3 *An extra seat*, TD-1547)
             and (r is s or (not s.builtin and not r.builtin and mine and mine & set(self._ctl(r))))
         ]
         return [
@@ -4056,7 +3947,6 @@ class TickMixin:
             for r in records
             if r.seat
             and not r.superseded_by
-            and not r.scale  # a seat's extras are a group of their own (§6 rule 3 *An extra seat*, TD-1547)
             and (r is s or (not s.builtin and not r.builtin and mine and mine & set(self._ctl(r))))
         ]
         fills = self._fills_in_window(s, records, now)

@@ -2407,14 +2407,14 @@ class SettingsMixin:
 
     async def _migrate_reserves(self) -> None:
         """The reserves moved from profiles to accounts (§6 *A reserve is the account's*, *The migration*,
-        TD-1581), the host agent's second write of `settings.yml` outside `set_settings` beside td-max's
-        `_migrate_scale`: once per tick, first in the home's part of it, every `usage_gate:` key holding no
-        `:` moved by `settings.migrate_reserves`. A tick that finds none does nothing more. The file as it
-        stands is committed first, and the move goes on only once it is clean against HEAD, its restore
-        point (a failed commit moves nothing this tick: logged once, and after a day of such ticks the
-        person told once); a home that is no tree copies it to `settings.yml.before-TD-1581` instead,
-        never overwritten. Then one load, edit and save with no wait between, pushed to the nodes and
-        committed as a `set_settings` write is, and one `system` note says what moved."""
+        TD-1581), the host agent's own write of `settings.yml` outside `set_settings`: once per tick, first in
+        the home's part of it, every `usage_gate:` key holding no `:` moved by `settings.migrate_reserves`. A
+        tick that finds none does nothing more. The file as it stands is committed first, and the move goes on
+        only once it is clean against HEAD, its restore point (a failed commit moves nothing this tick: logged
+        once, and after a day of such ticks the person told once); a home that is no tree copies it to
+        `settings.yml.before-TD-1581` instead, never overwritten. Then one load, edit and save with no wait
+        between, pushed to the nodes and committed as a `set_settings` write is, and one `system` note says what
+        moved."""
         if self.mode != "home":
             return
         path = settings_mod.settings_file()

@@ -328,7 +328,6 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
 .ghead .overline { flex-basis: 100%; white-space: normal; color: var(--needs-word); }  /* **over its line** (§4.5a, TD-239): amber, display only */
 .helppanel .defline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 .5em; }  /* the team's **Definition** line (§4.5a ***i*** mark, TD-418) */
 .ghead .stopsnote { flex-basis: 100%; }  /* **stops** (§4.5a, TD-337): the team's stop time, its own line */
-.ghead .scaleline { flex-basis: 100%; }  /* the **td-max** members line (§4.5a, §4.9 *What the person sees*, TD-1548): a scaling line or seat, its own line */
 .ghead .flowcannot { flex-basis: 100%; white-space: normal; color: var(--needs-word); }  /* *cannot be followed* (§4.5a, §4.9c): its own line */
 .ghead .flowchip { text-decoration: none; cursor: pointer; }  /* the **flow chip** (§4.5a, TD-418): its press the team's page */
 .ghead .flowchanged { color: var(--needs-word); }  /* *flow changed* beside its Apply (§4.5a, TD-309) */
@@ -1883,7 +1882,6 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
   .setpushdev > .note { grid-column: 1; }
   .setpushdev .setpushrm { grid-column: 2; }
 }
-.mupto { display: inline-flex; align-items: center; gap: 4px; } .mupto input.input { width: 4.5em; height: 28px; }  /* the Members dialog's **up to** (§4.5a, TD-1545) */
 
 /* The page holds still (§4.5 screen 12, §4.5a *Queue page: the bar, Refresh*, *Queue card: held*, *gone — refresh*;
    TD-1761): the bar above the first group; the held mark in width kept for it, drawn only while something waits;

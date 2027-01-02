@@ -251,10 +251,6 @@ class TeamDef:
     # `teams.<team>.size` (§4.9 *A team's size*, §5): member line name → sessions, as the setting holds it,
     # a key no line names included (`ao org check` says so); each line's own is on its `MemberDef.size`
     size: dict[str, int] = field(default_factory=dict)
-    # `teams.<team>.max` (§4.9 *Scaling with the work*, td-max, §5): None where the settings carry no key (the
-    # default ceilings), `off` for none on the team, else line or seat name → ceiling as the setting holds it;
-    # `with_settings` writes it on the client's copy, no file sets it
-    max: dict[str, int] | str | None = None
     # a definition written before TD-722 (§4.9): each old key as written, `projects` or `<who>.home`
     # → its value, which `_validate` refuses by name, saying the fix
     old: dict[str, Any] = field(default_factory=dict)
@@ -294,85 +290,24 @@ class TeamDef:
             i += 1
         return name
 
-    def scale_refusal(self, name: str) -> str:
-        """Why the line or seat `name` may not scale, in the Members dialog's words, or "" where it may (§4.9
-        *Scaling with the work*): a member line, the `techlead:` seat and an `asks` seat may; the manager, a
-        seat on another trigger and a pooled seat may not. A `plain` role and a lane in no stage are read
-        where the roles and the flow are, not here."""
-        if self.techlead is not None and name == self.techlead.name:
-            return ""
-        if name == self.manager.name and self.manager.role != PERSON:
-            return "one lead per team"
-        for s in self.seats:
-            if s.name == name:
-                if s.pool:
-                    return "a pool is a fallback, not capacity"
-                return "" if s.trigger == "asks" else "one pass covers the repo"
-        if any(m.name == name for m in self.members):
-            return ""
-        return f"team {self.name} has no member line or seat {name!r}"
-
-    def _sized(self, name: str) -> int:
-        """The sessions a line or seat runs at its size: a member line's names, a seat's 1."""
-        line = next((m for m in self.members if m.name == name), None)
-        return len(line.names()) if line is not None else 1
-
-    def ceiling(self, name: str) -> int:
-        """The most sessions the line or seat `name` runs at once (§4.9 *Scaling with the work*): its written
-        `max`, else the default ceiling, its size + 2; 0 — no scaling — on a team at `off` and on one that may
-        not scale. A ceiling at or below the size is no scaling either, so `extra_names` gives none."""
-        if self.max == "off" or self.scale_refusal(name):
-            return 0
-        if isinstance(self.max, dict) and name in self.max:
-            return self.max[name]
-        return self._sized(name) + 2
-
-    def extra_names(self, name: str) -> list[str]:
-        """The names of the line's or seat's extras, past its size up to its ceiling (§4.9 *Scaling with the
-        work*, *Names, the size and the ceiling*): a member line's sized names past its size (`grinder-ao-4`,
-        `-5` past a size of 3), a seat's `<name>-2`, `-3`, as a `count: 1` line's are."""
-        size, top = self._sized(name), self.ceiling(name)
-        if top <= size:
-            return []
-        line = next((m for m in self.members if m.name == name), None)
-        if line is not None:
-            return line.names(top)[size:]
-        return [f"{name}-{i}" for i in range(size + 1, top + 1)]
-
     def entry_role(self, type_: str) -> str:
         """The role **Open a session** on the Add entry form starts for `type_` (`debt` | `feature`)."""
         return self.entries.get(type_, TECHLEAD_ROLE)
 
-    def session_names(self, extras: bool = True) -> list[str]:
+    def session_names(self) -> list[str]:
         """Every session name the definition names, as often as it names it: the manager (when a
         session manages), the techlead seat, then each member entry's (design §4.9 *Add
-        or remove a member from the team card*: a name the definition holds is never added again, TD-268),
-        then the extras of the techlead seat and each member line (§4.9 *Names, the size and the ceiling*,
-        TD-1545). `extras=False` leaves them out: a reader at parse, before `with_settings` merges `max`, would
-        read a team the migration wrote `off` as on its default ceilings."""
+        or remove a member from the team card*: a name the definition holds is never added again, TD-268)."""
         out = [self.manager.name] if self.manager.role != PERSON and self.manager.name else []
         if self.techlead is not None:
             out.append(self.techlead.name)
         out += [n for m in self.members for n in m.names()]
-        if extras:
-            lines = [self.techlead.name] if self.techlead is not None else []
-            out += [n for line in lines + [m.name for m in self.members] for n in self.extra_names(line)]
         return out
 
-    def started_names(self, extras: bool = True) -> list[str]:
-        """Every session name a start of the team gives — its manager, techlead, seats and members, and
-        with `extras` every line's and seat's extras — which no other team on its repo may give (design §4.9
-        *Names are the org's*, *Names, the size and the ceiling*)."""
-        seats = [s.name for s in self.seat_records()]
-        if extras:
-            seats += [n for s in self.seats if not s.pool for n in self.extra_names(s.name)]
-        return self.session_names(extras) + seats
-
-    def held_names(self) -> list[str]:
-        """`session_names` and an `asks` seat's extras: the names a member line may never take (design §4.9
-        *Names, the size and the ceiling*) — what the twice-named check, Add member's default and its duplicate
-        check read. A seat's own name is the seat's, read where seats are."""
-        return self.session_names() + [n for s in self.seats if not s.pool for n in self.extra_names(s.name)]
+    def started_names(self) -> list[str]:
+        """Every session name a start of the team gives — its manager, techlead, seats and members — which no
+        other team on its repo may give (design §4.9 *Names are the org's*)."""
+        return self.session_names() + [s.name for s in self.seat_records()]
 
     def seat_records(self) -> list[SeatDef]:
         """Each record the `seats:` lines start, in order: a line, or each member of its `pool:` (§4.9b
@@ -381,32 +316,21 @@ class TeamDef:
 
     def twice_named(self) -> list[str]:
         """The names the definition holds more than once, in order — what `ao org check` and the
-        Members dialog say (TD-268) — an extra's among them (§4.9 *Names, the size and the ceiling*, TD-1545),
-        save the extras of a line one of whose sized names is held twice, which that name already says."""
-        seen: list[str] = []
-        names = self.held_names()
-        for n in names:
-            if names.count(n) > 1 and n not in seen:
-                seen.append(n)
-        sized = {
-            **({self.techlead.name: [self.techlead.name]} if self.techlead is not None else {}),
-            **{m.name: m.names() for m in self.members},
-        }
-        echo = {e for line, own in sized.items() if set(own) & set(seen) for e in self.extra_names(line)}
-        return [n for n in seen if n not in echo or n in self.session_names(extras=False)]
+        Members dialog say (TD-268)."""
+        names = self.session_names()
+        return list(dict.fromkeys(n for n in names if names.count(n) > 1))
 
     def next_name(self, role: str) -> str:
         """The name **Add member** defaults to for `role` (design §4.9): the next of a counted entry
         of that role (the `count:` an add bumps), else the team's pattern for it — the last entry of
         the role, its trailing number dropped — with the first number no name of the team holds
         (`grinder-dc-1` → `grinder-dc-2`); a role the team has no entry of, the role itself while
-        free. Otherwise never a name the definition already holds (TD-268), its extras' included (§4.9 *Names,
-        the size and the ceiling*): a counted entry's next is the first of its names past its size that none
-        holds, and Add refuses a name another entry or an extra holds."""
-        taken = set(self.held_names())
+        free. Otherwise never a name the definition already holds (TD-268): a counted entry's next is the first of
+        its names past its size that none holds, and Add refuses a name another entry holds."""
+        taken = set(self.session_names())
         same = [m for m in self.members if m.role == role]
         counted = next((m for m in same if m.count > 1), None)
-        if counted is not None:  # past its size and its extras (§4.9 *A team's size*, *Names, the size …*)
+        if counted is not None:  # past its size (§4.9 *A team's size*)
             k = len(counted.names()) + 1
             while f"{counted.name}-{k}" in taken:
                 k += 1
@@ -768,7 +692,7 @@ def with_settings(org: Org, teams: Mapping[str, Any] | None) -> Org:
     """`org` with each team's `teams.<team>.flow` from the home's `settings.yml` (§4.9c *What this replaces*, the first
     shape's "A team lists its flows, and the person picks one"), as the agent's `settings` read gives `teams`, and its
     `teams.<team>.size` on the team and each member line it names, whatever flow is picked (§4.9 *A team's
-    size*, TD-1164), and its `teams.<team>.max` on the team (§4.9 *Scaling with the work*). A copy: the
+    size*, TD-1164). A copy: the
     definition is read and cached elsewhere, and a setting is never written into it. A flow the team no
     longer lists is kept as read — `teams.current_flow` reads it as the first, and says so."""
     picked: dict[str, dict[str, Any]] = {}
@@ -783,11 +707,6 @@ def with_settings(org: Org, teams: Mapping[str, Any] | None) -> Org:
             lines = org.teams[name].members
             members = [dataclasses.replace(m, size=size[m.name]) if m.name in size else m for m in lines]
             got.update(size=size, members=members)
-        ceiling = t.get("max")  # §4.9 *Scaling with the work*: `off`, or a map as `size`'s; absent, the defaults
-        if ceiling == "off":
-            got["max"] = "off"
-        elif isinstance(ceiling, dict):
-            got["max"] = {str(k): v for k, v in ceiling.items() if isinstance(v, int) and not isinstance(v, bool)}
         if got:
             picked[name] = got
     if not picked:
@@ -1078,7 +997,7 @@ def _pool_names(team: TeamDef, key: str) -> None:
     """A pool member's name that another record of the team holds is refused, naming its line (§4.9b
     *Where it is refused*): `qa-1` with `pool: [a, b]` makes `qa-1-p2`, which no other session or seat
     of the team may be called."""
-    others = team.session_names(extras=False)  # at parse: `max` is not merged yet (`session_names`)
+    others = team.session_names()
     for i, line in enumerate(team.seats):
         if not line.pool:
             continue
@@ -1293,14 +1212,14 @@ def _names_per_repo(org: Org, label: str) -> None:
     """An agent's name is its repo's (design §4.9 *Names are the org's*): a session's id is
     `ao-<repo>-<name>`, so a name two teams on one repo both start is refused, naming both. Read at parse,
     before `max` is merged, so without the extras; `ao org check` reads them on the merged org."""
-    for other, team, n in shared_names(org, extras=False):
+    for other, team, n in shared_names(org):
         raise ValueError(
             f"{label}: teams {other} and {team.name} both start a session called {n!r} on {team.repo} — "
             f"an agent's name is its repo's; rename one (design §4.9 *Names are the org's*)"
         )
 
 
-def shared_names(org: Org, extras: bool = True) -> list[tuple[str, TeamDef, str]]:
+def shared_names(org: Org) -> list[tuple[str, TeamDef, str]]:
     """Each name two teams on one repo both start — `(the first team's name, the second team, the name)`,
     in definition order — with `extras` each line's and seat's extras among the names (§4.9 *Names are the
     org's*, *Names, the size and the ceiling*): what the parse refuses without them, and `ao org check` says of
@@ -1308,7 +1227,7 @@ def shared_names(org: Org, extras: bool = True) -> list[tuple[str, TeamDef, str]
     held: dict[tuple[str, str], str] = {}
     out: list[tuple[str, TeamDef, str]] = []
     for team in org.teams.values():
-        for n in dict.fromkeys(team.started_names(extras)):
+        for n in dict.fromkeys(team.started_names()):
             other = held.setdefault((team.repo, n), team.name)
             if other != team.name:
                 out.append((other, team, n))
@@ -1432,7 +1351,7 @@ def edit_members(  # noqa: C901 — TD-3726
         if not want:
             raise ValueError("a member needs a role")
         try:  # the names the line's sizes give, not its counts alone (§4.9 *A team's size*, TD-1165)
-            held = with_home_settings(load(path)).teams[team].held_names()
+            held = with_home_settings(load(path)).teams[team].session_names()
         except Exception:  # an unreadable file is refused by the re-parse below, in its words
             held = []
         entry = {"role": want}

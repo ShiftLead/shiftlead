@@ -1000,8 +1000,6 @@ def rollup_counted(
         if m.get("kind") == "command":
             continue
         state = m.get("state")
-        if m.get("scale") and state in DEAD:
-            continue  # a held extra is capacity, never on call (§4.9 *Scaling with the work*, TD-1545)
         if m.get("seat") or state not in DEAD or (state == "exited" and team != NO_TEAM and g.get("live")):
             out.append((team, m))
     return out

@@ -12,7 +12,6 @@ import hashlib
 import json
 import logging
 import secrets
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -29,25 +28,20 @@ from sessionorc import (
     mail,
     paths,
     person_words,
-    seat_send,
     unanswered,
     workorders,
 )
-from sessionorc import held as held_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import queue as queue_mod
 from sessionorc import settings as settings_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import (
-    FILL_CEILING,
-    FILL_WINDOW,
     RpcError,
     _clean,
     _clean_answer,
     _oldest_first,
     _parse,
     _prune_tallies,
-    _recent,
 )
 from sessionorc.instants import instant
 from sessionorc.models import (
@@ -138,26 +132,6 @@ def _fillable(r: Session) -> bool:
 def _key(records: Any, rec: Session) -> str:
     """A record's address in the graph (`id`, or `id@host` for another host's)."""
     return next((k for k, v in records.items() if v is rec), rec.id)
-
-
-def _moved_to(records: Any, seat: list[Session], e: MailEntry, left: Session, dest: Session) -> list[str]:
-    """A seat move's mark of `to` (§4.10 *A move outside a send saves the side the mail lands on first*, its mover,
-    TD-2687): `dest` in place of `left` where `to` names `left`; where it does not (a kill cut a mark short), `dest`
-    added and every record of the seat that no longer holds the entry in its inbox dropped. Every other name kept,
-    none twice — so a copy a send put on two records of one seat stays named on both."""
-    gone = {_key(records, left), left.id}
-    here = _key(records, dest)
-    if gone & set(e.to):
-        out = [here if x in gone else x for x in e.to]
-    else:
-        drop = {
-            n
-            for h in seat
-            if h is not dest and not any(x.id == e.id for x in h.inbox)
-            for n in (_key(records, h), h.id)
-        }
-        out = [*(x for x in e.to if x not in drop), here]
-    return list(dict.fromkeys(out))
 
 
 def _hhmmz(at: datetime) -> str:
@@ -443,10 +417,6 @@ class _Send:
     warnings: list[str] = field(default_factory=list)  # said on the reply, never refused (§4.10, TD-1694)
     # -- who takes it --
     forwarded: dict[str, str] = field(default_factory=dict)
-    seated: dict[str, str] = field(default_factory=dict)  # the seat's own id written → the record that takes it
-    seat_words: dict[str, dict[str, Any]] = field(default_factory=dict)  # that record → `read_when`'s `extras`
-    seat_of: dict[str, str] = field(default_factory=dict)  # that record → the seat's own id, `read_when`'s key
-    to_fill: list[tuple[Session, str, str]] = field(default_factory=list)
     cited: list[str] = field(default_factory=list)
     # -- what it counts as --
     closes: bool = False
@@ -1466,9 +1436,7 @@ class MailMixin:
         first to the first able member after it in pool order whose counts take it (`_pool_next`, §4.9b *A seat
         as an ordered pool*, TD-1476); with none, it goes to its team's techlead seat when that is able and is
         neither the seat itself nor the sender, else to the person; a reader's `ask` (carrying `pr`) is never
-        re-seated and goes to the person. A seat with td-max extras, unable as `stalled?`, `exited` or closed, sends
-        it to them first, a reader's `ask` too (§4.9b, TD-1547): the send's choice of record (`_seat_pick`) lands it,
-        and nothing is routed. `routed` is `{seat, name, why, at}` of the unable seat, None where
+        re-seated and goes to the person. `routed` is `{seat, name, why, at}` of the unable seat, None where
         nothing moved: an able seat, a superseded one (its mail follows the chain), a reply or a thread, any kind
         but `ask`, the person's own send, or an address that is not exactly one seat."""
         if kind != "ask" or sender == PERSON or reply_to or thread:
@@ -1484,18 +1452,6 @@ class MailMixin:
         if why is None:
             return to, None
         at = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
-        if seat_send.routes_to_extras(seat, why):  # a free live extra, else a held one the mail fills (TD-1547)
-            choice = self._seat_pick(records, seat.id, sender, kind, None, pr)
-            probe = MailEntry(id="m-probe", from_=sender, to=[], at=at, kind="ask", text="", pr=pr)
-            if (
-                choice is not None
-                and choice.to != seat.id
-                and self._landing_refusal(records, str(sender), choice.to, probe) is None
-            ):
-                # the send's own choice of record lands it there; should that choice differ by the landing (the
-                # extra turned busy across the send's awaits), the ask waits on the own record and the tick's
-                # `_reroute_waiting` moves it, so nothing is lost
-                return to, None
         nxt = None
         if pr is None:  # the entry the send would land, so a member's counts are read before it is chosen
             probe = MailEntry(id="m-probe", from_=sender, to=[], at=at, kind="ask", text="")
@@ -1572,127 +1528,6 @@ class MailMixin:
             return None
         rank = {"exited": 1, "closed": 2}  # live first, then on call, then closed
         return min(leads, key=lambda r: (rank.get(r.state, 0), r.name))
-
-    async def _seat_move(self, now: datetime) -> None:
-        """Once a tick, at the home, before routing around (§4.9 *Mail to a scaled seat*, §6 rule 3 *An extra seat*,
-        TD-1547): an unread open `ask` on a scaled seat's record is chosen a record again by the send's rules
-        (`_seat_pick`, `seat_send.choose`) and moved there where that is another record of the seat — mail left on
-        an extra that is not live (held, closed, or `exited` and not restarted) to the first free live record in
-        place order, else to the own record; mail on the own record, live and busy with every live extra busy, to a
-        held extra the move fills (`_send_fill`), once one can be filled. Mail whose choice is the record it is on
-        stays — a thread or a `pr` ask a live record holds, an own record free or neither busy nor free, a fill
-        refused (*every extra busy*, *host full*, *its profile is paused*) — and is looked at again next tick. A
-        choice of the held extra the mail is on fills it in place. The move is a landing, not a send: no gate, no
-        tally; the copies say where it went (`to`). An own record that is not live keeps its mail, filled on its
-        cause — unless it cannot answer as `stalled?`, `exited` or closed, when its asks go to its extras first, a
-        reader's `ask` among them (§4.9b *A seat that cannot answer is routed around*), before `_reroute_waiting`.
-        After the cut-over no seat scales, so nothing moves (§4.9e)."""
-        if self.mode != "home" or self._first_shape_off:
-            return
-        records = self._graph()
-        changed = False
-        for own in list(records.values()):
-            if own.seat is None or isinstance(own.scale, dict) or own.superseded_by:
-                continue
-            extras = seat_send.extras_in_place(own, records.values())
-            if not extras:
-                continue
-            if self._seat_move_records(records, own, extras, now):
-                changed = True
-        if changed:
-            await self._push_changes()
-
-    def _seat_move_records(
-        self, records: dict[str, Session], own: Session, extras: list[Session], now: datetime
-    ) -> bool:
-        """The mail of one scaled seat's records that may move (`_seat_move`). Returns whether anything changed."""
-        own_live = own.state not in seat_send.DEAD
-        own_unable = mail.asks_seat(own) and seat_send.routes_to_extras(own, seat_unable(own, now, self.unfillable))
-        changed = False
-        for r in [own, *extras]:
-            if r.id in self._send_filling or r.id in self._evicting:
-                continue
-            if r is own and not own_live and not own_unable:
-                continue  # filled on its cause, as today
-            if r is not own and (r.state not in seat_send.DEAD or (r.state == "exited" and self._crashed(r, now))):
-                continue  # live, or rule 1's to restart: it reads its own mail
-            if self._seat_leftovers(records, [own, *extras], r):
-                changed = True
-            # an `entry` envelope is a techlead seat's, routed by its own rules (§4.9b), never moved here
-            for e in [x for x in r.inbox if x.kind == "ask" and x.open and not x.read_at and not x.entry]:
-                if self._seat_move_one(records, own, r, e):
-                    changed = True
-                    break  # the records changed: the next of this record's mail is chosen next tick
-        return changed
-
-    def _seat_move_one(self, records: dict[str, Session], own: Session, r: Session, e: MailEntry) -> bool:
-        """One unread ask on `r`, a record of the seat `own`, chosen again (`_seat_move`): moved to the chosen record,
-        a held extra the choice names filled. Returns whether anything changed."""
-        sender = e.from_
-        if sender in records and sender in {own.id, *(x.id for x in seat_send.extras_in_place(own, records.values()))}:
-            return False  # the seat's own mail to itself is never moved
-        root = e.root if e.root and e.root != e.id else ""  # a thread's follow-up, never the ask's own id
-        choice = self._seat_pick(records, own.id, sender, "ask", None, e.pr, root=root, skip=e.id)
-        if choice is None or (choice.to == r.id and choice.fill is None):
-            return False
-        if choice.fill is not None:
-            last = self._move_filled.get(choice.fill.id)
-            if last is not None and time.monotonic() - last < agent_common.MOVE_FILL_BACKOFF.total_seconds():
-                return False  # filled by the mover a moment ago and the mail came back: a fill that fails waits
-        to = records.get(choice.to)
-        if to is None:
-            return False
-        if to is not r:
-            # the side the mail lands on is saved first, and the side it leaves changed only once that save has
-            # returned (§4.10 *A move outside a send saves the side the mail lands on first*, TD-2687): a kill
-            # between leaves a repeat, which the leftover rule (`_seat_leftovers`) clears, never a loss
-            if not any(x.id == e.id for x in to.inbox):
-                to.inbox.append(e)
-                try:
-                    self._save(to, sync=True)
-                except Exception:
-                    to.inbox = [x for x in to.inbox if x is not e]
-                    raise
-            r.inbox = [x for x in r.inbox if x is not e]
-            self._save(r, sync=True)
-            seat = [own, *seat_send.extras_in_place(own, records.values())]
-            self._mark(e.id, to=_moved_to(records, seat, e, r, to))
-            log.info("%s: unread ask %s moved to %s (§4.9 Mail to a scaled seat)", r.id, e.id, choice.to)
-        if choice.fill is not None:
-            extra = choice.fill
-            self._move_filled[extra.id] = time.monotonic()
-            self._send_filling[extra.id] = asyncio.create_task(self._send_fill(extra, own.name, own.id))
-        return True
-
-    def _seat_leftovers(self, records: dict[str, Session], seat: list[Session], r: Session) -> bool:
-        """The mover's leftover rule (§4.10 *A move outside a send saves the side the mail lands on first*, its
-        mover, TD-2687), on a record `r` of the seat the mover reads, before it chooses: an unread entry of any kind in
-        `r`'s inbox whose id another record H of the seat holds in its **inbox**, while neither the entry's `to` nor
-        its `copies` names H, is the second copy a kill between a move's saves left — dropped from `r`, `r` saved,
-        and `to` marked with H by the move's rule (`_moved_to`). Nothing is appended and nothing filled. Outboxes never
-        count, and a copy a send put on two records of the seat names both. Read one entry at a time against the
-        records as they then stand. Returns whether anything changed."""
-        changed = False
-        for e in list(r.inbox):
-            if e.read_at or not any(x is e for x in r.inbox):
-                continue
-            named = {*e.to, *e.copies}
-            holder = next(
-                (
-                    h
-                    for h in seat
-                    if h is not r and not ({_key(records, h), h.id} & named) and any(x.id == e.id for x in h.inbox)
-                ),
-                None,
-            )
-            if holder is None:
-                continue
-            r.inbox = [x for x in r.inbox if x is not e]
-            self._save(r, sync=True)
-            self._mark(e.id, to=_moved_to(records, seat, e, r, holder))
-            log.info("%s: leftover %s dropped, %s holds it (§4.10 a move's leftover)", r.id, e.id, holder.id)
-            changed = True
-        return changed
 
     async def _reroute_waiting(self, now: datetime) -> None:
         """Once a tick, at the home (§4.9b *A question already waiting*, TD-1480): an open `ask` already waiting on
@@ -2047,9 +1882,6 @@ class MailMixin:
         if why is None:
             return {"seat_unable": None, "seat_routed_to": None}
         records = records if records is not None else self._graph()
-        pick = self._seat_pick(records, s.id, "", "ask", None, None) if seat_send.routes_to_extras(s, why) else None
-        if pick is not None and pick.to != s.id and (x := records.get(pick.to)) is not None:
-            return {"seat_unable": why, "seat_routed_to": x.name or self._address(x)}  # its extras first (TD-1547)
         member = self._pool_next(s, records, now)  # a pool's next able member first (TD-1476), the counts unread
         if member is not None:
             return {"seat_unable": why, "seat_routed_to": member.name or self._address(member)}
@@ -2147,7 +1979,6 @@ class MailMixin:
             and _fillable(r)
             and self._rules_reach(r)  # after the cut-over a built-in seat's record alone (§4.9e)
             and pool_rank(r.seat) < 2  # a pool is one candidate, its first member (§4.9b, TD-1476)
-            and not r.scale  # an extra's seat stands for it, never the extra (§4.9 *Scaling with the work*)
         ]
 
     def _has_techlead(self, repo: str) -> bool:
@@ -2639,26 +2470,8 @@ class MailMixin:
         return resolved
 
     def _resolve_addressees(self, s: _Send) -> None:
-        """Forwarding, then a scaled seat as one seat (§4.9 *Mail to a scaled seat*, TD-1547): the send picks its
-        record, and from here to the landing no `await` falls, so the choice and the delivery are one step."""
+        """Forwarding: each name to the record that continues it."""
         s.named = self._follow(s, s.named)
-        if s.routed:
-            return
-        picked_to: list[str] = []
-        for sid in s.named:
-            choice = self._seat_pick(s.records, sid, s.sender, s.kind, s.replied, s.pr)
-            if choice is None:
-                picked_to.append(sid)
-                continue
-            picked_to.append(choice.to)
-            if choice.to != sid:
-                s.seated[sid] = choice.to
-            s.seat_of[choice.to] = sid
-            if choice.words:
-                s.seat_words[choice.to] = choice.words
-            if choice.fill is not None:
-                s.to_fill.append((choice.fill, s.records[sid].name, sid))
-        s.named = list(dict.fromkeys(picked_to))
 
     def _check_gate(self, s: _Send) -> None:
         """The gate, per addressee, all or nothing."""
@@ -2903,9 +2716,6 @@ class MailMixin:
         folding it over mail that never landed, and a question at the person is refused on retry by its open copy."""
         self._set_copies(s, entry)
         touched, to_person = self._deliver(s, entry)
-        for extra, seat_name, seat_id in s.to_fill:
-            # marked before the first `await`, so a racing send takes it as filled and fills no second (TD-1547)
-            self._send_filling[extra.id] = asyncio.create_task(self._send_fill(extra, seat_name, seat_id))
         if s.counts:
             self._count_send(s, entry, touched)
         if s.overrule and s.sender == PERSON:
@@ -3095,10 +2905,6 @@ class MailMixin:
             "copies": landed,
             "copies_failed": entry.copies_failed,
             "forwarded": s.forwarded,
-            "seated": s.seated,  # §4.9 *Mail to a scaled seat* (TD-1547): the seat's own id → the record that took it
-            # the delivered record → the seat it stands for and the choice's `read_when` words, so a caller that writes
-            # its own sentence (a handed entry's, with no bound) reads §4.10's scaled-seat rows as the send does
-            "seat_choice": {to: {"seat": own, "extras": s.seat_words.get(to)} for to, own in s.seat_of.items()},
             "closed": s.replied.id if s.closes and s.replied is not None else None,
             "lifted": entry.lifted,  # the person's lifting answer (§4.10, TD-1833): `<repo>#TD-n`, else None
             "lifted_before": entry.lifted_before,
@@ -3111,23 +2917,19 @@ class MailMixin:
     def _when_read(self, s: _Send, entry: MailEntry, now: datetime, away: set[str]) -> dict[str, str]:
         """§4.10 *When it is read* (TD-168): one sentence per addressee, after delivery — the kind a reply reads as
         a note does, an ask's own bound, a session's sender told of a spent budget."""
-        records, seat_of, seat_words = s.records, s.seat_of, s.seat_words
+        records = s.records
         replied = s.replied
         span = None
         with contextlib.suppress(TypeError, ValueError):
             span = _parse(entry.bound) - _parse(entry.at) if entry.bound else None
         return {
-            seat_of.get(sid, sid): mail.read_when(
-                # a seat's fill or wait reads as the seat's own record; mail an extra took, as that extra (TD-1547)
-                records[seat_of[sid]]
-                if sid in seat_of and ("fill" in seat_words.get(sid, {}) or sid == seat_of[sid])
-                else records[sid],
+            sid: mail.read_when(
+                records[sid],
                 entry.kind,
                 now,
                 person=s.sender == PERSON,
                 bound=span,
                 unreachable=sid in away,
-                extras=seat_words.get(sid),
                 **self._read_when_kwargs(records[sid], now, records),
                 # a reply that closes a question the seat itself sent fills a seat on call — the person's
                 # or a session's, on a handed entry's thread or on its own (§4.9b *an answer waiting*,
@@ -3142,128 +2944,6 @@ class MailMixin:
             for sid in s.named
             if sid != PERSON and sid in records
         }
-
-    def _seat_pick(
-        self,
-        records: dict[str, Session],
-        sid: str,
-        sender: str,
-        kind: str,
-        replied: MailEntry | None,
-        pr: int | None,
-        root: str | None = None,
-        skip: str = "",
-    ) -> seat_send.Choice | None:
-        """The record of a scaled seat that takes mail addressed to the seat's own record (§4.9 *Mail to a scaled
-        seat*, §6 rule 3 *An extra seat*, TD-1547), or None where `sid` is no seat with extras, or the sender is one
-        of the seat's own records. `root`, where given, is the thread read in place of `replied`'s (the tick's mover,
-        which holds the ask and no reply). The held extras that may be filled are those closed, or `exited` with nothing
-        rule 1 would restart, never one a lowered `max` is dropping; the fill is refused once the seat's extras have
-        been filled `FILL_CEILING` times inside `FILL_WINDOW` (*its extras are at their fill ceiling*), on a gated
-        profile (*its profile is paused*) and at `scale.live` with no extra seat to close for the room (*host full*).
-        An own record unable as `stalled?`, `exited` or closed (`seat_send.routes_to_extras`) passes an `ask` to its
-        extras first (§4.9b *A seat that cannot answer is routed around*)."""
-        if self._first_shape_off:  # no team defines a seat after the cut-over, so none has extras (§4.9e)
-            return None
-        own = records.get(sid)
-        if own is None or own.seat is None or isinstance(own.scale, dict):
-            return None
-        extras = seat_send.extras_in_place(own, records.values())
-        if not extras or sender in {own.id, *(r.id for r in extras)}:
-            return None
-        now = datetime.now(UTC)
-        held = [
-            r
-            for r in extras
-            if is_ended(r) and not r.scale.get("drop") and (r.state == "closed" or not self._crashed(r, now))
-        ]
-
-        # the seat's extras' fills together, a `FILL_CEILING` group of their own (§4.9 *The bounds*): churn among
-        # extras is bounded without refusing the techlead's own fill
-        fills = sum(
-            1
-            for r in extras
-            for e in r.restarts
-            if isinstance(e, dict) and e.get("why") == "fill" and _recent(e.get("at"), now, FILL_WINDOW)
-        )
-
-        def guard(extra: Session) -> str | None:
-            if fills >= FILL_CEILING:
-                return "its extras are at their fill ceiling"
-            if self._profile_gated(extra.profile, now, extra.team):
-                return "its profile is paused"
-            n = self._scale_full(extra, own.name, now)
-            return f"host full, {n} live" if n is not None else None
-
-        ids = {own.id, *(r.id for r in extras)}
-        closes = kind == "reply" and replied is not None and replied.open and replied.from_ in ids
-        unable = mail.asks_seat(own) and seat_send.routes_to_extras(own, seat_unable(own, now, self.unfillable))
-        return seat_send.choose(
-            own,
-            extras,
-            kind=kind,
-            now=now,
-            root=root if root is not None else (replied.root if replied is not None else ""),
-            pr=pr,
-            closes_seat_question=closes,
-            away=self._away,
-            filling=self._send_filling,
-            evicting=self._evicting,
-            held=held,
-            guard=guard,
-            skip=skip,
-            unable=unable,
-        )
-
-    async def _send_fill(self, extra: Session, seat: str, own_id: str) -> None:
-        """The send's fill (§6 rule 3 *An extra seat*, TD-1547): the held extra created from its launch record with
-        `keep_mail`, as rule 3 fills a seat — the mail just landed on it moves to the new record — a `fill` in its
-        `restarts`, its `scale.last` saying why. Run as a task the send starts, so the send never waits for the
-        pane; the extra counts as filling (free, `seat_send.choose`) until its record stands or the replay fails."""
-        new: Session | None = None
-        try:
-            await self._replay(extra, "fill", keep_mail=True, mark={"for": "send"})
-            here = (extra.host or self.host) == self.host
-            new = self.sessions.get(extra.id) if here else self.remote.get(extra.host, {}).get(extra.id)
-            if new is not None and new is not extra and isinstance(new.scale, dict):
-                why = f"an ask at the send: {seat} busy"
-                new.scale = {**new.scale, "last": {"at": now_iso(), "did": "fill", "why": why}}
-                self._save(new)
-                await self._push_changes()
-        except Exception as e:  # noqa: BLE001 — the mail is landed either way; the replay's entry says what failed
-            log.warning("%s: the send's fill failed: %s", extra.id, e)
-        finally:
-            self._send_filling.pop(extra.id, None)
-            if new is None or new is extra:
-                self._send_fill_failed(extra, own_id)
-
-    def _send_fill_failed(self, extra: Session, own_id: str) -> None:
-        """A send's fill that did not start (TD-1547): the unread mail it landed on the held extra goes back to the
-        seat's own record, where it waits as it would have with no extra to fill — never stranded on a record nothing
-        reads (§4.9 *nothing is stranded on a held extra*; the tick's mover is a later slice)."""
-        records = self._graph()
-        own, extra = records.get(own_id), records.get(extra.id, extra)
-        if own is None:
-            return
-        back = [e for e in extra.inbox if not e.read_at]
-        if not back:
-            return
-        # the seat's own record, which the mail lands on, is saved before the extra it leaves (§4.10 *A move outside
-        # a send saves the side the mail lands on first*, TD-2687); the mover's leftover rule clears a kill's repeat
-        held = {x.id for x in own.inbox}
-        landing = [e for e in back if e.id not in held]
-        if landing:
-            own.inbox.extend(landing)
-            try:
-                self._save(own, sync=True)
-            except Exception:
-                own.inbox = [x for x in own.inbox if not any(x is e for e in landing)]
-                raise
-        extra.inbox = [e for e in extra.inbox if e.read_at]
-        self._save(extra, sync=True)
-        for e in back:
-            self._mark(e.id, to=[own_id])
-        log.info("%s: the send's fill failed: %d unread back on %s", extra.id, len(back), own_id)
 
     def _away(self, r: Session) -> bool:
         """Whether a record's host is not this one and its link is down (§4.4a *When the recipient's host is
@@ -3414,7 +3094,7 @@ class MailMixin:
 
     def _pair_peek(self, r: Session, other: str, now: datetime) -> Tally | None:
         """The pair tally `r` keeps for `other`, its window rolled forward as `_pair` rolls it, or None where
-        `r` keeps none: a read that creates no key and saves nothing (§4.9 *A scaled seat's bounds*, TD-1728)."""
+        `r` keeps none: a read that creates no key and saves nothing (TD-1728)."""
         t = r.threads.get(f"pair:{other}")
         return None if t is None else _roll(t, now)
 
@@ -3456,7 +3136,7 @@ class MailMixin:
 
     def _check_pair_bound(self, records: dict[str, Session], sender: str, sid: str, limit: int, now: datetime) -> None:
         """The exchange bound per pair, of messages replying to nothing."""
-        # a scaled seat is one end (§4.9 *A scaled seat's bounds*, TD-1728): each side's tallies summed over
+        # a seat is one end (§4.10, TD-1728): each side's tallies summed over
         # the two ends' seat records; mail within one seat read on its two records' tallies alone, by id
         if sid != sender and sender in mail.seat_records(records, sid):
             mine_side, their_side = [(records[sender], sid)], [(records[sid], sender)]
@@ -3465,7 +3145,7 @@ class MailMixin:
             ends_a, ends_b = mail.seat_records(records, sender), mail.seat_records(records, sid)
             mine_side = [(records[a], b) for a in ends_a for b in ends_b]
             their_side = [(records[b], a) for b in ends_b for a in ends_a]
-            x, y = [mail.seat_name(records[k]) if records[k].seat is not None else k for k in (sender, sid)]
+            x, y = [records[k].name if records[k].seat is not None else k for k in (sender, sid)]
         mine = [(r, t) for r, o in mine_side if (t := self._pair_peek(r, o, now)) is not None]
         theirs = [(r, t) for r, o in their_side if (t := self._pair_peek(r, o, now)) is not None]
         if sum(t.count for _, t in mine) < limit and sum(t.count for _, t in theirs) < limit:
@@ -4254,12 +3934,9 @@ class MailMixin:
             raise RpcError(f"pr is a PR's number, not {pr!r}") from None
         s = self._find(self._addr(id))
         asks = [e for e in s.outbox if e.kind == "ask" and e.pr == pr]
-        # an extra seat answers for its seat (§4.9 *A scaled seat holds its review stage*, TD-1547): each
-        # addressee reads as its seat, so `ao pr held` matches an ask the extra holds to the seat's link
-        extras = held_mod.extras_of(self._graph().values())
         if not mail.is_person(caller) and not self._is_self(s, caller):
-            me = held_mod.seat_address(self._addr(caller), extras)
-            if not any(held_mod.seat_address(self._addr(x), extras) == me for e in asks for x in e.to):
+            me = self._addr(caller)
+            if not any(self._addr(x) == me for e in asks for x in e.to):
                 raise RpcError(
                     f"{me} cannot read {id}'s reads of PR #{pr}: its author, a reader it asked, or a person "
                     f"reads them (design §4.9c)"
@@ -4282,7 +3959,7 @@ class MailMixin:
             reads.append(
                 {
                     "id": e.id,
-                    "to": [held_mod.seat_address(x, extras) for x in e.to],
+                    "to": list(e.to),
                     "at": e.at,
                     "open": now_at.open,
                     "verdict": last.verdict if last else None,

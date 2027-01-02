@@ -324,7 +324,7 @@ def _presence_fields(
     # card behaving exactly as designed looked like the one that had failed.
     # the org's director seat (§4.9b *The director seat*, TD-642): drawn in a row of its own at the Org's top
     d["director"] = teamrun.is_director(s)
-    d["seat"] = state in DEAD and s.get("id") in seats and not s.get("scale")  # a held extra is not on call
+    d["seat"] = state in DEAD and s.get("id") in seats
     # design §4.5a **Restart** (§6 rule 2 *A person's restart*, TD-250): where the control is drawn — a
     # supervised record that is idle, exited or closed and is not a seat (rule 3 fills one); the
     # host agent makes every other refusal, in its own words. A press with no restart mark confirms.
@@ -684,11 +684,9 @@ def _said_fields(d: dict[str, Any], s: Mapping[str, Any], now: datetime) -> None
 def _role_fields(
     d: dict[str, Any],
     s: Mapping[str, Any],
-    fleet: list[dict[str, Any]] | None,
     icons: dict[tuple[str, str], tuple[str, str, str]] | None,
 ) -> None:
-    """The role's badge: its picture and label, a pool backup's and an extra's place."""
-    state = s["state"]
+    """The role's badge: its picture and label, and a pool backup's place."""
     # The role's icon (design §4.8 *Role presets*): resolved here from the role's *name* — nothing in
     # the core keys on a role (§9 invariant 9) and no icon is stored on the record. Without a map
     # (a caller that did not resolve one) the badge draws its word alone, as it always has.
@@ -709,10 +707,6 @@ def _role_fields(
     pool = str((s.get("seat") or {}).get("pool") or "").strip() if isinstance(s.get("seat"), dict) else ""
     if d["pool_rank"] > 1 and pool and not d["seat"]:
         d["role_label"] = f"{d['role_label'] or role} · backup for {pool}"
-    # §4.9 *What the person sees* (td-max, TD-1548): a live extra's badge says its place among its line's extras,
-    # *grinder · extra 1 of 3*, so it is told apart from the line its size keeps; a held one draws no card
-    if state not in DEAD and (k := teamrun.extra_badge(s, fleet or [])):
-        d["role_label"] = f"{d['role_label'] or role} · {k}"
     # §4.8 *A role says when to message it* (TD-171): the definition's line, drawn as text — the
     # composer's first line and the Message control's `title`; "" for a role without one
 
@@ -941,7 +935,7 @@ def view(
     _own_work_fields(d, s, pill, now)
     _restart_fields(d, s, seats, now)
     _said_fields(d, s, now)
-    _role_fields(d, s, fleet, icons)
+    _role_fields(d, s, icons)
     _line_fields(d, s, fleet, now)
     _mode_fields(d, s, now)
     _membership_fields(d, s, fleet, repos)

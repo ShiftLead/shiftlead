@@ -309,7 +309,15 @@ async def test_a_resume_on_a_node_writes_the_replicas_word_into_the_homes_launch
     """§4.9e: the node's `create` carries the word on a resume, and the home writes its launch record from the call's
     params, which hold none: the replica's word goes in, so a restart (a replay with no resume) still asks."""
     from test_link import record
-    from test_td_max_readings import _Node
+
+    class _Node:
+        """A node's link that takes a Resume's create and answers with the replica it made."""
+
+        def __init__(self, replica: dict):
+            self.replica = replica
+
+        async def request(self, method, timeout=None, **params):
+            return {"record": self.replica}
 
     await park_ticks(agent)
     agent._link_muxes["laptop"] = _Node(record(name="b", supervised=True, unattended=True, permission_prompts="all"))
