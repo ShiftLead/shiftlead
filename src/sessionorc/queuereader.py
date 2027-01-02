@@ -13,6 +13,8 @@ and kept by the reader: each repo's reading (with the press marks laid over it) 
 replaced and never changed, so each is pickled in a step of its own. *Moved* is that the object is not the one last
 sent, which the home holds so that no other takes its identity.
 
+A pass that has no answer in `ANSWER_WITHIN` of the home's own turns is ended (`answer_limit`).
+
 A raise inside `queue.reading` is told back as `DerivationFailed`, and the reader goes on. Any other failure ends the
 reader, on either side: what one side counts as sent the other may not hold, and a part so lost would stay stale."""
 
@@ -28,7 +30,7 @@ import struct
 import sys
 import time
 import traceback
-from collections.abc import Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any, BinaryIO
 
 from sessionorc import build as build_mod
@@ -38,7 +40,8 @@ from sessionorc import reading as reading_mod
 
 log = logging.getLogger("shiftlead.queue")
 
-ANSWER_WITHIN = 20.0  # seconds a pass may take before the child is killed
+ANSWER_WITHIN = 20.0  # seconds of the loop's turns a pass may take before the child is killed
+ANSWER_WAIT = 1.0  # seconds each of the waits `ANSWER_WITHIN` is counted in
 _LENGTH = struct.Struct(">Q")  # each message: its pickle's length, then the pickle
 AT = "at"  # the reading's one key that is not a part: it moves at every pass
 
@@ -49,6 +52,31 @@ class DerivationFailed(Exception):
 
 class ReaderFailed(Exception):
     """The child answered with something that is no answer: another build's hello, or an end of its output."""
+
+
+@contextlib.asynccontextmanager
+async def answer_limit(within: float) -> AsyncIterator[None]:
+    """`asyncio.timeout(within)`, but counted in waits of `ANSWER_WAIT`, each begun once the one before has ended on the
+    loop (design §4.4 *The home's own stall is never the reader's silence*, TD-4970): a stall of the home's loop, of any
+    length, uses up one wait, and the loop takes in what came during it before the next ends. It runs in the caller's
+    own task, so what is awaited under it stays in the caller's timed section."""
+    loop = asyncio.get_running_loop()
+    async with asyncio.timeout(None) as limit:
+
+        def wait(left: float) -> None:
+            nonlocal timer
+            if left <= 0:
+                limit.reschedule(loop.time())
+            else:
+                step = min(ANSWER_WAIT, left)
+                timer = loop.call_later(step, wait, left - step)
+
+        timer: asyncio.TimerHandle
+        wait(within)
+        try:
+            yield
+        finally:
+            timer.cancel()
 
 
 def frame(message: Any) -> bytes:
@@ -214,7 +242,7 @@ class ProcessReader(Reader):
             self.end()
         head = frame(("derive", job))  # before the first await: what the loop changes in place is taken now
         messages = self.moved(repos, archived)
-        async with asyncio.timeout(self.within):
+        async with answer_limit(self.within):
             if self.proc is None:
                 await self._begin()
             for message in messages:  # one step each, the loop let go between them
