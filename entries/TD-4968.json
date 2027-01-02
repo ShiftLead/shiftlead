@@ -2,22 +2,30 @@
  "id": "TD-4968",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4968",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4968",
  "pr": 7687,
- "entered_at": "2027-01-02T05:37:05Z",
+ "entered_at": "2027-01-02T05:39:52Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "5a80c5d213b7f064dbbe8038947d0cb15c36577a",
+   "stage": "first-read",
+   "outcome": "changes-wanted",
+   "pr": 7687
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +63,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T05:37:05Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7687 at 5a80c5d2. Two things to fix (build-changing), two minor. The reader-limit and large-answer designs match queuereader.py and agent_serve.py, and I found nothing to change in them. 1. build-changing: the worst-case bound counts hourly lines, not slow passes. \u00a74.4's heading says a second \"at most once a day\", and the synopsis says \"Two in a day are looked into\". The rule under \"At the worst\" lets one hourly LINE a day stand at 1.0 s or more. A line carries only its hour's longest pass (stall.Spent keeps a maximum), so any number of passes over a second in one hour count as one and the miss reads as held. A line whose longest pass computed under 0.2 s is also left out even if a second, shorter pass over 1 s computed more. Either have TD-4970 tell how many of the hour's passes took 1.0 s or more (and computed 0.2 s or more) and judge that count, or say \"at most one such hourly line\" in the heading, the synopsis and TD-4304's Worth keeping. 2. build-changing: \"work_ms four times cpu_ms or more is the machine's\" does not follow. The same file (line about 4362, the rows line) says work_ms past cpu_ms is the build waiting for \"the interpreter, the loop or a core\". The first two are the UI process's own, so a build held by the UI's other work, or by its own file reads (off the processor too), passes the ratio, is written down and \"needs no work\". The 34.1 s build was shown to be the machine's by the ratio AND processors 0.4% idle. Require both (\u00a74.4, TD-4316's Done when), or say what else the excused case covers and why that is accepted. 3. minor: TD-4316's Why still says the pass \"never takes a whole one\" and asks whether a promote's smoke stops failing; its Done when now allows one a day and no longer reads the smokes. 4. minor: synopsis, What it does: \"held up ... for a second at most, and the pages are slow to build just after it starts. Both limits were missed\" never states the second limit (20 s for a first build). Its What it assumes also leaves out that the four-to-one ratio tells a starved machine apart (finding 2).",
+   "by": "ao-shiftlead-first-read-td-4968",
+   "to": "design",
+   "head": "5a80c5d213b7f064dbbe8038947d0cb15c36577a",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4968",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T05:38:02Z",
+    "ended": "2027-01-02T05:39:52Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 556086,
+      "cache_write": 110333,
+      "input": 16,
+      "output": 8091,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5779
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T05:39:52Z"
   }
  ],
  "intent": null,
