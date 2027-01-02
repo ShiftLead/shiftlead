@@ -3258,7 +3258,7 @@ is agent code and needs no grant; a session doing the same work does.
   <default>` per repo per pass (the promote's own fetch where the repo has one, never a second),
   then `git merge --ff-only origin/<default>` when two things hold. **(1) Git allows**: the checkout
   is on its default branch (`origin/HEAD`'s); no merge, rebase, cherry-pick or index lock is under
-  way (the list `board.busy` keeps, `BUSY`); and the fast-forward itself goes through — git refuses one that
+  way (the list `board.busy` keeps, `BUSY`; a revert and a bisect join it, *designed, not built*, TD-4928); and the fast-forward itself goes through — git refuses one that
   would overwrite a locally changed tracked file, so a dirty file elsewhere (an unsaved memory note
   under `docs/claude-memory/`) stops nothing and nothing of the person's is overwritten, and a
   checkout with a commit of its own is left alone, `--ff-only` refusing it. The policy makes no
@@ -3268,20 +3268,20 @@ is agent code and needs no grant; a session doing the same work does.
   checkout's root is mid-turn. The home reads it from what the anchor rule reads (`occupants`, §9
   invariant 2), with shells counted too: every record of ours whose `dir` is that root, and a
   container node's record over the same path while its link is up, is at rest — `idle`, `exited` or
-  `closed`; `working`, `needs-you`, `stalled?`, `limited` and `unreachable` are not rest, since a
+  `closed`; `working`, `needs-you`, `stalled?`, `limited`, `scheduled` and `unreachable` are not rest, since a
   turn may be under way or about to resume — and every live session the adapters see there outside
   shiftlead (a plain `claude` in a terminal, `external_sessions`, §4.3) reports `idle` from the
   tool's own registry (`status`: busy | idle | shell). One the home cannot read the state of is
   taken as mid-turn, and the pass waits (no pull, and the note stays). No session at all is idle. A `shell` record running a
   foreground command is `working` and counts: it may be `git` itself. So tracked files move under
   the anchor only while it sits at the composer, which is where a person's own `git pull --ff-only`
-  (cadence §1.10) finds it. **It says nothing**: a pull is routine, so no mail, no state change and
-  no trail line; the outcome is a reading on `host` under `pulls`, one per registered checkout, kept
+  (cadence §1.10) finds it. **A pull says nothing**: it is routine, so no mail, no state change and
+  no trail line (one that keeps not happening is told, *A checkout left behind is told*, below); the outcome is a reading on `host` under `pulls`, one per registered checkout, kept
   beside `promotes` — `{at, outcome, why, from, to, commits, occupant}`, `outcome` one of *current*
   (already at origin's head), *pulled* (with `from`, `to` and `commits`), *waiting* (with the
   `occupant` it waits on, or *unreadable*), *refused* (with git's reason, or *on <branch>*, *a git operation under way*) and *off* — drawn by the Inbox's origin note
   (§4.5 screen 6 *Boards are read against origin*: the *behind* note's tail) and by the Settings
-  page's Repos card (§4.5a), never pushed to anyone. **The switch** is `repos.<repo>.pull` in
+  page's Repos card (§4.5a), never pushed to a phone. **The switch** is `repos.<repo>.pull` in
   `settings.yml` (§5; the Repos card's **pull**), `true` when absent, and `false` leaves the
   checkout to the person, the reading *off*. What it is not: it does not move the live copy (the
   promote stays its own press or policy; that a pull lets the precheck on main start, and so `auto`'s (2) hold, more often is all),
@@ -3294,6 +3294,97 @@ is agent code and needs no grant; a session doing the same work does.
   reading. For a repo whose agents run in a sandbox node (§4.4a *A sandbox node*; *designed, not built*), this pull runs
   with git's hooks off and refuses a commit that would have the home run the repo's code (TD-3886); the node pulls its
   own checkout by this same policy, and the precheck of *Sync* step 4 runs there and not on the home (TD-3880).
+
+  **A checkout left behind is told** (TD-4898; *designed, not built*, TD-4928: today a pull that is refused or waits is
+  only a reading, for however long). A checkout is **left behind** when its last pass read *refused* or *waiting* and
+  the oldest commit it lacks landed more than **`PULL_STALE`** (one day) ago. The Inbox then has one row for the repo,
+  *Inbox row: checkout left behind* (§4.5a), counted, which says why and what to do. The row goes by itself at the first pass
+  that pulls, or that finds nothing lacking.
+  - **The clock is read from git, and none is stored.** Each reading whose `outcome` is *refused* or *waiting* carries
+    **`behind: {commits, since}`**, or null where the checkout lacks nothing: how many commits of `origin/<default>` `HEAD`
+    does not hold, and the committer time of the oldest of them on origin's first-parent line, as a promote's
+    `ahead_since` is read. It is read for every such outcome, a checkout on another branch and a fetch that failed
+    among them, from the ref as last fetched. So a restart of the home changes nothing, and a second home reads the same. A
+    pass that could not read it, or could not count what `own` says (below), leaves `behind` out: there is no row from
+    that pass, and nothing is recorded.
+  - **Each time is recorded**, once when the checkout becomes left behind and once when it no longer is, a **pull** turned
+    off among the ends, in the home's log of what it witnesses, kind `checkout` (§4.4 *The kinds*). The row and the
+    readings keep no past, and whether the row does any good is asked months later.
+  - **One test for every reason, and it is the age of what is lacking, not how long pulls have failed.** In a checkout
+    that was up to date the two are nearly one: what it lacks landed after its last pull, so the row comes a day after
+    the first of it, or later. Most reasons clear sooner by themselves: a session rests, an operation is finished. A
+    session that never rests and a file nobody removes do not.
+  - **Old work is told at once.** A checkout put on a branch that lacks a commit more than a day old, on a detached
+    `HEAD` as old, or into a bisect that lands on one, is left behind at the next pass, within minutes, however short
+    the stay is meant to be. The row is true then: what the home and its sessions read there is that old. It goes at the
+    first pass after the checkout is back on its default branch and pulled, and can be snoozed till then. A branch that
+    lacks only newer commits has no row until one of them is a day old. To tell such a stay from a pull held up would
+    take a stored clock, and it is rare, since sessions work in worktrees of their own.
+  - **Not told.** A repo whose **pull** is off: the person took the checkout. A fetch that fails while the checkout holds
+    all that was last fetched: nothing is known to be lacking, and that origin cannot be reached is said where a read
+    against origin is drawn (§4.5 screen 6 *Boards are read against origin*). No phone is told, since nothing has
+    stopped, and no note is sent beside the row.
+  - **A home that was off for days**, or a **pull** just turned back on, finds the checkout a day behind at its first
+    pass. Where that pass pulls there is no row; where it waits on a session the row comes at once, is true, and goes with
+    the pull.
+  - **The row reads fields, never the words of `why`.** Such a reading carries **`root`**, the checkout's full path, and
+    **`default`**, the default branch's name as the pass read it (`origin/HEAD`'s), which the row's commands are written
+    with, whatever the cause, and `from`, the commit at `HEAD`. It also carries **`cause`**: *lock* (with `lock`, the
+    file's full path, and `lock_at`), *busy* (with `markers`), *branch* (with `branch`, null for a detached `HEAD`, which
+    has `own` too), *own* (with `own`, the count of its commits), *session*, or *git* for anything else git refused, a
+    fetch among them (with `files` and `more`, below). It is the cause of the first thing that stopped the pass, as
+    `why` is.
+  - **The pass asks in this order**: the fetch and the two commits (*git*); whether the checkout is on its default branch
+    and already at origin's head, which is *current* whatever else is there; **a git operation under way or a lock file
+    (*busy*, *lock*); only then the branch**; commits of its own; a session at work; the fast-forward (*git*). Today the
+    branch is asked first. But a rebase detaches `HEAD`, and a merge can be under way on any branch, so the operation
+    would be read as *branch*, and the row would give a `git switch` that git refuses in the middle of one, as it does
+    beside a lock file. For the same reason a revert and a bisect count as operations too: `BUSY` is `index.lock` and the
+    markers `worktreesweep.OPERATIONS` lists. Once the operation is over, the next pass names the branch if that is
+    still wrong. The Repos card's *refused* follows, since `why` is asked in the same order.
+  - **A checkout with commits of its own has parted from origin.** The row is drawn only where the checkout lacks
+    commits of origin's, so with commits of its own as well git refuses a push of them, every time. The cure is two
+    commands (§4.5a): a branch at its `HEAD`, which keeps them, and then `git reset --keep`, which puts the checkout
+    where origin is, leaves changes not committed as they are, and stops where one is in a file it would change. The
+    reading's `why` says it too: *<n> commits of its own, and origin has moved on — the person's to move to a branch*,
+    where a checkout that only holds commits origin lacks keeps *the person's to push*.
+  - **A detached `HEAD` can hold commits that no branch does.** A `git switch` from there goes through, and git only warns
+    that they are left behind, after which nothing but the reflog has them. So for a detached `HEAD` `own` is the count of
+    commits `HEAD` holds and no branch does, neither a local one nor one of origin's as last fetched. Where it is not
+    zero the row names them, and gives the command that puts a branch there before the one that switches. Commits on a
+    named branch need nothing: the branch keeps them.
+  - **A file in the way is named.** A fast-forward that would overwrite a changed file, or one git does not track, is
+    refused with a line that says so and then the files, each on a line of its own that starts with a tab. The reading
+    keeps them as **`files`**, the first five as git writes them, and **`more`**, the count of the rest; `why` is git's first
+    line and then those names, so the Repos card and the board's note name them too. The row names them and says in
+    words how to clear the way, with no command: whether the change is to be kept is the person's to say, and a stash put
+    back after the pull meets the same files. For any other refusal `files` is empty, and the row has git's first line
+    alone.
+  - **A session at work is read whatever the cause.** At work here is not at rest by (2) above: in a turn, waiting on the
+    person, held by a usage limit, stalled, not started yet. Such a session may be why the checkout is on
+    another branch, or in a rebase, and a command typed by the person would change the files under it. So every such
+    reading also carries **`at_work`**: `{name}` where a session in the root is not at rest, `name` null for
+    one that cannot be read, and null where all are at rest. Where it is set the row gives the reason, no command and no
+    advice but to leave the checkout as it is until that session is done (§4.5a). `cause` stays what it is, so the row
+    says the rest at the first pass after the session rests. `occupant` stays the *waiting* reading's alone.
+  - **A merge, a rebase, a cherry-pick, a revert or a bisect under way is always *busy***, whatever the age of a lock file beside it: *lock* is for an old lock file that stands alone, since
+    removing one in the middle of a merge is no cure for the merge. *busy* then carries `lock` and `lock_at` too, where
+    the lock is an old one. A younger lock file alone, or one whose time cannot be read, is *busy*.
+
+  **A lock file left behind is the person's to remove** (TD-4898; *designed, not built*, TD-4928). Git keeps
+  `index.lock` while it writes the index, and a `git` that is killed leaves it. The pull leaves the checkout alone for
+  the file whatever its age, as now. **Its age is what tells the two apart**: older than **`LOCK_LEFT`** (one hour), by its
+  modification time, the reading's `why` is *a git lock file left since <date and time>: <its full path>*, in place of
+  *a git operation under way (index.lock)*. Younger, or with its time unreadable, the words are as now; where another marker
+  stands too (`MERGE_HEAD`, a rebase), they name both. The words change at an hour; the row still waits for
+  its day.
+  - **The home does not remove it.** An hour does not prove that it was left: `git commit -a` holds the lock for as
+    long as its message is open in an editor. Nor does finding no process with the file open, since git closes the
+    file and keeps the lock by its being there. Removing it under a live `git` can lose what the person had staged,
+    against a cost of one command typed. So the rule stands: the one change the home makes in a person's checkout is
+    a fast-forward. The row gives the command, and says what to look for first; beside a merge or a rebase, or while a
+    session is at work there, it gives none, and names the file.
+  - **No button does it either.** It would be a second kind of change in a person's checkout, for something seen once.
 - **Sync: a mechanical sync PR is merged at the home** (TD-681; steps 1 and 2 built as `sessionorc.sync.check`
   by TD-685 slice 1, and replaced by the bump's check, TD-1015; the pass, the evidence, the gate, the merge and the setting by slice 2, as
   `sessionorc.sync`'s pass functions and `agent_sync`; the Repos card's switch by slice 3; step 4's precheck by TD-1039; Paul,
