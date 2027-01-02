@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from conftest import park_ticks
 
 from sessionorc import accounts, brief, hosts
 from sessionorc import settings as settings_mod
@@ -219,6 +220,7 @@ async def test_the_persons_line_is_written_emptied_and_served_and_a_session_is_r
     Path(root).mkdir()
     here = hosts.local_host()
     monkeypatch.setattr(type(here), "repos", lambda self: [root], raising=False)
+    await park_ticks(agent)  # a tick re-reads the repos and rewrites or drops the reading planted here
     agent._repos = {root: {"name": "shop", "root": root, "about_repo": "The repo's own"}}
 
     with pytest.raises(RpcError, match="cannot change a repo's description"):
