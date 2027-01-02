@@ -2,22 +2,30 @@
  "id": "TD-4971",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4971",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4971",
  "pr": 7695,
- "entered_at": "2027-01-02T08:27:38Z",
+ "entered_at": "2027-01-02T08:33:43Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c14c1fd8c66fbba6053421ca294f976912530e4b",
+   "stage": "review",
+   "outcome": "ship",
+   "pr": 7695
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +63,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T08:27:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c14c1fd8c6. tests/test_large_answer.py passed three runs of three; taking out the wait for earlier bytes, the stop call, or the subscriber check each fails its own test. Two findings, neither blocking. 1. minor: src/sessionorc/bigsend.py, BigSender.send: the 60 s around _flushed bounds the whole wait for earlier bytes, not 60 s with nothing taken, as design \u00a74.4 and the log line say. With the bound set to 1 s, a client that took 45,056 bytes in that second was closed as having taken nothing. It needs a client that takes under about 64 KB in 60 s, so it is rare. 2. minor: same place: _flushed does not look at the agent's stop, so a stop that lands while a large answer waits for earlier bytes is not ended within a second, as design \u00a74.4 says, but at the 60 s bound (with the bound at 5 s, it ended 4.8 s after the stop). Before this change such a wait had no bound, so it is no worse than it was. The stop test covers only threads already sending.",
+   "by": "ao-shiftlead-review-td-4971",
+   "to": "protected-read",
+   "head": "c14c1fd8c66fbba6053421ca294f976912530e4b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4971",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T08:28:31Z",
+    "ended": "2027-01-02T08:33:43Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 310493,
+      "cache_write": 72196,
+      "input": 10,
+      "output": 5990,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7595
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T08:33:43Z"
   }
  ],
  "intent": null,
