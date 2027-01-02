@@ -12,7 +12,7 @@
  },
  "moves": 1,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -174,7 +174,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2027-01-02T03:08:35Z",
  "sent_back": 0,
  "live_check": false,
  "design_first": false,
@@ -195,11 +195,9 @@
  },
  "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7",
  "check_waits": 7668,
- "merging": {
-  "head": "2ff61f67eda92e1ca155af91cf4ef97422d42d3c",
-  "stage": "build",
-  "outcome": "check-waits"
- },
+ "merging": null,
  "gate_after_merge": false,
- "last_step": null
+ "last_step": null,
+ "clearing": null,
+ "carried": null
 }
