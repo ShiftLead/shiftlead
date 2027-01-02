@@ -50,7 +50,7 @@ INFO = {
         "A row per registered checkout: its .shiftlead.yml values, read-only and folded under it, and for a repo "
         "whose .shiftlead.yml at main's head carries promote:, the one setting you flip — auto. That block is read at "
         "main's head, as the home reads it, so a branch checked out here hides no switch; its promote.run and "
-        "promote.check lines are main's head's, the other values this checkout's. Off: the Queue's row offers the press "
+        "promote.check lines are main's head's, the other values this checkout's. Off: the Queue offers the press "
         "when main is ahead of live. On: the home promotes ten minutes after main stops moving. On every row, pull: "
         "on, the home fast-forwards the checkout to origin when git allows and no session in it is mid-turn, and the "
         "last pass's reading sits beside it; off leaves the checkout to you. And sync: on, the home merges an "
