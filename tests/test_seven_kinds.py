@@ -1,6 +1,6 @@
 """TD-428 slice 6, design §4.4 *Repo facts* (TD-418): the page's seven kinds — one entry of each read
 from a ledger, drawn on the team card's kind bar and in the Repo page's lists, counted and listed by
-`ao repo` by §4.7's mapping, and counted in a team's lanes."""
+`ao repo` by §4.7's mapping."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ import json
 import subprocess
 from pathlib import Path
 
-import pytest
 from test_ui_repo_page import client, fake
 from test_ui_team_summary import NOW, drawn, member
 
@@ -91,8 +90,8 @@ KIND_OF = {
 }
 WHY = "waits on decision (techlead), which nobody here answers"
 FLAGS = ["TD-015: waits on decision (anchor), which nobody here answers", f"TD-018: {WHY}"]
-# no lane takes an evaluation since the anchor seat is retired (§4.9b *No anchor seat*, TD-757)
-EVAL_FLAG = f"TD-017: {ledger.NO_LANE}"
+# no session takes an evaluation since the anchor seat is retired (§4.9b *No anchor seat*, TD-757)
+EVAL_FLAG = f"TD-017: {ledger.NO_TAKER}"
 
 
 def _entries() -> list[dict]:
@@ -121,10 +120,7 @@ def test_one_entry_of_each_kind_and_the_residue_flagged():
     assert ledger.flags(got) == [*FLAGS, EVAL_FLAG]
 
 
-@pytest.mark.parametrize(
-    "fifth", [pytest.param("no lane", marks=pytest.mark.first_shape, id="before"), "under way"]
-)  # the fifth kind's word: after the cut-over no lane is read, and an entry claimed is *under way*
-def test_the_kind_bar_draws_the_seven_kinds_in_order_with_a_legend(fifth):
+def test_the_kind_bar_draws_the_seven_kinds_in_order_with_a_legend():
     r = _reading("/r/samscrape")
     s = ui.team_summary("grind", [member("g1", "idle")], {"/r/samscrape": r}, {}, now=NOW)
     html = drawn({"team": "grind", "summary": s})
@@ -141,7 +137,7 @@ def test_the_kind_bar_draws_the_seven_kinds_in_order_with_a_legend(fifth):
         "design",
         "for you",
         "live check",
-        fifth,
+        "under way",
         "blocked",
         "evaluation",
         "other",
@@ -181,20 +177,17 @@ def test_the_repo_page_board_places_each_kind_and_flags_the_other(tmp_path, monk
     assert 'id="TD-016"' not in html and 'data-unfold="build:blocked" data-unsent>1 blocked' in build
     fold = col("foryou")[col("foryou").index('class="bfold"') :]
     # …a check blocked by a decision nobody here answers is counted *other*, so it is there too (TD-3488)
-    assert "no lane takes these (3)" in fold and all(f'id="{t}"' in fold for t in ("TD-015", "TD-017", "TD-018"))
+    assert "no stage takes these (3)" in fold and all(f'id="{t}"' in fold for t in ("TD-015", "TD-017", "TD-018"))
     opened = client(monkeypatch, tmp_path, fake({root: _reading(root)}, [])).get("/repo/samscrape?open=TD-016").text
     assert 'id="TD-016"' in opened  # an anchor's id sends its blocked fold
     row = html[html.index('id="TD-018"') :]
     assert f'<span class="meta flag">· {WHY}</span>' in row[: row.index("</div>")]
     row = html[html.index('id="TD-017"') :]
     assert WHY not in row[: row.index("</div>")]
-    assert f'<span class="meta flag">· {ledger.NO_LANE}</span>' in row[: row.index("</div>")]
+    assert f'<span class="meta flag">· {ledger.NO_TAKER}</span>' in row[: row.index("</div>")]
 
 
-@pytest.mark.parametrize(
-    "fifth", [pytest.param("no lane", marks=pytest.mark.first_shape, id="before"), "under way"]
-)  # the fifth kind's word: after the cut-over no lane is read, and an entry claimed is *under way*
-def test_ao_repo_reads_the_seven_counts_and_lists_by_the_mapping(tmp_path, monkeypatch, capsys, fifth):
+def test_ao_repo_reads_the_seven_counts_and_lists_by_the_mapping(tmp_path, monkeypatch, capsys):
     """§4.7: pickable rows are *pickable* plus a live check nothing blocks; design rows *design*; the
     blocked rows what only waits, a live check behind its `event (live…)` gate among them (TD-3487); a live
     check blocked by a decision alone is listed nowhere; the *other* flags under the line."""
@@ -213,7 +206,7 @@ def test_ao_repo_reads_the_seven_counts_and_lists_by_the_mapping(tmp_path, monke
     assert cli.main(["repo"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].endswith(
-        f"9 open entries: 1 pickable, 1 design, 1 for you, 1 live check, 0 {fifth}, 2 blocked, 1 evaluation,"
+        "9 open entries: 1 pickable, 1 design, 1 for you, 1 live check, 0 under way, 2 blocked, 1 evaluation,"
         " 2 other · read ? ago"
     )
     assert lines[1:4] == [*(f"  {x}" for x in FLAGS), f"  {EVAL_FLAG}"]
@@ -221,18 +214,3 @@ def test_ao_repo_reads_the_seven_counts_and_lists_by_the_mapping(tmp_path, monke
     assert rows == [["pickable", "TD-010"], ["pickable", "TD-013"], ["design", "TD-011"], ["blocked", "TD-014"]]
     assert cli.main(["--json", "repo"]) == 0
     assert json.loads(capsys.readouterr().out)[0]["ledger"]["by_kind"]["design"] == 1
-
-
-def test_a_live_check_whose_build_is_live_is_in_a_free_pick_lane():
-    """§4.4 *In a team's lanes*: the lanes count *pickable*, *design* and *live check*; a live check is
-    taken by a `free-pick` lane once its `event (live)` gate is lifted, and never one behind it (TD-1452)."""
-    records = [{"id": "g1", "name": "g1", "lane": ["free-pick", "owner:grinder"], "state": "idle"}]
-    got = ledger.in_lanes(_entries(), records)
-    assert got["pickable"] == ["TD-010"] and got["live_check"] == ["TD-013"] and got["design"] == []
-    assert got["members"][0]["ids"] == ["TD-010", "TD-013"]
-    designer = ledger.in_lanes(_entries(), [{"id": "d1", "lane": ["design-first"], "state": "idle"}])
-    assert designer["design"] == ["TD-011"] and designer["live_check"] == []
-    anchor = ledger.in_lanes(_entries(), [{"id": "a1", "lane": ["anchor"], "state": "idle"}])
-    # `anchor` is no lane word (§4.9b *No anchor seat*, TD-757): the evaluation and the check on a
-    # decision once the anchor's are taken by no lane
-    assert anchor["members"][0]["ids"] == [] and anchor["live_check"] == []

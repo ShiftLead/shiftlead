@@ -195,12 +195,8 @@ def test_a_repo_maps_to_the_first_team_whose_repo_it_is(tmp_path):
     assert repo_teams(org, "kmaster") == {str(here.resolve()): "ao-grind"}
 
 
-@pytest.mark.parametrize(
-    "session_do",  # no lane takes the work before the cut-over; after it no road is refused (§4.9e)
-    [pytest.param(False, marks=pytest.mark.first_shape, id="first"), pytest.param(True, id="switched")],
-)
 @pytest.mark.unit
-def test_a_board_row_names_its_repo_and_every_team_that_works_it(tmp_path, session_do):
+def test_a_board_row_names_its_repo_and_every_team_that_works_it(tmp_path):
     """§4.5 screen 6, §4.5a *the rail* (TD-722, built by TD-741): the board is the repo's — a row of it
     names the repo, *ContractMatch · samscrape* where its project has several repos, else the repo's
     name, and carries every team whose `repo:` it is in definition order; a checkout no team works is
@@ -232,15 +228,13 @@ def test_a_board_row_names_its_repo_and_every_team_that_works_it(tmp_path, sessi
             "name": "shiftlead",
             "label": "shiftlead",
             "teams": ["ao-grind", "ao-audit"],
-            "session_do": session_do,
         },
         str(sam.resolve()): {
             "name": "samscrape",
             "label": "ContractMatch · samscrape",
             "teams": ["sam-grind"],
-            "session_do": session_do,
         },
-        str(solo.resolve()): {"name": "solo", "label": "solo", "teams": [], "session_do": session_do},
+        str(solo.resolve()): {"name": "solo", "label": "solo", "teams": []},
     }
 
 
@@ -1752,11 +1746,10 @@ def test_the_row_draws_its_standing_and_hands_its_refs_to_reply(tmp_path, monkey
 
 
 @pytest.mark.unit
-def test_a_decided_lines_waiting_words_name_its_work_orders_holder_or_the_teams_that_pick_it(tmp_path):
+def test_a_decided_lines_waiting_words_name_its_work_orders_holder_or_the_next_reader(tmp_path):
     """TD-384 slice 2 (§4.5 screen 6): a decided line is a work order, `board:<key>` by the repo's
-    own reader — a lease on it is *holds board:<key>*; held by nobody and its session gone, it is
-    *pickable by <team>* for each team whose `free-pick` lane takes it, with *stopped — Start it*
-    when none is live; a `fyi` line and a repo no team services keep the next reader."""
+    own reader — a lease on it is *holds board:<key>*; held by nobody and its session gone, it waits on
+    the next session to read the repo's board."""
     from sessionorc import workorders
     from shiftlead.ui.inbox import board_waiting_on
 
@@ -1778,83 +1771,8 @@ def test_a_decided_lines_waiting_words_name_its_work_orders_holder_or_the_teams_
     lease = {"ref": ref, "status": "claimed", "at": (now - timedelta(hours=1)).isoformat()}
     g1 = {"id": "ao-g1", "name": "g1", "state": "working", "team": "grind", "repo": str(root), "lane": ["free-pick"]}
     assert board_waiting_on(row, [{**g1, "progress": [lease]}], now) == f"waiting on g1 — holds {ref}"
-    assert board_waiting_on(row, [g1], now) == "pickable by grind"
-    down = {**g1, "state": "exited", "out_of_work": {"at": "2026-10-04T10:00:00Z", "why": "nothing pickable"}}
-    assert board_waiting_on(row, [down], now) == "pickable by grind · grind stopped — Start it"
-    # whatever its members declared
-    stopped = {**g1, "state": "exited"}
-    assert board_waiting_on(row, [stopped], now) == "pickable by grind · grind stopped — Start it"
-    # a seat or a person's session that has ended makes no team live
-    seat = {**stopped, "id": "ao-t1", "name": "t1", "seat": "techlead"}
-    mine = {**stopped, "id": "ao-p1", "name": "p1", "unattended": False}
-    assert board_waiting_on(row, [down, seat, mine], now).endswith("grind stopped — Start it")
-    # a lane that takes no free-pick work, a fyi line, and no team: the next reader
     nobody = "waiting on the next session to read repo's board"
-    assert board_waiting_on(row, [{**g1, "lane": ["design-first"]}], now) == nobody
-    assert board_waiting_on({**row, "kind": "fyi"}, [g1], now) == nobody
-    assert board_waiting_on(row, [], now) == nobody
-    # a record whose repo will not resolve is passed over, never the page's error
-    assert board_waiting_on(row, [{**g1, "repo": "bad\x00path"}, g1], now) == "pickable by grind"
-    # a repo no team services names nobody
-    assert board_waiting_on({**row, "root": str(tmp_path)}, [g1], now) == nobody
-
-
-def test_a_decided_lines_teams_skip_a_resumed_away_record_and_read_live_from_any_one(tmp_path):
-    """TD-393 (`_order_teams`): a record resumed as another (`superseded_by`) names no team, and a
-    team with one live and one ended record reads live whichever comes first — never *wound down*."""
-    from shiftlead.ui.inbox import board_waiting_on
-
-    root = tmp_path / "repo"
-    (root / "scripts").mkdir(parents=True)
-    shutil.copy2(reader_script(), root / "scripts")
-    ledgerboard_into(root / "scripts")
-    text = (
-        "decide 2026-10-01 (session gone-1 on kmaster) — **Keep the nightly backup?** Context: TD-777."
-        " Due: 2026-10-02. Answers: keep | drop. Decided: keep (2026-10-03)."
-    )
-    now = datetime(2026, 10, 4, 12, tzinfo=UTC)
-    row = {"repo": "repo", "root": str(root), "text": text, "decided": "keep", "session": "gone-1", "refs": ["TD-777"]}
-    row["key"] = "board:0123abcd"
-    g1 = {"id": "ao-g1", "name": "g1", "state": "working", "team": "grind", "repo": str(root), "lane": ["free-pick"]}
-    old = {**g1, "id": "ao-old", "name": "old", "team": "gone", "state": "exited", "superseded_by": "ao-g1"}
-    assert board_waiting_on(row, [old, g1], now) == "pickable by grind"
-    ended = {**g1, "id": "ao-g0", "name": "g0", "state": "exited"}
-    for fleet in ([g1, ended], [ended, g1]):
-        assert board_waiting_on(row, fleet, now) == "pickable by grind", [r["id"] for r in fleet]
-
-
-def test_a_designs_answer_is_pickable_by_the_design_first_lanes_and_names_its_designer(tmp_path):
-    """TD-1705 step 4 (§4.5 screen 6, §6 rule 6 *save a design's answer*): the Inbox's row reads the stored order's
-    routed fields, never re-derives them — a design's answer is *pickable by <team>* naming the teams whose
-    `design-first` lanes take it, then *· for <designer>* where it names a `for`; a grinder's `free-pick` lane does
-    not take it, and a designer the `for` does not name does not either."""
-    from shiftlead.ui.app import board_reading
-    from shiftlead.ui.inbox import board_waiting_on
-
-    root = repo(tmp_path, "r", "- [ ] 2026-11-01 — x\n")
-    text = "decide 2026-11-10 — **Go?** Context: TD-058 decision (paul). Due: 2026-11-11. Decided: Go (2026-11-12)."
-    one = {**item(3, text, "2026-11-11", "1d overdue"), "key": "board:0123abcd", "decided": {"text": "Go"}}
-    routed = {"lane": "design-first", "design": "TD-058", "owner": "designer", "for": "ao-d1@node"}
-    order = {"id": "board:0123abcd", "work_order": True, "pickable": "yes", "for_page": "pickable", **routed}
-    got = reading(report(root, one))
-    got[str(root)]["work_orders"] = {"orders": [order]}
-    (row,) = board_reading(got)[0]
-    assert row["routed"] == routed
-    # an unrouted stored order (a build's gate) gives the row nothing to read
-    got[str(root)]["work_orders"] = {"orders": [{**order, **dict.fromkeys(routed, "")}]}
-    assert "routed" not in board_reading(got)[0][0]
-    now = datetime(2026, 11, 12, 12, tzinfo=UTC)
-    g1 = {"id": "ao-g1", "name": "g1", "state": "working", "team": "grind", "repo": str(root), "lane": ["free-pick"]}
-    d1 = {**g1, "id": "ao-d1@node", "name": "designer-1", "team": "design", "lane": ["design-first"]}
-    d2 = {**d1, "id": "ao-d2", "name": "designer-2", "team": "other"}
-    assert board_waiting_on(row, [g1, d1, d2], now) == "pickable by design · for designer-1"
-    nobody = "waiting on the next session to read r's board"
-    assert board_waiting_on(row, [g1, d2], now) == nobody
-    # no `for`: every design-first lane takes it, and no designer is named
-    free = {**row, "routed": {k: v for k, v in routed.items() if k != "for"}}
-    assert board_waiting_on(free, [g1, d1, d2], now) == "pickable by design, other"
-    # the same line unrouted is the grinders'
-    assert board_waiting_on({**row, "routed": None}, [g1, d1], now) == "pickable by grind"
+    assert board_waiting_on(row, [g1], now) == board_waiting_on(row, [], now) == nobody
 
 
 @pytest.mark.unit

@@ -12,7 +12,7 @@
     {# the name row: the team card's, since the repo's line says its name and *open →* itself (`repo_line.html`) #}
     {% if not on_line %}<div class="fhead"><span class="kind">Repo</span> <a class="strong" href="{{ r.url }}">{{ r.name }}</a><span class="grow"></span><a class="meta" href="{{ r.url }}">open →</a></div>{% endif %}
     {% set led = r.ledger %}
-    <div class="fhead"><span class="kind">Technical debt{% if led.n is not none %} ({{ led.n }} open){% endif %}</span>{% if led.lanes %}<span class="tipmark" tabindex="0" role="img" aria-label="{{ led.lanes.text }}" title="{{ led.lanes.text }}">i</span>{% endif %}
+    <div class="fhead"><span class="kind">Technical debt{% if led.n is not none %} ({{ led.n }} open){% endif %}</span>
       <button class="btn sm ghost" type="button" data-addentry="{{ r.name }}" title="add entries to this repo, in your own words">Add entry…</button><span class="grow"></span>
       <span class="seg" data-pick="led">{% for w in ('open', 'day', 'week', 'month') %}<button type="button" data-v="{{ w }}"{% if w != 'open' and not led.windows %} disabled title="the ledger's history could not be read{% if led.history_error %}: {{ led.history_error }}{% endif %}"{% endif %}>{{ w }}</button>{% endfor %}</span></div>
     {% if not led.windows %}<div class="offwhy">day, week and month: the ledger's history could not be read{% if led.history_error %}: {{ led.history_error }}{% endif %}</div>{% endif %}
@@ -21,7 +21,7 @@
     {% else %}
     <div class="lv" data-lv="open">
       <div class="bar" role="img" aria-label="open entries by priority">{% for b in led.priority %}<a class="bseg p-{{ b.key }}" href="{{ r.url }}#debt" style="flex-basis: {{ b.pct }}%;" title="{{ b.n }} {{ b.label }}">{{ b.n }}<span class="bw"> {{ b.label }}</span></a>{% else %}<span class="meta">no open entries</span>{% endfor %}</div>
-      <div class="bar" role="img" aria-label="open entries by kind">{% for b in led.kind %}<a class="bseg k-{{ b.key }}" href="{{ r.url }}#debt-{{ b.key }}" style="flex-basis: {{ b.pct }}%;" title="{{ (led.lanes.titles[b.key] if led.lanes and b.key in led.lanes.titles) or (led.kind_titles or {}).get(b.key) or (b.n ~ ' ' ~ b.label) }}">{{ b.n }}</a>{% endfor %}</div>
+      <div class="bar" role="img" aria-label="open entries by kind">{% for b in led.kind %}<a class="bseg k-{{ b.key }}" href="{{ r.url }}#debt-{{ b.key }}" style="flex-basis: {{ b.pct }}%;" title="{{ (led.kind_titles or {}).get(b.key) or (b.n ~ ' ' ~ b.label) }}">{{ b.n }}</a>{% endfor %}</div>
       <div class="legend">{% for k, label in kind_bars %}<span><i class="k-{{ k }}"></i>{{ label }}</span>{% endfor %}</div>
     </div>
     {% if led.windows %}{% for w in ('day', 'week', 'month') %}{% set b = led.windows[w] %}

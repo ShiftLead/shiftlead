@@ -98,11 +98,6 @@ def _own_words(c: Mapping[str, Any]) -> list[tuple[str, str, str]]:
             out.append((rest, m.group(1), ""))
         else:
             out.append((rest, _wait_names(re.sub(r"^(It|The rest) (is )?", "", rest)), ""))
-    for f in c.get("passed_over") or ():
-        why = str(f.get("why") or "")
-        # a session's words, read with the repo of the entry that worker holds
-        holds = str(f.get("holding") or "").rpartition("#")[0]
-        out.append((f"Passed over by {f.get('name')}: {why}", f"{f.get('name')} {why}", holds))
     h = c.get("stalled_holder")
     doing = h.get("doing") if c.get("status") == "stalled" and isinstance(h, Mapping) else None
     if isinstance(doing, Mapping) and (text := " ".join(str(doing.get("text") or "").split())):
@@ -115,7 +110,7 @@ def _wait_names(phrase: str) -> str:
     p = phrase.strip()
     if p in ("waits until then", "asks you again then", "settling", "waits on an event"):
         return ""
-    if p == "blocked: no lane takes it":
+    if p == "blocked: no session takes it":
         return ""
     if m := re.match(rf"{ticket.WAIT_DATED.pattern}(.+)$", p):
         return m.group(2)

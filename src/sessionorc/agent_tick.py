@@ -70,7 +70,6 @@ from sessionorc import held as held_mod
 from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import memory as memory_mod
-from sessionorc import no_lane as no_lane_mod
 from sessionorc import queue as queue_mod
 from sessionorc import scratch as scratch_mod
 from sessionorc import screen as screen_mod
@@ -130,7 +129,7 @@ from sessionorc.agent_common import (
     backup_store,
     log,
 )
-from sessionorc.agent_ids import given_of, settle_key
+from sessionorc.agent_ids import settle_key
 from sessionorc.agent_mail import handed_list
 from sessionorc.agent_spend import SEAT_EVERY, _metered_of
 from sessionorc.agent_stage import switched_teams
@@ -263,37 +262,6 @@ def _orders(r: dict[str, Any] | None) -> list[Any]:
     (`pr_orders`, TD-613)."""
     r = r or {}
     return [*((r.get("work_orders") or {}).get("orders") or []), *((r.get("pr_orders") or {}).get("orders") or [])]
-
-
-def _order_reading(r: dict[str, Any] | None, ref: str) -> dict[str, Any] | None:
-    """The reading of a repo that holds work order `ref` — `{id: order}` of its board's decided lines for a
-    `board:<key>`, of its red PRs for a `pr:<n>` — or None where there is none to judge by: no reading, or one
-    that carries `error` (design §6 rule 6 *save one the member itself released*, TD-1706)."""
-    r = r or {}
-    if ref.startswith(workorders.PREFIX):
-        got = r.get("work_orders")
-        bad = not isinstance(got, dict) or "error" in got or "error" in (r.get("boards") or {})
-    elif ref.startswith(workorders.PR_PREFIX):
-        got = r.get("pr_orders")
-        bad = not isinstance(got, dict) or "error" in got or "error" in (r.get("prs") or {})
-    else:
-        return None
-    if bad:
-        return None
-    return {str(o["id"]): o for o in got.get("orders") or [] if isinstance(o, dict) and o.get("id")}
-
-
-def _answer(order: dict[str, Any], ref: str) -> dict[str, Any] | None:
-    """A work order's answer as a `released` mark keeps it: a line's `Decided:` `{text, date}`; None for a
-    `pr:<n>`, which has none (TD-1706)."""
-    if not ref.startswith(workorders.PREFIX):
-        return None
-    d = order.get("decided") if isinstance(order.get("decided"), dict) else {}
-    return {"text": str(d.get("text") or ""), "date": d.get("date")}
-
-
-class _NoJoin(Exception):
-    """No ledger reading to join a design's answer against (`_joined`, TD-1705): the stored fields are carried."""
 
 
 SETUP_EVERY = 3600.0  # seconds between the setup notes' reads with `profiles.yml` unchanged (TD-875)
@@ -610,7 +578,6 @@ class TickMixin:
             await self._step("writing the director's digest", self._director_digest, now)
             await self._step(steps.QUEUE, self._due_queue, now)
             await self._step("placing the Queue's cards", self._rank_pass, now)
-            await self._step("sampling the teams' shape", self._shape_tick, now)
             # the stage pass after the cut-over, detached as the repo facts are (§4.9c, TD-2051)
             await self._step("starting the stage pass", self._stage_due)
             # after the reconcile and the stage pass's start, never waiting on one (§4.4 *An ended unattended record
@@ -1167,9 +1134,8 @@ class TickMixin:
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Rule 13's decided board lines (design §6 *Stuck work*, TD-1496): the `board:` entries of `stuck` and
         `stuck_open` this tick. A repo read against origin is read whole: each open work order's `stuck_open`
-        moved (`stuck.opened`) and its actors read — its lease holders while one holds it, else its lanes'
-        records, *no lane takes it* where
-        none does; a line no longer among its orders drops. A repo whose board fell back to the checkout closes
+        moved (`stuck.opened`) and its actors read — its lease holders while one holds it, else its job
+        (`_job_order`); a line no longer among its orders drops. A repo whose board fell back to the checkout closes
         only the lines it carries closed; one unread (no reading yet, or an errored board) keeps its entries
         exactly as stored; a repo that left the roster drops its entries. A line whose `Context:` entry the person
         is asked about (`stuck.asked_refs`) is not read: its `stuck_open` is still moved, with `asked` set, and it
@@ -1194,7 +1160,6 @@ class TickMixin:
                     out.update({k: v for k, v in kept[m].items() if v.get("repo") == name and "#" in k})
             if roster is not None and name not in roster:
                 continue
-            teams = self._host_rec.get("teams") or {}
             peers = {a: r for a, r in graph.items() if r.repo == root}
             asked = stuck_mod.asked_refs(self.person_inbox, str(reading.get("root") or root), roots, now)
             for o in stuck_mod.orders(reading, name):
@@ -1217,7 +1182,7 @@ class TickMixin:
                 if muted:
                     continue  # on the person's card already, as the question about its entry (§6 rule 13)
                 at = _parse(entry["at"])
-                got = self._stuck_order(graph, teams, root, o, held, at, now, repo=name)
+                got = self._stuck_order(graph, o, held, at, now, repo=name)
                 if got is not None:
                     reading_, actors = got
                     stuck_new[key] = {**reading_, "repo": name}
@@ -1228,8 +1193,6 @@ class TickMixin:
     def _stuck_order(
         self,
         graph: dict[str, Session],
-        teams: dict[str, Any],
-        root: str,
         order: dict[str, Any],
         held: list[str],
         at: datetime,
@@ -1238,8 +1201,7 @@ class TickMixin:
         repo: str = "",
     ) -> tuple[dict[str, Any], list[stuck_mod.Actor]] | None:
         """One work order's `stuck` reading (§6 rule 13), with the actors it was read from: its holders while one
-        holds it, else its lanes' records — or *no lane takes it* (no actors). After the cut-over a line nobody holds is
-        read against its job instead (`_job_order`). None while it is not stuck."""
+        holds it; a line nobody holds is read against its job (`_job_order`). None while it is not stuck."""
         key = order["id"]
 
         def one(sid: str) -> stuck_mod.Actor:
@@ -1263,14 +1225,7 @@ class TickMixin:
 
         if held:
             return read([one(a) for a in held])
-        if self._first_shape_off:  # no lane is read after the cut-over: the line's job is (§4.9e *Rule 13*, TD-2539)
-            return self._job_order(repo, key, at, one, read)
-        lanes = stuck_mod.lane_records(root, order["entry"], graph, teams)
-        if not lanes:
-            got = stuck_mod.no_lane(at, now, mail.STUCK_ORDER_AFTER)
-            return (got, []) if got is not None else None
-        actors = [one(sid) for sid in lanes]
-        return read(actors)
+        return self._job_order(repo, key, at, one, read)  # a line nobody holds: its job (§4.9e *Rule 13*, TD-2539)
 
     def _job_order(
         self,
@@ -1863,10 +1818,6 @@ class TickMixin:
             await self._personal_pass(now)  # parts not filed yet, and notes that named Personal (§4.9f, TD-3640)
         except Exception:  # noqa: BLE001 — a note that cannot be read never costs the seats theirs
             log.exception("the Personal pass failed")
-        try:
-            await self._join_orders()  # a design's answer routed against the records as they are now (TD-1705)
-        except Exception:  # noqa: BLE001 — the join's surprise is a log line; the rules run on the stored orders
-            log.exception("joining the work orders failed")
         self._login_read = None  # read again for this pass, at the first ended built-in seat that asks (TD-2507)
         try:
             await self._director_notes(now)  # the director's notes that closed (§4.9b *What closes them*, TD-1934)
@@ -1882,7 +1833,6 @@ class TickMixin:
                     # its own rule alone: no rule restarts, moves, nudges or ceilings it (§4.9f, TD-3636)
                     await self._sorter_pass(s, now, records)
                     continue
-                self._released_prune(s)  # every record of the repo, at work or not (TD-1706)
                 await self._scheduled_start(s, now)
                 if not self._first_shape_off and await self._extra_drop(s):
                     continue  # an extra a lowered max dropped: no rule restarts or fills it (§4.9, TD-1545)
@@ -2629,105 +2579,6 @@ class TickMixin:
             "visibility": "private" if vis == "private" else "public",
             "host_file": witness.host_file(),
         }
-
-    def _release(self, s: Session, ref: str) -> None:
-        """The `released` mark of a work order `s` itself dropped (design §6 rule 6, TD-1706): written only where
-        the home's reading holds the order, both values its answer there. The caller saves."""
-        held = _order_reading(self._repos.get(s.repo or ""), ref)
-        if held is None or ref not in held:
-            return
-        answer = _answer(held[ref], ref)
-        s.released = {**(s.released or {}), ref: {"at_drop": answer, "told": answer}}
-
-    def _designers(self, root: str) -> list[dict[str, Any]]:  # noqa: C901 — TD-3734
-        """The repo's designers to reach as `workorders.join` reads them (design §6 rule 6 *save a design's answer*,
-        TD-1705): each live record of `root` (a node's included) that is a supervised member of a team, not a seat and
-        not an extra, not superseded, not sat out and not run-only, whose lane holds `design-first` — as `{id, lane,
-        released, words}`: its address, its lane, its own `released` marks, and its newest progress word on each ref
-        read along its line of successors (`superseded_by`)."""
-        graph = self._graph()
-        line: dict[str, list[Session]] = {}  # the current record's address → every record of its line
-        for r in graph.values():
-            cur, seen = r, set()
-            while cur.superseded_by and (key := self._from_host(cur.superseded_by, cur.host or self.host)) in graph:
-                if key in seen:
-                    break
-                seen.add(key)
-                cur = graph[key]
-            line.setdefault(self._address(cur), []).append(r)
-        out = []
-        for r in graph.values():
-            if r.repo != root or not r.team or not r.supervised or r.seat is not None or r.scale or r.superseded_by:
-                continue
-            if work_mod.sat_out(r) or r.run_only or "design-first" not in (r.lane or []):
-                continue
-            if r.state in work_mod.DEAD:
-                continue  # nothing starts a dead designer for work
-            words: dict[str, tuple[str, str]] = {}
-            for p in line.get(self._address(r)) or [r]:
-                for pe in p.progress:
-                    if pe.ref not in words or str(pe.at) > words[pe.ref][1]:
-                        words[pe.ref] = (pe.status, str(pe.at))
-            out.append(
-                {"id": self._address(r), "lane": list(r.lane), "released": dict(r.released or {}), "words": words}
-            )
-        return out
-
-    def _joined(self, root: str, wos: Any, led: Any) -> Any:
-        """`wos` with its orders joined (`workorders.join`, design §6 rule 6 *save a design's answer*, TD-1705), the
-        same object where no field moved. Where the join cannot be made — a ledger reading that carries `error`, or
-        none, or a join that raised — the stored reading's fields are carried onto the orders by id
-        (`workorders.carry`), so a fresh board read never drops a routing the stored one holds. No order that is a
-        design's answer: nothing is read but the orders."""
-        if not isinstance(wos, dict) or not wos.get("orders"):
-            return wos
-        orders = wos["orders"]
-        try:
-            if not isinstance(led, dict) or "error" in led or not isinstance(led.get("entries"), list):
-                raise _NoJoin
-            if not any(isinstance(o, dict) and workorders.design_of(o) for o in orders):
-                got = workorders.join(orders, [], [])  # none routed: any routed field goes
-            else:
-                got = workorders.join(orders, led["entries"], self._designers(root))
-        except Exception as e:  # noqa: BLE001 — the stored fields stand; the next tick joins again
-            if not isinstance(e, _NoJoin):
-                log.exception("joining the work orders of %s failed", root)
-            was = ((self._repos.get(root) or {}).get("work_orders") or {}).get("orders") or []
-            got = workorders.carry(orders, was)
-        return wos if all(a is b for a, b in zip(got, orders, strict=True)) else {**wos, "orders": got}
-
-    async def _join_orders(self) -> None:
-        """The join on every tick (design §6 rule 6 *save a design's answer*, TD-1705): each stored reading's
-        orders joined against the records as they are now, saved and pushed only where a field moved."""
-        moved = []
-        for root, facts in list(self._repos.items()):
-            try:
-                wos = facts.get("work_orders")
-                got = self._joined(root, wos, facts.get("ledger"))
-            except Exception:  # noqa: BLE001 — one repo's surprise is a log line, never the others'
-                log.exception("joining the work orders of %s failed", root)
-                continue
-            if got is not wos:
-                self._repos[root] = {**facts, "work_orders": got}
-                moved.append(root)
-        if moved:
-            self.repos_store.save(self._repos)
-            for root in moved:
-                await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
-
-    def _released_prune(self, s: Session) -> None:
-        """Rule 6's pass over every record of a repo, at work or not (TD-1706): a `released` mark whose order
-        the repo's reading no longer holds (the line closed, the PR merged or went green) is removed; a reading
-        that carries `error`, or none, removes no mark."""
-        if not s.released:
-            return
-        facts = self._repos.get(s.repo or "")
-        gone = [
-            i for i in s.released if (held := _order_reading(facts, i)) is not None and i not in held
-        ]  # fmt: skip
-        if gone:
-            s.released = {i: m for i, m in s.released.items() if i not in gone} or None
-            self._save(s)
 
     async def _schedules(self, now: datetime) -> None:
         """§6 *Schedule* (TD-133, TD-2065): a team start at a window's reset, the person's standing press kept as
@@ -4498,15 +4349,11 @@ class TickMixin:
                     v.update({k: self._repos[r][k] for k in keep if k in self._repos[r]})
                 elif (arch := side["archived"].get(r)) is not None:
                     self._archived[r] = arch  # installed with the reading it was read with
-            for r, v in got.items():  # joined before the compare and the store: no reader sees a routed line unjoined
-                v["work_orders"] = self._joined(r, v.get("work_orders"), v.get("ledger"))
             for r, v in got.items():  # marked before the compare: an unchanged mark changes nothing (TD-1573)
-                self._mark_lanes(r, v)
+                self._mark_reading(r, v)
             changed = {r: v for r, v in got.items() if v != self._repos.get(r)}
             for r, v in changed.items():
                 self._turned_unserved(r, self._repos.get(r), v)
-            if gone and not self._first_shape_off:  # nothing writes `no_lane_noted.json` after the cut-over
-                self._drop_no_lane_roots(gone)
             for r in gone:
                 self._repos.pop(r, None)
                 self._kept.drop(r)
@@ -4601,19 +4448,12 @@ class TickMixin:
         if cur is None or not isinstance(cur.get("ledger"), dict):
             return
         marked = dict(cur)
-        self._mark_lanes(root, marked)
+        self._mark_reading(root, marked)
         if marked["ledger"] == cur["ledger"]:
             return
         self._repos[root] = marked
         self.repos_store.save(self._repos)
         await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
-
-    def _repo_lanes(self, root: str) -> list[tuple[list[str], str]]:
-        """The repo's lanes (design §4.4 *An entry no lane takes is marked*): `(lane words, team)` of every record
-        the home holds whose `repo` resolves to the checkout and that carries a lane — live or ended, never one
-        superseded, a teamless one with team '' — the records `shiftlead.teamrun.in_repo` selects, written here
-        since `sessionorc` never imports `shiftlead`."""
-        return [(list(s.lane), str(s.team or "")) for s in self._repo_records(root) if s.lane]
 
     def _repo_records(self, root: str | Path) -> list[Session]:
         """The records of a repo as `shiftlead.teamrun.in_repo` selects them: `repo` resolving to the checkout,
@@ -4652,39 +4492,11 @@ class TickMixin:
                 continue
         return out
 
-    @staticmethod
-    def _drop_no_lane_roots(gone: list[str]) -> None:
-        """A checkout the registry drops loses its key in `no_lane_noted.json` (§4.4 *The note to the taker*)."""
-        try:
-            store = no_lane_mod.load()
-            if any([no_lane_mod.drop_root(store, str(Path(r).resolve())) for r in gone]):
-                no_lane_mod.save(store)
-        except OSError as e:
-            log.warning("the no-lane clocks could not be kept: %s", e)
-
-    def _mark_lanes(self, root: str, reading: dict[str, Any]) -> None:
+    def _mark_reading(self, root: str, reading: dict[str, Any]) -> None:
         """The marks on a repo reading about to be compared and stored: the work already begun (`_mark_taken`), then
-        the no-lane mark (design §4.4 *An entry no lane takes is marked*, TD-1573): its `ledger` replaced by
-        `ledger.mark_no_lane`'s copy, from the records as they stand;
-        an unserved repo marks nothing, and a reading with `error` is left as it is. After the cut-over (§4.9e,
-        TD-1573's re-read, TD-2604) no lane is passed, so nothing is marked, and no note is sent: the copy, the drop
-        and the rebuild alone."""
+        the explained question (`_mark_explained`)."""
         self._mark_taken(root, reading)
         self._mark_explained(root, reading)
-        led = reading.get("ledger")
-        if isinstance(led, dict) and self._first_shape_off:
-            reading["ledger"] = ledger_mod.mark_no_lane(led, [])
-        elif isinstance(led, dict):
-            records = [] if seams_mod.unserved(reading) else self._repo_records(root)
-            lanes = [(list(s.lane), str(s.team or "")) for s in records if s.lane]
-            reading["ledger"] = marked = ledger_mod.mark_no_lane(led, lanes)
-            if not marked.get("error") and isinstance(marked.get("entries"), list):
-                try:
-                    self._note_no_lane(
-                        root, str(reading.get("remote") or ""), marked["entries"], records if lanes else []
-                    )
-                except Exception:  # noqa: BLE001 — a note never stops a reading from being stored
-                    log.exception("the no-lane note of %s failed", root)
 
     def _mark_explained(self, root: str, reading: dict[str, Any]) -> None:
         """The `explained` mark on a repo reading's entries (§4.9i *The card*, TD-4168): `{words, pr}`, `words` None
@@ -4712,46 +4524,6 @@ class TickMixin:
                 new["explained"] = {"words": got.get("words"), "pr": got.get("pr")}
             out.append(new)
         reading["ledger"] = {**led, "entries": out}
-
-    def _note_no_lane(self, root: str | Path, remote: str, entries: list[Any], records: list[Session]) -> None:
-        """The note to the taker (design §4.4 *An entry no lane takes is marked*, *The note to the taker*,
-        TD-1686): `no_lane_noted.json`'s pass over the checkout's marked entries, and an uncharged `system` note to
-        the record each due id was given to (`ids.json`'s `given`), where its `by` resolves to a record the home
-        holds — ended or not, never the person. `records` are the repo's (`_repo_records`), none where no lane of
-        it was read. A store that cannot be kept is logged and sends nothing."""
-        here = Path(root).resolve()
-        key = settle_key(str(root), remote)
-        claimed = {
-            tid
-            for s in records
-            if not is_ended(s)
-            for p in s.progress or []
-            if p.status == "claimed" and (tid := no_lane_mod.norm(p.ref))
-        }
-        try:
-            store = no_lane_mod.load()
-            before = json.dumps(store, sort_keys=True)
-            due = no_lane_mod.step(store, key, str(here), entries, bool(records), claimed, datetime.now(UTC))
-            if json.dumps(store, sort_keys=True) != before:
-                no_lane_mod.save(store)
-        except OSError as e:
-            log.warning("the no-lane clocks of %s could not be kept: %s", root, e)
-            return
-        if not due:
-            return
-        given = given_of(key)
-        by_address = {self._address(s): s for s in self._graph().values()}
-        for e in due:
-            tid = no_lane_mod.norm(e.get("id")) or str(e.get("id"))
-            by = no_lane_mod.taker(given, tid)
-            rec = by_address.get(by) if by and by != PERSON else None
-            if rec is None:
-                log.info("%s: no lane takes it, and its taker %s is no record the home holds", tid, by or "unknown")
-                continue
-            why = str((e.get("no_lane") or {}).get("why") or "")
-            text = no_lane_mod.note_text(str(e.get("id")), here.name, why, bool(e.get("waiting")))
-            self._system_note(self._address(rec), text, wake="uncharged", team=rec.team)
-            log.info("%s: told %s no lane takes it", tid, rec.id)
 
     async def _red_prs(self, now: datetime) -> None:
         """Design §4.4 *A red PR nobody holds is a work order* (TD-613): on every tick at the home, each
@@ -5050,15 +4822,10 @@ class TickMixin:
                 held = True
             else:
                 # each holder's own questions are read by the reading itself, from its `outbox` and the person inbox
-                # by its address (§4.4 *When a holder is stuck*, TD-3421); of the doing log, only the lines of
-                # records that hold a live claim are read
-                claimers = {str(c[0]) for c in claims}
+                # by its address (§4.4 *When a holder is stuck*, TD-3421)
                 job = {
                     "records": graph,
                     "now": now,
-                    "doing": {
-                        t: [e for e in ring if e.get("id") in claimers] for t, ring in self.doing_log.rings.items()
-                    },
                     "questions": list(self.person_inbox),
                     "handed": handed_list(self._graph()),  # the person's handed asks: the handed cover (TD-1660)
                     "host": self.host,

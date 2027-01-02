@@ -227,8 +227,6 @@ class IdsMixin:
             for e in [*s.progress, *s.findings]:
                 if (new := held(e.ref)) != e.ref:
                     e.ref, mine = new, True
-            if s.released and (got := {held(i): m for i, m in s.released.items()}) != s.released:
-                s.released, mine = got, True
             lane = [held(w) for w in s.lane or []]
             if lane != list(s.lane or []):
                 s.lane, mine = lane, True

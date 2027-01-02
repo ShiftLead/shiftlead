@@ -240,7 +240,7 @@ async def test_the_pass_reads_no_steer_and_keeps_a_board_entry_as_stored(agent, 
     await park_ticks(agent)
     monkeypatch.setattr(hosts.Host, "repos", lambda self: ["/repos/shiftlead"])
     agent._repos = {}  # its repo not yet read: its board entry stands as stored
-    board = {"since": "2026-11-11T10:00:00Z", "reason": {"state": "no_lane"}, "repo": "shiftlead"}
+    board = {"since": "2026-11-11T10:00:00Z", "reason": {"state": "limited"}, "repo": "shiftlead"}
     agent._host_rec["stuck"] = {"board:abc": board}
     async with LocalClient() as person:
         rv, w = await _seat_and_worker(person, tmp_path)
@@ -405,10 +405,11 @@ async def test_a_released_line_is_clocked_from_the_release(home):
 
 @pytest.mark.first_shape
 @pytest.mark.integration
-async def test_a_released_line_is_clocked_from_the_release_and_goes_back_to_its_lanes(home):
+async def test_a_released_line_is_clocked_from_the_release_and_goes_back_to_its_job(home):
     w = member("w", progress=[claimed(KEY, NOW - timedelta(hours=3))])
     other = member("o", state="limited")
     put(home, w, other)
+    _held_job(home, other)
     home._host_rec["stuck_open"] = {KEY: {"at": _z(NOW - timedelta(hours=4)), "repo": "fx"}}
     await home._stuck_pass(NOW)
     assert home._host_rec["stuck"][KEY]["actor"]["id"] == "ao-w", "the holder is the only actor"
@@ -420,20 +421,11 @@ async def test_a_released_line_is_clocked_from_the_release_and_goes_back_to_its_
     await home._stuck_pass(rel + OWAIT + timedelta(minutes=1))
     assert home._host_rec["stuck_open"][KEY]["at"] == _z(rel), "moved once"
     row = home._host_rec["stuck"][KEY]
-    assert row["since"] == _z(rel) and row["actor"]["more"] == 1, "its lanes' records are its actors after"
+    assert row["since"] == _z(rel) and row["actor"]["id"] == "ao-o", "its job's holder is its actor after"
     w.state = "exited"
     other.progress = [claimed(KEY, NOW - timedelta(hours=20))]
     await home._stuck_pass(rel + OWAIT + timedelta(minutes=2))
     assert "holder" not in home._host_rec["stuck_open"][KEY], "a lease past LEASE_TTL holds nothing"
-
-
-@pytest.mark.integration
-async def test_a_line_no_lane_takes_reads_no_lane(home):
-    home._first_shape_off = False  # no lane is read after the cut-over (§4.9e)
-    put(home, rec("solo", repo="/repos/other", lane=["free-pick"]))
-    await home._stuck_pass(NOW)
-    await home._stuck_pass(NOW + OWAIT + timedelta(minutes=1))
-    assert home._host_rec["stuck"][KEY]["reason"] == {"state": "no_lane"}
 
 
 def routed(**fields) -> dict:
@@ -442,31 +434,6 @@ def routed(**fields) -> dict:
     (o,) = got["work_orders"]["orders"]
     got["work_orders"] = {"orders": [{**o, "lane": "design-first", "design": "TD-7", "owner": "designer", **fields}]}
     return got
-
-
-@pytest.mark.first_shape
-@pytest.mark.integration
-async def test_a_design_answer_routed_to_the_designer_names_the_designer_never_a_grinder(home):
-    # TD-1924: rule 13 reads the joined orders, so a design's answer is the design-first lane's (2026-11-16: the
-    # One more round on TD-1829 named grinder-ao-1)
-    home._repos = {ROOT: routed()}
-    grinder = member("g")
-    designer = rec("dz", repo=ROOT, lane=["design-first", "owner:designer"])
-    put(home, grinder, designer)
-    home._host_rec["stuck_open"] = {KEY: {"at": _z(NOW - timedelta(hours=2)), "repo": "fx"}}
-    await home._stuck_pass(NOW)
-    row = home._host_rec["stuck"][KEY]
-    assert row["actor"]["id"] == "ao-dz" and row["actor"]["more"] == 0, "the designer alone, no grinder"
-    home._repos = {ROOT: routed(**{"for": "ao-dz"})}
-    await home._stuck_pass(NOW)
-    assert home._host_rec["stuck"][KEY]["actor"]["id"] == "ao-dz", "the designer it names"
-    designer.restart_wanted = EARLY
-    await home._stuck_pass(NOW)
-    reason = home._host_rec["stuck"][KEY]["reason"]
-    assert reason == {"state": "restart", "word": "restart wanted · early", "since": designer.since}
-    home._repos = {ROOT: board()}
-    await home._stuck_pass(NOW)
-    assert home._host_rec["stuck"][KEY]["actor"]["id"] == "ao-g", "unrouted, the free-pick lane's"
 
 
 @pytest.mark.unit
@@ -512,14 +479,7 @@ async def test_an_unread_or_fallback_repo_keeps_its_lines_and_a_repo_off_the_ros
 
 
 @pytest.mark.unit
-def test_lane_records_go_by_teams_order_then_id_and_a_blank_source_claim_is_clocked():
-    a, z = member("a", team="zeta"), member("b", team="alpha")
-    seat = rec("rv", repo=ROOT, lane=["free-pick"], seat={"trigger": "asks"})
-    out = member("x", closed_for={"why": "sit_out"})
-    records = {r.id: r for r in (a, z, seat, out)}
-    entry = workorders.entry({"id": KEY, "text": LINE})
-    assert stuck.lane_records(ROOT, entry, records, ["zeta", "alpha"]) == ["ao-a", "ao-b"], "the teams' order"
-    assert stuck.lane_records(ROOT, entry, records) == ["ao-b", "ao-a"], "by name where no order is known"
+def test_a_blank_source_claim_is_clocked():
     w = member("w", progress=[models.ProgressEntry(ref=KEY, status="claimed", at=_z(NOW), source="")])
     assert stuck.claim_at(w, KEY) == NOW, "a claim lease_holders counts is clocked from its own at"
 

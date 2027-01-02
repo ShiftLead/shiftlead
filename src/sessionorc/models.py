@@ -243,7 +243,6 @@ HOME_OWNED = frozenset(
         "progress",
         "findings",
         "out_of_work",
-        "released",
         "balance_refused",
         "restart_wanted",
         "suspended",
@@ -1485,8 +1484,9 @@ class Session:
     # agent restart, where the in-memory `_last_hook` is seeded at load. Written once by the pane's host,
     # kept across saves, and carried by nothing a replay copies. None: no hook has reached it.
     hook_seen_at: str | None = None
-    # Report channels (design §4.8). `lane` is the session's lane words (`["free-pick"]`, or narrowed by
-    # `owner:<word>`); a list of references is kept as written and matched by no lane (§4.7 `--lane`).
+    # Report channels (design §4.8). `lane` is the references the session was started for, or a preset's lane words
+    # (`["free-pick"]`, narrowed by `owner:<word>`), which fill its brief (§4.4 *A lane is the work a session was
+    # started for*, §4.7 `--lane`).
     # The other two are what the session says it did.
     lane: list[str] = field(default_factory=list)
     progress: list[ProgressEntry] = field(default_factory=list)
@@ -1496,12 +1496,6 @@ class Session:
     # session itself writes it and nothing derives it (§9 invariant 14); a later declared claim
     # clears it, since the session has work again.
     out_of_work: dict[str, str] | None = None
-    # `{ref: {at_drop, told}}`: the work orders (`board:<key>`, `pr:<n>`) this record dropped itself (design §6
-    # rule 6 *save one the member itself released*, TD-1706), which the design-answer join reads. `at_drop` is the
-    # line's `Decided:` `{text, date}` as the home's reading held it at the drop (None for a `pr:<n>`), never
-    # changed after; `told` the last answer told to it. The record's next claim of the ref clears its mark, and the
-    # tick removes one whose order the reading no longer holds. The home's; carried across a rename (`_carry`).
-    released: dict[str, Any] | None = None
     # `{at, ref}` once a claim of this record's was refused because its team is over its line
     # (design §6 *Balance*, TD-239) — `ref` None for a refused `ao progress none` — so the mark's
     # clearing can ring it; while the mark stands, the idle nudge passes it by.

@@ -765,84 +765,12 @@ def test_only_an_open_ask_from_the_team_is_on_the_line():
     assert ui.asked_line(ms, [], NOW) is None
 
 
-@pytest.mark.first_shape
-def test_the_lanes_line_says_what_the_teams_lanes_take_and_who_is_out_of_work():
-    """§4.5a *team card: Repo facet*'s lanes line (§4.4 *In a team's lanes*, TD-361): what the team's
-    lanes take and the rest by owner — on the team card an *i* beside *Technical debt* whose tooltip is
-    the line (TD-418, built by TD-428), on the Repo page the line whole, each count a link; the two
-    segments' hovers say the same; a member out of work with unheld work in its lane named, untinted, its
-    ids on hover, its name a Focus link; a team with no lane on any record draws the bars alone."""
-    from shiftlead.ui import app as ui
-
-    def e(i, page, owner, kind="build"):
-        return {"id": i, "title": i, "for_page": page, "owner": owner, "kind": kind, "pickable": "yes"}
-
-    entries = [e(f"TD-{100 + i}", "pickable", "designer") for i in range(20)]
-    entries += [e(f"TD-{200 + i}", "pickable", "agent-cadence") for i in range(4)]
-    entries += [e("TD-300", "design", "designer", "design-first")] + [e("TD-301", "design", "x", "design-first")]
-    r = reading("/r/samscrape")
-    r["ledger"].update(entries=entries, by_kind={"pickable": 24, "design": 2, "for-you": 0, "other": 0})
-    oow = {"at": _iso(NOW), "why": "nothing"}
-    lane = ["free-pick", "owner:grinder"]
-    members = [
-        member("g1", "idle", lane=lane, out_of_work=oow, name="grinder-ao-1"),
-        member("d1", "idle", lane=["design-first", "owner:designer"]),
-    ]
-    s = ui.team_summary("grind", members, {"/r/samscrape": r}, {}, now=NOW)
-    html = drawn({"team": "grind", "summary": s})
-    text = "in grind&#39;s lanes: 0 pickable, 1 design · the other 24 pickable: designer 20, agent-cadence 4"
-    assert f'<span class="tipmark" tabindex="0" role="img" aria-label="{text}" title="{text}">i</span>' in html
-    assert "laneline" not in html  # the card carries the *i*, the Repo page the line
-
-    def whole(s):
-        ln = s["repo"]["ledger"]["lanes"]
-        return ui.templates.get_template("lanes_line.html").render(ln=ln, url="/repo/samscrape")
-
-    line = whole(s)
-    assert (
-        "in grind's lanes: " in line
-        and ">0 pickable</a>, " in line
-        and ">1 design</a>" in line
-        and "live check" not in line
-    )
-    assert "· the other 24 pickable: " in line and ">designer 20</a>, " in line and ">agent-cadence 4</a>" in line
-    assert 'href="/repo/samscrape#debt-pickable"' in line and "lanewarn" not in line
-    assert 'title="24 pickable · 0 in grind&#39;s lanes · designer 20, agent-cadence 4"' in html
-    assert 'title="2 design · 1 in grind&#39;s lanes"' in html  # *wait on a build* is retired (TD-418)
-    entries.append(e("TD-355", "pickable", "grinder"))
-    s = ui.team_summary("grind", members, {"/r/samscrape": r}, {}, now=NOW)
-    oow = '<span title="TD-355 — in its lane, held by nobody">· '
-    assert oow + '<a class="strong" href="/focus/g1">grinder-ao-1</a> out of work with 1 in its lane</span>' in whole(s)
-    assert s["repo"]["ledger"]["lanes"]["text"].endswith(" · grinder-ao-1 out of work with 1 in its lane")
-    # a kind the Repo page draws no list for (none of it open): its count is not a link to nothing
-    lanes = {"pickable": [], "design": [], "live_check": ["TD-9"], "rest": [], "out_of_work": []}
-    ln = ui.lanes_line("grind", lanes, {"pickable": 0, "design": 2, "live-check": 0})
-    line = ui.templates.get_template("lanes_line.html").render(ln=ln, url="/repo/samscrape")
-    assert '<span class="strong">0 pickable</span>' in line and "#debt-pickable" not in line
-    assert '<a class="strong" href="/repo/samscrape#debt-design">0 design</a>' in line
-    # a live check a lane takes is named, its build live (§4.4 *In a team's lanes*, TD-418)
-    assert (
-        ', <span class="strong">1 live check</span>' in line
-        and ln["text"] == "in grind's lanes: 0 pickable, 0 design, 1 live check"
-    )
-    ln = ui.lanes_line("grind", lanes, {"pickable": 0, "design": 2, "live-check": 1})
-    line = ui.templates.get_template("lanes_line.html").render(ln=ln, url="/repo/samscrape")
-    assert '<a class="strong" href="/repo/samscrape#debt-live-check">1 live check</a>' in line
-    assert ln["titles"]["live-check"] == "1 live check · 1 in grind's lanes"
-    # a team with no lane on any record: the bars alone
-    s = ui.team_summary("grind", [member("g1"), member("g2")], {"/r/samscrape": r}, {}, now=NOW)
-    html = drawn({"team": "grind", "summary": s})
-    assert "tipmark" not in html and 'title="24 pickable"' in html
-
-
 def _script_ages(stamps: list[str]) -> list[str]:
     """`AO.fmtShortAge` run in node over `stamps`, against the real clock: `NOW` is the test's, so each
     stamp is moved by the difference first."""
     import json
     import shutil
     import subprocess
-
-    import pytest
 
     node = shutil.which("node")
     if not node:
@@ -868,88 +796,6 @@ def _script_ages(stamps: list[str]) -> list[str]:
     out = subprocess.run([node, str(probe), str(app), json.dumps(moved)], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
-
-
-def test_sync_groups_patches_every_members_lane_count_from_the_groups_payload():
-    """The client half of TD-484: `syncGroups` reads each group's `lanes` and puts each member's count in
-    its card's pill — the old one taken away, the new one put in, an unchanged one left — so a sibling's
-    claim moves this card's count with no delta of its own (TD-513)."""
-    js = (ui.Path(ui.__file__).parent / "static" / "app.js").read_text()
-    body = js[js.index("function syncGroups(gs, drop = false) {") :]
-    body = body[: body.index("\n  }\n")]
-    block = body[body.index("Object.entries(g.lanes || {}).forEach(([id, html]) => {") :]
-    block = block[: block.index("});")]
-    assert "const pill = $(`#card-${CSS.escape(id)} .r1 .pill`); if (!pill) return;" in block
-    assert 'const old = $(".lanecount", pill);' in block
-    assert "if (old ? old.outerHTML === html || sameElement(old, html) : !html) return;" in block
-    assert "if (old) old.remove();" in block
-    assert 'if (html) pill.insertAdjacentHTML("beforeend", html);' in block
-
-
-@pytest.mark.first_shape
-def test_each_member_card_draws_its_own_lane_count_in_its_pill():
-    """§4.5a *card: compact* (TD-418, built by TD-428): inside the pill after the word, how many
-    entries the member's own lane takes that nobody holds — `n`, or `n/k` where `k` > 1 live records
-    carry the same lane, its hover saying so — purple for a `design-first` lane, the pickable blue
-    otherwise, soft, and solid while the record carries `out_of_work` and its pill reads *idle*; a
-    member out of work that waits on you stays soft; nothing at 0, with no lane, or once ended. The
-    team's grouping draws it, and so does a single card's delta (`compact_in` with the repo facts)."""
-    from shiftlead.ui import app as ui
-
-    def e(i, owner, kind="build"):
-        return {"id": i, "title": i, "for_page": "pickable", "owner": owner, "kind": kind, "pickable": "yes"}
-
-    grind = ["free-pick", "owner:grinder"]
-    oow = {"at": _iso(NOW), "why": "nothing"}
-    r = reading("/r/samscrape")
-    r["ledger"].update(entries=[e(f"TD-{400 + i}", "grinder") for i in range(14)] + [e("TD-300", "x", "design-first")])
-    repos = {"/r/samscrape": r}
-    fleet = [
-        member("g1", "idle", lane=grind, out_of_work=oow),
-        member("g2", "working", lane=grind),
-        member("d1", "idle", lane=["design-first"]),
-        member("m1", "idle"),
-        member("g0", "closed", lane=grind),
-    ]
-    views = [ui.view(s, fleet) for s in fleet]
-    groups = ui.team_groups(views, (), repos)
-    counts = {m["id"]: m.get("lane_count") for g in groups for m in g["members"]}
-    assert counts["g1"] == {
-        "text": "14/2",
-        "title": "14 entries in its lane, shared by 2 sessions",
-        "kind": "pickable",
-        "solid": True,  # out of work and idle: the case to act on
-    }
-    assert counts["g2"]["text"] == "14/2" and not counts["g2"]["solid"]
-    assert counts["d1"] == {"text": "1", "title": "1 entry in its lane", "kind": "design", "solid": False}
-    assert counts["m1"] is None and counts["g0"] is None  # no lane; ended
-    # a held entry is left out of every count; the delta's card reads the same reading
-    fleet[1]["progress"] = [claim("TD-400")]
-    v = ui.compact_in(ui.view(fleet[0], fleet), fleet, repos)
-    assert v["lane_count"]["text"] == "13/2"
-    html = ui.templates.get_template("card.html").render(s=v)
-    pill = html[html.index('<span class="pill nog') :].split("</span></span>")[0]
-    assert '<span class="lanecount k-pickable solid" title="13 entries in its lane, shared by 2 sessions">13/2' in pill
-    # …and so does every sibling's, from the groups payload every delta carries (TD-484): g2's claim
-    # reaches g1's pill with no delta of g1's own
-    heads = ui.render_heads(ui.team_groups([ui.view(s, fleet) for s in fleet], (), repos))
-    lanes = next(g["lanes"] for g in heads if "g1" in g["ids"])
-    title = "13 entries in its lane, shared by 2 sessions"
-    assert lanes["g1"] == f'<span class="lanecount k-pickable solid" title="{title}">13/2</span>'
-    assert lanes["g2"].endswith(">13/2</span>") and "solid" not in lanes["g2"]
-    assert lanes["m1"] == "" and lanes["g0"] == ""  # no lane, ended: the page takes any count away
-    # a group with no summary (*No team*) carries no lanes at all, so the page touches no pill of it
-    loose = member("x1", "idle", lane=grind, team=None)
-    heads = ui.render_heads(ui.team_groups([ui.view(s, [*fleet, loose]) for s in [*fleet, loose]], (), repos))
-    assert next(g["lanes"] for g in heads if "x1" in g["ids"]) == {}
-    # out of work but waiting on you: *waiting*, and the count stays soft
-    ask = {"id": "m-a", "from": "g1", "to": ["person"], "kind": "ask", "about": "TD-222", "text": "q?"}
-    v = ui.compact_in(ui.view(fleet[0], fleet, waits=ui.waits_of([ask])), fleet, repos)
-    assert v["pill_word"] == "waiting" and v["lane_count"]["solid"] is False
-    # nothing at 0
-    lanes = {"members": {"g1": {"n": 0, "k": 2}}}
-    assert ui.lane_count({"id": "g1", "lane": grind, "state": "idle"}, lanes) is None
-    assert ui.lane_count({"id": "g1", "lane": grind, "state": "idle"}, None) is None
 
 
 def test_a_claims_pr_the_tick_set_is_its_review_row_and_its_compact_lines_pr():
@@ -1103,8 +949,6 @@ def test_a_press_on_the_rollups_link_clears_the_filter_and_opens_a_folded_team_s
     import json
     import shutil
     import subprocess
-
-    import pytest
 
     node = shutil.which("node")
     if not node:

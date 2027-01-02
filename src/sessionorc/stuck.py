@@ -2,7 +2,7 @@
 able to act on it, read at the home each tick.
 
 The work is of three kinds, each with its **actors**: an open `ask` to a session (its addressees, each walked to
-its newest record), a decided board line waiting on a session (its holders, else its lanes' records) and, after the
+its newest record), a decided board line waiting on a session (its holders, else its job) and, after the
 cut-over, an open pull request (TD-3152: the holder of the record that carries it, the sessions it waits behind for a
 place, or the live sessions that hold it). This module holds the parts that need no host agent: which asks are open
 (`open_asks`), whether one actor is acting and, where it is not, its reason and its clock (`judge`), and the work's
@@ -345,10 +345,9 @@ def orders(reading: Mapping[str, Any], repo: str = "") -> list[dict[str, Any]]:
 
 def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]]:
     """A repo reading's decided board lines as rule 13 reads them, each `{id, entry}`: its stored `work_orders`'
-    `board:<key>` orders, the joined list `ao repo` prints (§6 rule 6 *save a design's answer*, TD-1705), so
-    `lane_records` sees a design's answer's `lane` and `for` and never hands it to a free-pick lane (TD-1924). A
+    `board:<key>` orders, the list `ao repo` prints. A
     reading with no stored orders list falls back to its boards (`workorders.orders`, each through
-    `workorders.entry`), unjoined."""
+    `workorders.entry`)."""
     wos = reading.get("work_orders")
     stored = wos.get("orders") if isinstance(wos, Mapping) else None
     if isinstance(stored, list):
@@ -645,27 +644,6 @@ def pr_reason(wait: Mapping[str, Any], repo: str) -> dict[str, Any]:
     return out
 
 
-def lane_records(
-    root: str, entry: Mapping[str, Any], records: Mapping[str, Session], teams: Iterable[str] = ()
-) -> list[str]:
-    """The addresses of the records whose lane takes a work order (§6 rule 13 *The work it reads*), as `ao repo`
-    reads the lanes: the repo's records no newer one supersedes, with a lane `ledger.lane_matches` takes it in —
-    never a seat (which has no lane) nor a member its flow sat out (`work.sat_out`) — by team in `teams` order
-    (a team not in it after, by name), then id."""
-    rank = {t: i for i, t in enumerate(teams)}
-    out = [
-        (rank.get(r.team or "", len(rank)), r.team or "", addr)
-        for addr, r in records.items()
-        if r.repo == root
-        and r.lane
-        and r.seat is None
-        and not r.superseded_by
-        and not work.sat_out(r)
-        and ledger_mod.lane_matches(list(r.lane), dict(entry), r.team, addr)
-    ]
-    return [addr for *_, addr in sorted(out)]
-
-
 def first_shape_record(r: Session | None, cut: str | None) -> bool:
     """Whether a record is a member or seat of the first shape (§4.9e *What decides which shape runs*, rule 13): a
     `team` on it, no `seat_model` (TD-2068 adds the field) and no `builtin`, not the person's own, and made before
@@ -674,11 +652,6 @@ def first_shape_record(r: Session | None, cut: str | None) -> bool:
     if r is None or not cut or not r.team or r.builtin or getattr(r, "seat_model", None) or not r.unattended:
         return False
     return str(r.created)[:10] < cut[:10]
-
-
-def no_lane(open_at: datetime, now: datetime, wait: timedelta) -> dict[str, Any] | None:
-    """A line no lane takes (§6 rule 13): `{since, reason: {state: no_lane}}` once past the wait, else None."""
-    return {"since": iso(open_at), "reason": {"state": "no_lane"}} if now - open_at > wait else None
 
 
 def missed_ok(rid: Any, at: Any, verb: Any) -> bool:

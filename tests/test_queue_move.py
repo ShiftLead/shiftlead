@@ -47,7 +47,7 @@ async def test_the_pass_reads_each_board_line_once_and_gives_the_same_reading(ag
     assert len(seen) == 4 and set(seen.values()) == {1}, seen
     seen.clear()
     plain = queue.reading(
-        dict(agent._repos), list(agent._graph().values()), NOW, doing={}, questions=list(agent.person_inbox),
+        dict(agent._repos), list(agent._graph().values()), NOW, questions=list(agent.person_inbox),
         archived=agent._archived, host=agent.host, handed=handed_list(agent._graph()),
     )  # fmt: skip
     assert max(seen.values()) > 1, "outside one reading each row reads the lines again: the count above says something"

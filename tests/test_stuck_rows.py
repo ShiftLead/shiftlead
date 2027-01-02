@@ -102,7 +102,6 @@ def test_a_stuck_ask_naming_no_entry_is_an_inbox_needs_you_row_counted():
         ({"state": "stalled", "since": at(2)},
          "techlead-1 is stalled? — a request held past 20m with nothing new on its screen"),
         ({"state": "unfillable", "why": "fill ceiling"}, "fill ceiling"),
-        ({"state": "no_lane"}, "no lane takes it"),
     ],
 )  # fmt: skip
 def test_the_rows_words(reason, words):

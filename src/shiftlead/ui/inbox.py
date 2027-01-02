@@ -648,13 +648,6 @@ def _board_repo(
             notes.append(f"the board of {name} has not been read yet")
         return
     own = board_rows(got, repos_of, hands)
-    # a design's answer is routed on the stored work order (§6 rule 6 *save a design's answer*, TD-1705): the
-    # row carries the join's fields, which the *pickable by* words read and never re-derive
-    stored = {str(o["id"]): o for o in teamrun.work_orders(r)}
-    for row in own:
-        o = stored.get(_board_order(row)) if row.get("decided") else None
-        if o is not None and (routed := {k: o[k] for k in workorders_mod.ROUTED if o.get(k)}):
-            row["routed"] = routed
     if got.get("error"):
         since = f" since {got['failed_at']}" if got.get("failed_at") else ""
         shown = "its rows are the last reading" if own else "no row is shown"
@@ -1090,7 +1083,7 @@ def fork_pr_rows(
     under *Needs you*, counted: *`<repo>` #<n> · fork · CI green · <author>*, its age the PR's own, then the
     reading's `precheck_line`, titled *type it in a terminal on <home>, where <root> is* (`home` the home's host
     name). **Open** is the PR's diff, **Snooze ▾** by time alone, keyed `fork_pr:<repo>:<n>`. It leaves when the
-    PR is no longer ready. `records` is unread: a fork's PR is no lane's, so who services the repo does not
+    PR is no longer ready. `records` is unread: a fork's PR is no session's, so who services the repo does not
     matter; it is taken for the callers' symmetry with `red_pr_rows`."""
     del records
     at = now or datetime.now(UTC)
@@ -1640,8 +1633,8 @@ def _stuck_queued(reason: Mapping[str, Any], name: str, at: datetime) -> str:
 
 def _stuck_reason(reason: Mapping[str, Any], name: str, at: datetime) -> str:
     """A stuck row's *<reason>* (§6 rule 13 *Stuck work*, §4.5a *Queue card / Inbox: stuck row*): rule 13's own words
-    for `stalled`, `restart` (*waits on your Restart: <word>*, TD-1924), `idle`, `unfillable` (its `why` as is) and
-    `no_lane`, and a decided line's job (`job`, TD-2539); any other state the actor's `unanswered`
+    for `stalled`, `restart` (*waits on your Restart: <word>*, TD-1924), `idle` and `unfillable` (its `why` as is),
+    and a decided line's job (`job`, TD-2539); any other state the actor's `unanswered`
     stamp, in `unanswered.words`' fixed words, its closing stop dropped (the row's sentence goes on)."""
     s = reason.get("state")
     if s == "stalled":
@@ -1654,8 +1647,6 @@ def _stuck_reason(reason: Mapping[str, Any], name: str, at: datetime) -> str:
         return f"{name} waits on your Restart: {reason.get('word') or 'restart wanted'}"
     if s == "unfillable":
         return str(reason.get("why") or f"{name} cannot be filled")
-    if s == "no_lane":
-        return "no lane takes it"
     if s == "job":
         return _stuck_job_words(reason)
     if s == "pr":
@@ -2466,29 +2457,15 @@ def board_waiting_on(r: Mapping[str, Any], records: Collection[Mapping[str, Any]
     """The *waiting on …* words of an answered board row (§4.5 screen 6, the standing of §4.5a as
     words): a live record with an unexpired declared lease on one of the item's `refs` or on the
     line's own work order (*waiting on grinder-ao-2 — holds TD-122*, *… — holds board:1a2b3c4d*),
-    else a live record the item's `session` names, else — a decided line being a work order in the
-    repo's lanes (§4.4 *Board write-back*, TD-384) — *pickable by <team>* naming the teams whose
-    `free-pick` lanes take it (a design's answer: whose `design-first` lanes take it, then *· for <designer>*
-    where its stored order names a `for`, §6 rule 6, TD-1705), with *· <team> stopped — Start it* for each one when
-    none of them is live, else the next session to read the repo's board. Read from the fleet the page already holds,
+    else a live record the item's `session` names, else the next session to read the repo's board. Read from the
+    fleet the page already holds,
     as `orphan_standing` reads it for mail; display only."""
-    order = _board_order(r)
-    holder, ref = _board_holder(r, records, now, order)
+    holder, ref = _board_holder(r, records, now, _board_order(r))
     if holder:
         return f"waiting on {holder} — holds {ref}"
     named = _board_named(r, records)
     if named:
         return f"waiting on {named}"
-    if order:
-        teams = _order_teams(r, order, records)
-        if teams:
-            words = f"pickable by {', '.join(teams)}"
-            if who := str((r.get("routed") or {}).get("for") or ""):
-                words += f" · for {_record_name(who, records)}"
-            if not any(teams.values()):
-                for t in teams:
-                    words += f" · {t} stopped — Start it"
-            return words
     return f"waiting on the next session to read {r.get('repo') or 'its repo'}'s board"
 
 
@@ -2499,13 +2476,6 @@ def _waiting_names(words: str) -> str:
         return ""
     if m := re.match(r"waiting on (.+?)(?: — holds (.+))?$", words):
         return " ".join(x for x in m.groups() if x)
-    if words.startswith("pickable by "):
-        teams, *rest = words[len("pickable by ") :].split(" · ")
-        named = [teams]
-        for part in rest:
-            if m := re.match(r"for (.+)$|(.+?) stopped — ", part):
-                named.append(m.group(1) or m.group(2))
-        return " ".join(named)
     m = re.match(r".+ — by (.+)$", words)
     return m.group(1) if m else ""
 
@@ -2522,46 +2492,6 @@ def _board_order(r: Mapping[str, Any]) -> str:
     if not r.get("decided") or r.get("kind") == "fyi" or not r.get("root"):
         return ""
     return str(r.get("key") or "")
-
-
-def _record_name(addr: str, records: Collection[Mapping[str, Any]]) -> str:
-    """The name of the record at `addr` (its `id`, `id@host` for a node's, as `ao status` gives it), else the
-    address itself."""
-    for rec in records:
-        if isinstance(rec, Mapping) and rec.get("id") == addr:
-            return str(rec.get("name") or addr)
-    return addr
-
-
-def _order_teams(r: Mapping[str, Any], order: str, records: Collection[Mapping[str, Any]]) -> dict[str, bool]:
-    """The teams whose lanes take a work order (§6 rule 6, `lane_matches`, each record's lane read with its own
-    address), from their records in the board's repo, live or ended, never one resumed as another — each
-    `{team: live}`. The order is the stored one's fields (`routed`, the join's, TD-1705): a design's answer is
-    the `design-first` lanes', its designer's alone where it names a `for`; any other is `free-pick`'s."""
-    here = _resolved(str(r.get("root") or ""))
-    if not here:
-        return {}
-    entry = {"id": order, "work_order": True, "pickable": "yes", **(r.get("routed") or {})}
-    out: dict[str, bool] = {}
-    for rec in records:
-        if not isinstance(rec, Mapping) or not rec.get("team") or not rec.get("repo") or rec.get("superseded_by"):
-            continue
-        lane = list(rec.get("lane") or ())
-        if _resolved(str(rec["repo"])) != here or not ledger_mod.lane_matches(lane, entry, None, rec.get("id")):
-            continue
-        team = str(rec["team"])
-        out[team] = out.get(team, False) or rec.get("state") not in mail_mod._NOT_LIVE
-    return dict(sorted(out.items()))
-
-
-@functools.lru_cache(maxsize=256)
-def _resolved(path: str) -> str:
-    """A path resolved once per process — a decided row asks it of every record on each poll — or
-    empty for one that will not resolve (a NUL, a loop)."""
-    try:
-        return str(Path(path).resolve()) if path else ""
-    except (OSError, ValueError, RuntimeError):
-        return ""
 
 
 def _board_holder(
@@ -2711,7 +2641,7 @@ def board_hand_of(
         return {"doer": doer, "hand": False, "hand_to": ""}
     try:
         target = hands(root, doer) if hands is not None and root else None
-    except Exception:  # noqa: BLE001 — an org that cannot be read resolves nothing: the lane test draws the row
+    except Exception:  # noqa: BLE001 — an org that cannot be read resolves nothing: the row is drawn as one with no `Doer:`
         target = None
     if target is not None and target.get("own"):
         return {"doer": doer, "hand": False, "hand_to": ""}
@@ -2742,7 +2672,7 @@ def board_rows(
     puts the longest overdue first among the states and the mail. The text is the board's, shown as
     text: nothing here is a control built from it (TD-071 item 8). `hands(root, doer)` is `doer_target` bound to
     the org (TD-1660): where an `act` line's `Doer:` resolves to another repo's techlead seat, the row draws
-    **Have a session do it** whatever the lane test says, its press the hand-off."""
+    **Have a session do it** naming that repo, its press the hand-off."""
     rows: list[dict[str, Any]] = []
     today = str(report.get("today") or "") if isinstance(report, dict) else ""
     boards = report.get("boards") if isinstance(report, dict) else None
@@ -2826,11 +2756,8 @@ def board_rows(
                     "applying": dict(it["applying"]) if isinstance(it.get("applying"), Mapping) else None,
                     "kind": str(it.get("kind") or ""),
                     # §4.5a **Have a session do it** (TD-1543, built by TD-1624): on an open `act` line — its kind
-                    # written `act` — with no `Decided:`, no `Answers:` and no *only you can do this* mark, where a
-                    # lane of the repo would take the work (`repo_boards`' `session_do`, the 409's function), or where
-                    # its `Doer:` resolves to another repo's techlead seat (TD-1660, `doer_target`, the press's own)
-                    "session_do": (bool(of.get("session_do")) or bool(hand["hand_to"]))
-                    and str(it.get("kind") or "") == "act"
+                    # written `act` — with no `Decided:`, no `Answers:` and no *only you can do this* mark
+                    "session_do": str(it.get("kind") or "") == "act"
                     and not it.get("decided")
                     and not any(str(a).strip() for a in it.get("answers") or ())
                     and not board_mod.marked_for_person(text),

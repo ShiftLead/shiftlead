@@ -78,23 +78,6 @@ def test_each_page_shows_one_form_and_the_client_toggles_the_compact():
     assert '$(".rcompact", line)' in sync and ".rsum" not in sync.split("//")[0]
 
 
-@pytest.mark.first_shape
-def test_the_compact_form_carries_the_repos_lanes_i_one_line_per_team(tmp_path, monkeypatch):
-    from test_ui_org_layout import layout
-
-    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
-    lane = ["free-pick", "owner:grinder"]
-    views = [
-        sess("a1", team="alpha", repo="/r/shiftlead", state="working", lane=lane),
-        sess("b1", team="beta", repo="/r/shiftlead", state="working", lane=lane),
-    ]
-    html = page(layout(views, [row("alpha", "shiftlead"), row("beta", "shiftlead")], ["shiftlead"]))
-    c = compact(html[html.index('class="rline') :])
-    tip = c[c.index('class="tipmark"') :]
-    assert "in alpha&#39;s lanes" in tip.split(">")[0] and "in beta&#39;s lanes" in tip.split(">")[0]
-    assert c.index('class="tipmark"') < c.index("data-addentry")  # the lanes *i*, then Add entry…
-
-
 def test_a_red_pr_is_counted_in_red_with_the_facets_hover(tmp_path, monkeypatch):
     r = reading("redrepo")
     r["prs"] = {

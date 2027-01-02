@@ -21,7 +21,7 @@ from sessionorc import work as work_mod
 from sessionorc.agent_common import FILL_CEILING, FILL_WINDOW, LEASE_TTL, SCALE_STEP, _parse, _recent, log, on_its_own
 from sessionorc.agent_tick import _orders
 from sessionorc.gitinfo import clean_and_pushed
-from sessionorc.models import DEAD, ProgressEntry, Session, is_live, now_iso, winding
+from sessionorc.models import DEAD, ProgressEntry, Session, is_live, now_iso, owner_word, winding
 
 
 def _scale_line(r: Session) -> str:
@@ -77,6 +77,23 @@ def _held_since(r: Session) -> bool:
     return last.get("did") == "hold" and str(last.get("at") or "") >= str(ow.get("at") or "")
 
 
+def _picks(lane: list[str], entry: dict[str, Any], team: str) -> bool:
+    """Whether a worker's lane takes `entry` as its fill (§6 rule 14): the lane holds `free-pick`, and the entry is
+    one a session can take and counted *pickable* (`ledger.classify`), neither a design nor a live check. With
+    `owner:<word>` words its `Owner:` is one named or absent, and an entry of another team is not the line's. A work
+    order is every `free-pick` lane's."""
+    if "free-pick" not in lane or entry.get("pickable") != "yes":
+        return False
+    if entry.get("work_order"):
+        return True
+    got = ledger_mod.classify(entry)
+    if got["held"] or got["counts"] != "pickable" or not ledger_mod.team_allows(entry, team):
+        return False
+    owners = {o for w in lane if (o := owner_word(w))}
+    mine = str(entry.get("owner") or "").lower()
+    return not (owners and mine and mine not in owners)
+
+
 class ScaleMixin:
     def _scale_init(self) -> None:
         # (team, line) → the line's pickable entries nobody holds at the last reading (rule 14's own memory);
@@ -120,8 +137,8 @@ class ScaleMixin:
         self._scale_held &= keep
 
     def _scale_pickable(self, line: list[Session], graph: Iterable[Session], now: datetime) -> set[str] | None:
-        """The line's lane's pickable entries nobody holds (§6 rule 14): `ledger.in_lanes` on the home's readings of
-        the line's repos, as the shape reads them, less every reference a live record of the repo holds a lease on.
+        """The line's lane's pickable entries nobody holds (§6 rule 14): the home's readings of the line's repos,
+        less every reference a live record of the repo holds a lease on.
         None where a repo could not be read — *could not look* is not *no work*."""
         roots = sorted({r.repo for r in line if r.repo and r.repo in self._repos})
         out: set[str] = set()
@@ -134,16 +151,10 @@ class ScaleMixin:
             if seams_mod.unserved(facts):
                 continue  # an unserved repo's lane reads empty (§5 *The seams*)
             held = {p.ref for r in graph if r.repo == root and is_live(r) for p in r.progress if _lease(p, now)}
-            views = [
-                {"id": self._address(r), "name": r.name, "lane": list(r.lane), "team": r.team, "state": r.state}
-                for r in line
-                if r.repo == root
-            ]
-            got = ledger_mod.in_lanes([*led["entries"], *_orders(facts)], views, held)
-            if got is None:
-                continue
-            # a pickable entry (§6 rule 14): a design or a live check the lane's words also take is not a worker's fill
-            out |= {str(i) for i in [*(got.get("pickable") or ()), *(got.get("orders") or ())] if i not in held}
+            lanes = [(list(r.lane), str(r.team or "")) for r in line if r.repo == root and r.lane]
+            for e in [*led["entries"], *_orders(facts)]:
+                if str(e["id"]) not in held and any(_picks(lane, e, team) for lane, team in lanes):
+                    out.add(str(e["id"]))
         return out
 
     def _scale_short(self, members: list[Session], now: datetime) -> bool:

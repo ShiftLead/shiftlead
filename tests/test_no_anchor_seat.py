@@ -136,12 +136,6 @@ def test_ao_team_list_and_members_name_no_anchor(tmp_path, monkeypatch, capsys):
     assert "anchor" not in capsys.readouterr().out
 
 
-def test_nothing_to_pick_says_no_anchor_seat():
-    assert teamrun.NOTHING_TO_PICK == "nothing to pick: every lane is empty, so its members will have no work to take"
-    html = (REPO / "src/shiftlead/ui/templates/base.html").read_text()
-    assert "the anchor seat's too" not in html
-
-
 # ── the manager on call and a seat the run lacks (§6 rule 3, TD-400, TD-410) ─────────────────────
 
 

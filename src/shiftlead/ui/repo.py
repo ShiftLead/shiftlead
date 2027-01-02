@@ -43,10 +43,7 @@ from .org import (
     doing_rows,
     doing_shown,
     drawn_facets,
-    lane_count,
     repo_facet,
-    repo_named,
-    team_lanes,
     team_repo,
     team_summary,
 )
@@ -104,11 +101,10 @@ entry_teams = teams.entry_teams
 
 # -- the Repo page (design §4.5 screen 11, TD-176 slice 5) -------------------------------------------
 
-# the page's seven kinds and *no lane*, each a list with its `#debt-<key>` anchor (§4.5 screen 11, §4.4, TD-418): an
-# entry the home marks `no_lane` leaves its kind's list for that one (TD-1573, built by TD-1687)
+# the page's seven kinds, each a list with its `#debt-<key>` anchor (§4.5 screen 11, §4.4, TD-418)
 LEDGER_LISTS = ledger.KIND_LABELS
 # an *other* or *evaluation* row's flag is why nothing takes it (`ledger.classify`, §4.4 *Repo facts*): an entry
-# listed or counted so — an *evaluation* row is in no lane since the anchor seat retired (§4.9b *No anchor seat*,
+# listed or counted so — an *evaluation* row is taken by nobody since the anchor seat retired (§4.9b *No anchor seat*,
 # TD-757), and an `Owner: anchor` build is listed *pickable* and counted *other* (TD-3488)
 FLAGGED = ("other", "evaluation")
 LEDGER_FOLD = 4  # a list folds past this many rows, with *+n more*
@@ -285,7 +281,7 @@ def pr_rows(
                 "red": reds.get(p["number"]),
                 # CI that never started is the person's, drawn apart from red (§4.4, TD-686)
                 "not_run": p.get("not_run") if p.get("checks") == "not_run" else None,
-                # a fork's PR is in no lane; its precheck is the person's (§4.5 screen 11 *Review*, TD-1292)
+                # no session takes a fork's PR; its precheck is the person's (§4.5 screen 11 *Review*, TD-1292)
                 "fork": {"title": fork_title(p)} if p.get("fork") else None,
                 # another login's, no session's until handed over (§4.5 screen 11 *Review*, TD-3151)
                 "theirs": login_tag(p) if reports.another_login(p) else None,
@@ -425,27 +421,17 @@ def pr_standing(reads: dict[str, Any] | None, names: dict[str, str], now: dateti
 
 
 def ledger_lists(
-    r: Mapping[str, Any],
-    motion: Collection[dict[str, Any]],
-    lanes: Mapping[str, Mapping[str, Any]] | None = None,
-    now: datetime | None = None,
-    names: Mapping[str, str] | None = None,
+    r: Mapping[str, Any], motion: Collection[dict[str, Any]], now: datetime | None = None
 ) -> list[dict[str, Any]]:
     """**Technical debt** (§4.5 screen 11): the open entries in seven lists by the page's kind, each
     row id, title, priority and owner, *held by <name>* when a member claims it and *blocked by …*
     from the entry's `blocked_by` (§4.4 *Repo facts*), and a live check *live check* or *waits for
     its build to be live* with its build's PRs (§4.9b, TD-323; the template's), sorted by priority
-    then id; `fold` the rows past the fold; an *other* row carries `flag`, this reader's flag on it. An entry
-    the home marks `no_lane` is in the **no lane** list and out of its kind's, its `flag` the mark's `why`
-    (§4.4 *An entry no lane takes is marked*, TD-1573, built by TD-1687), which sends it to the board's fold.
+    then id; `fold` the rows past the fold; an *other* row carries `flag`, this reader's flag on it.
     A design's row carries `builds`, its builds line, and a build's `builds_of`, the designs it builds
     (`design_builds`, TD-693).
-    The board's open decided lines, the lanes' work orders
-    (§4.5a *Repo page: decided lines*, TD-384), come first in *pickable*, each with its `decided`
-    and, held by nobody, `pickable_by`: the teams whose lanes (`teamrun.repo_lanes`') take it, None
-    where the ledger was not read and the lanes could not be (`lanes` None or the entries unread). A design's
-    answer, its stored order routed to the `design-first` lanes (§6 rule 6 *save a design's answer*, TD-1705),
-    carries `for_name`, the name of the designer its `for` addresses (`names`, address to name; else the address).
+    The board's open decided lines, work orders
+    (§4.5a *Repo page: decided lines*, TD-384), come first in *pickable*, each with its `decided`.
     An entry the home's settle clock withholds carries `settle`, *settles in 7m*, drawn with no press
     (§4.5a *Repo page: settles in 7m on an entry*, TD-710); one whose wait stands carries `wait`, *waits
     until 10-16* or *waits: <words>*, and `wait_line`, its gates with their Event lines
@@ -454,21 +440,20 @@ def ledger_lists(
 
     It is the pass (`ledger_pass`) over the repo's kept part (`ledger_kept`): what the rows' build keeps per repo
     (§4.4 *The rows a page draws*, TD-3244) and a request derives only where nothing is kept."""
-    return ledger_pass(ledger_kept(r, teamstore.first_shape_off()), motion, lanes, now, names)
+    return ledger_pass(ledger_kept(r), motion, now)
 
 
-def ledger_kept(r: Mapping[str, Any], off: bool) -> dict[str, Any]:
+def ledger_kept(r: Mapping[str, Any]) -> dict[str, Any]:
     """The part of `ledger_lists` that reads the repo reading alone (§4.4 *The rows a page draws*, TD-3244): each
     list's rows in their order with what the reading says of them — the wait mark's words and line, the
     `blocked_by` without its gates, a list's flag — the work orders, and the entries and archived ids the builds
-    line reads. `off` is whether the first shape is off (`teamstore.first_shape_off`): no *no lane* list then
-    (TD-2604). What the records move — who holds a row, which lanes take an order, the designer's name, the builds'
-    holders — and the settle clock's words, which the clock moves, are `ledger_pass`'s."""
+    line reads. What the records move — who holds a row and the builds' holders — and the settle clock's words,
+    which the clock moves, are `ledger_pass`'s."""
     entries = [e for e in ((r.get("ledger") or {}).get("entries") or []) if isinstance(e, dict)]
     lists = []
     for key, label in LEDGER_LISTS:
         # *under way* is no list: such an entry keeps its page kind's, and so its stage's column (§4.5 screen 11)
-        if (off and key == ledger.NO_LANE_KIND) or key == ledger.UNDER_WAY_KIND:
+        if key == ledger.UNDER_WAY_KIND:
             continue
         rows = sorted(
             (
@@ -486,15 +471,9 @@ def ledger_kept(r: Mapping[str, Any], off: bool) -> dict[str, Any]:
                     "counts": got["counts"],
                     "why": got["why"],
                     **({"flag": got["why"]} if key in FLAGGED or got["counts"] in FLAGGED else {}),
-                    # a marked row's flag is its own why, never a kind's word (TD-1573): the fold draws it
-                    **(
-                        {"flag": str(e["no_lane"].get("why") or "no lane takes it")}
-                        if key == ledger.NO_LANE_KIND
-                        else {}
-                    ),
                 }
                 for e, got in ((e, ledger.classify(e)) for e in entries)
-                if (ledger.NO_LANE_KIND if isinstance(e.get("no_lane"), dict) else e.get("for_page")) == key
+                if e.get("for_page") == key
             ),
             key=lambda e: (PRIORITY_RANK.get(e.get("priority") or "", 9), e["id"]),
         )
@@ -504,20 +483,17 @@ def ledger_kept(r: Mapping[str, Any], off: bool) -> dict[str, Any]:
         "orders": teamrun.work_orders(r),
         "entries": entries,
         "archived": list((r.get("ledger") or {}).get("archived") or []),
-        "lanes_known": teamrun.lane_entries(r) is not None,
     }
 
 
 def ledger_pass(
     kept: Mapping[str, Any],
     motion: Collection[dict[str, Any]],
-    lanes: Mapping[str, Mapping[str, Any]] | None = None,
     now: datetime | None = None,
-    names: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """`ledger_lists` from a repo's kept part (`ledger_kept`), after the read (§4.4 *The rows a page draws*,
-    TD-3244): the held-by names and the builds' holders from the servicing teams' motion, each order's
-    `pickable_by` from the lanes and `for_name` from `names`, and the settle clock's words at `now`."""
+    TD-3244): the held-by names and the builds' holders from the servicing teams' motion, and the settle clock's
+    words at `now`."""
     now = now or datetime.now(UTC)
     # a reference whose holders read two chips is two rows (§4.9c *A claim's chip is its stage*): joined here
     holders: dict[str, list[str]] = {}
@@ -529,18 +505,7 @@ def ledger_pass(
             prs_of[x["ref"]] = {"pr": x.get("pr"), "url": x.get("pr_url")}
     held = {ref: ", ".join(names) for ref, names in holders.items()}
     builds, builds_of = design_builds(kept["entries"], kept["archived"], held, prs_of)
-    known = lanes is not None and kept["lanes_known"]
-    orders = [
-        {
-            **e,
-            "held": held.get(e["id"], ""),
-            "pickable_by": [t for t, got in (lanes or {}).items() if e["id"] in (got.get("orders") or ())]
-            if known
-            else None,
-            **({"for_name": (names or {}).get(str(e["for"])) or str(e["for"])} if e.get("for") else {}),
-        }
-        for e in kept["orders"]
-    ]
+    orders = [{**e, "held": held.get(e["id"], "")} for e in kept["orders"]]
     out = []
     for lst in kept["lists"]:
         rows = [
@@ -559,10 +524,10 @@ def ledger_pass(
     return out
 
 
-def lists_reading(repos: Mapping[str, Any] | None, kept: dict[str, Any], off: bool) -> dict[str, dict[str, Any]]:
+def lists_reading(repos: Mapping[str, Any] | None, kept: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Every repo's kept part of its lists (`ledger_kept`), by root, for the rows' build (§4.4 *The rows a page
-    draws*, TD-3244): `kept` is the build's own, each root's part with the reading's `n` and `off` it was derived
-    from; a repo whose `n` and `off` hold is not derived again, a reading with no `n` always is, and every repo it no
+    draws*, TD-3244): `kept` is the build's own, each root's part with the reading's `n` it was derived
+    from; a repo whose `n` holds is not derived again, a reading with no `n` always is, and every repo it no
     longer reads is dropped from it."""
     for root in [x for x in kept if x not in (repos or {})]:
         kept.pop(root, None)
@@ -570,9 +535,9 @@ def lists_reading(repos: Mapping[str, Any] | None, kept: dict[str, Any], off: bo
     for root, r in sorted((repos or {}).items()):
         if not isinstance(r, dict):
             continue
-        sig = (r.get("n"), off)
+        sig = r.get("n")
         if r.get("n") is None or (got := kept.get(root)) is None or got[0] != sig:
-            got = kept[root] = (sig, ledger_kept(r, off))
+            got = kept[root] = (sig, ledger_kept(r))
         out[str(root)] = got[1]
     return out
 
@@ -652,7 +617,7 @@ def with_listed(defs: Iterable[str], listed: Iterable[str]) -> list[str]:
 
 
 def team_notes(r: Mapping[str, Any], defs: Collection[str], fleet: list[dict[str, Any]]) -> dict[str, Any]:
-    """The lines under the Technical debt heading's lanes lines (§4.5 screen 11, §4.4 *An entry names its
+    """The lines under the Technical debt heading's count line (§4.5 screen 11, §4.4 *An entry names its
     team*, TD-764): `needs`, the repo's *needs a team* line as `ao repo` prints it — `{ids, to}`, `to`
     *handed to <seat>* or why nobody is (`teamrun.tagging_seat`) — or None where no entry needs one; and
     `stale`, each `{text, ids}`, *the ledger declares db, which no definition holds* with the entries that
@@ -779,22 +744,12 @@ def repo_doing(items: Collection[dict[str, Any]]) -> tuple[list[dict[str, Any]],
     return rows, width
 
 
-def compact_in(
-    v: dict[str, Any], fleet: Collection[dict[str, Any]], repos: Mapping[str, Any] | None = None, repo: str = ""
-) -> dict[str, Any]:
+def compact_in(v: dict[str, Any], repos: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Mark `v` compact when it is a member of a team (§4.5a *card: compact*): a `team` badge, live
     or not — a team with nothing live draws its summary and compact cards too, once unfolded
-    (TD-192). The full card stays in its repo's no-team strip or *No repo*. With `repos`, the home's
-    repo facts, it carries **the lane's count** (TD-428) as `team_groups` gives it, read from the same
-    lanes reading over `fleet` — of `repo`, the team's definition's (TD-725), else the repo its
-    members sit in."""
+    (TD-192). The full card stays in its repo's no-team strip or *No repo*."""
     if v.get("team"):
         v["compact"], v["compact_line"] = True, compact_line(v, repos)
-        if repos is not None and v.get("lane"):
-            fleet = list(fleet)
-            r = repo_named(repo, repos) if repo else None
-            r = r or team_repo([s for s in fleet if s.get("team") == v["team"]], repos)
-            v["lane_count"] = lane_count(v, team_lanes(str(v["team"]), fleet, r))
     return v
 
 
@@ -981,10 +936,8 @@ def team_groups(
             else None
         )
         if summary:
-            lanes = ((summary.get("repo") or {}).get("ledger") or {}).get("lanes")
             for m in members:
                 m["compact"], m["compact_line"] = True, compact_line(m, repos)
-                m["lane_count"] = lane_count(m, lanes)  # the member's own count, in its pill (TD-428)
             # a team with nothing live draws only the facets that hold something (TD-418)
             every = [f for f in FACETS if f != "repo" or summary.get("repo")]
             summary["drawn"] = every if live else drawn_facets(summary)
@@ -1127,15 +1080,13 @@ def repo_line(
     now: datetime,
 ) -> dict[str, Any] | None:
     """The **Repo facet** a repo's line draws (§4.5a *team card: Repo facet*, §4.9 *The Sessions page*,
-    TD-725) while no card of the repo shows one (TD-1189), and always on the Repo page. Its lanes *i*
-    carries one line per team on the repo; its bars' hovers are the first such team's. None where this host
+    TD-725) while no card of the repo shows one (TD-1189), and always on the Repo page. Its bars'
+    hovers are the first such team's. None where this host
     reads no repo of that name: the line is then its name alone."""
     if r is None:
         return None
-    lines = [got for g in teams if (got := team_lanes(str(g["team"]), fleet, r))]
-    lanes = {**lines[0], "text": "\n".join(x["text"] for x in lines)} if lines else None
     waiting = prs_waiting([m for g in teams for m in g.get("members") or []])
-    return repo_facet(r, now, waiting, lanes, fleet)
+    return repo_facet(r, now, waiting, fleet)
 
 
 def org_layout(  # noqa: C901 — TD-3721

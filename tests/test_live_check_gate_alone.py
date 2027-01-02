@@ -14,6 +14,11 @@ from sessionorc import ledger, settle
 NOW = datetime(2026, 11, 11, 9, 0, tzinfo=UTC)
 
 
+def _takes(entry) -> bool:
+    """Whether nothing keeps a session from the entry (`ledger.classify`)."""
+    return not ledger.classify(entry)["held"]
+
+
 def _ev(name: str) -> str:
     return f'**Event ({name}):** The build is live.\ncheck: file-contains r@promote/live docs/ledger/TD-n.md "x"\n\n'
 
@@ -43,16 +48,14 @@ def test_a_standing_live_gate_holds_whatever_the_reading_says(live_prs):
         assert e["live"] == want, "the reading is still read, for its words"
         assert e["pickable"] == "no" and e["for_page"] == "live-check"
         assert e["waiting"]["on"] == "event" and e["waiting"]["name"] == name
-        assert not ledger.lane_matches(["free-pick"], e) and not ledger.lane_matches(["free-pick", "owner:grinder"], e)
+        assert not _takes(e)
 
 
 def test_a_lifted_gate_is_pickable_and_free_pick_even_where_the_reading_says_no():
     e = _read(_check(1), set())["TD-001"]  # every gate lifted; the build rolled back below #5
     assert e["live"] == "no" and e["pickable"] == "yes" and "waiting" not in e
     assert ledger.classify(e)["page"] == "live-check" and e["for_page"] == "live-check"
-    assert ledger.lane_matches(["free-pick"], e) and ledger.lane_matches(["free-pick", "owner:grinder"], e)
-    assert not ledger.lane_matches(["free-pick", "owner:anchor"], e), "the owner word narrows it as a build"
-    assert not ledger.lane_matches(["design-first"], e)
+    assert _takes(e) and ledger.classify(e)["counts"] == "live-check"
 
 
 def test_no_open_live_check_as_td1451_left_them_becomes_pickable_by_the_switch():
@@ -75,5 +78,4 @@ def test_no_open_live_check_as_td1451_left_them_becomes_pickable_by_the_switch()
         assert len(checks) == 7
         for e in checks:
             assert e["pickable"] == "no", e["id"]
-            assert not ledger.lane_matches(["free-pick"], e), e["id"]
-            assert not ledger.lane_matches(["free-pick", "owner:grinder"], e), e["id"]
+            assert not _takes(e), e["id"]

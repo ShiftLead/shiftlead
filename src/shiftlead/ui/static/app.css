@@ -1001,25 +1001,12 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .bseg.k-for-you, .legend .k-for-you { background: var(--k-foryou); } .bseg.k-other, .legend .k-other { background: var(--k-other); color: var(--k-other-fg); }
 /* the seven kinds (TD-418): *live check* its own teal, *blocked* hatched */
 .bseg.k-live-check, .legend .k-live-check { background: var(--k-live); } .bseg.k-evaluation, .legend .k-evaluation { background: var(--k-eval); }
-/* *no lane* (TD-1573, built by TD-1687): an entry no lane takes, in the warning amber, dashed */
-.bseg.k-no-lane, .legend .k-no-lane { background: var(--warn-bg); border: 1px dashed var(--warn-line); color: var(--warn-fg); box-sizing: border-box; }
 /* *under way* (TD-3530): work already begun, so the ground with a line, its number in the pickable blue */
 .bseg.k-under-way, .legend .k-under-way { background: var(--bg); box-shadow: inset 0 0 0 1px var(--k-pickable); color: var(--k-pickable); }
 .bseg.k-blocked, .legend .k-blocked { background: repeating-linear-gradient(135deg, var(--k-blocked) 0 6px, var(--k-blocked-2) 6px 12px); }
 .rrow .flag { color: var(--needs-word); }  /* an *other* row's flag on the Repo page (TD-418) */
 .blk.opened { background: var(--blk-opened); } .blk.closed { background: var(--blk-closed); }
 .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: var(--t-small); color: var(--muted); }
-/* the lanes line under the legend (§4.5a *team card: Repo facet*, TD-361): its counts are links, a member out of work tinted */
-.laneline { font-size: var(--t-small); line-height: 1.5; white-space: normal; }
-.laneline a { color: inherit; font-weight: 600; }
-/* the lane's count inside a compact card's pill (§4.5a *card: compact*, TD-428): the kind bar's colour for
-   its lane, a soft tint; solid while the member said it is out of work and reads *idle* — the case to act on */
-.lanecount { margin-left: 5px; padding: 0 4px; border-radius: 3px; font-weight: 600; text-transform: none; letter-spacing: 0;
-  color: var(--lc); background: color-mix(in srgb, var(--lc) 16%, transparent); border: 1px solid color-mix(in srgb, var(--lc) 45%, transparent); }
-.lanecount.k-pickable { --lc: var(--k-pickable); } .lanecount.k-design { --lc: var(--k-design); }
-/* a lane that takes only entries that wait (TD-716): grey, never solid — nothing there to act on */
-.lanecount.k-waiting { --lc: var(--muted); font-weight: 400; }
-.lanecount.solid { color: #fff; background: var(--lc); }
 .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
 /* TDs in motion in columns (§4.5a **Columns**, TD-252): one grid per row with the same tracks, so
    each column starts at one x down the facet — the stage chip in the width of the card's longest (`--phase-n`), the
@@ -1219,7 +1206,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .repopage .tag.red { border-color: var(--stalled); color: var(--stalled-fg); background: var(--stalled-bg); }  /* a red or conflicting PR (TD-613) */
 .repopage .rrow .tag.red { white-space: normal; }  /* its reason (*no order: …*, TD-3762) wraps in a narrow column, never clipped */
 .repopage .tag.notrun { border-color: var(--alarm); color: var(--alarm-fg); background: var(--alarm-bg); cursor: help; }  /* CI never ran: the person's (TD-686) */
-.repopage .tag.fork { cursor: help; }  /* a fork's PR: in no lane, its precheck the person's (TD-1292) */
+.repopage .tag.fork { cursor: help; }  /* a fork's PR: taken by no session, its precheck the person's (TD-1292) */
 .repopage .forkline { gap: 8px; padding-left: 16px; flex-wrap: wrap; }  /* its --fork-ok line, Copy and diff (TD-1292) */
 .repopage .rrow.forkline > .meta { white-space: normal; flex: 0 1 auto; }  /* its lead is read whole in a narrow column (TD-3151) */
 .forkline code { overflow-wrap: anywhere; min-width: 0; }  /* the --fork-ok line, on the Repo page and the Inbox (TD-1292) */
@@ -1241,7 +1228,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .repopage .bname { font-weight: 600; color: var(--strong); }
 .repopage .bhead .bwin { margin-left: auto; }
 .repopage .bpeople { padding: 0 10px 6px; font-size: var(--t-small); overflow-wrap: anywhere; }
-.repopage .bpeople .unstaffed { color: var(--needs-word); }  /* an unstaffed lane's amber (§4.4 *In a team's lanes*) */
+.repopage .bpeople .unstaffed { color: var(--needs-word); }  /* an unstaffed stage's amber */
 .repopage .bpeople .bteam { color: var(--muted); }
 .repopage .bcol > .qcards { border: 0; border-top: 1px solid var(--line2); border-radius: 0; }
 .repopage .bcard { display: flex; gap: 2px; }
@@ -1832,17 +1819,6 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .spendpage td.up { color: #c2410c; } .spendpage td.down { color: #15803d; }
 .spendpage .sprole { border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; font-family: var(--mono, monospace); font-size: var(--t-cap); }
 .spendpage .spsubtotal td { background: var(--hover); font-weight: 600; }
-/* the Shape view (§4.5 screen 13 *Shape*, TD-835) */
-.spendpage .shsuggest { background: var(--card); border: 1px solid var(--line); border-left: 3px solid #2563eb; border-radius: 6px; padding: 10px 14px; margin-top: 8px; }
-.spendpage .shsuggest p { margin: 2px 0; }
-.spendpage .shroles { padding: 4px 14px 10px; }
-.spendpage .shrole { display: grid; grid-template-columns: 170px 70px 1fr 150px; gap: 8px 14px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line2); font-size: var(--t-small); }
-.spendpage .shhours { text-align: right; }
-.spendpage .shbarbox { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.spendpage .shbar { display: flex; height: 10px; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; background: var(--card); }
-.spendpage .shbar i { display: block; height: 100%; }
-.spendpage .shroles .splegend { margin-top: 10px; }
-.spendpage .spkey.shfree { border: 1px solid var(--border); }
 @media (max-width: 720px) {
   .spendpage .spbars { gap: 1px; }
   /* a date under every fifth bar and the picked one, over its neighbours' room, since a bar is narrower than a date */
@@ -1855,7 +1831,6 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
   .spendpage .sptable tr:last-child { border-bottom: 0; } .spendpage .spsubtotal { background: var(--hover); }
   .spendpage .sptable td { padding: 0; border: 0; order: 2; min-width: 0; overflow-wrap: anywhere; } .spendpage .sptable td:empty { display: none; }
   .spendpage .sptable td:first-child { order: 0; flex: 1 1 calc(100% - 9em); }
-  .spendpage .sptable tr.sprow:not(:has(.spfig)) td:first-child { flex-basis: 100%; }  /* Shape's queues have no figure: the stage, then its numbers */
   .spendpage .sptable .spfig { order: 1; flex: 0 1 auto; margin-left: auto; white-space: normal; }
   .spendpage .spentries td:nth-child(2) { flex: 1 0 100%; }
   .spendpage .sptable tr::after { content: ""; order: 2; flex: 1 0 100%; }
@@ -1863,8 +1838,6 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
   .spendpage .sptable td[data-l]::before { content: attr(data-l) " "; color: var(--muted); font-family: "IBM Plex Sans", sans-serif; font-weight: 400; }
   .spendpage .spnav { margin-left: 0; }
   .spendpage .splegend .spright { margin-left: 0; }
-  .spendpage .shrole { grid-template-columns: 1fr auto; }
-  .spendpage .shbarbox, .spendpage .shfin { grid-column: 1 / -1; }
 }
 /* the Merged column's live divider (§4.5a *Repo page, Merged: live divider*, TD-904): one line between
    the closes not yet live and those that are */

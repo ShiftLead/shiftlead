@@ -261,8 +261,7 @@ async def test_a_replays_entry_carries_what_the_run_it_replaced_reported(agent, 
 @pytest.mark.first_shape
 async def test_the_ticks_restart_keeps_the_mail_so_an_earlier_runs_ask_is_still_read(agent, tmp_path):
     """TD-352, design §4.10 *The name coming back adopts it*: the tick's own restart — rule 1's crash — supersedes in
-    place with the closed record's mail, so the reader's reply to an `ask` the run before sent is the PR's read (§6
-    rule 11), not a crossing."""
+    place with the closed record's mail, so an `ask` the run before sent and the reply to it are kept."""
     await park_ticks(agent)
     review = {"reader": "techlead", "held": ["src/sessionorc/**"], "bound": "2h"}
     async with LocalClient() as person:

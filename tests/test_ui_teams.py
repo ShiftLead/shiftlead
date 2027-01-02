@@ -331,82 +331,6 @@ def test_the_state_pill_has_a_glyph_for_every_state_the_view_can_name():
 
 
 @pytest.mark.first_shape
-def test_a_start_reads_the_lanes_and_every_lane_empty_asks_start_anyway(world, client):
-    """design §4.5a team card **Start**, *What the lanes hold, before the start* (TD-262, built by
-    TD-265): the press reads the lanes; every one empty opens the Start anyway / Cancel dialog in
-    place of starting, and a start that reaches the
-    page without **Start anyway** is refused before anything is created."""
-    tmp_path, fleet = world
-    checkout = str(tmp_path / "shiftlead")
-    some = [{"id": "TD-1", "pickable": "yes", "kind": "build", "owner": "", "for_page": "pickable"}]
-    fleet.repos = {checkout: {"ledger": {"entries": some}}}
-    got = client.get("/api/teams/ao-grind/lanes").json()
-    assert (got["line"], got["empty"]) == ("grinder: 1 pickable", False)
-    fleet.repos = {checkout: {"ledger": {"entries": [{**some[0], "pickable": "no", "for_page": "blocked"}]}}}
-    got = client.get("/api/teams/ao-grind/lanes").json()
-    assert (got["line"], got["empty"]) == ("grinder: 0", True)
-    r = client.post("/api/teams/ao-grind/start", json={})
-    assert r.status_code == 409 and r.json()["detail"].startswith("nothing to pick") and not fleet.creates()
-    bad = client.post("/api/teams/ao-grind/start", content=b"not json", headers={"content-type": "application/json"})
-    assert bad.status_code == 409 and not fleet.creates()  # a body that is not JSON is none: asked, never a 500
-    assert client.post("/api/teams/ao-grind/start", json=[1]).status_code == 409
-    assert client.post("/api/teams/ao-grind/start", json={"anyway": True}).status_code == 200 and fleet.creates()
-    # unreadable: unknown, never empty — no dialog
-    fleet.repos = {checkout: {"ledger": {"error": "gone"}}}
-    assert client.get("/api/teams/ao-grind/lanes").json()["empty"] is False
-    # the dialog and the press: one confirm
-    page = client.get("/").text
-    assert '<dialog id="startdlg"' in page and ">Start anyway</button>" in page and ">Cancel</button>" in page
-    js = (Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()
-    assert 'if (b && b.dataset.teamAct === "start") return startPress(b);' in js
-    assert "Nothing to pick: every lane is empty, so its members will have no work to take." in js
-    assert "if (picks && picks.empty)" in js
-
-
-@pytest.mark.first_shape
-def test_the_start_press_reads_what_no_lane_will_take_and_every_confirm_carries_it(world, client):
-    """design §4.5a team card **Start**, *what no lane will take* (TD-1573, built by TD-1687): the press's read
-    names each open entry no lane of the start takes, with why; the dialog draws it under its lane line, and the
-    confirm and the toast carry it after the lane line."""
-    tmp_path, fleet = world
-    checkout = str(tmp_path / "shiftlead")
-    design = {"id": "TD-2", "pickable": "yes", "kind": "design-first", "owner": "techlead", "for_page": "design"}
-    fleet.repos = {checkout: {"name": "shiftlead", "ledger": {"entries": [design]}}}
-    got = client.get("/api/teams/ao-grind/lanes").json()
-    assert got["no_lane"] == [{"repo": "shiftlead", "id": "TD-2", "why": "no lane takes design-first"}]
-    assert got["no_lane_line"] == "· no lane: TD-2 (no lane takes design-first)" and got["empty"] is True
-    page = client.get("/").text
-    dlg = page[page.index('<dialog id="startdlg"') :]
-    dlg = dlg[: dlg.index("</dialog>")]
-    assert dlg.index('id="startlanes"') < dlg.index('id="startnolane" hidden')
-    js = (Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()
-    assert 'const said = [line, noLane].filter(Boolean).join(" ");' in js
-    assert '$("#startnolane").textContent = noLane;' in js
-    assert '$("#startnolane").hidden = !noLane;' in js  # shown only when a clause stands (TD-1739)
-    assert '!confirm(b.dataset.confirm + (said ? `\\n\\n${said}` : ""))' in js
-    assert 'teamAct(name, "start", b, false, said)' in js and 'teamAct(name, "start", b, true, said)' in js
-
-
-@pytest.mark.first_shape
-def test_a_start_whose_grinders_lane_holds_a_live_check_opens_no_dialog_and_names_no_anchor(world, client):
-    """design §4.5a team card **Start**, *What the lanes hold, before the start* (TD-558, built by
-    TD-563): a live check in a grinder's lane is work, so the press starts, the line saying the count by
-    kind — and no anchor seat's lane is read, nor its checkout (§4.9b *No anchor seat*, TD-757)."""
-    tmp_path, fleet = world
-    doc = org_doc(tmp_path)
-    doc["teams"]["ao-grind"]["members"][0]["lane"] = ["free-pick", "owner:grinder"]
-    write_org(tmp_path, doc)
-    checkout = str(tmp_path / "shiftlead")
-    live = {"id": "TD-9", "pickable": "yes", "kind": "live-check", "live": "yes", "owner": "grinder"}
-    fleet.repos = {checkout: {"ledger": {"entries": [{**live, "for_page": "live-check"}]}}}
-    got = client.get("/api/teams/ao-grind/lanes").json()
-    assert (got["line"], got["empty"]) == ("grinder: 1 live check", False) and "anchor" not in got["roles"]
-    assert client.post("/api/teams/ao-grind/start", json={}).status_code == 200 and fleet.creates()
-    assert not any(m == "checkout_held" for m, _ in fleet.calls)
-    assert not any(p["name"].endswith("-anchor") for m, p in fleet.calls if m == "create")
-
-
-@pytest.mark.first_shape
 def test_start_runs_the_shared_sequence_and_the_members_carry_controllers_lead(world, client):
     tmp_path, fleet = world
     r = client.post("/api/teams/ao-grind/start")
@@ -1238,7 +1162,7 @@ def test_a_stopped_teams_rename_reads_definition_changed_beside_start_and_on_the
     assert cards.flow_mark(hunt)["text"] == "removed from the definition"
     # Start reads the same pairing, and its confirm says so first (TD-706 slice 3)
     moved = "It first applies the definition: grind-1 → mill: renamed; hunt: removed from the definition."
-    assert f'data-confirm="Start ao-grind? {moved}" data-moved="{moved}">Start</button>' in head
+    assert f'data-confirm="Start ao-grind? {moved}">Start</button>' in head
 
 
 def test_start_with_a_role_carries_the_persons_layer_additions_and_a_failed_listing_refuses(world, client, monkeypatch):
@@ -1840,7 +1764,6 @@ def test_a_switched_teams_head_presses_start_and_wind_down_after_the_cut_over(wo
     ]
     now = client.post("/api/teams/solo/stop", json={"now": True})
     assert now.status_code == 409 and now.json()["detail"] == teamrun.NO_STOP_NOW
-    assert client.get("/api/teams/solo/lanes").json() == {"line": "", "empty": False, "roles": {}}
 
 
 def test_a_start_and_a_delete_sent_as_operations_are_passed_on_and_answered_running(world, client, monkeypatch):

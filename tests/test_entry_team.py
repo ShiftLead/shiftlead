@@ -1,7 +1,7 @@
 """An entry names its team (design §4.4 *An entry names its team*, §4.8 the claim, §4.7 `ao repo`; TD-730,
 built by TD-762): the `**Team:**` line read as `team`, the `Fields:` line's `Team` vocabulary as
-`declared_teams`, `needs_team` marked on an untagged or unknown entry and withheld from every lane,
-`lane_matches` and `in_lanes` read with the lane's record's team, the claim's two refusals, and `ao repo`'s
+`declared_teams`, `needs_team` marked on an untagged or unknown entry and withheld from every team,
+`team_allows`, the claim's two refusals, and `ao repo`'s
 words and `--json`."""
 
 from __future__ import annotations
@@ -75,38 +75,21 @@ def test_a_team_reads_case_folded_and_the_reading_carries_the_vocabulary_in_orde
     assert r["declared_teams"] == ["ops", "db"] and r["needs_team"] == ["TD-002"]
 
 
-def test_a_lane_takes_its_own_teams_entries_and_a_teamless_lane_takes_both():
+def test_a_team_takes_its_own_entries_and_no_team_takes_both():
     got = _read(_entry(1, "db"), _entry(2, "ops"), _entry(3), _entry(4, "DB"))
-    assert ledger.lane_matches(GRINDER, got["TD-001"], "db")
-    assert not ledger.lane_matches(GRINDER, got["TD-002"], "db")
-    assert ledger.lane_matches(GRINDER, got["TD-004"], "db") and ledger.lane_matches(GRINDER, got["TD-001"], "DB")
-    assert ledger.lane_matches(GRINDER, got["TD-001"]) and ledger.lane_matches(GRINDER, got["TD-002"], "")
-    assert not any(ledger.lane_matches(GRINDER, got["TD-003"], t) for t in (None, "", "db", "ops")), "untagged"
-    # one declared name, a lane of another team: what is tagged otherwise is not its; untagged is
+    assert ledger.team_allows(got["TD-001"], "db")
+    assert not ledger.team_allows(got["TD-002"], "db")
+    assert ledger.team_allows(got["TD-004"], "db") and ledger.team_allows(got["TD-001"], "DB")
+    assert ledger.team_allows(got["TD-001"], None) and ledger.team_allows(got["TD-002"], "")
+    assert not any(ledger.team_allows(got["TD-003"], t) for t in (None, "", "db", "ops")), "untagged"
+    # one declared name, another team: what is tagged otherwise is not its; untagged is
     one = _read(_entry(1, "db"), _entry(2), teams="db")
-    assert not ledger.lane_matches(GRINDER, one["TD-001"], "ops") and ledger.lane_matches(GRINDER, one["TD-002"], "ops")
+    assert not ledger.team_allows(one["TD-001"], "ops") and ledger.team_allows(one["TD-002"], "ops")
 
 
-def test_a_work_order_carries_no_team_and_is_in_every_teams_lane():
+def test_a_work_order_carries_no_team_and_is_every_teams():
     order = {"id": "board:ab12cd34", "work_order": True, "pickable": "yes"}
-    assert ledger.lane_matches(GRINDER, order, "db") and ledger.lane_matches(GRINDER, order, "ops")
-
-
-def test_in_lanes_reads_each_lane_with_its_records_team_and_counts_a_marked_entry_nowhere():
-    entries = list(_read(_entry(1, "db"), _entry(2, "ops"), _entry(3), _entry(4, "qa")).values())
-    records = [
-        {"id": "d1", "name": "db-grinder", "lane": GRINDER, "team": "db", "state": "idle", "out_of_work": {"at": "x"}},
-        {"id": "o1", "name": "ops-grinder", "lane": GRINDER, "team": "ops", "state": "idle"},
-    ]
-    db = ledger.in_lanes(entries, records[:1])
-    assert db["pickable"] == ["TD-001"] and db["rest"] == [], "another team's entry is no rest; a marked one none"
-    assert db["members"][0]["ids"] == ["TD-001"]
-    assert db["out_of_work"] == [{"id": "d1", "name": "db-grinder", "ids": ["TD-001"]}]
-    teamless = ledger.in_lanes(entries, [{**records[0], "team": ""}])
-    assert teamless["pickable"] == ["TD-001", "TD-002"], "a teamless lane narrows nothing; a marked entry stays out"
-    both = ledger.in_lanes(entries, records)
-    assert both["pickable"] == ["TD-001", "TD-002"]
-    assert [m["ids"] for m in both["members"]] == [["TD-001"], ["TD-002"]]
+    assert ledger.team_allows(order, "db") and ledger.team_allows(order, "ops")
 
 
 def test_a_settling_or_waiting_entry_that_needs_a_team_reads_as_that_first():
@@ -160,11 +143,7 @@ def git_repo(tmp_path):
     return root
 
 
-@pytest.mark.parametrize(
-    "pickable",  # the count by team is counted over lanes, which only a home of the first shape reads
-    [pytest.param("1 pickable (db 1)", marks=pytest.mark.first_shape, id="before"), "1 pickable,"],
-)
-def test_ao_repo_says_needs_a_team_and_json_carries_the_three_fields(git_repo, monkeypatch, capsys, pickable):
+def test_ao_repo_says_needs_a_team_and_json_carries_the_three_fields(git_repo, monkeypatch, capsys):
     from shiftlead import cli
 
     led = ledger.entries(_ledger(_entry(1, "db"), _entry(2), _entry(3, "qa")))
@@ -184,7 +163,7 @@ def test_ao_repo_says_needs_a_team_and_json_carries_the_three_fields(git_repo, m
     monkeypatch.chdir(git_repo)
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
-    assert pickable in out, "a marked entry is not counted pickable"
+    assert "1 pickable," in out, "a marked entry is not counted pickable"
     assert "  needs a team: TD-002, TD-003 — no techlead seat to tag them\n" in out
     assert "grinder needs a team" in next(line for line in out.splitlines() if " TD-002 " in line)
     assert "needs a team" not in next(line for line in out.splitlines() if " TD-001 " in line)

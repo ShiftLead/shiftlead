@@ -1,7 +1,7 @@
 """A live check is a grinder's once its build is live (design §4.9b, TD-323 slice 1): the build's PRs
 on the `Kind:` line and the home's `live` reading of them against the promote's live commit, read as
-words; since TD-1452 the reading holds nothing — the entry's `event (live…)` gate alone keeps it out of
-`free-pick`. Unknown is never live."""
+words; since TD-1452 the reading holds nothing — the entry's `event (live…)` gate alone keeps it from
+being pickable. Unknown is never live."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import subprocess
 import pytest
 
 from sessionorc import ledger
-from sessionorc.ledger import LiveReader, built, classify, entries, lane_matches
+from sessionorc.ledger import LiveReader, built, classify, entries
 
 
 def _git(root, *args: str) -> str:
@@ -57,24 +57,21 @@ def test_a_live_check_reads_live_only_when_every_build_named_is_live_and_the_rea
 
     yes = one("live-check #5 #6")
     assert yes["kind"] == "live-check" and yes["built"] == [5, 6] and yes["live"] == "yes"
-    assert lane_matches(["free-pick"], yes) and classify(yes)["page"] == "live-check"  # its own kind (TD-418)
-    assert lane_matches(["free-pick", "owner:grinder"], yes)
-    assert not lane_matches(["free-pick", "owner:grinder"], one("live-check #5", owner="anchor")), "the owner narrows"
-    assert not lane_matches(["design-first"], yes)
+    assert yes["pickable"] == "yes" and classify(yes)["page"] == "live-check"  # its own kind (TD-418)
     for no in (
         one("live-check #5 #7"),  # one build not live
         one("live-check"),  # no build named
         one("live-check — after a promote"),  # prose, no build
         one("live-check #5", with_live=None),  # no reading
     ):
-        # the reading is words: an ungated live check is the lane's whatever it reads (§4.9b, TD-1452)
-        assert no["live"] == "no" and lane_matches(["free-pick"], no) and classify(no)["page"] == "live-check"
+        # the reading is words: an ungated live check is pickable whatever it reads (§4.9b, TD-1452)
+        assert no["live"] == "no" and no["pickable"] == "yes" and classify(no)["page"] == "live-check"
     for gated in (one("live-check #5 #7", gate=True), one("live-check #5 #6", gate=True)):
         # its gate alone holds it, live or not
         assert gated["pickable"] == "no"
-        assert not lane_matches(["free-pick"], gated) and classify(gated)["page"] == "live-check"
+        assert classify(gated)["page"] == "live-check"
     (b,) = entries(_ledger("build"), live=live)
-    assert "live" not in b and "built" not in b and lane_matches(["free-pick"], b), "a build is as it was"
+    assert "live" not in b and "built" not in b and b["pickable"] == "yes", "a build is as it was"
 
 
 def test_the_home_reads_a_build_live_by_its_squash_commit_against_the_live_commit(tmp_path):
@@ -120,7 +117,7 @@ def test_the_repo_facts_carry_live_from_the_promote_reading(tmp_path, monkeypatc
         }
 
     assert Home()._live_commits() == {"r": sha}, "a reading that carries live_why names no live commit"
-    assert ledger.lane_matches(["free-pick"], got[str(root)]["ledger"]["entries"][0])
+    assert ledger.classify(got[str(root)]["ledger"]["entries"][0])["held"] == ""
 
 
 def test_an_unknown_live_commit_keeps_each_live_checks_last_reading(tmp_path):

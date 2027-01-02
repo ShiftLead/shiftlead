@@ -411,9 +411,7 @@ def test_the_lead_is_created_first_and_members_carry_controllers_lead(world, cap
     assert "## Lane: free-pick" in grind1["prompt"] and "## Area: ui" in hunt["prompt"]
     assert "## Project:" not in grind1["prompt"]  # one repo: no reach to describe
     out = capsys.readouterr().out
-    # the first line says what the lanes hold (§4.7, TD-265): no `repos` reading here, so unknown, never empty
-    assert out.splitlines()[0] == "grinder: ledger unreadable · hunter: ledger unreadable"
-    assert out.splitlines()[1].startswith("ao-shiftlead-orc-ao  manager manager")
+    assert out.splitlines()[0].startswith("ao-shiftlead-orc-ao  manager manager")
     assert "member grinder" in out
 
 
@@ -1426,7 +1424,7 @@ def test_the_recipe_covers_a_repos_first_team():
     text = team_skill_text()
     step = text[text.index("## 0b. Is the repo ready?") : text.index("# Part A — a switched home")]
     assert "ao doctor repos" in step and "`ao team start` refuses it" in step and " init" not in step
-    assert "**A repo with little or no work**" in text and "--anyway" in text
+    assert "**A repo with little or no work**" in text
     # no anchor seat (§4.9b *No anchor seat*, TD-757): the recipe says none, and no preset is one
     assert "anchor" not in PRESETS and "anchor seat" not in text
     assert "**A public repo's team goes in `org.yml`**" in text
@@ -2557,137 +2555,6 @@ def test_a_manager_on_call_starts_as_a_seat_with_the_team_trigger(world, capsys)
     assert "(on call)" not in capsys.readouterr().out
 
 
-@pytest.mark.first_shape
-def test_a_start_says_what_the_lanes_hold_and_stops_at_empty_lanes_unless_anyway(world, capsys):
-    """design §4.5a team card **Start**, *What the lanes hold, before the start*, and §4.7 (TD-262,
-    built by TD-265): the first line reads each role's lane against its checkout's ledger, as rules
-    6 and 8 do; every lane empty is a refusal, exit 1, unless `--anyway`; an unreadable ledger is
-    *unknown*, never empty, and starts."""
-    tmp_path, state = world
-    checkout = str(tmp_path / "shiftlead")
-
-    def entry(n, pickable="yes", kind="build"):
-        page = "blocked" if pickable != "yes" else "design" if kind == "design-first" else "pickable"
-        return {"id": f"TD-{n}", "pickable": pickable, "kind": kind, "owner": "", "for_page": page}
-
-    state["repos"] = {checkout: {"ledger": {"entries": [entry(1), entry(2), entry(3), entry(4, "no")]}}}
-    assert cli.main(["team", "start", "ao-grind"]) == 0
-    assert capsys.readouterr().out.splitlines()[0] == "grinder: 3 pickable · hunter: 0"
-    # every lane empty: refused before anything is created, in the dialog's words, with the line
-    state["calls"].clear()
-    state["repos"] = {checkout: {"ledger": {"entries": [entry(4, "no"), entry(5, kind="design-first")]}}}
-    assert cli.main(["team", "start", "ao-grind"]) == 1
-    err = capsys.readouterr().err
-    assert (
-        "nothing to pick: every lane is empty, so its members" in err
-        and "(grinder: 0 · hunter: 0 · no lane: TD-5 (no lane takes design-first))" in err
-    )
-    assert "anchor" not in err  # no seat's lane to name (§4.9b *No anchor seat*, TD-757)
-    assert "--anyway" in err and not creates(state)
-    assert cli.main(["--json", "team", "start", "ao-grind"]) == 1
-    got = json.loads(capsys.readouterr().out)
-    assert got["error"].startswith("nothing to pick") and got["lanes"]["empty"] is True
-    assert cli.main(["team", "start", "ao-grind", "--anyway"]) == 0 and creates(state)
-    assert (
-        capsys.readouterr().out.splitlines()[0] == "grinder: 0 · hunter: 0 · no lane: TD-5 (no lane takes design-first)"
-    )
-    # a ledger the home could not read: unknown, never empty — it starts
-    state["calls"].clear()
-    state["repos"] = {checkout: {"ledger": {"error": "no ledger", "entries": []}}}
-    assert cli.main(["team", "start", "ao-grind"]) == 0 and creates(state)
-    assert capsys.readouterr().out.splitlines()[0] == "grinder: ledger unreadable · hunter: ledger unreadable"
-
-
-@pytest.mark.first_shape
-def test_a_start_counts_every_lane_it_creates_by_kind_the_managers_too(world, capsys):
-    """design §4.5a team card **Start**, *What the lanes hold, before the start* (TD-558, built by
-    TD-563): the line reads every lane the start creates — the manager's where it carries one and each
-    member role's once — by the page's kinds in the kind bar's order; `--json`'s `roles` is
-    `{n, by_kind}`. No anchor seat's lane and no checkout reading (§4.9b *No anchor seat*, TD-757)."""
-    tmp_path, state = world
-    checkout = str(tmp_path / "shiftlead")
-    doc = org_doc(tmp_path)
-    team = doc["teams"]["ao-grind"]
-    team["manager"]["lane"] = "design-first"  # a manager whose role carries a lane: counted, once
-    team["members"][0]["lane"] = ["free-pick", "owner:grinder"]  # as a grinder's is
-    team["members"].append({"role": "grinder", "name": "grind-x", "lane": "free-pick"})
-    (tmp_path / "home" / "org.yml").write_text(yaml.safe_dump(doc))
-    real = cli.call_sync
-
-    def call(method, **params):
-        assert method != "checkout_held", "the RPC is gone (TD-757)"
-        return real(method, **params)
-
-    cli.call_sync = call  # the fixture's monkeypatch restores the original at teardown
-    grinders = [
-        {"id": "TD-60", "pickable": "yes", "kind": "build", "owner": "grinder", "for_page": "pickable"},
-        *(
-            {"id": f"TD-7{i}", "pickable": "yes", "kind": "live-check", "live": "yes", "owner": "grinder",
-             "for_page": "live-check"}
-            for i in range(6)
-        ),
-    ]  # fmt: skip
-    design = {"id": "TD-80", "pickable": "yes", "kind": "design-first", "owner": "designer", "for_page": "design"}
-    state["repos"] = {checkout: {"ledger": {"entries": [*grinders, design]}}}
-    assert cli.main(["team", "start", "ao-grind"]) == 0 and creates(state)
-    line = capsys.readouterr().out.splitlines()[0]
-    assert line == "manager: 1 design · grinder: 1 pickable, 6 live check · hunter: 0"
-    assert not any(p.get("name", "").endswith("-anchor") for m, p in state["calls"] if m == "create")
-    for s in state["sessions"]:
-        s["state"] = "closed"
-    state["sessions"].clear()
-    state["repos"] = {checkout: {"ledger": {"entries": grinders}}}
-    assert cli.main(["--json", "team", "start", "ao-grind"]) == 0
-    got = json.loads(capsys.readouterr().out)["lanes"]
-    assert got["line"] == "manager: 0 · grinder: 1 pickable, 6 live check · hunter: 0" and got["empty"] is False
-    assert got["roles"]["grinder"]["n"] == 7 and got["roles"]["grinder"]["by_kind"]["live-check"] == 6
-    assert "anchor" not in got["roles"] and "held" not in got["roles"]["grinder"]
-    # the distinct ids every lane matched, each once (§6 rule 8 *A team with no record*, TD-781)
-    assert got["ids"] == ["TD-60", *(f"TD-7{i}" for i in range(6))]
-    state["repos"] = {checkout: {"ledger": {"entries": []}}}
-    picks = teamrun.lanes(call, cli._org_here(), "ao-grind", HOST)
-    assert picks["line"] == "manager: 0 · grinder: 0 · hunter: 0" and picks["empty"] is True
-    assert picks["ids"] == []
-
-
-@pytest.mark.first_shape
-def test_the_lanes_line_counts_only_the_teams_own_entries(world, capsys):
-    """§4.4 *An entry names its team* (TD-730, TD-762; TD-773): the pre-start count reads each entry's
-    `team` against the team starting — an entry tagged for another team is not its lane's, one tagged for
-    it (case-folded) or untagged is — so the line and `roles[...]["n"]` hold only the team's own. Nor does
-    it hold the person's, though the lane matches one (§4.4 *The test*, TD-3487)."""
-    tmp_path, state = world
-    checkout = str(tmp_path / "shiftlead")
-    build = {"pickable": "yes", "kind": "build", "owner": "grinder", "for_page": "pickable"}
-    state["repos"] = {
-        checkout: {
-            "ledger": {
-                "entries": [
-                    {**build, "id": "TD-1", "team": "AO-Grind"},
-                    {**build, "id": "TD-2"},
-                    {**build, "id": "TD-3", "team": "ops"},
-                    {**build, "id": "TD-4", "team": "ops"},
-                    {**build, "id": "TD-5", "owner": "person"},
-                ]
-            }
-        }
-    }
-    picks = teamrun.lanes(cli.call_sync, cli._org_here(), "ao-grind", HOST)
-    assert picks["ids"] == ["TD-1", "TD-2"]
-    assert sum(picks["roles"]["grinder"]["by_kind"].values()) == 2
-    assert picks["roles"]["grinder"]["n"] == 2, "TD-3 and TD-4 are ops' entries, not ao-grind's"
-    assert "grinder: 2 pickable" in picks["line"]
-    assert "no_lane" not in picks  # the cached readers never compute it (TD-1687)
-    assert cli.main(["--json", "team", "start", "ao-grind"]) == 0
-    got = json.loads(capsys.readouterr().out)["lanes"]
-    assert got["roles"]["grinder"]["n"] == 2
-    # a build tagged with a team no record carries is what no lane will take (§4.5a **Start**, TD-1687)
-    assert [(g["id"], g["why"]) for g in got["no_lane"]] == [("TD-3", "Team ops: no lane of ops")] + [
-        ("TD-4", "Team ops: no lane of ops")
-    ]
-    assert got["no_lane_line"] == "· no lane: TD-3 (Team ops: no lane of ops), TD-4 (Team ops: no lane of ops)"
-
-
 def _tag_seat(name, team, root, **kw):
     """A techlead seat carrying `tags`, live in a live team unless told otherwise (TD-777)."""
     return {"id": name, "name": name, "state": "idle", "repo": str(root), "team": team, "unattended": True,
@@ -2736,7 +2603,7 @@ def _two_teams(tmp_path, state, declared):
 def test_a_start_is_refused_for_a_team_a_two_team_repos_ledger_does_not_declare(world, capsys):
     tmp_path, state = world
     _two_teams(tmp_path, state, ["ao-grind"])
-    assert cli.main(["team", "start", "ops", "--anyway"]) != 0
+    assert cli.main(["team", "start", "ops"]) != 0
     err = capsys.readouterr().err
     assert "ops: shiftlead has 2 teams and its ledger's Fields: line does not declare ops" in err
     assert "add `Team = ao-grind | ops`" in err
@@ -2748,7 +2615,7 @@ def test_a_start_is_refused_for_a_team_a_two_team_repos_ledger_does_not_declare(
 def test_a_declared_team_or_a_repo_with_no_reading_starts(world, declared):
     tmp_path, state = world
     _two_teams(tmp_path, state, declared)
-    assert cli.main(["team", "start", "ops", "--anyway"]) == 0
+    assert cli.main(["team", "start", "ops"]) == 0
     assert [p["name"] for p in creates(state)] == ["ops-grind"]
 
 
@@ -2774,19 +2641,13 @@ def test_a_start_is_refused_for_a_team_of_an_unserved_repo_naming_each_lack(worl
     assert "ao-grind: shiftlead is unserved: no agent-cadence (no docs/cadence-sync.lock) — sync it; " in err
     assert "unserved: no gate (no scripts/check_cadence.py) — sync it" in err
     assert creates(state) == [], "refused before anything is created"
-    # its lanes read empty, as the team card's Start reads them before the start (§4.5a)
-    assert cli.main(["team", "start", "ao-grind", "--anyway"]) != 0, "--anyway does not pass it"
-    assert "shiftlead is unserved: no agent-cadence" in capsys.readouterr().err
-    picks = teamrun.lanes(cli.call_sync, cli._org_here(), "ao-grind", HOST)
-    assert picks["roles"]["grinder"]["n"] == 0 and picks["empty"] is True
-    assert picks["unserved"].startswith("ao-grind: shiftlead is unserved: no agent-cadence")
     # the start itself refuses it too, as the team card's Start calls it (§4.5a)
     plan = teams.plan(cli._org_here(), "ao-grind", HOST)
-    assert teamrun.unserved(cli.call_sync, plan) == picks["unserved"]
+    assert teamrun.unserved(cli.call_sync, plan).startswith("ao-grind: shiftlead is unserved: no agent-cadence")
     # served, or read by an agent that predates `serve`, it starts: never unserved on a guess
     for serve in ({"ok": True, "lacks": []}, None):
         state["repos"] = {str(tmp_path / "shiftlead"): {**reading, "seams": {"serve": serve}}}
-        assert teamrun.lanes(cli.call_sync, cli._org_here(), "ao-grind", HOST)["roles"]["grinder"]["n"] == 1
+        assert not teamrun.unserved(cli.call_sync, plan)
     assert cli.main(["team", "start", "ao-grind"]) == 0
     assert creates(state)
 

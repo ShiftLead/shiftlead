@@ -276,29 +276,10 @@ def test_a_written_pickable_line_is_not_read():
     assert ledger.entries(yes)[0]["pickable"] == "no", "a written yes adds nothing"
 
 
-def test_a_ledger_with_no_header_lines_gives_free_pick_every_unblocked_entry():
+def test_a_ledger_with_no_header_lines_reads_every_unblocked_entry_pickable():
     got = ledger.entries(LEDGER, ARCHIVE)
-    matched = {e["id"] for e in got if ledger.lane_matches(["free-pick"], e)}
+    matched = {e["id"] for e in got if ledger.classify(e)["counts"] == "pickable"}
     assert matched == {e["id"] for e in got if not e["blocked_by"]} == {"TD-010", "TD-012", "TD-016", "TD-2"}
-    assert not any(ledger.lane_matches(["design-first"], e) for e in got)
-
-
-@pytest.mark.parametrize(
-    ("kind", "owner", "lane", "matches"),
-    [
-        ("", "", ["free-pick"], True),
-        ("build", "grinder", ["free-pick", "owner:grinder"], True),
-        ("live-check", "", ["free-pick"], True),  # ungated: its `live` reading holds nothing (TD-1452)
-        ("evaluation", "", ["free-pick"], False),
-        ("design-first", "designer", ["design-first", "owner:designer"], True),
-        ("design-first", "", ["free-pick"], False),
-        ("build", "anchor", ["free-pick", "owner:grinder"], False),
-    ],
-)
-def test_lane_words_read_the_derived_field_with_build_for_no_kind(kind, owner, lane, matches):
-    head = "".join(f"**{k}:** {v}\n" for k, v in (("Kind", kind), ("Owner", owner)) if v)
-    e = ledger.entries(f"## TD-030: x\n\n{head}")[0]
-    assert ledger.lane_matches(lane, e) is matches
 
 
 def test_the_page_kinds_in_order():
@@ -345,7 +326,7 @@ def test_the_page_kinds_in_order():
     assert ledger.flags(got) == ["TD-040: waits on decision (techlead), which nobody here answers"]
     got = ledger.entries("## TD-043: z\n\n**Kind:** evaluation\n")
     assert ledger.flags(got) == [
-        "TD-043: no lane takes an evaluation — write it as a build whose Fix is the write-up, or as design-first"
+        "TD-043: no session takes an evaluation — write it as a build whose Fix is the write-up, or as design-first"
     ]
     assert ledger.KINDS == ("for-you", "blocked", "design", "live-check", "pickable", "evaluation", "other")
 
@@ -356,7 +337,7 @@ def test_for_you_is_what_waits_on_the_person_and_a_designer_decision_is_no_case_
     decision owed to the designer is `Kind: design-first`, so a build on
     `decision (designer)` is *other* like any decision not the person's (TD-1296); a `Kind: decision`
     that is not the person's and a build on `decision (anchor)` are *other* since the anchor seat is
-    retired (TD-757), and in no grinder or designer lane."""
+    retired (TD-757), and no session takes any of them."""
     text = (
         "## TD-050: the person's\n\n**Owner:** paul\n**Kind:** evaluation\n\n"
         "## TD-051: on the person's decision\n\n**Owner:** grinder\n**Kind:** build\n"
@@ -373,9 +354,7 @@ def test_for_you_is_what_waits_on_the_person_and_a_designer_decision_is_no_case_
         "TD-053": "other",
         "TD-054": "other",
     }
-    designer, grinder = ["design-first", "owner:designer"], ["free-pick", "owner:grinder"]
-    assert [i for i, e in got.items() if ledger.lane_matches(designer, e)] == []
-    assert [i for i, e in got.items() if ledger.lane_matches(grinder, e)] == []
+    assert all(ledger.classify(e)["held"] for e in got.values())
     assert got["TD-052"]["pickable"] == "no"
 
 

@@ -39,7 +39,7 @@ def _spied(agent, monkeypatch) -> dict[str, AsyncMock]:
     spies = {n: AsyncMock(return_value=False) for n in PER_RECORD}
     for name, spy in spies.items():
         monkeypatch.setattr(agent, name, spy)
-    for name in ("_join_orders", "_scheduled_start", "_commit_defs", "_count_seats"):
+    for name in ("_scheduled_start", "_commit_defs", "_count_seats"):
         monkeypatch.setattr(agent, name, AsyncMock())
     monkeypatch.setattr(agent, "_lost_brief", AsyncMock(return_value=False))
     agent.sessions["ao-t-w"] = Session(

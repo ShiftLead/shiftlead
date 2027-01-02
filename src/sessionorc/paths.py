@@ -199,22 +199,10 @@ def repos_file() -> Path:
     return home() / "repos.json"
 
 
-def shape_file() -> Path:
-    """The teams' shape (design §4.4 *Team shape*, TD-834): each running team's members by class and its
-    stages' queues, sampled once a minute and kept per day (`sessionorc.shape`)."""
-    return home() / "shape.json"
-
-
 def ids_file() -> Path:
     """The ledger ids the home gave (design §4.4 *A ledger entry's id is handed out by the home*, TD-696):
     `{<origin>: {last, given: [{id, by, at}]}}`, the newest 200 given kept per repo."""
     return home() / "ids.json"
-
-
-def no_lane_noted_file() -> Path:
-    """The note to the taker of an entry no lane takes (design §4.4 *An entry no lane takes is marked*, TD-1686):
-    `{<origin>: {roots: {<checkout>: {from, marked: {<id>: {why, since}}}}, ids: [..]}}`, keyed as `ids.json` is."""
-    return home() / "no_lane_noted.json"
 
 
 def ledger_seen_file() -> Path:

@@ -1,6 +1,5 @@
-"""TD-2604, design §4.9e *What decides which shape runs*, §4.4 *An entry no lane takes is marked* and *A stale team*
-(TD-1573's re-read): after the cut-over a repo file's `teams:` block adds no team and `ao org check` notes it; no
-entry is marked *no lane*, nothing draws it and no note is sent; a stale team reads the teams `settings.yml` holds;
+"""TD-2604, design §4.9e *What decides which shape runs* and §4.4 *A stale team*: after the cut-over a repo file's
+`teams:` block adds no team and `ao org check` notes it; a stale team reads the teams `settings.yml` holds;
 and the Sessions page's Teams strip reads the switched teams. Each is tested with the marker set and unset."""
 
 from __future__ import annotations
@@ -10,17 +9,14 @@ from pathlib import Path
 import pytest
 import yaml
 
-from sessionorc import hosts, ledger, no_lane, paths, teamstore
-from sessionorc.models import Session
-from shiftlead import cli, orgcheck
+from sessionorc import hosts, ledger, teamstore
 from shiftlead import org as orgmod
+from shiftlead import orgcheck
 from shiftlead.ui import common, uiconf
 from shiftlead.ui import org as org_ui
 from shiftlead.ui import repo as repo_ui
 
 pytestmark = pytest.mark.unit
-
-DESIGNER = ["design-first", "owner:designer"]
 
 
 @pytest.fixture(params=[True, False], ids=["cut-over", "before"])
@@ -66,9 +62,6 @@ def test_ao_org_check_notes_the_left_over_block_and_does_not_check_it(tmp_path, 
         assert any("sam-grind" in line for line in got["lacks"]), "before, its definition is checked as ever"
 
 
-# ── 2. the mark on the home ──────────────────────────────────────────────────────────────────────
-
-
 def _e(tid: str) -> dict:
     return {
         "id": tid, "for_page": "design", "kind": "design-first", "owner": "techlead", "pickable": "yes",
@@ -86,101 +79,16 @@ def _led(*ents: dict) -> dict:
     }
 
 
-def _registered(tmp_path: Path) -> str:
-    root = tmp_path / "repo"
-    root.mkdir()
-    reg = hosts.default_repos_registry()
-    reg.parent.mkdir(parents=True, exist_ok=True)
-    reg.write_text(f"{root}\n")
-    return str(root)
+# ── 2. what draws under way ──────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("cut", [True, False], ids=["cut-over", "before"])
-async def test_nothing_is_marked_or_noted_and_no_clock_is_written_after_the_cut_over(agent, tmp_path, monkeypatch, cut):
-    from conftest import park_ticks
-
-    await park_ticks(agent)
-    agent._first_shape_off = cut
-    root = _registered(tmp_path)
-    # a format-3 stage record carries its entry's id as its lane: what marked every design entry (TD-2604)
-    agent.sessions["ao-b"] = Session(
-        id="ao-b", name="build-td-1", kind="interactive", adapter="shell", dir="/tmp", state="idle", repo=root,
-        lane=["TD-001"], team="t", host=agent.host,
-    )  # fmt: skip
-    sent: list = []
-    monkeypatch.setattr(agent, "_system_note", lambda *a, **kw: sent.append(a))
-    stale = {"ledger": {**_led(_e("TD-058")), "no_lane": [{"id": "TD-058", "why": "old"}]}}
-    stale["ledger"]["entries"][0]["no_lane"] = {"case": "kind", "why": "old"}
-    agent._mark_lanes(root, stale)
-    led = stale["ledger"]
-    if cut:
-        assert "no_lane" not in led["entries"][0] and led["no_lane"] == []
-        assert led["by_kind"]["no-lane"] == 0 and led["by_kind"]["design"] == 1
-        assert not paths.no_lane_noted_file().exists(), "nothing writes no_lane_noted.json"
-    else:
-        assert led["no_lane"] == [{"id": "TD-058", "why": "no lane takes design-first"}]
-        assert led["by_kind"]["no-lane"] == 1 and paths.no_lane_noted_file().exists()
-    assert sent == []  # a first pass notes nothing either way
-
-
-@pytest.mark.parametrize("cut", [True, False], ids=["cut-over", "before"])
-async def test_a_checkout_the_registry_drops_touches_no_clock_after_the_cut_over(agent, tmp_path, monkeypatch, cut):
-    from conftest import park_ticks
-
-    await park_ticks(agent)
-    agent._first_shape_off = cut
-    root = _registered(tmp_path)
-    here = str(Path(root).resolve())
-    key = "k"
-    no_lane.save({key: {"roots": {here: {"from": "2026-12-01T00:00:00+00:00", "marked": {}}}, "ids": []}})
-    agent._repos[root] = {"remote": ""}
-    hosts.default_repos_registry().write_text("")
-    monkeypatch.setattr(agent, "_read_repos", lambda todo, *a, **kw: {})
-    agent._repos_read_at = float("-inf")
-    await agent._refresh_repos()
-    assert (here in no_lane.load()[key]["roots"]) is cut, "a file left from before stays as it is"
-
-
-@pytest.mark.parametrize("cut", [True, False], ids=["cut-over", "before"])
-async def test_a_repo_with_no_team_marks_nothing(agent, tmp_path, cut):
-    from conftest import park_ticks
-
-    await park_ticks(agent)
-    agent._first_shape_off = cut
-    root = _registered(tmp_path)
-    reading = {"ledger": _led(_e("TD-058"))}
-    agent._mark_lanes(root, reading)
-    assert reading["ledger"]["no_lane"] == [] and reading["ledger"]["by_kind"]["no-lane"] == 0
-
-
-# ── 3. what draws it ─────────────────────────────────────────────────────────────────────────────
-
-
-def test_the_legend_and_the_rollup_name_no_lane_only_before_the_cut_over(off):
+def test_the_legend_and_the_rollup_name_under_way_only_after_the_cut_over(off):
     keys = [k for k, _ in org_ui.templates.env.globals["kind_bars"]]
-    assert ("no-lane" in keys) is not off
     assert ("under-way" in keys) is off
-    cut = {"no-lane", "under-way"}
-    assert [k for k, _ in ledger.KIND_LABELS if k not in cut] == [k for k in keys if k not in cut]
-    html = org_ui.templates.env.from_string("{% for k, l in kind_bars %}{{ l }};{% endfor %}").render()
-    assert ("no lane;" in html) is not off
+    assert [k for k, _ in ledger.KIND_LABELS if k != "under-way"] == [k for k in keys if k != "under-way"]
 
 
-def test_the_repo_page_has_no_no_lane_list_after_the_cut_over(off):
-    r = {"name": "r", "root": "/r", "ledger": _led(_e("TD-058"))}
-    keys = [x["key"] for x in repo_ui.ledger_lists(r, [])]
-    assert ("no-lane" in keys) is not off
-    assert {"evaluation", "other", "design"} <= set(keys)
-
-
-def test_ao_repos_first_line_names_no_lane_only_before_the_cut_over():
-    r = {"name": "r", "prs": {"open": []}, "ledger": ledger.mark_no_lane(_led(_e("TD-058")), [])}
-    assert " 0 no lane," in cli._repo_line(r)
-    after = cli._repo_line(r, True)
-    assert "no lane" not in after and " 1 design, 0 for you, 0 live check, 0 under way, 0 blocked," in after
-
-
-# ── 4. a stale team reads the switched teams ─────────────────────────────────────────────────────
+# ── 3. a stale team reads the switched teams ─────────────────────────────────────────────────────
 
 
 def _reading(declared: list[str], *ents: dict) -> dict:
@@ -248,7 +156,7 @@ def test_the_repo_pages_stale_notes_read_the_switched_teams(tmp_path, monkeypatc
     assert got == (["lb-a", "lb-b"] if off else ["first"])
 
 
-# ── 5. the Teams strip ───────────────────────────────────────────────────────────────────────────
+# ── 4. the Teams strip ───────────────────────────────────────────────────────────────────────────
 
 
 def test_the_strip_reads_the_switched_teams_after_the_cut_over(monkeypatch, off):

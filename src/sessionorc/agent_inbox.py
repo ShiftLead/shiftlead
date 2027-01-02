@@ -318,7 +318,6 @@ class InboxMixin(OpsMixin):
             "held_mail",
             "promote",
             "work",
-            "lanes",
             "red_pr",
             "fork_pr",
             "login_pr",
@@ -332,7 +331,7 @@ class InboxMixin(OpsMixin):
             raise RpcError(
                 f"unknown row kind {kind!r}; the state rows are: "
                 f"{', '.join(ATTENTION_KINDS)}, alarm, restart, idle_open, held_mail, promote, work, "
-                "lanes, red_pr, fork_pr, login_pr, ci_not_run, disk_low, memory_low, left_behind, room_wait"
+                "red_pr, fork_pr, login_pr, ci_not_run, disk_low, memory_low, left_behind, room_wait"
             )
         key = f"{self._addr(id)}|{kind}"
         if until:
@@ -2186,9 +2185,7 @@ class InboxMixin(OpsMixin):
         unattended holders and its PR's reader are told (`_tell_holders`), and the whole press is refused
         where one could not be; then the line is written.
         Done is refused on *yours to do* (that row's own **Done** sends *done*), Back to design on a row that
-        is not *pickable*, *live check* or blocked by an open id. Where the repo has no servicing team, or no
-        stage's lane takes `design-first`, the page refuses before it calls (this code, `sessionorc`, reads no
-        `org.yml`)."""
+        is not *pickable*, *live check* or blocked by an open id."""
         if road not in LEDGER_ROADS:
             raise RpcError(f"a ledger row's road is {' or '.join(LEDGER_ROADS)}, not {road!r}")
         if (view.get("ledger") or {}).get("moved"):
@@ -2410,13 +2407,11 @@ class InboxMixin(OpsMixin):
             self._archived[root] = arch or []
         if led is not None:  # marked before the compare, as the tick's pass marks (TD-1573)
             marked = {**cur, "ledger": led}
-            self._mark_lanes(root, marked)
+            self._mark_reading(root, marked)
             led = marked["ledger"]
         if led is not None and led != cur.get("ledger"):
             got["ledger"] = led
             got["completed"] = ledger_mod.completed(led.get("recent"), (cur.get("prs") or {}).get("recent"))
-        if "work_orders" in got:  # joined before it is stored (§6 rule 6 *save a design's answer*, TD-1705)
-            got["work_orders"] = self._joined(root, got["work_orders"], got.get("ledger", cur.get("ledger")))
         if not got:
             return False
         self._repos[root] = {**cur, **got}

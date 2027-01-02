@@ -24,6 +24,11 @@ GRINDER = ["free-pick", "owner:grinder"]
 DESIGNER = ["design-first"]
 
 
+def _takes(entry) -> bool:
+    """Whether nothing keeps a session from the entry (`ledger.classify`)."""
+    return not ledger.classify(entry)["held"]
+
+
 def _entry(n: int, kind: str = "design-first", body: str = "") -> str:
     return f"## TD-{n:03d}: entry {n}\n\n**Priority:** Medium\n**Owner:** grinder\n**Kind:** {kind}\n\n{body}\n"
 
@@ -68,11 +73,11 @@ def test_a_new_design_first_entry_is_withheld_for_its_window_and_a_build_goes_at
     got = _by_id(settle.observe(_ledger(_entry(1), _entry(2), _entry(3, "build"), _entry(4, "")), "o/r", SPANS, later))
     assert got["TD-002"]["settling"] == {"until": (later + timedelta(minutes=5)).isoformat()}
     assert "settling" not in got["TD-003"] and "settling" not in got["TD-004"]  # no Kind reads as build
-    assert not ledger.lane_matches(DESIGNER, got["TD-002"]) and ledger.lane_matches(GRINDER, got["TD-003"])
+    assert not _takes(got["TD-002"]) and _takes(got["TD-003"])
     # a carried reading is marked again from the record: the window ends when its time does
     after = T0 + timedelta(minutes=7)
     marked = _by_id(settle.mark(list(got.values()), "o/r", SPANS, after))
-    assert "settling" not in marked["TD-002"] and ledger.lane_matches(DESIGNER, marked["TD-002"])
+    assert "settling" not in marked["TD-002"] and _takes(marked["TD-002"])
 
 
 def test_an_edit_inside_the_window_restarts_it_and_one_after_settling_does_not():
@@ -102,7 +107,7 @@ def test_a_clock_record_carrying_held_loads_as_settled_and_withholds_nothing():
     got = _by_id(settle.mark(_ledger(_entry(2), _entry(3, "build"), _entry(9, "build")), "o/r", SPANS, much_later))
     for tid in ("TD-002", "TD-003", "TD-009"):
         assert "held" not in got[tid] and "settling" not in got[tid], tid
-    assert ledger.lane_matches(DESIGNER, got["TD-002"]) and ledger.lane_matches(GRINDER, got["TD-009"])
+    assert _takes(got["TD-002"]) and _takes(got["TD-009"])
     assert settle.claim_refusal(got["TD-002"], much_later) is None and settle.words(got["TD-002"], much_later) == ""
     got = _by_id(settle.observe(_ledger(_entry(2), _entry(9, "build")), "o/r", SPANS, much_later))
     assert "held" not in got["TD-002"] and "settling" not in got["TD-009"], "a build settles at once"
@@ -121,15 +126,6 @@ def test_an_old_records_with_no_at_leave_a_repos_first_reading_recording_every_i
     assert "settling" not in got["TD-001"] and "settling" not in got["TD-009"]
     got = _by_id(settle.observe(_ledger(_entry(1), _entry(3)), "o/r", SPANS, T0 + timedelta(minutes=2)))
     assert "settling" in got["TD-003"], "the next reading is not a first"
-
-
-def test_in_lanes_counts_a_settling_entry_in_no_lane_and_not_in_the_rest():
-    settle.observe(_ledger(), "o/r", SPANS, T0)
-    got = settle.observe(_ledger(_entry(2, "build"), _entry(3, "build")), "o/r", {"build": 600}, T0)
-    lanes = ledger.in_lanes(
-        [{**e, "for_page": "pickable"} for e in got], [{"id": "g", "name": "g", "lane": GRINDER, "state": "idle"}]
-    )
-    assert lanes["pickable"] == [] and lanes["rest"] == []
 
 
 def _git(root, *args):

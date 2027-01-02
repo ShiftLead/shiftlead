@@ -52,8 +52,7 @@ def _row(repo: str) -> dict:
 def _queue() -> dict:
     cards = [
         {"id": f"{r}#{t}", "key": "0i", "lined": True, "top": {**_row(r), "parent": None, "depth": 0}, "rows": [],
-         "done": 0, "of": 1, "status": "ready", "group": "up_next", "place": n, "order": [f"{r}#{t}"], "repos": [r],
-         "passed_over": []}
+         "done": 0, "of": 1, "status": "ready", "group": "up_next", "place": n, "order": [f"{r}#{t}"], "repos": [r]}
         for n, (r, t) in enumerate(ENTRIES.items(), 1)
     ]  # fmt: skip
     return {"at": NOW.isoformat(), "cards": cards, "completed": [], "other_work": []}

@@ -68,12 +68,12 @@ never its prose (design §6 rule 6), so the ledger's entries carry them first:
   whose every blocker is archived, is pickable. `decision (paul)` there keeps the entry from every
   team until the person decides.
 - **`**Kind:**`** — `build`, or none, is taken as ready to build (a switched team's build stage, a
-  first-shape `free-pick` lane; a `live-check` once its `event (live…)` gate lifts, its build live);
+  first-shape `free-pick` brief; a `live-check` once its `event (live…)` gate lifts, its build live);
   `design-first` needs a design first (a flow's design stage, a first-shape designer).
 - **`**Owner:**`** — on a switched home `paul` and `person` (the person's two owner words,
   `ledger.is_person_owner` in `sessionorc/ledger.py`) and `anchor` keep an entry from every team, and no other
   Owner word is read. Before the switch-over
-  it is the word a lane's `owner:` matches (*What a lane takes*, step B3). **To keep an entry from
+  it is the word a lane's `owner:` narrows a brief by (*What a lane is*, step B3). **To keep an entry from
   every session, on either home**, block it: `**Blocked by:** decision (paul)`.
 - **`**Team:**`** — only in a repo with two or more teams, whose ledger declares them on its
   `Fields:` line (`Team = a | b`); an entry then names its team there (design §4.4 *An entry names its
@@ -93,7 +93,7 @@ A repo's `.shiftlead.yml` is read on either home, by one loader. `.shiftlead.yml
 `teams` and `promote` (read by the home's promote, design §6), `worktree_setup` (a command run in each new worktree; unset, agent-cadence's `hydrate_worktree.sh` where
 the checkout holds it, or the pinned tree's in a pinned repo, design §5 *The seams*), `board` (the person's board, from the repo's root; unset,
 agent-cadence's `user_attention.md` where the checkout holds it, design §5 *The seams*), `settle` (how long a new
-ledger entry of each Kind waits before a lane may take it, `{design-first: 10m}`, design §4.4), `held` (the paths a flow's review stage waits for, design §4.9c),
+ledger entry of each Kind waits before a session may take it, `{design-first: 10m}`, design §4.4), `held` (the paths a flow's review stage waits for, design §4.9c),
 `flows` (the paths and tools of a built-in flow's audits, set without copying the flow; `ao flow check <flow> --repo <dir>` checks it, design §4.9c),
 `about` (what the repo is, in a line, for the seats that work across repos, design §5),
 `commands` (a mapping, `test: …` and `lint: …` filling the briefs' `{test}` and `{lint}`, design §5 *The seams*), and
@@ -409,10 +409,8 @@ teams:
   brief reads as `TD-041, TD-054` (`{lane}`) and works **in that order, stopping at its end**
   rather than free-picking past it. A member with a named lane is out of work when every item
   on it is `done` or `dropped`.
-- **A repo with little or no work** (`ao doctor repos` reads its ledger's count): a start whose every
-  member's lane holds nothing to pick is refused (step B5), so a `free-pick` team on an empty ledger
-  does not start. Run an on-call manager alone (leave `members:` out) or one member, and start it with
-  `ao team start <name> --anyway` where a lane it starts is empty.
+- **A repo with little or no work** (`ao doctor repos` reads its ledger's count): a start does not look at what
+  there is to pick. Where there is little, run an on-call manager alone (leave `members:` out) or one member.
 
 A team can live in **its repo's** `.shiftlead.yml` under `teams:` instead, and travels with the
 checkout. The org file wins a name collision. **Which file:** the repo's, when the team works that
@@ -441,39 +439,22 @@ before the PR: it reads the repo file, and the briefs, primer and role directori
 `<worktree>` in place of the registered checkout, and every other repo as it stands. Fix what it
 names on the branch.
 
-### What a lane takes
+### What a lane is
 
-One function reads the lane words against each entry's header lines (`lane_matches` in
-`sessionorc/ledger.py`, design §6 rule 6). What it does, and what it leaves to a brief:
+**No code reads a lane word to decide what a member takes** (design §4.4 *A lane is the work a session was started
+for*): the member's brief reads its `{lane}` and the member picks by it.
 
-- **`free-pick`** takes a pickable entry whose `Kind:` is `build` or unwritten; **`design-first`**
-  a pickable `Kind: design-first` entry (a decision owed to the designer is that `Kind:`).
-- **`owner:<word>` narrows the other words** and matches nothing alone: under
-  `[free-pick, owner:grinder]` an entry's `Owner:` must be `grinder` **or absent** — an entry with
-  no `Owner:` passes. To keep one out, give it an Owner the lane does not name: `paul` (step 0b),
-  or any word of the repo's own. **A bare `free-pick` reads no Owner at all**, `paul`'s included:
-  only a `Blocked by:` keeps an entry from it.
-- **A named lane** (`lane: [TD-041, TD-054]`) matches nothing in code: the member's brief reads it
-  as `{lane}` and works it in order, and nothing else holds the member to it.
-- **Work orders are in every `free-pick` lane, whatever its `owner:` words**: every open
-  **decided** line on the board that is not `fyi` (`board:<key>`) and every red, sync or filing PR
-  nobody holds (`pr:<n>`; a filing PR once open a day, §4.4 *A filing PR nobody holds is a work order*). `fyi` is the board's one mark that keeps a line from a team, and it is not a
-  decision; nothing marks a decided line *not for a team*, so where a repo has work a team must never
-  touch (a private repo, a person's own area), **the briefs are the only fence** for those lines:
-  say so under *The lane* in the worker's brief.
-- **An entry can sit in a lane and still not be taken**: one **settling** (new, inside its Kind's
-  `settle:` window — by default only `design-first`, 5m; a Kind no layer lists settles not at all;
-  design §4.4 *A new entry settles before it is pickable*), one **waiting** (an `until <date>` or `event (<name>)` gate in its `**Blocked by:**`, and
-  nothing else holding it, §4.4 *An entry says what it waits for*; the retired `**Waits:**` line is not
-  read), and one that **needs a team** (`needs_team`: its `Team:` names no team the
-  ledger's `Fields:` line declares, or it names none where that line declares two or more, §4.4
-  *An entry names its team*) match no lane. `ao repo` says each, so a first start whose lane reads
-  empty is read there first.
-- **The team's sums leave the person's entries out; a lane does not.** The team card's lane
-  lists, the Repo page and `ao repo` count an entry blocked by `decision (paul)` as the
-  person's (an `Owner: paul` alone holds nothing) and in none of the team's kinds — but a bare `free-pick`
-  member's own pick, and its own count on the card, still take an `Owner: paul` build that is
-  pickable. What the pages show is not the fence: block the entry (step 0b).
+- **`free-pick`** is a build: a pickable entry whose `Kind:` is `build` or unwritten; **`design-first`** a
+  pickable `Kind: design-first` entry (a decision owed to the designer is that `Kind:`).
+- **`owner:<word>` narrows the other words** in the brief: under `[free-pick, owner:grinder]` an entry's `Owner:`
+  must be `grinder` or absent.
+- **A named lane** (`lane: [TD-041, TD-054]`) is worked in order.
+- **Nothing in code fences a member** from an entry or a decided board line. Where a repo has work a team must
+  never touch, block the entry (step 0b) and say so under *The lane* in the worker's brief.
+- **An entry can be open and still not be takeable**: one **settling** (new, inside its Kind's `settle:` window —
+  by default only `design-first`, 5m; design §4.4 *A new entry settles before it is pickable*), one **waiting**
+  (an `until <date>` or `event (<name>)` gate in its `**Blocked by:**`, §4.4 *An entry says what it waits for*),
+  and one that **needs a team** (`needs_team`, §4.4 *An entry names its team*). `ao repo` says each.
 
 ### A repo over sibling repos
 
@@ -630,8 +611,7 @@ ao team status cm-grind      # each member with its state, lane and report line
 `ao team start` is **all or nothing**: every check runs before any session is created, so a bad
 definition costs you nothing. A name a **live** session already holds refuses the whole start; a
 name an exited or closed session holds is **superseded**, which is what makes `start` the restart
-too. `-p/--profile` overrides the profile for every session in the team. A start whose every
-member's lane holds nothing to pick is refused, saying so; `--anyway` starts it all the same.
+too. `-p/--profile` overrides the profile for every session in the team.
 
 Then, per session:
 

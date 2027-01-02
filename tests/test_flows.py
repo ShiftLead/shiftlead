@@ -1770,7 +1770,7 @@ def test_start_after_a_rename_succeeds_each_orphan_and_marks_each_removal_first(
     for s in state["sessions"]:
         s["state"] = "closed"
     by["grind-2"]["relaunch"] = {"at": "x", "name": "mill-2"}  # an Apply ran: grind-2 holds mill-2
-    assert cli.main(["--json", "team", "start", "ao-grind", "--anyway"]) == 0
+    assert cli.main(["--json", "team", "start", "ao-grind"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["moved"] == ["grind-2 → mill-2", "grind-1 → mill-1", "hunt removed"]
     acts = [(m, p) for m, p in state["calls"] if m in ("create", "relaunch")]
@@ -1799,11 +1799,11 @@ def test_start_after_a_rename_is_a_persons_and_never_beside_a_live_orphan(
     for s in state["sessions"]:
         s["state"] = "closed"
     monkeypatch.setenv("SHIFTLEAD_SESSION", "ao-shiftlead-orc-ao")
-    assert cli.main(["team", "start", "ao-grind", "--anyway"]) == 1
+    assert cli.main(["team", "start", "ao-grind"]) == 1
     assert "a person's Start or Apply takes those, never a session's" in capsys.readouterr().err
     monkeypatch.delenv("SHIFTLEAD_SESSION")
     {s["name"]: s for s in state["sessions"]}["grind-1"]["state"] = "working"
-    assert cli.main(["team", "start", "ao-grind", "--anyway"]) == 1
+    assert cli.main(["team", "start", "ao-grind"]) == 1
     assert "grind-1 still running: a live team takes a rename or a removal by Apply" in capsys.readouterr().err
     assert not [m for m, _ in state["calls"] if m in ("create", "relaunch", "close")]
 

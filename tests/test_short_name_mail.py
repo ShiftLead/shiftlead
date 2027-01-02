@@ -86,17 +86,6 @@ async def test_a_gone_askers_live_check_is_found_by_the_old_number(agent, tmp_pa
     assert agent._live_check(str(root), "TD-006")
 
 
-async def test_a_release_held_under_the_old_number_is_respelled(agent, tmp_path):
-    await park_ticks(agent)
-    s = _checkout_session(agent, tmp_path, "r", "SL-006")
-    s.released = {"TD-006": {"at_drop": "a", "told": "a"}}
-    try:
-        assert agent._respell_claims(str(tmp_path / "r"))
-        assert list(s.released) == ["SL-006"]
-    finally:
-        agent.sessions.pop(s.id)
-
-
 @pytest.mark.parametrize("typed, stored", [("r#TD-6", "r#SL-006"), ("r#SL-6", "r#SL-006")])
 async def test_an_about_typed_with_its_repo_is_stored_as_the_entry_is_spelled(agent, tmp_path, typed, stored):
     await park_ticks(agent)

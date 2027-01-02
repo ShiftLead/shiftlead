@@ -189,7 +189,6 @@ async def test_a_pass_that_logs_its_own_fault_is_counted_as_a_step_that_failed(a
 @pytest.mark.parametrize(
     ("name", "step", "inner", "clock"),
     [
-        ("sampling the teams' shape", "_shape_tick", "_shape_pass", "_shape_at"),
         ("comparing the seat tools' versions", "_version_notes", "_compare_versions", "_version_read_at"),
         ("starting the hourly sweep", "_due_sweep", "_sweep_snapshot", "_pruned_at"),
         ("reading the adapters' setup notes", "_setup_notes", "_system_note", "_setup_read_at"),

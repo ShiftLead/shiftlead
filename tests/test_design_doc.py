@@ -310,7 +310,6 @@ _UNBUILT_1920 = [
     ("4.5", "(teal *waiting*, indigo *yours*, the latter", "TD-1952"),
     ("4.5a", "| display only (TD-1920", "TD-1951"),
     ("4.5a", "its indigo", "TD-1952"),
-    ("4.5a", "a settling, claimed or waiting row, and a person's step (TD-1920", "TD-1951"),
     ("4.5a", "so a card whose one item is a step draws the header's (TD-1920", "TD-1951"),
     ("glossary", "(design §4.4 *The card's status*, TD-1920", "TD-1951"),
     ("glossary", "its indigo", "TD-1952"),

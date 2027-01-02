@@ -4140,7 +4140,7 @@
           refusedOn = true;
           const m = e.message || String(e);
           // the ask possibly sent or the Done refused: *hand-off not finished*; the keyless and failed-look words as
-          // the route gives them; a refusal before anything was sent (no lane to fall back to either) wrote nothing
+          // the route gives them; a refusal before anything was sent (nothing to fall back to either) wrote nothing
           const words = /^(sent without its key|could not check whether this was handed)/.test(m) ? m
             : /^(the hand-off may have been sent|handed to )/.test(m) ? `hand-off not finished: ${m}` : `not handed: ${m}`;
           say(words);
@@ -5461,11 +5461,6 @@
   // `groups` null means the flat grid: one unnamed section, no header anywhere. A part left out of an item keeps
   // what is drawn, and an empty one takes it away (§4.5 *What an open page is sent*): the list comes whole, each
   // part only where it differs from what this page was last sent.
-  // `html` as the browser would write it back is what `el` is (`AO.putHtml`'s comparison, for one element)
-  function sameElement(el, html) {
-    const t = document.createElement("template"); t.innerHTML = html.trim();
-    return !!t.content.firstElementChild && t.content.firstElementChild.outerHTML === el.outerHTML;
-  }
   function elementOf(html) {
     const t = document.createElement("template"); t.innerHTML = html.trim();
     return t.content.firstElementChild;
@@ -5553,15 +5548,6 @@
       else if (g.facet !== undefined && sum) putFacet(sum, g.facet);
       const grid = $(".grid", sec);
       (g.ids || []).forEach((id) => { const c = $(`#card-${CSS.escape(id)}`); if (c && c.parentElement !== grid) grid.appendChild(c); });
-      // each member's lane count (TD-484): a sibling's claim moves this card's count with no delta of its own
-      Object.entries(g.lanes || {}).forEach(([id, html]) => {
-        const pill = $(`#card-${CSS.escape(id)} .r1 .pill`); if (!pill) return;
-        const old = $(".lanecount", pill);
-        if (old ? old.outerHTML === html || sameElement(old, html) : !html) return;
-        drawnSums().delete("card:" + id);  // what its pill shows moves, so the card is no longer the load's
-        if (old) old.remove();
-        if (html) pill.insertAdjacentHTML("beforeend", html);
-      });
       // the team's + card (TD-379): drawn by the server on a defined team, kept as it is, gone with the definition
       const plus = $(".sc.plus", grid);
       if (g.plus && !plus) { const tpl = document.createElement("template"); tpl.innerHTML = g.plus.trim(); grid.appendChild(tpl.content.firstElementChild); }
@@ -5715,8 +5701,6 @@
     // oxlint-disable-next-line complexity -- TD-3738
     box.addEventListener("click", (e) => {
       const b = e.target.closest("[data-team-act]");
-      // a Start reads the lanes first (TD-265)
-      if (b && b.dataset.teamAct === "start") return startPress(b);
       if (b) return b.dataset.confirm && !confirm(b.dataset.confirm) ? undefined : teamAct(b.dataset.team, b.dataset.teamAct, b);
       const fa = e.target.closest("[data-forget-all]");
       if (fa) return confirm(fa.dataset.confirm) ? forgetAll(fa) : undefined;
@@ -6073,47 +6057,6 @@
     if (word === null) deletingTeams.delete(team); else deletingTeams.set(team, word);
     syncTeamPresses();
   };
-  // design §4.5a team card **Start** (TD-262, built by TD-265; TD-563): what every lane the start creates —
-  // the members', the manager's where it has one — holds is read on
-  // the press. Every lane empty opens the Start anyway / Cancel dialog in place of starting — one
-  // confirm; otherwise the Start's own confirm, where it has one, carries the lane line, and the start's toast
-  // says it. A ledger that cannot be read opens nothing.
-  // oxlint-disable-next-line complexity -- TD-3738
-  async function startPress(b) {
-    const name = b.dataset.team;
-    if (pendingTeams.has(name) || b.dataset.reading) return;  // one press at a time, the read included
-    b.dataset.reading = "1";
-    let picks = null;
-    try {
-      const r = await fetch(`/api/teams/${encodeURIComponent(name)}/lanes`);
-      if (r.ok) picks = await r.json();
-    } catch (e) {
-    } finally {
-      delete b.dataset.reading;
-    }
-    const line = (picks && picks.line) || "";
-    // what no lane will take (§4.5a team card **Start**, TD-1573, built by TD-1687): every confirm carries it
-    const noLane = (picks && picks.no_lane_line) || "";
-    const said = [line, noLane].filter(Boolean).join(" ");
-    if (picks && picks.empty) {
-      const dlg = $("#startdlg");
-      $("#starthead").textContent = `Start ${name}?`;
-      $("#starttext").textContent = "Nothing to pick: every lane is empty, so its members will have no work to take.";
-      // the definition's renames and removals (§4.9, TD-706)
-      $("#startmoved").textContent = b.dataset.moved || "";
-      $("#startmoved").hidden = !b.dataset.moved;
-      $("#startlanes").textContent = line;
-      $("#startnolane").textContent = noLane;  // under the lane line
-      $("#startnolane").hidden = !noLane;
-      if (dlg.open) return;
-      dlg.returnValue = "";
-      dlg.addEventListener("close", () => { if (dlg.returnValue === "go") teamAct(name, "start", b, true, said); }, { once: true });
-      return dlg.showModal();
-    }
-    if (b.dataset.confirm && !confirm(b.dataset.confirm + (said ? `\n\n${said}` : ""))) return;
-    return teamAct(name, "start", b, false, said);
-  }
-
   // design §4.5a team card **flow changed — Apply** (§4.9c *Switching*, TD-309): `ao team flow <team>
   // --apply`'s act, one toast per member it applied, skipped or left with a reader, in its own words
   async function flowApply(btn) {
@@ -6146,7 +6089,7 @@
     if (o.feature) AO.toast(`${name}: Add entry's feature now opens a ${o.feature}`, true);
   };
 
-  async function teamAct(name, what, btn, anyway = false, lanes = "") {
+  async function teamAct(name, what, btn) {
     if (pendingTeams.has(name)) return;
     pendingTeams.add(name);
     const stop = what !== "start";
@@ -6158,12 +6101,11 @@
     try {
       // a Start is sent as an operation (§4.4 *A press is an operation*, TD-4309): it may wait on the code host. A
       // refusal or a failure is thrown in the agent's words, and toasted below (design §4.5 "Errors")
-      const o = await AO.teamPost(url, { now: what === "stopnow", anyway }, {
+      const o = await AO.teamPost(url, { now: what === "stopnow" }, {
         clock, op: !stop, running: () => { startingTeams.add(name); syncTeamPresses(); },
       });
       AO.toast(o.text || o.change || `${name}: ${(o.sessions || []).length} session${(o.sessions || []).length === 1 ? "" : "s"} started`, true);
       (o.moved || []).forEach((l) => AO.toast(`${name}: ${l}`, true));  // the definition's renames and removals (TD-706)
-      if (lanes) AO.toast(`${name}: ${lanes}`, true);  // what the lanes held at the press (TD-265)
       // The same two things `ao team start|stop` says and a request could not: a member the
       // definition starts interactive is out of its manager's reach (design §9 invariant 5), and the
       // manager's own stop happens after the response (review of PR #124).
@@ -12765,7 +12707,7 @@
       if (card && card.classList.contains("folded")) toggleSec(card);
       else if (!card && !row.dataset.list && !row.closest("#board")) return;
       else if (!card && row.dataset.list && row.classList.contains("folded")) unfold(row.dataset.list);
-      const fold = row.closest("details.bfold"); if (fold && !fold.open) $("summary", fold).click();  // For you's *no lane takes these*
+      const fold = row.closest("details.bfold"); if (fold && !fold.open) $("summary", fold).click();  // For you's *no stage takes these*
       row.scrollIntoView({ block: "center" });
     }
     // `#debt-<kind>`: the board names the column or the fold that holds that kind, and its first row there

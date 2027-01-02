@@ -18,7 +18,6 @@
     <div class="crow"><span class="kind">Technical debt</span>{% if led.n is none %}<span class="meta dim" title="{{ led.error or 'not read yet' }}">could not look</span>{% else %}
       <a class="cfig" href="{{ r.url }}#debt"><b>{{ led.n }}</b> open</a>{% for b in led.priority %}<span class="cdot">·</span><a class="cfig" href="{{ r.url }}#debt" title="{{ b.n }} {{ b.label }}"><i class="csw p-{{ b.key }}"></i>{{ b.n }} {{ b.label | lower }}</a>{% endfor %}
       {%- if led.error %}<span class="meta dim" title="{{ led.error }}">· the last read failed</span>{% endif %}{% endif %}
-      {%- if led.lanes %}<span class="tipmark" tabindex="0" role="img" aria-label="{{ led.lanes.text }}" title="{{ led.lanes.text }}">i</span>{% endif %}
       <button class="btn sm ghost" type="button" data-addentry="{{ r.name }}" title="add entries to this repo, in your own words">Add entry…</button></div>
     <div class="crow"><span class="kind">Pull requests</span>{% if p.n is none %}<span class="meta dim" title="{{ p.error or 'not read yet' }}">could not look</span>{% else %}
       <a class="cfig" href="{{ r.url }}#prs"><b>{{ p.n }}</b> open</a>

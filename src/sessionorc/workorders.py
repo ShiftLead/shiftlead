@@ -2,7 +2,7 @@
 *decided* item of a repo's attention board, listed by the repo reading beside the ledger's entries
 as **`board:<8 hex>`** — the last eight hex digits of the item's id (`YYYY-MM-DD-<8 hex>`, ledgerboard v3.0,
 TD-1881), which a snooze, a reply and the decide itself leave unchanged, and which a split v2 item keeps from its
-old `board:<key>` — pickable, High, in every `free-pick` lane of a team servicing the repo,
+old `board:<key>` — pickable, High,
 until a session closes the item.
 
 The board is read in-process through the vendored package `sessionorc.ledgerboard` (design §8 *Which side a thing
@@ -747,8 +747,8 @@ def read(root: str | Path, *, fetch: bool = True) -> dict[str, Any]:
 
 
 def entry(order: dict[str, Any]) -> dict[str, Any]:
-    """A work order as the lanes and the pages read an entry (§4.4 *Repo facts*): High, pickable,
-    `free-pick`'s kind, no owner — `owner:<word>` never narrows one out (§6 rule 6) — and marked
+    """A work order as the pages read an entry (§4.4 *Repo facts*): High, pickable,
+    no owner, and marked
     `work_order`, so a reader that counts the ledger's priorities can leave it out."""
     return {
         "id": order["id"],
@@ -769,9 +769,6 @@ def entry(order: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-# the fields the join writes on a stored order (§6 rule 6 *save a design's answer*, TD-1705); `owner` is `entry()`'s own
-ROUTED = ("lane", "design", "owner", "for")
-ROUTE_WORDS = ("claimed", "done")  # a designer's own word on its design that makes it the order's `for`
 _BARE_TD_RE = re.compile(entryid.ID)  # this repo's own entry: another repo's design is never routed here
 
 
@@ -784,69 +781,6 @@ def design_of(order: dict[str, Any]) -> str | None:
     if ref is None or gate is None or not gate.startswith("decision (") or not _BARE_TD_RE.fullmatch(ref):
         return None
     return ref
-
-
-def _routed(order: dict[str, Any], designs: dict[str, dict[str, Any]], designers: list[dict[str, Any]]) -> dict:
-    """The routed fields one order should carry (`join`): `{owner: ""}` for one that stays `free-pick`'s."""
-    d = design_of(order)
-    if d is None or d not in designs:
-        return {"owner": ""}
-    owner = str(designs[d].get("owner") or "")
-    probe = {**{k: v for k, v in order.items() if k not in ROUTED}, "lane": "design-first", "owner": owner}
-    dec = order.get("decided") if isinstance(order.get("decided"), dict) else {}
-    answer = {"text": str(dec.get("text") or ""), "date": dec.get("date")}
-    reach = [
-        x
-        for x in designers
-        if ledger.lane_matches(list(x.get("lane") or []), probe, None, x.get("id"))
-        and ((x.get("released") or {}).get(order["id"]) or {}).get("at_drop") != answer
-    ]
-    if not reach:
-        return {"owner": ""}
-    words = [(str(w[1]), x["id"]) for x in reach if (w := (x.get("words") or {}).get(d)) and w[0] in ROUTE_WORDS]
-    got = {"lane": "design-first", "design": d, "owner": owner}
-    return {**got, "for": max(words)[1]} if words else got
-
-
-def join(
-    orders: list[dict[str, Any]], entries: list[dict[str, Any]], designers: list[dict[str, Any]]
-) -> list[dict[str, Any]]:
-    """The board's stored orders (`entry()`'s) with a design's answer routed (design §6 rule 6 *save a design's
-    answer*, TD-1705): a decided line whose one `Context:` gate is `TD-n decision (<who>)` (`design_of`), TD-n an
-    open `Kind: design-first` entry of `entries`, goes to the `design-first` lanes where the repo has a designer to
-    reach — `designers`, each `{id, lane, released, words}` as the tick reads them: its address, its lane, its
-    `released` marks, and its newest progress word on each ref along its line of successors as `(status, at)`. One
-    whose lane takes the order and whose `released` mark for it was not written at its present answer is to reach.
-    A routed order carries `lane: "design-first"`, `design`, `owner` (the design's `Owner:`) and, where a designer
-    to reach last said `claimed` or `done` on the design, `for`: the newest such designer's address. Any other
-    order carries none of them, its `owner` `entry()`'s empty one. An order whose fields already read so is the
-    same object, so a caller that compares sees no change."""
-    designs = {str(e["id"]): e for e in entries if isinstance(e, dict) and e.get("kind") == "design-first"}
-    out = []
-    for o in orders:
-        if not isinstance(o, dict) or not o.get("id"):
-            out.append(o)
-            continue
-        want = _routed(o, designs, designers)
-        cur = {k: o[k] for k in ROUTED if k in o}
-        out.append(o if cur == want else {**{k: v for k, v in o.items() if k not in ROUTED}, **want})
-    return out
-
-
-def carry(orders: list[dict[str, Any]], was: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """`orders` with the routed fields `was` holds for each id (`ROUTED`), where the join cannot be made (a ledger
-    reading that carries `error`, TD-1705): a fresh read of the board keeps the stored routing, an order `was` does
-    not hold keeps its own fields, and one whose fields already read so is the same object."""
-    by_id = {o["id"]: o for o in was if isinstance(o, dict) and o.get("id")}
-    out = []
-    for o in orders:
-        old = by_id.get(o.get("id")) if isinstance(o, dict) else None
-        if old is None:
-            out.append(o)
-            continue
-        want, cur = {k: old[k] for k in ROUTED if k in old}, {k: o[k] for k in ROUTED if k in o}
-        out.append(o if want == cur else {**{k: v for k, v in o.items() if k not in ROUTED}, **want})
-    return out
 
 
 def shown_board(root: str | Path, *, fetch: bool = True) -> tuple[ledgerboard.Board | None, str]:
@@ -994,7 +928,7 @@ def holds_pr(record: Any, pr: dict[str, Any]) -> bool:
 
 
 def serviced(root: str | Path, records: Iterable[Any], homes: Mapping[str, Any] | None = None) -> bool:
-    """Whether a team services the repo at `root` (design §4.4 *In a team's lanes*): one of its records, live or
+    """Whether a team services the repo at `root` (design §4.4 *Repo facts*): one of its records, live or
     ended and never one resumed as another, carries a team. `records` are the home's `Session`s or a page's mappings.
     Where another home is listed (`homes`, the repo reading's `homes`, `{services: bool}`), a started team of any
     listed home not on another account services it instead (§4.4c *Work that belongs to no team*)."""
@@ -1310,18 +1244,16 @@ def pr_note(pr: dict[str, Any]) -> str:
 
 
 def pr_order(pr: dict[str, Any], priorities: dict[str, str] | None = None) -> dict[str, Any]:
-    """A red PR nobody holds as the lanes and the pages read an entry: `pr:<n>`, the PR's title, High, pickable, its
-    `Context` the URL and the failing checks. `pr_order` marks it, and every `free-pick` lane takes it: the grinders'
-    pick list (§4.9b *No anchor seat*, TD-757). A sync PR's (TD-684) is marked `sync`, with `sync_since`, its
-    `reason` (`sync_reason`), which is its `Context` beside the URL, and the reading's `fork` (`true|false`; a fork's
-    sync is still an order, the person's, and a seat takes no fork's). A lifts PR's (TD-3509) is marked `lifts`, the
-    gates its body names, with `lifts_since` and `lifts_why`; its priority is the highest among the entries it lifts
-    in `priorities` (the repo's ledger, by id, lower-case as the reading keeps it), High where one is not there, and
-    its `Context` the URL and why it is open. A sweep PR's (TD-1854) is marked `sweep`, with `sweep_since`, Medium,
-    its `Context` the URL and *the gate sweep's board items*; a record PR's (TD-2222) the same, its mark `record` and
-    its `Context` *the gate sweep's record of designs' Go* (`sweep_words`). A handed-over PR's (TD-3162) is marked
-    `handed`, with `handed_since` and its `reason` (`handed_reason`), High, its `Context` the URL and *handed over:
-    <reason>*."""
+    """A red PR nobody holds as the pages read an entry: `pr:<n>`, the PR's title, High, pickable, its `Context` the URL
+    and the failing checks. `pr_order` marks it. A sync PR's (TD-684) is marked `sync`, with `sync_since`, its `reason`
+    (`sync_reason`), which is its `Context` beside the URL, and the reading's `fork` (`true|false`; a fork's sync is
+    still an order, the person's, and a seat takes no fork's). A lifts PR's (TD-3509) is marked `lifts`, the gates its
+    body names, with `lifts_since` and `lifts_why`; its priority is the highest among the entries it lifts in
+    `priorities` (the repo's ledger, by id, lower-case as the reading keeps it), High where one is not there, and its
+    `Context` the URL and why it is open. A sweep PR's (TD-1854) is marked `sweep`, with `sweep_since`, Medium, its
+    `Context` the URL and *the gate sweep's board items*; a record PR's (TD-2222) the same, its mark `record` and its
+    `Context` *the gate sweep's record of designs' Go* (`sweep_words`). A handed-over PR's (TD-3162) is marked `handed`,
+    with `handed_since` and its `reason` (`handed_reason`), High, its `Context` the URL and *handed over: <reason>*."""
     failing = list(pr.get("failing") or [])
     sync = is_sync_order(pr)
     lifts = not sync and is_lifts_order(pr)

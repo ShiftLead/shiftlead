@@ -22,7 +22,6 @@ from test_ui_events_readings import org_yml
 from test_ui_waiting_wiring import NOW, member, reading
 
 from sessionorc.client import AgentError, AgentUnavailable
-from shiftlead import teamrun
 from shiftlead.ui import app as ui
 from shiftlead.ui import counts as counts_mod
 from shiftlead.ui import fanout, timing
@@ -138,7 +137,6 @@ def home(tmp_path, monkeypatch):
     fake = Home(tmp_path)
     (h / "org.yml").write_text(org_yml(fake.root))
     monkeypatch.setattr(ui, "LocalClient", fake.client())
-    monkeypatch.setattr(teamrun, "lanes", lambda call, org, name, host: None)
     return fake
 
 

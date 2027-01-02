@@ -141,7 +141,6 @@ def test_a_board_lines_own_lines_search_only_what_they_name():
         inbox.board_waiting_on({"repo": "r"}, [], NOW),
         inbox.queue_mod.applying_words({"act": "decide"}),
         "waiting on kit — holds TD-9",
-        "pickable by ao-grind · for ox · ao-grind stopped — Start it",
     ]
     for waiting in words:
         row = {"row": "board", "key": "k1", "card": {"sentence": "zebra"}, "stale_line": line["stale_line"],
@@ -149,7 +148,6 @@ def test_a_board_lines_own_lines_search_only_what_they_name():
         text = _nothing_of_ours(row, "waiting")
         assert "dec 19" in text and "td-7" in text
     assert inbox._waiting_names(words[2]) == "kit TD-9"
-    assert inbox._waiting_names(words[3]).split() == ["ao-grind", "ox", "ao-grind"]
     assert inbox._waiting_names(inbox.queue_mod.applying_words({"act": "decide", "actor": "kit"})) == "kit"
     assert inbox._early_names("once its event lands") == ""
     assert inbox._early_names("once TD-7 and 2 more close") == "TD-7"
@@ -328,7 +326,7 @@ def test_a_cards_own_words_search_only_what_they_name():
     waits = {"group": "waiting", "top": {"qid": "r#TD-1"}, "wait": {"phrase": "waits on the build is live"}}
     assert any("the build is live" in s for _, s, _ in cardfind._own_words(waits))
     assert cardfind._wait_names("blocked: TD-7 and TD-9 block each other") == "TD-7 TD-9"
-    assert cardfind._wait_names("blocked: no lane takes it") == ""
+    assert cardfind._wait_names("blocked: no session takes it") == ""
 
 
 def _answer(view, q):

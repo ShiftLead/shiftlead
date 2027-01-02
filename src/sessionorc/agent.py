@@ -318,7 +318,6 @@ from sessionorc.agent_remote import RemoteMixin
 from sessionorc.agent_scale import ScaleMixin
 from sessionorc.agent_serve import ServeMixin
 from sessionorc.agent_settings import SettingsMixin
-from sessionorc.agent_shape import ShapeMixin
 from sessionorc.agent_sorter import SorterMixin, read_state
 from sessionorc.agent_spend import SpendMixin
 from sessionorc.agent_stage import FLOW, StageMixin, home_call
@@ -704,7 +703,6 @@ class HostAgent(
     LiftsMixin,
     NumbersMixin,
     SpendMixin,
-    ShapeMixin,
     ScaleMixin,
     StepsMixin,
     IdsMixin,
@@ -1299,7 +1297,6 @@ class HostAgent(
         # hold asks for no build*, TD-3580): said with the counts by the RPC and the event, never in a press's answer
         self._queue_q = time.time_ns() // 1_000_000
         self._rank_init()  # the rank's intents and their flush (§4.4 *A move lands*, TD-769)
-        self._shape_init()  # the teams' shape, sampled once a minute (§4.4 *Team shape*, TD-834)
         self._steps_init()  # what the tick's steps did (§4.4 *One step's fault is not the tick's*, TD-3443)
         self._scale_init()  # rule 14's readings of the worker lines that scale (§6 rule 14, TD-1546)
         # The home's own `host` record (§6 *Balance*, TD-239): a team's balance mark, kept in `host.json`.
@@ -3190,7 +3187,7 @@ class HostAgent(
 
     def _carry(self, old: Session, new: Session, *, mark: bool = True) -> None:
         """The home's half of a succession across names (design §4.9, TD-706): `old`'s claims in progress
-        and its `released` marks copied onto `new`, so the lease and the marks hold across the name;
+        copied onto `new`, so the lease holds across the name;
         every record of this host and every launch record whose `controllers` name the old address name
         the new one, so a renamed lead is still each member's controller (a node's own records take
         theirs at their node, routed by `_carry_controllers` from the rewritten launch record, TD-712).
@@ -3205,8 +3202,6 @@ class HostAgent(
             *new.progress,
             *(copy.deepcopy(e) for e in old.progress if e.status == "claimed" and e.ref not in held),
         ]
-        if old.released:
-            new.released = copy.deepcopy(old.released)  # a dropped work order stays dropped (TD-1706)
         for r in self.sessions.values():
             if r is not old and a in r.controllers:
                 r.controllers = list(dict.fromkeys(b if c == a else c for c in r.controllers))
@@ -6109,7 +6104,6 @@ class HostAgent(
         claimed_at = next(
             (e.at for e in s.progress if entryid.same(e.ref, entry.ref, mine) and e.status == "claimed"), None
         )
-        was = next((e.status for e in s.progress if entryid.same(e.ref, entry.ref, mine)), None)
         applied = s.report_progress(entry)
         if applied and status == "done" and entry.source == "declared" and self.mode != "node":
             try:
@@ -6120,21 +6114,9 @@ class HostAgent(
             # a session that claims something went on after all — both endings are taken back
             # (§4.9a; `restart_wanted` since TD-083), and a controller must not act on a stale one
             s.out_of_work = s.restart_wanted = None
-            if s.released and entry.ref in s.released:  # taken again: its next release is a new one (TD-1706)
-                s.released = {i: m for i, m in s.released.items() if i != entry.ref} or None
             self._scale_claimed(s)  # rule 14: a member's claim reads its line at the next tick (TD-1546)
             if s.balance_refused and not self._balance_of(s):
                 s.balance_refused = None  # the line cleared and the member claimed: nothing left to ring
-        if (
-            applied
-            and status == "dropped"
-            and was != "dropped"
-            and entry.source == "declared"
-            and self._is_self(s, caller)
-        ):
-            # a work order the member let go itself gets the `released` mark (§6 rule 6, TD-1706):
-            # only its own drop, never a person's or another session's of its claim, which read the same here
-            self._release(s, entry.ref)
         if applied and status == "dropped" and entry.source == "declared" and mail.as_person(caller, self._graph()):
             # §4.5a *Reports* → Drop, §4.10 (TD-150 slice 3): the session is told its lease went, by a
             # `system` note that wakes it as a person's act does — else it works on, holding nothing

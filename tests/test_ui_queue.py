@@ -47,7 +47,7 @@ def card(top: dict, rows=(), group="up_next", place=None, status="ready", **kw) 
     done = sum(1 for r in rows if r["archived"])
     return {"id": top["qid"], "key": "0i", "lined": True, "top": {**top, "parent": None, "depth": 0, "after": []},
             "rows": list(rows), "done": done, "of": len(members) + done, "status": status, "group": group, "place": place,
-            "order": members, "repos": sorted({top["repo"], *(r["repo"] for r in rows)}), "passed_over": [], **kw}  # fmt: skip
+            "order": members, "repos": sorted({top["repo"], *(r["repo"] for r in rows)}), **kw}  # fmt: skip
 
 
 def done_entry(tid: str, title: str, closed: str, pr: int, resolved: str = "", repo: str = "s") -> dict:
@@ -971,18 +971,6 @@ def test_the_page_draws_the_filter_row_and_hides_what_a_pick_hides(tmp_path, mon
     part = c.get("/queue?part=1").text
     assert 'id="qfilters"' not in part and ">Queue<" not in part
     assert '<span id="qcounts" hidden data-sent="/queue"></span>' in part
-
-
-def test_a_passed_over_flag_is_drawn_on_its_card(tmp_path, monkeypatch):
-    q = queue()
-    q["cards"][1]["passed_over"] = [
-        {"by": "g1", "name": "grinder-1", "holding": "s#TD-10", "ids": ["s#TD-20"], "why": "TD-10 first"}
-    ]
-    html = client(monkeypatch, tmp_path, fake(q)).get("/queue").text
-    card20 = html[html.index('data-card="s#TD-20"') : html.index('data-card="s#TD-30"')]
-    assert "Passed over by grinder-1: TD-10 first" in card20
-    # the reading flags no card for a waiting row (`sessionorc.queue._passed_over`): none is drawn without one
-    assert "Passed over" not in html[html.index('data-card="s#TD-30"') :]
 
 
 def test_the_message_page_returns_to_the_queue_for_an_item_drawn_there(tmp_path, monkeypatch):

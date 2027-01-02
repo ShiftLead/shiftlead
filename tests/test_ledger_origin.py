@@ -104,8 +104,7 @@ def test_an_entry_merged_on_origin_reads_after_the_fetch_without_the_pull(tmp_pa
     assert card["status"] != "needs you"
     rows = [r.get("id") for g in ledger_for_you(repos, [])["groups"] for r in g["rows"]]
     assert "TD-001" not in rows
-    lanes = ledger.in_lanes(led["entries"], [{"id": "w", "name": "w", "lane": ["free-pick"]}])
-    assert lanes is not None and "TD-001" in lanes["pickable"]
+    assert ledger.classify(next(e for e in led["entries"] if e["id"] == "TD-001"))["counts"] == "pickable"
 
 
 def test_an_entry_archived_on_origin_reads_archived_once_beside_an_uncommitted_edit(tmp_path):

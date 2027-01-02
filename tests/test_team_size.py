@@ -226,7 +226,7 @@ def test_a_lowered_size_on_a_stopped_team_is_a_removal_start_marks(world, tmp_pa
     _, removals = teamrun.renames(plan, state["sessions"])
     assert [r["name"] for r in removals] == ["grind-2"]
     state["calls"].clear()
-    assert cli.main(["--json", "team", "start", "ao-grind", "--anyway"]) == 0
+    assert cli.main(["--json", "team", "start", "ao-grind"]) == 0
     acts = [(m, p) for m, p in state["calls"] if m in ("create", "relaunch")]
     assert acts[0] == ("relaunch", {"id": "ao-shiftlead-grind-2", "sit_out": True, "dropped": True})
     assert "grind-2" not in {p["name"] for m, p in acts if m == "create"}

@@ -1,6 +1,6 @@
 """An entry says what it waits for (design §4.4, TD-715, built by TD-716 slice 1; its gates since TD-1395,
 the `**Waits:**` line no longer read since TD-1398): the home's `waiting` mark while a gate stands, no lane
-taking a waiting entry, `in_lanes` counting it apart, and a claim on it refused unless forced."""
+taking a waiting entry, and a claim on it refused unless forced."""
 
 from __future__ import annotations
 
@@ -16,6 +16,11 @@ NOW = datetime.now(UTC)
 TODAY = NOW.date()  # a wait's day is a UTC day (TD-1395)
 TOMORROW = (TODAY + timedelta(days=1)).isoformat()
 GRINDER = ["free-pick", "owner:grinder"]
+
+
+def _takes(entry) -> bool:
+    """Whether nothing keeps a session from the entry (`ledger.classify`)."""
+    return not ledger.classify(entry)["held"]
 
 
 def _entry(n: int, waits: str = "") -> str:
@@ -42,7 +47,7 @@ def test_a_waits_line_still_standing_is_not_read():
     head = "## TD-001: entry 1\n\n**Priority:** Medium\n**Owner:** grinder\n**Kind:** build\n"
     got = _read(head + f"**Waits:** until {TOMORROW} — CI\n**Status:** Open\n\n**Why:** a reason.\n")["TD-001"]
     assert "waits" not in got and "waiting" not in got and got["pickable"] == "yes"
-    assert ledger.lane_matches(GRINDER, got) and ledger.flags([got]) == []
+    assert _takes(got) and ledger.flags([got]) == []
     assert not hasattr(ledger, "waits_of") and settle.wait_refusal(got) is None
 
 
@@ -56,23 +61,10 @@ def test_a_wait_stands_until_its_day_and_an_event_until_the_gate_goes():
     assert "waiting" not in _read(_entry(2))["TD-002"], "the gate lifted: no wait"
 
 
-def test_a_waiting_entry_matches_no_lane_and_is_counted_apart():
+def test_no_session_takes_a_waiting_entry():
     got = _read(_entry(1), _entry(2, f"until {TOMORROW} — CI"), _entry(3, "event — a sync"))
-    entries = list(got.values())
-    assert ledger.lane_matches(GRINDER, got["TD-001"]) and not ledger.lane_matches(GRINDER, got["TD-002"])
+    assert _takes(got["TD-001"]) and not _takes(got["TD-002"])
     assert got["TD-002"]["for_page"] == "pickable", "its page kind is unchanged"
-    records = [
-        {"id": "w1", "name": "w1", "lane": GRINDER, "state": "idle", "out_of_work": {"at": "x"}},
-        {"id": "w2", "name": "w2", "lane": GRINDER, "state": "idle"},
-    ]
-    lanes = ledger.in_lanes(entries, records, held={"TD-001"})
-    assert lanes["pickable"] == ["TD-001"] and lanes["rest"] == []
-    assert lanes["waiting"] == {"until": ["TD-002"], "event": ["TD-003"]}
-    assert lanes["members"][0]["ids"] == [] and lanes["members"][0]["waiting"] == ["TD-002", "TD-003"]
-    assert lanes["out_of_work"] == [], "a member whose lane only waits is not out of work with n"
-    assert lanes["out_of_work_waiting"] == [{"id": "w1", "name": "w1", "waiting": ["TD-002", "TD-003"]}]
-    free = ledger.in_lanes(entries, records)
-    assert free["out_of_work"] == [{"id": "w1", "name": "w1", "ids": ["TD-001"]}] and free["out_of_work_waiting"] == []
 
 
 def test_a_wait_is_marked_with_no_settle_record():
@@ -116,11 +108,3 @@ async def test_a_second_write_on_a_claimed_waiting_entry_is_not_refused(agent, t
         await person.call("progress", id=g, ref="TD-002", status="claimed", force=True)
         await person.call("progress", id=g, ref="TD-002", status="done", why="built")  # no refusal, no force
         assert [(e.ref, e.status) for e in agent.sessions[g].progress] == [("TD-002", "done")]
-
-
-def test_a_held_waiting_entry_is_in_no_members_waiting():
-    got = _read(_entry(1, f"until {TOMORROW} — CI"), _entry(2, "event — a sync"))
-    records = [{"id": "w1", "name": "w1", "lane": GRINDER, "state": "idle", "out_of_work": {"at": "x"}}]
-    lanes = ledger.in_lanes(list(got.values()), records, held={"TD-001"})
-    assert lanes["members"][0]["waiting"] == ["TD-002"]
-    assert lanes["out_of_work_waiting"] == [{"id": "w1", "name": "w1", "waiting": ["TD-002"]}]

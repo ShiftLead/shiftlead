@@ -10,16 +10,33 @@ import gzip
 import threading
 
 from fastapi.testclient import TestClient
-from test_ui_shape import fake
 
 GZ = {"Accept-Encoding": "gzip"}
+
+
+class Fake:
+    """A home that answers enough for the Spend page."""
+
+    def __init__(self, *a, **k):
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    async def call(self, method, **kw):
+        if method == "list":
+            return [{"id": "c1", "team": "dc-grind"}]
+        return {"usage": {}, "host": {"name": "kmaster"}}.get(method, {})
 
 
 def client(monkeypatch, tmp_path) -> TestClient:
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     from shiftlead.ui import app as ui
 
-    monkeypatch.setattr(ui, "LocalClient", fake([]))
+    monkeypatch.setattr(ui, "LocalClient", Fake)
     return TestClient(ui.create_app())
 
 
@@ -32,14 +49,14 @@ def raw(c: TestClient, url: str, headers: dict[str, str]) -> tuple[dict[str, str
 
 def test_a_page_and_a_fragment_go_gzipped_to_a_browser_that_takes_it_and_plain_otherwise(tmp_path, monkeypatch):
     c = client(monkeypatch, tmp_path)
-    for url in ("/spend?view=shape", "/spend?view=shape&team=ao-grind&window=week&part=1"):
+    for url in ("/spend", "/spend?window=week"):
         h, body = raw(c, url, GZ)
         assert h["content-encoding"] == "gzip" and h["vary"] == "Accept-Encoding"
         page = gzip.decompress(body)
-        assert int(h["content-length"]) == len(body) < len(page) and b"shteam" in page
+        assert int(h["content-length"]) == len(body) < len(page) and b"<html" in page
         for no in ({"Accept-Encoding": "identity"}, {"Accept-Encoding": "gzip;q=0"}):
             h, plain = raw(c, url, no)
-            assert "content-encoding" not in h and h["vary"] == "Accept-Encoding" and b"shteam" in plain
+            assert "content-encoding" not in h and h["vary"] == "Accept-Encoding" and b"<html" in plain
 
 
 def test_a_body_under_a_kilobyte_and_an_encoded_one_are_sent_as_they_are(tmp_path, monkeypatch):

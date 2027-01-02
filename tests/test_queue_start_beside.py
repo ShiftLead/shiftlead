@@ -12,14 +12,10 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
-from test_queue import _cards, _entry, _repo
-from test_queue import _rec as _qrec
 from test_queue_kept_start import _ask, _kq, _press
 from test_queue_start import TAIL, _q, _rec
 from test_ui_inbox_ledger import MANAGER, _fleet, _render, _repos, _row, _start_world
 
-from sessionorc import ledger
-from sessionorc.models import Session
 from sessionorc.reports import branch_ref
 from shiftlead import repoconfig
 from shiftlead.ui.queue import beside_td, card_session, is_beside, item_start
@@ -279,21 +275,6 @@ def test_the_holder_sentence_follows_the_entries_sentence_for_every_opening():
 
 
 # -- what the row, the lanes and the Inbox read ----------------------------------------------------------------
-
-
-def test_the_row_and_the_lanes_keep_the_holders(tmp_path):
-    root, r = _repo(tmp_path, "r", [_entry(4, "held", Priority="High")])
-    mine = Session(id="p", name="with-td-4", kind="interactive", adapter="shell", dir=root, repo=root, state="working")  # type: ignore[arg-type]
-    mine.unattended = False
-    recs = [_qrec("w1", root, "TD-004"), mine]
-    (c,) = _cards({root: r}, recs)["cards"]
-    assert c["top"]["state"] == "held by w1", "the row keeps its holder's word"
-    # once the holder lets go, the entry is back in its lane while the person's session runs
-    entries = [{**e, "for_page": "pickable"} for e in r["ledger"]["entries"]]
-    worker = {"id": "w1", "name": "w1", "lane": ["free-pick"], "state": "idle"}
-    beside = {"id": "p", "name": "with-td-4", "lane": [], "state": "working"}
-    assert ledger.in_lanes(entries, [worker, beside])["pickable"] == ledger.in_lanes(entries, [worker])["pickable"]
-    assert "TD-004" in ledger.in_lanes(entries, [worker, beside])["pickable"]
 
 
 def test_the_inbox_road_opens_the_persons_own_with_td_session_first_else_the_holder(tmp_path, monkeypatch):

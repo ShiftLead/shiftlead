@@ -54,27 +54,13 @@ def test_no_record_is_no_first_shape_record():
 
 
 @pytest.mark.parametrize("marked", [True, pytest.param(False, marks=pytest.mark.first_shape)], ids=["after", "before"])
-def test_a_decided_line_names_no_lane_after_the_marker(agent, monkeypatch, marked):
-    if marked:
-        _mark()
-    agent._read_cut_over()
-    monkeypatch.setattr(stuck, "lane_records", lambda *a, **k: [])
-    order = {"id": "board:abc", "entry": {}}
-    got = agent._stuck_order({}, {}, "/r", order, [], NOW - timedelta(hours=3), NOW)
-    if marked:
-        assert got is None
-    else:
-        assert got is not None and got[0]["reason"] == {"state": "no_lane"}
-
-
-@pytest.mark.parametrize("marked", [True, pytest.param(False, marks=pytest.mark.first_shape)], ids=["after", "before"])
 def test_a_line_someone_holds_is_still_read_against_its_holder(agent, marked):
     """§4.9e takes a first-shape record out of the open-ask reading only; of a decided line it stops the lanes'."""
     if marked:
         _mark()
     agent._read_cut_over()
     order = {"id": "board:abc", "entry": {}}
-    assert agent._stuck_order({"ao-t-w": _rec()}, {}, "/r", order, ["ao-t-w"], NOW - timedelta(hours=3), NOW)
+    assert agent._stuck_order({"ao-t-w": _rec()}, order, ["ao-t-w"], NOW - timedelta(hours=3), NOW)
 
 
 def test_the_marker_date_survives_a_restart_with_an_unreadable_file(agent):
@@ -128,7 +114,7 @@ def _job(agent, why: dict | None, graph: dict | None = None, opened: timedelta =
     if why is not None:
         agent._board_waits = {"r": {"abcdef12": why}}
     order = {"id": "board:abcdef12", "entry": {}}
-    return agent._stuck_order(graph or {}, {}, "/r", order, [], NOW - opened, NOW, repo="r")
+    return agent._stuck_order(graph or {}, order, [], NOW - opened, NOW, repo="r")
 
 
 @pytest.mark.parametrize(

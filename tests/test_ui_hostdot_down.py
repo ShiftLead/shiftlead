@@ -62,12 +62,11 @@ def test_each_down_banners_sentence_is_one_child_of_its_box():
 
 SPEND_NOTES = {
     "/spend": "The host agent is not answering, so the seat ledger cannot be read.",
-    "/spend?view=shape": "The host agent is not answering, so the team's shape cannot be read.",
 }
 
 
 def test_the_spend_page_draws_its_own_note_and_no_banner(tmp_path, monkeypatch):
-    """design §4.5 screen 13 *The host agent down* (TD-3016): Spend and Shape, with no host agent, draw their own
+    """design §4.5 screen 13 *The host agent down* (TD-3016): Spend, with no host agent, draws its own
     note in the body, no down banner, and the dot down beside it; a pick's re-read (`part=1`) draws the note."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "nohome"))
     from shiftlead.ui.app import create_app
@@ -93,7 +92,7 @@ def test_the_design_quotes_the_spend_pages_notes():
         assert f"*{note}*" in ui
     assert "other server-drawn pages but Spend" in ui
     feed = " ".join((design / "4.2-state-feed.md").read_text().split())
-    assert "The Spend page, both its views, is drawn by the server too but draws no down banner" in feed
+    assert "The Spend page is drawn by the server too but draws no down banner" in feed
     assert "the Spend page's own note in its body" in (design / "4.5a-controls.md").read_text()
 
 
