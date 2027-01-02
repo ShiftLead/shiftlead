@@ -211,6 +211,10 @@ REPORT_WRITE = 5.0  # seconds a node's report may take to write before the link 
 # what it awaits
 DISPATCH_POLL = 2.0
 DISPATCH_SLOW = 60.0
+# An answer over `LARGE_ANSWER` bytes is sent by a thread, not the loop, and a client that takes nothing of it for
+# `LARGE_ANSWER_STALL` seconds has its connection closed (§4.4 *A large answer is sent by a thread*, TD-4971)
+LARGE_ANSWER = 128 * 1024
+LARGE_ANSWER_STALL = 60.0
 # An act routed to a node (§4.4a, step 4a) is answered within this, on top of any wait the act
 # itself carries (`send --wait --timeout N`): a `create` runs a worktree add and a tmux start.
 ACT_TIMEOUT = 120.0

@@ -326,6 +326,7 @@ from sessionorc.agent_steps import StepsMixin
 from sessionorc.agent_sync import SyncMixin
 from sessionorc.agent_tick import FILLED_FOR, TickMixin
 from sessionorc.agent_wake import WakeMixin
+from sessionorc.bigsend import BigSender
 from sessionorc.gitinfo import (
     REAP_STEP,
     REAP_WITHIN,
@@ -995,6 +996,7 @@ class HostAgent(
         # pastes into the middle of a `send`, where the two lines would be submitted as one.
         self._typing: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._typing_pool: ThreadPoolExecutor | None = None  # `_type`'s threads, made on first use
+        self._answers = BigSender()  # the threads large answers are sent by (§4.4, TD-4971)
         # when this host last typed a stage pass's nudge (§4.9c act 4, TD-3459): one a minute, in memory
         self._stage_nudged_at: datetime | None = None
         # (session id, key) → a keyed send still typing: its repeat awaits its outcome (§4.10, TD-806)
@@ -1512,6 +1514,7 @@ class HostAgent(
                     server.close()
                     for _, srv in link_servers:
                         srv.close()
+                    self._answers.stop()  # a thread writes on its own descriptor, which no `close` ends
                     for w in list(self._conns):
                         w.close()
         finally:
