@@ -2,17 +2,17 @@
  "id": "TD-4754",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4754",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4754",
  "pr": 7665,
- "entered_at": "2027-01-02T04:31:02Z",
+ "entered_at": "2027-01-02T04:33:47Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5ba22c136d5bf63bbf327f71711908425f0283df",
+   "head": "a652040ff7eba6a025cf94c4315bd9c63acc7f54",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T04:31:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at a652040ff7. The six findings of the last round are fixed, the screenshot and the page_widths line match the UI check, and the code removal holds: no reader of the removed functions is left, mark_taken recounts by_kind, and _picks takes what rule 14 took before. I ran no tests; the precheck is green. Two statements in the design are still false. 1. build-changing: the refusals this removes are still described as live. docs/design/4.5a-controls.md:194 (Queue card: what needs the person) says Done\u2026 and Back to design\u2026 are \"both refused with the reason where the repo has no servicing team, Back to design where no stage's lane takes `design-first`\". road_refusal is gone, 4.5-ui.md:4869 says \"Neither is refused for want of a team\", and the PR body and history say these descriptions are corrected. The same for Have a session do it: 4.5-ui.md:4202 draws it only \"where a lane would take the work\", and :4797-4798 \"draws by the lane test\" / \"by the lane test above\", while :4700 now says it is drawn on every such line whatever the repo's team, as ui/inbox.py:2745 does. Its docstring at ui/inbox.py:2660 says \"whatever the lane test says\" too. 2. build-changing: docs/design/4.4-host-agent.md:1558-1561 says the one reader of a lane word left is \u00a76 rule 14, and TD-4752's note says that with agent_scale.py gone \"no code reads a lane word\". ui/repo_board.py:61-67 and :90-121 read `free-pick`, `design-first` and `owner:<word>` (owner_word) from the flow stages to build the Repo page's columns and place each entry, which 4.5-ui.md:2502-2510 still describes as the rule. The reading may stay, but say so: name it in \u00a74.4 as a stage's lane words, not a record's, and correct TD-4752's note, or its builder will take owner_word for dead. Minor: 3. 4.5a-controls.md:106 says a list of references \"matches nothing in the in-lanes reader (\u00a74.8)\". That reader is removed and \u00a74.8 no longer names it. 4. Lanes still said to take work: 4.4-host-agent.md:1133 (\"it matches no lane until the wait ends\"), :5214 (\"or that no lane takes\", where queue.py now says \"no session takes it\"), 4.5-ui.md:4710 (\"in every free-pick lane of the board's repo\"), 4.9a-winding-down.md:191-195 (a `free-pick` lane holds the decided lines; \"a decided line its lane takes\").",
+   "by": "ao-shiftlead-review-td-4754",
+   "to": "build",
+   "head": "a652040ff7eba6a025cf94c4315bd9c63acc7f54",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4754",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T04:31:30Z",
+    "ended": "2027-01-02T04:33:47Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1306926,
+      "cache_write": 184905,
+      "input": 22,
+      "output": 9414,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.929
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 40,
+      "output": 22329,
+      "cache_read": 2982161,
+      "cache_write": 802078,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.4598
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T04:33:47Z"
   }
  ],
  "intent": null,
