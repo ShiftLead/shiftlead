@@ -2,16 +2,16 @@
  "id": "explain-TD-4871",
  "seat": "explainer",
  "object": "TD-4871",
- "team": null,
+ "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": null,
+ "holder": "ao-shiftlead-job-explain-td-4871",
  "branch": null,
  "pr": null,
  "entered_at": "2027-01-02T03:39:37Z",
  "counts": {},
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "verdicts": {},
  "history": [],
@@ -21,5 +21,24 @@
  "words": null,
  "explained": null,
  "items": [],
- "given_up": null
+ "given_up": null,
+ "asked": {
+  "ask": "Should the designer have one more round to fix a small gap in the design for what is sent to your phone?",
+  "answers": [
+   "One more round \u2014 A session says what happens when a question closes because its work landed, fixes three smaller points, and it is read again.",
+   "Go on as it is \u2014 A session gives the design its second read with the gap still in the text, so that reader or the builders must settle it.",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked"
+  ],
+  "recommend": "One more round",
+  "because": "The fix is a few lines of text, and without it two builders could record the same ending differently and skew the measure of noise.",
+  "context": "Read #7632 at 5fd67071. Four findings; 1 must change. 1. build-changing. \u00a74.10 leaves out how a question usually ends when its work lands. The home closes an open ask by itself when its PR merges or the entry it is about is archived (closed as `merged` or `settled`: mail.work_settles, agent_attention.py; \u00a74.10 \"A question the work settled closes itself\"; a look is excepted). The `how` table's `ask` row lists only replied, declined, go_with_it, not_clear, withdrawn, rerouted and asker_gone, so these two have no value: one builder records `itself`, another `unknown`. An ask is among the kinds the \"half ended by person or terminal\" measure counts. \"What ends the reminder\" likewise says an ask ends by \"an answer, or Delete\", and TD-4878's and TD-4881's Done-when test neither close. Fix: give `merged` and `settled` their `how`, name them (and withdraw, and the asker's end for an ask with no reference) among what ends the reminder, and add them to both builds' tests. 2. minor. Synopsis: \"An answer ends that for a session or a question, as does closing the session or deleting the question\". Closing the session does not end a question about a ledger entry or a PR: it is orphaned and stays open (\u00a74.10 \"A question about a reference outlives its asker\"), so it goes on being counted. 3. minor. \u00a74.10 and TD-4881 say `others` is in `ao inbox --counts --json` alone and no page is sent it. With a UI answering, that JSON is the body of `/api/person/inbox?counts=1` (cli.py _ui_counts, _counts), the same read the pages poll. Say how the CLI asks for it (a parameter of its own, say). 4. minor. \u00a74.5, \u00a74.5d, \u00a74.7 and \u00a75 change, and docs/history/TD-4871.md has no heading for any of them (only \u00a74.10, \u00a74.5a, \u00a74.4).",
+  "pr": 7632,
+  "title": "Messages to the phone that matter are lost among those that do not, and nobody has gone through which to send",
+  "parent": null,
+  "parent_title": null,
+  "design_pr": null,
+  "waiting": [],
+  "given": []
+ }
 }
