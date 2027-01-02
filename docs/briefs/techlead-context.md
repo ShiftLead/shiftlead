@@ -134,8 +134,13 @@ person is on the ledger entry it is about, as a `decision` or `step` gate (this 
   exception is the `permit` grant's `decide` (`ao allow` / `ao deny`) on an unattended record's prompt,
   without `control` or membership, held by the director seat or a repo's prompts seat (its own repo's
   records alone). While the person has not let the director answer permission prompts, its verdict is to be kept as a
-  recommendation and not sent (§4.9j *In training*; *designed, not built*, TD-4180); a prompts seat's is sent as now.
+  recommendation and not sent (§4.9j *In training*; *designed, not built*, TD-4180). A prompts seat's is sent as now, and is
+  to follow its repo's setting: answers, recommends or off (TD-4875).
   *Create adds the creator*, and a child's grants are a subset of its creator's.
+- **Permission prompts** (§4.9k; *designed, not built*, TD-4870): the seat is to read the whole command (`ao prompt`), to
+  leave one to the person with its reason on the prompt (`ao leave`), and to be able to allow work in the session's own
+  scratch folder, its path written out in full, so less is always the person's; an unattended session's prompt nobody
+  answers is to be refused after 30 minutes, not left to a dialog.
 - **Nothing keys on a role, a team or a project but what §9 invariant 9 names.** They are badges, and a
   badge grants nothing. A badge may select which of the person's own settings applies: the `team` badge a
   team's own settings (§5 `teams.<team>`, the stop time among them), and the `role` badge which of
