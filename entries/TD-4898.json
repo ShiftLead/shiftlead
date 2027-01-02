@@ -2,17 +2,17 @@
  "id": "TD-4898",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4898",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4898",
  "pr": 7659,
- "entered_at": "2027-01-02T00:33:54Z",
+ "entered_at": "2027-01-02T00:36:55Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "960d0c36818348f8794cacf1b9c800bdfbd2b96d",
+   "head": "e60a060b8d406143ca182694457ee74a89a2b9ea",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T00:33:54Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at e60a060b. Three build-changing findings, one minor. 1. build-changing, \u00a76 Pull (cause): a rebase under way never reads busy. promote.pull() asks the branch before board.busy(), and a rebase detaches HEAD, so 'the cause of the first thing that stopped the pass' is branch (detached), while the next sentence says a merge, rebase or cherry-pick is always busy. The row would say to run git switch <default> mid-rebase (tried in a scratch repo: 'fatal: cannot switch branch while rebasing'). A merge under way on another branch is the same. Say busy is asked before the branch test, and give TD-4928 a rebase test. 2. build-changing, \u00a74.5a Inbox row: checkout left behind (branch, detached): the branch test also returns before the occupant test, so a checkout on another branch with a session mid-turn in it, a likely reason for being there, gets the git switch command. That changes files under a session at work, which the same row refuses to suggest for cause session. Say what the row offers when the root has a session at work. 3. build-changing, \u00a74.4 Which pin and TD-4927 point 1: origin's pin is never checked for form. The checkout's pin goes through launcher.read_pin, which requires a git URL or absolute path and a full 40-hex commit. The build is pointed at sync.pin_at, which checks neither, then at ensure_tree, which trusts both: a ref such as main is cached for good as trees/main, and a ref with ../ joins outside the cache and, if that directory exists, runs its launcher/words.py. State that a pin at origin/<default> is held to read_pin's two tests before anything is fetched or run (a failing one: the checkout's pin), with a test. 4. minor, synopsis What it does: 'a folder left behind stops nobody from filing' is wider than \u00a74.4, where an origin tree that cannot be made falls back to the checkout's pin, which may still refuse.",
+   "by": "ao-shiftlead-first-read-td-4898",
+   "to": "design",
+   "head": "e60a060b8d406143ca182694457ee74a89a2b9ea",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4898",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T00:34:40Z",
+    "ended": "2027-01-02T00:36:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 647915,
+      "cache_write": 118461,
+      "input": 16,
+      "output": 8030,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.619
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 26,
+      "output": 14499,
+      "cache_read": 1420689,
+      "cache_write": 146571,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8734
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T00:36:55Z"
   }
  ],
  "intent": null,
