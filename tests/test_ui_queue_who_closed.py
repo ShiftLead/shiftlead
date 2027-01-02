@@ -131,7 +131,7 @@ def card_with_row(r: dict) -> dict:
     row = {**top, "qid": "s#TD-9", "id": "TD-9", "title": "a part", "archived": True, "closed": at(2), "depth": 1,
            "parent": "s#TD-10", "state": "done", **r}  # fmt: skip
     return {"cards": [{"id": "s#TD-10", "key": "0i", "lined": True, "top": top, "rows": [row], "done": 1, "of": 2,
-                       "status": "ready", "group": "up_next", "place": 1, "order": ["s#TD-10"], "repos": ["s"], "passed_over": []}],
+                       "status": "ready", "group": "up_next", "place": 1, "order": ["s#TD-10"], "repos": ["s"]}],
             "other_work": [], "at": NOW.isoformat(), "completed": []}  # fmt: skip
 
 

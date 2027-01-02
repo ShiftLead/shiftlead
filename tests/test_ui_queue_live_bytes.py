@@ -207,7 +207,7 @@ def _card(home: _Home, base: int, spec: tuple[int, str], group: str) -> dict:
     status = "needs you" if rows else "ready"
     card = {"id": q, "key": f"{base}", "lined": True, "top": head, "rows": parts, "done": 0, "of": entries,
             "status": status, "group": group, "place": None, "places": [],
-            "order": [q, *(r["qid"] for r in parts)], "repos": ["samscrape"], "passed_over": [], "start": q,
+            "order": [q, *(r["qid"] for r in parts)], "repos": ["samscrape"], "start": q,
             "wait": None, "would_be": []}  # fmt: skip
     if group == "in_progress":
         head.update(state=f"held by grind-{base % 10}", pr=base,
