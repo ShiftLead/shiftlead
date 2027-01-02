@@ -1,15 +1,8 @@
 {
- "base": "a978f580ed26d04c5fd15a6ecfc07c3fec053e9c",
- "ended": {
-  "at": "2027-01-01T14:41:21Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "findings-filed",
-  "reason": "One wording finding, fixed in #7614 (design 4.4: finished-team tick passes are gone). No code finding; no entry filed."
- },
- "fix_pr": 7614,
- "given_back": 5909,
- "holder": null,
+ "base": "893f88d7b2a259b42522bf0bc6c5d093c49a800f",
+ "ended": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
  "read_from": "4cbf26f0f5e48d773cfa59d0e22073aea03292f1",
- "started_at": "2027-01-01T14:32:20Z"
+ "started_at": "2027-01-02T01:11:10Z"
 }
