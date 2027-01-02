@@ -6272,9 +6272,11 @@
     if (btn) btn.addEventListener("click", async (e) => {
       e.preventDefault(); e.stopPropagation();
       const on = typeof rows === "function" ? rows() : $$(rows);
-      const ids = [...on].filter((r) => !r.hidden).map((r) => r.dataset.msg).filter(Boolean);  // on screen: a row the rail hides is not
+      const shown = [...on].filter((r) => !r.hidden).filter((r) => r.dataset.msg);  // on screen: a row the rail hides is not
+      // a row's `data-msgs`: everything its one Dismiss takes, a question with the note of its result (TD-3903)
+      const ids = shown.flatMap((r) => (r.dataset.msgs ? r.dataset.msgs.split(" ") : [r.dataset.msg]));
       if (!ids.length) return AO.toast(empty, true);
-      if (!confirm(ask(ids.length))) return;
+      if (!confirm(ask(shown.length))) return;
       await AO.timePress("dismiss_all", async (clock) => {
         try {
           await clock.sent(() => act("person", "dismiss", { msg: ids }));
@@ -7259,6 +7261,134 @@
   }
   AO.inboxPoll = refreshInbox;  // the poll as itself, for `tests/test_ui_down_grace.py`'s fake clock (TD-383)
 
+  // design §4.5d *New* (TD-3903): newer than the newest this browser last saw. A browser that has seen none yet
+  // counts none, as FYI's rule does
+  AO.notesNew = (stamps, seen) => (seen ? (stamps || []).filter((at) => at > seen).length : 0);
+  const NOTES_SEEN = "notesseenat";
+  // the Queue's ***Notes · n new***, drawn with no count when there is none
+  AO.drawNotesLink = (stamps) => {
+    const link = $("#qnotes");
+    if (!link) return;
+    const n = AO.notesNew(stamps, store.get(NOTES_SEEN, ""));
+    link.textContent = n ? `Notes · ${n} new` : "Notes";
+  };
+  AO.readNotesLink = async () => {
+    try {
+      const res = await fetch("/api/notes/new");
+      if (res.ok) AO.drawNotesLink((await res.json()).new);
+    } catch (e) { /* the link stands as drawn: the Queue's own bar says when the server is gone */ }
+  };
+  // design §4.5d *Notes*, §4.5a **Notes page** (TD-3903): each button is its Inbox row's, sent by the page-wide
+  // `data-act` handler; this keeps the sections, their *+n more*, **Dismiss all** and the find
+  AO.notes = function () {
+    const page = $(".notespage"), find = $("#nfind");
+    if (!page || !find) return;
+    let whole = new Set(), wanted = 0;
+    const params = new URLSearchParams(location.search);
+    const apply = () => {
+      const w = AO.findWords(find.value);
+      $$(".nsec", page).forEach((sec) => {
+        let shown = 0;
+        $$(".mailrow", sec).forEach((r) => {
+          const refs = (r.dataset.refs || "").split(" ").filter(Boolean);
+          r.hidden = !w.every((x) => AO.findHas(x, r.dataset.find || "", refs));
+          if (!r.hidden) shown++;
+        });
+        // a find opens a shut section that holds a match, and shuts it again when it is cleared
+        if (w.length && shown && !sec.open) { sec.open = true; sec.dataset.found = "1"; }
+        else if (!w.length && sec.dataset.found) { sec.open = false; delete sec.dataset.found; }
+        const da = $(".ndismiss", sec);
+        if (da) da.hidden = !shown;
+      });
+    };
+    const markNew = () => {
+      const seen = store.get(NOTES_SEEN, "");
+      // the first two sections alone are ever new: the home's own and the settled never are
+      $$('[data-section="notes-sessions"], [data-section="notes-answered"]', page).forEach((r) => {
+        r.classList.toggle("isnew", !!seen && (r.dataset.at || "") > seen);
+      });
+    };
+    const url = () => {
+      const q = new URLSearchParams();
+      if (find.value.trim()) q.set("find", find.value.trim());
+      return q.toString();
+    };
+    const draw = (got) => {
+      $$(".nsec", page).forEach((sec) => {
+        const s = got.sections[sec.dataset.sec];
+        if (!s) return;
+        $(".inboxrows", sec).innerHTML = s.html;
+        $(".meta.n", sec).textContent = s.n;
+        const more = $(".nmore", sec);
+        more.hidden = !s.more;
+        more.textContent = `+${s.more} more`;
+        sec.classList.toggle("hidden", !s.n);
+      });
+    };
+    const reload = async () => {
+      // never under the reader: not over an open dialog or menu
+      if (document.querySelector("dialog[open]") || page.querySelector("details.more[open]")) return;
+      const q = new URLSearchParams(url());
+      if (whole.size) q.set("all", [...whole].join(","));
+      const mine = ++wanted;
+      let got;
+      try {
+        const res = await fetch(`/api/notes?${q}`);
+        if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+        got = await res.json();
+      } catch (e) {
+        AO.toast(`the notes could not be read: ${e.message}`);
+        return;
+      }
+      if (mine !== wanted) return;
+      $("#agentdown").classList.toggle("hidden", !got.agent_down);
+      if (got.agent_down) return;  // the rows on screen stand: what is there now is not known
+      draw(got);
+      markNew();
+      showLocalTimes();
+      apply();
+    };
+    AO.refreshInboxPage = reload;  // what a row's own press re-reads (the page-wide handler, and the top bar's tick)
+    // oxlint-disable-next-line complexity -- TD-3739
+    page.addEventListener("click", (e) => {
+      const more = e.target.closest(".nmore");
+      if (more) { whole.add(more.closest(".nsec").dataset.sec); reload(); return; }
+      const link = e.target.closest(".mailrow a.pagelink");
+      const body = !link && e.target.closest(".mailrow[data-page] .body, .mailrow[data-page] > .subj");
+      if (!link && !body) return;
+      if (body && (e.target.closest("a, summary, button") || String(window.getSelection ? window.getSelection() : "").trim())) return;
+      if (link && (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) return;
+      e.preventDefault();
+      AO.openEntry(e.target.closest(".mailrow").dataset.msg);
+    });
+    const ASK = {
+      answered: AO.DISMISS_ASK.answered,
+      sessions: (n) => `Dismiss ${n} ${n === 1 ? "note" : "notes"}? Only the ones on screen now — anything that arrives after this is untouched.`,
+    };
+    $$(".nsec", page).forEach((sec) => AO.dismissOnScreen($(".ndismiss", sec), () => $$(".mailrow", sec),
+      "nothing here to dismiss", ASK[sec.dataset.sec] || ASK.sessions, reload));
+    find.addEventListener("input", async () => {
+      const q = url();
+      history.replaceState(null, "", q ? `/notes?${q}` : "/notes");
+      // find reads the sections whole (§4.5d): ask for all of them once, then filter what is here
+      if (find.value.trim() && $$(".nmore", page).some((b) => !b.hidden)) { whole = new Set(["1"]); await reload(); }
+      apply();
+    });
+    // the marks first, then the stamp: opening the page is having seen them
+    markNew();
+    const stamps = JSON.parse(page.dataset.new || "[]");
+    const seen = stamps.reduce((a, b) => (b > a ? b : a), store.get(NOTES_SEEN, ""));
+    store.set(NOTES_SEEN, seen || new Date().toISOString().replace(/\.\d+Z$/, "Z"));
+    const row = params.get("row");
+    if (row) {
+      const key = AO.rowOfKey(row);
+      const at = $$(".mailrow", page).find((r) => r.dataset.msg === key || $$("[data-copy]", r).some((b) => b.dataset.copy === key));
+      if (at) { at.classList.add("landed"); at.scrollIntoView({ block: "center" }); } else AO.toast("that row is gone");
+    }
+    showLocalTimes();
+    apply();
+  };
+
   // design §4.5 screen 6 *The rail* and *Find* (TD-129, built by TD-135). Within a group the picks
   // are OR'd, across groups AND'd, a group with nothing picked means all of it, and the find is a
   // fourth group: every word typed must match, in any order, as a substring of the row's
@@ -7532,7 +7662,18 @@
     set: (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: j / k then do nothing */ } },
   };
   AO.qSess = sess;
-  AO.entryUrl = (id, back) => `/inbox/${encodeURIComponent(id)}${back ? `?back=${encodeURIComponent(back)}` : ""}`;
+  // the message page: `/message/<id>` from the Notes page (§4.5d *The message page*), `/inbox/<id>` from the rest
+  AO.entryUrl = (id, back) => `/${back && back.startsWith("/notes") ? "message" : "inbox"}/${encodeURIComponent(id)}${back ? `?back=${encodeURIComponent(back)}` : ""}`;
+  // a row of the Notes page (§4.5d): j / k walk its section's drawn mail, and Back returns to its row
+  function openNoteEntry(id) {
+    const note = $$(".notespage .mailrow[data-msg]").find((r) => r.dataset.msg === id);
+    if (!note) return false;
+    const drawn = $$(".mailrow[data-page]", note.closest(".nsec")).filter((r) => !r.hidden).map((r) => r.dataset.msg);
+    const back = `/notes${location.search}`;
+    sess.set(ENTRY_ORDER, { back, ids: drawn });
+    location.href = AO.entryUrl(id, back);
+    return true;
+  }
   // a row of *Alerts* or *Also for you* (§4.5d): j / k walk its section's drawn mail, and Back returns to its row
   // True when the id is one (`#qneeds` is the Queue page's alone, never a card's page's)
   function openNeedEntry(id) {
@@ -7548,7 +7689,7 @@
   AO.openEntry = function (id) {
     // the list the row is drawn in: the Inbox's as filtered, or the Queue's cards (TD-771), Back to it
     const queue = !!$(".queuepage"), card = !!$("#cardpage");
-    if (openNeedEntry(id)) return;
+    if (openNeedEntry(id) || openNoteEntry(id)) return;
     // …or a card's page (TD-1762): that one card's items, Back to the page itself (`inbox_entry_page` adds `item=`)
     // on the Queue its own order, Up next's stubs' items among it (`AO.qEntryOrder`, TD-3246)
     const order = queue && !card && AO.qEntryOrder ? AO.qEntryOrder()
@@ -12474,6 +12615,8 @@
     // *Entries to review* (§4.9f), read on its own event and on the poll: what it says of a note changes with time
     const review = AO.review($("#qreview", box));
     setInterval(() => review.read(), 30000);
+    AO.readNotesLink();  // ***Notes · n new*** on the control line (§4.5d), read again as notes arrive
+    setInterval(() => AO.readNotesLink(), 30000);
     const qrefresh = $("#qrefresh", box);
     if (qrefresh) qrefresh.addEventListener("click", () => review.refresh());
     // the kept rows moved (TD-3192): read again once the build is kept, not on the `queue` event before it, joined
@@ -16359,7 +16502,7 @@
     { keys: ["g"], page: "inbox", ring: true, control: "Go with it", sel: "button", text: ["Go with it", "Go with it: Works"] },
     { keys: ["1", "2", "3", "4"], page: "inbox", ring: true, control: "its answers, in the order written (a row without any: 1 Sessions, 2 Inbox, 3 Queue)", sel: ".btn.answer", nth: true },
   ];
-  AO.keyPage = (path) => (path === "/" ? "org" : path === "/inbox" ? "inbox" : path.startsWith("/inbox/") ? "msg" : path.startsWith("/focus/") ? "focus" : "other");
+  AO.keyPage = (path) => (path === "/" ? "org" : path === "/inbox" ? "inbox" : path.startsWith("/inbox/") || path.startsWith("/message/") ? "msg" : path.startsWith("/focus/") ? "focus" : "other");
   // the message page's one row is its entry: its keys press that row's controls, never a thread's
   // A folded team's header takes its cards' place in the Org's ring (TD-194): the cards are hidden,
   // so `shown` skips them, and the header is found in the page's order where they were.

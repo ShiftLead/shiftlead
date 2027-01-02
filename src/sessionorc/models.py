@@ -582,6 +582,9 @@ class MailEntry:
     # survives what the entry survives: a resume moves it with the note, and a host-agent restart
     # reloads it — the wake is decided when the session is next reachable, which may be after both.
     uncharged: bool = False
+    # this `note` reported a `blocked` outcome the person has since replied to: not new on the Notes page once its
+    # question is pruned and it stands alone (design §4.5d *What came of an answer*, TD-3903)
+    report_replied: bool = False
     # What became of the answer (design §4.10 *Outcomes*, 2026-09-20, TD-079): `{state, text, at,
     # by}` on a question the person answered, where `state` is `done`, `blocked` or `dropped` as
     # the asker reported it, `asked_again` when the asker put a follow-up on the thread, or

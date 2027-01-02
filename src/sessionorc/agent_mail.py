@@ -2875,6 +2875,10 @@ class MailMixin:
             )
             if q is not None and not q.outcome.get("replied"):
                 self._mark(q.id, outcome={**q.outcome, "replied": {"at": entry.at, "by": entry.id}})
+                # its report, which stands alone once the question is pruned, is then not new: the person was just
+                # there (§4.5d *What came of an answer*, TD-3903)
+                if by := q.outcome.get("by"):
+                    self._mark(str(by), report_replied=True)
         if s.reply_to:
             # A person's message into a thread resets it (design §4.10): tally and `bound_hit`
             # cleared on every record holding it, so the sessions may reply to the ruling.

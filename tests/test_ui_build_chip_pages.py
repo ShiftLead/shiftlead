@@ -31,6 +31,7 @@ PAGES = {
     "help.html": "/help",
     "settings.html": "/settings",
     "queue.html": "/queue",
+    "notes.html": "/notes",
     "card_page.html": "/card/s%23TD-1",
     "spend.html": "/spend",
     "tools.html": "/tools",

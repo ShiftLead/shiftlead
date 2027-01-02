@@ -55,7 +55,7 @@ def test_each_down_banners_sentence_is_one_child_of_its_box():
                 r'.*?</span>( <span class="grow"></span><(a|button) [^>]*>Retry</(a|button)>)?', rest, re.S
             ), (f.name, body)
             banners += 1
-    assert banners == 11, banners  # eight pages' #agentdown, and the Org page's host rows, node banner and restart note
+    assert banners == 12, banners  # nine pages' #agentdown, and the Org page's host rows, node banner and restart note
     js = (tpl.parent / "static" / "app.js").read_text()
     assert '`<div class="warn" data-host="${e(r.host)}"><span>⚠ <b>${e(r.host)}</b>${e(r.rest)}</span></div>`' in js
 

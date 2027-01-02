@@ -79,20 +79,20 @@ def row_key(key: str) -> str:
 
 def landing(sections: Mapping[str, Any], key: str) -> tuple[str, Mapping[str, Any] | None]:
     """Where `/queue?row=<key>` lands (§4.5d *The links move with the rows*), with the row: `here`, a row of *Alerts*
-    or *Also for you* or a promote's line; `card`, one now on a card; `mail`, mail that still stands under the Inbox's
-    sections; `gone`, no row of that key that still stands."""
+    or *Also for you* or a promote's line; `card`, one now on a card; `notes`, one of the Notes page's; `gone`, no row
+    of that key that still stands. A board row answers to its own `board:<key>` too (§4.5d *A row has an address*)."""
     for sec, rows in sections.items():
         if not isinstance(rows, list):
             continue
-        e = next((x for x in rows if isinstance(x, Mapping) and x.get("id") == key), None)
+        e = next((x for x in rows if isinstance(x, Mapping) and key in (x.get("id"), x.get("key"))), None)
         if e is None:
             continue
         if e.get("home") == CARD:
             return "card", e
         if on_queue_page(e):
             return "here", e
-        if not e.get("row") and sec in ("waiting", "later"):
-            return "mail", e
+        if e.get("home") == NOTES and sec != "snoozed":
+            return "notes", e
     return "gone", None
 
 

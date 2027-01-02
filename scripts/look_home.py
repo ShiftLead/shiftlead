@@ -671,6 +671,40 @@ def write_folded_note(home: Path) -> None:
     (home / "person_inbox.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
 
 
+def write_notes(home: Path) -> None:
+    """`--notes` (§4.5d *Notes*, TD-3903): the person inbox holds a row for each section of the Notes page that mail
+    makes: a session's note, a question carrying its outcome, one still waiting for it, an answer given for the person,
+    a `system` note and a lapsed `steer`."""
+    import json
+    from datetime import UTC, datetime, timedelta
+
+    now = datetime.now(UTC).replace(microsecond=0)
+    z = lambda ago: (now - ago).isoformat().replace("+00:00", "Z")  # noqa: E731
+    mine = {"to": ["person"], "team": "core"}
+    asked = {**mine, "from": "grinder-1", "kind": "ask", "closed_reason": "replied", "closed_by": "m-notes0000r"}
+    entries = [
+        {**mine, "id": "m-notes000001", "from": "grinder-1", "kind": "note", "at": z(timedelta(hours=1)),
+         "text": "The fixture build is done; nothing waits on you."},
+        {**asked, "id": "m-notes000002", "at": z(timedelta(days=3)), "closed_at": z(timedelta(days=3)),
+         "text": "Should the fixture be merged as it stands?", "answer_words": "Merge it",
+         "outcome": {"state": "done", "text": "merged as #261", "at": z(timedelta(minutes=20)), "by": "m-notes000003"}},
+        {**mine, "id": "m-notes000003", "from": "grinder-1", "kind": "note", "at": z(timedelta(minutes=20)),
+         "text": "merged as #261"},
+        {**asked, "id": "m-notes000004", "at": z(timedelta(hours=5)), "closed_at": z(timedelta(hours=4)),
+         "text": "Which of the two names should the page use?", "answer_words": "Notes"},
+        {**mine, "id": "m-notes000005", "from": "techlead-1", "kind": "note", "at": z(timedelta(hours=2)),
+         "text": "Use the temporary directory.",
+         "answered": {"asker": "grinder-1", "question": "Where does the scratch file go?",
+                      "answerer": "techlead-1", "source": "AGENTS.md, Stack and conventions"}},
+        {**mine, "id": "m-notes000006", "from": "system", "kind": "note", "at": z(timedelta(minutes=40)),
+         "text": "Team core's flow stopped passing its check.", "subject": "Team core's flow stopped passing"},
+        {**mine, "id": "m-notes000007", "from": "grinder-1", "kind": "steer", "at": z(timedelta(hours=8)),
+         "text": "I will rename the fixture unless you say not to.", "default": "Rename it",
+         "closed_reason": "lapsed", "closed_at": z(timedelta(hours=1))},
+    ]  # fmt: skip
+    (home / "person_inbox.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
+
+
 def write_director(home: Path) -> None:
     """`--director` (§4.5a *Settings page*, TD-3268): the home's `org.yml` defines the director seat, as `director: {}`,
     so the Settings page draws its Director section, its rail entry and its section chip."""
@@ -944,6 +978,11 @@ def main(argv: list[str] | None = None) -> int:
         help="the person inbox holds a `system` note folded three times, beside one told once (TD-2640)",
     )
     ap.add_argument(
+        "--notes",
+        action="store_true",
+        help="the person inbox holds a row for each section of the Notes page that mail makes (TD-3903)",
+    )
+    ap.add_argument(
         "--wide-spend",
         action="store_true",
         help="the seat ledger holds 31 days of figures as wide as *≈$317 + 11.7M tok unweighed* (TD-3264)",
@@ -1067,6 +1106,8 @@ def main(argv: list[str] | None = None) -> int:
             write_room_wait(home)
         if args.folded_note:
             write_folded_note(home)
+        if args.notes:
+            write_notes(home)
         if args.wide_spend:
             write_wide_spend(home)
         if args.director:
