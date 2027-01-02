@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4968",
+ "holder": null,
  "branch": "design-td-4968",
  "pr": 7687,
  "entered_at": "2027-01-02T06:27:29Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,12 @@
   "second-read": {
    "head": "e031bdfac0d3f0aab58f23201777d2ee9cdcace1",
    "stage": "second-read",
+   "outcome": "ship",
+   "pr": 7687
+  },
+  "fact-check": {
+   "head": "e031bdfac0d3f0aab58f23201777d2ee9cdcace1",
+   "stage": "fact-check",
    "outcome": "ship",
    "pr": 7687
   }
@@ -255,6 +261,47 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T06:27:29Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at e031bdfa: ship, three minor findings. Checked: the code has what the design names (ProcessReader's asyncio.timeout at 20 s, stall's COMPUTING and SLOW and its words, agent_serve._answer, waits and terminals refused on a subscribed connection); the live rows file gives the same medians (326, 586 and 524 ms over all builds; 2.0, 5.4 and 5.9 s over the 138 slow-read builds); the three Worth keeping answers name the added steps, store nothing again and can each be looked up. minor 1: design \u00a74.4, The home's own stall is never the reader's silence, says the loop takes in what came during a stall before the next wait ends, but a stall in the twentieth wait has no next; TD-4970 should look once more after the last wait, or the failure of 2026-12-31 can recur there. minor 2: TD-4968's Not worth keeping if reads hourly lines for collecting in the passes that compute over 0.2 s, but a line holds only its longest pass's figures, so it can say this of the longest passes alone, as TD-4316's Done when words it. minor 3: the PR changes design \u00a74.7 but docs/history/TD-4968.md has only a \u00a74.4 section, so reading \u00a74.7's history does not find this change.",
+   "by": "ao-shiftlead-fact-check-td-4968",
+   "to": "merge",
+   "head": "e031bdfac0d3f0aab58f23201777d2ee9cdcace1",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4968",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T06:28:36Z",
+    "ended": "2027-01-02T06:30:03Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 358262,
+      "cache_write": 75552,
+      "input": 12,
+      "output": 2813,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3662
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T06:30:03Z"
   }
  ],
  "intent": null,
@@ -295,5 +342,10 @@
  "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7",
  "last_step": null,
  "check_waits": null,
- "build_waits": null
+ "build_waits": null,
+ "merging": {
+  "head": "e031bdfac0d3f0aab58f23201777d2ee9cdcace1",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
