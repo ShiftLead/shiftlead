@@ -2,17 +2,18 @@
  "id": "TD-4893",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4893",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4893",
  "pr": 7675,
- "entered_at": "2027-01-02T05:10:56Z",
+ "entered_at": "2027-01-02T05:20:32Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,10 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "08353568010495f11ceb2cc3a87020cfa4ec3459",
+   "head": "915c960c1079301056958052e4c20c717fb769aa",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship",
+   "pr": 7675
   }
  },
  "history": [
@@ -152,6 +154,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T05:10:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 915c960c10. The earlier review's three findings are fixed: a build under way when the home goes no longer makes the pair stand (two tests fail with that guard switched off), item 2 of the design names both new conditions, and the stale test comment is corrected. Switching off the laying of pushed records, or the intake event's mark, also fails tests (three and two). 216 related tests pass here at this head, and the precheck on it is green. One minor finding, for whoever cures the conflict: the pull request now conflicts with main in src/shiftlead/ui/app.py, in queue_read, with TD-3902 (#7634). The cure is to keep both: kept_reads, and main's condition 'mine is not None and pair.queue is not None and pair.stands'. I tried that merge in a scratch tree with 11 related test files: 325 tests pass and one fails, tests/test_queue_kept_answers.py::test_the_promote_reading_moves_the_parts_etag_and_no_revision. Since TD-3902 the promote that needs the person is a row of Also for you, made from the kept rows. It names the green commit without its subject, and it moves rev as well as inbox_rev. So the test's 'a newer one' and its unmoved rev no longer hold, and the test needs rewording to what TD-3902 draws. The fault is in the test: in the trial the live mark and the green commit were both drawn by the next part=1.",
+   "by": "ao-shiftlead-review-td-4893",
+   "to": "protected-read",
+   "head": "915c960c1079301056958052e4c20c717fb769aa",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4893",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T05:11:06Z",
+    "ended": "2027-01-02T05:20:32Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1075189,
+      "cache_write": 150649,
+      "input": 20,
+      "output": 8721,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5947
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 10335,
+      "cache_read": 899535,
+      "cache_write": 142374,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5257
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T05:20:32Z"
   }
  ],
  "intent": null,
