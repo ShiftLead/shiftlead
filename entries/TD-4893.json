@@ -2,19 +2,19 @@
  "id": "TD-4893",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4893",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4893",
  "pr": 7675,
- "entered_at": "2027-01-02T07:19:00Z",
+ "entered_at": "2027-01-02T07:24:03Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "915c960c1079301056958052e4c20c717fb769aa",
+   "head": "823abc32d32cf49600ceba3b2957f7952c11bace",
    "stage": "review",
    "outcome": "ship",
    "pr": 7675
@@ -279,6 +279,59 @@
     "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
    },
    "at": "2027-01-02T07:19:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 823abc32d3, after the merge with main. The earlier finding is cured: queue_read keeps both conditions (the kept reads, and main's 'pair.queue is not None' from TD-3902), and the promote test now says what TD-3902 draws. rows.py is unchanged since the last read. A pushed record and a record of list are made by the same call at the home, so laying one over the other changes no field. Here at this head 216 tests of the changed files and 1,222 tests of 40 related files pass; the precheck on it is green, and it merges cleanly with main as it stands.",
+   "by": "ao-shiftlead-review-td-4893",
+   "to": "protected-read",
+   "head": "823abc32d32cf49600ceba3b2957f7952c11bace",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4893",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2027-01-02T07:19:09Z",
+    "ended": "2027-01-02T07:24:03Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 622551,
+      "cache_write": 95268,
+      "input": 16,
+      "output": 4552,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9777
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 44,
+      "output": 22052,
+      "cache_read": 2494525,
+      "cache_write": 301306,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3506
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "92937caf7bee36c7265cf37da9633f419450b1031e058e19ebd15df53c66f7d7"
+   },
+   "at": "2027-01-02T07:24:03Z"
   }
  ],
  "intent": null,
